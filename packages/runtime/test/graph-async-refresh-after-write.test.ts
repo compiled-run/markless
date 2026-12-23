@@ -201,3 +201,77 @@ test("a handler's failure that lands while another save is out is that value's a
 	expect(count.settles).toHaveLength(1);
 	expect(graph.read('computed:count', [])).toMatchObject({ status: 'rejected', error: new Error('Saving failed') });
 });
+
+// `count` is a block's gate a handler rejects into; it joins `people` and fetches nothing.
+async function failedGate() {
+	const people = scriptedRuns();
+	const count = scriptedRuns();
+	const graph = createRuntimeGraph({
+		reconcile: createDerivedReconcilePlane,
+		cells: [{ graphNodeId: 'state:team', value: 'blue' }],
+		asyncComputed: [
+			{
+				graphNodeId: 'computed:people',
+				dependencies: [{ graphNodeId: 'state:team', path: [] }],
+				key: (read) => read('state:team'),
+				run: people.run,
+			},
+			{
+				graphNodeId: 'computed:count',
+				boundaryGate: true,
+				dependencies: [{ graphNodeId: 'computed:people', path: ['value'] }],
+				key: (read) => read('computed:people', ['value']),
+				run: count.run,
+			},
+		],
+	} as never);
+	graph.read('computed:count', ['status']);
+	people.settles[0]!.resolve(['Ada']);
+	await tick();
+	count.settles[0]!.resolve(1);
+	await tick();
+	return { graph, plane: graph.asyncPlane!()!, people, count };
+}
+
+test("a handler's failure under another save's mark stays when that save's reload brings a changed answer", async () => {
+	const { graph, plane, people, count } = await failedGate();
+	plane.markEntry('computed:people', true);
+	plane.markEntry('computed:count', true);
+	plane.failHandler('computed:count', new Error('Saving failed'));
+	void plane.refreshAfterWrite(versions(graph, 'computed:people', 'computed:count'));
+	plane.endEntry('computed:people', 'saved');
+	plane.endEntry('computed:count', 'saved');
+	people.settles[1]!.resolve(['Ada', 'Grace']);
+	await tick();
+	await graph.flush();
+	expect(graph.read('computed:people', ['value'])).toEqual(['Ada', 'Grace']);
+	expect(count.settles).toHaveLength(1);
+	expect(graph.read('computed:count', [])).toMatchObject({ status: 'rejected', error: new Error('Saving failed') });
+});
+
+test("a handler's failure stays through a later refresh of the block's values, and reset clears it", async () => {
+	const { graph, plane, people, count } = await failedGate();
+	plane.failHandler('computed:count', new Error('Saving failed'));
+	graph.write({ graphNodeId: 'state:team', path: [], value: 'red' });
+	await graph.flush();
+	people.settles[1]!.resolve(['Grace']);
+	await tick();
+	await graph.flush();
+	expect(count.settles).toHaveLength(1);
+	expect(graph.read('computed:count', [])).toMatchObject({ status: 'rejected', error: new Error('Saving failed') });
+	expect(plane.rerun('computed:count')).toBe(true);
+	count.settles[1]!.resolve(1);
+	await tick();
+	expect(graph.read('computed:count', ['status'])).toBe('fulfilled');
+});
+
+test("a later press's save refresh does not re-ask a gate a handler's failure settled before that save began", async () => {
+	const { graph, plane, people, count } = await failedGate();
+	plane.failHandler('computed:count', new Error('Saving failed'));
+	void plane.refreshAfterWrite(versions(graph, 'computed:people', 'computed:count'));
+	people.settles[1]!.resolve(['Ada']);
+	await tick();
+	await graph.flush();
+	expect(count.settles).toHaveLength(1);
+	expect(graph.read('computed:count', [])).toMatchObject({ status: 'rejected', error: new Error('Saving failed') });
+});

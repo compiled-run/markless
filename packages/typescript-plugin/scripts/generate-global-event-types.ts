@@ -11,7 +11,7 @@ import ts from 'typescript';
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const GLOBAL_EVENT_TYPES_DTS_FILE = resolve(
 	packageDirectory,
-	'src/global-event-types.generated.d.ts',
+	'../compiler/src/global-event-types.generated.d.ts',
 );
 export const GLOBAL_EVENT_TYPES_COMPILER_FILE = resolve(
 	packageDirectory,
@@ -114,7 +114,7 @@ export function generateGlobalEventTypes(): { readonly dts: string; readonly com
 	].join('\n');
 	const union = (names: string[]) => names.map((name) => `'${name}'`).join(' | ');
 	const dts = `${header}
-declare namespace __MarklessTypeService {
+declare namespace Markless {
 	/** The DOM events an element may listen for on the document: \`onDocumentKeyDown\`. */
 	type DocumentEventType = ${union(documentTypes)};
 	/** The DOM events an element may listen for on the window: \`onWindowResize\`. */

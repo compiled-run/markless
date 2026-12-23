@@ -43,6 +43,7 @@ import {
 	TSRX_SOURCE_FILE,
 	isSymbolOnlySourceRequest,
 	materializedReachedRenderDataSource,
+	resolveVirtualId,
 } from '../virtual-ids.ts';
 import { throwDevPropFlowRefusals } from '../prop-flow.ts';
 import { recoverImportedChildMetadata } from './resolve-load.ts';
@@ -190,10 +191,10 @@ export async function linkTransformChildren(
 			: await linkBarrels(transformed.moduleImports);
 	// A real compiled interface wins over the barrel walk's entry, keeping the components the walk found it re-exporting.
 	const barrelLinkedInterfaces = () =>
-		overlayBarrelInterfaces(
-			barrelComponents.interfaces,
-			linkedInterfaces(barrelComponents.children, moduleLinkArtifacts).interfaces,
-		);
+		overlayBarrelInterfaces(barrelComponents.interfaces, {
+			...linkedInterfaces(resolvedInterfaceImports, moduleLinkArtifacts).interfaces,
+			...linkedInterfaces(barrelComponents.children, moduleLinkArtifacts).interfaces,
+		});
 	// A barrel names the parts module, not the components; the symbol routes
 	// below must already point at the `.tsrx` files, so the link runs before
 	// children are resolved from the manifest.
@@ -339,7 +340,13 @@ export async function linkTransformChildren(
 		if (transformed.propFlow) moduleMetadata.propFlow.recordLinked(request.source, transformed.propFlow);
 	}
 	// A build checks the whole graph once; dev checks each module once the children it links have recorded theirs.
-	if (internalOptions.dev === true) throwDevPropFlowRefusals(moduleMetadata.propFlow, request.source);
+	if (internalOptions.dev === true) {
+		throwDevPropFlowRefusals(moduleMetadata.propFlow, request.source);
+		// What this module passes may change how a child's server read is served, so its code is asked for again.
+		for (const module of ctx.state.virtualModules.values())
+			if (module.childServerRead && module.childServerRead.source !== request.source)
+				internalOptions.devServer?.invalidateModule?.(resolveVirtualId(module.id), 'client');
+	}
 	return {
 		transformed,
 		input: linkedTransformInput,

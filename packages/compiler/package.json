@@ -1,6 +1,6 @@
 {
 	"name": "@markless/compiler",
-	"version": "0.17.0",
+	"version": "0.25.0",
 	"description": "Markless TSRX compiler: semantic graph, state lowering, payload planning, emit.",
 	"license": "MIT",
 	"repository": {
@@ -18,7 +18,13 @@
 		"./native": "./src/native.ts",
 		"./type-service": "./src/type-service.ts",
 		"./editor": "./src/editor.ts",
-		"./editor-strict": "./src/editor-strict.ts"
+		"./editor-strict": "./src/editor-strict.ts",
+		"./jsx-runtime": {
+			"types": "./src/markless-tsrx.d.ts"
+		},
+		"./jsx-dev-runtime": {
+			"types": "./src/markless-tsrx.d.ts"
+		}
 	},
 	"publishConfig": {
 		"access": "public",
@@ -42,6 +48,12 @@
 			"./editor-strict": {
 				"types": "./dist/editor-strict.d.ts",
 				"default": "./dist/editor-strict.js"
+			},
+			"./jsx-runtime": {
+				"types": "./dist/markless-tsrx.d.ts"
+			},
+			"./jsx-dev-runtime": {
+				"types": "./dist/markless-tsrx.d.ts"
 			}
 		},
 		"provenance": true
@@ -53,6 +65,7 @@
 		"@markless/serializer": "workspace:*",
 		"@markless/web": "workspace:*",
 		"@tsrx/yuku": "0.9.0",
+		"csstype": "catalog:",
 		"yuku": "^0.30.0",
 		"yuku-css": "0.1.0"
 	},

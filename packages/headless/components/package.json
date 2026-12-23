@@ -1,7 +1,6 @@
 {
 	"name": "@markless/ui",
-	"version": "0.5.0",
-	"private": true,
+	"version": "0.25.0",
 	"description": "Headless, accessible UI components for Markless.",
 	"license": "MIT",
 	"repository": {
@@ -13,6 +12,7 @@
 		"api",
 		"dist",
 		"src",
+		"tsconfig.json",
 		"!src/**/*.browser.ts",
 		"!src/**/*.sr.ts",
 		"!src/**/*.nvda.ts",
@@ -132,18 +132,40 @@
 		"api:check": "vp test run --config api-extract/vitest.config.ts",
 		"chaos": "vitest --run --config chaos/vitest.config.ts",
 		"chaos:ci": "CHAOS_SEED=20260828 vitest --run --config chaos/vitest.config.ts",
+		"generate": "node scripts/generate-icon-types.ts",
+		"prepare": "node scripts/generate-icon-types.ts",
 		"prepublishOnly": "node ../../../scripts/release/verify-publish-ready.mjs"
 	},
 	"dependencies": {
+		"@iconify/json": "^2.2.382",
+		"@iconify/utils": "^3.1.7",
 		"@markless/core": "workspace:*",
 		"@markless/device": "workspace:*",
-		"@markless/icons": "workspace:*",
-		"@markless/ui-tools": "workspace:*"
+		"@tsrx/yuku": "0.9.0",
+		"magic-string": "^0.30.17"
+	},
+	"peerDependencies": {
+		"@markless/compiler": "workspace:^",
+		"@tsrx/content-mapper": "0.1.2",
+		"vite": "^8.2.2"
+	},
+	"peerDependenciesMeta": {
+		"@markless/compiler": {
+			"optional": true
+		},
+		"@tsrx/content-mapper": {
+			"optional": true
+		},
+		"vite": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
+		"@iconify/types": "^2.0.0",
+		"@markless/compiler": "workspace:*",
 		"@markless/vitest-browser": "workspace:*",
+		"@tsrx/content-mapper": "0.1.2",
 		"axe-core": "4.13.0",
-		"@tsrx/yuku": "0.9.0",
 		"yuku": "^0.30.0",
 		"playwright": "1.64.1"
 	}

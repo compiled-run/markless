@@ -1,0 +1,24 @@
+import type { ProgramRuntime } from './index.ts';
+
+// pnpm 12.17 added `:peer` override selectors, pnpm 10 rejects them, and pnpm 12.28 warns on `peerDependencyRules`.
+const PEER_SELECTOR_SINCE = [12, 17] as const;
+
+function readsPeerSelectors(env: ProgramRuntime['env']): boolean {
+	const match = /^pnpm\/(\d+)\.(\d+)\./.exec(env.npm_config_user_agent ?? '');
+	if (!match) return true;
+	const [major, minor] = [Number(match[1]), Number(match[2])];
+	return (
+		major > PEER_SELECTOR_SINCE[0] ||
+		(major === PEER_SELECTOR_SINCE[0] && minor >= PEER_SELECTOR_SINCE[1])
+	);
+}
+
+/**
+ * The new app's own `pnpm-workspace.yaml`, the only settings file pnpm 12 reads. It also makes
+ * the app its own pnpm project, so an install never walks up into an enclosing workspace.
+ * The `vite` package is Vite+'s core under that name, whose version satisfies no `vite` peer range.
+ */
+export function pnpmWorkspaceYaml(env: ProgramRuntime['env']): string {
+	if (readsPeerSelectors(env)) return "overrides:\n  'vite:peer': '*'\n";
+	return 'peerDependencyRules:\n  allowAny:\n    - vite\n';
+}

@@ -592,6 +592,11 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 				'markless/view',
 				`Invalid ${context}: expected rowRange true when present.`,
 			);
+		if (repeat.lazy !== undefined && repeat.lazy !== true)
+			throw invalidPayloadShapeError(
+				'markless/view',
+				`Invalid ${context}: expected lazy true when present.`,
+			);
 		assertRowEvents(repeat.rowEvents, `${context}.rowEvents`);
 		assertOptionalStringField(repeat, 'indexName', context);
 		assertOptionalRowElementHandles(repeat, `${context}.rowElementHandles`);
@@ -1790,10 +1795,10 @@ function assertSyncPolicyBranch(value: unknown, context: string): void {
 
 function assertOptionalInPlaceSubmit(record: Record<string, unknown>, context: string): void {
 	const value = record.inPlaceSubmit;
-	if (value === undefined || value === 'reset' || value === 'keep') return;
+	if (value === undefined || value === 'reset' || value === 'keep' || value === 'navigate') return;
 	throw invalidPayloadShapeError(
 		contextPayloadType(context),
-		`Invalid ${context}: expected inPlaceSubmit to be 'reset' or 'keep'.`,
+		`Invalid ${context}: expected inPlaceSubmit to be 'reset', 'keep' or 'navigate'.`,
 	);
 }
 
@@ -1845,7 +1850,21 @@ function assertSyncPolicyCondition(value: unknown, context: string): void {
 		return;
 	}
 
-	if (value.type === 'submits-in-place') return;
+	if (value.type === 'submits-in-place') {
+		const { methods } = value;
+		if (
+			methods === undefined ||
+			(Array.isArray(methods) &&
+				methods.length > 0 &&
+				new Set(methods).size === methods.length &&
+				methods.every((method) => method === 'post' || method === 'get'))
+		)
+			return;
+		throw invalidPayloadShapeError(
+			contextPayloadType(context),
+			`Invalid ${context}: expected methods to list 'post' or 'get' once each.`,
+		);
+	}
 
 	if (value.type === 'event-equals') {
 		assertStringField(value, 'field', context);

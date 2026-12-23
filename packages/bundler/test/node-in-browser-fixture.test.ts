@@ -6,8 +6,8 @@ import { buildFixture } from '../../router/test/support/fixture-build.ts';
 // A whole Vite build: 2.6 s alone at load average 54, past 5 s in the pre-commit unit lane.
 vi.setConfig({ testTimeout: 30_000 });
 
-// The page imports one constant from a CLI barrel whose other export spawns processes, the shape
-// that once shipped markless.dev's whole CLI to the browser behind an empty stand-in.
+// index.html imports one constant from a CLI barrel whose other export spawns processes, the shape
+// that once shipped markless.dev's whole CLI to the browser behind an empty stand-in; agent.html uses that export.
 const fixture = resolve(import.meta.dirname, '../fixtures/vite-node-in-browser');
 
 const modules = [
@@ -18,19 +18,25 @@ const modules = [
 	'      imports "node:os", a Node built-in module',
 ];
 
-test('the build fails and names every module from the page to the Node import', async () => {
+test('the page that uses only the constant builds', async () => {
+	await expect(
+		buildFixture({ root: fixture, configFile: join(fixture, 'vite.config.ts'), build: { write: false } }),
+	).resolves.toBeUndefined();
+});
+
+test('a page that uses the barrel\'s Node export fails and names every module from the page to the Node import', async () => {
 	await expect(
 		buildFixture({
 			root: fixture,
 			configFile: join(fixture, 'vite.config.ts'),
-			build: { write: false },
+			build: { write: false, rolldownOptions: { input: join(fixture, 'agent.html') } },
 		}),
 	).rejects.toThrow(
 		[
-			'  index.html',
-			'  → src/main.ts',
-			'  → src/root.tsrx',
-			'  → src/root.tsrx (Markless render data module)',
+			'  agent.html',
+			'  → src/agent-main.ts',
+			'  → src/agent.tsrx',
+			'  → src/agent.tsrx (Markless render data module)',
 			...modules,
 			'      uses `process` at 9:10, a global only Node has: String(process.ppid)',
 		].join('\n'),

@@ -17,6 +17,8 @@ import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '../../serializer/src/protocol-prop-prefix.ts';
 import { elementsOf, marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_UNBUILT_ROWS__: boolean;
+declare const __MARKLESS_DEV_ENABLED__: boolean;
 
 // Nothing has moved yet, so deriving a computed collection reproduces the served rows.
 export async function primeKeyedRepeatCollections(input: {
@@ -67,7 +69,8 @@ const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 // The mint loader is written into `__marklessRowMint` by the app's resume module only when a repeat can build; naming it here would ship it to every app.
 type RowMint = typeof import('./fns/row-mint.ts') &
 	Partial<import('./fns/row-component-mint.ts').RowComponentMintApi> &
-	Partial<ReturnType<typeof import('./fns/row-branch-mint.ts').marklessRowBranches>>;
+	Partial<ReturnType<typeof import('./fns/row-branch-mint.ts').marklessRowBranches>> &
+	Partial<ReturnType<typeof import('./fns/update-moments-exit.ts').marklessExitPart>>;
 type RowComponentHost = import('./fns/row-component-mint.ts').RowComponentMintHost;
 type RowMintHost = {
 	readonly __marklessRowMint?: (
@@ -75,8 +78,8 @@ type RowMintHost = {
 		graph?: RuntimeGraph,
 		host?: RowComponentHost,
 	) => Promise<RowMint>;
-	// Written beside the mint loader only on a page whose rows hold an @if.
-	readonly __marklessRowBranches?: () => Promise<Partial<RowMint>>;
+	// Row parts by name (a row's @if, a live @empty arm, leaving rows); each page adds its own.
+	readonly __marklessRowParts?: Readonly<Record<string, () => Promise<Partial<RowMint>>>>;
 };
 type RowMintCell = { mint?: RowMint; load?: Promise<RowMint>; hosted?: boolean };
 const rowMintCells = new WeakMap<object, RowMintCell>();
@@ -92,14 +95,14 @@ function loadRowMint(
 	graph?: RuntimeGraph,
 	host?: RowComponentHost,
 ): Promise<RowMint> | undefined {
-	const { __marklessRowMint: load, __marklessRowBranches: branches } = globalThis as RowMintHost;
+	const { __marklessRowMint: load, __marklessRowParts: parts = {} } = globalThis as RowMintHost;
 	if (!load) return undefined;
 	const cell = rowMintCell(graph);
 	// A @try's repeat may load it hostless.
 	if (host && !cell.hosted) cell.load = undefined;
 	cell.hosted ||= !!host;
-	return (cell.load ||= load(renderData, graph, host).then(
-		async (module) => (cell.mint = branches ? { ...module, ...(await branches()) } : module),
+	return (cell.load ||= Promise.all([load(renderData, graph, host), ...Object.values(parts).map((part) => part())]).then(
+		(loaded) => (cell.mint = Object.assign({}, ...loaded)),
 	));
 }
 
@@ -253,7 +256,7 @@ export function wireKeyedRepeats(
 		};
 		// A server-painted `@empty` arm is not this runtime's to remove.
 		const arm: MountedEmptyArm = { mounted: false, nodes: [] };
-		const builds = Boolean(repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent),
+		const builds = repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent,
 			cell = builds ? rowMintCell(input.graph) : undefined;
 		const stale = () => slotReadGroups(repeat).map((reads) => reads.some(painted.moved));
 		const adopt = (rows: ReadonlyArray<ResumeDomNode>, from: ReadonlyArray<unknown>): void => {
@@ -336,7 +339,7 @@ export function wireKeyedRepeats(
 			});
 		let loading: Promise<RowMint> | undefined;
 		const startLoading = (): void => {
-			if (!builds || loading) return;
+			if (!builds || repeat.lazy) return;
 			loading = readyMint();
 			// Rows adopted from these very items: a reconcile would only undo the browser's own edit, as in a contenteditable.
 			void loading
@@ -348,7 +351,7 @@ export function wireKeyedRepeats(
 							readKeyedRepeatCollection(input.graph, repeat) === items) ||
 						apply(mint),
 				)
-				.catch(() => undefined);
+				.catch(() => {});
 		};
 		// No gesture changes a fixed prop list, so none waits for its row code: it loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);
@@ -474,7 +477,7 @@ function applyKeyedRepeatRowOrder(
 		const focus =
 			rowRoot &&
 			mint &&
-			(!repeat.rowComponent || repeat.rowComponent.slotPath) &&
+			(!repeat.rowComponent || repeat.rowTemplate) &&
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
 			(rowRoot.nodeType !== 1 ||
 				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
@@ -485,6 +488,14 @@ function applyKeyedRepeatRowOrder(
 				: undefined;
 		if (focus) rowRoot = undefined;
 		if (!rowRoot) {
+			if (
+				(typeof __MARKLESS_UNBUILT_ROWS__ === 'undefined' || __MARKLESS_UNBUILT_ROWS__) &&
+				!(repeat.rowTemplate ?? repeat.rowComponent)
+			) {
+				if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
+					void import('./fns/unbuilt-row.ts').then((m) => m.marklessReportUnbuiltRow(repeat, rowKey));
+				continue;
+			}
 			if (!(repeat.rowTemplate ?? repeat.rowComponent) || !mint || !values) return;
 			if (repeat.emptyArm && arm.mounted && arm.nodes.length === 0)
 				arm.nodes = mint.servedEmptyArm(parent, repeat, rangeEnd);
@@ -541,6 +552,7 @@ function applyKeyedRepeatRowOrder(
 			for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
 		else {
 			mint?.dropRow?.(rowRoot, repeat);
+			mint?.leaveRow?.(rowRoot);
 			mutableParent.removeChild?.(rowRoot);
 			(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
 		}

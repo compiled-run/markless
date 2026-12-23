@@ -105,7 +105,8 @@ test('a page for a present record answers 200 with the header it set', async () 
 
 	expect(response.status).toBe(200);
 	expect(response.headers.get('x-invoice')).toBe('7');
-	expect(response.headers.get('cache-control')).toBeNull();
+	// The page shows the request id middleware set, so it is this visitor's own.
+	expect(response.headers.get('cache-control')).toBe('private');
 	expect(await response.text()).toContain('Invoice INV-0007');
 });
 
@@ -156,6 +157,32 @@ test('a status write after the response started streaming raises the named error
 	expect(html).toContain('MARKLESS_ROUTER_RESPONSE_COMMITTED');
 });
 
+test('a page that looks its record up asynchronously sets its status from the page body, before the first byte', async () => {
+	const missing = await fetch(`${origin}/orders/999`);
+	const missingHtml = await missing.text();
+	expect(missing.status).toBe(404);
+	expect(missingHtml).toContain('No such order');
+	expect(missingHtml).not.toContain('data-pending');
+
+	const present = await fetch(`${origin}/orders/7`);
+	const presentHtml = await present.text();
+	expect(present.status).toBe(200);
+	expect(presentHtml).toContain('Order seven');
+	expect(presentHtml).not.toContain('data-pending');
+});
+
+test('a page body redirects from an asynchronously loaded record the same way', async () => {
+	const moved = await fetch(`${origin}/orders/old`, { redirect: 'manual' });
+	expect(moved.status).toBe(303);
+	expect(moved.headers.get('location')).toBe('/orders/7');
+});
+
+test('a page whose status depends on a value that fails to load answers 500', async () => {
+	const broken = await fetch(`${origin}/orders/broken`);
+	expect(broken.status).toBe(500);
+	expect(await broken.text()).not.toContain('No such order');
+});
+
 test('a branch decided by http serves its arm from the server and ships none of http', async () => {
 	const allowed = await fetch(`${origin}/admin`);
 	const html = await allowed.text();
@@ -169,6 +196,76 @@ test('a branch decided by http serves its arm from the server and ships none of 
 	expect(refused.status).toBe(403);
 	expect(refusedHtml).toContain('Guides only');
 	expect(refusedHtml).not.toContain('Signed in as');
+});
+
+// The built server adds accept-encoding itself when it compresses.
+const varies = (response: Response) => response.headers.get('vary')?.split(/,\s*/) ?? [];
+
+// A page, its in-app navigation fetch, and the same fetch made ahead of a press.
+async function visitorResponses(path: string): Promise<Response[]> {
+	const init = { headers: { cookie: 'session=visitor-a', 'accept-language': 'fr' } };
+	return Promise.all([
+		fetch(`${origin}${path}`, init),
+		fetch(fragmentRequestUrl(`${origin}${path}`), init),
+		fetch(fragmentRequestUrl(`${origin}${path}`), {
+			headers: { ...init.headers, purpose: 'prefetch' },
+		}),
+	]);
+}
+
+test.each([
+	['a cookie', '/visitor/cookie', 'Welcome back'],
+	['a request header', '/visitor/header', '<p>fr</p>'],
+	['middleware locals', '/visitor/locals', '<p>mw-1</p>'],
+	['storage()', '/visitor/storage', 'light'],
+	['middleware locals in its document', '/visitor/document', 'The document reads the visitor'],
+])(
+	'a page that reads %s is private to the visitor, as are its navigation and prefetch',
+	async (_read, path, shown) => {
+		for (const response of await visitorResponses(path)) {
+			expect(response.status).toBe(200);
+			expect(await response.text()).toContain(shown);
+			expect(response.headers.get('cache-control')).toBe('private');
+			expect(varies(response)).toContain('cookie');
+		}
+	},
+);
+
+test('a page that reads nothing about the visitor keeps the headers it had', async () => {
+	for (const response of await visitorResponses('/visitor/nothing')) {
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain('/visitor/nothing');
+		expect(response.headers.get('cache-control')).toBeNull();
+		expect(varies(response)).not.toContain('cookie');
+		expect(response.headers.get('x-nothing')).toBe('read');
+	}
+});
+
+test("a page's own Cache-Control wins over the private default", async () => {
+	for (const response of await visitorResponses('/visitor/chosen')) {
+		expect(await response.text()).toContain('<p>mw-1</p>');
+		expect(response.headers.get('cache-control')).toBe('public, max-age=60');
+	}
+});
+
+test('a read of middleware locals in an arm that settles after the headers went out still marks the page private', async () => {
+	const response = await fetch(`${origin}/visitor/late`);
+	expect(response.headers.get('cache-control')).toBe('private');
+	expect(varies(response)).toContain('cookie');
+	const reader = response.body!.getReader();
+	const decoder = new TextDecoder();
+	let html = '';
+	while (!html.includes('data-pending')) {
+		const chunk = await reader.read();
+		expect(chunk.done).toBe(false);
+		html += decoder.decode(chunk.value, { stream: true });
+	}
+	expect(await (await fetch(`${origin}/api/release-visitor-arm`)).json()).toEqual({
+		released: true,
+	});
+	for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+		html += decoder.decode(chunk.value, { stream: true });
+	expect(html).toContain('<p>mw-1</p><p>yes</p>');
 });
 
 test('a page whose browser code reads http does not build', async () => {
@@ -189,6 +286,7 @@ export default function Leak({ http }: PageProps) @{
 test("the page data pattern the docs show builds, and keeps the visitor's cookie on both sides", async () => {
 	expect([...(await docsAppFiles()).keys()].toSorted()).toEqual([
 		'api/reviews/[name].get.ts',
+		'package.json',
 		'pages/recipes/[name].tsrx',
 		'server/db.ts',
 		'server/session.ts',

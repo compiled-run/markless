@@ -1,3 +1,4 @@
+import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
 import { asNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
 import {
 	isStaticTextNode,
@@ -19,11 +20,15 @@ import {
 	enclosingRowCollection,
 	isLoweredStyleObject,
 	mintableSlotValue,
-	resolveRowChunkMint,
 	resolveRowComponentMint,
 	rowBranchMints,
+	rowValueDecidedBy,
 	stepsAfterNestedRows,
+	textRunIsPlaced,
+	textRunOf,
+	textRunValue,
 } from '../row-mint.ts';
+import { unplacedRowValue } from '../row-chunk-plan.ts';
 import { repeatRowsUnplaceable } from '../render-data/row-position.ts';
 import { rowRangeRefusal } from '../row-range.ts';
 import { staticTemplateReadDiagnostic } from '../state-lowering.ts';
@@ -42,7 +47,7 @@ import {
 	type KeyedRepeatRowMintRefusal,
 	type KeyedRepeatRowValueUnpaintedCause,
 } from './diagnostics.ts';
-import { childRootBoundary } from '../construct-reach.ts';
+import { childRootBoundary, type ConstructReachInput } from '../construct-reach.ts';
 import {
 	repeatItemBinding,
 	rowBoundNames,
@@ -67,6 +72,8 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 	readonly recordHostIds?: ReadonlySet<string>;
 	readonly liveHostIds?: ReadonlySet<string>;
 	readonly unregistrableHostIds?: ReadonlySet<string>;
+	/** The records the page ships: what each list builds its rows from, if anything. */
+	readonly records?: NonNullable<ProtocolViewPayload['keyedRepeats']>;
 }): ReadonlyArray<CompilerDiagnostic> {
 	if (input.semanticGraph.keyedRepeats.length === 0) return [];
 	const componentNames = input.semanticGraph.components.map((component) => component.name);
@@ -165,6 +172,23 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 				}),
 				...(decidedByProps ? { decidedByProps } : {}),
 			});
+		const record = input.records?.find((candidate) => candidate.id === repeat.id);
+		const warnTextBesideNodes = () => {
+			for (const { decidedByProps, ...value } of textBesideNodes(repeat, input.semanticGraph, input.importedModuleInterfaces))
+				diagnostics.push({
+					...keyedRepeatRowValueUnpaintedDiagnostic({
+						itemName: rowItemLabel(repeat),
+						...value,
+						node,
+						filename: input.filename,
+					}),
+					...(decidedByProps ? { decidedByProps } : {}),
+				});
+		};
+		if (record?.rowTemplate ?? record?.rowComponent ?? record?.fixed) {
+			if (!record?.rowComponent?.rowChunkId) warnTextBesideNodes();
+			return;
+		}
 		const refusal = rowMintRefusal({
 			chunks: input.semanticGraph.markup.chunks,
 			componentEdges: input.semanticGraph.componentEdges,
@@ -183,7 +207,10 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			graph: input.semanticGraph,
 			rowNames: new Set(rowBoundNames(repeat)),
 		});
-		if (!refusal) return;
+		if (!refusal) {
+			warnTextBesideNodes();
+			return;
+		}
 		const rowChunk = input.semanticGraph.markup.chunks.find(
 			(chunk) => chunk.id === `repeat:${repeat.id}:row`,
 		);
@@ -203,9 +230,23 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 				}),
 				...decidedByProps,
 			});
+		const constant =
+			deciding?.length === 0 && unpainted.length === 0
+				? constantListValues(repeat, input.semanticGraph, input.importedModuleInterfaces)
+				: [];
+		for (const { decidedByProps, ...value } of constant)
+			diagnostics.push({
+				...keyedRepeatRowValueUnpaintedDiagnostic({
+					itemName: rowItemLabel(repeat),
+					...value,
+					node,
+					filename: input.filename,
+				}),
+				...(decidedByProps ? { decidedByProps } : {}),
+			});
 		for (const read of input.semanticGraph.templateReads) {
 			if (read.keyedRepeatId !== repeat.id) continue;
-			if (unpainted.some((value) => value.source === read.source)) continue;
+			if ([...unpainted, ...constant].some((value) => value.source === read.source)) continue;
 			const stale = staticTemplateReadDiagnostic(input.semanticGraph, read);
 			if (stale) diagnostics.push(stale);
 		}
@@ -245,11 +286,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 
 type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
 
-// Mirrors the protocol view's two row-template refusals that leave a page-state read with nothing to repaint it.
-function unpaintedRowValues(
-	repeat: Repeat,
-	graph: SemanticGraphArtifact,
-): Array<{
+type UnpaintedRowValue = {
 	readonly source: string;
 	readonly attributeName?: string;
 	readonly cause: KeyedRepeatRowValueUnpaintedCause;
@@ -257,7 +294,90 @@ function unpaintedRowValues(
 		readonly componentName: string;
 		readonly props: ReadonlyArray<string>;
 	};
-}> {
+};
+
+// The page values a constant list's row shows itself, once the row has shipped nothing to patch them with.
+function constantListValues(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): UnpaintedRowValue[] {
+	const chunk = graph.markup.chunks.find(
+		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
+	);
+	if (!chunk?.componentName) return [];
+	const rowNames = new Set(rowBoundNames(repeat));
+	const unplaced = unplacedRowValue(
+		{
+			chunks: graph.markup.chunks,
+			semanticGraph: graph,
+			componentEdges: graph.componentEdges,
+			...(importedModuleInterfaces ? { importedModuleInterfaces } : {}),
+			rowNames,
+		},
+		chunk.id,
+	);
+	return livePageValues(chunk, graph, chunk.componentName, rowNames).map((value) => ({
+		...value,
+		cause: { kind: 'constant-list' as const, unplaced },
+	}));
+}
+
+// A row that wraps a component is patched one run of text at a time, so text that runs into other nodes keeps its old value.
+function textBesideNodes(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: ConstructReachInput['importedModuleInterfaces'],
+): UnpaintedRowValue[] {
+	const chunk = graph.markup.chunks.find(
+		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
+	);
+	if (!chunk?.componentName || !chunk.slots.some((slot) => slot.kind === 'child-component'))
+		return [];
+	const rowNames = new Set(rowBoundNames(repeat));
+	const reach = {
+		chunks: graph.markup.chunks,
+		componentEdges: graph.componentEdges,
+		importedModuleInterfaces,
+	};
+	return chunk.slots.flatMap((slot): UnpaintedRowValue[] => {
+		if (slot.kind !== 'text') return [];
+		const value =
+			mintableSlotValue(slot) ??
+			expressionSlotValue(slot, graph, chunk.componentName, rowNames);
+		if (!value) return [];
+		const run = textRunOf(graph, chunk, slot);
+		if (
+			run &&
+			textRunIsPlaced(reach, run) &&
+			(run.nodes === 1 || textRunValue(graph, chunk, repeat, run))
+		)
+			return [];
+		const props = rowValueDecidedBy(graph, repeat, value);
+		if (props?.length === 0) return [];
+		return [
+			{
+				source: rowValueLabel(repeat, graph, value),
+				cause: { kind: 'beside-nodes' },
+				...(props ? { decidedByProps: { componentName: chunk.componentName, props } } : {}),
+			},
+		];
+	});
+}
+
+function rowValueLabel(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	value: ProtocolRowTemplateSlotValue,
+): string {
+	if ('source' in value) return value.source;
+	if ('itemPath' in value) return [rowItemLabel(repeat), ...value.itemPath].join('.');
+	const binding = graph.graphBindings.find((candidate) => candidate.id === value.graphNodeId);
+	return [binding?.name ?? value.graphNodeId, ...value.graphPath].join('.');
+}
+
+// Mirrors the protocol view's two row-template refusals that leave a page-state read with nothing to repaint it.
+function unpaintedRowValues(repeat: Repeat, graph: SemanticGraphArtifact): UnpaintedRowValue[] {
 	const chunk = graph.markup.chunks.find(
 		(candidate) => candidate.id === `repeat:${repeat.id}:row`,
 	);
@@ -289,6 +409,22 @@ function unpaintedRowValues(
 			(slot.kind === 'text' || slot.kind === 'attribute') &&
 			stepsAfterNestedRows(chunk, slot.coordinate.path, slot.kind === 'text') === null,
 	);
+	const cause: KeyedRepeatRowValueUnpaintedCause | null = betweenLists
+		? { kind: 'between-lists' }
+		: servedOnlyRefused
+			? { kind: 'served-only-list', listSource: servedOnly[0]!.collectionSource }
+			: null;
+	return cause
+		? livePageValues(chunk, graph, component, rowNames).map((value) => ({ ...value, cause }))
+		: [];
+}
+
+function livePageValues(
+	chunk: SemanticMarkupArtifact['chunks'][number],
+	graph: SemanticGraphArtifact,
+	component: string,
+	rowNames: ReadonlySet<string>,
+): Array<Omit<UnpaintedRowValue, 'cause'>> {
 	const values = [];
 	for (const slot of chunk.slots) {
 		if (slot.kind !== 'text' && slot.kind !== 'attribute') continue;
@@ -307,12 +443,6 @@ function unpaintedRowValues(
 			[],
 		);
 		if (deciding?.length === 0) continue;
-		const cause: KeyedRepeatRowValueUnpaintedCause | null = betweenLists
-			? { kind: 'between-lists' }
-			: servedOnlyRefused
-				? { kind: 'served-only-list', listSource: servedOnly[0]!.collectionSource }
-				: null;
-		if (!cause) continue;
 		values.push({
 			source:
 				'source' in value
@@ -320,7 +450,6 @@ function unpaintedRowValues(
 					: (graph.graphBindings.find((binding) => binding.id === value.graphNodeId)
 							?.name ?? value.graphNodeId),
 			...(slot.kind === 'attribute' ? { attributeName: slot.name } : {}),
-			cause,
 			...(deciding ? { decidedByProps: { componentName: component, props: deciding } } : {}),
 		});
 	}
@@ -495,23 +624,6 @@ function rowMintRefusal(input: {
 	const rowChunkId = `repeat:${input.repeatId}:row`;
 	const chunk = input.chunks.find((candidate) => candidate.id === rowChunkId);
 	if (!chunk) return null;
-	if (
-		resolveRowChunkMint({
-			...(input.recordHostIds ? { recordHostIds: input.recordHostIds } : {}),
-			...(input.liveHostIds ? { liveHostIds: input.liveHostIds } : {}),
-			semanticGraph: input.graph,
-			chunks: input.chunks,
-			componentEdges: input.componentEdges,
-			componentNames: input.componentNames,
-			...(input.importedModuleInterfaces
-				? { importedModuleInterfaces: input.importedModuleInterfaces }
-				: {}),
-			rowChunkId,
-			rowElementCount: chunk.hosts.length,
-			rowNames: [...input.rowNames],
-		})
-	)
-		return null;
 	const componentSlots = chunk.slots.filter((slot) => slot.kind === 'child-component');
 	const componentSlot = componentSlots[0];
 	if (componentSlots.length === 1 && componentSlot?.kind === 'child-component') {
@@ -548,12 +660,27 @@ function rowMintRefusal(input: {
 		)
 			return { kind: 'component-root-boundary', componentName: componentSlot.childComponentName };
 	}
+	const composes = chunk.slots.some(
+		(slot) =>
+			slot.kind === 'child-component' ||
+			(slot.kind === 'branch' &&
+				slot.armTemplateIds.some((id) =>
+					input.chunks
+						.find((candidate) => candidate.id === id)
+						?.slots.some((armSlot) => armSlot.kind === 'child-component'),
+				)),
+	);
 	const unseen = componentSlots.find(
 		(slot) =>
 			slot.kind === 'child-component' && !componentSeen(input, slot.componentEdgeId),
 	);
 	if (unseen?.kind === 'child-component')
 		return { kind: 'component', componentName: unseen.childComponentName };
+	const unplaced =
+		composes && unplacedRowValue({ ...input, semanticGraph: input.graph }, rowChunkId);
+	if (unplaced) return { kind: 'unplaced-value', ...unplaced };
+	if (composes && chunk.slots.some((slot) => slot.kind === 'repeat' && slot.emptyTemplateId))
+		return { kind: 'nested-construct', label: 'a nested @for with an @empty block' };
 	for (const slot of chunk.slots) {
 		if (slot.kind === 'attribute' && slot.selectedOption) continue;
 		if (slot.kind === 'text' || slot.kind === 'attribute') {

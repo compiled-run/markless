@@ -13,6 +13,8 @@ import {
 import {
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	IN_PLACE_GET_POLICY,
+	IN_PLACE_POST_OR_GET_POLICY,
 	IN_PLACE_SUBMIT_POLICY,
 	isInPlaceSubmitPolicy,
 	parseEventHostEntries,
@@ -972,6 +974,41 @@ test('the in-place submit policy is served as the constant code f, and read back
 	const served = formatEventHostEntries([{ name: 'submit', ref: 0, policy: 'f' }]);
 	expect(served).toBe('submit:0!f');
 	expect(parseEventHostEntries(served)).toEqual([{ name: 'submit', ref: 0, policy: 'f' }]);
+});
+
+test('a form whose GET submits are followed in place is served as the constant code g, or fg when it also posts, and its record round-trips', () => {
+	expect(constantSyncPolicyCode(IN_PLACE_GET_POLICY)).toBe('g');
+	expect(constantSyncPolicyCode(IN_PLACE_POST_OR_GET_POLICY)).toBe('fg');
+	expect(parseEventHostEntries('submit:0!g;submit:1!fg')).toEqual([
+		{ name: 'submit', ref: 0, policy: 'g' },
+		{ name: 'submit', ref: 1, policy: 'fg' },
+	]);
+	const state: ProtocolStatePayload = { version: ASYNC_PROTOCOL_VERSION, cells: [], computed: [] };
+	const record = {
+		hostNodeId: 'h1',
+		eventName: 'submit',
+		symbolIds: [],
+		syncPolicy: IN_PLACE_GET_POLICY,
+		inPlaceSubmit: 'navigate' as const,
+	};
+	const view = (event: object): ProtocolViewPayload =>
+		({
+			version: ASYNC_PROTOCOL_VERSION,
+			locators: [],
+			events: [event],
+			domUpdates: [],
+			behaviors: [],
+			elementHandles: [],
+			asyncBoundaries: [],
+		}) as ProtocolViewPayload;
+	const decoded = decodePayloadScripts(renderPayloadScripts({ state, view: view(record) }));
+	expect(decoded.view.events).toEqual([record]);
+	for (const methods of [['put'], [], ['get', 'get']]) {
+		const refused = { ...record, syncPolicy: { ...IN_PLACE_GET_POLICY, when: { type: 'submits-in-place', methods } } };
+		expect(() => decodePayloadScripts(renderPayloadScripts({ state, view: view(refused) }))).toThrow(
+			/methods/,
+		);
+	}
 });
 
 test('branch arm records round-trip the lists an arm holds, and a malformed field is refused', () => {

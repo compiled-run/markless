@@ -949,7 +949,8 @@ export function marklessCsrRemapChildKeyedRepeat(
 	return {
 		...withPath,
 		rowTemplate,
-		...(rowTemplate && propRoutes.length > 0 && { propRoutes }),
+		// An inner route that ends at a constant is replaced by none: the caller spreads this over the child's record.
+		...(rowTemplate && (inner || propRoutes.length > 0) && { propRoutes }),
 	};
 }
 
@@ -963,39 +964,34 @@ function composedRowTemplate(
 	instancePath: string,
 	routes?: Map<string, ComposeGraphRead>,
 ): ComposeRowTemplate | undefined {
-	let dropped = '';
+	let dropped: string | null | undefined;
 	const remap = <S extends RowTemplateSlot>(slot: S): S => {
-		if ('source' in slot) {
-			if (!slot.reads) return slot;
-			const reads = slot.reads.flatMap((read) => {
-				const mapped = marklessCsrRemapChildGraph(read, graphProps, instancePath);
-				const name = marklessCompositionPropName(read.graphNodeId, read.path);
-				if (mapped && name != null && !routes?.has(name)) routes?.set(name, mapped);
-				// An unpassed or constant prop never moves, so the reader's served value stands.
-				const prop =
-					mapped || (graphProps ?? []).find((candidate) => candidate.name === name);
-				return mapped
-					? [{ graphNodeId: mapped.graphNodeId, path: mapped.path }]
-					: !prop ||
-						  prop.kind === 'serializable' ||
-						  prop.kind === 'compiler-known-constant'
-						? []
-						: [null];
-			});
-			if (reads.every((read) => read !== null)) return { ...slot, reads };
-			dropped ||= 'name' in slot ? slot.name : 'its text';
-			return slot;
-		}
+		// An unpassed or constant prop never moves, so the value the child's own prop cell serves stands.
+		const route = (read: ComposeGraphRead, own: ComposeGraphRead[]) => {
+			const mapped = marklessCsrRemapChildGraph(read, graphProps, instancePath);
+			if (mapped) return [{ graphNodeId: mapped.graphNodeId, path: mapped.path }];
+			const name = marklessCompositionPropName(read.graphNodeId, read.path);
+			const kind = graphProps?.find((prop) => prop.name === name)?.kind;
+			if (kind === 'opaque' || kind === 'projection') dropped = name;
+			return own;
+		};
+		if ('source' in slot)
+			return slot.reads
+				? {
+						...slot,
+						reads: slot.reads.flatMap((read) => {
+							const mapped = route(read, []);
+							const name = marklessCompositionPropName(read.graphNodeId, read.path);
+							if (mapped[0] && name != null && !routes?.has(name)) routes?.set(name, mapped[0]);
+							return mapped;
+						}),
+					}
+				: slot;
 		if (!('graphNodeId' in slot)) return slot;
-		const mapped = marklessCsrRemapChildGraph(
-			{ graphNodeId: slot.graphNodeId, path: slot.graphPath },
-			graphProps,
-			instancePath,
-		);
-		if (mapped)
-			return { ...slot, graphNodeId: mapped.graphNodeId, graphPath: mapped.path } as S;
-		dropped ||= 'name' in slot ? slot.name : 'its text';
-		return slot;
+		const [read] = route({ graphNodeId: slot.graphNodeId, path: slot.graphPath }, [
+			{ graphNodeId: marklessComposedGraphNodeId(slot.graphNodeId, instancePath), path: slot.graphPath },
+		]);
+		return { ...slot, graphNodeId: read!.graphNodeId, graphPath: read!.path };
 	};
 	const remapSlots = <T extends Pick<ComposeRowTemplate, 'textSlots' | 'attributeSlots'>>(
 		owner: T,
@@ -1014,9 +1010,7 @@ function composedRowTemplate(
 		}),
 	};
 	if (dropped) {
-		console.warn(
-			`markless: ${repeatId} drops its row template - ${dropped} reads an unpassed prop`,
-		);
+		console.warn(`markless: ${repeatId} drops its row template - it reads prop ${dropped}`);
 		return undefined;
 	}
 	return composed;
@@ -1027,6 +1021,7 @@ export function marklessCsrRemapChildDomUpdate(
 	graphProps: ComposeGraphProps,
 	hostPrefix = '',
 	instancePath = '',
+	keepsCells = false,
 ): ComposeGraphRead | null {
 	const propName = marklessCompositionPropName(update.graphNodeId, update.path);
 	if (propName === null)
@@ -1037,7 +1032,23 @@ export function marklessCsrRemapChildDomUpdate(
 				}
 			: update;
 	const binding = marklessCompositionGraphProp(graphProps, propName);
-	if (binding === null) return null;
+	// A row's item has no route up; the kept row writes it into the child's own prop cell.
+	if (
+		binding === null &&
+		keepsCells &&
+		instancePath &&
+		graphProps!.find((prop) => prop.name === propName)?.rowItem === true
+	)
+		return { ...update, graphNodeId: marklessComposedGraphNodeId(update.graphNodeId, instancePath) };
+	if (binding === null) {
+		// Text opening or closing mixed children: the child's whole-element `{children}` write keeps to that one text node.
+		const text = graphProps!.find((prop) => prop.name === propName)!.text as ComposeGraphRead | undefined;
+		return text &&
+			JSON.stringify(update.target) === '{"kind":"text"}' &&
+			update.path.length === +(update.graphNodeId === 'prop:props')
+			? text
+			: null;
+	}
 	// The route table lists every prop written at the invocation site, so a name
 	// missing from it was never passed (or came through a static spread): the
 	// child already rendered its final value and there is nothing live to wire.

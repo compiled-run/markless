@@ -54,6 +54,9 @@ const makeWorkspace = async () => {
 	return root;
 };
 
+// Installs, the build and generated types, local secrets Vite reads, and macOS folder metadata.
+const GITIGNORE = 'node_modules/\n.output/\n.env\n.DS_Store\n';
+
 const exists = async (path: string) =>
 	stat(path)
 		.then(() => true)
@@ -309,8 +312,14 @@ test('an --editor that npm create kept as its own setting still picks the editor
 	const cases = [
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'zed' }, editor: 'zed' },
 		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'none' }, editor: 'none' },
-		{ env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' }, editor: 'vscode' },
-		{ env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' }, editor: 'vscode' },
+		{
+			env: { npm_config_user_agent: 'npm/12.0.1', npm_config_editor: 'vim' },
+			editor: 'vscode',
+		},
+		{
+			env: { npm_config_user_agent: 'pnpm/10.33.2', npm_config_editor: 'zed' },
+			editor: 'vscode',
+		},
 	] as const;
 	for (const { env, editor } of cases) {
 		const root = await makeWorkspace();
@@ -321,7 +330,7 @@ test('an --editor that npm create kept as its own setting still picks the editor
 	}
 });
 
-test('--editor writes only the chosen editor settings and names them in the README', async () => {
+test('--editor writes only the chosen editor settings, and the README is the same for every editor', async () => {
 	const written = {
 		vscode: ['.vscode/extensions.json', '.vscode/settings.json'],
 		zed: ['.zed/settings.json'],
@@ -353,9 +362,17 @@ test('--editor writes only the chosen editor settings and names them in the READ
 
 		const readme = await readFile(join(appRoot, 'README.md'), 'utf-8');
 		expect(readme).not.toContain('{{');
-		expect(readme.includes('.vscode/')).toBe(editor === 'vscode');
-		expect(readme.includes('.zed/')).toBe(editor === 'zed');
+		expect(readme).not.toContain('.vscode/');
+		expect(readme).not.toContain('.zed/');
 	}
+});
+
+// Zed's TSX grammar cannot parse `@{`, `@for` or `<style>`, so a TSX mapping breaks highlighting.
+test('the Zed settings install the TSRX extension and never open .tsrx as TSX', async () => {
+	const settings = JSON.parse(
+		await readFile(new URL('../templates/common/.zed/settings.json', import.meta.url), 'utf-8'),
+	) as unknown;
+	expect(settings).toEqual({ auto_install_extensions: { tsrx: true } });
 });
 
 test('--editor= form is accepted and an unknown editor lists the valid ones', async () => {
@@ -397,8 +414,10 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	const viteConfig = await readFile(join(appRoot, 'vite.config.ts'), 'utf-8');
 	const gitignore = await readFile(join(appRoot, '.gitignore'), 'utf-8');
 	const tsconfig = JSON.parse(await readFile(join(appRoot, 'tsconfig.json'), 'utf-8')) as {
+		contentMappers?: Array<{ package: string; extensions: string[] }>;
 		tsrx?: { compiler?: string };
-		compilerOptions: { jsx?: string; plugins: Array<{ name: string }> };
+		compilerOptions: Record<string, unknown>;
+		include: string[];
 	};
 	const vscodeSettings = JSON.parse(
 		await readFile(join(appRoot, '.vscode/settings.json'), 'utf-8'),
@@ -409,37 +428,40 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 
 	expect(packageJson.scripts).toMatchObject({
 		build: 'vp build',
-		check: 'vp check && markless-tsc',
+		check: 'vp check && vp run typecheck',
 		dev: 'vp dev',
-		doctor: 'node scripts/markless-doctor.mjs',
+		fmt: 'vp fmt',
+		lint: 'vp lint',
+		postinstall: "node -e \"import('@tsrx/oxc/compat').then((oxc) => oxc.setupCompatibility())\"",
 		preview: 'vp preview',
-		test: 'vp test',
+		test: 'vp test run',
+		'test:watch': 'vp test',
+		typecheck: 'node scripts/route-types.mjs && tsc --runExternalCode',
 	});
 	expect(packageJson.dependencies).toMatchObject({
 		'@markless/router': expect.any(String),
 		'@markless/core': expect.any(String),
-		nitro: expect.any(String),
 		'vite-plus': expect.any(String),
 	});
-	expect(packageJson.devDependencies).toMatchObject({
-		'@markless/analyzer': expect.any(String),
-		'@markless/compiler': expect.any(String),
-		'@markless/typescript-plugin': expect.any(String),
-		typescript: expect.any(String),
-		vite: expect.any(String),
-	});
-	// The upstream TSRX extension already claims `.tsrx` through its own language contribution,
-	// so the scaffold must NOT pin a `files.associations` entry: naming a language id that no
-	// longer exists is what silently kills syntax highlighting in a scaffolded app.
+	expect(packageJson.dependencies).not.toHaveProperty('nitro');
+	expect(Object.keys(packageJson.devDependencies ?? {}).toSorted()).toEqual([
+		'@markless/compiler',
+		'@tsrx/content-mapper',
+		'@tsrx/oxc',
+		'typescript',
+		'vite',
+	]);
+	// The TSRX extension claims `.tsrx` itself; a `files.associations` entry would name a language id it no longer has.
 	expect(vscodeSettings).toEqual({
+		'js/ts.experimental.useTsgo': true,
+		'js/ts.tsdk.path': 'node_modules/typescript',
+		'tsrx.autoClosingTags.enabled': true,
 		'emmet.includeLanguages': {
 			tsrx: 'html',
 		},
 	});
-	// Editor support comes from the upstream extension plus @markless/typescript-plugin.
-	// Recommending it (and never marking it unwanted) is the whole editor setup story.
 	expect(vscodeExtensions).toEqual({
-		recommendations: ['TSRX.tsrx-vscode-plugin'],
+		recommendations: ['TSRX.tsrx-vscode-plugin', 'TypeScriptTeam.native-preview'],
 	});
 	await expect(exists(join(appRoot, '.zed'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, 'AGENTS.md'))).resolves.toBe(false);
@@ -449,9 +471,8 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(exists(join(appRoot, '.gemini'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, '.copilot'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, '.cursor'))).resolves.toBe(false);
-	await expect(
-		readFile(join(appRoot, 'scripts/markless-doctor.mjs'), 'utf-8'),
-	).resolves.toBeTruthy();
+	expect(packageJson.scripts).not.toHaveProperty('doctor');
+	await expect(readdir(join(appRoot, 'scripts'))).resolves.toEqual(['route-types.mjs']);
 	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'public'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'nitro.config.ts'))).resolves.toBe(false);
@@ -465,22 +486,34 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(viteConfig).not.toContain('@vitejs/devtools');
 	expect(viteConfig).not.toContain('DevTools');
 	expect(viteConfig).not.toContain('nitro()');
-	expect(gitignore).toBe(
-		'node_modules/\ndist/\n.vite/\n.markless/\n.output/\n*.log\n.DS_Store\n',
-	);
+	expect(gitignore).toBe(GITIGNORE);
 	await expect(exists(join(appRoot, 'gitignore'))).resolves.toBe(false);
 	await expect(readFile(join(appRoot, 'tsconfig.json'), 'utf-8')).resolves.not.toContain('tsx');
 	await expect(exists(join(appRoot, 'pages/index.tsx'))).resolves.toBe(false);
-	// The nested upstream TypeScript plugin reaches the Markless compiler only through this
-	// top-level declaration. Drop it and the scaffolded app opens with a silently dead editor.
-	expect(tsconfig.tsrx?.compiler).toBe('@markless/compiler/editor');
-	// Importing a component with its .tsrx extension resolves to a TSX service script;
-	// without a jsx setting TypeScript reports TS6142 on that import.
-	expect(tsconfig.compilerOptions.jsx).toBe('preserve');
-	expect(tsconfig.compilerOptions.plugins.map((plugin) => plugin.name)).toEqual([
-		'@markless/typescript-plugin',
-		'@markless/router/typescript-plugin',
+	expect(tsconfig.contentMappers).toEqual([
+		{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
 	]);
+	expect(tsconfig.tsrx?.compiler).toBe('@markless/compiler/editor');
+	// The content mapper hands TypeScript JSX; without a jsx setting every element is TS17004.
+	expect(tsconfig.compilerOptions).toEqual({
+		jsx: 'preserve',
+		noEmit: true,
+		allowImportingTsExtensions: true,
+		skipLibCheck: true,
+		types: ['vite/client'],
+	});
+	expect(tsconfig.include).toEqual([
+		'.output/markless/types/routes.d.ts',
+		'document.tsrx',
+		'pages',
+		'vite.config.ts',
+	]);
+	await expect(exists(join(appRoot, 'markless-router-env.d.ts'))).resolves.toBe(false);
+	expect(viteConfig).not.toContain('markless-router-env');
+	expect(viteConfig).toContain("lint: {\n\t\tcategories: { correctness: 'error' },\n\t},");
+	expect(viteConfig).toContain("ignorePatterns: ['**/*.tsrx', 'pnpm-workspace.yaml'],");
+	// `test` passes on a new app before it has a test file.
+	expect(viteConfig).toContain('test: {\n\t\tpassWithNoTests: true,\n\t},');
 });
 
 // `npm pack` in a child process took 2 to 7 s at load average 90 to 110 on 18 cores, about 0.6 s of it CPU.
@@ -503,10 +536,73 @@ test('packs no repository agent configuration templates', async () => {
 	expect(packedPaths).not.toContain(
 		'templates/common/.claude/skills/markless-debugging/SKILL.md',
 	);
-	expect(packedPaths).toContain('templates/common/scripts/markless-doctor.mjs');
+	expect(packedPaths).not.toContain('templates/common/scripts/markless-doctor.mjs');
 	expect(packedPaths).toContain('templates/common/gitignore');
 	expect(packedPaths).not.toContain('templates/common/.gitignore');
 }, 30_000);
+
+test('every starter type-checks exactly the files and folders it writes, with the TypeScript 7 editor setup', async () => {
+	for (const starter of STARTER_CHOICES.map((choice) => choice.value)) {
+		const root = await makeWorkspace();
+		await new CreateProgram().run(
+			['typed-app', '--starter', starter, '--editor', 'vscode', '--no-install', '--no-git'],
+			runtime(root),
+		);
+		const appRoot = join(root, 'typed-app');
+		const tsconfig = JSON.parse(await readFile(join(appRoot, 'tsconfig.json'), 'utf-8')) as {
+			contentMappers: unknown;
+			tsrx: unknown;
+			compilerOptions: Record<string, unknown>;
+			include: string[];
+		};
+		expect(tsconfig.contentMappers, starter).toEqual([
+			{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
+		]);
+		expect(tsconfig.tsrx, starter).toEqual({ compiler: '@markless/compiler/editor' });
+		expect(tsconfig.compilerOptions.plugins, starter).toBeUndefined();
+		const [routeTypes, ...written] = tsconfig.include;
+		expect(routeTypes, starter).toBe('.output/markless/types/routes.d.ts');
+		for (const path of written) {
+			await expect(exists(join(appRoot, path)), `${starter} ${path}`).resolves.toBe(true);
+		}
+		const settings = JSON.parse(
+			await readFile(join(appRoot, '.vscode/settings.json'), 'utf-8'),
+		) as Record<string, unknown>;
+		expect(settings, starter).toMatchObject({
+			'js/ts.experimental.useTsgo': true,
+			'tsrx.autoClosingTags.enabled': true,
+			'emmet.includeLanguages': { tsrx: 'html' },
+		});
+		const extensions = JSON.parse(
+			await readFile(join(appRoot, '.vscode/extensions.json'), 'utf-8'),
+		) as { recommendations: string[] };
+		expect(extensions.recommendations, starter).toEqual([
+			'TSRX.tsrx-vscode-plugin',
+			'TypeScriptTeam.native-preview',
+		]);
+	}
+	const includes = async (starter: string) => {
+		const root = await makeWorkspace();
+		await new CreateProgram().run(
+			['typed-app', '--starter', starter, '--no-install', '--no-git'],
+			runtime(root),
+		);
+		return (
+			JSON.parse(await readFile(join(root, 'typed-app/tsconfig.json'), 'utf-8')) as {
+				include: string[];
+			}
+		).include.slice(1);
+	};
+	expect(await includes('full-stack')).toEqual([
+		'api',
+		'document.tsrx',
+		'middleware',
+		'pages',
+		'test',
+		'vite.config.ts',
+	]);
+	expect(await includes('docs')).toEqual(['components', 'document.tsrx', 'vite.config.ts']);
+});
 
 test('generates app and full-stack status pages under pages', async () => {
 	await Promise.all(
@@ -531,17 +627,13 @@ test('generates app and full-stack status pages under pages', async () => {
 			expect(tsconfigJson).toContain('"compiler": "@markless/compiler/editor"');
 			expect(tsconfigJson).not.toContain('"404.tsrx"');
 			expect(tsconfigJson).not.toContain('"500.tsrx"');
-			expect(gitignore).toContain('node_modules/');
-			expect(gitignore).toContain('dist/');
-			expect(gitignore).toContain('.vite/');
-			expect(gitignore).toContain('*.log');
-			expect(gitignore).toContain('.DS_Store');
+			expect(gitignore).toBe(GITIGNORE);
 			await expect(exists(join(appRoot, 'gitignore'))).resolves.toBe(false);
 		}),
 	);
 });
 
-test('generates docs with MDX routes and component layouts only', async () => {
+test('generates docs with MDX routes and the components they show', async () => {
 	const root = await makeWorkspace();
 	const program = new CreateProgram();
 
@@ -555,14 +647,15 @@ test('generates docs with MDX routes and component layouts only', async () => {
 	await expect(exists(join(appRoot, 'document.tsrx'))).resolves.toBe(true);
 	await expect(exists(join(appRoot, 'pages/index.tsrx'))).resolves.toBe(false);
 	await expect(exists(join(appRoot, 'pages/docs/index.mdx'))).resolves.toBe(true);
-	await expect(exists(join(appRoot, 'components/docs/Sidebar.tsrx'))).resolves.toBe(true);
-	await expect(exists(join(appRoot, 'components/layouts/DocsLayout.tsrx'))).resolves.toBe(true);
+	await expect(readdir(join(appRoot, 'components'))).resolves.toEqual(['docs']);
+	await expect(
+		readdir(join(appRoot, 'components/docs')).then((names) => names.toSorted()),
+	).resolves.toEqual(['Article.tsrx', 'Nav.tsrx']);
 	expect(indexMdx).toContain('# Markless Router Docs');
-	expect(catchAllMdx).toContain('<DocsLayout');
-	expect(catchAllMdx).toContain('</DocsLayout>');
-	expect(catchAllMdx).toContain(
-		"import DocsLayout from '../../components/layouts/DocsLayout.tsrx';",
-	);
+	expect(catchAllMdx).toContain('<Nav />');
+	expect(catchAllMdx).toContain('<Article title="Guide">');
+	expect(catchAllMdx).toContain('</Article>');
+	expect(catchAllMdx).toContain("import Article from '../../components/docs/Article.tsrx';");
 	expect(viteConfig).not.toContain('mdx');
 
 	await expect(exists(join(appRoot, 'content'))).resolves.toBe(false);
@@ -571,12 +664,12 @@ test('generates docs with MDX routes and component layouts only', async () => {
 	await expect(exists(join(appRoot, 'nitro.config.ts'))).resolves.toBe(false);
 });
 
-test('scaffolded manifests pin @markless deps to the publishing cli version, never workspace links', async () => {
+test('scaffolded manifests pin every dependency to an exact version, @markless to the publishing cli version', async () => {
 	const cliManifest = JSON.parse(
 		await readFile(new URL('../package.json', import.meta.url), 'utf-8'),
 	) as { version: string };
 	expect(cliManifest.version).toMatch(/^\d+\.\d+\.\d+/);
-	const expectedRange = `^${cliManifest.version}`;
+	const expectedRange = cliManifest.version;
 
 	await Promise.all(
 		(['node', 'bun'] as const).map(async (format) => {
@@ -594,9 +687,9 @@ test('scaffolded manifests pin @markless deps to the publishing cli version, nev
 
 			expect(appManifest.dependencies['@markless/core']).toBe(expectedRange);
 			expect(appManifest.dependencies['@markless/router']).toBe(expectedRange);
-			expect(appManifest.devDependencies['@markless/analyzer']).toBe(expectedRange);
+			expect(appManifest.devDependencies['@markless/analyzer']).toBeUndefined();
 			expect(appManifest.devDependencies['@markless/compiler']).toBe(expectedRange);
-			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBe(expectedRange);
+			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBeUndefined();
 			for (const [name, range] of [
 				...Object.entries(appManifest.dependencies),
 				...Object.entries(appManifest.devDependencies),
@@ -605,10 +698,12 @@ test('scaffolded manifests pin @markless deps to the publishing cli version, nev
 				expect(range, `${format} dep ${name}`).not.toContain('catalog:');
 				expect(range, `${format} dep ${name}`).not.toContain('link:');
 				expect(range, `${format} dep ${name}`).not.toContain('file:');
+				expect(range, `${format} dep ${name}`).toMatch(
+					/^(npm:@[\w-]+\/[\w-]+@)?\d+\.\d+\.\d+(-[\w.-]+)?$/,
+				);
 			}
 		}),
 	);
-
 });
 
 test('a node-format manifest lets npm and pnpm install the vite-plus vite alias', async () => {
@@ -618,14 +713,41 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 	const manifest = JSON.parse(await readFile(join(root, 'alias-app/package.json'), 'utf-8')) as {
 		devDependencies: Record<string, string>;
 		overrides?: Record<string, string>;
-		pnpm?: { peerDependencyRules?: { allowAny?: string[] } };
+		pnpm?: unknown;
 	};
 
 	// The alias installs under vite-plus-core's own version, outside the exact vite peer the router and bundler declare:
-	// npm refuses the install unless the override names it, and pnpm warns unless told to allow it.
+	// npm refuses the install unless the override names it; pnpm's rule lives in pnpm-workspace.yaml.
 	expect(manifest.devDependencies.vite).toMatch(/^npm:@voidzero-dev\/vite-plus-core@/);
 	expect(manifest.overrides).toEqual({ vite: '$vite' });
-	expect(manifest.pnpm?.peerDependencyRules?.allowAny).toEqual(['vite']);
+	// pnpm 12 ignores the `pnpm` field and warns about it on every command.
+	expect(manifest.pnpm).toBeUndefined();
+});
+
+test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing pnpm reads', async () => {
+	const cases = [
+		['pnpm/12.29.0 npm/? node/v24.15.0', "overrides:\n  'vite:peer': '*'\n"],
+		['pnpm/12.16.0 npm/? node/v24.15.0', 'peerDependencyRules:\n  allowAny:\n    - vite\n'],
+		['pnpm/10.33.2 npm/? node/v24.15.0', 'peerDependencyRules:\n  allowAny:\n    - vite\n'],
+	] as const;
+	for (const [userAgent, settings] of cases) {
+		const root = await makeWorkspace();
+		await new CreateProgram().run(
+			['pnpm-app', '--yes', '--no-install', '--no-git', '--agents', 'none'],
+			runtime(root, { env: { npm_config_user_agent: userAgent } }),
+		);
+		await expect(
+			readFile(join(root, 'pnpm-app/pnpm-workspace.yaml'), 'utf-8'),
+			userAgent,
+		).resolves.toBe(settings);
+	}
+
+	const root = await makeWorkspace();
+	await new CreateProgram().run(
+		['npm-app', '--yes', '--no-install', '--no-git', '--agents', 'none'],
+		runtime(root, { env: { npm_config_user_agent: 'npm/11.6.2 node/v24.15.0' } }),
+	);
+	await expect(exists(join(root, 'npm-app/pnpm-workspace.yaml'))).resolves.toBe(false);
 });
 
 test('tells every package manager a dev command it accepts, in the output and the README', async () => {
@@ -655,6 +777,9 @@ test('tells every package manager a dev command it accepts, in the output and th
 
 		expect(stdoutWrites.join(''), userAgent).toContain(`\n  ${command}\n`);
 		expect(readme, userAgent).toContain(`\n${command}\n`);
+		for (const script of ['test', 'typecheck', 'build']) {
+			expect(readme, userAgent).toContain(`\n${command.replace(/dev$/, script)}\n`);
+		}
 	}
 });
 
@@ -741,7 +866,7 @@ const MANAGER_LANES = [
 		flavor: 'pnpm',
 		format: 'node',
 		manager: 'pnpm',
-		standaloneArgs: ['install', '--ignore-workspace'],
+		standaloneArgs: ['install'],
 		userAgent: 'pnpm/10.33.2 npm/? node/v24.15.0',
 	},
 	{
@@ -1003,14 +1128,16 @@ test('refuses, explains, and still succeeds when a declared member cannot instal
 			`To install: run \`${manager} install\` at ${root}, or move packages/newapp outside that workspace.`,
 		);
 		// A skipped install is not a failed one: the app is still scaffolded.
-		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(true);
+		await expect(exists(join(root, 'packages/newapp', 'package.json')), flavor).resolves.toBe(
+			true,
+		);
 	}
 });
 
 test('installs a declared member on its own when the manager offers a way to', async () => {
 	const expected: Record<string, readonly string[]> = {
 		npm: ['install', '--workspaces=false'],
-		pnpm: ['install', '--ignore-workspace'],
+		pnpm: ['install'],
 		'yarn-berry': ['install'],
 	};
 
@@ -1109,6 +1236,8 @@ test('asks how to install an app that would land inside a workspace it does not 
 		"packages:\n  - 'packages/*'\n  - 'newapp'\n",
 	);
 	expect(spawnCalls).toEqual([{ args: ['install'], command: 'pnpm', cwd: root }]);
+	// A member's own pnpm-workspace.yaml would make pnpm treat it as a separate project.
+	await expect(exists(join(root, 'newapp/pnpm-workspace.yaml'))).resolves.toBe(false);
 });
 
 test('keeps the app separate when the prompt is answered that way', async () => {
@@ -1120,9 +1249,7 @@ test('keeps the app separate when the prompt is answered that way', async () => 
 
 	expect(events.join('\n')).toContain(`Workspace: Separate from ${root}`);
 	await expect(readFile(join(root, 'pnpm-workspace.yaml'), 'utf-8')).resolves.toBe(before);
-	expect(spawnCalls).toEqual([
-		{ args: ['install', '--ignore-workspace'], command: 'pnpm', cwd: join(root, 'newapp') },
-	]);
+	expect(spawnCalls).toEqual([{ args: ['install'], command: 'pnpm', cwd: join(root, 'newapp') }]);
 });
 
 test('never asks, and never reports a workspace, for an app that is already a member', async () => {
@@ -1264,11 +1391,13 @@ test('scaffolding the frameless shape installs only the new app', async () => {
 
 	expect(spawnCalls).toEqual([
 		{
-			args: ['install', '--ignore-workspace'],
+			args: ['install'],
 			command: 'pnpm',
 			cwd: join(root, 'nested/newapp'),
 		},
 	]);
+	// pnpm stops its walk up at the app's own pnpm-workspace.yaml.
+	await expect(exists(join(root, 'nested/newapp/pnpm-workspace.yaml'))).resolves.toBe(true);
 	await expect(readFile(join(root, 'pnpm-workspace.yaml'), 'utf-8')).resolves.toBe(workspaceYaml);
 	await expect(exists(join(root, 'node_modules'))).resolves.toBe(false);
 	await expect(exists(join(root, 'pnpm-lock.yaml'))).resolves.toBe(false);

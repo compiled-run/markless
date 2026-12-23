@@ -14,7 +14,6 @@ coverage/
 .vite/
 # compiled-run/markless-ecosystem-ci, fetched by scripts/ci/ecosystem-ci.mjs
 .ecosystem-ci/
-markless-router-env.d.ts
 playwright-report/
 test-results/
 .vitest-attachments/
@@ -42,6 +41,8 @@ goals/
 packages/vitest-browser/.vitest-attachments/
 packages/vitest-browser/browser/__screenshots__/
 packages/vitest-browser/browser/element-address/generated/
+# Every Iconify pack's icon names, written on install by @markless/ui's prepare script.
+packages/headless/components/src/icons/packs.d.ts
 packages/headless/*/.vitest-attachments/
 packages/headless/*/test/__screenshots__/
 .fable-codex/
@@ -58,7 +59,8 @@ CLAUDE.md.bak
 goals/
 /output/
 docs/goals/
-.markless/
+# build facts of a client build whose output is dist/ rather than .output/public/
+markless/build/
 
 # raw per-sample benchmark data stays local; results keep summary, run and results files
 demos/interaction-benchmark/results/**/raw.jsonl

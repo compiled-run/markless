@@ -9,15 +9,19 @@ import {
 	compileTsrxModule,
 	componentEdgeSymbolRoutes,
 	emitSymbolResolverModule,
+	importedNestedPartRows,
+	importedRowArmMints,
 	importedNestedRepeats,
 	importedNestedRowCollections,
 	importedEmptyArmSlots,
 	importedRowBranchMints,
+	importedRowTextRuns,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,
 	importedSymbolRoutes,
 	linkedRenderDataBoundarySymbols,
+	emitPageReloadRunnerModule,
 	moduleInterfaceHash,
 	prerenderInterfacesComplete,
 	type BoundSymbolResolverRow,
@@ -27,7 +31,11 @@ import {
 	type RenderDataArtifact,
 	type RuntimeDemandMapArtifact,
 	type RuntimeDemandMapRecordKind,
+	type SemanticModuleImport,
 	type ServedRenderDataArtifact,
+	isEventAttribute,
+	normalizeEventName,
+	type SemanticGraphArtifact,
 } from '@markless/compiler';
 import {
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -47,6 +55,7 @@ import type {
 } from './types.ts';
 import {
 	MARKLESS_VIRTUAL_PREFIX,
+	PLAIN_EXPORT_IMPORTS_META,
 	SMALL_SYMBOL_DIRECT_LOAD_LIMIT,
 	demandsOverlay,
 	emitOverlayLoaderInstall,
@@ -343,41 +352,102 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const classDemandMap =
 		compiledForAllClasses.runtimeDemandMaps?.[runtimeDemandClass] ??
 		compiledForAllClasses.runtimeDemandMap;
+	// Only the client build passes server module imports, so only its compile names before-shown symbols.
+	const beforeShown = new Set(compiledForAllClasses.serverModuleReach.beforeShownSymbolIds);
+	const pageReloads = new Map(
+		compiledForAllClasses.serverModuleReach.pageReloads.map((reload) => [reload.symbolId, reload] as const),
+	);
 	const compiled = {
 		...compiledForAllClasses,
 		runtimeDemandMap: servedScalarPlans
 			? withServedScalarDemand(classDemandMap, servedScalarPlans)
 			: classDemandMap,
+		// Code that runs only before the page is shown and reaches a server module ships in no browser chunk; an async
+		// value's runner ships as a request for its value from the page's own address.
+		...((beforeShown.size > 0 || pageReloads.size > 0) && {
+			symbolModules: {
+				...compiledForAllClasses.symbolModules,
+				modules: compiledForAllClasses.symbolModules.modules.flatMap((module) => {
+					if (beforeShown.has(module.symbolId)) return [];
+					const reload = pageReloads.get(module.symbolId);
+					return reload
+						? [{ ...module, source: emitPageReloadRunnerModule(reload.symbolId, reload.graphNodeId) }]
+						: [module];
+				}),
+			},
+		}),
 	};
+	const browserRunSites = new Map(
+		compiled.serverModuleReach.browserRunSites.map((site) => [site.symbolId, site] as const),
+	);
 	const executionLogModuleHookMode =
 		input.executionLogModuleHooks === false ? 'never' : input.executionLog;
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
 		scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 	);
-	const symbolSources = await Promise.all(
-		compiled.symbolModules.modules.map(async (module, index) =>
-			injectExecutionLogModuleHook(
-				await stripEmittedTypes(
-					rewriteSymbolModuleExport(module.source, module.exportName, symbolExportNames[index]!),
+	const siblingSymbolImports = (module: (typeof compiled.symbolModules.modules)[number]) =>
+		(module.symbolImports ?? [])
+			.map(({ symbolId, localName }) => {
+				const index = compiled.symbolModules.modules.findIndex(
+					(candidate) => candidate.symbolId === symbolId,
+				);
+				return `import { ${symbolExportNames[index]} as ${localName} } from ${JSON.stringify(symbolVirtualModuleId(input.filename, symbolId))};\n`;
+			})
+			.join('');
+	const symbolModuleSource = async (module: (typeof compiled.symbolModules.modules)[number]) =>
+		injectExecutionLogModuleHook(
+			siblingSymbolImports(module) +
+				(await stripEmittedTypes(
+					rewriteSymbolModuleExport(
+						module.source,
+						module.exportName,
+						scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
+					),
 					symbolVirtualModuleId(input.filename, module.symbolId),
-				),
-				`symbol:${module.symbolId}`,
-				executionLogModuleHookMode,
-			),
+				)),
+			`symbol:${module.symbolId}`,
+			executionLogModuleHookMode,
+		);
+	const symbolSources = await Promise.all(compiled.symbolModules.modules.map(symbolModuleSource));
+	const childServerReads = new Map(
+		await Promise.all(
+			(input.dev ? compiledForAllClasses.symbolModules.modules : []).flatMap((module) => {
+				const reload = pageReloads.get(module.symbolId);
+				return reload?.needs
+					? [
+							symbolModuleSource(module).then(
+								(browserSource) =>
+									[module.symbolId, { source: input.filename, graphNodeId: reload.graphNodeId, browserSource }] as const,
+							),
+						]
+					: [];
+			}),
 		),
 	);
-	const symbolGroups =
+	const groupsSymbols =
 		input.experimentalNativePacking &&
-		normalizeExecutionLogMode(executionLogModuleHookMode) === 'never'
-			? planSymbolGroups(
-					compiled.symbolModules.modules.map((module, index) => ({
-						symbolId: module.symbolId,
-						kind: module.kind,
-						source: symbolSources[index]!,
-					})),
-					(member) => symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
-				)
-			: [];
+		normalizeExecutionLogMode(executionLogModuleHookMode) === 'never';
+	const handlerComponents = groupsSymbols ? componentsOfHandlers(compiled) : undefined;
+	// A symbol a sibling imports keeps a module of its own to import from.
+	const importedSiblings = new Set(
+		compiled.symbolModules.modules.flatMap((module) =>
+			(module.symbolImports ?? []).map(({ symbolId }) => symbolId),
+		),
+	);
+	const symbolGroups = groupsSymbols
+		? planSymbolGroups(
+				compiled.symbolModules.modules.map((module, index) => ({
+					symbolId: module.symbolId,
+					kind: module.kind,
+					source: symbolSources[index]!,
+					component: handlerComponents?.get(module.symbolId),
+				})),
+				(member) =>
+					importedSiblings.has(member.symbolId)
+						? undefined
+						: symbolGroupKey(member.symbolId, member.kind, compiled.runtimeDemandMap),
+			)
+		: [];
 	const symbolModuleIds = new Map<string, string>();
 	for (const group of symbolGroups)
 		for (const symbolId of group.symbolIds)
@@ -422,7 +492,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		buildId: input.buildId,
 		symbols: resolverSymbols,
 		boundSymbols: importedBoundRows,
-		importedCaptureRows: importedBoundRows.some((row) => row.loaderSymbolId !== undefined),
+		importedCaptureRows: importedBoundRows.some((row) => row.loaderSymbolId !== undefined || row.behavior === true),
 	});
 	const symbolRoutes = componentEdgeSymbolRoutes(compiled, input.artifactChildMaterializations);
 	// Plan lookups follow only the edges whose module can answer one.
@@ -433,6 +503,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				'selfRecursive' in route && route.selfRecursive
 					? compiled.moduleGraphInterface
 					: input.importedModuleInterfaces?.[route.importSource],
+				compiled.moduleGraphInterface.asyncPlanes?.async === true,
 			),
 	);
 	const symbolManifestEntries = [
@@ -511,11 +582,10 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const storageCells = compiled.moduleGraphInterface.render.components.some(
 		(component) => component.storageCells === true,
 	);
-	const pageNeedsFullResume = needsFullResume(
-		compiled.protocolState,
-		compiled.protocolView,
-		compiled.runtimeDemandMap,
-	);
+	// A page updated in place writes its url into the graph, which only the full runtime holds.
+	const pageNeedsFullResume =
+		compiled.semanticGraph.pageQueryInPlace === true ||
+		needsFullResume(compiled.protocolState, compiled.protocolView, compiled.runtimeDemandMap);
 	const prerenderClosureNeedsWake =
 		pageNeedsFullResume || (input.prerenderRecords === true && linkedChildHasBrowserTriggers);
 	const emitsPrerenderWakeVariant =
@@ -555,6 +625,13 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 			: {}),
 		...(input.directCsr === true && compiled.publicRenderModule.moduleSource
 			? { directCsr: true }
+			: {}),
+		...(compiled.publicRenderModule.plainExports
+			? {
+					plainExports: compiled.publicRenderModule.plainExports.names.map(
+						(entry) => entry.exportName,
+					),
+				}
 			: {}),
 	};
 	// The settle module and the fill plan travel together: both exist only for a
@@ -619,7 +696,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 									input.filename,
 									input.moduleId ?? input.filename,
 								)
-							: compiled.publicRenderModule.renderDataModuleSource,
+							: renderDataModuleSourceFor(compiled, input.environment),
 					},
 				]
 			: []),
@@ -697,6 +774,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 				rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 				rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+				behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 				updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 				streamsArms: authorsPendingArm(compiled.semanticGraph.markup),
 				runtimeDemandMap: compiled.runtimeDemandMap,
@@ -709,6 +787,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				// pages (artifact-shaped package children) emit ordinary render
 				// data, so records mode must not import from it.
 				needsFullResume: prerenderClosureNeedsWake,
+				followsPageUrl: compiled.semanticGraph.pageQueryInPlace === true,
 				// Trigger groups are the staged FIRST choice, not a replacement:
 				// the unmatched-interaction fallback derives from the render-data
 				// surface, so staged modules keep their prerenderDataId.
@@ -730,8 +809,11 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
 				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
 				linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
+				linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+				linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
 				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 				rosterDerivation,
 				hasLiveSharedState,
@@ -757,6 +839,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+							behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 							updateMoments: compiled.moduleGraphInterface.updateMoments === true,
 							runtimeDemandMap: compiled.runtimeDemandMap,
 							executionLog: input.executionLog,
@@ -771,8 +854,11 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
 							linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
 							linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
+							linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+							linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 							linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 							linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+							linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
 							linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 							prerenderTriggerGroups: prerenderTriggerGroups.map((group, index) => ({
 								...group,
@@ -856,6 +942,12 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							symbolId: module.symbolId,
 							exportName: symbolExportNames[index]!,
 							source: symbolSources[index]!,
+							...(browserRunSites.has(module.symbolId) && {
+								browserRunSite: browserRunSites.get(module.symbolId),
+							}),
+							...(childServerReads.has(module.symbolId) && {
+								childServerRead: childServerReads.get(module.symbolId),
+							}),
 						},
 					],
 		),
@@ -934,17 +1026,27 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					renderDataId,
 					environment: input.environment ?? 'lib',
 					rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+					behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 					linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
 					linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
 				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
 				linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
+				linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
 				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
 				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+				linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
 				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
 					clientOutput: input.clientOutput ?? 'full',
 					executionLog: input.executionLog,
 					headInjections: headInjections.length > 0 ? headInjections : undefined,
 					storageSeeds: storageSeeds.length > 0 ? storageSeeds : undefined,
+					serverOnlyPropReads: compiled.semanticGraph.serverOnlyProps?.flatMap(
+						({ propName, reads, wholeRead }) =>
+							reads.length > 0 || wholeRead
+								? [{ propName, reads, ...(wholeRead && { wholeRead }) }]
+								: [],
+					),
 					storageSeedImports: importedStorageSeedSources(
 						compiled.semanticGraph.componentEdges,
 						input.importedModuleInterfaces,
@@ -974,6 +1076,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					storageCells,
 					hasIdleEvents: moduleHasIdleEvents(compiled.semanticGraph),
 					globalEventNames: moduleGlobalEventNames(compiled.semanticGraph),
+					fieldReads: moduleFieldReads(compiled.semanticGraph),
 					runtimeDemandMap: compiled.runtimeDemandMap,
 					resumeModuleUrl: input.resumeModuleUrl,
 					scalarActions: input.includeScalarActionPlans
@@ -999,6 +1102,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					sharedDefinitionExports: compiled.moduleGraphInterface?.sharedDefinitions?.map(
 						(published) => published.exportName,
 					),
+					plainExports: compiled.publicRenderModule.plainExports,
 					hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
 					symbols: symbolRows,
 					behaviorSymbols,
@@ -1008,16 +1112,29 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 				input.filename,
 			)),
 		map: null,
+		...(compiled.publicRenderModule.plainExports?.importSources.length
+			? {
+					meta: {
+						[PLAIN_EXPORT_IMPORTS_META]: compiled.publicRenderModule.plainExports.importSources,
+					},
+				}
+			: {}),
 		virtualModules,
 		manifest,
 		compilerWarnings,
 		moduleGraphInterface: compiled.moduleGraphInterface,
 		interfaceHash: moduleInterfaceHash(compiled.moduleGraphInterface),
 		moduleImports: compiled.semanticGraph.moduleImports,
+		...(compiled.serverModuleReach.drawnInBrowser ? {} : { drawnInBrowser: false as const }),
 		stylesheetImports,
 		importOrder,
 		artifactChildren: artifactChildCandidates(compiled),
-		propFlow: modulePropFlow(compiled, moduleDiagnostics(compiled), input.source),
+		propFlow: modulePropFlow(
+			compiled,
+			moduleDiagnostics(compiled),
+			input.source,
+			input.serverReadFacts?.(compiled, input.source, input.pageAddressProps),
+		),
 		importedConstantRequests: compiled.semanticGraph.componentEdges.flatMap((edge) =>
 			edge.props.flatMap((prop) =>
 				'importedConstants' in prop ? (prop.importedConstants ?? []) : [],
@@ -1165,20 +1282,6 @@ function importedStorageSeedSources(
 	return [...sources];
 }
 
-// The first edge to use a name also answers by it, for walks that only know a name; a later same-named one does not.
-function bareNameImportAliases(
-	edges: ReadonlyArray<{ readonly childComponentName: string; readonly importSource?: string }>,
-	importedComponents: ReadonlyMap<string, { readonly source: string; readonly local: string }>,
-): ReadonlyArray<readonly [string, { readonly source: string; readonly local: string }]> {
-	const claimed = new Map<string, { readonly source: string; readonly local: string }>();
-	for (const edge of edges) {
-		if (!edge.importSource || claimed.has(edge.childComponentName)) continue;
-		const entry = importedComponents.get(edge.importSource);
-		if (entry) claimed.set(edge.childComponentName, entry);
-	}
-	return [...claimed];
-}
-
 // A client module whose linked render data is canonical also ships the served subset a component-row build reads.
 function withServedRenderData<T extends ReturnType<typeof linkedSymbolInput>>(
 	linkInput: T,
@@ -1197,9 +1300,28 @@ function withServedRenderData<T extends ReturnType<typeof linkedSymbolInput>>(
 
 // A page that mounts this module from its render data alone still needs the behavior runtime loader.
 function clientBehaviorsLoader(compiled: CompileTsrxModuleResult): string[] {
-	const line = behaviorsLoader(compiled.runtimeDemandMap, compiled.moduleGraphInterface.behaviorRecords === true);
+	const line = behaviorsLoader(
+		compiled.runtimeDemandMap,
+		compiled.moduleGraphInterface.behaviorRecords === true,
+		compiled.moduleGraphInterface.behaviorCallbacks === true,
+	);
 	return line ? [line] : [];
 }
+
+function renderDataModuleSourceFor(
+	compiled: CompileTsrxModuleResult,
+	environment: TransformTsrxModuleInput['environment'],
+): string {
+	const module = compiled.publicRenderModule;
+	return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;
+}
+
+// Each composes a component's keyed rows; only a component whose rows need one names it.
+const ROW_HOST_MODULES = {
+	marklessRowHosts: 'row-composition',
+	marklessRowValues: 'row-value-arms',
+	marklessRowValueHosts: 'row-value-hosts',
+} as const;
 
 async function prerenderDataModuleSource(
 	compiled: CompileTsrxModuleResult,
@@ -1265,7 +1387,7 @@ async function prerenderDataModuleSource(
 			.map((module) => [module.symbolId, module]),
 	);
 	const componentEntries: Array<{ name: string; data: string; functions: string[] }> = [];
-	let qualifiesRows = false;
+	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
 	let namesAttributes = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1276,10 +1398,12 @@ async function prerenderDataModuleSource(
 			// gate adds no payload byte to the modules it turns the pass on for.
 			rootsWidget,
 			projectsIntoRows,
+			passesRowValues,
 			spreadsAttributes,
 			...record
 		} = definition as Readonly<Record<string, unknown>> & {
 			readonly projectsIntoRows?: boolean;
+			readonly passesRowValues?: boolean;
 			readonly spreadsAttributes?: boolean;
 			readonly residueReaderSource?: string;
 			readonly residueReaderImports?: ReadonlyArray<{
@@ -1339,11 +1463,16 @@ async function prerenderDataModuleSource(
 					`${renderDataId}:reader:${String(definition.name)}`,
 				)
 			: undefined;
-		if (projectsIntoRows) qualifiesRows = true;
+		const rowHosts = passesRowValues
+			? projectsIntoRows
+				? 'marklessRowValueHosts'
+				: 'marklessRowValues'
+			: projectsIntoRows && 'marklessRowHosts';
+		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
 		const functions = [
 			...(reader ? [`readResidue:${reader}`] : []),
-			...(projectsIntoRows ? ['rowHosts:marklessRowHosts'] : []),
+			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
 			...(initializers.size
 				? [
@@ -1405,14 +1534,14 @@ async function prerenderDataModuleSource(
 			(entry) =>
 				`import { marklessPrerenderData as ${entry.local} } from ${JSON.stringify(entry.source)};`,
 		),
-		...(qualifiesRows
-			? ["import { marklessRowHosts } from '@markless/web/fns/row-qualified-view';"]
-			: []),
+		...[...rowHostImports].map(
+			(name) => `import { ${name} } from '@markless/web/fns/${ROW_HOST_MODULES[name]}';`,
+		),
 		...(namesAttributes
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
 			: []),
 		...preludes,
-		served ? served.renderDataModuleSource : compiled.publicRenderModule.renderDataModuleSource,
+		served ? served.renderDataModuleSource : renderDataModuleSourceFor(compiled, environment),
 		...factored.factories,
 		`const marklessPrerenderComponents = {${componentEntries
 			.map(
@@ -1424,16 +1553,45 @@ async function prerenderDataModuleSource(
 		`\trootComponentName: ${JSON.stringify(compiled.renderData.root?.componentName ?? null)},`,
 		'\trenderData: marklessRenderData,',
 		'\tcomponents: marklessPrerenderComponents,',
-		`\timports: {${[...importedComponents, ...bareNameImportAliases(compiled.semanticGraph.componentEdges, importedComponents)].map(([name, entry]) => `${JSON.stringify(name)}:${entry.local}`).join(',')}},`,
+		`\timports: {${[...importedComponents].map(([name, entry]) => `${JSON.stringify(name)}:${entry.local}`).join(',')}},`,
 		'};',
 	].join('\n');
 }
 
 export async function preflightTsrxModuleDiagnostics(
 	input: CompiledTransformInput,
+	// The imports the linked facts in `input` were resolved for.
+	linkedImports?: ReadonlyArray<SemanticModuleImport>,
 ): Promise<void> {
-	const { blockingDiagnostics } = await compileWithBlockingDiagnostics(input);
+	const { compiled, blockingDiagnostics } = await compileWithBlockingDiagnostics(input);
+	// Children linked for other imports cannot judge text that parsed; the compile that resolves its own imports will.
+	if (
+		linkedImports &&
+		!blockingDiagnostics.some((diagnostic) => diagnostic.phase === 'parse') &&
+		!sameModuleImports(linkedImports, compiled.semanticGraph.moduleImports)
+	)
+		return;
 	throwIfBlocked(input, blockingDiagnostics);
+}
+
+export function sameModuleImports(
+	left: ReadonlyArray<SemanticModuleImport>,
+	right: ReadonlyArray<SemanticModuleImport>,
+): boolean {
+	const key = (imports: ReadonlyArray<SemanticModuleImport>) =>
+		imports
+			.map((entry) =>
+				[
+					entry.source,
+					entry.kind,
+					entry.importedName ?? '',
+					entry.localName,
+					entry.typeOnly === true,
+				].join('\0'),
+			)
+			.sort()
+			.join('\n');
+	return key(left) === key(right);
 }
 
 // The naming closures that decide what this bundler links.
@@ -1474,9 +1632,15 @@ type CompiledTransformInput = Pick<
 	| 'artifactChildMaterializations'
 	| 'executionLog'
 	| 'serverOnlyProps'
+	| 'pageAddressProps'
+	| 'serverModuleImports'
+	| 'childServerReads'
 	| 'elementOnlyAttributes'
 	| 'deviceTargetFacts'
 	| 'routeRoot'
+	| 'scriptRenderedExports'
+	| 'changingProps'
+	| 'routeModule'
 	| 'buildResults'
 	| 'dev'
 >;
@@ -1488,10 +1652,19 @@ export function transformCompileInput(input: CompiledTransformInput): CompileTsr
 		moduleId: input.moduleId,
 		source: input.source,
 		...(input.serverOnlyProps?.length ? { serverOnlyProps: input.serverOnlyProps } : {}),
+		...(input.pageAddressProps?.length ? { pageAddressProps: input.pageAddressProps } : {}),
+		...(input.serverModuleImports?.length
+			? { serverModuleImports: input.serverModuleImports }
+			: {}),
+		...(input.childServerReads && input.serverModuleImports?.length
+			? { childServerReads: input.childServerReads }
+			: {}),
 		...(input.elementOnlyAttributes?.length
 			? { elementOnlyAttributes: input.elementOnlyAttributes }
 			: {}),
 		...(input.routeRoot ? { routeRoot: true } : {}),
+		...(input.scriptRenderedExports ? { scriptRenderedExports: input.scriptRenderedExports } : {}),
+		...(input.changingProps ? { changingProps: input.changingProps } : {}),
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 		...(input.buildResults ? { buildResults: input.buildResults } : {}),
 		buildId: input.buildId,
@@ -1517,12 +1690,32 @@ async function compileWithBlockingDiagnostics(input: CompiledTransformInput) {
 				diagnostic.suppressed !== true &&
 				// A build fails at bundle time on a caller that can change these props, so what it ships is proven fixed.
 				!(diagnostic.decidedByProps &&
-					(input.dev !== true || diagnostic.decidedByProps.props.length === 0)),
+					(compiled.symbolModules.propDecidedBranches?.some(
+						(branch) => branch.symbolId === diagnostic.symbolId && branch.browserRender === 'linked',
+					) ||
+						routerRendered(input, compiled, diagnostic.decidedByProps.componentName) ||
+						(!diagnostic.decidedByProps.readsGlobals &&
+							(input.dev !== true || diagnostic.decidedByProps.props.length === 0)))),
 		),
 		blockingDiagnostics: moduleDiagnostics(compiled).filter(
 			(diagnostic) => diagnostic.severity === 'error',
 		),
 	};
+}
+
+// The router renders a page anew rather than changing its props, when no module renders it as a child and a query-only navigation does not update it in place.
+function routerRendered(
+	input: CompiledTransformInput,
+	compiled: Awaited<ReturnType<typeof compileTsrxModule>>,
+	componentName: string,
+): boolean {
+	return (
+		input.routeRoot === true &&
+		compiled.semanticGraph.pageQueryInPlace !== true &&
+		compiled.semanticGraph.components?.some(
+			(component) => component.name === componentName && component.exportName === 'default',
+		) === true
+	);
 }
 
 // A memoized compile hands every request the same result; walking its whole graph again finds nothing new.
@@ -1607,8 +1800,12 @@ function containerScopedResumeView(view: ProtocolViewPayload): ProtocolViewPaylo
 // Planned actions may run lean or fall back to full resume, so their records demand both.
 function answersClosurePlans(
 	moduleInterface: CompileTsrxModuleResult['moduleGraphInterface'] | undefined,
+	loadsValues: boolean,
 ): boolean {
-	return !!moduleInterface?.render.components.some((component) => component.closureActions);
+	const components = moduleInterface?.render.components ?? [];
+	// The save watch installs only from full resume's start, which a closure never reaches.
+	if (loadsValues && components.some((component) => component.sendingClosureActions)) return false;
+	return components.some((component) => component.closureActions);
 }
 
 function withServedScalarDemand(
@@ -1812,6 +2009,45 @@ function componentEdgesReachableFrom(
 		}
 	}
 	return edges;
+}
+
+// The component whose markup wrote each event handler and callback prop.
+function componentsOfHandlers(compiled: Pick<CompileTsrxModuleResult, 'semanticGraph' | 'symbolResolver'>) {
+	const ofHost = new Map(
+		compiled.semanticGraph.events.map((event) => [event.hostNodeId, event.componentName]),
+	);
+	const ofEdge = new Map(
+		compiled.semanticGraph.componentEdges.map((edge) => [edge.id, edge.parentComponentName]),
+	);
+	return new Map(
+		compiled.symbolResolver.symbols.flatMap((symbol) =>
+			symbol.kind === 'event-handler'
+				? [[symbol.id, ofHost.get(symbol.hostNodeId)] as const]
+				: symbol.kind === 'callback-prop'
+					? [[symbol.id, ofEdge.get(symbol.componentEdgeId)] as const]
+					: [],
+		),
+	);
+}
+
+// A callback prop named like an event may be spread onto the child's element, where it is that event's handler.
+function moduleFieldReads(graph: SemanticGraphArtifact) {
+	const reading = [
+		...graph.events,
+		...graph.componentEdges.flatMap((edge) =>
+			edge.props.flatMap((prop) =>
+				prop.kind === 'callback' && isEventAttribute(prop.name)
+					? [{ eventName: normalizeEventName(prop.name), fieldReads: prop.fieldReads }]
+					: [],
+			),
+		),
+	].filter((event) => event.fieldReads?.length);
+	return reading.length
+		? {
+				eventNames: [...new Set(reading.map((event) => event.eventName))],
+				properties: [...new Set(reading.flatMap((event) => event.fieldReads!))].sort(),
+			}
+		: undefined;
 }
 
 // A client-rendered mount wakes its runtime at idle from the module whose own records, arms and rows included, name idle.

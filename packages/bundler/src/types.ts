@@ -1,6 +1,8 @@
 import type { PackOwnership } from './build/native-packing.ts';
+import type { ChangingProps } from './prop-flow.ts';
 import type {
 	ArtifactChildMaterialization,
+	BrowserRunSite,
 	CompilerDiagnostic,
 	ModuleGraphInterfaceArtifact,
 	SemanticGraphArtifact,
@@ -76,6 +78,10 @@ export interface MarklessVirtualModule {
 	provisional?: boolean;
 	/** Registered by a first pass: it fills an empty slot but never replaces a final publication. */
 	firstPass?: boolean;
+	/** A symbol that runs in the browser after the page wakes and reaches a server module import. */
+	browserRunSite?: BrowserRunSite;
+	/** Development: a read that asks the page only while every caller passes values the server knows, and its code when one does not. */
+	childServerRead?: { readonly source: string; readonly graphNodeId: string; readonly browserSource: string };
 }
 
 export interface TransformTsrxModuleInput {
@@ -89,9 +95,20 @@ export interface TransformTsrxModuleInput {
 	importedModuleConstants?: SemanticGraphInput['importedModuleConstants'];
 	importedFunctionWrites?: SemanticGraphInput['importedFunctionWrites'];
 	serverOnlyProps?: SemanticGraphInput['serverOnlyProps'];
+	pageAddressProps?: SemanticGraphInput['pageAddressProps'];
+	/** The page's imports that reach server-only code; the client build fills it. */
+	serverModuleImports?: SemanticGraphInput['serverModuleImports'];
+	/** Set when the callers of this module's components are checked at the end of the build, or as dev serves a read. */
+	childServerReads?: SemanticGraphInput['childServerReads'];
+	/** Reads the branches around the module's server reads; the client build of the Vite plugin passes it. */
+	serverReadFacts?: typeof import('./server-read-branches.ts').moduleServerReads;
 	elementOnlyAttributes?: SemanticGraphInput['elementOnlyAttributes'];
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeRoot?: SemanticGraphInput['routeRoot'];
+	scriptRenderedExports?: SemanticGraphInput['scriptRenderedExports'];
+	changingProps?: SemanticGraphInput['changingProps'];
+	/** The router renders this module's default export as a page; a dev server cannot tell whether a module renders it too. */
+	routeModule?: boolean;
 	buildResults?: SemanticGraphInput['buildResults'];
 	renderDataImportSources?: Readonly<Record<string, string>>;
 	/** Pages are rendered on the server, so a browser-side render loads full render data only when it runs. */
@@ -139,6 +156,8 @@ export interface TransformTsrxModuleResult {
 	moduleGraphInterface: ModuleGraphInterfaceArtifact;
 	interfaceHash: string;
 	moduleImports: SemanticGraphArtifact['moduleImports'];
+	/** False when code that runs before the page is shown reads a server module: the browser never draws this page. */
+	drawnInBrowser?: false;
 	/** The resolved ids of the stylesheets the module imports for their effect, in source order. */
 	stylesheetImports: ReadonlyArray<string>;
 	/** Each import but `import type`, in source order: a stylesheet by its resolved id, any other by its specifier. */
@@ -154,6 +173,10 @@ export interface TransformTsrxModuleResult {
 	importedFunctionWriteRequests?: ReadonlyArray<string>;
 	/** Refusals a `linkPending` compile held; a compile with every component interface decides them. */
 	linkPendingDiagnostics?: ReadonlyArray<CompilerDiagnostic>;
+	/** Module meta: each import the file's plain exports reach, for the browser build's server-code guard. */
+	meta?: {
+		readonly marklessPlainExportImports: import('@markless/compiler').PlainExportsArtifact['importSources'];
+	};
 }
 
 export type ArtifactChildCandidate = {
@@ -202,6 +225,8 @@ export interface MarklessTransformManifest {
 	symbolGroups?: Readonly<Record<string, string>>;
 	/** This client module mounts through the direct-DOM renderer, which never reaches render()'s other paths. */
 	directCsr?: boolean;
+	/** The names the authored file exports besides its components and shared definitions. */
+	plainExports?: ReadonlyArray<string>;
 }
 
 export interface MarklessBuildModuleReference {
@@ -280,6 +305,10 @@ export type MarklessRolldownPluginApi = {
 	declareServerOnlyProps: (
 		resolve: (moduleId: string) => SemanticGraphInput['serverOnlyProps'],
 	) => void;
+	/** A host plugin names, per root-relative module id, the props it derives from the page address alone. */
+	declarePageAddressProps: (
+		resolve: (moduleId: string) => SemanticGraphInput['pageAddressProps'],
+	) => void;
 	/** A host plugin names the attributes only one kind of element acts on; a component given one must spread it onto such an element. */
 	declareElementOnlyAttributes: (attributes: SemanticGraphInput['elementOnlyAttributes']) => void;
 	/** A host plugin names, per root-relative module id, the modules it renders as pages. */
@@ -297,6 +326,11 @@ export type MarklessRolldownPluginApi = {
 	joinedRepeatKeys: () => boolean;
 	nestedRowCollections: () => boolean;
 	rowBehaviors: () => boolean;
+	freshSharedSeeds: (linksNext?: boolean) => boolean;
+	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	unbuiltRows: () => boolean;
+	armWidgets: (linksNext?: boolean) => boolean;
+	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
 		readonly map: RuntimeDemandMapManifest | undefined;
@@ -306,6 +340,10 @@ export type MarklessRolldownPluginApi = {
 	directCsrOnly: () => boolean;
 	/** Per component file of a route: the child files it imports only for arms no caller on the route renders. */
 	unreachableChildren: import('./build/interaction-closures.ts').UnreachableChildren;
+	/** The server reads in child components that a caller breaks, once the client graph is complete. */
+	refusedChildReads: (
+		graph: import('./child-server-reads.ts').ChildReadGraph,
+	) => Promise<ReadonlyArray<import('./prop-flow.ts').ChildReadRefusal>>;
 	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
 	styleOrder: (source: string) => Iterable<string> | undefined;
 	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
@@ -325,4 +363,5 @@ export type ClientBuildHandoff = {
 	readonly settleModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
+	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
 };

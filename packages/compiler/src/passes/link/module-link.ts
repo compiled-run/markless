@@ -437,6 +437,7 @@ function republishedClaimInputs(
 		const bound = new Map(row.captureSlots.map((slot) => [slot.slotId, slot.route]));
 		const rowSlots = (symbol: ExtractedCaptureSymbol) =>
 			symbol.captureSlots.flatMap((slot) => {
+				if (!bound.has(slot.id)) return [];
 				const routes = slot.routes
 					.filter(onRow)
 					.map((route) => (route.kind === 'graph-reference' ? (bound.get(slot.id) ?? route) : route));
@@ -446,6 +447,8 @@ function republishedClaimInputs(
 		const extracted = captureMetadata.extractedSymbols.find(
 			(symbol) =>
 				(symbol.kind === 'event-handler' ||
+					symbol.kind === 'callback-prop' ||
+					symbol.kind === 'behavior' ||
 					symbol.kind === 'sync-computed-derive' ||
 					symbol.kind === 'async-computed-runner') &&
 				(row.loaderSymbolId
@@ -523,7 +526,11 @@ function claimedSymbolChunk(
 	const row = input
 		.captureMetadataForSource(source)
 		?.boundResolverRows?.find((candidate) => candidate.id === symbolId);
-	return row ? claimedSymbolChunk(row.baseSymbolId, input, seen) : undefined;
+	if (!row) return undefined;
+	return (
+		claimedSymbolChunk(row.baseSymbolId, input, seen) ??
+		input.symbolClaimsForSource(source)?.symbols.find((symbol) => symbol.symbolId === row.baseSymbolId)
+	);
 }
 
 function linkedImportedClaimsMissingDiagnostic(

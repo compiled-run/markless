@@ -143,20 +143,21 @@ export function startFragmentNavigation(
 	let starting: Promise<FragmentNavigationApi> | undefined;
 	// Held while phase has the PRESSED bit.
 	let pressed: FragmentEarly | undefined;
-	const preload = (item: FragmentPreload) => {
+	const preload = (item: FragmentPreload, pressing: boolean) => {
 		const href = new URL(typeof item === 'string' ? item : item.href, d.baseURI).href;
 		if (arriving.has(href)) return;
 		const link = d.createElement('link');
-		// A destination stylesheet loads beside its page, not once the page has arrived.
+		// An unused preload is a browser warning, so a link not yet pressed only prefetches its stylesheet, and nothing waits on that.
 		if (typeof item !== 'string' && 'as' in item) {
-			link.rel = 'preload';
+			link.rel = pressing ? 'preload' : 'prefetch';
 			link.as = item.as;
 		} else {
 			link.rel = 'modulepreload';
 			link.crossOrigin = 'anonymous';
 		}
 		link.href = href;
-		arriving.set(href, new Promise((done) => (link.onload = link.onerror = done)));
+		if (link.rel !== 'prefetch')
+			arriving.set(href, new Promise((done) => (link.onload = link.onerror = done)));
 		d.head.appendChild(link);
 	};
 	const anchorOf = (event: Event) => {
@@ -204,7 +205,7 @@ export function startFragmentNavigation(
 		});
 		response.catch(() => {});
 		// After the page fetch, so an origin's per-host connection limit never queues the page behind its code.
-		for (const item of [...intent.code, ...code]) preload(item);
+		for (const item of [...intent.code, ...code]) preload(item, clicking);
 		pressed = { url: url.href, at: w.performance.now(), controller, response };
 		move(phase | PRESSED);
 	};
@@ -212,7 +213,7 @@ export function startFragmentNavigation(
 		if (!starting) {
 			move(phase | STARTING);
 			starting = loadRun().then((run) => {
-				const api = run(d, routes, importModule, scrolled, arriving, pressed);
+				const api = run(d, routes, importModule, scrolled, arriving, pressed, shown);
 				pressed = undefined;
 				move(RUNNING);
 				return api;
@@ -236,7 +237,14 @@ export function startFragmentNavigation(
 		w.clearTimeout(leaving);
 		leaving = w.setTimeout(load, leaveDeadlineMs);
 	};
-	const shown = new URL(w.location.href);
+	// A Back may have moved a reloaded document's address before this code ran; its page is still the one it was loaded with.
+	const [loaded] = w.performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+	const shown = new URL(loaded && loaded.type !== 'navigate' ? loaded.name : w.location.href);
+	const traverse = () =>
+		void wake().then(
+			(api) => api.traverse(),
+			() => here(shown) || fall(() => w.location.reload()),
+		);
 	let rest = 0;
 	let at = '';
 	const listen = (event: Event) => {
@@ -252,10 +260,7 @@ export function startFragmentNavigation(
 			if (target !== (d as Node)) scrolled.add(target);
 		} else if (event.type === 'popstate') {
 			w.clearTimeout(leaving);
-			wake().then(
-				(api) => api.traverse(event as PopStateEvent),
-				() => here(shown) || fall(() => w.location.reload()),
-			);
+			traverse();
 		} else if (phase < RUNNING) {
 			const anchor = anchorOf(event);
 			if (!anchor) return;
@@ -287,6 +292,7 @@ export function startFragmentNavigation(
 		w.addEventListener(type, listen, { capture: true, passive: true });
 	// Not passive: a click this code holds must be able to cancel the browser's own navigation.
 	w.addEventListener('click', listen, true);
+	if (!here(shown)) traverse();
 	// A click that beats the woken code holds the link until it can swap, or follows it as the browser would.
 	const early = (event: Event) => {
 		const mouse = event as MouseEvent;
@@ -337,7 +343,7 @@ export type FragmentEarly = {
 };
 
 export type FragmentNavigationApi = {
-	readonly traverse: (event: PopStateEvent) => void;
+	readonly traverse: () => void;
 	readonly replay: (event: Event | undefined) => void;
 	readonly go: (anchor: Element, askedAt?: number) => boolean;
 };
@@ -350,6 +356,7 @@ export type FragmentNavigationRun = (
 	scrolled: Set<Element>,
 	arriving: Map<string, Promise<unknown>>,
 	early: FragmentEarly | undefined,
+	loadedWith: URL,
 ) => FragmentNavigationApi;
 
 // Serialized into its own static bridge file, loaded on the first link intent or at idle: everything that happens before the swap.
@@ -361,6 +368,8 @@ export function runFragmentNavigation(
 	scrolled: Set<Element>,
 	arriving: Map<string, Promise<unknown>>,
 	early: FragmentEarly | undefined,
+	// The address of the page shown when the page half started, which a Back may have left since.
+	loadedWith: URL,
 	// Loads the viewport tier's code; the build passes it only to apps that may fetch links in view.
 	loadViewport?: () => Promise<typeof watchViewport>,
 ): FragmentNavigationApi {
@@ -387,8 +396,9 @@ export function runFragmentNavigation(
 	const allows = (level: number) =>
 		!connection?.saveData && d.visibilityState !== 'hidden' && onNetwork(level);
 	const pageKey = (url: URL) => url.pathname + url.search;
-	// Pages this tab already fetched, for any reason: the idle tier never downloads one again; a hover or a press still does.
-	const fetched = new Set<string>();
+	// Pages the page shown already fetched ahead, and pages whose fetch ahead failed or ran over budget in this tab: the idle tier does not download them again; a hover or a press still does.
+	let fetched = new Set<string>();
+	const refused = new Set<string>();
 	let module: Promise<FragmentEntryModule> | undefined;
 	// Even a loaded module's import() resolves a task later, after the next paint: a click on a pressed link calls it directly.
 	let loaded: FragmentEntryModule | undefined;
@@ -473,11 +483,14 @@ export function runFragmentNavigation(
 		return element?.closest('a[href]');
 	};
 	// The destination's landing plan and the swap module; intent adds the swap's lazy modules leaving this page needs, a guess never.
-	const preloadCode = (url: URL, low: boolean) => {
+	// Its stylesheets are preloaded only once the visitor follows the link: before that they are prefetched, which no swap waits on.
+	const preloadCode = (url: URL, low: boolean, following = false) => {
 		const present = new Set(
-			[...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(
-				(link) => link.href,
-			),
+			[
+				...d.querySelectorAll<HTMLLinkElement>(
+					following ? 'link[rel="modulepreload"]' : 'link[rel="prefetch"],link[rel="modulepreload"]',
+				),
+			].map((link) => link.href),
 		);
 		const leaving = !low && d.querySelector(`script[${config.swapModulesAttribute}]`);
 		for (const item of [
@@ -492,7 +505,7 @@ export function runFragmentNavigation(
 			present.add(href);
 			const link = d.createElement('link');
 			if ('as' in entry) {
-				link.rel = 'preload';
+				link.rel = following ? 'preload' : 'prefetch';
 				link.as = entry.as;
 			} else {
 				link.rel = 'modulepreload';
@@ -500,7 +513,8 @@ export function runFragmentNavigation(
 			}
 			link.href = href;
 			if (low) link.fetchPriority = 'low';
-			arriving.set(
+			if (link.rel !== 'prefetch')
+				arriving.set(
 				href,
 				new Promise((done) => {
 					link.addEventListener('load', done, { once: true });
@@ -528,8 +542,8 @@ export function runFragmentNavigation(
 		for (let index = 0; index < tags.length; index++) tags[index]!.textContent = raw[index]!;
 		return doc;
 	};
-	// A stylesheet the next page adds is preloaded once its HTML arrives: the swap waits for it, a click should not.
-	const preloadStyles = (doc: Document) => {
+	// A stylesheet the next page adds starts once its HTML arrives: the swap waits for it, a click should not. Until the link is followed it is only prefetched.
+	const preloadStyles = (doc: Document, following: boolean) => {
 		for (const link of doc.head.querySelectorAll<HTMLLinkElement>(
 			'link[rel="stylesheet"][href]',
 		)) {
@@ -537,7 +551,7 @@ export function runFragmentNavigation(
 			const key = link.getAttribute(config.stylesheetKeyAttribute);
 			if (
 				[...d.querySelectorAll<HTMLLinkElement>('link[href]')].some(
-					(own) => own.href === href,
+					(own) => own.href === href && !(following && own.rel === 'prefetch'),
 				) ||
 				(key !== null &&
 					[...d.head.children].some(
@@ -546,8 +560,8 @@ export function runFragmentNavigation(
 			)
 				continue;
 			const preload = d.createElement('link');
-			preload.rel = 'preload';
-			preload.as = 'style';
+			preload.rel = following ? 'preload' : 'prefetch';
+			if (following) preload.as = 'style';
 			preload.href = href;
 			for (const name of ['media', 'crossorigin', 'integrity'])
 				if (link.hasAttribute(name)) preload.setAttribute(name, link.getAttribute(name)!);
@@ -615,6 +629,7 @@ export function runFragmentNavigation(
 		url: string,
 		text: string,
 		rest?: ReadableStreamDefaultReader<Uint8Array>,
+		following = false,
 	): FragmentFetched => {
 		const at = text.indexOf(config.regionEndMarker);
 		const prefix = at === -1 ? text : text.slice(0, at);
@@ -627,7 +642,7 @@ export function runFragmentNavigation(
 			get doc() {
 				if (!doc) {
 					doc = parseAsLoaded(prefix);
-					preloadStyles(doc);
+					preloadStyles(doc, following);
 				}
 				return doc;
 			},
@@ -724,6 +739,7 @@ export function runFragmentNavigation(
 						finalUrl.href,
 						text,
 						speculative ? drain(reader, closed, (more) => (bytes += more)) : reader,
+						!speculative,
 					);
 					if (entry.phase === WANTED) void arrived.doc;
 					return hold(entry, arrived, text.length);
@@ -731,7 +747,7 @@ export function runFragmentNavigation(
 				const chunk = await reader.read();
 				if (chunk.done) {
 					closed();
-					const arrived = fragmentOf(finalUrl.href, text + decoder.decode());
+					const arrived = fragmentOf(finalUrl.href, text + decoder.decode(), undefined, !speculative);
 					if (!speculative) void arrived.doc;
 					return hold(entry, arrived, text.length);
 				}
@@ -774,7 +790,10 @@ export function runFragmentNavigation(
 		(entry as { result: Promise<FragmentFetched> }).result = read();
 		entry.result.catch(() => {
 			received();
-			if (entry.phase !== GONE) move(entry, GONE);
+			if (entry.phase !== GONE) {
+				refused.add(key);
+				move(entry, GONE);
+			}
 			queueMicrotask(pumpIdle);
 		});
 		return entry;
@@ -842,7 +861,17 @@ export function runFragmentNavigation(
 			if (!current || stamps.get(current) !== stamp) return;
 			state.prefetches.delete(key);
 			current.abort();
+			renew(key);
 		}, config.prefetchTtlMs);
+	};
+	// The idle scan's links in view on the page shown: an answer of theirs that stops being usable is fetched again at idle, not at the press.
+	let watched = new Map<string, URL>();
+	const renew = (key: string) => {
+		const url = watched.get(key);
+		if (!url || state.prefetches.has(key) || refused.has(key)) return;
+		fetched.delete(key);
+		if (!idleQueue.some((queued) => pageKey(queued) === key)) idleQueue.push(url);
+		queueMicrotask(pumpIdle);
 	};
 	// What the page shown may still fetch ahead, one state moved only by `speculate`: PAUSED while a navigation
 	// is on its way, then for each page shown SHOWN, ARMED at its first idle moment, and WATCHING once the idle scan ran.
@@ -861,7 +890,9 @@ export function runFragmentNavigation(
 	};
 	let idleQueue: URL[] = [];
 	const unfetched = (url: URL) =>
-		!state.prefetches.has(pageKey(url)) && !fetched.has(pageKey(url));
+		!state.prefetches.has(pageKey(url)) &&
+		!fetched.has(pageKey(url)) &&
+		!refused.has(pageKey(url));
 	// Idle and viewport guesses share the app's concurrency and wait for a free slot rather than cancel one another.
 	const pumpIdle = () => {
 		if (speculation.phase < ARMED) return;
@@ -914,6 +945,7 @@ export function runFragmentNavigation(
 	const settle = (key: string) => {
 		speculate(PAUSED);
 		idleQueue = [];
+		watched = new Map();
 		viewport?.stop();
 		for (const [other, entry] of state.prefetches)
 			if (other !== key && inFlight(entry)) {
@@ -924,6 +956,8 @@ export function runFragmentNavigation(
 	// A page is shown: after a swap, or when a navigation was cancelled and the page it left stays.
 	const rescan = () => {
 		speculate(SHOWN, speculation.page + 1);
+		fetched = new Set();
+		watched = new Map();
 		const page = speculation.page;
 		const current = () => speculation.page === page;
 		void (host.__marklessFragmentIdle ?? Promise.resolve(false)).then((measured) => {
@@ -976,8 +1010,11 @@ export function runFragmentNavigation(
 					visible.set(pageKey(url), url);
 				}
 				idleQueue = [];
-				for (const url of visible.values())
+				visible.delete(state.shown);
+				for (const [key, url] of visible) {
+					if (watched.size < config.idleFragments) watched.set(key, url);
 					if (idleQueue.length < config.idleFragments && unfetched(url)) idleQueue.push(url);
+				}
 				pumpIdle();
 			};
 			if (w.requestIdleCallback) w.requestIdleCallback(arm, { timeout: 3000 });
@@ -1006,7 +1043,8 @@ export function runFragmentNavigation(
 		visited: new Map(),
 		writes: 0,
 		fresh,
-		shown: pageKey(new URL(location.href)),
+		// A page that updated its query in place before this code ran recorded the address it shows.
+		shown: host.__marklessFragmentNav?.shown ?? pageKey(loadedWith),
 		eligible,
 		preloadCode,
 		request,
@@ -1026,6 +1064,8 @@ export function runFragmentNavigation(
 		state.prefetches.clear();
 		state.visited.clear();
 	};
+	// Fetch writes not yet answered: links in view are fetched again once the last one answers.
+	let writing = 0;
 	d.addEventListener('submit', wrote, true);
 	const read = new Set(['GET', 'HEAD', 'OPTIONS']);
 	const send = w.fetch;
@@ -1042,8 +1082,14 @@ export function runFragmentNavigation(
 					location.origin;
 			} catch {}
 			if (same) {
+				writing++;
 				wrote();
-				response.then(wrote, wrote);
+				const answered = () => {
+					writing--;
+					wrote();
+					if (!writing) for (const key of watched.keys()) renew(key);
+				};
+				response.then(answered, answered);
 			}
 		}
 		return response;
@@ -1069,7 +1115,9 @@ export function runFragmentNavigation(
 			if (eligible(anchorOf(event))?.href !== resting) stopRest();
 			return;
 		}
-		const gap = previous ? point.t - previous.t : 0;
+		// A gap of several frames means the pointer had stopped: this move starts afresh, as the first one does.
+		const since = previous ? point.t - previous.t : 0;
+		const gap = since < 100 ? since : 0;
 		const creeping =
 			!!previous &&
 			gap > 0 &&
@@ -1189,13 +1237,13 @@ export function runFragmentNavigation(
 	d.addEventListener('click', follow(true), true);
 	d.addEventListener('click', follow(false));
 	rescan();
-	const traverse = (event: PopStateEvent) => {
+	const traverse = () => {
 		state.stops = (state.stops ?? 0) + 1;
 		const url = new URL(location.href);
 		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) return void resume();
 		settle(pageKey(url));
 		const saved = (
-			event.state as { __marklessFragment?: { x: number; y: number; id?: string } } | null
+			w.history.state as { __marklessFragment?: { x: number; y: number; id?: string } } | null
 		)?.__marklessFragment;
 		load().then(
 			(entry) => entry.navigate(d, url, 'traverse', saved ?? { x: 0, y: 0 }).catch(failed),
@@ -1315,7 +1363,8 @@ export const FRAGMENT_APPEND_END = '<!--markless:append-end-->';
 export const FRAGMENT_HOVER_DWELL_MS = 20;
 export const FRAGMENT_PREFETCH_TTL_MS = 30_000;
 // Unused prefetches still streaming their @pending pieces; older ones are cancelled past this.
-export const FRAGMENT_PREFETCH_CONNECTIONS = 2;
+// As many as the idle tier's links (FRAGMENT_IDLE_FRAGMENTS), so a page's links in view are fetched together.
+export const FRAGMENT_PREFETCH_CONNECTIONS = 6;
 // Wire bytes viewport and idle fetches may spend per page shown: about what the Next.js original of the shadcn docs prefetched (1.5 MB).
 export const FRAGMENT_GUESS_BUDGET_BYTES = 2 * 1024 * 1024;
 /** Performance marks a tool can read: the page's guess budget ran out; guessing was ruled out (detail.reason). */

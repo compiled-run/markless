@@ -6,7 +6,6 @@ import type {
 	PayloadRowBehavior,
 	SemanticBehavior,
 	PayloadKeyedRepeat,
-	SemanticComponentPropBinding,
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticKeyedRepeat,
@@ -25,6 +24,7 @@ import {
 } from '../artifact-helpers/graph-paths.ts';
 import { createRenderData } from './render-data/index.ts';
 import { resolveSharedInstanceGraphPath } from './semantic-graph/collect-shared.ts';
+import { propForwardedElementHandle } from './semantic-graph/collect-elements.ts';
 
 export function planPayloadArena(input: PayloadArenaInput): PayloadArenaArtifact {
 	const renderData =
@@ -429,22 +429,9 @@ function resolveElementHandleBinding(
 	const propName = direct.path[0];
 	if (!propName || direct.path.length !== 1) return undefined;
 
-	const prop = input.semanticGraph.componentEdges
-		.filter((edge) => edge.childComponentName === binding.componentName)
-		.flatMap((edge) => edge.props)
-		.find(
-			(
-				candidate,
-			): candidate is Extract<SemanticComponentPropBinding, { kind: 'graph-reference' }> =>
-				candidate.name === propName &&
-				candidate.kind === 'graph-reference' &&
-				candidate.graphBindingKind === 'element' &&
-				candidate.path.length === 0,
-		);
-	if (!prop) return undefined;
-
-	return input.semanticGraph.graphBindings.find(
-		(graphBinding) => graphBinding.id === prop.graphNodeId,
+	return (
+		propForwardedElementHandle(binding.componentName, propName, input.semanticGraph) ??
+		undefined
 	);
 }
 
@@ -475,9 +462,16 @@ function payloadBehavior(
 		readSources: _readSources,
 		carriesBodyFunctions: _carriesBodyFunctions,
 		callsFactory: _callsFactory,
+		derivedInputs,
+		moduleScopeFactory: _moduleScopeFactory,
 		...record
 	} = behavior;
-	const inputGraphReads = behaviorInputGraphReads(behavior.inputSources, bindings, aliases);
+	const inputGraphReads = behaviorInputGraphReads(
+		behavior.inputSources,
+		bindings,
+		aliases,
+		derivedInputs,
+	);
 	const inputValues = behaviorInputValues(
 		behavior.inputSources,
 		bindings,
@@ -525,8 +519,11 @@ function behaviorInputGraphReads(
 	inputSources: ReadonlyArray<string>,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
 	aliases: ReturnType<typeof semanticAliasMap>,
+	derivedInputs: SemanticBehavior['derivedInputs'],
 ): PayloadBehavior['inputGraphReads'] | undefined {
 	const graphReads = inputSources.flatMap((inputSource, inputIndex) => {
+		const derived = derivedInputs?.find((input) => input.inputIndex === inputIndex);
+		if (derived) return [{ inputIndex, source: inputSource, graphNodeId: derived.graphNodeId, path: [] }];
 		const resolved = resolveGraphPath(inputSource, bindings, aliases);
 		if (!resolved) return [];
 		// Prop reads stay in the record so composition can remap them to the

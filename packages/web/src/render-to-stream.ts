@@ -6,6 +6,7 @@ import {
 	encodeStreamedArmRecords,
 	type ProtocolStatePayload,
 	type ProtocolStreamedArmPatch,
+	type ProtocolStreamedStatePatch,
 	type ProtocolSyncPolicy,
 	type ProtocolSyncPolicyCondition,
 } from '@markless/serializer';
@@ -21,12 +22,16 @@ import {
 	MARKLESS_PENDING_MIN_VISIBLE_MS,
 	MARKLESS_REVEAL_TRAIN_CADENCE_MS,
 } from './pending-timing.ts';
-import { createInlineInPlaceCheckSource, IN_PLACE_CHECK } from './inline/resumer.ts';
+import { IN_PLACE_CHECK, type InlineResumerSourceVariants } from './inline/resumer.ts';
+import { IN_PLACE_NAVIGATION } from './inline/in-place-navigation.ts';
 import {
+	artifactInlineResumerSources,
+	armFieldCaptureSource,
+	armGlobalRelaySource,
 	artifactResumeModuleUrl,
 	assembleSsrContainer,
 	renderSsrOutput,
-	sendsFormInPlace,
+	inPlaceFormChecksSource,
 	storageRenderContext,
 	type RenderToStringOptions,
 	type SsrRenderable,
@@ -312,6 +317,7 @@ async function* streamArmAppends(input: {
 						input.options.nonce,
 						input.shellState,
 						input.renderContext.streaming.caughtErrors?.get(arm.boundaryId),
+						artifactInlineResumerSources(input.component),
 					),
 				);
 			}
@@ -453,6 +459,7 @@ function renderArmAppend(
 	nonce: string | undefined,
 	shellState: ProtocolStatePayload | undefined,
 	caughtError: string | undefined,
+	sources: InlineResumerSourceVariants | undefined,
 ): string {
 	const renderedAnchor = output.structure?.anchors.find(
 		(candidate) => candidate.kind === 'async' && candidate.id === arm.boundaryId,
@@ -500,10 +507,23 @@ function renderArmAppend(
 			)
 			.map((definition) => [definition.graphNodeId, definition]),
 	);
-	const patch: Pick<ProtocolStatePayload, 'cells' | 'computed'> = encodeProtocolPayloadLists(
-		'markless/state',
-		{ cells, computed: serializeRuntimeAsyncSnapshots([...computedById.values()]) },
+	// A shared family first rendered in this arm was never in the shell's state.
+	const shellDefinitionIds = new Set(
+		(shellState?.sharedDefinitions ?? []).map((definition) => definition.id),
 	);
+	const sharedDefinitions = (output.state?.sharedDefinitions ?? []).filter(
+		(definition) => !shellDefinitionIds.has(definition.id),
+	);
+	const shellSeedIds = new Set((shellState?.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
+	const sharedSeeds = (output.state?.sharedSeeds ?? []).filter(
+		(seed) => !shellSeedIds.has(seed.graphNodeId),
+	);
+	const patch: ProtocolStreamedStatePatch = encodeProtocolPayloadLists('markless/state', {
+		cells,
+		computed: serializeRuntimeAsyncSnapshots([...computedById.values()]),
+		...(sharedDefinitions.length ? { sharedDefinitions } : {}),
+		...(sharedSeeds.length ? { sharedSeeds } : {}),
+	});
 	const armEvents = withPaintedBlockEvents(
 		armRecords,
 		nested,
@@ -531,7 +551,7 @@ function renderArmAppend(
 		`<template m:arm="${escapeAttribute(arm.boundaryId)}">${withArmEventHostMarks(armEvents, armHtml)}</template>` +
 		`<script type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}" data-boundary="${escapeAttribute(arm.boundaryId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(armPatch))}</script>` +
 		`<script type="${PROTOCOL_STATE_PATCH_SCRIPT_TYPE}" data-graph-node="${escapeAttribute(arm.graphNodeId)}"${nonceAttribute}>${escapeScriptJson(JSON.stringify(patch))}</script>` +
-		`<script${nonceAttribute}>${sendsFormInPlace(servedArmRecords) ? escapeInlineScript(createInlineInPlaceCheckSource()) : ''}__mArm(${escapeScriptJson(revealArguments)})</script>`
+		`<script${nonceAttribute}>${escapeInlineScript(inPlaceFormChecksSource(servedArmRecords, sources) + armGlobalRelaySource(servedArmRecords, sources) + armFieldCaptureSource(servedArmRecords, sources))}__mArm(${escapeScriptJson(revealArguments)})</script>`
 	);
 }
 
@@ -614,12 +634,16 @@ function applyStreamedArmSyncPolicy(
 	event: Event,
 	root: Element,
 	inPlaceCheck: ((event: Event, later: true) => unknown) | undefined,
+	inPlaceNavigation?: (event: Event, later: true) => unknown,
 ): boolean {
 	// Run here, before the dispatch below: a trusted press lets that dispatch read the kept submit before any later listener.
 	if (!('branches' in policy) && policy.when.type === 'submits-in-place') {
-		if (!inPlaceCheck) return false;
-		inPlaceCheck(event, true);
-		return true;
+		const methods = policy.when.methods || ['post'];
+		const post = methods.includes('post') && inPlaceCheck;
+		const get = methods.includes('get') && inPlaceNavigation;
+		if (post) post(event, true);
+		if (get) get(event, true);
+		return !!(post || get);
 	}
 	const branches = 'branches' in policy ? policy.branches : [policy];
 	const readsGraph = (condition: ProtocolSyncPolicyCondition): boolean =>
@@ -729,7 +753,7 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 					for (const entry of (el.getAttribute(${JSON.stringify(PROTOCOL_EVENT_HOST_ATTRIBUTE)}) || '').split(';')) {
 						const [name, ref] = entry.split('!')[0].split(':');
 						const x = name === t && ref && (records.events || [])[ref];
-						if (x && x.syncPolicy && applyPolicy(x.syncPolicy, e, r, self[${JSON.stringify(IN_PLACE_CHECK)}])) applied = true;
+						if (x && x.syncPolicy && applyPolicy(x.syncPolicy, e, r, self[${JSON.stringify(IN_PLACE_CHECK)}], self[${JSON.stringify(IN_PLACE_NAVIGATION)}])) applied = true;
 					}
 				}
 				const input = { root: r, event: e, element: e.target, eventRecord: null, propagationStopped: e.cancelBubble, ...(applied ? { syncPolicyAlreadyApplied: true } : {}) };

@@ -1,6 +1,6 @@
 {
 	"name": "create-markless",
-	"version": "0.17.0",
+	"version": "0.25.0",
 	"description": "Create Markless apps.",
 	"license": "MIT",
 	"repository": {
@@ -48,6 +48,8 @@
 		"yaml": "^2.9.1"
 	},
 	"devDependencies": {
-		"@types/picomatch": "^4.0.2"
+		"@types/picomatch": "^4.0.2",
+		"@types/semver": "7.7.1",
+		"semver": "7.8.5"
 	}
 }

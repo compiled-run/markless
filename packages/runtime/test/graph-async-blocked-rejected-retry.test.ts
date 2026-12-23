@@ -66,3 +66,42 @@ for (const boundaryGate of [true, false])
 			value: ['tea'],
 		});
 	});
+
+test('a @try gate that arrives rejected settles on its input once a reset re-runs that input', async () => {
+	const user = scripted();
+	const orders = scripted();
+	const failed = { status: 'rejected', version: 1, error: { message: 'down' } };
+	const graph = createRuntimeGraph({
+		cells: [{ graphNodeId: 'state:id', value: 1 }],
+		asyncComputed: [
+			{
+				graphNodeId: 'computed:user',
+				dependencies: [{ graphNodeId: 'state:id', path: [] }],
+				initialSnapshot: { ...failed, key: 1 },
+				key: (read) => read('state:id'),
+				run: user.run,
+			},
+			{
+				graphNodeId: 'computed:gate',
+				boundaryGate: true,
+				dependencies: [{ graphNodeId: 'computed:user', path: [] }],
+				initialSnapshot: failed,
+				key: (read) => read('computed:user', []),
+				run: ({ read }: { read: (graphNodeId: string, path: ReadonlyArray<string>) => unknown }) =>
+					orders.run().then(() => read('computed:user', [])),
+			},
+		],
+	} as never);
+	expect(graph.read('computed:gate', ['status'])).toBe('rejected');
+
+	expect(graph.asyncPlane!()!.rerun('computed:user')).toBe(true);
+	await graph.flush();
+	user.settles[0]!.resolve({ name: 'ada' });
+	await tick();
+	await graph.flush();
+	expect(orders.settles).toHaveLength(1);
+	orders.settles[0]!.resolve(undefined);
+	await tick();
+	await graph.flush();
+	expect(graph.read('computed:gate', ['status'])).toBe('fulfilled');
+});

@@ -45,7 +45,7 @@ export default function Recipe({ params }: PageProps<{ name: string }>) @{
 
 The reviews load on the server for the first visit. They load again in the browser when `page` changes. So the code an async value runs goes to the browser too.
 
-A database can't run in a browser. If the page imports one, the build stops with `MARKLESS_NODE_IN_BROWSER` and lists the imports that lead to it. So give the loading its own file, with one half for each side:
+A database can't run in a browser. If the page imports a driver built on Node, such as `node:sqlite`, the build stops with `MARKLESS_NODE_IN_BROWSER` and lists the imports that lead to it. If code the browser keeps reads `process.env` or imports a `.env` file, the build stops with `MARKLESS_SERVER_IN_BROWSER`, and the dev server refuses to send the `.env` file. A client that only uses `fetch` and has its key written in the file would build, and ship with its key. Give the loading its own file, with one half for each side:
 
 ```ts title="src/reviews.ts"
 export type Review = { id: number; text: string };
@@ -99,6 +99,34 @@ export async function reviews(recipe: string, page: number): Promise<Review[]> {
 }
 ```
 
+### Shorter import paths
+
+To write `#server/db.ts` instead of `../../server/db.ts`, declare the alias once in `package.json`. This is Node's own `imports` field, and Vite, TypeScript and Markless all read it:
+
+```json title="package.json"
+{
+	"imports": {
+		"#server/*": "./server/*",
+		"#components/*": "./components/*"
+	}
+}
+```
+
+The build checks an aliased import like any other: browser code that imports `#server/db.ts` still stops it with `MARKLESS_SERVER_IN_BROWSER`. A `resolve.alias` in `vite.config.ts` works too, but TypeScript then needs the same alias again as tsconfig `paths`. To use tsconfig `paths` alone, set `resolve: { tsconfigPaths: true }` in `vite.config.ts` and add `"**/*.tsrx"` to the tsconfig's `include`. Vite applies `paths` only to files the tsconfig includes, and a folder entry such as `"pages"` covers no `.tsrx` file.
+
+## What the build can't check
+
+The build stops code that needs Node, reads a server env value or imports a `.env` file from reaching the browser. It can't tell which of your data is secret, so these stay your job:
+
+- Return only the fields the page shows. Everything an async value loads goes into the page's HTML, even fields the page never shows.
+- Import server code only inside `if (import.meta.env.SSR)`. A module that needs no Node and reads no `process.env` value ships to the browser when browser code imports it, whatever folder it sits in.
+- Read secrets from `process.env`. A secret written as text in a file the browser imports ends up in a browser file.
+- Keep secrets out of error messages. A failed value's message goes into the page even when `@catch` doesn't show it.
+- Copy only the field you need from `http` into `state()`. State goes to the browser whole.
+- Leave `build.sourcemap` off for a public site, or set it to `'hidden'` and upload the maps elsewhere. A served map holds the source of every file the browser runs.
+- Values named `VITE_…` are public. Never give a secret that prefix.
+- Keep the dev server on your own machine. It shows full errors with file paths.
+
 ## Check who is asking
 
 A *cookie* is a small value the browser sends with every request to your site, such as a sign-in. In the browser, `fetch` to your own site sends the visitor's cookies by itself.
@@ -127,6 +155,8 @@ export function signedIn(request: Request = useRequest()): boolean {
 ```
 
 The API route passes its own `request`. The page's server half calls `signedIn()` with nothing, and gets the page's request. Replace the cookie check with your own sign-in check.
+
+A page that reads cookies through `http` answers `Cache-Control: private` by itself. The router can't see a read through `useRequest()`, so if a shared cache sits in front of your app, have that page call `http.response.headers.set('cache-control', 'private')`.
 
 ## The slow part arrives in the same response
 
@@ -176,7 +206,8 @@ export function slowReview(ms: number) {
 Keep in mind:
 
 - Data that is ready within a few milliseconds goes out with the rest, and `@pending` is never sent.
-- The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first.
+- The router can't wait for all the data first. A slow `@try` always sends its `@pending` content first, with two exceptions: a `@try` with only `@catch`, and a page that sets its status from that value ([a page can answer with a status](/router/pages#when-the-lookup-is-async)). In both, the page waits for the value, so the content shows even without JavaScript.
+- Without JavaScript, `@pending` stays on screen when the data comes after the rest of the page, because putting that content in place needs JavaScript.
 - On the server, a `fetch` to your own API route goes out without the visitor's cookies, so a route that checks who is asking refuses it. Call the server code directly, as `loadReviews` does.
 
 <Collapsible

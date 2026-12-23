@@ -4,6 +4,7 @@ import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 import type {
+	CaptureAnalysisDiagnostic,
 	SemanticElementHandleBinding,
 	SemanticGraphDiagnostic,
 	SemanticGraphBinding,
@@ -319,6 +320,22 @@ export function componentSpreadUnsupportedDiagnostic(input: {
 	});
 }
 
+export function componentTagUnresolvedDiagnostic(input: {
+	readonly tagName: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name an imported or declared component',
+		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.tagName}\` is neither imported nor declared in this file.`,
+		why: 'The compiler links a child component to the module it comes from at build time. A tag that names nothing has no component to render, and emitting it anyway fails only when the page renders on the server.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion: `Import \`${input.tagName}\` from the module that exports it, or declare it in this file.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
 export function memberTagUnresolvedDiagnostic(input: {
 	readonly tagName: string;
 	readonly rootName: string;
@@ -496,7 +513,7 @@ export function globalEventUnknownDiagnostic(input: {
 			? alternative.reason === 'bubbles'
 				? `Write ${alternative.attribute}: "${alternative.type}" is the form of "${input.type}" that bubbles up to the ${input.target}.`
 				: `Write ${alternative.attribute}: "${input.type}" fires on the ${other}, not the ${input.target}.`
-			: `Check the spelling, or use an ordinary on* prop on the element the event fires on.`,
+			: `Check the spelling, or use an ordinary on* prop on the element the event fires on. onDocument… and onWindow… take only the events the browser sends to the document or the window. To let one component react to something another did, write it to a shared() state both read.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_GLOBAL_EVENT_UNKNOWN',
 	});
 }
@@ -933,6 +950,61 @@ export function asyncBoundaryRequiredDiagnostic(
 	};
 }
 
+export function asyncBodyStatementReadDiagnostic(
+	read: {
+		readonly source: string;
+		readonly sourceSpan: SourceSpan;
+		readonly serverOnlyPropName?: string;
+	},
+	binding: SemanticGraphBinding,
+): SemanticGraphDiagnostic {
+	const computedLabel = binding.async === true ? 'async computed' : 'async-capable computed';
+	const responseUse = read.serverOnlyPropName
+		? ` A statement that also sets "${read.serverOnlyPropName}" (such as its response status) is the one exception: the server runs it once "${binding.name}" has arrived, before the response starts.`
+		: '';
+	return {
+		code: 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'Async computed reads need an async boundary',
+		message: `A component body statement reads ${computedLabel} "${binding.name}": \`${read.source}\`. The body runs once, before "${binding.name}" has a value, so read it inside @try instead.${responseUse}`,
+		why: 'An async value is pending while the component body runs. Only an async boundary waits for it and shows pending and error content.',
+		primarySpan: read.sourceSpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		suggestions: [
+			{
+				message: `Move what depends on "${binding.name}" into the markup inside @try, or into a computed() that reads it.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+	};
+}
+
+export function unaskedAsyncValueDiagnostic(input: {
+	readonly message: string;
+	readonly fix: string;
+	readonly source: string;
+	readonly sourceSpan?: SourceSpan | undefined;
+	readonly symbolId?: string;
+}): CaptureAnalysisDiagnostic {
+	return {
+		code: 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+		severity: 'error',
+		phase: 'capture-analysis',
+		title: 'Async computed reads need an async boundary',
+		message: input.message,
+		why: 'An async computed runs only when a @try in the markup shows it, directly or through another computed.',
+		...(input.sourceSpan ? { primarySpan: input.sourceSpan } : {}),
+		passId: 'capture-analysis',
+		artifactKeys: ['captureAnalysis'],
+		...(input.symbolId ? { symbolId: input.symbolId } : {}),
+		source: input.source,
+		suggestions: [{ message: input.fix }],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+	};
+}
+
 export function graphDestructureDefaultUnsupportedDiagnostic(input: {
 	readonly localName: string;
 	readonly target: string;
@@ -1013,6 +1085,38 @@ export function stateFunctionValueUnsupportedDiagnostic(input: {
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_FUNCTION_UNSERIALIZABLE',
+	};
+}
+
+export function stateInitialAsyncValueDiagnostic(input: {
+	readonly stateName: string;
+	readonly asyncName: string;
+	readonly viaName?: string;
+	readonly source: string;
+	readonly sourceSpan?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	const through = input.viaName ? ` through the computed "${input.viaName}"` : '';
+	return {
+		code: 'MARKLESS_STATE_INITIAL_ASYNC_VALUE',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A state cannot start from an async computed',
+		message: `state "${input.stateName}" starts from \`${input.source}\`, which reads the async computed "${input.asyncName}"${through}. An async value may still be loading when the state is created, and Markless does not define what the state would hold until it arrives.`,
+		why: 'An async computed is shown only inside @try, which waits for it. A state() initial value runs once when the component is created, outside any @try, so it has no settled value to start from.',
+		primarySpan: input.sourceSpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		statePath: input.stateName,
+		source: input.source,
+		suggestions: [
+			{
+				message: `Derive the value instead: \`const ${input.stateName} = computed(() => ${input.source})\`, and read it inside the @try that shows "${input.asyncName}".`,
+			},
+			{
+				message: `If the user edits the value, keep only the edits in state (for example \`let edited = state<T | undefined>(undefined)\`), write them from the event handler, and show \`computed(() => edited ?? ${input.source})\` inside the @try.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_INITIAL_ASYNC_VALUE',
 	};
 }
 
@@ -1711,6 +1815,21 @@ export function elementHandlePropUnsupportedDiagnostic(
 	});
 }
 
+export function elementHandlePropUnresolvedDiagnostic(
+	binding: SemanticElementHandleBinding,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_ELEMENT_HANDLE_PROP_UNSUPPORTED',
+		title: 'Nested prop-forwarded element handles are not supported yet',
+		message: `Cannot bind el={${binding.handleName}} because no component in this file passes this prop one element() handle. A handle passed down as a prop, through any number of components, can be bound only by a component in the file that declares the handle.`,
+		why: 'The compiler finds the handle a prop carries by following the components that pass it, and it reads those only in the file it is compiling; a component rendered from another file, or passed different handles by different callers, names no one handle.',
+		span: binding.sourceSpan,
+		suggestion:
+			'Keep the components that pass the handle down in the file that declares it, or declare the handle in a shared() that both the page and this component call, and bind it here with el={...}.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ELEMENT_HANDLE_PROP_UNSUPPORTED',
+	});
+}
+
 export function unboundElementHandleDiagnostic(input: {
 	readonly handleName: string;
 	readonly source: string;
@@ -2296,32 +2415,6 @@ export function rowBehaviorInputUnsupportedDiagnostic(
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED',
-	};
-}
-
-export function attachHostHiddenDiagnostic(
-	tagName: string,
-	value: AnyNode,
-	hiddenBy: string,
-	state: Pick<WalkState, 'filename' | 'source'>,
-): SemanticGraphDiagnostic {
-	const source = expressionSource(value, state.source);
-	return {
-		code: 'MARKLESS_ATTACH_HOST_HIDDEN',
-		severity: 'error',
-		phase: 'semantic-graph',
-		title: 'This attach waits for an element that is never on screen',
-		message: `attach={${source}} on <${tagName}> starts when the element is on screen, but ${hiddenBy} when the page is first drawn and nothing in the page shows it, so ${source} never runs.`,
-		why: 'An attach with no onVisible, onIdle or event handler on its element starts once the element is on screen. A literal hidden attribute or display: none keeps it off screen for good, since no state decides it.',
-		primarySpan: sourceSpan(value, state.filename),
-		passId: 'tsrx-semantic-graph',
-		artifactKeys: ['semanticGraph'],
-		suggestions: [
-			{
-				message: `Add onIdle={() => {}} to <${tagName}> to start it once the page is idle, or put attach on an element that is shown.`,
-			},
-		],
-		docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_HOST_HIDDEN',
 	};
 }
 

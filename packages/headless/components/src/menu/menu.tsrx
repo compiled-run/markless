@@ -62,6 +62,8 @@ export const menuState = shared(
 			pressY: 0,
 			keyboardAt: 0,
 			graceUntil: 0,
+			pointerX: -1,
+			pointerY: -1,
 		});
 		const rootEl = element<HTMLDivElement | undefined>();
 		const triggerEl = element<HTMLButtonElement | undefined>();
@@ -636,7 +638,15 @@ export function MenuItem({
 			}
 			const mine = item.itemEl;
 			const isLocked = item.disabled === true || menu.disabled === true;
-			if (isLocked !== true && mine !== undefined && document.activeElement !== mine) mine.focus();
+			// A move to where the last one was is a menu scrolling under a still pointer (WebKit reports it as a move), not a person pointing.
+			const x = event.clientX;
+			const y = event.clientY;
+			const isPointing = event.pointerType !== 'touch' && (x !== menu.pointerX || y !== menu.pointerY);
+			if (isPointing) {
+				menu.pointerX = x;
+				menu.pointerY = y;
+			}
+			if (isPointing && isLocked !== true && mine !== undefined && document.activeElement !== mine) mine.focus();
 			onPointermove?.(event);
 		}}
 		onPointerover={(event) => {

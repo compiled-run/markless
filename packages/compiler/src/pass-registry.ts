@@ -38,15 +38,9 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 		produces: ['projectionArms'],
 	},
 	{
-		passId: 'public-render-plan',
-		description: 'Plan compiler-proven direct DOM artifacts for public render().',
-		consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver'],
-		produces: ['publicRenderPlan'],
-	},
-	{
 		passId: 'capture-analysis',
 		description: 'Analyze extracted symbol sources for resumable capture eligibility.',
-		consumes: ['source', 'semanticGraph', 'symbolResolver', 'symbols'],
+		consumes: ['source', 'semanticGraph', 'symbolResolver', 'symbols', 'renderData'],
 		produces: ['captureAnalysis'],
 	},
 	{
@@ -69,6 +63,12 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 		produces: ['protocolView'],
 	},
 	{
+		passId: 'public-render-plan',
+		description: 'Plan compiler-proven direct DOM artifacts for public render().',
+		consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver', 'protocolView'],
+		produces: ['publicRenderPlan'],
+	},
+	{
 		passId: 'public-render-module',
 		description:
 			'Emit public render component factories from compiler-proven render artifacts.',
@@ -86,7 +86,7 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 	},
 	{
 		passId: 'server-only-props',
-		description: 'Refuse browser code that reads a prop the host declared server-only.',
+		description: 'Refuse browser code that reads a prop the host declared server-only, and sort code that reads a server module import into what runs before the page is shown and what runs in the browser.',
 		consumes: [
 			'source',
 			'semanticGraph',
@@ -97,7 +97,7 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 			'protocolState',
 			'protocolView',
 		],
-		produces: ['serverOnlyProps'],
+		produces: ['serverOnlyProps', 'serverModuleReach'],
 	},
 	{
 		passId: 'payload-scripts',
@@ -132,6 +132,7 @@ export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 			'publicRenderModule',
 			'protocolState',
 			'protocolView',
+			'serverModuleReach',
 		],
 		produces: ['runtimeDemandMap', 'runtimeDemandMaps'],
 	},

@@ -22,7 +22,7 @@ export function catchErrorScope(
 		cells.push({ boundaryId, cell });
 	}
 	return {
-		scope: { bindings, aliases: scope.aliases },
+		scope: { bindings, aliases: scope.aliases, catchErrors: true },
 		keep: (parts, child) => {
 			for (const { boundaryId, cell } of cells) keepCatchErrorCell(boundaryId, cell, state);
 			const cellName = (graphNodeId: string) =>

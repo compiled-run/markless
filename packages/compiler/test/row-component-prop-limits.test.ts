@@ -44,8 +44,7 @@ test.fails('a component row prop that compares its row item with page state buil
 	).toEqual([]);
 });
 
-// A prop cell in the browser holds only a plain value, so an expression reading a member of an object prop has nothing to follow.
-test.fails('a row expression over a member of the object prop it was given stays current', async () => {
+test('a row expression over a member of the object prop it was given stays current', async () => {
 	expect(
 		await codes(
 			`<li id={'item-' + item.id}>{item.id}</li>`,

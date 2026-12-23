@@ -167,6 +167,41 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		);
 	};
 
+	const landHeld = (
+		node: RuntimeAsyncComputedNode,
+		status: 'pending' | 'fulfilled' | 'rejected',
+		commit: (outcome: SavesOutcome) => boolean,
+	): void => {
+		const hold = node.entryHold;
+		// A save still being written holds this value: an answer from before it lands only when the save ends, so the mark never drops.
+		if (hold?.writing && status !== 'pending') {
+			hold.landed = commit;
+			for (const heard of state.settled) heard(node);
+			return;
+		}
+		// A hold whose holders are gone waited for this landing, which ends it and says how the saves ended.
+		const ending = hold?.phase === HOLD_ENDING;
+		if (ending) node.entryHold = undefined;
+		commit(ending ? hold.outcome : SAVES_ANSWERED);
+	};
+
+	// An input's refresh failed: a value waiting on it shows its last answer again, still blocked, so that input's next answer re-asks it.
+	const showLastGood = (node: RuntimeAsyncComputedNode): void => {
+		const kept = lastGood(node.snapshot);
+		if (!kept || node.phase !== NODE_BLOCKED || node.snapshot.status !== 'pending') return;
+		const version = ++node.version;
+		landHeld(node, 'fulfilled', (outcome) => {
+			if (node.version !== version) return false;
+			publish(
+				node,
+				saysOutcome({ status: 'fulfilled', version, key: kept.valueKey, value: kept.value }, outcome),
+				false,
+				true,
+			);
+			return true;
+		});
+	};
+
 	const start = (
 		node: RuntimeAsyncComputedNode,
 		key: unknown,
@@ -191,17 +226,7 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 
 		const land = (snapshot: Exclude<RuntimeGraphAsyncSnapshot, { readonly status: 'idle' }>): void => {
 			if (node.version !== version || controller.signal.aborted) return;
-			const hold = node.entryHold;
-			// A save still being written holds this value: an answer from before it lands only when the save ends, so the mark never drops.
-			if (hold?.writing && snapshot.status !== 'pending') {
-				hold.landed = (outcome) => settle(snapshot, outcome);
-				for (const heard of state.settled) heard(node);
-				return;
-			}
-			// A hold whose holders are gone waited for this run: its landing ends it and says how the saves ended.
-			const ending = hold?.phase === HOLD_ENDING;
-			if (ending) node.entryHold = undefined;
-			settle(snapshot, ending ? hold.outcome : SAVES_ANSWERED);
+			landHeld(node, snapshot.status, (outcome) => settle(snapshot, outcome));
 		};
 		const settle = (
 			snapshot: Exclude<RuntimeGraphAsyncSnapshot, { readonly status: 'idle' }>,
@@ -226,6 +251,9 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 			state.decidedAs(quiet, () =>
 				publish(node, saysOutcome(quiet ? { ...snapshot, quiet: true } : snapshot, outcome), landed),
 			);
+			// The input this run did not wait for may have settled already, and nothing else would wake the value.
+			if (node.phase === NODE_BLOCKED && !asyncInputWhere(node, (input) => input.snapshot.status === 'pending'))
+				state.decidedAs(quiet, () => state.invalidate(node));
 			return true;
 		};
 		const commitRejected = (error: unknown): void =>
@@ -278,7 +306,7 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		// A rejected blocker with a pinnable last-good value pins like a pending one (graph-held.ts `rejectedOnly`).
 		if (blocked && shown && (blocked.snapshot.status !== 'rejected' || pinsPastFailure) && state.held?.startOnShownInputs(node)) return;
 		// A sibling's failed refresh never rejects a reader whose pinned key did not move.
-		if (pinsPastFailure) return;
+		if (pinsPastFailure) return showLastGood(node);
 		if (!blocked && staleDerive) {
 			commitDependencyBlock(node, 'pending', undefined);
 			return;

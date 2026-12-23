@@ -3,6 +3,7 @@
 // plus the link-time results that only exist once imported interfaces are
 // known. Resolution is an input: the pass never resolves or loads a specifier,
 // and virtual module naming stays with the caller that owns the module ids.
+import { protocolBoundSymbolBase } from '@markless/serializer';
 import { compileTsrxModule } from '../../compile-module.ts';
 import { prerenderInterfacesComplete } from './interfaces-complete.ts';
 import {
@@ -266,7 +267,10 @@ function linkedBranchEscalationSymbols(
 						source: linkedRenderDataBranchSymbolSource({
 							branchSiteId: candidate.branchSiteId,
 							rootsWidgets: candidate.rootsWidgets === true,
+							showsKeptAsync: candidate.showsKeptAsync === true,
 							emptyArms: candidate.emptyArms ?? [],
+							decidedByProps: candidate.decidedByProps === true,
+							forwarded: candidate.decidedByProps ? forwardingHandlers(input) : {},
 							exportName,
 							renderDataId: input.renderDataId,
 							resolverId: input.resolverId,
@@ -300,7 +304,7 @@ function linkedRenderDataBoundarySymbolSource(input: {
 				]
 			: []),
 		`export async function ${input.exportName}(context) {`,
-		`\tconst rendered = await renderPrerenderBoundary(marklessPrerenderData, ${JSON.stringify(input.boundaryId)}, context.status, context.graph, marklessLoadLinkedSymbol, context.asyncBoundary?.id${served ? ', marklessWholePrerenderData' : ''});`,
+		`\tconst rendered = await renderPrerenderBoundary(marklessPrerenderData, ${JSON.stringify(input.boundaryId)}, context.status, context.graph, marklessLoadLinkedSymbol, context.asyncBoundary?.id, ${served ? 'marklessWholePrerenderData' : 'undefined'}, context.element);`,
 		'\treturn { ...rendered, arm: context.status === "rejected" ? 2 : 0 };',
 		'}',
 	].join('\n');
@@ -316,10 +320,27 @@ const branchWidgetFiling = [
 	'\t}',
 ];
 
+type ForwardingHandlers = Readonly<Record<string, readonly [prefix: string, symbolId: string]>>;
+
+// The handlers that call a callback this module was handed and passed on, by bound id: the path and id that reach the caller's binding.
+function forwardingHandlers({ compiled }: LinkedBoundarySymbolsInput): ForwardingHandlers {
+	return Object.fromEntries(
+		compiled.boundSymbolResolver.rows.flatMap((row) => {
+			if (!row.captureSlots.some((slot) => slot.route.kind === 'passthrough-route')) return [];
+			let symbolId = row.id;
+			for (let base; (base = protocolBoundSymbolBase(symbolId)) !== undefined;) symbolId = base;
+			return [[row.id, [row.instancePath ?? '', symbolId]] as const];
+		}),
+	);
+}
+
 function linkedRenderDataBranchSymbolSource(input: {
 	readonly branchSiteId: string;
 	readonly rootsWidgets: boolean;
+	readonly showsKeptAsync: boolean;
 	readonly emptyArms: ReadonlyArray<number>;
+	readonly decidedByProps: boolean;
+	readonly forwarded: ForwardingHandlers;
 	readonly exportName: string;
 	readonly renderDataId: string;
 	readonly resolverId: string;
@@ -330,13 +351,22 @@ function linkedRenderDataBranchSymbolSource(input: {
 		...(input.rootsWidgets
 			? ["import { marklessGraphWidgetRegistry, marklessInstancePath, marklessNoteWidgetRoot } from '@markless/web/fns/instance-scope';"]
 			: []),
+		...(input.showsKeptAsync
+			? ["import { marklessAskAgainWhenShown } from '@markless/web/fns/ask-when-shown';"]
+			: []),
+		...(input.decidedByProps
+			? ["import { marklessPlacedBranchArm } from '@markless/web/fns/placed-branch';"]
+			: []),
 		`export async function ${input.exportName}(context) {`,
+		// Before the empty arm's return: closing is what hides the values a save then passes over.
+		...(input.showsKeptAsync ? ['\tmarklessAskAgainWhenShown(context.graph);'] : []),
 		...(input.emptyArms.length > 0
 			? [
 					`\tif (${JSON.stringify(input.emptyArms)}.includes(context.arm)) return { arm: context.arm, html: '', resolved: true };`,
 				]
 			: []),
-		`\tconst rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element);`,
+		`\t${input.decidedByProps ? 'let' : 'const'} rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element);`,
+		...(input.decidedByProps ? [`\trendered = marklessPlacedBranchArm(rendered, context.graph, ${JSON.stringify(input.forwarded)});`] : []),
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows
 		// nothing must not be mistaken for a module that found no parts.

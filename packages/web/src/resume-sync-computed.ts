@@ -23,6 +23,8 @@ type ResumeSyncComputedRecord = {
 		};
 	}>;
 	readonly hostScope?: string;
+	readonly asyncFrom?: unknown;
+	readonly deriveOnRead?: true;
 };
 
 /**
@@ -251,6 +253,7 @@ export async function refreshWhenShown(
 	batches: ReadonlyArray<NonNullable<RefreshInput['records']>>,
 	// Nothing wrote it: every value the page does not carry, this one included, derives at its first read.
 	unwritten?: true,
+	built?: true,
 ): Promise<void> {
 	const { graph } = input;
 	let state = onReadGraphs.get(graph);
@@ -394,6 +397,11 @@ export async function refreshWhenShown(
 	))
 		markStale(record.graphNodeId);
 	markStale(input.computed.graphNodeId);
+	// Markup the browser just built reads them next: their derives load now, so its first read derives each.
+	for (const r of built ? fresh : []) {
+		const n = nodes.get(r.graphNodeId)!;
+		if (n.stale) await prepare(n);
+	}
 	if (!unwritten && shown(input.computed.graphNodeId))
 		await refresh(nodes.get(input.computed.graphNodeId)!);
 }

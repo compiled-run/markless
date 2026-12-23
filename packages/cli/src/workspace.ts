@@ -126,6 +126,17 @@ export function joinsWorkspace(input: {
 	return input.workspace === true && !!input.enclosing && !input.enclosing.isMember;
 }
 
+/** True when the new app is its own project: no enclosing workspace, or kept separate from one. */
+export function standsAlone(input: {
+	readonly enclosing: EnclosingWorkspace | null | undefined;
+	readonly workspace: boolean | undefined;
+}): boolean {
+	const enclosing = input.enclosing;
+	if (!enclosing) return true;
+	if (enclosing.isMember) return input.workspace === false;
+	return !joinsWorkspace(input);
+}
+
 /**
  * Builds the install command for the new app. When the app is inside a foreign
  * workspace it may not match, the command is the one proven to keep the install
@@ -199,10 +210,10 @@ const NO_STANDALONE_FLAVORS: readonly ManagerFlavor[] = ['yarn-classic', 'bun'];
 
 function standaloneArgs(flavor: ManagerFlavor): readonly string[] {
 	switch (flavor) {
-		// The only manager that reinstalls the whole host workspace from a
-		// non-member directory, and the only one with a documented opt-out.
+		// The app's own pnpm-workspace.yaml already stops pnpm's walk up, and
+		// `--ignore-workspace` would make pnpm skip the settings in it.
 		case 'pnpm':
-			return ['--ignore-workspace'];
+			return [];
 		case 'npm':
 			return ['--workspaces=false'];
 		// bun and yarn classic both install app-locally already when the

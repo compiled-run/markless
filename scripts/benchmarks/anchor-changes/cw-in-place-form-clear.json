@@ -1,0 +1,84 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/form-send"
+			],
+			"delta": 222,
+			"reason": "the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-return-reask"
+			],
+			"delta": -264,
+			"reason": "the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -6,
+			"reason": "the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/form-send"
+			],
+			"delta": 222,
+			"reason": "the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-return-reask"
+			],
+			"delta": -264,
+			"reason": "the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -6,
+			"reason": "the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place",
+			"date": "2026-12-18"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -6,
+			"reason": "the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place",
+			"date": "2026-12-18"
+		}
+	]
+}

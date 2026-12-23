@@ -86,6 +86,7 @@ import {
 	spreadsAttributes,
 } from './shared.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
+import { rowValuesComposition } from './row-values.ts';
 import { staticPropsField, staticRowsComposition } from './static-rows.ts';
 import {
 	armBoundHandleReadSource,
@@ -233,10 +234,34 @@ export function ssrAsyncRegistryLines(input: PublicRenderModuleInput): string[] 
 		`const marklessSsrAsyncRunnerDefinitions = new Map([${[...definitions]
 			.map(
 				([graphNodeId, definition]) =>
-					`[${JSON.stringify(graphNodeId)},{run:${definition.source},dependencies:${JSON.stringify(definition.dependencies)},async:${String(definition.async)}}]`,
+					`[${JSON.stringify(graphNodeId)},{run:${definition.source},${definition.key ? `key:${definition.key},` : ''}dependencies:${JSON.stringify(definition.dependencies)},async:${String(definition.async)}}]`,
 			)
 			.join(',')}]);`,
 	];
+}
+
+// A page-body statement that sets the response from async values runs once they settle, so the first byte waits for them.
+function responseStatementLines(input: PublicRenderModuleInput, componentName: string): string[] {
+	const names = new Map(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.kind === 'computed' &&
+			(binding.componentName === undefined || binding.componentName === componentName)
+				? [[binding.id, binding.name] as const]
+				: [],
+		),
+	);
+	return (input.semanticGraph.responseStatements ?? []).flatMap((statement) => {
+		if (statement.componentName !== componentName) return [];
+		const source = stripAuthoredStatements(
+			input.source.source.slice(statement.sourceSpan.start, statement.sourceSpan.end),
+			{ filename: input.source.filename, what: 'a page-body statement that sets the response' },
+		);
+		const locals = statement.asyncGraphNodeIds.map((graphNodeId) => names.get(graphNodeId)).join(', ');
+		return [
+			`{ const marklessSsrSettled = await marklessSsrSettledValues(marklessSsrAsyncSnapshots, ${JSON.stringify(statement.asyncGraphNodeIds)}, marklessSsrRenderContext, marklessSsrAsyncRunnerDefinitions, marklessSsrAsyncRuns);`,
+			`if (marklessSsrSettled) { const [${locals}] = marklessSsrSettled; ${source} } }`,
+		];
+	});
 }
 
 export function emitPublicSsrRenderModule(
@@ -352,13 +377,14 @@ export function emitPublicSsrRenderModule(
 				'const marklessSsrBranches = [];',
 				'const marklessSsrAsyncSnapshots = [];',
 				...ssrAsyncRegistryLines(input),
+				...responseStatementLines(input, rootInfo.componentName),
 			...dataRenderLines,
 			],
 			rootDataLines.bodySharedComputed,
 		),
 		...rootDataLines.serveComputed,
 		'	const marklessSsrHtml = marklessSsrRendered.html;',
-		`	const marklessSsrComposition = ${staticRowsComposition(input, rootInfo.componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, rootInfo.componentName)}, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`)};`,
+		`	const marklessSsrComposition = ${staticRowsComposition(input, rootInfo.componentName, rowValuesComposition(input, rootInfo.componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, rootInfo.componentName)}, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`))};`,
 		`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, rootInfo.componentName)};`,
 		'	return {',
 		'		html: marklessSsrHtml,',
@@ -374,6 +400,7 @@ export function emitPublicSsrRenderModule(
 		'		structure: marklessSsrRendered.structure,',
 		'		structureTokens: marklessSsrRendered.structureTokens,',
 		'		...(marklessSsrChildren.some((marklessSsrChild) => marklessSsrChild.output.keptState) ? { keptState: true } : {}),',
+		...(input.semanticGraph.pageQueryInPlace ? ['		queryInPlace: true,'] : []),
 		...(widgetFallbacksOutputField(input, rootInfo.componentName)
 			? [`	${widgetFallbacksOutputField(input, rootInfo.componentName).slice(2)},`]
 			: []),
@@ -429,6 +456,7 @@ export function emitPublicSsrRenderModule(
 				module: 'row-qualified-view',
 				names: ['marklessSsrRowQualifiedView', 'marklessRowProjectionSegment'],
 			},
+			{ module: 'row-value-arms', names: ['marklessSsrFollowRowValues'] },
 			{
 				module: 'ssr-static-rows',
 				names: ['marklessSsrStaticProps', 'marklessSsrStaticRows', 'marklessSsrStaticRowCells'],
@@ -444,6 +472,7 @@ export function emitPublicSsrRenderModule(
 					'marklessAssertPresentationalRowChild',
 					'marklessSsrBranchArm',
 					'marklessSsrRunAsyncComputed',
+					'marklessSsrSettledValues',
 					'marklessSsrAttachSnapshots',
 					'marklessSsrMergeBranches',
 					'marklessSsrAsyncArm',
@@ -1405,6 +1434,12 @@ function emitSsrDataLines(
 		if (binding.kind === 'computed') derivedComputedIds.push(binding.id);
 		return [`if(typeof ${binding.name}!=='undefined')marklessSsrRenderStateValues.set(${JSON.stringify(binding.id)},${binding.name});`];
 	});
+	// A computed over an async value is derived by its @try boundary's runner once the value settles.
+	const asyncSettledGraphNodeIds = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) =>
+			binding.kind === 'computed' && binding.asyncCapable === true ? [binding.id] : [],
+		),
+	);
 	// Derived after the static seed map, so the factory's state nodes are already
 	// readable when the derive runs.
 	const sharedComputedSources = collectSsrSharedComputedSources(input);
@@ -1418,6 +1453,7 @@ function emitSsrDataLines(
 	const allSharedComputedLines = orderComputedDerives(
 		input.protocolState.computed.flatMap((computed) =>
 			sharedComputedSources.has(computed.graphNodeId) &&
+			!asyncSettledGraphNodeIds.has(computed.graphNodeId) &&
 			(componentGraphNodeIds.has(computed.graphNodeId) ||
 				servedComputedGraphNodeIds.has(computed.graphNodeId))
 				? [computed.graphNodeId]
@@ -1434,12 +1470,6 @@ function emitSsrDataLines(
 	const hoistsSharedComputed = bodyComputedReadsSharedInstance(input, componentName);
 	const sharedComputedLines = hoistsSharedComputed ? [] : allSharedComputedLines;
 	const templateComputedSharedSources = collectSsrTemplateComputedSources(input);
-	// An expression over an async value is derived by its @try boundary's runner once the value settles.
-	const asyncSettledGraphNodeIds = new Set(
-		input.semanticGraph.graphBindings.flatMap((binding) =>
-			binding.kind === 'computed' && binding.asyncCapable === true ? [binding.id] : [],
-		),
-	);
 	const templateComputedLines = input.renderData.initialValues.flatMap((initial) => {
 		// Held in a const so the discriminated narrowing survives into the callback.
 		const value = initial.value;

@@ -143,16 +143,16 @@ The behavior result is never serialized. Initial render records the host element
 locator, the behavior code reference, and the serializable behavior inputs.
 Browser resume startup records that metadata but does not run app behavior code.
 On a server-rendered host the behavior symbol is imported only when one of these
-triggers activates it:
+triggers activates it, and it runs once, at the first:
 
 - an event record on the host or on any element inside it dispatches (the
   behavior starts before that record's handlers run; an event handled elsewhere
   on the page does not start it, and neither does an event on an ancestor);
 - `onVisible` on the same host fires;
-- `onIdle` on the same host fires.
+- `onIdle` on the same host fires;
+- the page is idle, when the host has neither `onVisible` nor `onIdle`.
 
-`onVisible` and `onIdle` on the same element choose when it starts; it is not
-component replay. A host the browser creates, either in a
+Starting is not component replay. A host the browser creates, either in a
 client-rendered mount or in a branch arm or keyed row the runtime inserts after
 a state change, runs its behaviors once the element is in the DOM.
 
@@ -166,15 +166,24 @@ called once when the element leaves. A named or factory behavior is a build
 refusal naming it, and so is a behavior inside a `@for` row that needs the
 script.
 
-A host with `attach` and none of those triggers on it or inside it starts its
-behavior when the element is on screen, exactly as an empty `onVisible` on it
-would: the build records a visibility start for that host and no handler code.
-`onVisible`, `onIdle` and an event on or inside the host keep their meaning and
-are how an author chooses a different start, earlier (`onIdle`) or on
-interaction. Hosts holding a component, a spread, or projected children (which
-may carry a handler the host cannot see) keep the start that handler gives
-them. Pages with no `attach` get no visibility start and no observer from this
-rule.
+A host with `attach` and neither `onVisible` nor `onIdle` on it starts its
+behavior once the page is idle, exactly as an empty `onIdle` on it would: the
+build records an idle start for that host and no handler code. Event handlers on
+or inside the host do not change that; a press before idle starts it earlier.
+`onVisible` on the host is how an author waits until the element is on screen,
+and an authored `onIdle` keeps its meaning, so a page that still has an empty
+`onIdle` beside `attach` builds exactly as before and starts once. A host with
+a spread (which may carry `onVisible` or `onIdle`) keeps the start its spread
+gives it. Pages with no `attach` get no idle start from this rule and change by
+no byte. The idle start does not depend on where the element is or whether it
+is shown: a host below the fold, hidden by state, or drawn with a literal
+`hidden` starts at idle like any other.
+
+Idle, not on screen, is the default because the common `attach` work (a timer,
+a listener, a subscription) should run from the moment the page is usable,
+wherever its element sits, and because an element that is never on screen
+would otherwise never start. Work that should wait for the element to be seen,
+such as a heavy chart below the fold, asks for that with `onVisible`.
 
 The behavior runtime itself (starting, updating and cleaning up behaviors, and
 the `onVisible` observer) is reached only through a loader a compiled module
@@ -183,20 +192,16 @@ installs when its analysis found `attach` or `onVisible`
 page with neither downloads none of it, and a change to it moves no byte of such
 a page.
 
-"On screen" is the browser's intersection with the viewport. A host below the
-fold starts when it is scrolled into view. A host hidden by state
-(`hidden={!open}`, a style that reads state, a closed `<dialog>`) starts the
-first time it is shown. A zero-size host inside the viewport counts as on
-screen (Chromium reports it intersecting). A host the build can see is drawn
-hidden by a literal that nothing in the page changes (a `hidden` attribute with
-no bound value, or a `style` object with `display: 'none'`, on the host or an
-enclosing element in the same component) would never start, so it fails the
-build with `MARKLESS_ATTACH_HOST_HIDDEN`, naming the fix: `onIdle` on the host,
-or `attach` on an element that is shown. A literal `display: none` from a
-stylesheet or a `style` string is not seen by the build; such a host starts
-whenever it first shows, and never if it never does. Validated by
-`packages/compiler/test/semantic-diagnostics.test.ts` and
-`packages/vitest-browser/browser/attach-start/attach-start.test.ts`.
+For a host with `onVisible`, "on screen" is the browser's intersection with the
+viewport. A host below the fold starts when it is scrolled into view. A host
+hidden by state (`hidden={!open}`, a style that reads state, a closed
+`<dialog>`) starts the first time it is shown. A zero-size host inside the
+viewport counts as on screen (Chromium reports it intersecting). Validated by
+`packages/compiler/test/semantic-diagnostics.test.ts`,
+`packages/vitest-browser/browser/attach-start/attach-start.test.ts` and
+`packages/router/test/vite/attach-idle-start.test.ts` (a production build: a
+direct load, an in-place navigation that runs the cleanup of the page it leaves
+and starts the page it reaches, and an arm opened later).
 
 A host inside a keyed `@for` row follows the same rule on every web renderer.
 Each row runs its own behaviors, with arguments read from its current item, its
@@ -238,7 +243,12 @@ type ElementBehavior<T extends Element> = (
 
 The behavior's inputs are the arguments of the outer call (`config` in
 `attach={chart(config)}`); they reach the behavior the first time through that
-call. What happens when an input changes depends on what the behavior returned:
+call. An argument may be state, a prop, a computed, or an expression or array
+or object literal over them (`label ?? ''`, `[points, max]`); the compiler
+derives such an expression as a computed, and the page carries each input's
+value, so a behavior that starts after resume receives what the server
+rendered. Validated by `packages/compiler/test/behavior-factory-inputs.test.ts`
+and `packages/router/test/vite/behaviour-factory-inputs.test.ts`. What happens when an input changes depends on what the behavior returned:
 
 - **An object with `update`:** the behavior is not torn down. Markless calls
   `update(...inputs)` with the new values in the same order as the outer call's
@@ -285,6 +295,19 @@ than running it once. Validated by
 `packages/vitest-browser/browser/attach-update/attach-update.test.ts`
 (server-rendered and client-rendered).
 
+An inline behavior may call a callback its component was handed, or hand it to a
+listener (`attach={(el) => el.addEventListener('ping', onPing)}`). It runs the
+callback the consumer of that instance passed, in that consumer's scope: a callback
+written in a keyed row reads that row's item as it is when the call happens. The
+behavior does not wait for the callback, since what a behavior returns is its
+cleanup, and a callback that throws is reported through `reportError`. An
+`onVisible` handler calls callbacks the same way. Only a page whose analysis finds
+such a call (`behaviorCallbacks` in the module graph interface) loads the behavior
+runtime that can run one. Validated by
+`packages/compiler/test/attach-callback.test.ts`,
+`packages/web/test/behavior-callbacks.test.ts` and
+`packages/router/test/vite/migration-defects.test.ts` (production build).
+
 `attach` is host-element-only. Components can expose higher-level wrappers, but
 `attach` passed directly to a component is a diagnostic unless that component's
 compiler output explicitly forwards it to a host element. Behavior inputs use
@@ -306,6 +329,14 @@ once and never reassigned; otherwise it is refused with
 behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
 `packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
 resume).
+
+A behavior or a factory named by a module-scope value of the same file
+(`const draw = listOf(render)` then `attach={draw(items)}` or `attach={draw}`),
+declared once and never reassigned, carries that declaration and what it names
+into its symbol, so the browser builds its own copy of the value. Validated by
+`packages/compiler/test/attach-module-scope-factory.test.ts`,
+`packages/vitest-browser/browser/attach-module-const-factory.test.ts` and
+`packages/router/test/vite/behaviour-module-factory.test.ts`.
 
 ### `onVisible` — visibility as an event, not a lifecycle
 
@@ -548,7 +579,9 @@ Any other name is the build error `MARKLESS_GLOBAL_EVENT_UNKNOWN`. When there
 is a prop that works, its title names it: the bubbling form on the same target
 (`"focus" does not reach the document; use onDocumentFocusIn`), or the same
 event on the other target (`"resize" does not reach the document; use
-onWindowResize`). The prop types reject the same names, so the editor and
+onWindowResize`). A name that is no event the browser sends there, such as an
+app's own `onDocumentSheetClosed`, has no prop to name; its suggestion says to
+write the fact to a `shared()` state the two components read. The prop types reject the same names, so the editor and
 `pnpm run typecheck` report them before the build does, and give the handler the
 event type the map names (`KeyboardEvent` for `keydown`). In completions,
 `onDocument*` and `onWindow*` rank below the element's own events, and first
@@ -674,6 +707,44 @@ mistakes here, they are unrepresentable. (Prior art: Ryan Carniato's
 derived-first direction for Solid 2.0 — "you don't need effects; computed is
 your effect.")
 
+### What a handler sees of its form field
+
+A handler's code can arrive after the visitor has typed again. Until its first
+`await`, a handler still finds the field as it was at its own event: three
+`onInput` handlers for `x`, `y`, `z` read `x`, `xy`, `xyz`. After an `await` it
+finds the field as it stands, as any DOM handler does.
+
+What such a handler writes to its field, itself or by setting the state the
+field shows, lands under what was typed since: Escape that clears the field,
+followed by typing before its code arrived, clears the old text and keeps the
+new. That holds for later typing added at the end of a field with a caret. After
+any other later edit (in the middle of the text, in an `email` or `number`
+field, a checkbox, a select, a picked date) the visitor's version stays as it is
+and the write is dropped. A caret the handler places with `setSelectionRange` or
+`select` stays where later typing put it.
+
+The semantic graph pass records on each event record which properties its
+handlers read or write (`fieldReads`: `value`, `checked`, `selectedIndex`,
+`selectionStart`, `selectionEnd`, `valueAsDate`, `valueAsNumber`), through
+`event.target`, `event.currentTarget`, a local that holds one, an `element()`
+handle in a keyboard, paste or edit event, or state the field's `value` or
+`checked` shows. An `input` or `change` handler that passes the event on counts
+as reading `value` and `checked`. A page with such a record carries a small
+inline listener that notes those properties as each event fires, and only those
+handlers are compiled to run with the note; every other page is served
+unchanged. The packer keeps that runtime out of any file a page without such a
+handler loads, and a file holding only it is named by its path, so no other
+page's import map lists it.
+
+Not covered: the text of a `contenteditable` element, `selectedOptions`,
+another control's field read from a click, a keyboard handler or a component's
+callback that passes the event to a function, a handler passed through a
+component to an element that has its own handler for the same event, unless that
+one reads the field too, and `onDocument*` and `onWindow*` handlers. These read
+the field as it stands. Validated by `packages/compiler/test/event-field-reads.test.ts`,
+`packages/bundler/test/field-capture.test.ts` and
+`packages/router/test/vite/palette-port.test.ts`.
+
 ### A received callback as the handler
 
 A component may hand a callback prop it received straight to an event prop, on
@@ -724,6 +795,12 @@ module knows to lower them. Each instance then runs the callback its own parent
 passed, and an instance whose parent passed none runs nothing. Validated by
 `packages/vitest-browser/browser/callback-spread.test.ts` (CSR and SSR resume) and
 `packages/compiler/test/callback-spread.test.ts`.
+
+A component that hands a received callback to a child (`<Choice onPick={onPick} />`)
+does so wherever it places that child, an `@if` arm the browser renders included.
+Each call runs the callback the consumer of that instance passed. Validated by
+`packages/router/test/vite/migration-defects.test.ts` (production build) and
+`packages/web/test/forwarded-rebound-symbol.test.ts`.
 
 ### Components in nested keyed rows
 

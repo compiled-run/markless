@@ -368,7 +368,10 @@ test('rendered summary sizes every executed id the module hook can inject', asyn
 	// The instrument keeps its own category and stays out of the headline, so
 	// the only proof its id joined the map is a non-zero instrument mirror and
 	// an absent unmapped list — a hole would show up as `unmapped`, not as 0.0.
-	expect(logged[0]).toBe('markless: 0.0 KB executed at load · total 0.0 KB');
+	expect(logged[0]).toBe('markless: page loaded · 0.0 KB executed at load');
+	expect(attributes.get('data-markless-log-summary')).toBe(
+		'markless: 0.0 KB executed at load · total 0.0 KB',
+	);
 	expect(Number(attributes.get('data-markless-log-instrument-bytes'))).toBeGreaterThan(0);
 	expect(attributes.has('data-markless-log-incomplete')).toBe(false);
 	expect(attributes.get('data-markless-log-unit')).toBe('estimated-source-bytes');
@@ -399,8 +402,10 @@ test('render summary prints one line per turn no matter how many modules call in
 	expect(logged).toHaveLength(2);
 	// The turn's last caller is the one printed, so the line carries the
 	// cumulative accounting rather than a stale snapshot.
-	expect(logged[1]).toBe('markless: 1.0 KB executed at load · total 1.0 KB');
-	expect(attributes.get('data-markless-log-summary')).toBe(logged[1]);
+	expect(logged[1]).toBe('markless: page loaded · 1.0 KB executed at load');
+	expect(attributes.get('data-markless-log-summary')).toBe(
+		'markless: 1.0 KB executed at load · total 1.0 KB',
+	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('1024');
 });
 
@@ -414,7 +419,9 @@ test('render summary coalesces callers arriving across separate task checkpoints
 	// window that holds one render turn is the frame, not the microtask queue.
 	vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback, 16));
 
-	const mod = await importExecutionLogModule(executionLogVirtualModuleSource());
+	const mod = await importExecutionLogModule(
+		executionLogVirtualModuleSource({ moduleSizes: new Map([['app:late', 512]]) }),
+	);
 	// Fake clock: a stalled worker must not stretch three 1 ms gaps past the frame.
 	vi.useFakeTimers();
 	try {
@@ -429,6 +436,13 @@ test('render summary coalesces callers arriving across separate task checkpoints
 
 		expect(logged).toHaveLength(1);
 
+		// A render that charges nothing new prints nothing; one that grows the load figure prints it.
+		const quiet = mod.logMarklessRenderSummary();
+		await vi.advanceTimersByTimeAsync(16);
+		await quiet;
+		expect(logged).toHaveLength(1);
+
+		(globalThis as ExecutionLogGlobal).__mxLog!.add('app:late');
 		const next = mod.logMarklessRenderSummary();
 		await vi.advanceTimersByTimeAsync(16);
 		await next;
@@ -466,10 +480,12 @@ test('interaction rows resolve qualified symbol ids and display them short', asy
 	// Woken id is the qualified id; warm id is the payload's local "symbol:0".
 	// Both must join the same size entry (counted once) instead of 0.0 KB, and
 	// the ledger charges that entry to this click exactly once.
-	expect(headers[0]).toBe(
+	expect(headers[0]).toBe('markless: click on button ran 1 module, +1.0 KB');
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +1.0 KB · total 1.0 KB',
 	);
 	expect(rows[0]).toBe('click [button] · woke 1 modules · ran warm 1 modules');
+	expect(rows.at(-1)).toBe('total 1.0 KB executed, 0.0 KB of it at load');
 	expect(
 		rows.some((row) => row.startsWith('woke symbol:0 (App.tsrx) (1.0 KB est. source)')),
 	).toBe(true);
@@ -637,10 +653,10 @@ export default function ScorePad() @{
 	});
 
 	expect(fetch).not.toHaveBeenCalled();
-	expect(headers[0]).toBe(
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +4.0 KB · total 4.0 KB',
 	);
-	expect(headers[0]).not.toContain('unmapped');
+	expect(headers[0]).toBe('markless: click on button.score ran 1 module, +4.0 KB');
 	expect(attributes.get('data-markless-log-unit')).toBe('estimated-source-bytes');
 	expect(rows).toContainEqual(
 		expect.stringContaining('ran warm symbol:0 (ScorePad.tsrx) (4.0 KB est. source)'),
@@ -680,9 +696,10 @@ test('bound symbol attribution charges the base module once and preserves the ob
 
 	// The base module is charged once even though the woken id and the warm
 	// bound id both resolve to it.
-	expect(headers[0]).toBe(
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +4.0 KB · total 4.0 KB',
 	);
+	expect(headers).toEqual(['markless: click on button.score ran 1 module, +4.0 KB']);
 	expect(rows[0]).toBe('click [button.score] · woke 1 modules · ran warm 1 modules');
 	expect(rows).toContainEqual(
 		expect.stringContaining(`ran warm ${boundSymbolId} (ScorePad.tsrx) (4.0 KB est. source)`),
@@ -726,7 +743,9 @@ test.each([
 
 		// An id the map cannot back is named and excluded, never folded into a
 		// number the ledger cannot defend.
-		expect(headers[0]).toContain('· 1 unmapped (excluded)');
+		// An id the size map cannot place is something wrong, so the turn prints even at +0.0 KB.
+		expect(headers).toEqual(['markless: click on event target · 1 module missing from the size map']);
+		expect(attributes.get('data-markless-log-last')).toContain('· 1 unmapped (excluded)');
 		expect(attributes.get('data-markless-log-incomplete')).toBe('1');
 		expect(attributes.get('data-markless-log-app-bytes')).toBe('0');
 		expect(attributes.get('data-markless-log-turn-bytes')).toBe('0');
@@ -823,10 +842,11 @@ test('interaction accounting stays bounded by each caller snapshot', async () =>
 
 	// Each caller's own snapshot bounds its turn: the first click charges only
 	// app:first, the second only app:second — never the other's modules.
-	expect(headers[0]).toBe(
-		'markless: 0.0 KB executed at load · this click +0.1 KB · total 0.1 KB',
-	);
-	expect(headers[1]).toBe(
+	expect(headers).toEqual([
+		'markless: click on first ran 1 module, +0.1 KB',
+		'markless: click on second ran 1 module, +0.2 KB',
+	]);
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +0.2 KB · total 0.3 KB',
 	);
 	expect(attributes.get('data-markless-log-turn-label')).toBe('click [second]');
@@ -888,8 +908,9 @@ test('generated logger accounts an instrument-only interaction', async () => {
 	});
 
 	// The instrument's raw bytes are charged and mirrored, but never enter the
-	// headline: the sentence is what the page cost, not what dev tooling cost.
-	expect(headers[0]).toBe(
+	// headline: the page ran nothing new, so the console stays quiet.
+	expect(headers).toEqual([]);
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +0.0 KB · total 0.0 KB (gzip 0.5 KB)',
 	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('0');
@@ -925,7 +946,8 @@ test('generated logger partitions mixed app and instrument interaction accountin
 		before: new Set<string>(),
 	});
 
-	expect(headers[0]).toBe(
+	expect(headers).toEqual(['markless: click on button ran 1 module, +4.0 KB']);
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +4.0 KB · total 4.0 KB (gzip 1.5 KB)',
 	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('4096');
@@ -950,6 +972,29 @@ test('generated logger formats specialized interaction snapshots in the lazy bri
 
 	expect(attributes.get('data-markless-log-turn-label')).toBe('keydown [input#field]');
 	expect(attributes.get('data-markless-log-last')).toContain('this keydown +');
+});
+
+test('a pointer move the inline resumer forwards only to be logged prints nothing', async () => {
+	const attributes = stubExecutionLogDom();
+	(globalThis as ExecutionLogGlobal).__mxLog = new Set();
+	const printed: string[] = [];
+	for (const method of ['info', 'log', 'groupCollapsed'] as const)
+		vi.spyOn(console, method).mockImplementation((line: unknown) => printed.push(String(line)));
+	vi.spyOn(console, 'groupEnd').mockImplementation(() => {});
+
+	const mod = await importExecutionLogModule(executionLogVirtualModuleSource());
+	await mod.installMarklessExecutionLog({
+		printResumeSummary: false,
+		moduleSizes: { [MARKLESS_EXECUTION_LOG_MODULE_ID]: { raw: 2048, instrument: true } },
+	});
+	for (const type of ['pointermove', 'pointerout'])
+		await mod.logMarklessSpecializedInteraction(
+			{ event: { type, target: { tagName: 'SECTION' } }, eventRecord: null, logOnly: true },
+			new Set((globalThis as ExecutionLogGlobal).__mxLog),
+		);
+
+	expect(printed).toEqual([]);
+	expect(attributes.has('data-markless-log-last')).toBe(false);
 });
 
 // The inline resumer wakes with `event: 0`; the click that caused it arrives a
@@ -1001,7 +1046,8 @@ test('generated logger treats old unmarked object size maps as app entries', asy
 		before: new Set<string>([MARKLESS_EXECUTION_LOG_MODULE_ID]),
 	});
 
-	expect(headers[0]).toBe(
+	expect(headers).toEqual(['markless: click on button ran 1 module, +3.0 KB']);
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +3.0 KB · total 3.0 KB (gzip 0.8 KB)',
 	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('3072');
@@ -1039,7 +1085,8 @@ test('emitted raw bytes are the headline and gzip rides along in parentheses', a
 
 	// Raw is what a browser actually parses and runs, so it owns the sentence
 	// and the mirrors; gzip is the payload story, kept as a parenthetical.
-	expect(headers[0]).toBe(
+	expect(headers).toEqual(['markless: click on button ran 1 module, +8.8 KB']);
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +8.8 KB · total 8.8 KB (gzip 1.6 KB)',
 	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('9000');
@@ -1047,7 +1094,7 @@ test('emitted raw bytes are the headline and gzip rides along in parentheses', a
 	expect(attributes.get('data-markless-log-unit')).toBe('chunk-raw-bytes');
 });
 
-test('no-match line has exact zero categories and integer mirrors', async () => {
+test('a click no record matched prints nothing and mirrors exact zero categories', async () => {
 	const attributes = stubExecutionLogDom();
 	(globalThis as ExecutionLogGlobal).__mxLog = new Set();
 	const lines: string[] = [];
@@ -1059,10 +1106,10 @@ test('no-match line has exact zero categories and integer mirrors', async () => 
 		noMatch: true,
 	});
 
-	expect(lines).toEqual([
+	expect(lines).toEqual([]);
+	expect(attributes.get('data-markless-log-last')).toBe(
 		'markless: 0.0 KB executed at load · this click +0.0 KB · total 0.0 KB · no event record matched [button.play]',
-	]);
-	expect(attributes.get('data-markless-log-last')).toBe(lines[0]);
+	);
 	expect(attributes.get('data-markless-log-app-bytes')).toBe('0');
 	expect(attributes.get('data-markless-log-framework-bytes')).toBe('0');
 	expect(attributes.get('data-markless-log-instrument-bytes')).toBe('0');
@@ -1583,4 +1630,42 @@ test('the resume summary publishes into the ledger without printing a line', asy
 		turns: ReadonlyArray<{ kind: string }>;
 	};
 	expect(ledger.turns.map((turn) => turn.kind)).toEqual(['resume']);
+});
+
+test('modules that ran at load before their sizes arrived print one load line, with sizes, once the instrument has them', async () => {
+	stubExecutionLogDom();
+	(globalThis as ExecutionLogGlobal).__mxLog = new Set(['app:boot']);
+	const printed: string[] = [];
+	for (const method of ['log', 'info', 'groupCollapsed'] as const)
+		vi.spyOn(console, method).mockImplementation((line: unknown) => printed.push(String(line)));
+	vi.spyOn(console, 'groupEnd').mockImplementation(() => {});
+	const mod = await importExecutionLogModule(
+		executionLogVirtualModuleSource({ moduleSizes: new Map([['app:boot', 2048]]) }),
+	);
+
+	await mod.installMarklessExecutionLog();
+	expect(printed).toEqual([]);
+	for (let click = 0; click < 2; click++)
+		await (globalThis as ExecutionLogGlobal).__mxLogInteraction!({
+			eventName: 'click',
+			selector: 'p',
+			before: new Set((globalThis as ExecutionLogGlobal).__mxLog),
+		});
+
+	expect(printed).toEqual(['markless: page loaded · 2.0 KB executed at load']);
+});
+
+test('an eventless wake at load prints the load line once its sizes are known', async () => {
+	stubExecutionLogDom();
+	(globalThis as ExecutionLogGlobal).__mxLog = new Set(['app:boot']);
+	const printed: string[] = [];
+	vi.spyOn(console, 'log').mockImplementation((line: unknown) => printed.push(String(line)));
+	const mod = await importExecutionLogModule(
+		executionLogVirtualModuleSource({ moduleSizes: new Map([['app:boot', 2048]]) }),
+	);
+
+	await mod.logMarklessSpecializedInteraction({}, new Set());
+	await mod.logMarklessSpecializedInteraction({}, new Set());
+
+	expect(printed).toEqual(['markless: page loaded · 2.0 KB executed at load']);
 });

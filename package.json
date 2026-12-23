@@ -1,6 +1,6 @@
 {
 	"name": "@markless/markless-workspace",
-	"version": "0.17.0",
+	"version": "0.25.0",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -47,7 +47,7 @@
 		"prepare": "git config core.hooksPath .githooks"
 	},
 	"devDependencies": {
-		"@async/witness": "0.7.0",
+		"@async/witness": "0.11.0",
 		"@guidepup/guidepup": "0.33.2",
 		"@guidepup/playwright": "0.19.1",
 		"@guidepup/virtual-screen-reader": "0.32.1",

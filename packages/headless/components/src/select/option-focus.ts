@@ -102,6 +102,32 @@ export function commitFocusedOption(options: Options | undefined, target: HTMLEl
 	options?.find((option) => option.contains(target))?.click();
 }
 
+/** Move the roving focus to the option the pointer is over, if a person may choose it and it does not hold focus already. */
+export function highlightOption(options: Options | undefined, target: HTMLElement): void {
+	const option = options?.find((candidate) => candidate.contains(target));
+	if (option !== undefined && isWalkable(option) && option !== document.activeElement) {
+		option.focus({ preventScroll: true });
+	}
+}
+
+/**
+ * The pointer moved out of `from`. If the option it sits in held the highlight and the pointer
+ * went onto no option a person may choose, that one included, the listbox takes focus so no
+ * option is highlighted.
+ */
+export function clearPointerHighlight(
+	options: Options | undefined,
+	list: HTMLElement | undefined,
+	from: HTMLElement,
+	went: Node | null,
+): void {
+	if (!options || list === undefined) return;
+	const left = options.find((option) => option.contains(from));
+	if (left === undefined || left !== document.activeElement) return;
+	if (options.some((option) => isWalkable(option) && option.contains(went))) return;
+	list.focus({ preventScroll: true });
+}
+
 /** An option nobody may choose is not one a walk may land on. */
 function isWalkable(option: HTMLElement): boolean {
 	return option.getAttribute('aria-disabled') !== 'true';

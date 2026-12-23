@@ -33,6 +33,8 @@ import { marklessCsrRemapChildGraph } from '../fns/composition.ts';
 import { childEdgeSurface } from './owning-surface.ts';
 import { marklessBoundSymbolId, marklessReboundSymbolId } from '../fns/bound-symbol.ts';
 import {
+	marklessComposedGraphNodeId,
+	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
 	marklessRecordRowScope,
@@ -54,6 +56,8 @@ import {
 } from './shared-seed-slot.ts';
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
+
+declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
 
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
 // mutable draft the SSR composer works on. They describe the same records; the
@@ -123,6 +127,8 @@ export type PrerenderDataDefinition = {
 			readonly symbolId?: string;
 			readonly source?: string;
 			readonly excludeNames?: ReadonlyArray<string>;
+			/** The row's item under its key: the child's own prop cell follows it when it changes. */
+			readonly rowItem?: true;
 		}>;
 		readonly materialized?: SsrRenderOutput & {
 			// Render-data children carry the full ssr-data structure, not just anchors.
@@ -150,14 +156,11 @@ export type PrerenderDataDefinition = {
 		readonly eventName: string;
 		readonly propName: string;
 	}>;
-	// Attached only to a component whose keyed rows project elements.
+	// Attached only to a component whose keyed rows project elements or pass their values to a child.
 	readonly rowHosts?: {
-		readonly qualify: <V extends SsrComposableView>(
-			structure: SsrDataStructure,
-			view: V,
-			idPrefix?: string,
-		) => V;
-		readonly segment: NonNullable<RenderSsrDataInput['projectionSegment']>;
+		readonly compose: typeof marklessSsrComposeView;
+		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
+		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
 	};
 	// Compiled by the same producer as the server module's reader; the browser
 	// never parses or evaluates authored source itself.
@@ -202,7 +205,7 @@ export type PrerenderDataSurface = {
 	readonly imports: Readonly<Record<string, PrerenderDataSurface>>;
 };
 
-export { childEdgeSurface, surfaceImportKey } from './owning-surface.ts';
+export { childEdgeSurface } from './owning-surface.ts';
 
 export type PrerenderLoadSymbol = (symbolId: string) => unknown | Promise<unknown>;
 
@@ -354,6 +357,7 @@ export async function renderPrerenderBoundary(
 	graph: RuntimeGraph,
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBoundaryId?: string,
+	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
 ): Promise<{
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
@@ -388,6 +392,8 @@ export async function renderPrerenderBoundary(
 				...(owner && { owner }),
 				...(status === 'rejected' && { keepsShown: true as const }),
 				...(pageBoundaryId && { settling: boundaryId }),
+				// A @try around this one draws the arm the page shows, whatever its own value is doing now.
+				...(shownAsyncArm && { shownAsyncArm }),
 			},
 		);
 		const settled = await settledBoundaryResult(output, drawnAt + rows + boundaryId, rows + boundaryId);
@@ -1106,7 +1112,20 @@ export function evaluatePrerenderDataComponent(input: {
 				: path;
 		const graph = input.graph;
 		if (graph) {
-			const id = instanceCellIds?.has(graphNodeId) ? input.symbolPrefix + graphNodeId : graphNodeId;
+			// A widget part's shared() reads name the instance its enclosing root holds on the page.
+			const id = instanceCellIds?.has(graphNodeId)
+				? input.symbolPrefix + graphNodeId
+				: input.symbolPrefix && graphNodeId.startsWith('shared:')
+					? marklessComposedGraphNodeId(graphNodeId, input.symbolPrefix, marklessGraphWidgetRegistry(graph))
+					: graphNodeId;
+			// The live graph has no node yet for a widget this render roots, so its parts read the seed its root just wrote.
+			if (
+				(typeof __MARKLESS_FRESH_SHARED_SEEDS__ === 'undefined' || __MARKLESS_FRESH_SHARED_SEEDS__) &&
+				input.freshInstance &&
+				input.sharedSeeds?.has(graphNodeId) &&
+				graph.read(id) === undefined
+			)
+				return readPath(input.sharedSeeds.get(graphNodeId), path);
 			// Markup lands on the page, so it reads a state a save's hold shows as the page paints it.
 			const hold = graph.paintHold?.();
 			return hold ? hold.asShown(() => graph.read(id, graphPath)) : graph.read(id, graphPath);
@@ -1566,7 +1585,7 @@ export function evaluatePrerenderDataComponent(input: {
 											elementIdScope: input.elementIdScope,
 										},
 									);
-								} else if (prop.kind === 'absent') {
+								} else if (prop.kind === 'absent' || prop.kind === 'projection') {
 									childProps[prop.name] = undefined;
 								} else if (prop.kind === 'serializable' && 'value' in prop) {
 									childProps[prop.name] = prop.value;
@@ -1683,13 +1702,9 @@ export function evaluatePrerenderDataComponent(input: {
 					}),
 					(rendered) => {
 						const view = structuredClone(definition.view) as SsrComposableView;
-						const composition = marklessSsrComposeView(
+						const composition = (definition.rowHosts?.compose ?? marklessSsrComposeView)(
 							rendered.structure,
-							definition.rowHosts?.qualify(
-								rendered.structure,
-								view,
-								input.idPrefix,
-							) ?? view,
+							view,
 							children,
 							asyncSnapshots,
 							input.idPrefix,

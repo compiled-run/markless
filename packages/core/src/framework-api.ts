@@ -1,3 +1,4 @@
+/** @deprecated A computed is typed as its value, or as what its promise resolves to. */
 export type AsyncComputedValue<T> = T extends Promise<infer Value> ? Awaited<Value> : T;
 
 /**
@@ -70,24 +71,27 @@ export function state<T>(initial: T): T {
 	return frameworkApi<T>('state', initial);
 }
 
-/** What an async computed's function receives on each run. */
-export type AsyncComputedRecipe = {
-	/**
-	 * Aborts when a newer run starts or this run's answer will no longer be used. Pass it to `fetch`.
-	 * Event handlers get no signal: to cancel a save that a newer one replaces, keep an `AbortController` in a plain `.ts` module.
-	 */
-	readonly signal: AbortSignal;
-};
+/** @deprecated Destructure `{ signal }` from the argument an async computed's function receives instead. */
+export type AsyncComputedRecipe = { readonly signal: AbortSignal };
 
 /**
  * An async value, typed as what the promise resolves to, never a promise. Read it inside `@try`; `@pending` shows before the first answer and `@catch` shows a failed load or a rejected handler inside it.
  * Only the newest run's answer is shown; an older one that lands late is dropped. A save sent from a handler loads it again; one sent before the handler's first `await` also marks its button `aria-busy`, not disabled, until the new answer is shown.
+ * Without `async`, `computed(() => ...)` is a value worked out from the state it reads, kept up to date as that state changes.
  */
-export function computed<T>(derive: (recipe: AsyncComputedRecipe) => Promise<T>): Awaited<T>;
+export function computed<T>(
+	fn: (run: {
+		/**
+		 * Aborts when a newer run starts or this run's answer will no longer be used. Pass it to `fetch`.
+		 * Event handlers get no signal: to cancel a save that a newer one replaces, keep an `AbortController` in a plain `.ts` module.
+		 */
+		signal: AbortSignal;
+	}) => Promise<T>,
+): Awaited<T>;
 /** A value worked out from the state it reads, kept up to date as that state changes. */
-export function computed<T>(derive: () => T): AsyncComputedValue<T>;
-export function computed<T>(derive: (recipe: AsyncComputedRecipe) => T): AsyncComputedValue<T> {
-	return frameworkApi<AsyncComputedValue<T>>('computed', derive);
+export function computed<T>(fn: () => T): T;
+export function computed(fn: (run: { signal: AbortSignal }) => unknown): unknown {
+	return frameworkApi('computed', fn);
 }
 
 /**
@@ -116,7 +120,9 @@ export function shared<T>(create: () => T, options?: SharedOptions): SharedDefin
 // fallback and the key is derived from the binding identifier. An optional
 // second parameter would type a lone argument as a KEY — the exact inverse — so
 // these must stay overloads.
+/** A string the browser keeps for the reader, so a reload doesn't reset it. `storage(fallback)` keys it by the variable's name; `storage(key, fallback)` names the key. `fallback` is the starting value. */
 export function storage(fallback: string): string;
+/** A string the browser keeps for the reader under `key`, so a reload doesn't reset it. `fallback` is the starting value. */
 export function storage(key: string, fallback: string): string;
 export function storage(...args: [fallback: string] | [key: string, fallback: string]): string {
 	return frameworkApi<string>('storage', ...args);

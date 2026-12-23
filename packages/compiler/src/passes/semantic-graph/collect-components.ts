@@ -1,5 +1,5 @@
 import { componentExportPath, linkedComponentTarget } from '../link/component-target.ts';
-import { isEventAttribute } from '../../ast/events.ts';
+import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { asNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
 import {
 	expressionSource,
@@ -33,7 +33,7 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../../artifact-helpers/graph-paths.ts';
-import { collectExpressionReads } from './collect-expressions.ts';
+import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { collectObjectPatternAliases } from './collect-aliases.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
@@ -50,7 +50,7 @@ import {
 	readsUnroutedGraphCell,
 } from './composite-reads.ts';
 import { scopedClassValue } from './collect-elements.ts';
-import { readsOnlyFixedValues } from './fixed-prop-value.ts';
+import { fixedPropValue } from './fixed-prop-value.ts';
 import { catchErrorPropScope, computedReads } from './catch-error-cell.ts';
 import {
 	callbackPropArityUnsupportedDiagnostic,
@@ -60,12 +60,14 @@ import {
 	memberTagNestedPartDiagnostic,
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
+	componentTagUnresolvedDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { isIdrefAttribute } from './idref-attributes.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
 import { namedHandler } from './named-handler.ts';
+import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
 	collectDefinitionReads,
@@ -165,6 +167,13 @@ function bodyMaterializedReads(body: AnyNode | undefined, state: WalkState): Rea
 	});
 }
 
+// Whether the analyzer binds the tag's name to a declaration in this file (an import, a component, a prop).
+function tagNamesBinding(node: AnyNode, state: WalkState): boolean {
+	const tag = getElementTagNode(node);
+	if (typeof tag?.start !== 'number') return true;
+	return resolvedSymbolAt(state.semantic(), tag.start) !== null;
+}
+
 /** Records the edge a component tag opens and returns its id; null for a host tag. */
 export function collectComponentEdge(
 	node: AnyNode,
@@ -188,6 +197,10 @@ export function collectComponentEdge(
 				node,
 				filename: state.filename,
 			}),
+		);
+	} else if (!isMemberTagName(tagName) && !importSource.importSource && !tagNamesBinding(node, state)) {
+		state.graph.diagnostics.push(
+			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
 	} else if (isMemberTagName(tagName) && link.missingPart) {
 		state.graph.diagnostics.push(
@@ -424,6 +437,12 @@ function componentPropBindings(
 				sourceSpan: sourceSpan(factoryCall ?? callback, state.filename),
 				...(hasSyncPolicyCandidate ? { hasSyncPolicyCandidate } : {}),
 				...(syncPolicy ? { syncPolicy } : {}),
+				...eventFieldReadsField(
+					callback,
+					isEventAttribute(name) ? normalizeEventName(name) : '',
+					undefined,
+					state,
+				),
 				...(handlerMayReturnPromise(callback)
 					? {
 							returnsPromise: true as const,
@@ -628,17 +647,14 @@ function componentPropBindings(
 		const rowRead =
 			expression && opaqueSource === source ? rowItemRead(expression, state) : null;
 		const fixedValue =
-			!rowRead &&
-			!constant?.value.ok &&
-			expression !== undefined &&
-			readsOnlyFixedValues(expression, state);
+			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
 			name,
 			source: opaqueSource,
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(fixedValue ? { fixedValue: true as const } : {}),
+			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),
 			...(constant && constant.importedConstants.length > 0

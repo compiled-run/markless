@@ -3703,7 +3703,8 @@ test('renderToString execution log activation stays inline and mirrors summary w
 	expect(resumerSource).not.toContain('preloadedModuleCount');
 	expect(resumerSource).toContain('const __MARKLESS_INLINE_EXECUTION_LOG__="always";');
 	expect(resumerSource).toContain('globalScope.__mxLog ||= new Set()');
-	expect(resumerSource).toContain('console.log(summary)');
+	expect(resumerSource).toContain('page loaded · ');
+	expect(resumerSource).not.toContain('console.log(summary)');
 	expect(resumerSource).toContain('setAttribute("data-markless-log-summary", summary)');
 	expect(resumerSource).toContain('setAttribute("data-markless-log-app-bytes", "0")');
 	expect(resumerSource).toContain('setAttribute("data-markless-log-instrument-bytes", "0")');

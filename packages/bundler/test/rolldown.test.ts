@@ -17,6 +17,8 @@ import { readExecutionDemandAsset } from '../src/build/execution-demand.ts';
 import { UNSHIPPED_HOOK_REASON } from '../src/build/execution-sizes.ts';
 import { verifyGeneratedSymbolTableRoutes } from '../src/build/symbol-table.ts';
 import { moduleIdFor } from '../src/module-id.ts';
+import { symbolVirtualModuleId } from '../src/source-module.ts';
+import { triggerGroupVirtualModuleId } from '../src/trigger-groups.ts';
 import { RESIDENT_LOAD_MODULE } from '../src/rebound-symbol-route.ts';
 import { marklessWhenLoaded } from '@markless/web/fns/resident-load';
 import {
@@ -121,13 +123,16 @@ describe('TSRX Rolldown plugin structure', () => {
 		).toMatchObject({
 			preserveEntrySignatures: 'strict',
 		});
-		// The server serves every page, so it always joins row keys, works out nested lists read from an expression and runs row attach.
+		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds and skips rows it cannot build.
 		const serverDefine = {
 			transform: {
 				define: {
 					__MARKLESS_JOINED_KEYS__: 'true',
 					__MARKLESS_ROW_COLLECTIONS__: 'true',
 					__MARKLESS_ROW_BEHAVIORS__: 'true',
+					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
+					__MARKLESS_UNBUILT_ROWS__: 'true',
+					__MARKLESS_ARM_WIDGETS__: 'true',
 				},
 			},
 		};
@@ -142,6 +147,9 @@ describe('TSRX Rolldown plugin structure', () => {
 					__MARKLESS_JOINED_KEYS__: 'false',
 					__MARKLESS_ROW_COLLECTIONS__: 'false',
 					__MARKLESS_ROW_BEHAVIORS__: 'false',
+					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
+					__MARKLESS_UNBUILT_ROWS__: 'false',
+					__MARKLESS_ARM_WIDGETS__: 'false',
 				},
 			},
 		});
@@ -810,6 +818,30 @@ let active = state(true);
 		expect(resolve).toHaveBeenCalledWith('./items', filename, { skipSelf: true });
 		expect(result).toEqual({ id: '/workspace/app/src/items.ts' });
 	});
+
+	test.each([
+		['symbol', (file: string) => symbolVirtualModuleId(file, 'symbol:0')],
+		['resume', resumeVirtualModuleId],
+		['prerender wake', prerenderWakeVirtualModuleId],
+		['trigger group', (file: string) => triggerGroupVirtualModuleId(file, 0)],
+	])(
+		'an aliased import in a %s module resolves from the source module, as tsconfig paths need',
+		async (_, virtualId) => {
+			const plugin = marklessClient();
+			const filename = '/workspace/app/components/list-controls.tsrx';
+			const resolve = vi.fn(async (specifier: string, importer?: string) =>
+				specifier === '@/lib/items.ts' && importer === filename
+					? { id: '/workspace/app/lib/items.ts' }
+					: null,
+			);
+
+			const result = await callResolveId(plugin, '@/lib/items.ts', `\0${virtualId(filename)}`, {
+				resolve,
+			});
+
+			expect(result).toEqual({ id: '/workspace/app/lib/items.ts' });
+		},
+	);
 
 	test('base plugin resolves generated inline helper imports from the web package source', async () => {
 		const plugin = marklessClient();
@@ -2364,7 +2396,7 @@ export function App() @{
 				},
 			}),
 		).rejects.toThrow(
-			/Markless symbol resolver table contains unresolved generated symbol chunks:.*markless debugging playbook: run the doctor script \(npm run doctor\), or read agent\/markless\.md in the installed @markless\/core package/,
+			/Markless symbol resolver table contains unresolved generated symbol chunks:.*markless debugging playbook: read agent\/markless\.md in the installed @markless\/core package/,
 		);
 	});
 
@@ -2435,7 +2467,7 @@ export function App() @{
 			}),
 		).rejects.toThrow(
 			new RegExp(
-				`Markless symbol resolver table integrity check failed:[\\s\\S]*${first.symbolId} -> build/symbol-1\\.js: claimed chunk does not contain its generated symbol module[\\s\\S]*markless debugging playbook: run the doctor script \\(npm run doctor\\), or read agent/markless\\.md in the installed @markless/core package`,
+				`Markless symbol resolver table integrity check failed:[\\s\\S]*${first.symbolId} -> build/symbol-1\\.js: claimed chunk does not contain its generated symbol module[\\s\\S]*markless debugging playbook: read agent/markless\\.md in the installed @markless/core package`,
 			),
 		);
 	});
@@ -2837,3 +2869,43 @@ export function Shell() @{
 		"import { resumeFromPayloadDocument } from '@markless/core/web/resume';",
 	);
 });
+
+test(
+	'a client build refuses output that spells one of its module ids by its absolute path, and ships one whose strings only look like paths',
+	async () => {
+		const appRoot = await mkdtemp(resolve(import.meta.dirname, '.machine-path-leak-'));
+		const entry = resolve(appRoot, 'src/main.ts');
+		await mkdir(resolve(appRoot, 'src'), { recursive: true });
+		await writeFile(
+			entry,
+			`export const vendored = 'node_modules/@acme/widgets/src/dial.tsrx';\nexport const href = '/src/main';\n`,
+		);
+		const build = (leak: boolean) => {
+			const leaking: Plugin = {
+				name: 'spells-entry-path',
+				transform(code, id) {
+					if (leak && id === entry) return `${code}export const where = ${JSON.stringify(id)};\n`;
+				},
+			};
+			return viteBuild({
+				configFile: false,
+				root: appRoot,
+				logLevel: 'silent',
+				plugins: [marklessClient({ executionLog: 'never', rootDir: appRoot }), leaking],
+				build: {
+					outDir: resolve(appRoot, 'dist'),
+					minify: false,
+					target: 'es2022',
+					rolldownOptions: { input: { main: entry } },
+				},
+			});
+		};
+		try {
+			await expect(build(false)).resolves.toBeDefined();
+			await expect(build(true)).rejects.toThrow("spells this machine's checkout path");
+		} finally {
+			await rm(appRoot, { recursive: true, force: true });
+		}
+	},
+	BUILD_TIMEOUT_MS,
+);

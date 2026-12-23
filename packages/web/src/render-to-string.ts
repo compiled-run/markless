@@ -36,7 +36,6 @@ import {
 	formatEventHostEntries,
 	syncPolicyNeverActs,
 	type ProtocolEventHostEntry,
-	type ProtocolSubmitEventFacts,
 } from '@markless/serializer/protocol';
 import {
 	classifyResumeRecordDelta,
@@ -54,6 +53,7 @@ import {
 	createInlineResumerStorageWakeSource,
 	createInlineResumerSharedWakeSource,
 	createInlineInPlaceCheckSource,
+	createInlineInPlaceNavigationSource,
 	renderPrerenderInlineResumerSource,
 	renderInlineResumerPageSource,
 	INLINE_PAGE_FORWARDS_UNKNOWN,
@@ -77,6 +77,8 @@ import {
 } from './fns/roster-position.ts';
 import { marklessRosterPositions } from './prerender/shared-seed-slot.ts';
 import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
+import type { FieldReads } from './fns/field-properties.ts';
+import { createInlineFieldCaptureSource } from './inline/field-capture.ts';
 import { createEarlyEventCaptureSource } from './inline/early-events.ts';
 import { INLINE_RESUMER_ATTRIBUTE, STORAGE_PAINTED_PROPERTY } from './inline/storage-paint.ts';
 import {
@@ -303,6 +305,8 @@ export async function assembleSsrContainer(
 					syncPolicy,
 				});
 	const overlayPrimer = hasOverlayMark(output.html);
+	const fieldCapture = createInlineFieldCaptureSource(browserEvents(view), artifactSources?.fieldCapture);
+	const capturesInHead = selectedResumeModuleUrl && !wakeChannelEnabled && !options.resumerSource;
 	// `painted`: the head script filled the page in on load, so only a page a navigation brings in still needs the wake.
 	const resumerFor = (storageWake: boolean | 'unpainted') =>
 		hasPayload && browserTriggers
@@ -340,7 +344,8 @@ export async function assembleSsrContainer(
 						storageWakeSource(state, selectedResumeModuleUrl, artifactSources?.wakes, selfWake ? false : storageWake) +
 						sharedWakeSource(state) +
 						returnWakeSource(view, selectedResumeModuleUrl, artifactSources?.wakes) +
-						(sendsFormInPlace(view) ? createInlineInPlaceCheckSource() : ''),
+						inPlaceFormChecksSource(view, artifactSources) +
+						(capturesInHead ? '' : fieldCapture),
 					artifactSources?.defer,
 					artifactSources?.wakes,
 				)
@@ -359,7 +364,7 @@ export async function assembleSsrContainer(
 					lookups: renderedStorageLookups.get(output) ?? new Map(),
 					html: markedHtml,
 					seeds: storageSeeds,
-					wiring: storagePaintWiring(state, view),
+					wiring: storagePaintWiring(state, view, artifactSources),
 					scripts:
 						payloadRecords === requestRecords
 							? payloadScriptTexts({ state, view: servedView }, encodeWithPlainCells)
@@ -397,7 +402,7 @@ export async function assembleSsrContainer(
 									[html, scripts.stateScript, scripts.viewScript, '<script></script>'].join(''),
 									served.locators,
 								) ?? null,
-							wiring: storagePaintWiring(records.state, records.view),
+							wiring: storagePaintWiring(records.state, records.view, artifactSources),
 						};
 					},
 				})
@@ -413,8 +418,8 @@ export async function assembleSsrContainer(
 	const storageSeedScript = renderStorageSeedScript(storageSeeds, options.nonce);
 
 	return [
-		resumerScript && selectedResumeModuleUrl && !wakeChannelEnabled && !options.resumerSource
-			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)))}</script>`
+		resumerScript && capturesInHead
+			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)) + fieldCapture)}</script>`
 			: '',
 		storageSeedScript,
 		painted?.head,
@@ -499,7 +504,11 @@ export async function assemblePrerenderPageParts(
 						) +
 						storageWakeSource(state, resumeModuleUrl, wakes, !selfWake) +
 						sharedWakeSource(state) +
-						returnWakeSource(view, resumeModuleUrl, wakes),
+						returnWakeSource(view, resumeModuleUrl, wakes) +
+						createInlineFieldCaptureSource(
+							browserEvents(view),
+							artifactInlineResumerSources(component)?.fieldCapture,
+						),
 					artifactInlineResumerSources(component)?.defer,
 					wakes,
 				)
@@ -683,7 +692,7 @@ function artifactExecutionLog(component: SsrRenderable): MarklessExecutionLogMod
 	return typeof component === 'object' ? component.executionLog : undefined;
 }
 
-function artifactInlineResumerSources(
+export function artifactInlineResumerSources(
 	component: SsrRenderable,
 ): InlineResumerSourceVariants | undefined {
 	return typeof component === 'object' ? component.inlineResumerSources : undefined;
@@ -715,10 +724,12 @@ function renderStorageSeedScript(
 	return `<script${nonceAttribute}>${escapeInlineScript(source)}</script>`;
 }
 
+type FormRecord = Pick<ProtocolEventRecord, 'inPlaceSubmit' | 'syncPolicy'>;
+
 type EventLists = {
-	readonly events?: ReadonlyArray<ProtocolSubmitEventFacts>;
+	readonly events?: ReadonlyArray<FormRecord>;
 	readonly keyedRepeats?: ReadonlyArray<{
-		readonly rowEvents?: ReadonlyArray<ProtocolSubmitEventFacts>;
+		readonly rowEvents?: ReadonlyArray<FormRecord>;
 	}>;
 	readonly branches?: ReadonlyArray<{ readonly armRecords?: ReadonlyArray<EventLists> }>;
 	readonly asyncBoundaries?: ReadonlyArray<{
@@ -726,23 +737,42 @@ type EventLists = {
 	}>;
 };
 
-// A form the runtime sends in place, anywhere in the page's records: its page carries the check the boot runs on submit.
-export function sendsFormInPlace(lists: EventLists): boolean {
+const sendsPost = (event: FormRecord) => event.inPlaceSubmit === 'reset' || event.inPlaceSubmit === 'keep';
+const followsGet = (event: FormRecord) =>
+	!!event.inPlaceSubmit &&
+	!!event.syncPolicy &&
+	!('branches' in event.syncPolicy) &&
+	event.syncPolicy.when.type === 'submits-in-place' &&
+	!!event.syncPolicy.when.methods?.includes('get');
+
+// A form record anywhere in the page's records that passes `test`.
+function hasFormRecord(lists: EventLists, test: (event: FormRecord) => boolean): boolean {
 	const sets = (records: EventLists | ReadonlyArray<EventLists> | undefined) =>
 		records === undefined
 			? []
 			: Array.isArray(records)
 				? (records as ReadonlyArray<EventLists>)
 				: [records as EventLists];
+	const inside = (records: EventLists | ReadonlyArray<EventLists> | undefined) =>
+		sets(records).some((set) => hasFormRecord(set, test));
 	return (
-		!!lists.events?.some((event) => event.inPlaceSubmit) ||
-		!!lists.keyedRepeats?.some((repeat) =>
-			repeat.rowEvents?.some((event) => event.inPlaceSubmit),
-		) ||
-		!!lists.branches?.some((branch) => sets(branch.armRecords).some(sendsFormInPlace)) ||
-		!!lists.asyncBoundaries?.some((boundary) =>
-			sets(boundary.armRecords).some(sendsFormInPlace),
-		)
+		!!lists.events?.some(test) ||
+		!!lists.keyedRepeats?.some((repeat) => repeat.rowEvents?.some(test)) ||
+		!!lists.branches?.some((branch) => inside(branch.armRecords)) ||
+		!!lists.asyncBoundaries?.some((boundary) => inside(boundary.armRecords))
+	);
+}
+
+// The checks the boot runs on submit, carried only by a page with a form the runtime sends in place or whose GET it follows.
+export function inPlaceFormChecksSource(
+	lists: EventLists,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	return (
+		(hasFormRecord(lists, sendsPost) ? createInlineInPlaceCheckSource(sources?.inPlaceCheck) : '') +
+		(hasFormRecord(lists, followsGet)
+			? createInlineInPlaceNavigationSource(sources?.inPlaceNavigation)
+			: '')
 	);
 }
 
@@ -897,7 +927,7 @@ function hasUnsettledAsyncBoundaryRunner(
 	return false;
 }
 
-type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'>;
+type ArmEvent = Pick<ProtocolEventRecord, 'eventName' | 'action' | 'syncPolicy'> & FieldReads;
 type ArmEvents = { readonly events: ArmEvent[]; readonly rowEvents: ArmEvent[] };
 
 // Every event an arm can paint: its own, its rows', and those of each @if and @try block inside it.
@@ -935,6 +965,31 @@ const armEventNames = (armRecords: Parameters<typeof armEvents>[0]) =>
 	eventNamesOf(armEvents(armRecords));
 const branchEventNames = (branch: Parameters<typeof branchEvents>[0]) =>
 	eventNamesOf(branchEvents(branch));
+
+// A streamed arm can bring the page's first document or window owner, after the shell chose its relays.
+export function armGlobalRelaySource(
+	armRecords: ProtocolArmRecordSet,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	return createInlineGlobalRelaySource(armEventNames(armRecords), sources?.globalRelay);
+}
+
+// A streamed arm can bring the page's first handler that reads its field.
+export function armFieldCaptureSource(
+	armRecords: ProtocolArmRecordSet,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
+	const { events, rowEvents } = armEvents(armRecords);
+	return createInlineFieldCaptureSource([...events, ...rowEvents], sources?.fieldCapture);
+}
+
+function browserEvents(view: ProtocolViewPayload): ReadonlyArray<ArmEvent> {
+	const found: ArmEvents = { events: [...view.events], rowEvents: [] };
+	for (const repeat of view.keyedRepeats ?? []) found.rowEvents.push(...repeat.rowEvents);
+	for (const branch of view.branches ?? []) branchEvents(branch, found);
+	for (const boundary of view.asyncBoundaries) armEvents(boundary.armRecords, found);
+	return [...found.events, ...found.rowEvents];
+}
 
 // A child's @if in a @try arm is filed under that arm; its painted arm is on the page as much as the arm's own events are.
 function boundaryArmBranches(
@@ -1161,9 +1216,10 @@ export function withEventHostMarks(
 		// A deferred trigger no listener raises is claimed by its ref alone, so a delegated one is not written.
 		if (!dispatches && DEFERRED_EVENT_NAMES.includes(event.eventName)) return;
 		const policy = policyTable.entry(event.syncPolicy);
+		// A GET form's policy follows it as a link and leaves nothing to dispatch, so its submit wakes no runtime.
 		addEventHostEntry(marks, index, {
 			name: event.eventName,
-			ref: dispatches ? ref : PROTOCOL_EVENT_HOST_DELEGATED_REF,
+			ref: dispatches && event.inPlaceSubmit !== 'navigate' ? ref : PROTOCOL_EVENT_HOST_DELEGATED_REF,
 			...(policy === undefined ? {} : { policy }),
 		});
 	});
@@ -1276,12 +1332,16 @@ function encodeWithPlainCells<T extends object>(type: 'markless/state' | 'markle
 }
 
 // What a page's inline scripts are built from; a page rendered for another saved value must agree on it.
-function storagePaintWiring(state: ProtocolStatePayload, view: ProtocolViewPayload): string {
+function storagePaintWiring(
+	state: ProtocolStatePayload,
+	view: ProtocolViewPayload,
+	sources: InlineResumerSourceVariants | undefined,
+): string {
 	return JSON.stringify([
 		inlineResumerPage(view),
 		elementEventNames(view),
 		deferredTriggerSource(view),
-		sendsFormInPlace(view),
+		inPlaceFormChecksSource(view, sources),
 		hasSyncPolicies(view),
 		hasGraphSyncPolicies(view),
 		sharedWakeSource(state),

@@ -67,6 +67,42 @@ test('a page in pages/api/ answers /api while the endpoints in api/ keep answeri
 	expect((await fetch(`${server!.origin}/api/missing`)).status).toBe(404);
 });
 
+test('a method no endpoint answers at an endpoint address gets 405 and the methods that do', async () => {
+	const at = (path: string, method: string) => fetch(`${server!.origin}${path}`, { method });
+	for (const method of ['POST', 'DELETE', 'PATCH', 'OPTIONS']) {
+		const refused = await at('/api/stock', method);
+		expect(refused.status).toBe(405);
+		expect(refused.headers.get('allow')).toBe('GET, HEAD, PUT');
+	}
+	const get = await at('/api/tally', 'GET');
+	expect(get.status).toBe(405);
+	expect(get.headers.get('allow')).toBe('POST');
+	expect((await at('/api/stock', 'PUT')).status).toBe(200);
+	expect((await at('/api/missing', 'POST')).status).toBe(404);
+	expect((await at('/api/contact', 'GET')).status).toBe(200);
+});
+
+test('HEAD at a GET endpoint answers as GET, without a body', async () => {
+	const { request } = await import('node:http');
+	const head = await new Promise<{ status: number; headers: Record<string, unknown>; bytes: number }>(
+		(done, fail) => {
+			const sent = request(`${server!.origin}/api/stock`, { method: 'HEAD' }, (response) => {
+				let bytes = 0;
+				response.on('data', (chunk: Buffer) => (bytes += chunk.length));
+				response.on('end', () =>
+					done({ status: response.statusCode!, headers: response.headers, bytes }),
+				);
+			});
+			sent.on('error', fail);
+			sent.end();
+		},
+	);
+	expect(head.status).toBe(200);
+	expect(head.headers['x-stock']).toBe('counted');
+	expect(head.headers['content-type']).toContain('application/json');
+	expect(head.bytes).toBe(0);
+});
+
 test('a link to a page under /api navigates by fragment and the page resumes', async () => {
 	const tab = await browser!.newPage();
 	const errors: string[] = [];

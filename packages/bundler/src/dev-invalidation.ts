@@ -8,9 +8,10 @@ import {
 import { MARKLESS_EXECUTION_LOG_MODULE_ID, normalizeExecutionLogMode } from './execution-log.ts';
 import type { MarklessHookContext } from './hooks/hook-context.ts';
 import { moduleLinkArtifact } from './link-driver.ts';
-import { recordEmittedClaimOwnership } from './plugin-state.ts';
+import { type LinkedTransformCacheEntry, recordEmittedClaimOwnership } from './plugin-state.ts';
 import {
 	preflightTsrxModuleDiagnostics,
+	sameModuleImports,
 	transformTsrxModuleWithPrerenderWakeClosure,
 } from './transform.ts';
 import type { MarklessEnvironment, TransformTsrxModuleResult } from './types.ts';
@@ -57,15 +58,20 @@ export async function preflightSourceEdit(
 	nextSource: string,
 ) {
 	const changedSource = pathname(parent);
-	const linkedInputs = [...ctx.state.linkedTransformCache.values()].flatMap((cached) =>
-		cached.source === changedSource ? [cached.input] : [],
+	const linked = [...ctx.state.linkedTransformCache.values()].filter(
+		(cached) => cached.source === changedSource,
 	);
-	if (linkedInputs.length === 0) {
+	if (linked.length === 0) {
 		await preflightTsrxModuleDiagnostics({ filename: changedSource, source: nextSource });
 		return;
 	}
 	await Promise.all(
-		linkedInputs.map((input) => preflightTsrxModuleDiagnostics({ ...input, source: nextSource })),
+		linked.map((cached) =>
+			preflightTsrxModuleDiagnostics(
+				{ ...cached.input, source: nextSource },
+				cached.result.moduleImports,
+			),
+		),
 	);
 }
 
@@ -133,28 +139,42 @@ export async function invalidateEditedGeneratedModules(
 			cached.source === changedSource &&
 			(!currentEnvironment || key.startsWith(`${currentEnvironment}\0`)),
 	);
-	if (cachedEntries.length === 0) {
-		return invalidateAllGeneratedModules(ctx, parent, currentEnvironment);
-	}
+	// Read before the edit's own invalidation drops this source's cache entries.
+	const parents = linkingParents(linkedTransformCache.values(), changedSource);
+	const relinked = () => [
+		...invalidateAllGeneratedModules(ctx, parent, currentEnvironment),
+		...parents.flatMap((source) => [source, ...invalidateAllGeneratedModules(ctx, source)]),
+	];
+	if (cachedEntries.length === 0) return relinked();
 
-	const nextEntries = await Promise.all(
-		cachedEntries.map(async ([key, cached]) => {
-			const nextInput = { ...cached.input, source: nextSource };
-			return [
-				key,
-				cached,
-				nextInput,
-				await transformTsrxModuleWithPrerenderWakeClosure(
+	let nextEntries;
+	try {
+		nextEntries = await Promise.all(
+			cachedEntries.map(async ([key, cached]) => {
+				const nextInput = { ...cached.input, source: nextSource };
+				return [
+					key,
+					cached,
 					nextInput,
-					cached.linkedChildHasBrowserTriggers,
-				),
-			] as const;
-		}),
-	);
+					await transformTsrxModuleWithPrerenderWakeClosure(
+						nextInput,
+						cached.linkedChildHasBrowserTriggers,
+					),
+				] as const;
+			}),
+		);
+	} catch {
+		// The cached links name the old imports; the compile that resolves the new ones reports any real error.
+		return relinked();
+	}
 	if (
-		nextEntries.some(([, cached, , next]) => !linkedRenderDataOnlyChange(cached.result, next))
+		nextEntries.some(
+			([, cached, , next]) =>
+				!sameModuleImports(cached.result.moduleImports, next.moduleImports) ||
+				!linkedRenderDataOnlyChange(cached.result, next),
+		)
 	) {
-		return invalidateAllGeneratedModules(ctx, parent, currentEnvironment);
+		return relinked();
 	}
 
 	// Fold across every cached entry for this source (refreshed substituted in), never one environment.
@@ -217,4 +237,24 @@ export async function invalidateEditedGeneratedModules(
 		}
 	}
 	return [...renderDataIds];
+}
+
+// Every source whose linked compile read the changed one, at any depth: a soft-invalidated parent would keep its old link.
+export function linkingParents(
+	cache: Iterable<Pick<LinkedTransformCacheEntry, 'source' | 'resolvedChildren'>>,
+	changedSource: string,
+): string[] {
+	const entries = [...cache];
+	const found = new Set<string>();
+	const pending = [changedSource];
+	while (pending.length > 0) {
+		const child = pending.pop()!;
+		for (const entry of entries) {
+			if (entry.source === changedSource || found.has(entry.source)) continue;
+			if (!entry.resolvedChildren.some((resolved) => pathname(resolved.source) === child)) continue;
+			found.add(entry.source);
+			pending.push(entry.source);
+		}
+	}
+	return [...found];
 }

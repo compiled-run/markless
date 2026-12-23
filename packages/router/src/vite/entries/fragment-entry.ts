@@ -64,6 +64,8 @@ export interface FragmentNavigationConfig {
 	readonly guessBudget: number;
 	// Development and tests: a move a lifecycle does not allow throws; in production it is reported and recovers.
 	readonly strictMoves: boolean;
+	// Development only: the document property where the dev client answers whether this tab's code predates a page edit.
+	readonly devStaleCode?: string;
 	// Performance mark names: [budget spent, guessing skipped].
 	readonly prefetchMarks: readonly [budgetSpent: string, skipped: string];
 	// [intent, viewport, idle]: 0 never, 1 on a fast link, 2 on any (never under Save-Data or in a hidden tab).
@@ -121,7 +123,7 @@ export type FragmentNavigationState = {
 	readonly fresh: (entry: FragmentPrefetch, now: number) => boolean;
 	shown: string;
 	readonly eligible: (anchor: Element | null | undefined, forClick?: boolean) => URL | undefined;
-	readonly preloadCode: (url: URL, low: boolean) => void;
+	readonly preloadCode: (url: URL, low: boolean, following?: boolean) => void;
 	// speculative: a prefetch (low priority, `Purpose: prefetch`), not a click.
 	readonly request: (url: URL, speculative: boolean) => FragmentPrefetch;
 	readonly prefetch: (url: URL) => void;
@@ -161,6 +163,8 @@ export type FragmentHistoryState = {
 } | null;
 
 type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
+// The build replaces it with whether the app fetches pages ahead (vite/index.ts), so an app that never does ships none of that code.
+declare const __MARKLESS_ROUTER_LINK_INTENT__: boolean;
 type Session = {
 	navigation: number;
 	streaming?: AbortController;
@@ -236,13 +240,27 @@ function take(
 			abort: () => {},
 		};
 	}
+	state.preloadCode(url, false, true);
 	if (existing && state.fresh(existing, now)) {
 		existing.want();
 		return existing;
 	}
 	existing?.abort();
-	state.preloadCode(url, false);
 	return state.request(url, false);
+}
+
+// Module scope, so a page held again after it was shown keeps only its text, not the navigation that showed it.
+function holdShown(
+	state: FragmentNavigationState,
+	entry: FragmentPrefetch,
+	key: string,
+	href: string,
+	text: string,
+): void {
+	state.prefetches.set(
+		key,
+		Object.defineProperty(entry, 'result', { get: () => Promise.resolve(state.parse(href, text)) }),
+	);
 }
 
 function regionOf(state: FragmentNavigationState, doc: Document): Element | null {
@@ -1210,8 +1228,13 @@ export async function navigate(
 		else if (mode === 'replace' || written) w.location.replace(href);
 		else w.location.assign(href);
 	};
+	// Development: code this tab loaded before a page edit cannot resume a page rendered after it.
+	const devStaleCode = state.config.devStaleCode;
+	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
+		return fallback(url.href);
 	const started = w.performance.now();
 	const restored = mode === 'traverse' && state.visited.has(pageKey(url));
+	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
 	let taken = take(state, url, mode === 'traverse', askedAt ?? started);
 	// The next page is served with shared() defaults; once a runtime has bound an instance it takes the
 	// live values before it is shown. A document whose instances hold no values swaps in this task.
@@ -1234,8 +1257,26 @@ export async function navigate(
 			? import('@markless/web/kept-swap')
 			: undefined;
 	keptSwapping?.catch(() => {});
-	const abandon = () => taken.abort();
-	let fetched: FragmentFetched;
+	let fetched!: FragmentFetched;
+	// A later click won before this page swapped in: its answer, parsed again from its text, waits for the next link to it.
+	const abandon = () => {
+		const key = pageKey(url);
+		const copy = fetched;
+		const other = state.prefetches.get(key);
+		if (!copy || (other && other.phase > 1) || !state.fresh(taken, w.performance.now()))
+			return taken.abort();
+		other?.abort();
+		state.prefetches.set(key, {
+			...taken,
+			phase: 2,
+			result: Promise.resolve().then(() => ({
+				...state.parse(copy.url, copy.prefix + state.config.regionEndMarker + copy.tail),
+				rest: copy.rest,
+			})),
+			want() {},
+			abort: () => void copy.rest?.cancel().catch(() => {}),
+		});
+	};
 	for (let again = false; ; again = true) {
 		try {
 			fetched = await taken.result;
@@ -1364,7 +1405,10 @@ export async function navigate(
 		}
 		// The leaving page keeps its stream until now: closed early, its unanswered @try runs the recipe in the browser.
 		session.streaming?.abort();
-		const settle = withoutTransitions(d, read.running);
+		const settle =
+			new URL(leaving.key, landed).pathname === landed.pathname
+				? () => {}
+				: withoutTransitions(d, read.running);
 		const offsets: ScrolledBox[] = [];
 		for (const [element, top, left] of read.boxes)
 			if (element.isConnected && scope.contains(element))
@@ -1465,6 +1509,18 @@ export async function navigate(
 		settle();
 		return true;
 	};
+	// A query-only navigation is the page changing its own state: a control its swap or a streamed arm replaced hands focus to the one at its place.
+	const held = d.activeElement;
+	const refocus: ScrolledBox | undefined =
+		held && held !== d.body && scope.contains(held) && new URL(leaving.key, d.baseURI).pathname === url.pathname
+			? { element: held, path: elementPath(scope, held), id: held.id, kind: boxKind(held), top: 0, left: 0 }
+			: undefined;
+	const focusBack = () => {
+		if (!refocus || refocus.element.isConnected || id !== session.navigation) return;
+		if (d.activeElement && d.activeElement !== d.body) return;
+		const placed = sameBox(scope, refocus) as HTMLElement | undefined;
+		if (placed && boxKind(placed) === refocus.kind) placed.focus({ preventScroll: true });
+	};
 	const committed = commit();
 	if (!committed) return;
 	if (restored)
@@ -1495,7 +1551,9 @@ export async function navigate(
 	wakeShared?.();
 	const active = d.activeElement as HTMLElement | null;
 	if (active && active !== d.body && !region.contains(active)) active.blur?.();
-	(region.querySelector('[autofocus]') as HTMLElement | null)?.focus();
+	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
+	if (autofocus) autofocus.focus();
+	else focusBack();
 	if (restore === 'reset') {
 		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 		if (target) target.scrollIntoView({ behavior: 'instant' });
@@ -1506,14 +1564,24 @@ export async function navigate(
 	d.dispatchEvent(new CustomEvent(state.config.renderedEvent));
 	state.rescan();
 	const key = state.shown;
+	const armsShown = () => {
+		const arms = (w as unknown as Record<string, { idle?: (then: () => void) => void } | undefined>)[
+			state.config.streamExecutorGlobal
+		];
+		if (arms?.idle) arms.idle(focusBack);
+		else focusBack();
+	};
 	void streamAppends(d, state, fetched, end, controller.signal, arrived).then(
 		(rest) => {
 			ended();
+			if (refocus) armsShown();
 			if (rest === undefined) return;
 			state.visited.delete(key);
 			const text = `${fetched.prefix}${state.config.regionEndMarker}${rest}`;
 			state.visited.set(key, text);
 			while (state.visited.size > 8) state.visited.delete(state.visited.keys().next().value!);
+			if (__MARKLESS_ROUTER_LINK_INTENT__ && taken === ahead && state.fresh(taken, w.performance.now()))
+				holdShown(state, taken, pageKey(url), fetched.url, text);
 			const parsed = parsedVisits.get(state) ?? new Map<string, FragmentFetched>();
 			parsedVisits.set(state, parsed);
 			// Parsing runs no page code; done at idle, a Back to this page only swaps.

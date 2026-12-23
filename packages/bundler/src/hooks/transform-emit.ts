@@ -24,6 +24,7 @@ import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
 import {
 	clientRouteArtifactReference,
+	clientRouteLoadsFromServer,
 	isClientPrimarySourceRequest,
 	isBehaviorsSourceRequest,
 	isResumeSourceRequest,
@@ -54,7 +55,10 @@ export async function emitClientRouteArtifact(
 	}
 	registerClientRouteArtifactSource(ctx, source);
 	return {
-		code: clientRouteArtifactReference(source),
+		code:
+			transformed.drawnInBrowser === false
+				? clientRouteLoadsFromServer()
+				: clientRouteArtifactReference(source),
 		map: null,
 	};
 }
@@ -86,9 +90,7 @@ export function registerFirstPassArtifacts(
 			updateDevPrerenderHashes: internalOptions.updateDevPrerenderHashes,
 		});
 	} else {
-		moduleMetadata.recordCaptureMetadata(source, transformed.manifest, {
-			provisional: internalOptions.dev !== true,
-		});
+		moduleMetadata.recordCaptureMetadata(source, transformed.manifest, { provisional: true });
 		moduleMetadata.recordSymbolClaims(
 			manifestSource,
 			renderDataClaimManifest(transformed.manifest, manifestSource),
@@ -120,6 +122,7 @@ export function registerFinalTransformArtifacts(
 			finalPublication: true,
 			tracksSourceClaimPublication: tracksSourcePublication(request),
 			replaceOwnedArtifacts: true,
+			devServer: internalOptions.dev === true,
 			updateDevPrerenderHashes: internalOptions.updateDevPrerenderHashes,
 		});
 	else {
@@ -488,6 +491,6 @@ function treeModuleSpecifiers(code: string): string[] {
 
 // Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
 function behaviorsLoaderModule(transformed: TransformTsrxModuleResult): string {
-	const rendersBehaviors = transformed.moduleGraphInterface.behaviorRecords === true;
-	return behaviorsLoader(transformed.manifest.runtimeDemandMap, rendersBehaviors) ?? 'export {};';
+	const { behaviorRecords, behaviorCallbacks } = transformed.moduleGraphInterface;
+	return behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks) ?? 'export {};';
 }

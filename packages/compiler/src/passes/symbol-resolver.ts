@@ -1,6 +1,7 @@
 import { sharedDefinitionFilename } from './foreign-scope.ts';
 import { updateMomentWriteDiagnostics } from './update-moment-writes.ts';
 import type {
+	CaptureSlot,
 	SemanticSharedInstance,
 	BoundSymbolResolverArtifact,
 	BoundSymbolResolverInput,
@@ -13,6 +14,7 @@ import type {
 	StateLoweringDiagnostic,
 	PlannedSymbolCrossModuleInline,
 	SemanticGraphAlias,
+	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticModuleImport,
 	SourceSpan,
@@ -54,6 +56,7 @@ import {
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
+import { withReadsAfterWrite } from './reads-after-write.ts';
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -172,6 +175,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 					}
 				: {}),
 			...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+			...(event.fieldReads && !event.relayedPropName ? { seesFieldAtEvent: true as const } : {}),
 		});
 	}
 
@@ -238,6 +242,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 						}
 					: {}),
 				...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+				...(prop.fieldReads ? { seesFieldAtEvent: true as const } : {}),
 			});
 		}
 	}
@@ -282,7 +287,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			order,
 			...(authored?.carriesBodyFunctions ? { carriesBodyFunctions: true as const } : {}),
 			...(authored?.callsFactory ? { callsFactory: true as const } : {}),
-			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets),
+			...(authored?.moduleScopeFactory ? { moduleScopeFactory: true as const } : {}),
+			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets, handleReadsOf),
 		});
 	});
 
@@ -391,42 +397,20 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	// Branch flip symbols (gate-blind like the arena; protocol-view wires only
 	// gate-supported ones onto branch records).
 	for (const site of input.semanticGraph.branchSites) {
-		// A recombined condition already has its node: the semantic graph minted one
-		// computed over every read inside it. Prefer that over re-resolving the
-		// authored text, which names no binding once it is more than a bare read.
-		// Resolve equal local names within the component that owns the branch.
-		const resolved = site.testComputedGraphNodeId
-			? { binding: { id: site.testComputedGraphNodeId }, path: [] as ReadonlyArray<string> }
-			: site.testReadsRowItem || site.armIndexSource !== undefined
-				? null
-				: resolveBranchTestRead(
-						site.testSource,
-						input,
-						graphBindingMap(input.semanticGraph, undefined, site.componentName),
-						semanticAliasMap(input.semanticGraph, undefined, site.componentName),
-						site.componentName,
-					);
+		const resolved = branchSiteTestRead(site, input.semanticGraph);
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'branch-update',
 			branchSiteId: site.id,
 			testSource: site.testSource,
-			testReads: resolved
-				? [
-						{
-							source: site.testSource,
-							graphNodeId: resolved.binding.id,
-							path: resolved.path,
-						},
-					]
-				: [],
+			testReads: resolved ? [{ source: site.testSource, ...resolved }] : [],
 		});
 	}
 
 	return {
 		passId: 'symbol-resolver',
 		dynamicImportOwner: 'generated-symbol-resolver',
-		symbols,
+		symbols: withReadsAfterWrite(symbols, input, semanticsReader),
 		syncPolicies: input.semanticGraph.events
 			.filter((event) => event.hasSyncPolicyCandidate)
 			.map((event) => ({
@@ -437,6 +421,27 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			})),
 		diagnostics: momentWrites.length ? [...input.payloadArena.diagnostics, ...momentWrites] : input.payloadArena.diagnostics,
 	};
+}
+
+/** The graph value a branch's condition reads, or null when the render that made the branch settles it. */
+export function branchSiteTestRead(
+	site: SemanticGraphArtifact['branchSites'][number],
+	semanticGraph: SemanticGraphArtifact,
+): { readonly graphNodeId: string; readonly path: ReadonlyArray<string> } | null {
+	// A recombined condition already has its node: the semantic graph minted one
+	// computed over every read inside it. Prefer that over re-resolving the
+	// authored text, which names no binding once it is more than a bare read.
+	if (site.testComputedGraphNodeId) return { graphNodeId: site.testComputedGraphNodeId, path: [] };
+	if (site.testReadsRowItem || site.armIndexSource !== undefined) return null;
+	// Resolve equal local names within the component that owns the branch.
+	const resolved = resolveBranchTestRead(
+		site.testSource,
+		semanticGraph,
+		graphBindingMap(semanticGraph, undefined, site.componentName),
+		semanticAliasMap(semanticGraph, undefined, site.componentName),
+		site.componentName,
+	);
+	return resolved ? { graphNodeId: resolved.binding.id, path: resolved.path } : null;
 }
 
 /**
@@ -454,13 +459,13 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
  */
 function resolveBranchTestRead(
 	testSource: string,
-	input: SymbolResolverInput,
+	semanticGraph: SemanticGraphArtifact,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
 	aliases: ReadonlyMap<string, SemanticGraphAlias>,
 	componentName?: string,
 ): ResolvedGraphPath | null {
 	return (
-		resolveSharedInstanceGraphPath(testSource, input.semanticGraph, componentName) ??
+		resolveSharedInstanceGraphPath(testSource, semanticGraph, componentName) ??
 		resolveGraphPath(testSource, bindings, aliases)
 	);
 }
@@ -480,6 +485,16 @@ export function captureSlotFoldsToConstant(slot: {
 		constants.length > 0 &&
 		constants.length === slot.routes.length &&
 		new Set(constants.map((value) => JSON.stringify(value) ?? 'undefined')).size === 1
+	);
+}
+
+// Only a behavior that runs a callback on this path needs a row; its values are on its own instance.
+function slotMayRunCallback(slot: CaptureSlot, componentEdgePath: ReadonlyArray<string>): boolean {
+	return slot.routes.some(
+		(route) =>
+			(route.kind === 'callback-route' ||
+				(route.kind === 'passthrough-route' && slot.mayCall === true)) &&
+			route.componentEdgePath?.join('/') === componentEdgePath.join('/'),
 	);
 }
 
@@ -532,7 +547,9 @@ export function planBoundSymbolResolver(
 									slotId: slot.id,
 									path: slot.path,
 									route: qualifiedRoute(route, ownerPath, componentEdgePath),
-									...(slot.propName
+									// A forwarded prop no composer answers stays a read of the behavior's own instance.
+									...(slot.propName &&
+									!(symbol.kind === 'behavior' && route.kind === 'passthrough-route')
 										? {
 												legacyGraphRead: {
 													graphNodeId: 'prop:props',
@@ -544,7 +561,10 @@ export function planBoundSymbolResolver(
 							]
 						: [];
 				});
-				if (captureSlots.length !== edgeDependentSlots.length) continue;
+				if (symbol.kind === 'behavior') {
+					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+						continue;
+				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
 					symbol.kind !== 'event-handler' &&
 					symbol.kind !== 'callback-prop' &&
@@ -564,6 +584,10 @@ export function planBoundSymbolResolver(
 					componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 					(symbol.innerInstancePath ?? '');
 				const rowPieces = boundRowPieces(path, input.semanticGraph.componentEdges);
+				const hostPath =
+					instancePath && !rowPieces && symbol.innerInstancePath === undefined
+						? handleOwnerHostPath(path, input.semanticGraph)
+						: undefined;
 				rows.push({
 					id: boundSymbolId(symbol.symbolId, ancestry),
 					// Imported symbols keep the child-local ID in the bound record ID,
@@ -574,9 +598,11 @@ export function planBoundSymbolResolver(
 					...(symbol.loaderSymbolId ? { loaderSymbolId: symbol.loaderSymbolId } : {}),
 					...(instancePath ? { instancePath } : {}),
 					...(rowPieces ? { rowPieces } : {}),
+					...(hostPath ? { hostPath } : {}),
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
+					...(symbol.kind === 'behavior' ? { behavior: true as const } : {}),
 					componentEdgePath,
 					ancestry,
 					captureSlots,
@@ -652,6 +678,17 @@ function qualifiedRoute(
 		: rest;
 }
 
+
+// Only a component that binds an element() handle has handles a reader must find by host id.
+function handleOwnerHostPath(
+	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
+	semanticGraph: SymbolResolverInput['semanticGraph'],
+): string | undefined {
+	const owner = path.at(-1)?.childComponentName;
+	if (!semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner))
+		return undefined;
+	return path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)).join('');
+}
 
 // A row inside a keyed repeat is one instance per rendered row, and only the dispatching record's host id names the row.
 function boundRowPieces(
@@ -1140,6 +1177,7 @@ function behaviorGraphAccess(
 	input: SymbolResolverInput,
 	semanticsReader: SymbolSourceSemanticsReader,
 	boundaryResets: (boundaryId: string) => ReadonlyArray<ReadonlyArray<string>>,
+	handleReadsOf: (reads: ReadonlyArray<LoweredStateRead>) => ReadonlyArray<LoweredElementHandleRead>,
 ): Pick<Extract<PlannedSymbol, { readonly kind: 'behavior' }>, 'graphAccess'> {
 	const sourceSpan = authored?.functionSpan;
 	if (!authored || !sourceSpan) return {};
@@ -1159,6 +1197,7 @@ function behaviorGraphAccess(
 	if (!changed && !inRow && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
 	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
 	const crossModuleInline = crossModuleInlineMark(inlined.foreignBodies, input.semanticGraph.moduleImports);
+	const elementHandleReads = handleReadsOf(reads);
 	return {
 		graphAccess: {
 			sourceSpan,
@@ -1168,6 +1207,7 @@ function behaviorGraphAccess(
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			reads,
 			writes,
+			...(elementHandleReads.length > 0 ? { elementHandleReads } : {}),
 			...(catchResets.length > 0 ? { catchResets } : {}),
 		},
 	};

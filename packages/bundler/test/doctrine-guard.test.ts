@@ -31,8 +31,12 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Client render-data registers the lazy overlay capability before CSR mount; server output excludes browser capability registration.',
 	"packages/bundler/src/transform.ts :: ...(environment === 'client' ? clientBehaviorsLoader(compiled) : []),":
 		'Client render-data installs the behavior runtime loader for a module whose analysis found attach or onVisible; server output never starts behaviors.',
+	"packages/bundler/src/transform.ts :: return (environment === 'client' && module.browserRenderDataModuleSource) || module.renderDataModuleSource;":
+		"Only the browser parses render-data markup in a detached <template>, where a <noscript>'s content would become elements the served page never had; the server keeps the markup it serves.",
 	"packages/bundler/src/hooks/transform-emit.ts :: if (currentEnvironment === 'client' && isBehaviorsSourceRequest(id))":
 		'The behavior loader module is answered only to the resolved client request; the server compiles the query to the plain source module.',
+	"packages/bundler/src/hooks/transform-request.ts :: ...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),":
+		'Whether the browser can open the branch around a server read is judged once for each build, from the client graph that ships the branch.',
 	"packages/bundler/src/build/chunking.ts :: if (environment === 'server') {":
 		'Build output naming is selected once from the resolved bundler environment.',
 	"packages/bundler/src/dev-invalidation.ts :: currentEnvironment === 'client' ||":
@@ -51,6 +55,10 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'The transform hook reports the already resolved build environment to the delegate-children pass.',
 	"packages/bundler/src/hooks/transform-hook.ts :: currentEnvironment === 'client'":
 		'Only browser code reads stored build results; a server render runs the call as written, in the engine the build ran it in.',
+	"packages/bundler/src/hooks/transform-hook.ts :: (currentEnvironment !== 'client' ||":
+		'Only the client build walks a page for server module imports, so only its cached compile is checked against a fresh walk.',
+	"packages/bundler/src/hooks/transform-hook.ts :: if (currentEnvironment === 'client') {":
+		'Only the browser build leaves out code that runs before the page is shown; the server build runs the whole page.',
 	"packages/bundler/src/hooks/transform-hook.ts :: currentEnvironment === 'client' &&":
 		'Rolldown transform hooks project the resolved environment into client-only build behavior.',
 	"packages/bundler/src/hooks/transform-link.ts :: currentEnvironment === 'client' && clientRouteArtifactMaterializations.has(source)":
@@ -141,6 +149,8 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Same reason for onIdle: a CSR mount has no resume module and no inline trigger, so the app module with an idle record hands the mount its idle wake or the handlers never run.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0":
 		'Same reason for onDocument*/onWindow*: a page the browser renders has no inline relay, so the app module whose elements own such a record starts the relay for its names or they never listen.',
+	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.fieldReads ? emitFieldCaptureInstall(input.fieldReads) : null,":
+		'Same reason for a handler that reads its form field: a page the browser renders has no inline capture, so the app module starts it or a late handler reads what was typed after its event.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' ? clientRowMintLoader(input) : null,":
 		'Same reason again for the row mints: a CSR mount reaches the resume runtime through client output and never evaluates a resume module, so the mint loader is installed there or its rows never build or rebuild.',
 	"packages/bundler/src/transform.ts :: const linkedClientRenderData = input.environment === 'client' && !input.prerenderRecords;":

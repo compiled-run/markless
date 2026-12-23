@@ -65,8 +65,41 @@ export default function Invoice({ params, http }: PageProps<{ id: string }>) @{
 }
 ```
 
-Set it before anything the page waits on, because the status leaves with the first bytes.
+The status leaves with the first bytes, so set it in the page body, not in markup or a handler.
+
+### When the lookup is async
+
+A database lookup is async, and the page body cannot `await`. Read the async value in the body anyway, and set the status there:
+
+```tsrx title="pages/jobs/[id].tsrx"
+import { computed } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import { loadJob } from '../../src/jobs.ts';
+
+export default function Job({ params, http }: PageProps<{ id: string }>) @{
+	const job = computed(async ({ signal }) => loadJob(params.id, signal));
+	if (job === null) http.response.status = 404;
+
+	@try {
+		@if (job === null) {
+			<h1>No such job</h1>
+		} @else {
+			<h1>{job.title}</h1>
+		}
+	} @pending {
+		<p>Loading…</p>
+	}
+}
+```
+
+- The server runs that line once `job` has arrived, and sends nothing before it. So `/jobs/999` answers 404, and the first visit never shows `Loading…`.
+- A redirect works the same way: `http.response.status = 303` and `http.response.headers.set('location', '/jobs')` in that line.
+- If `loadJob` fails, the page answers 500.
+- Only a body line that also sets `http` may read an async value. Any other body line that reads one stops the build with [`MARKLESS_ASYNC_BOUNDARY_REQUIRED`](/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED).
+- A page whose body reads no async value waits for nothing.
 
 `http` exists only on the server, so read it in the page body, never in a handler ([why the build stops](/errors/MARKLESS_SERVER_ONLY_PROP_BROWSER_READ)).
+
+A page that reads `http.request` (cookies, headers) or `http.locals` is that visitor's own, so it answers `Cache-Control: private`. A shared cache, such as a CDN, then never hands it to someone else. Set your own `Cache-Control` with `http.response.headers.set` to choose differently.
 
 Next, [link between your pages](/router/links) so the build checks every link.

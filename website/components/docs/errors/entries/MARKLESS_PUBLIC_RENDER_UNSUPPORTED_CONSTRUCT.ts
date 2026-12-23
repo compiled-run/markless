@@ -10,7 +10,7 @@ export const entry: ErrorEntry = {
 	severity: 'error',
 	description: '<label> is not rendered by the public render path yet: a Markless build error.',
 	printed: [
-		'MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT: <message> markless debugging playbook: run the doctor script (npm run doctor), or read agent/markless.md in the installed @markless/core package',
+		'MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT: <message> markless debugging playbook: read agent/markless.md in the installed @markless/core package',
 		'The public render module only emits compiler-proven output. Content inside an unsupported construct would silently disappear from rendered HTML, so the compiler reports it instead.',
 		'https://markless.dev/errors/MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT',
 	],

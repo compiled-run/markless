@@ -36,6 +36,51 @@ export function App() @{
 	expect(rowMintCodes).toEqual([]);
 });
 
+test.each([
+	['a list that changes', 'items'],
+	['a constant list', 'FIXED'],
+])('a row of %s names the arms the browser draws when page state picks a component', async (_name, list) => {
+	const compileRow = (row: string) =>
+		compileTsrxModule({
+			filename: 'src/Page.tsrx',
+			source: `import { state } from '@markless/core';
+
+const FIXED = [{ id: 'a', on: true }];
+
+function Icon({ name }) @{
+	<i>{name}</i>
+}
+
+export function Board() @{
+	let items = state([{ id: 'a', on: true }]);
+	let openId = state('');
+	<ul onClick={() => { items = [...items, { id: 'b', on: false }]; openId = 'a'; }}>
+		@for (const item of ${list}; key item.id) { ${row} }
+	</ul>
+}
+`,
+			symbols: [],
+		});
+	const drawsArms = (result: Awaited<ReturnType<typeof compileRow>>) =>
+		result.runtimeDemandMap.payloadRecords.some((record) =>
+			record.runtimeModuleIds.includes('web/fns/row-arm-mint'),
+		);
+	const drawnBranches = (result: Awaited<ReturnType<typeof compileRow>>) =>
+		(result.protocolView.keyedRepeats ?? [])
+			.flatMap((repeat) => repeat.rowTemplate?.branchSlots ?? [])
+			.filter((branch) => 'drawnArms' in branch);
+	const picked = await compileRow('<li>@if (item.id === openId) { <Icon name={item.id} /> } @else { <b>shut</b> }</li>');
+	expect(drawnBranches(picked)).toHaveLength(1);
+	expect(drawnBranches(picked)[0]).toHaveProperty('drawnArms.length', 2);
+	expect(drawsArms(picked)).toBe(true);
+	const plain = await compileRow('<li>@if (item.id === openId) { <i>{item.id}</i> } @else { <b>shut</b> }</li>');
+	expect(drawnBranches(plain)).toEqual([]);
+	expect(drawsArms(plain)).toBe(false);
+	const byItem = await compileRow('<li>@if (item.on) { <Icon name={item.id} /> } @else { <b>off</b> }</li>');
+	expect(drawnBranches(byItem)).toEqual([]);
+	expect(drawsArms(byItem)).toBe(false);
+});
+
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Page.tsrx',
@@ -84,7 +129,10 @@ export function Lists() @{
 	});
 	const [outer, inner] = result.protocolView.keyedRepeats ?? [];
 	expect(outer?.rowTemplate?.html).toBe('<ol><!--markless-slot:0--></ol>');
-	expect(inner?.rowComponent).toEqual({ componentName: 'Lists', rowChunkId: 'repeat:repeat:1:row' });
+	expect(inner?.rowComponent).toEqual({
+		componentName: 'Lists',
+		rowChunkId: 'repeat:repeat:1:row',
+	});
 });
 
 test('a nested @for whose rows hold an @if inside an @if arm runs in the browser, or is refused, never dropped', async () => {
@@ -251,11 +299,123 @@ export function Board() @{
 }
 `,
 ])('a row element holding sibling components renders the row chunk whole', async (body) => {
-	const { repeat, rowMintCodes } = await compile(`import { state } from '@markless/core';\n${body}`);
+	const { repeat, rowMintCodes } = await compile(
+		`import { state } from '@markless/core';\n${body}`,
+	);
 	expect(repeat?.rowComponent).toEqual({
 		componentName: body.includes('Board') ? 'Board' : 'App',
 		rowChunkId: 'repeat:repeat:0:row',
 	});
 	expect(repeat?.rowTemplate).toBeUndefined();
 	expect(rowMintCodes).toEqual([]);
+});
+
+test.each([
+	[
+		'two components beside a delete button',
+		`<li><Icon name={item.t} /><Count label={item.t} /><span>{mark}</span><button onClick={() => (items = items.filter((x) => x !== item))}>x</button></li>`,
+	],
+	[
+		'a component beside a nested @for',
+		`<li><Icon name={item.t} /><ol>@for (const tag of item.tags; key tag) { <li>{tag}</li> }</ol><button onClick={() => (mark = mark + 1)}>+</button></li>`,
+	],
+	[
+		'nested rows holding a component',
+		`<li><b>{item.t}</b><ol>@for (const tag of item.tags; key tag) { <Icon name={tag} /> }</ol></li>`,
+	],
+	[
+		'a @switch whose component arms read page state',
+		`<li>@switch (item.kind) { @case 'icon': { <><Icon name={item.t} /><span>{items.length}</span></> } @default: { <><Count label={item.t} /><span>{mark}</span></> } }<button onClick={() => (items = items.filter((x) => x !== item))}>x</button></li>`,
+	],
+])(
+	'a row holding %s renders in the browser, so the list warns about nothing',
+	async (_shape, row) => {
+		const result = await compileTsrxModule({
+			filename: 'src/Page.tsrx',
+			source: `import { state } from '@markless/core';
+
+function Icon({ name }) @{
+	<i>{name}</i>
+}
+
+function Count({ label }) @{
+	let seen = state(0);
+	<em onClick={() => seen++}>{label}{seen}</em>
+}
+
+export function Board() @{
+	let items = state([{ id: 'a', t: 'A', kind: 'icon', tags: ['x'] }]);
+	let mark = state(0);
+	<ul>
+		<button onClick={() => (items = [...items, { id: 'b', t: 'B', kind: 'count', tags: ['y'] }])}>add</button>
+		@for (const item of items; key item.id) {
+			${row}
+		}
+	</ul>
+}
+`,
+			symbols: [],
+		});
+		const outer = result.protocolView.keyedRepeats?.[0];
+		expect(outer?.rowComponent ?? outer?.rowTemplate).toBeDefined();
+		expect(
+			result.publicRenderPlan.diagnostics.filter((diagnostic) =>
+				[ROW_MINT_UNSUPPORTED, 'MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED'].includes(
+					diagnostic.code,
+				),
+			),
+		).toEqual([]);
+	},
+);
+
+test.each([
+	[
+		'a page value sharing its element with another node',
+		`<li><Icon name={item.t} /><Icon name={item.id} /><span>{mark}<i>so far</i></span></li>`,
+		'shows `mark`, which reads page state, beside something else in the same element',
+	],
+	[
+		'a page value after a component and a list in one element',
+		`<li><Icon name={item.t} />@for (const tag of item.tags; key tag) { <i>{tag}</i> }<b>{mark}</b></li>`,
+		'after a component or list whose number of elements is only known when it renders',
+	],
+	[
+		'an @if over page state whose arm renders a component beside a nested @for',
+		`<li><Icon name={item.t} />@if (mark > 0) { <div><Icon name={item.t} />@for (const tag of item.tags; key tag) { <i>{tag}</i> }</div> }</li>`,
+		'This @for row holds @if',
+	],
+	[
+		'a nested @for with an @empty block beside a component',
+		`<li><Icon name={item.t} /><ol>@for (const tag of item.tags; key tag) { <i>{tag}</i> } @empty { <i>none</i> }</ol></li>`,
+		'This @for row holds a nested @for with an @empty block',
+	],
+])('a row holding %s is refused by name', async (_shape, row, reason) => {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { state } from '@markless/core';
+
+function Icon({ name }) @{
+	<i>{name}</i>
+}
+
+export function Board() @{
+	let items = state([{ id: 'a', t: 'A', tags: ['x'] }]);
+	let mark = state(0);
+	<ul>
+		<button onClick={() => { items = [...items, { id: 'b', t: 'B', tags: [] }]; mark++; }}>add</button>
+		@for (const item of items; key item.id) {
+			${row}
+		}
+	</ul>
+}
+`,
+		symbols: [],
+	});
+	const outer = result.protocolView.keyedRepeats?.[0];
+	expect(outer?.rowComponent ?? outer?.rowTemplate).toBeUndefined();
+	expect(
+		result.publicRenderPlan.diagnostics
+			.filter((diagnostic) => diagnostic.code === ROW_MINT_UNSUPPORTED)
+			.map((diagnostic) => diagnostic.message),
+	).toEqual([expect.stringContaining(reason)]);
 });

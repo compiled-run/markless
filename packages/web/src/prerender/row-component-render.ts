@@ -32,6 +32,7 @@ import {
 	marklessBoundGraphValues,
 	readPath,
 	runtimeEdgeProps,
+	type PrerenderBoundComposer,
 	type PrerenderDataDefinition,
 	type PrerenderDataSurface,
 	type PrerenderLoadSymbol,
@@ -110,6 +111,8 @@ export type RepeatRowComponentInput = {
 	readonly idPrefix?: string;
 	readonly elementIdScope?: string;
 	readonly symbolPrefix?: string;
+	/** What stands above an owner another component placed, for symbols the row's edge bound. */
+	readonly composer?: PrerenderBoundComposer;
 	/**
 	 * The live page's widget instances this row is being minted inside, by the
 	 * definition id its parts spell. Without them a part reading a widget rooted
@@ -269,7 +272,8 @@ function renderRowComponentEdge(
 				elementIdScope: input.elementIdScope,
 				symbolPrefix: ownerSymbolPrefix + rowSegment + projectedEdge.symbolPrefix,
 				boundSymbols: projectedEdge.boundSymbols,
-				composer: { symbolPrefix: ownerSymbolPrefix, read },
+				composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
+				...(partSurface === input.surface && { module: input.composer?.module }),
 				graphProps: runtimeEdgeProps(projectedEdge.props, definition.state.computed),
 				loadSymbol: input.loadSymbol,
 				graph: undefined,
@@ -432,7 +436,8 @@ function renderRowComponentEdge(
 					elementIdScope: input.elementIdScope,
 					symbolPrefix: ownerSymbolPrefix + symbolPrefix,
 					boundSymbols: edge.boundSymbols,
-					composer: { symbolPrefix: ownerSymbolPrefix, read },
+					composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
+					...(childSurface === input.surface && { module: input.composer?.module }),
 					graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
 					loadSymbol: input.loadSymbol,
 					graph: undefined,
@@ -491,7 +496,7 @@ function renderRowComponentEdge(
 					);
 					// The row chunk is nothing but this edge, so the child's own structure IS the
 					// row's: view composition first, then state, the order composition requires.
-					const composition = marklessSsrComposeView(
+					const placed = marklessSsrComposeView(
 						output.structure!,
 						((projectionChunkId &&
 							input.projectedView?.(
@@ -506,6 +511,7 @@ function renderRowComponentEdge(
 						asyncSnapshots,
 						ownerIdPrefix,
 					);
+					const composition = definition.rowHosts?.follow?.(placed, children) ?? placed;
 					const state = marklessSsrAttachSnapshots(
 						marklessComposeState(emptyRowState(), children),
 						asyncSnapshots,
@@ -584,7 +590,7 @@ function renderRowChunk(
 				),
 			);
 			// The owner's @try records, named by the row each one renders in.
-			const composition = marklessSsrComposeView(
+			const placed = marklessSsrComposeView(
 				rendered.structure,
 				{
 					...emptyRowView(),
@@ -594,6 +600,7 @@ function renderRowChunk(
 				asyncSnapshots,
 				scope.ownerIdPrefix,
 			);
+			const composition = definition.rowHosts?.follow?.(placed, scope.projected) ?? placed;
 			return {
 				html: rendered.html,
 				state: marklessSsrAttachSnapshots(

@@ -28,7 +28,7 @@ export function widgetRootsOf(
 	placement?: WidgetPlacement,
 	importSource?: string,
 ): string[] {
-	const child = childSurfaceOf(surface, componentName, importSource)?.components[componentName];
+	const child = childSurfaceOf(surface, importSource)?.components[componentName];
 	const state = child?.state;
 	if (!child || !state) return [];
 	const cellLess = child.cellLessWidgetRoots ?? [];
@@ -66,6 +66,13 @@ export type PlacedChild = {
 	/** Set when the placing edge crossed a module boundary; see `childSurfaceOf`. */
 	readonly importSource?: string;
 };
+
+export function placedChildOf(
+	surface: PrerenderDataSurface,
+	edge: { readonly childComponentName: string; readonly importSource?: string },
+): PlacedChild {
+	return { surface, componentName: edge.childComponentName, importSource: edge.importSource };
+}
 
 /**
  * Where one placed child STANDS among the other children placed around it: the
@@ -109,7 +116,7 @@ function widgetSiteOf(
 	definitionId: string,
 	path: string,
 ): MarklessWidgetSite | undefined {
-	const child = childSurfaceOf(placed.surface, placed.componentName, placed.importSource)
+	const child = childSurfaceOf(placed.surface, placed.importSource)
 		?.components[placed.componentName];
 	if (!child) return undefined;
 	if (!ownedCellIds(child).some((graphNodeId) => graphNodeId.startsWith(definitionId + '/')))
@@ -134,7 +141,7 @@ export function widgetFallbacksOf(
 	componentName: string,
 	importSource?: string,
 ): ReadonlyArray<string> | undefined {
-	return childSurfaceOf(surface, componentName, importSource)?.components[componentName]
+	return childSurfaceOf(surface, importSource)?.components[componentName]
 		?.widgetFallbacks;
 }
 
@@ -214,15 +221,12 @@ export function staticProjectionChildren(
 	return projectionTextContent(projection.statics);
 }
 
-// The surface that publishes a placed child: its own module, else the import its edge names.
+// The surface that publishes a placed child: the import its edge names, else its own module.
 export function childSurfaceOf(
 	surface: PrerenderDataSurface,
-	componentName: string,
 	importSource?: string,
 ): PrerenderDataSurface | undefined {
-	return surface.components[componentName]
-		? surface
-		: surface.imports[importSource ?? componentName];
+	return importSource ? surface.imports[importSource] : surface;
 }
 
 /**
@@ -238,7 +242,7 @@ export function childrenProjectionChain(
 	componentName: string,
 	importSource?: string,
 ): ChildrenProjectionLink[] {
-	const own = childSurfaceOf(surface, componentName, importSource);
+	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
 	if (!own || !definition) return [];
 	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
@@ -254,21 +258,13 @@ export function childrenProjectionChain(
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
 			if (!edge || edge.materialized) continue;
-			const owner = chain[chain.length - 1];
-			const ownerSurface = owner
-				? childSurfaceOf(owner.surface, owner.edge.childComponentName, owner.edge.importSource)
-				: own;
-			const ownerDefinition = owner
-				? ownerSurface?.components[owner.edge.childComponentName]
-				: definition;
-			if (!ownerSurface || !ownerDefinition) continue;
+			// Every link is written in this component's own template, nested only by projection.
 			chain.push({
 				edge,
-				surface: ownerSurface,
-				definition: ownerDefinition,
+				surface: own,
+				definition,
 				rootsWidget:
-					widgetRootsOf(ownerSurface, edge.childComponentName, undefined, edge.importSource)
-						.length > 0,
+					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0,
 			});
 			if (walk(slot.projectionChunkId)) {
 				const rooted = chain.map((link) => link.rootsWidget).lastIndexOf(true);
@@ -289,9 +285,7 @@ export function childrenWidgetRootPath(
 	componentName: string,
 	importSource?: string,
 ): string {
-	return childrenProjectionChain(surface, componentName, importSource)
-		.map((link) => link.edge.symbolPrefix)
-		.join('');
+	return childrenProjectionChain(surface, componentName, importSource).at(-1)?.edge.symbolPrefix ?? '';
 }
 
 // The one slot that renders the component's own `children` prop, raw.

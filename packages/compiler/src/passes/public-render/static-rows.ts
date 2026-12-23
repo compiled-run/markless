@@ -21,8 +21,8 @@ export type EdgeStaticProps = {
 /**
  * The repeats of `componentName` whose rows the browser never reads back once
  * their collection cannot change: no row handler, handle, attach, @if or
- * callback, no nested list wired off a row, and no row slot showing anything
- * but the item. Such rows stay as served, so the record and the collection
+ * callback, no nested list wired off a row, no row slot showing anything but
+ * the item, and no @if around it that can flip. Such rows stay as served, so the record and the collection
  * are dead weight in an instance whose caller fixed the prop.
  */
 export function staticRowRepeats(
@@ -62,10 +62,31 @@ export function staticRowRepeats(
 				))
 		)
 			return [];
+		if (drawnByFlip(input, record.id, prop)) return [];
 		if (!rowsReadNothingBack(input, rowChunk.id)) return [];
 		if (writesProp(input, componentName, prop, record.id)) return [];
 		return [{ repeatId: record.id, prop }];
 	});
+}
+
+// Whether an arm something other than the list's own prop decides holds the list: opening it draws the rows from the data.
+function drawnByFlip(input: PublicRenderModuleInput, repeatId: string, prop: string): boolean {
+	const chunks = new Map(input.renderData.chunks.map((chunk) => [chunk.id, chunk]));
+	const holdsList = (chunkId: string | undefined): boolean =>
+		(chunks.get(chunkId ?? '')?.slots ?? []).some((slot) => {
+			if (slot.kind === 'repeat') return slot.repeatId === repeatId || holdsList(slot.rowTemplateId);
+			if (slot.kind === 'branch') return slot.armTemplateIds.some(holdsList);
+			if (slot.kind === 'dynamic-host') return holdsList(slot.childChunkId);
+			return slot.kind === 'child-component' && holdsList(slot.projectionChunkId);
+		});
+	const readsOnlyList = (read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> }): boolean => {
+		if (read.graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID) return read.path[0] === prop;
+		const computed = input.protocolState.computed.find((entry) => entry.graphNodeId === read.graphNodeId);
+		return !!computed?.dependencies?.length && !computed.async && computed.dependencies.every(readsOnlyList);
+	};
+	return input.renderData.branches.some(
+		(branch) => !branch.testReads.every(readsOnlyList) && branch.armChunkIds.some(holdsList),
+	);
 }
 
 // Every chunk a row renders, nested rows and projected children included, holds nothing the browser runs.

@@ -1,7 +1,6 @@
 // Which packages a block's imports reach: the runtime the result frame provides, and the
 // packages whose source compiles with the block.
 import corePackage from '../../../../packages/core/package.json' with { type: 'json' };
-import iconsPackage from '../../../../packages/headless/icons/package.json' with { type: 'json' };
 import uiPackage from '../../../../packages/headless/components/package.json' with { type: 'json' };
 import webPackage from '../../../../packages/web/package.json' with { type: 'json' };
 import type { PackageFolder } from './package-exports.ts';
@@ -29,11 +28,6 @@ export function sourcePackages(packagesFolder: string): PackageFolder[] {
 			exports: uiPackage.exports,
 			folder: `${packagesFolder}headless/components/`,
 		},
-		{
-			name: iconsPackage.name,
-			exports: iconsPackage.exports,
-			folder: `${packagesFolder}headless/icons/`,
-		},
 	];
 }
 
@@ -41,6 +35,5 @@ export function sourcePackages(packagesFolder: string): PackageFolder[] {
 export function sourcePackageManifests(packagesFolder: string): Record<string, string> {
 	return {
 		[`${packagesFolder}headless/components/package.json`]: JSON.stringify(uiPackage),
-		[`${packagesFolder}headless/icons/package.json`]: JSON.stringify(iconsPackage),
 	};
 }

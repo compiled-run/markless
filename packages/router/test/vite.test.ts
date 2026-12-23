@@ -43,24 +43,19 @@ const hookHandler = (hook: unknown) => {
 	return undefined;
 };
 
-test('wires request-file transforms before route virtual modules', () => {
+test('wires route virtual modules before Nitro, and never rewrites request files', () => {
 	const plugins = flattenPlugins([router()]);
 	const names = plugins.map((plugin) => plugin.name);
 
-	expect(names).toContain('markless-router:vite');
-	expect(names).toContain('nitro:init');
 	expect(names).toEqual(
 		expect.arrayContaining([
 			'markless-router:vite',
-			'markless-router:request-files',
 			'markless-router:typegen',
 			'markless-router:routes',
 			'nitro:init',
 		]),
 	);
-	expect(names.indexOf('markless-router:vite')).toBeLessThan(
-		names.indexOf('markless-router:request-files'),
-	);
+	expect(names).not.toContain('markless-router:request-files');
 	expect(names.indexOf('markless-router:routes')).toBeLessThan(names.indexOf('nitro:init'));
 });
 
@@ -81,7 +76,6 @@ test('can disable Nitro for route-only fixtures and apps', () => {
 	expect(names).toEqual([
 		'markless-router:page-server-only-props',
 		'markless-router:mdx',
-		'markless-router:request-files',
 		'markless-router:typegen',
 		'markless-router:anchors',
 		'markless-router:html',
@@ -115,27 +109,6 @@ test.each([[{}], [{ nitro: false }]] as const)(
 	},
 );
 
-test('transforms top-level API and middleware files through the Vite plugin', () => {
-	const requestPlugin = flattenPlugins([router()]).find(
-		(plugin) => plugin.name === 'markless-router:request-files',
-	);
-	const transform = hookHandler(requestPlugin?.transform) as
-		| ((code: string, id: string) => { code: string; map: null } | undefined)
-		| undefined;
-
-	expect(transform).toBeDefined();
-
-	const result = transform?.(
-		'export default function health(http) { return { ok: true, url: http.url.href }; }',
-		'/project/api/health.get.ts',
-	);
-
-	expect(result?.code).toContain('defineHandler');
-	expect(result?.code).toContain('__marklessCreateHttpContext');
-	expect(
-		transform?.('export default function Page() {}', '/project/pages/index.tsrx'),
-	).toBeUndefined();
-});
 
 test('preserves user Nitro config while adding Markless request scanning defaults', () => {
 	const [plugin] = flattenPlugins([router()]);
@@ -223,24 +196,14 @@ test('preserves user Nitro config while adding Markless request scanning default
 	expect((userNitro as { publicAssets?: unknown }).publicAssets).toBeUndefined();
 
 	const nitroConfig = result?.nitro;
-	const requestPlugin = Array.isArray(nitroConfig?.rolldownConfig?.plugins)
-		? nitroConfig.rolldownConfig.plugins[0]
-		: undefined;
-	const rollupRequestPlugin = Array.isArray(nitroConfig?.rollupConfig?.plugins)
-		? nitroConfig.rollupConfig.plugins[0]
-		: undefined;
-	const transform = hookHandler((requestPlugin as Plugin | undefined)?.transform) as
-		| ((code: string, id: string) => { code: string; map: null } | undefined)
-		| undefined;
-
-	expect(requestPlugin).toMatchObject({ name: 'markless-router:nitro-request-files' });
-	expect(rollupRequestPlugin).toMatchObject({ name: 'markless-router:nitro-request-files' });
-	expect(
-		transform?.(
-			'export default function health(http) { return { ok: true, url: http.url.href }; }',
-			'/project/api/health.ts',
-		)?.code,
-	).toContain('defineHandler');
+	const firstPlugin = (config: { plugins?: unknown } | undefined) =>
+		Array.isArray(config?.plugins) ? config.plugins[0] : undefined;
+	expect(firstPlugin(nitroConfig?.rolldownConfig)).toMatchObject({
+		name: 'markless-router:nitro-imports',
+	});
+	expect(firstPlugin(nitroConfig?.rollupConfig)).toMatchObject({
+		name: 'markless-router:nitro-imports',
+	});
 });
 
 test("the app's own Nitro handlers, server assets and traced dependencies are configured once", () => {
@@ -508,7 +471,10 @@ test('resolves the client route-href helper to one root-free module', () => {
 	expect(second).toBe(first);
 });
 
-test('generated server entries pass Vite development mode explicitly', () => {
+test.each([
+	['serve', true],
+	['build', false],
+] as const)('a generated server entry under vite %s shows error details: %s, whatever NODE_ENV says', (command, dev) => {
 	const routePlugin = flattenPlugins([router()]).find(
 		(plugin) => plugin.name === 'markless-router:routes',
 	);
@@ -517,11 +483,11 @@ test('generated server entries pass Vite development mode explicitly', () => {
 		| undefined;
 	const load = hookHandler(routePlugin?.load) as ((id: string) => string | undefined) | undefined;
 
-	routePlugin?.configResolved?.({ root: '/alternate/project' } as never);
+	routePlugin?.configResolved?.({ root: '/alternate/project', command } as never);
 	const id = resolve?.('virtual:markless-router/server-entry');
 	const source = id ? load?.(id) : undefined;
 
-	expect(source).toContain('dev: import.meta.env.DEV');
+	expect(source).toContain(`dev: ${dev},`);
 });
 
 test('persists client assets for a fresh server plugin instance', async () => {

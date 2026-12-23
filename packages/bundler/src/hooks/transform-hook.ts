@@ -7,6 +7,7 @@ import {
 } from '@markless/compiler';
 import type { TransformPluginContext } from 'rolldown';
 import { importedModuleConstants, missingConstantSources } from './module-constants.ts';
+import { normalize } from 'pathe';
 import { importedFunctionWrites, missingFunctionWriteSources } from './function-writes.ts';
 import {
 	MARKLESS_EXECUTION_LOG_MODULE_ID,
@@ -61,6 +62,20 @@ import {
 	tracksSourcePublication,
 } from './transform-request.ts';
 
+function scriptRenderedExportsFor(
+	ctx: MarklessHookContext,
+	pluginContext: TransformPluginContext,
+	source: string,
+): Promise<readonly string[] | undefined> | undefined {
+	const read = ctx.internalOptions.scriptRenderedExports;
+	if (!read) return undefined;
+	const known = ctx.state.scriptRenderedExports.get(source);
+	if (known) return known;
+	const reading = read(pluginContext, source, ctx.state.scriptImports);
+	ctx.state.scriptRenderedExports.set(source, reading);
+	return reading;
+}
+
 export async function transformHook(
 	ctx: MarklessHookContext,
 	pluginContext: TransformPluginContext,
@@ -92,6 +107,7 @@ export async function transformHook(
 		id,
 		currentEnvironment,
 		buildResults,
+		await scriptRenderedExportsFor(ctx, pluginContext, pathname(id)),
 	);
 	const { plan, source } = request;
 	const { manifestSource } = plan;
@@ -166,7 +182,12 @@ async function runTransformSteps(request: TransformRequest) {
 function reportCompilerWarnings(request: TransformRequest, transformed: TransformTsrxModuleResult) {
 	request.ctx.state.compilerWarnings.report(
 		request.pluginContext,
-		{ filename: request.source, source: request.code, root: request.ctx.getRoot() },
+		{
+			filename: request.source,
+			source: request.code,
+			root: request.ctx.getRoot(),
+			dev: request.ctx.internalOptions.dev === true,
+		},
 		transformed.compilerWarnings,
 	);
 }
@@ -269,6 +290,9 @@ async function runFirstPassTransform(
 			cached.importedSymbolClaims === cachedLink.claimSignature &&
 			(await importedConstantsUnchanged(pluginContext, manifestSource, cached.input)) &&
 			(await importedFunctionWritesUnchanged(pluginContext, manifestSource, cached.input)) &&
+			(currentEnvironment !== 'client' ||
+				(await serverImportsOf(request, cached.result.moduleImports)).join('\n') ===
+					(cached.input.serverModuleImports ?? []).join('\n')) &&
 			childStyleModuleIds.join('\n') ===
 				[...cached.linkedStyleModuleIds].toSorted().join('\n')
 		) {
@@ -382,12 +406,34 @@ async function runFirstPassTransform(
 			};
 			linkedTransformResult = await transformTsrxModule(linkedTransformInput);
 		}
+		if (currentEnvironment === 'client') {
+			const serverImports = await serverImportsOf(request, linkedTransformResult.moduleImports);
+			if (serverImports.length > 0) {
+				linkedTransformInput = { ...linkedTransformInput, serverModuleImports: serverImports };
+				linkedTransformResult = await transformTsrxModule(linkedTransformInput);
+			}
+		}
 	}
 	return {
 		result: linkedTransformResult,
 		input: linkedTransformInput,
 		reused: reusedLinkedTransform,
 	};
+}
+
+// The page's imports that reach server-only code, walked through the build's own resolver.
+function serverImportsOf(
+	request: ReturnType<typeof planTransformHookRequest>,
+	moduleImports: TransformTsrxModuleResult['moduleImports'],
+): Promise<string[]> {
+	const { ctx, pluginContext, source } = request;
+	const config = (
+		pluginContext as { readonly environment?: { readonly config?: { readonly envDir?: string | false } } }
+	).environment?.config;
+	const root = ctx.getRoot();
+	const envDir = config?.envDir === false ? undefined : normalize(config?.envDir ?? root ?? '');
+	const walk = ctx.internalOptions.serverModuleImports;
+	return walk ? walk(pluginContext, source, moduleImports, { root, envDir }) : Promise.resolve([]);
 }
 
 // A constant module edited under an unchanged importer changes what its props send.

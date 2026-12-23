@@ -17,8 +17,12 @@ export type FixtureBuild = {
 	readonly router?: MarklessRouterOptions;
 	readonly nitro?: Record<string, unknown>;
 	readonly build?: Record<string, unknown>;
+	/** Vite's `resolve` options, such as `alias` or `tsconfigPaths`. */
+	readonly resolve?: Record<string, unknown>;
 	/** Vite's `base`: the URL prefix every page and asset of the app lives under. */
 	readonly base?: string;
+	/** Vite's log level for the build; silent unless a test reads what the build printed. */
+	readonly logLevel?: 'warn' | 'info';
 	/** Kills the build and rejects with a `stalled` error once it runs this long. */
 	readonly stallMs?: number;
 };
@@ -51,6 +55,11 @@ export async function withBuildSlot<T>(run: () => Promise<T>): Promise<T> {
  * caller's current environment, NODE_ENV included. A failed build rejects with the build's message.
  */
 export async function buildFixture(build: FixtureBuild): Promise<void> {
+	await buildFixtureOutput(build);
+}
+
+/** As {@link buildFixture}, resolving with everything the build printed. */
+export async function buildFixtureOutput(build: FixtureBuild): Promise<string> {
 	const config = JSON.stringify(build, (key, value: unknown) => {
 		if (typeof value === 'function')
 			throw new TypeError(
@@ -60,7 +69,7 @@ export async function buildFixture(build: FixtureBuild): Promise<void> {
 	});
 	const release = await takeBuildSlot();
 	try {
-		await new Promise<void>((done, fail) => {
+		return await new Promise<string>((done, fail) => {
 			const proc = spawn(process.execPath, [child, config], {
 				stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
 			});
@@ -82,7 +91,7 @@ export async function buildFixture(build: FixtureBuild): Promise<void> {
 			proc.once('error', fail);
 			proc.once('close', (code, signal) => {
 				clearTimeout(stall);
-				if (code === 0) done();
+				if (code === 0) done(output);
 				else fail(failure(build, report, output, String(code ?? signal)));
 			});
 		});

@@ -165,9 +165,30 @@ function rowsComposeFromCollection(input: PublicRenderModuleInput, collectionId:
 	);
 }
 
+// A child's handler reads the node its prop was passed from, so the composer serves it.
+function handlerCaptureRouteReads(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return input.captureAnalysis.extractedSymbols.flatMap((symbol) =>
+		symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'
+			? symbol.captureSlots.flatMap((slot) =>
+					slot.routes.flatMap((route) => (route.kind === 'graph-reference' ? [route.graphNodeId] : [])),
+				)
+			: [],
+	);
+}
+
+// A behavior gets its inputs when it starts, before anything it reads is written.
+function behaviorInputReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return [
+		...input.protocolView.behaviors,
+		...(input.protocolView.keyedRepeats ?? []).flatMap((repeat) => repeat.rowBehaviors ?? []),
+	].flatMap((behavior) => (behavior.inputGraphReads ?? []).map((read) => read.graphNodeId));
+}
+
 function requiredResumeReads(input: PublicRenderModuleInput): ReadonlyArray<string> {
 	return [
 		...input.symbolResolver.symbols.flatMap(authoredHandlerReads),
+		...handlerCaptureRouteReads(input),
+		...behaviorInputReadGraphNodeIds(input),
 		...flippedArmReadGraphNodeIds(input),
 		...rowSlotReadGraphNodeIds(input),
 		// A lifted collection's derive can read a constant prop no browser graph holds.
@@ -306,12 +327,19 @@ function componentHandlerReadGraphNodeIds(
 			.flatMap((chunk) => chunk.hosts.map((host) => host.hostNodeId)),
 	);
 	const edgeIds = new Set(componentEdgesFor(input, componentName).map((edge) => edge.id));
-	return input.symbolResolver.symbols.flatMap((symbol) =>
-		(symbol.kind === 'event-handler' && hostNodeIds.has(symbol.hostNodeId)) ||
-		(symbol.kind === 'callback-prop' && edgeIds.has(symbol.componentEdgeId))
-			? authoredHandlerReads(symbol)
-			: [],
-	);
+	return [
+		...input.symbolResolver.symbols.flatMap((symbol) =>
+			(symbol.kind === 'event-handler' && hostNodeIds.has(symbol.hostNodeId)) ||
+			(symbol.kind === 'callback-prop' && edgeIds.has(symbol.componentEdgeId))
+				? authoredHandlerReads(symbol)
+				: [],
+		),
+		...input.protocolView.behaviors.flatMap((behavior) =>
+			hostNodeIds.has(behavior.hostNodeId)
+				? (behavior.inputGraphReads ?? []).map((read) => read.graphNodeId)
+				: [],
+		),
+	];
 }
 
 /**
@@ -365,16 +393,17 @@ function directDeriveRootGraphNodeIds(
 		...repeatCollectionGraphNodeIds(chunks, input.renderData.repeats),
 		// A node this component reads ONLY to hand to the child it composes is
 		// still read by this render: without it the child is composed from the
-		// factory placeholder rather than from what this body just seeded. Row
-		// -scoped edges stay out - their props read locals only the row has.
+		// factory placeholder rather than from what this body just seeded. A row
+		// edge's other props read locals only the row has; an inline expression's
+		// computed never reads one, so it derives here too.
 		...componentEdgesFor(input, componentName).flatMap((edge) =>
-			rowScopedEdges.has(edge.id)
-				? []
-				: edge.props.flatMap((prop) =>
-						prop.kind === 'graph-reference' || prop.kind === 'spread'
-							? [prop.graphNodeId]
-							: [],
-					),
+			edge.props.flatMap((prop) =>
+				(prop.kind === 'graph-reference' || prop.kind === 'spread') &&
+				(!rowScopedEdges.has(edge.id) ||
+					prop.graphNodeId.startsWith(TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX))
+					? [prop.graphNodeId]
+					: [],
+			),
 		),
 		...componentHandlerReadGraphNodeIds(input, componentName),
 		// A composite residue over a shared instance (`checkbox.checked === true`)

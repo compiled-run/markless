@@ -6,6 +6,7 @@ import {
 } from '../../artifact-helpers/addressed-hosts.ts';
 import type { PublicRenderModuleArtifact, PublicRenderModuleInput } from '../../artifacts.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
+import { browserChunk, servedChunk } from '../browser-markup.ts';
 import { collectServedRenderData } from './browser-rendered.ts';
 import { collectPublicRenderComponentDefinitions } from './component-definitions.ts';
 import { collectSsrDeriveSetDiagnostics } from './derive-set.ts';
@@ -13,6 +14,7 @@ import { emitDirectPublicRenderModule } from './direct-module.ts';
 import { emitPublicSsrRenderModule } from './ssr-module.ts';
 import { selectPublicRenderRoot } from './plan.ts';
 import { collectSeedChildrenDiagnostics } from './seed-children-diagnostics.ts';
+import { collectPlainExports } from './plain-exports.ts';
 import { hasExecutableBodyStatements, sharedInstanceLocalNames } from './render-body.ts';
 import { sameModuleSsrComponentNames, ssrComponentFunctionName } from './same-module.ts';
 import { componentPropNames, isFragmentNode } from './shared.ts';
@@ -46,7 +48,7 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 			diagnostics: input.publicRenderPlan.diagnostics,
 		};
 	}
-	const rootSelection = selectPublicRenderRoot(ast);
+	const rootSelection = selectPublicRenderRoot(ast, input.source.scriptRenderedExports);
 	const rootComponentName = rootSelection?.componentName;
 	const componentCount = input.semanticGraph.components.length;
 	const root = rootSelection
@@ -117,11 +119,13 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 						: [],
 				)
 			: [];
+	const plainExports = collectPlainExports(input);
 	return {
 		passId: 'public-render-module',
-		renderDataModuleSource: root
-			? `export const marklessRenderData = ${jsonSourceWithNonFiniteNumbers(withInertHostsFolded(input.renderData, renderAddressedHostNodeIds(input))) ?? 'undefined'};`
-			: '',
+		renderDataModuleSource: root ? renderDataSource(input, servedChunk) : '',
+		...(root && input.renderData.chunks.some((chunk) => chunk.noscriptContents)
+			? { browserRenderDataModuleSource: renderDataSource(input, browserChunk) }
+			: {}),
 		moduleSource,
 		rootExportName: moduleSource ? (rootComponentName ?? null) : null,
 		ssrModuleSource,
@@ -129,10 +133,21 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 		ssrComponentExports,
 		componentDefinitions,
 		...(root ? { servedRenderData: collectServedRenderData(input, root.componentName) } : {}),
+		...(plainExports ? { plainExports } : {}),
 		diagnostics: [
 			...input.publicRenderPlan.diagnostics,
 			...(ssrModuleSource ? collectSsrDeriveSetDiagnostics(input) : []),
 			...collectSeedChildrenDiagnostics(input),
 		],
 	};
+}
+
+type RenderChunk = PublicRenderModuleInput['renderData']['chunks'][number];
+
+function renderDataSource(
+	input: PublicRenderModuleInput,
+	chunk: (chunk: RenderChunk) => RenderChunk,
+): string {
+	const renderData = { ...input.renderData, chunks: input.renderData.chunks.map(chunk) };
+	return `export const marklessRenderData = ${jsonSourceWithNonFiniteNumbers(withInertHostsFolded(renderData, renderAddressedHostNodeIds(input))) ?? 'undefined'};`;
 }

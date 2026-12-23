@@ -1,0 +1,52 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 1263,
+			"reason": "a page holding, or fetching ahead a link to a page holding, a handler that reads a computed after writing its input loads the helper that derives it again",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 1076,
+			"reason": "a page holding, or fetching ahead a link to a page holding, a handler that reads a computed after writing its input loads the helper that derives it again",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 1858,
+			"reason": "the playground downloads the compiler, which gains the pass that finds reads after a write, and the helper compiled handlers import",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 1858,
+			"reason": "the playground downloads the compiler, which gains the pass that finds reads after a write, and the helper compiled handlers import",
+			"date": "2026-12-22"
+		}
+	]
+}

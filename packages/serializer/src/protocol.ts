@@ -50,6 +50,8 @@ export {
 export {
 	constantSyncPolicyCode,
 	formatEventHostEntries,
+	IN_PLACE_GET_POLICY,
+	IN_PLACE_POST_OR_GET_POLICY,
 	IN_PLACE_SUBMIT_POLICY,
 	isInPlaceSubmitPolicy,
 	parseEventHostEntries,
@@ -109,9 +111,15 @@ export type ProtocolSyncPolicyCondition =
 			readonly value: unknown;
 	  }
 	| {
-			/** The submit event sends a same-origin POST in this tab: the runtime sends it in place instead. */
+			/**
+			 * The submit event is a same-origin submit in this tab with one of `methods` (`post` when absent): the runtime sends a
+			 * POST in place, and follows a GET as a link to its address.
+			 */
 			readonly type: 'submits-in-place';
+			readonly methods?: ReadonlyArray<ProtocolInPlaceMethod>;
 	  };
+
+export type ProtocolInPlaceMethod = 'post' | 'get';
 
 export type ProtocolSyncPolicyBranch = {
 	readonly when: ProtocolSyncPolicyCondition;
@@ -148,11 +156,12 @@ export type ProtocolSubmitEventFacts = {
 	/**
 	 * A form with no submit handler that the runtime sends in place, and what a successful send does to its fields:
 	 * `reset` shows the fresh form a reload would, `keep` leaves a form whose fields are bound to state as it is.
+	 * `navigate`: a form no POST is sent in place from, whose GET submits are followed in place as a link.
 	 */
 	readonly inPlaceSubmit?: ProtocolInPlaceSubmit;
 };
 
-export type ProtocolInPlaceSubmit = 'reset' | 'keep';
+export type ProtocolInPlaceSubmit = 'reset' | 'keep' | 'navigate';
 
 export function protocolEventActionKind(
 	record: Pick<ProtocolEventRecord, 'action'>,
@@ -407,6 +416,12 @@ export type ProtocolStreamedArmPatch = readonly [
 	arm: ProtocolAsyncBoundaryArm,
 	records: ProtocolArmRecordSet,
 ];
+
+// The state a streamed arm adds to the shell's: its values, and the shared families its render first used.
+export type ProtocolStreamedStatePatch = Pick<
+	ProtocolStatePayload,
+	'cells' | 'computed' | 'sharedDefinitions' | 'sharedSeeds'
+>;
 
 /**
  * Where one row-template slot's value comes from: the repeated item, a graph
@@ -679,6 +694,12 @@ export type ProtocolViewPayload = {
 		 */
 		readonly fixed?: true;
 		/**
+		 * The collection never changes, so row code only patches a value the page
+		 * writes: resume leaves it unloaded until such a write. Omitted for every
+		 * other list, and for rows whose `@if` arms hold something to wire.
+		 */
+		readonly lazy?: true;
+		/**
 		 * The `@empty` arm's markup, for the mint that raises it when the collection
 		 * empties after resume and takes it back out when a row returns. `html` keeps
 		 * the slot markers; `textSlots` and `attributeSlots` address the arm's live
@@ -804,9 +825,14 @@ export type ProtocolViewPayload = {
 		 * whose child is declared in the same module; anything else is refused, so
 		 * the served behaviour stands and the record is byte-identical.
 		 *
-		 * `rowChunkId` replaces `componentEdgeId` for a row whose markup an @if or
-		 * @switch over the row item picks: the client renders that owner chunk
-		 * whole, the way the server did, instead of one edge.
+		 * `rowChunkId` replaces `componentEdgeId` for a row neither its markup nor
+		 * one component can finish: the client renders that owner chunk whole, the
+		 * way the server did, instead of one edge. Lists nested in the row are left
+		 * out of the chunk named here, since their own records build their rows.
+		 * When the page can change something the row shows, `rowTemplate` rides
+		 * along to patch it in place: its html holds one empty `<template>` for each
+		 * element or block a component renders at that spot, so counting elements in
+		 * it reaches the same place it does in a live row. Nothing is built from it.
 		 */
 		readonly rowComponent?: {
 			readonly componentEdgeId?: string;

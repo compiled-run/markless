@@ -35,7 +35,7 @@ Type an id, then drop the coin in GET or POST.
 
 <VendingAnatomy />
 
-Only the file that matches both the method and the path answers. A `POST` to `/api/users/42` matches no file and gets a 404.
+Only the file that matches both the method and the path answers. A `POST` to `/api/users/42`, where only `users/[id].get.ts` exists, gets `405` with an `Allow: GET, HEAD` header naming the methods that do answer there. A `HEAD` request runs the `.get` file and sends its status and headers without the body. An address no file answers gets a 404.
 
 ## One function gets the whole request
 
@@ -110,7 +110,7 @@ With JavaScript, Markless sends the same request without leaving the page:
 - A redirect back to the page you are on keeps the page: the values it shows inside a `@try` load again, and the form is cleared, as a freshly loaded page would show it, but only if it still holds exactly what that press sent: anything typed since the press stays. A form with a field that shows state, such as `value={title}`, keeps what it shows.
 - A redirect to another page of your app opens that page the way a link does, without a full page load.
 - A redirect to another site, such as a payment or sign-in page, loads that site, as the browser would.
-- An answer that is not a success (a status of 400 or more) shows in the form's `@catch`, and the page and what was typed stay. The message is the `message` of a JSON answer, the text of a `text/plain` answer, or otherwise the status text. A failed connection shows the browser's own error.
+- An answer that is not a success (a status of 400 or more) shows in the form's `@catch`, and the page and what was typed stay. The message is the `message` field of a JSON answer, such as `{ "message": "The shelf is full." }`, the text of a `text/plain` answer, or otherwise the status text. No other JSON field is read, so an answer of `{ "error": "..." }` shows only the status text, such as `Conflict`. A failed connection shows the browser's own error.
 
 The endpoint gets the request the browser would send: the same address, method and encoding (including files, for `enctype="multipart/form-data"`), and the name and value of the button that was pressed. Markless marks the request with a header, and the code that wraps every endpoint answers that `POST`'s `301`, `302` or `303` to a web address with the address in a header instead of a redirect, and tells caches not to store it. A redirect to an address that is not a web address, such as `javascript:`, is never followed: the save shows as failed in `@catch`. So your server does no more work than it would without JavaScript: the page the redirect names is never rendered and thrown away, and a one-time message the `POST` sets in a cookie is still there for the page that shows it. A `307` or `308`, which asks the browser to send the `POST` again, is left to the browser.
 
@@ -123,10 +123,11 @@ This happens for a form inside a `@try` that has a `@catch`, whose `method` is `
 - A form outside any `@try` with a `@catch` loads the answer as a page, because there is nowhere on the page to show a failure.
 - A `target` other than `_self`, on the form, on the button as `formtarget`, or on a `<base>` element, sends the form where it says.
 - An `action`, or a button's `formaction`, on another site goes there.
-- A button with `formmethod="get"` loads the page it names.
 - `rel="external"` on the form loads the answer as a page, the same way it makes a link do a full page load.
 - A form inside another component counts only when that component is not exported, is used only as a tag in its own file, and every one of those tags sits inside a `@try` with a `@catch`. Otherwise it stays the browser's, because the build decides from the file it compiles, one file at a time, whether a `@catch` will be there to show a failure. When such a form renders inside a `@try` with a `@catch` in this file but stays the browser's, the build warns with [`MARKLESS_ASYNC_POST_FORM_LEAVES_PAGE`](/errors/MARKLESS_ASYNC_POST_FORM_LEAVES_PAGE), which names the reason and a fix.
 - A redirect that does not come from an endpoint, such as one from middleware, is followed by the request itself; one to another site then fails and shows in `@catch`, so give such a form `rel="external"`.
+
+A button with `formmethod="get"` sends no `POST`: it opens the page it names in place, as [a GET form](/router/links) does.
 
 The check that decides this is about 700 bytes compressed, and only pages with such a form carry it.
 
@@ -141,5 +142,13 @@ export default function request(http: import('@markless/router').MiddlewareHttpC
 ```
 
 Each file in `api/` or `middleware/` is a `.ts` file with one `export default` function, and the file name gives the method.
+
+The function can live in another module, so a feature's code stays in one folder and the `api/` file is one line:
+
+```ts title="api/jobs/[id]/ledger.get.ts"
+export { listEndpoint as default } from '#features/ledger/ledger.ts';
+```
+
+`import { listEndpoint } from '…'` followed by `export default listEndpoint;` works the same way. If the default export does not lead to a function, the build fails with a message naming the file and what to write instead.
 
 Ready to put it online? [Build and deploy your app](/router/deploying).

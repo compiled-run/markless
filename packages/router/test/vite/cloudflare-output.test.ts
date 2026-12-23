@@ -106,7 +106,48 @@ beforeAll(async () => {
 	// An app that names its own version binding: the edge cache keys on that one.
 	await writeFile(
 		join(root, 'wrangler.json'),
-		JSON.stringify({ version_metadata: { binding: 'APP_VERSION' } }),
+		JSON.stringify({
+			version_metadata: { binding: 'APP_VERSION' },
+			vars: { GREETING: 'hello from a binding' },
+		}),
+	);
+	await mkdir(join(root, 'lib'), { recursive: true });
+	await writeFile(
+		join(root, 'lib/greeting.ts'),
+		"import { env } from 'cloudflare:workers';\nexport const greeting = (): string => (env as { GREETING: string }).GREETING;\n",
+	);
+	// The page loads it the way the data guide shows: the server half imports it, the browser half fetches.
+	await writeFile(
+		join(root, 'lib/load-greeting.ts'),
+		[
+			'export async function loadGreeting(): Promise<string> {',
+			'\tif (import.meta.env.SSR) {',
+			"\t\tconst { greeting } = await import('./greeting.ts');",
+			'\t\treturn greeting();',
+			'\t}',
+			"\tconst response = await fetch('/api/greeting');",
+			'\treturn ((await response.json()) as { greeting: string }).greeting;',
+			'}',
+		].join('\n'),
+	);
+	await writeFile(
+		join(root, 'pages/greeting.tsrx'),
+		[
+			"import { computed } from '@markless/core';",
+			"import { loadGreeting } from '../lib/load-greeting.ts';",
+			'',
+			'export default function Greeting() @{',
+			'\tconst greeting = computed(async () => ({ text: await loadGreeting() }));',
+			'',
+			'\t<main data-page="greeting">',
+			'\t\t@try {',
+			'\t\t\t<p>{greeting.text}</p>',
+			'\t\t} @pending {',
+			'\t\t\t<p>loading greeting</p>',
+			'\t\t}',
+			'\t</main>',
+			'}',
+		].join('\n'),
 	);
 	// Like unicorn-magic: its default build, for runtimes without Node's APIs, lacks what its Node build exports.
 	const nodeOnly = join(root, 'node_modules/node-build-only');
@@ -155,6 +196,30 @@ beforeAll(async () => {
 		"import { where } from 'reads-filename';\nexport default () => Response.json({ where });\n",
 	);
 	await mkdir(join(root, 'api'), { recursive: true });
+	await writeFile(
+		join(root, 'api/greeting.ts'),
+		"import { greeting } from '../lib/greeting.ts';\nexport default () => Response.json({ greeting: greeting() });\n",
+	);
+	await writeFile(
+		join(root, 'lib/endpoints.ts'),
+		[
+			"import type { EndpointHttpContext } from '@markless/router';",
+			"import { greeting } from './greeting.ts';",
+			'export function entryEndpoint({ params }: EndpointHttpContext<{ id: string }>) {',
+			'\treturn Response.json({ entry: params.id, greeting: greeting() });',
+			'}',
+			'export const pathEndpoint = ({ url }: EndpointHttpContext) => Response.json({ path: url.pathname });',
+		].join('\n'),
+	);
+	await mkdir(join(root, 'api/entries'), { recursive: true });
+	await writeFile(
+		join(root, 'api/entries/[id].get.ts'),
+		"export { entryEndpoint as default } from '../../lib/endpoints.ts';\n",
+	);
+	await writeFile(
+		join(root, 'api/entries/path.get.ts'),
+		"import { pathEndpoint } from '../../lib/endpoints.ts';\nexport default pathEndpoint;\n",
+	);
 	await writeFile(
 		join(root, 'api/path.ts'),
 		"import { toPath } from 'node-build-only';\nexport default () => Response.json({ path: toPath('file:///a/b') });\n",
@@ -242,6 +307,69 @@ function startWrangler(config: string): Promise<string> {
 // Local workerd holds a compressed stream until it ends; Cloudflare's edge flushes it (measured on workers.dev).
 const get = (path: string) =>
 	fetch(origin + path, { redirect: 'manual', headers: { 'accept-encoding': 'identity' } });
+
+test("a page and an api route read a binding through the runtime's cloudflare:workers module", async () => {
+	const page = await get('/greeting');
+	expect(page.status).toBe(200);
+	expect(await page.text()).toContain('hello from a binding');
+	const api = await get('/api/greeting');
+	expect(await api.json()).toEqual({ greeting: 'hello from a binding' });
+});
+
+test('an api file whose default export is a handler imported from another module answers in the Worker', async () => {
+	expect(await (await get('/api/entries/7')).json()).toEqual({
+		entry: '7',
+		greeting: 'hello from a binding',
+	});
+	expect(await (await get('/api/entries/path')).json()).toEqual({ path: '/api/entries/path' });
+});
+
+test('browser code that imports cloudflare:workers fails the build with a message naming the import', async () => {
+	const app = await mkdtemp(join(tmpdir(), 'markless-cloudflare-browser-'));
+	try {
+		await cp(resolve(import.meta.dirname, '../fixtures/prerender-app'), app, {
+			recursive: true,
+		});
+		await writeFile(
+			join(app, 'package.json'),
+			'{ "name": "markless-cloudflare-browser", "private": true }\n',
+		);
+		await mkdir(join(app, 'lib'), { recursive: true });
+		await writeFile(
+			join(app, 'lib/greeting.ts'),
+			"import { env } from 'cloudflare:workers';\nexport const greeting = (): string => (env as { GREETING: string }).GREETING;\n",
+		);
+		await writeFile(
+			join(app, 'pages/shout.tsrx'),
+			[
+				"import { state } from '@markless/core';",
+				"import { greeting } from '../lib/greeting.ts';",
+				'',
+				'export default function Shout() @{',
+				"\tlet said = state('');",
+				'\t<button onClick={() => (said = greeting())}>{said}</button>',
+				'}',
+			].join('\n'),
+		);
+		await mkdir(join(app, 'node_modules/@markless'), { recursive: true });
+		for (const pkg of ['core', 'router'])
+			await symlink(join(packagesRoot, pkg), join(app, 'node_modules/@markless', pkg), 'dir');
+		await symlink(
+			resolve(packagesRoot, 'router/node_modules/nitro'),
+			join(app, 'node_modules/nitro'),
+			'dir',
+		);
+		const built = buildFixture({
+			root: app,
+			nitro: { preset: 'cloudflare-module', compatibilityDate: '2026-10-01' },
+		});
+		await expect(built).rejects.toThrow(
+			/"cloudflare:workers" is provided by the deploy target's server runtime, so browser code cannot import it \(imported by .*lib\/greeting\.ts\)/,
+		);
+	} finally {
+		await rm(app, { recursive: true, force: true });
+	}
+}, 120_000);
 
 test('a prerendered page and its fragment URL are answered from the uploaded files at their own paths, without a redirect', async () => {
 	for (const path of ['/', '/guide', '/docs/intro']) {

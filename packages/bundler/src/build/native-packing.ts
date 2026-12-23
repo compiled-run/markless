@@ -5,6 +5,7 @@ import { isStartupPack, planRoutePackGroups } from './route-pack-groups.ts';
 import { isAppModule } from './byte-attribution.ts';
 import { entryReachableModuleIds } from './bundle-graph.ts';
 import { lazyModuleFacadesPlugin } from './lazy-module-facades.ts';
+import { isPageOwnRuntime } from './page-own-runtime.ts';
 import { shortExportNamesPlugin } from './short-export-names.ts';
 import { packTopLevelPlugin } from './pack-top-level.ts';
 import { dynamicImportersOf, isPlannedCoLocation } from './planned-co-location.ts';
@@ -63,6 +64,8 @@ type NativePackingPlugin = Pick<
 export type PackOwnership = {
 	readonly packOf: (moduleId: string) => string | undefined;
 	readonly packRoutes: (pack: string) => ReadonlyArray<string> | undefined;
+	/** A module no page but its own loaders may pay for: a chunk of only these stays out of every page's import map. */
+	readonly pageOwn?: (moduleId: string) => boolean;
 };
 
 export function nativePackingPlugins(
@@ -102,7 +105,11 @@ export function nativePackingPlugins(
 	return [
 		{
 			name: 'markless:route-packs',
-			api: { packOf: (id) => groups.get(id), packRoutes: (pack) => routeSets.get(pack) },
+			api: {
+				packOf: (id) => groups.get(id),
+				packRoutes: (pack) => routeSets.get(pack),
+				pageOwn: isPageOwnRuntime,
+			},
 			options(input) {
 				return { ...input, preserveEntrySignatures: 'allow-extension' };
 			},
@@ -133,6 +140,7 @@ export function nativePackingPlugins(
 						app?: boolean;
 						stylesheet?: boolean;
 						reExportsOnly?: boolean;
+						pageOwn?: boolean;
 					}
 				>();
 				const routes = new Map<string, string[]>();
@@ -178,6 +186,7 @@ export function nativePackingPlugins(
 						app: isAppModule(id, root()),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
+						pageOwn: isPageOwnRuntime(id),
 					});
 					if (!source) continue;
 					if (MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)) routeSources.add(source);

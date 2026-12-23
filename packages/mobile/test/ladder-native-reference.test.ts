@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
 	NATIVE_KEYBOARD_ONLY_CODE,
 	NATIVE_DROP_ONLY_CODE,
@@ -67,6 +67,9 @@ import {
 	type LadderStep,
 	type LadderText,
 } from '../proofs/ladder.ts';
+
+// A rung compiles its app: about 2.4 s alone at load average 24, past 5 s in the pre-commit unit lane.
+vi.setConfig({ testTimeout: 30_000 });
 
 // A text named by how it starts is on screen when some shown text starts with it, as Maestro's anchored selector matches.
 const reading = (text: LadderText) =>

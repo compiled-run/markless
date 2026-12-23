@@ -228,3 +228,54 @@ export function armChildRead(
 	if (prop?.kind !== 'read') return null;
 	return { graphNodeId: prop.graphNodeId, path: [...prop.path, ...rest] };
 }
+
+type BehaviorInputs = {
+	readonly inputSources: ReadonlyArray<string>;
+	readonly inputValues?: ReadonlyArray<unknown>;
+	readonly inputGraphReads?: ReadonlyArray<{
+		readonly inputIndex: number;
+		readonly source: string;
+		readonly graphNodeId: string;
+		readonly path: ReadonlyArray<string>;
+	}>;
+};
+
+/** A behavior's inputs inside a rebuilt child, each prop read answered by what the caller passed it. */
+export function armChildBehaviorInputs<T extends BehaviorInputs>(
+	props: ReadonlyMap<string, ArmChildProp>,
+	behavior: T,
+): T {
+	const reads = behavior.inputGraphReads;
+	if (props.size === 0 || !reads?.length) return behavior;
+	let values: unknown[] | undefined;
+	const kept = reads.flatMap((read) => {
+		const constant = armChildConstant(props, read.graphNodeId, read.path);
+		if (constant) {
+			values ??= behavior.inputValues
+				? [...behavior.inputValues]
+				: Array.from({ length: behavior.inputSources.length }, () => undefined);
+			values[read.inputIndex] = constant.value;
+			return [];
+		}
+		const live = armChildRead(props, read.graphNodeId, read.path);
+		return [live ? { ...read, ...live } : read];
+	});
+	const { inputGraphReads: _reads, ...rest } = behavior;
+	return {
+		...rest,
+		...(values ? { inputValues: values } : {}),
+		...(kept.length > 0 ? { inputGraphReads: kept } : {}),
+	} as T;
+}
+
+function armChildConstant(
+	props: ReadonlyMap<string, ArmChildProp>,
+	graphNodeId: string,
+	path: ReadonlyArray<string>,
+): { readonly value: unknown } | null {
+	if (!graphNodeId.startsWith('prop:')) return null;
+	const name = graphNodeId === 'prop:props' ? path[0] : graphNodeId.slice('prop:'.length);
+	const rest = graphNodeId === 'prop:props' ? path.slice(1) : path;
+	const prop = name === undefined ? undefined : props.get(name);
+	return prop?.kind === 'constant' && rest.length === 0 ? { value: prop.value } : null;
+}

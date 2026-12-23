@@ -6,6 +6,10 @@ export const FIXTURE_DEV_READY = 'markless fixture dev server at';
 
 export type FixtureDevServer = {
 	readonly origin: string;
+	/** Everything the dev server printed so far, for a failure message. */
+	output(): string;
+	/** Reports a file the test wrote to the dev server's watcher, as Vite's own watcher would. */
+	changed(file: string): void;
 	close(): Promise<void>;
 };
 
@@ -23,7 +27,7 @@ const freePort = () =>
 /** Starts a Vite dev server for a router fixture in a child process and resolves once it says where it listens. */
 export async function startFixtureDev(
 	root: string,
-	options: { readonly watch?: boolean } = {},
+	options: { readonly watch?: boolean; readonly env?: NodeJS.ProcessEnv } = {},
 ): Promise<FixtureDevServer> {
 	const port = await freePort();
 	const proc = spawn(
@@ -34,18 +38,22 @@ export async function startFixtureDev(
 			String(port),
 			options.watch ? 'watch' : '',
 		],
-		{ stdio: ['pipe', 'pipe', 'pipe'] },
+		{ stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...options.env } },
 	);
 	const exited = new Promise<void>((done) => proc.once('exit', () => done()));
 	let output = '';
 	return new Promise((done, fail) => {
+		let ready = false;
 		const read = (chunk: Buffer) => {
 			output += chunk;
+			if (ready) return;
 			const line = output.split('\n').find((text) => text.startsWith(FIXTURE_DEV_READY));
 			if (!line) return;
-			proc.stdout.off('data', read);
+			ready = true;
 			done({
 				origin: line.slice(FIXTURE_DEV_READY.length + 1).trim(),
+				output: () => output,
+				changed: (file) => void proc.stdin.write(`${file}\n`),
 				close: async () => {
 					proc.stdin.end();
 					await exited;

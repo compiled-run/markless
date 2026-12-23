@@ -92,6 +92,8 @@ type ExecutionLogGlobal = typeof globalThis & {
 		readonly selector?: string;
 		readonly dispatchModuleId?: string;
 		readonly noMatch?: boolean;
+		readonly element?: ResumeDomElement;
+		readonly threw?: boolean;
 	}) => void | Promise<void>;
 };
 
@@ -635,6 +637,7 @@ export function createEventWiring(input: {
 				before: marklessExecutionLogSnapshot(),
 				view: input.view,
 				selector,
+				element: target,
 				noMatch: true,
 				dispatchModuleId: 'web:resume-events',
 			});
@@ -813,6 +816,7 @@ export function createEventWiring(input: {
 		// Opened before the try: beginning the window cannot throw, and the finally
 		// that closes it then needs no guard.
 		const focusCommit = marklessBeginFocusCommit(input.graph.hasPendingFlush);
+		let threw = false;
 		// Only a real DOM event opens a user action; every call this dispatch makes inherits it.
 		const form = submittedForm(event);
 		const userActionToken: DispatchSpan = {
@@ -953,6 +957,7 @@ export function createEventWiring(input: {
 						if (!(await input.failEnclosingCatch?.(element, error))) throw error;
 					});
 		} catch (error) {
+			threw = true;
 			await report(error, activeSymbolId);
 			throw error;
 		} finally {
@@ -972,6 +977,8 @@ export function createEventWiring(input: {
 				before: beforeExecution,
 				view: input.view,
 				selector,
+				element,
+				threw,
 				dispatchModuleId: 'web:resume-events',
 			});
 		}
@@ -1064,6 +1071,8 @@ async function marklessLogInteraction(input: {
 	readonly selector?: string;
 	readonly dispatchModuleId?: string;
 	readonly noMatch?: boolean;
+	readonly element?: ResumeDomElement;
+	readonly threw?: boolean;
 }): Promise<void> {
 	const global = globalThis as ExecutionLogGlobal;
 	if (!global.__mxLog) return;

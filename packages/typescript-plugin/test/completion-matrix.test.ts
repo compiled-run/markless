@@ -97,7 +97,7 @@ test('M1 real tsserver completes and hovers Markless framework APIs', async () =
 	expect(
 		displayText(computedInfo),
 		'M1 missing capability: computed hover must preserve its generic derived-value type.',
-	).toMatch(/computed<T>\(derive: \(recipe: AsyncComputedRecipe\) => Promise<T>\): Awaited<T> \(\+1 overload\)/);
+	).toMatch(/computed<T>\(fn: \(run: \{\s*signal: AbortSignal;\s*\}\) => Promise<T>\): Awaited<T> \(\+1 overload\)/);
 }, 20_000);
 
 test('M2 real tsserver completes members through state() and computed() inference', async () => {
@@ -1461,7 +1461,7 @@ test('M7a plugin-resolution check still catches a plugin that cannot be resolved
 	}
 }, 20_000);
 
-test("M7b' scaffold and reference-app tsconfigs declare both plugins and a loadable tsrx compiler", () => {
+test("M7b' the reference app declares both plugins, the scaffold the .tsrx content mapper and no plugins, and both a loadable tsrx compiler", () => {
 	for (const relativePath of [
 		'packages/cli/templates/common/tsconfig.json',
 		'website/tsconfig.json',
@@ -1476,10 +1476,22 @@ test("M7b' scaffold and reference-app tsconfigs declare both plugins and a loada
 			tsconfig.tsrx?.compiler,
 			`M7b' missing capability: ${relativePath} must point the editor language server at the Markless compiler.`,
 		).toBe(editorCompiler);
-		expect(
-			(tsconfig.compilerOptions?.plugins ?? []).map((plugin: any) => plugin?.name),
-			`M7b' missing capability: ${relativePath} must declare both Markless tsserver plugins by exact name.`,
-		).toEqual([corePlugin, routerPlugin]);
+		const plugins = (tsconfig.compilerOptions?.plugins ?? []).map((plugin: any) => plugin?.name);
+		if (relativePath.startsWith('packages/cli/')) {
+			expect(
+				tsconfig.contentMappers,
+				`M7b' missing capability: ${relativePath} must hand .tsrx to TypeScript 7 through @tsrx/content-mapper.`,
+			).toEqual([{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] }]);
+			expect(
+				plugins,
+				`M7b' ${relativePath} runs on TypeScript 7.1, which loads no tsserver plugins.`,
+			).toEqual([]);
+		} else {
+			expect(
+				plugins,
+				`M7b' missing capability: ${relativePath} must declare both Markless tsserver plugins by exact name.`,
+			).toEqual([corePlugin, routerPlugin]);
+		}
 	}
 
 	// A tsconfig tsrx.compiler entry is loaded with require(), so the declared subpath must answer it.

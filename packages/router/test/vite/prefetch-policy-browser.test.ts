@@ -145,7 +145,7 @@ const navigate = async (_d, url) => {
 const watch = (${watchViewport.toString()});
 const run = (${runFragmentNavigation.toString()});
 window.__api = run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)},
-	async () => ({ navigate }), new Set(), new Map(), undefined,
+	async () => ({ navigate }), new Set(), new Map(), undefined, new URL(location.href),
 	async () => (...a) => {
 		const tier = watch(...a);
 		return { ...tier, watch: (more) => (tier.watch(more), window.__watched++) };
@@ -474,6 +474,18 @@ describe('intent', () => {
 		await expect
 			.poll(s.fetches)
 			.toEqual([expect.objectContaining({ path: '/p/2', purpose: 'prefetch' })]);
+		await s.page.close();
+	});
+
+	test('a mouse that was still, then lands on a link in one move, fetches it after the hover dwell', async () => {
+		const s = await open({ prefetch: { idle: 'none' } });
+		await s.measured(true);
+		await s.armed();
+		await s.page.mouse.move(600, 5);
+		await s.page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+		await s.page.mouse.move(120, 2 * 40 + 60);
+		await s.afterDwell();
+		expect(await s.fetches()).toEqual([expect.objectContaining({ path: '/p/2', purpose: 'prefetch' })]);
 		await s.page.close();
 	});
 

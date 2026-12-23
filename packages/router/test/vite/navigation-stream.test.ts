@@ -326,6 +326,45 @@ for (const [name, browserType] of [
 			await page.close();
 		});
 
+		test('a page a later click superseded before it arrived keeps its fetched answer for the next click to it', async () => {
+			const { page, errors, logs } = await open(browser, '/');
+			const fetched: string[] = [];
+			page.on('request', (request) => {
+				const target = fragmentPageUrl(new URL(request.url()));
+				if (target?.pathname === '/recipe') fetched.push(target.search);
+			});
+			// Fetched ahead, then pressed; a second press lands while the first page waits out its settle deadline.
+			await page.locator('[data-to-recipe]').hover();
+			// The hover scrolls the other links into view, so the idle tier may fetch their pages too.
+			await expect.poll(() => fetched.filter((search) => search === '?u=2').length).toBe(1);
+			await page.waitForTimeout(200);
+			await page.evaluate(
+				() =>
+					new Promise<void>((done) => {
+						(document.querySelector('[data-to-recipe]') as HTMLElement).click();
+						setTimeout(() => {
+							(document.querySelector('[data-to-quick]') as HTMLElement).click();
+							done();
+						}, 60);
+					}),
+			);
+			await landedOn(page, 'quick');
+			await page.waitForTimeout(1200);
+			expect(await page.locator('main').getAttribute('data-page')).toBe('quick');
+			await page.goBack();
+			await landedOn(page, 'start');
+
+			await page.locator('[data-to-recipe]').click();
+			await landedOn(page, 'recipe');
+			expect(await page.locator('[data-answer]').textContent({ timeout: 300 })).toBe(
+				'loaded u=2 (server)',
+			);
+			expect(fetched.filter((search) => search === '?u=2')).toEqual(['?u=2']);
+			expect(logs.filter((line) => line.startsWith('slow() browser'))).toEqual([]);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
 		test('a click on the page already shown, before another page arrived, cancels that page and keeps this one', async () => {
 			const { page, errors } = await open(browser, '/');
 			const before = await page.evaluate(() => history.length);
@@ -428,6 +467,24 @@ for (const [name, browserType] of [
 				await page.locator('[data-open]').click();
 				await expect.poll(() => page.locator('[data-open]').textContent()).toBe('Close');
 				expect(new URL(page.url()).search).toBe('');
+				expect(errors).toEqual([]);
+				await page.close();
+			});
+
+		// The data inside the page's @try streams after the response starts, so the swap first shows its @pending arm, then the arm.
+		for (const wait of ['quick', 'late'] as const)
+			test(`a query-only navigation from a control inside a streamed @try leaves focus on that control once the arm is back (${wait})`, async () => {
+				const { page, errors } = await open(browser, `/chooser?wait=${wait}`);
+				await page.locator('[data-answer]').waitFor();
+				for (const pick of ['a', 'b', 'a']) {
+					await page.locator(`[data-pick="${pick}"]`).focus();
+					await page.keyboard.press('Enter');
+					await page.waitForURL((url) => url.searchParams.get('pick') === pick);
+					await page.locator('[data-answer]').waitFor();
+					await expect
+						.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-pick') ?? document.activeElement?.localName))
+						.toBe(pick);
+				}
 				expect(errors).toEqual([]);
 				await page.close();
 			});

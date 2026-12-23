@@ -32,4 +32,4 @@ AGENT_CHAT_SERVER=http://127.0.0.1:3773 pnpm --dir apps/agent-chat dev
 node apps/agent-chat/journey/web.ts --runs 3
 ```
 
-The dev server proxies `/api` and `/.well-known/t3` to `AGENT_CHAT_SERVER` with nitro `routeRules`, and `/ws` with Vite's `server.proxy`, so the browser reaches the server same-origin and signs in with the server's browser-session cookie.
+The dev server proxies `/api`, `/.well-known/t3` and `/ws` to `AGENT_CHAT_SERVER` with Vite's `server.proxy`, so the browser reaches the server same-origin and signs in with the server's browser-session cookie.

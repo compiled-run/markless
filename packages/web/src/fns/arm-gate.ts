@@ -39,6 +39,8 @@ export function gateBranchArms(
 	pickedArm: (graph: RuntimeGraph, branch: ResumeBranchRecord) => number,
 	release: (release: () => void) => void,
 ): void {
+	// A branch decided at render has no update symbol to find its arms' components under, and never changes arm.
+	if (!branch.symbolId) return;
 	let byBranch = registrations.get(graph);
 	if (!byBranch) {
 		const held = (byBranch = new Map());

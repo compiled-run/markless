@@ -11,7 +11,6 @@ export default function Inbox() @{
 
 	<section
 		attach={() => onReturn(() => returned++)}
-		onIdle={() => {}}
 	>
 		@try {
 			<p>{inbox.unread} unread</p>

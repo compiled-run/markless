@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 361,
+	total: 368,
 	guided: 68,
 	groups: [
 		{
@@ -362,6 +362,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a shared() value read through a namespace import markless_shared_namespace_reference a shared() value read through a namespace import: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_STATE_INITIAL_ASYNC_VALUE',
+					title: 'A state cannot start from an async computed',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a state cannot start from an async computed markless_state_initial_async_value a state cannot start from an async computed: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
@@ -740,14 +748,6 @@ export const errorIndex: ErrorIndex = {
 					words: 'ondocument or onwindow names an event that never gets there markless_global_event_unknown an `ondocument…` or `onwindow…` prop names an event that never reaches the document or the window.',
 				},
 				{
-					code: 'MARKLESS_ATTACH_HOST_HIDDEN',
-					title: 'This attach waits for an element that is never on screen',
-					chip: 'error',
-					kind: 'compile error',
-					guided: true,
-					words: 'this attach waits for an element that is never on screen markless_attach_host_hidden this `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
-				},
-				{
 					code: 'MARKLESS_CALLBACK_SLOT_SOURCE_UNSUPPORTED',
 					title: 'A callback slot can only be filled by the widget root’s own callback prop',
 					chip: 'error',
@@ -884,6 +884,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a component in a position-keyed row has its own state markless_row_component_interactive a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE',
+					title: 'A list that cannot build new rows needs Vite’s app builder to keep updating',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'a list that cannot build new rows needs vite’s app builder to keep updating markless_row_skip_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
+				},
+				{
 					code: 'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE',
 					title: 'A nested list read from an expression needs Vite’s app builder',
 					chip: 'error',
@@ -1007,7 +1015,7 @@ export const errorIndex: ErrorIndex = {
 					code: 'MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED',
 					title: 'This value in a @for row never updates in the browser',
 					chip: 'error',
-					kind: 'compile error',
+					kind: 'compile error or warning',
 					guided: false,
 					words: 'this value in a @for row never updates in the browser markless_keyed_repeat_row_value_unpainted this value in a @for row never updates in the browser: a markless build error.',
 				},
@@ -1033,7 +1041,7 @@ export const errorIndex: ErrorIndex = {
 					chip: 'error',
 					kind: 'compile error',
 					guided: true,
-					words: 'an async value is read outside @try markless_async_boundary_required the markup reads an async computed() outside an @try block.',
+					words: 'an async value is read outside @try markless_async_boundary_required the markup or a component body statement reads an async computed() outside an @try block.',
 				},
 				{
 					code: 'MARKLESS_ASYNC_POST_AWAIT_READ',
@@ -1245,11 +1253,11 @@ export const errorIndex: ErrorIndex = {
 				},
 				{
 					code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
-					title: 'A component tag like <ui.Tabs> is not imported',
+					title: 'A component tag is not imported or declared',
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
-					words: 'a component tag like <ui.tabs> is not imported markless_component_tag_unresolved member component tag must come from an import: a markless build error.',
+					words: 'a component tag is not imported or declared markless_component_tag_unresolved component tag must name an imported or declared component: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_COMPONENT_EXPORT_NAME_RESERVED',
@@ -1516,6 +1524,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a constructor declares a field in its parameters markless_type_strip_parameter_property a class constructor declares a field in its parameter list (`constructor(public sku: string)`).',
 				},
 				{
+					code: 'MARKLESS_SERVER_IN_BROWSER',
+					title: 'A server env value reaches the browser',
+					chip: 'error',
+					kind: 'build error',
+					guided: true,
+					words: 'a server env value reaches the browser markless_server_in_browser code the browser loads reads a server env value or imports an env file.',
+				},
+				{
 					code: 'MARKLESS_ALLOW_ERROR_UNSUPPRESSIBLE',
 					title: 'markless-allow cannot silence an error',
 					chip: 'warning',
@@ -1692,6 +1708,14 @@ export const errorIndex: ErrorIndex = {
 			blurb: 'Markless checking itself. If you see one, it is a Markless bug: please open an issue.',
 			codes: [
 				{
+					code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
+					title: 'A .tsrx file exports a name its compiled module already uses',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a .tsrx file exports a name its compiled module already uses markless_plain_export_name_reserved a markless build tooling error from @markless/bundler.',
+				},
+				{
 					code: 'MARKLESS_CATCH_RESET_GRAPH_MISSING',
 					title: 'A @catch reset has no graph to re-run values in',
 					chip: 'error',
@@ -1794,6 +1818,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a component passed its checks but has no render plan markless_public_render_gate_plan_disagreement <label> passed render support checks but has no usable render plan: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE',
+					title: 'A component with shared state in an @if needs Vite’s app builder',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a component with shared state in an @if needs vite’s app builder markless_arm_widgets_rebuild_unavailable a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_SSR_DATA_CHILD_STRUCTURE_MISSING',
@@ -2052,6 +2084,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a page reads an async value no compiled code set up markless_async_plane_missing a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_SSR_RESPONSE_VALUE_MISSING',
+					title: 'A page sets its response from a value the server cannot load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page sets its response from a value the server cannot load markless_ssr_response_value_missing a markless runtime error from @markless/web.',
+				},
+				{
 					code: 'MARKLESS_SYMBOL_UNKNOWN',
 					title: 'A piece of code is unknown',
 					chip: 'error',
@@ -2154,6 +2194,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a scoped style is missing from the build markless_render_data_style_unlinked render data links a scoped style module the link does not carry: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SERVER_READ_IN_BROWSER_BRANCH',
+					title: 'A server read shows only in a branch the browser opens',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a server read shows only in a branch the browser opens markless_server_read_in_browser_branch a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_SSR_DATA_ANCHOR_MISSING',
@@ -2266,6 +2314,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a text update has no record markless_text_update_record_missing a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_SSR_RESPONSE_VALUE_REJECTED',
+					title: 'A value a page sets its response from failed to load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a value a page sets its response from failed to load markless_ssr_response_value_rejected a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_COMPOSED_GRAPH_NODE_UNCLASSIFIED',
@@ -2937,7 +2993,7 @@ export const errorIndex: ErrorIndex = {
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
-					words: 'two builds of one file disagree markless_resolver_claims_diverged resolver claim sets disagree: a markless build error.',
+					words: 'two builds of one file disagree markless_resolver_claims_diverged two compiles of one component disagree: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SOURCE_SYMBOL_CLAIMS_DIVERGED',

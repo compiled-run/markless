@@ -57,7 +57,7 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 	);
 	if (unsupportedBodyDiagnostics.length > 0) return emptyPlan(unsupportedBodyDiagnostics);
 
-	const selectedRoot = selectPublicRenderRoot(ast);
+	const selectedRoot = selectPublicRenderRoot(ast, input.source.scriptRenderedExports);
 	if (!selectedRoot)
 		return emptyPlan(
 			definesOnlySharedState(input.semanticGraph)
@@ -121,6 +121,7 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 	);
 	const rowMintDiagnostics = collectKeyedRepeatRowMintDiagnostics({
 		...payloadRecordHosts(input.payloadArena.view),
+		...(input.protocolView ? { records: input.protocolView.keyedRepeats ?? [] } : {}),
 		root: ast,
 		semanticGraph: input.semanticGraph,
 		filename: input.source.filename,

@@ -19,6 +19,7 @@ import {
 	collectComputedDependencyCycleDiagnostics,
 	finalizeComputedDependencies,
 	propagateAsyncComputedCapability,
+	refuseStatesStartingFromAsync,
 } from './collect-async.ts';
 import {
 	collectImportOrder,
@@ -30,11 +31,17 @@ import {
 } from './imports.ts';
 import { collectComponentProps } from './collect-components.ts';
 import {
-	componentsWithBehaviors,
+	collectBodyStatementReads,
+	collectResponseStatements,
+	type BodyStatementReads,
+} from './response-statements.ts';
+import {
+	componentsWithBehaviorCallbacks, componentsWithBehaviors,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithOverlays,
 	componentsWithUpdateMoments,
+	componentsSeedingShared,
 	componentsWithWidgets,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
@@ -115,14 +122,17 @@ import { pairRowCollectionsWithRowValues } from './row-collection-pairs.ts';
 import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './rejecting-handlers.ts';
 import {
 	collectAsyncInputBesideValueDiagnostics,
+	markBoundFieldWrites,
 	markControlWrittenInputs,
 	collectManagedAriaBusyDiagnostics,
 } from './async-refresh-facts.ts';
 import { collectSubmitHoldFacts } from './submit-hold-marks.ts';
 import { collectInPlaceForms } from './in-place-forms.ts';
 import { buildResultImports, collectBuildResultCalls } from './build-results.ts';
+import { serverOnlyPropReads } from './server-only-prop-reads.ts';
 import { chunkRootIsOneElement } from '../row-range.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
+import { pageReadsQueryOnlyInComputedsAndMarkup } from './page-query-reads.ts';
 
 export async function buildSemanticGraph(
 	input: SemanticGraphInput,
@@ -164,6 +174,18 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(input.deviceTargetFacts ? { deviceTargetFacts: input.deviceTargetFacts } : {}),
 	});
 	state.walk = walk;
+	if (
+		state.routeRoot &&
+		pageReadsQueryOnlyInComputedsAndMarkup(state.semantic(), {
+			frameworkApiImports,
+			serverOnlyPropNames: new Set(
+				state.serverOnlyProps
+					.filter((prop) => prop.exportName === 'default')
+					.map((prop) => prop.propName),
+			),
+		})
+	)
+		graph.pageQueryInPlace = true;
 	collectMemberTagTargets(statements, state);
 	for (const statement of statements) {
 		const declaration =
@@ -199,6 +221,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	if (deviceObjects.length > 0) graph.deviceObjects = deviceObjects;
 	const absentComponents =
 		state.deviceTarget?.componentsAbsentOnTarget(statements as never, state as never) ?? new Set<string>();
+	const bodyStatementReads: BodyStatementReads[] = [];
 	for (const statement of statements) {
 		const componentFunction = getComponentFunction(statement);
 		if (!componentFunction || absentComponents.has(componentFunction.name)) continue;
@@ -238,6 +261,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		collectComponentProps(componentFunction.node, state);
 		collectDirectSharedReferences(componentFunction.node, state);
 		walk(componentFunction.node.body as AnyNode, state);
+		bodyStatementReads.push(...collectBodyStatementReads(componentFunction.node, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
 				ast,
@@ -267,10 +291,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
 	propagateAsyncComputedCapability(graph);
+	refuseStatesStartingFromAsync(state);
 	collectInPlaceForms(
 		graph,
-		{ hostParents: state.hostParents, edgeHosts: state.edgeHosts, semantic: state.semantic },
-		state.postForms,
+		{
+			hostParents: state.hostParents,
+			edgeHosts: state.edgeHosts,
+			semantic: state.semantic,
+			formMethodHosts: state.formMethodHosts,
+			resetLeavesValueHosts: new Set(state.resetLeavesValueHosts),
+		},
+		state.forms,
 		() => state.nextEventId++,
 	);
 	keepRejectingChildCatches(graph, input.importedModuleInterfaces);
@@ -286,8 +317,10 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.source,
 	);
 	collectAsyncBoundaryDiagnostics(graph, state.repeatCollectionSpans);
+	collectResponseStatements(graph, bodyStatementReads);
 	collectAsyncInputBesideValueDiagnostics(graph);
 	markControlWrittenInputs(graph, state.hostParents);
+	if (state.target === 'web') markBoundFieldWrites(graph, state.hostParents);
 	collectManagedAriaBusyDiagnostics(graph, state.authoredAriaBusy);
 	collectSubmitHoldFacts(graph, state.hostParents, {
 		ariaBusy: state.authoredAriaBusy,
@@ -311,6 +344,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		foldedIfs: state.foldedIfs,
 		foldedTexts: state.foldedTexts,
 		absentComponents,
+		scriptRenderedExports: input.scriptRenderedExports,
 	});
 	collectSubtreeRootDiagnostics(state);
 	collectSplitSubtreeDiagnostics(state);
@@ -366,9 +400,15 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
+	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
+		graph,
+		state.behaviorCallbackComponentNames,
+		input.importedModuleInterfaces,
+	);
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
+	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
 	const importerRootedRoots = importerRootedWidgetRoots(graph);
 	const relayedProps = moduleRelayedProps({
 		componentNames: graph.components.map((component) => component.name),
@@ -390,6 +430,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(idleComponents.size > 0 ? { idleRecords: true as const } : {}),
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
+		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		render: {
@@ -457,9 +498,11 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
+						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
+						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
 						...(importerRootedRoots.get(component.name)
 							? { importerRootedWidgets: importerRootedRoots.get(component.name)! }
 							: {}),
@@ -483,7 +526,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		const component = graph.components.find(
 			(entry) => entry.exportName === declared.exportName,
 		);
-		return component ? [{ componentName: component.name, propName: declared.propName }] : [];
+		if (!component) return [];
+		const declarations = graph.componentPropBindings.filter(
+			(declaration) => declaration.componentName === component.name,
+		);
+		return [
+			{
+				componentName: component.name,
+				propName: declared.propName,
+				...serverOnlyPropReads(state.semantic(), declarations, declared.propName),
+			},
+		];
 	});
 
 	const misplacedAttributes = elementOnlyAttributeDiagnostics({

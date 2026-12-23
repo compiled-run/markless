@@ -19,6 +19,7 @@ import type { OverlayInstalledRoot, OverlayPrimedDismissalHost } from '../overla
 import { INLINE_DEFER_LOADER_SOURCE, inlineDeferSource, type MarklessDefer } from './defer.ts';
 import type { EarlyEventRoot } from './early-events.ts';
 import { marklessServedCensus } from './served-census.ts';
+import { inPlaceNavigation, IN_PLACE_NAVIGATION } from './in-place-navigation.ts';
 import { inPlaceSubmission } from './sync-policy-core.ts';
 import type { HandlingRoot } from '../event-current-target.ts';
 import { expandRecordTemplates } from '../../../serializer/src/protocol-record-templates.ts';
@@ -144,6 +145,12 @@ export type InlineResumerSourceVariants = {
 	readonly wakes?: InlineWakeSources;
 	/** The document and window relay function, minified. */
 	readonly globalRelay?: string;
+	/** The form field capture, minified. */
+	readonly fieldCapture?: string;
+	/** The in-place POST submit check, minified. */
+	readonly inPlaceCheck?: string;
+	/** The in-place GET submit check, minified. */
+	readonly inPlaceNavigation?: string;
 };
 
 /** Function expressions the wake scripts call, plus the module loader they pass. */
@@ -346,8 +353,15 @@ export function createInlineResumerStorageWakeSource(
 export const IN_PLACE_CHECK = '__mInPlace';
 
 /** The in-place submit check, emitted once per page that has a form the runtime sends in place. */
-export function createInlineInPlaceCheckSource(): string {
-	return `;self.${IN_PLACE_CHECK}||=${inPlaceSubmission.toString()};`;
+export function createInlineInPlaceCheckSource(check = inPlaceSubmission.toString()): string {
+	return `;self.${IN_PLACE_CHECK}||=${check};`;
+}
+
+/** The GET submit check, emitted once per page that has a form whose GET submits the runtime follows as a link. */
+export function createInlineInPlaceNavigationSource(
+	check = inPlaceNavigation.toString(),
+): string {
+	return `;self.${IN_PLACE_NAVIGATION}||=${check};`;
 }
 
 // Appended only to a page whose state declares an app-scoped shared() definition: the
@@ -698,6 +712,8 @@ type MarklessInlineLedger = {
 	}>;
 	incomplete: null | { reason: string; ids: string[] };
 	loadClosed?: boolean;
+	// The load figure the console last showed; the instrument, which alone knows module sizes, prints a new one only when it differs.
+	printedLoad?: number;
 };
 
 // These bodies are serialized with Function.prototype.toString and inlined into
@@ -762,7 +778,10 @@ function runPrerenderInlineResumerLogSummary(mode: 'always' | 'auto'): void {
 		executed.length === 0
 			? `markless: resumed — 0.0 KB app executed, ${preloaded} modules preloaded (0 app executed) · 0.0 KB instrument`
 			: `markless: ${(loadBytes / 1024).toFixed(1)} KB executed at load · total ${(totalBytes / 1024).toFixed(1)} KB · ${executed.length} modules pending sizes`;
-	console.log(summary);
+	if (!executed.length)
+		console.log(
+			`markless: page loaded · ${((ledger.printedLoad = loadBytes) / 1024).toFixed(1)} KB executed at load (inline only)`,
+		);
 	const documentElement = document.documentElement;
 	if (documentElement) {
 		documentElement.setAttribute('data-markless-log-summary', summary);
@@ -838,7 +857,10 @@ function runGeneralInlineLogSummary(mode: 'always' | 'auto'): void {
 		executed.length === 0
 			? `markless: resumed — 0.0 KB app executed, ${preloaded} modules preloaded (0 app executed) · 0.0 KB instrument`
 			: `markless: ${(loadBytes / 1024).toFixed(1)} KB executed at load · total ${(totalBytes / 1024).toFixed(1)} KB · ${executed.length} modules pending sizes`;
-	console.log(summary);
+	if (!executed.length)
+		console.log(
+			`markless: page loaded · ${((ledger.printedLoad = loadBytes) / 1024).toFixed(1)} KB executed at load (inline only)`,
+		);
 	const documentElement = currentDocument.documentElement;
 	if (documentElement) {
 		documentElement.setAttribute('data-markless-log-summary', summary);
@@ -1123,8 +1145,9 @@ function runInlineResumer(
 	const globalScope = globalThis as typeof globalThis & {
 		__marklessInlineSyncPolicy?: InlineSyncPolicyRuntime;
 		__mxLog?: Set<string>;
-		// IN_PLACE_CHECK: this serialized function cannot import the name.
+		// IN_PLACE_CHECK and IN_PLACE_NAVIGATION: this serialized function cannot import the names.
 		__mInPlace?: typeof inPlaceSubmission;
+		__mGo?: typeof inPlaceNavigation;
 	};
 	if (__MARKLESS_INLINE_GRAPH_SYNC_POLICY__ && __MARKLESS_INLINE_SHARED_GRAPH_POLICY__) {
 		const shared = (globalScope.__marklessInlineSyncPolicy ||= {});
@@ -1302,7 +1325,8 @@ function runInlineResumer(
 		runSyncPolicy = (code, event) => {
 			if (!/\d/.test(code)) {
 				if (code.includes('p')) event.preventDefault();
-				if (code == 'f') globalScope.__mInPlace?.(event as SubmitEvent, true);
+				if (code.includes('f')) globalScope.__mInPlace?.(event as SubmitEvent, true);
+				if (code.includes('g')) globalScope.__mGo?.(event as SubmitEvent, true);
 				if (code.includes('s')) event.stopPropagation();
 				return;
 			}
@@ -1373,11 +1397,11 @@ function runInlineResumer(
 					element.tagName === 'INPUT' ||
 					element.tagName === 'TEXTAREA' ||
 					element.tagName === 'SELECT';
-				// A form whose submit has a policy wakes on a pointer over its submit button or a focus inside it.
+				// A form whose submit has a policy wakes on a pointer over its submit button or a focus inside it, unless the boot alone owns that submit.
 				if (
 					__MARKLESS_INLINE_SYNC_POLICY__ &&
 					element.tagName == 'FORM' &&
-					entryOf(element, 'submit') &&
+					(entryOf(element, 'submit') || ['-'])[0] !== '-' &&
 					(!hover || (event.target as HTMLButtonElement).type == 'submit')
 				) {
 					primed = element;

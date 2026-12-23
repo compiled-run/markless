@@ -9,7 +9,6 @@ import {
 	sortUserPlugins,
 	type Plugin,
 	type PluginOption,
-	type ResolvedConfig,
 	type UserConfig,
 } from 'vite';
 import type { InputOption, OutputChunk } from 'rolldown';
@@ -51,7 +50,7 @@ import {
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
 } from '@markless/bundler/rolldown';
-import { transformRequestFileSource } from '../request-files.ts';
+import { markFrameworkPlugins } from '@markless/bundler/vite';
 import { anchorTransformPlugin } from './anchor-transform.ts';
 import {
 	clientAssetFileName,
@@ -68,6 +67,7 @@ import { htmlTransformPlugin } from './html-transform.ts';
 import { mdxTransformPlugin } from './mdx.ts';
 import { compactRoutePreloadData, routePreloadDecoderSource } from './route-preload-data.ts';
 import { routeTypegenPlugin } from './route-typegen.ts';
+import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
@@ -80,8 +80,11 @@ import {
 } from './fragment-navigation.ts';
 import { prefetches, prefetchPolicy, type RouterPrefetch } from './prefetch-policy.ts';
 import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
+import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
+import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
+import { requestContextModule } from './nitro-request-context.ts';
 import {
 	brotliCopiesPlugin,
 	compressedAssetsModule,
@@ -89,6 +92,7 @@ import {
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
 import {
+	devAppCloseImportsPlugin,
 	devNitroClosePlugin,
 	devNitroModule,
 	devNitroState,
@@ -109,11 +113,14 @@ import {
 	pageServerHandlersState,
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
+import { routerNitroImportsPlugin } from './nitro-imports.ts';
+export { parseRequestFile } from './request-file-exports.ts';
 import {
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
 	cloudflareWorkerTrimPlugin,
 } from './nitro-cloudflare.ts';
+import { targetRuntimeModulesPlugin } from './nitro-runtime-modules.ts';
 import {
 	buildRouteManifestFromFileIds,
 	isPageModuleFile,
@@ -126,6 +133,8 @@ import {
 	type LinkBridgeModule,
 } from './runtime/create-server-entry.ts';
 import { LINK_BRIDGE_DIR } from './runtime/link-bridge-module.ts';
+import type { PageProps } from '../index.ts';
+import { PAGE_HTTP_PROP } from './runtime/page-http.ts';
 
 export {
 	PREFETCH_DEFAULTS,
@@ -144,11 +153,17 @@ export {
 const PAGE_SERVER_ONLY_PROPS = [
 	{
 		exportName: 'default',
-		propName: 'http',
+		propName: PAGE_HTTP_PROP,
 		description:
 			'the request with its cookies and headers, the locals middleware set, and the response being written',
 	},
 ] as const;
+
+// The page props the router derives from the page address alone, so a load of that address gives the same values.
+const PAGE_ADDRESS_PROPS = [
+	{ exportName: 'default', propName: 'url' },
+	{ exportName: 'default', propName: 'params' },
+] as const satisfies ReadonlyArray<{ readonly exportName: string; readonly propName: keyof PageProps }>;
 
 const ROUTE_DISCOVERY_ID = 'virtual:markless-router/routes';
 const CLIENT_ENTRY_ID = 'virtual:markless-router/client-entry';
@@ -228,18 +243,17 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	// plugin construction, mirroring the MARKLESS_PRERENDER pattern.
 	prerenderWakeChannelCaptured = process.env.MARKLESS_PRERENDER_WAKE === '1';
 	if (options.nitro === false) {
-		return [
+		return markFrameworkPlugins([
 			pageServerOnlyPropsPlugin(),
 			mdxTransformPlugin(),
-			requestFileTransformPlugin(),
 			routeTypegenPlugin(),
 			anchorTransformPlugin(),
 			htmlTransformPlugin(),
 			virtualModulesPlugin(undefined, undefined, undefined, undefined, options),
-		];
+		]);
 	}
 
-	const nitroPlugins = nitro();
+	const nitroPlugins = nitroOutsideVitest(nitro());
 	const resumeEntry = resumeEntryState();
 	const prerenderWakeEntry = resumeEntryState();
 	const navigationEntry = resumeEntryState();
@@ -250,7 +264,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
 
-	return [
+	return markFrameworkPlugins([
 		routerConfigPlugin(
 			nitroPlugins,
 			resumeEntry,
@@ -265,11 +279,10 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
-		devProxyPrecedencePlugin(),
+		outsideVitest(devProxyPrecedencePlugin()),
 		devPageForUrlPlugin(options),
 		pageServerOnlyPropsPlugin(),
 		mdxTransformPlugin(),
-		requestFileTransformPlugin(),
 		routeTypegenPlugin(),
 		anchorTransformPlugin(),
 		htmlTransformPlugin(),
@@ -283,12 +296,13 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, options),
-		devNitroClosePlugin(devNitro),
+		outsideVitest(devNitroClosePlugin(devNitro)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
+		targetRuntimeModulesPlugin(),
 		nitroPlugins,
-	];
+	]);
 }
 
 function pageServerOnlyPropsPlugin(): Plugin {
@@ -307,6 +321,9 @@ function pageServerOnlyPropsPlugin(): Plugin {
 									moduleId: string,
 								) => typeof PAGE_SERVER_ONLY_PROPS | undefined,
 							): void;
+							declarePageAddressProps?(
+								resolve: (moduleId: string) => typeof PAGE_ADDRESS_PROPS | undefined,
+							): void;
 							declareRouteModules?(isRoute: (moduleId: string) => boolean): void;
 							declareElementOnlyAttributes?(
 								attributes: ReadonlyArray<{
@@ -322,6 +339,9 @@ function pageServerOnlyPropsPlugin(): Plugin {
 				isPageModuleFile(normalizeRouteFileId(moduleId))
 					? PAGE_SERVER_ONLY_PROPS
 					: undefined,
+			);
+			markless?.api.declarePageAddressProps?.((moduleId) =>
+				isPageModuleFile(normalizeRouteFileId(moduleId)) ? PAGE_ADDRESS_PROPS : undefined,
 			);
 			markless?.api.declareRouteModules?.((moduleId) =>
 				isPageModuleFile(normalizeRouteFileId(moduleId)),
@@ -808,6 +828,12 @@ function configureRouteInputs(name: string, config: EnvironmentOptions): void {
 			configRoot(config),
 		);
 		config.build.rolldownOptions.preserveEntrySignatures ??= 'exports-only';
+		const output = config.build.rolldownOptions.output;
+		if (!Array.isArray(output))
+			config.build.rolldownOptions.output = {
+				sourcemapPathTransform: withoutRootScope,
+				...output,
+			};
 	} else if (name === 'ssr') {
 		config.build ??= {};
 		config.build.rolldownOptions ??= {};
@@ -816,73 +842,6 @@ function configureRouteInputs(name: string, config: EnvironmentOptions): void {
 			configRoot(config),
 		);
 	}
-}
-
-function requestFileTransformPlugin(): Plugin {
-	let root = '';
-
-	return {
-		name: 'markless-router:request-files',
-		enforce: 'pre',
-		configResolved(config: ResolvedConfig) {
-			root = config.root;
-		},
-		transform: {
-			filter: { id: REQUEST_FILE_ID_FILTER },
-			handler(code, id) {
-				const fileId = requestFileIdForTransform(root, id);
-				if (!fileId) {
-					return undefined;
-				}
-
-				const transform = transformRequestFileSource(fileId, code);
-				return transform ? { code: transform.code, map: null } : undefined;
-			},
-		},
-	};
-}
-
-// A superset of requestFileIdForTransform: every request file sits under an api/ or middleware/ directory.
-const REQUEST_FILE_ID_FILTER = /[\\/](?:api|middleware)[\\/]/;
-
-function requestFileIdForTransform(root: string, id: string): string | undefined {
-	if (id.startsWith('\0')) {
-		return undefined;
-	}
-
-	const pathname = decodePath(parseURL(id).pathname);
-	if (!isAbsolute(pathname)) {
-		return undefined;
-	}
-
-	const relativeFileId = root
-		? withoutLeadingSlash(normalize(relative(root, pathname)))
-		: withoutLeadingSlash(normalize(pathname));
-	if (relativeFileId.startsWith('api/') || relativeFileId.startsWith('middleware/')) {
-		return relativeFileId;
-	}
-	// A module beside the pages under pages/api/ is page code, not an endpoint.
-	if (relativeFileId.startsWith('pages/')) return undefined;
-
-	return relativeFileId.match(/(?:^|\/)((?:api|middleware)\/.+\.ts)$/)?.[1];
-}
-
-function requestFileBuildTransformPlugin(root: string): Plugin {
-	return {
-		name: 'markless-router:nitro-request-files',
-		transform: {
-			filter: { id: REQUEST_FILE_ID_FILTER },
-			handler(code, id) {
-				const fileId = requestFileIdForTransform(root, id);
-				if (!fileId) {
-					return undefined;
-				}
-
-				const transform = transformRequestFileSource(fileId, code);
-				return transform ? { code: transform.code, map: null } : undefined;
-			},
-		},
-	};
 }
 
 function createNitroConfig(
@@ -920,6 +879,8 @@ function createNitroConfig(
 		modules: [
 			...(nitroConfig?.modules ?? []),
 			fragmentRequestModule(),
+			requestContextModule(),
+			endpointMethodsModule(),
 			compressedAssetsModule(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
@@ -949,10 +910,11 @@ function createNitroConfig(
 				...nitroConfig?.routeRules,
 			},
 		}),
-		rolldownConfig: withRequestFileBuildPlugin(nitroConfig?.rolldownConfig, root, [
+		rolldownConfig: withRouterNitroPlugins(nitroConfig?.rolldownConfig, [
 			pageServerHandlerImportsPlugin(pageServerHandlers, !isBuild),
+			...(isBuild ? [] : [devAppCloseImportsPlugin()]),
 		]),
-		rollupConfig: withRequestFileBuildPlugin(nitroConfig?.rollupConfig, root),
+		rollupConfig: withRouterNitroPlugins(nitroConfig?.rollupConfig),
 		scanDirs: [...new Set(['.', ...scanDirs])],
 		watchOptions,
 	} as NonNullable<UserConfig['nitro']>;
@@ -994,9 +956,8 @@ function isPatternList<Pattern>(value: Pattern | readonly Pattern[]): value is r
 	return Array.isArray(value);
 }
 
-function withRequestFileBuildPlugin(
+function withRouterNitroPlugins(
 	config: unknown,
-	root: string,
 	extraPlugins: readonly unknown[] = [],
 ): Record<string, unknown> {
 	const configObject = isRecord(config) ? config : {};
@@ -1008,7 +969,7 @@ function withRequestFileBuildPlugin(
 
 	return {
 		...configObject,
-		plugins: [requestFileBuildTransformPlugin(root), ...extraPlugins, ...plugins],
+		plugins: [routerNitroImportsPlugin(VITE_PLUGIN_FILE), ...extraPlugins, ...plugins],
 	};
 }
 
@@ -1196,7 +1157,7 @@ function virtualModulesPlugin(
 			filter: { id: /^\0/ },
 			handler(id) {
 				if (id.startsWith(`\0${SERVER_ENTRY_ID}`)) {
-					return serverEntrySource(root, options);
+					return serverEntrySource(root, options, serving);
 				}
 				if (id.startsWith(`\0${RESUME_ENTRY_PATH_ID}`)) {
 					return entryPathSource('resumeEntryPath', resumeEntry, RESUME_ENTRY_ID, root);
@@ -1462,7 +1423,11 @@ function bundledPageFileIds(chunks: readonly OutputChunkLike[], root: string): s
 	return [...files];
 }
 
-function serverEntrySource(root: string, options: MarklessRouterOptions): string {
+function serverEntrySource(
+	root: string,
+	options: MarklessRouterOptions,
+	serving: boolean,
+): string {
 	const query = rootScopeQuery(root);
 	return [
 		`import { createServerEntry } from '@markless/router/vite/runtime/create-server-entry';`,
@@ -1476,7 +1441,8 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
 		`const linkBridgePathsJson = globalThis.__marklessRouterLinkBridgePathsJson ?? ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)};`,
 		`const entry = createServerEntry({`,
-		`  dev: import.meta.env.DEV,`,
+		// The dev server's own entry shows error details; a build never does, whatever NODE_ENV says.
+		`  dev: ${serving},`,
 		`  linkBridgePaths: linkBridgePathsJson === ${JSON.stringify(LINK_BRIDGE_PATHS_PLACEHOLDER)} ? undefined : JSON.parse(linkBridgePathsJson),`,
 		`  base: import.meta.env.BASE_URL,`,
 		`  resumeEntryPath,`,
@@ -1485,6 +1451,7 @@ function serverEntrySource(root: string, options: MarklessRouterOptions): string
 		`  fragmentEntryPath,`,
 		`  fragmentSwapModules,`,
 		`  fragmentPressSource: ${JSON.stringify(minifiedFragmentNavigationSource(fetchSwapModulesAtPress))},`,
+		`  fragmentInPlaceSource: ${JSON.stringify(minifiedFragmentNavigationSource(updateQueryInPlace))},`,
 		`  fragmentNavigationSource: ${JSON.stringify(minifiedFragmentNavigationSource())},`,
 		`  fragmentNavigationRunSource: ${JSON.stringify(minifiedFragmentNavigationSource(runFragmentNavigation))},`,
 		`  fragmentNavigationViewportSource: ${JSON.stringify(minifiedFragmentNavigationSource(watchViewport))},`,
@@ -1534,11 +1501,19 @@ function minifiedFragmentNavigationSource(
 	return code.slice(prefix.length).replace(/;$/, '').trim();
 }
 
+const ROOT_SCOPE_PARAM = 'markless-router-root';
+
+// A source map names a router entry by its file; the root-scope query spells this machine's checkout path.
+function withoutRootScope(source: string): string {
+	const { pathname, search } = parsePath(source);
+	return ROOT_SCOPE_PARAM in parseQuery(search) ? pathname : source;
+}
+
 function rootScopeQuery(root: string, id = ''): string {
 	const parsed = parsePath(id);
 	const query = stringifyQuery({
 		...parseQuery(parsed.search),
-		'markless-router-root': root || '.',
+		[ROOT_SCOPE_PARAM]: root || '.',
 	});
 	// `lang.ts` last: Rolldown's module-type detection reads the query tail,
 	// and a bare `.ts?<query>` from a linked package otherwise fails with
@@ -1978,7 +1953,8 @@ function routeModulePreloadsFromBundle(input: {
 			for (const fileName of reveal)
 				includeChunk(revealFileNames, { chunks: everyChunk, everyChunk }, fileName);
 			const later = [...revealFileNames].filter((fileName) => !ssrFileNames.has(fileName));
-			if (later.length) idle[routeFile] = later.map((fileName) => joinURL(input.base, fileName));
+			if (later.length)
+				idle[routeFile] = later.map((fileName) => joinURL(input.base, fileName));
 		}
 		styles[routeFile] = routeStylesheetsForChunks(
 			routeFileChunks,

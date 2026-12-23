@@ -17,6 +17,7 @@ import type {
 	LoweredStateWrite,
 	LoweredWriteThrough,
 	PlannedSymbol,
+	ReadAfterWriteDerive,
 	PlannedSymbolCrossModuleInline,
 	SemanticSharedDefinition,
 	RenderDataArtifact,
@@ -24,6 +25,7 @@ import type {
 	SemanticElementRosterCount,
 	SemanticElementRosterPosition,
 	SemanticGraphArtifact,
+	SemanticGraphInput,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 	SemanticGraphDependency,
@@ -51,7 +53,7 @@ import {
 	type ArmChildProp,
 	type ArmImportedInterfaces,
 } from './arm-child-content.ts';
-import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.ts';
+import { asNodes, getIdentifierName, isNode, walkNode, type AnyNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import {
 	asyncComputedGraphNodeIds,
@@ -71,10 +73,11 @@ import {
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
+import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
 import {
 	buildResultImports,
 	buildResultReadNode,
@@ -134,6 +137,11 @@ import {
 	SSR_CALLBACKS_PROP_NAME,
 } from './public-render/shared.ts';
 import { captureSlotFoldsToConstant } from './symbol-resolver.ts';
+import {
+	armsNeedTheTestedValue,
+	boundaryArmRendersInBrowserDiagnostic,
+	branchArmRendersInBrowserDiagnostic,
+} from './arm-renders-in-browser.ts';
 import { captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
@@ -151,6 +159,34 @@ export function armEscalationCandidateSiteIds(input: SymbolModulesInput): Readon
 			asyncComputedGraphNodeIds(input.semanticGraph),
 		).escalationCandidates.map((candidate) => candidate.branchSiteId),
 	);
+}
+
+/** The `@if`s a caller's changing prop opens in the browser: their flip symbols, and the chunks their arms render. */
+export function callerOpenedBranches(
+	input: Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
+		readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
+	},
+): {
+	readonly symbolIds: ReadonlySet<string>;
+	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
+} {
+	if (!input.source?.changingProps) return { symbolIds: new Set(), armChunks: [] };
+	const opened = renderBranchArms(
+		input as SymbolModulesInput,
+		asyncComputedGraphNodeIds(input.semanticGraph),
+	).escalationCandidates.filter((candidate) => candidate.decidedByProps);
+	const sites = new Set(opened.map((candidate) => candidate.branchSiteId));
+	const armChunks = new Set<RenderDataArtifact['chunks'][number]>();
+	const pending = (input.renderData?.branches ?? []).flatMap((branch) =>
+		sites.has(branch.branchSiteId) ? branch.armChunkIds : [],
+	);
+	for (const id of pending) {
+		const chunk = input.renderData?.chunks.find((candidate) => candidate.id === id);
+		if (!chunk || armChunks.has(chunk)) continue;
+		armChunks.add(chunk);
+		pending.push(...chunk.slots.flatMap(slotChunkIds));
+	}
+	return { symbolIds: new Set(opened.map((candidate) => candidate.symbolId)), armChunks: [...armChunks] };
 }
 
 export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtifact {
@@ -230,7 +266,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const boundaryArmsById = renderBoundaryArms(input.renderData, asyncComputedNodeIds);
 	const sourceFileName = input.source?.filename ?? 'markless-module.tsrx';
 	const authoredSource = input.source?.source ?? '';
-	const timerGlobals = repeatingTimerGlobals(input.source);
+	const timerGlobals = quietTurnGlobals(input.source);
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
 		(symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
@@ -301,6 +337,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const foreignScope = foreignFactoryScopeCarry(input, emittedModules, captureSlotsBySymbol);
 	const modules = foreignScope.modules;
 	const refusedRowItemNames = readOnlyRowWriteNames(input.semanticGraph);
+	const escalated = acceptedEscalations(input, branchArms.escalationCandidates, modules);
 
 	return {
 		passId: 'symbol-modules',
@@ -309,11 +346,17 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			? { armEscalationCandidates: branchArms.escalationCandidates }
 			: {}),
 		...(branchArms.propDecided.length > 0
-			? { propDecidedBranches: branchArms.propDecided }
+			? {
+					propDecidedBranches: branchArms.propDecided.map((branch) =>
+						branch.browserRender === 'linked' && !escalated.has(branch.symbolId)
+							? { ...branch, browserRender: 'available' as const }
+							: branch,
+					),
+				}
 			: {}),
 		diagnostics: [
 			...input.captureAnalysis.diagnostics,
-			...withoutAcceptedArmRefusals(input, branchArms, modules),
+			...withoutAcceptedArmRefusals(branchArms.diagnostics, escalated),
 			...unaddressableElementDiagnostics(input),
 			...foreignScope.diagnostics,
 			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
@@ -1566,6 +1609,8 @@ type ArmRefusal = {
 	readonly escalatable?: boolean;
 	// What the browser runs instead, in the author's words: "the @try block it holds".
 	readonly runs?: string;
+	// Set when `runs` is an @if or @switch, which keeps nothing of its own.
+	readonly nestedBranch?: true;
 };
 
 type ArmPartsContext = {
@@ -1582,30 +1627,36 @@ type ArmPartsContext = {
 	readonly refusals?: ArmRefusal[];
 };
 
-// An arm a page re-render answers ships, so its refusal goes; the warning that it renders in the browser stays.
-function withoutAcceptedArmRefusals(
+// The branches a page re-render answers, which this compile's link step therefore ships a flip for.
+function acceptedEscalations(
 	input: SymbolModulesInput,
-	branchArms: Pick<ReturnType<typeof renderBranchArms>, 'diagnostics' | 'escalationCandidates'>,
+	escalationCandidates: ReadonlyArray<ArmEscalationCandidate>,
 	modules: ReadonlyArray<GeneratedSymbolModule>,
-): ReadonlyArray<SymbolModulesDiagnostic> {
+): ReadonlySet<string> {
 	// A render module withheld for the render plan's own error leaves that error as the one to fix.
 	const planRefused =
 		input.publicRenderPlan?.diagnostics.some((diagnostic) => diagnostic.severity === 'error') ??
 		false;
 	if (
-		branchArms.escalationCandidates.length === 0 ||
+		escalationCandidates.length === 0 ||
 		(!input.publicRenderModule?.renderDataModuleSource && !planRefused) ||
 		!input.semanticGraph ||
 		!prerenderInterfacesComplete({ semanticGraph: input.semanticGraph }, input.source ?? {})
 	)
-		return branchArms.diagnostics;
+		return new Set();
 	const emitted = new Set(modules.map((module) => module.symbolId));
-	const accepted = new Set(
-		branchArms.escalationCandidates
-			.filter((candidate) => !emitted.has(candidate.symbolId))
-			.map((candidate) => candidate.symbolId),
+	return new Set(
+		escalationCandidates.flatMap(({ symbolId }) => (emitted.has(symbolId) ? [] : [symbolId])),
 	);
-	return branchArms.diagnostics.filter(
+}
+
+// An arm a page re-render answers ships, so its refusal goes; the warning that it renders in the browser stays.
+function withoutAcceptedArmRefusals(
+	diagnostics: ReadonlyArray<SymbolModulesDiagnostic>,
+	accepted: ReadonlySet<string>,
+): ReadonlyArray<SymbolModulesDiagnostic> {
+	if (accepted.size === 0) return diagnostics;
+	return diagnostics.filter(
 		(diagnostic) =>
 			!(
 				diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED' &&
@@ -1656,17 +1707,20 @@ function renderBranchArms(
 						)
 					: undefined;
 			if (symbol) {
+				const site = input.semanticGraph?.branchSites.find(
+					(candidate) => candidate.id === branch.branchSiteId,
+				);
 				escalationCandidates.push({
 					branchSiteId: branch.branchSiteId,
 					symbolId: symbol.id,
+					...(armSeedsShared(input, branch) && { seedsShared: true as const }),
+					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 				});
-				diagnostics.push(
-					branchArmRendersInBrowserDiagnostic(
-						branch,
-						armComponentNames(input, branch).map((name) => ({ detail: `<${name}>` })),
-						symbol.id,
-					),
-				);
+				const warning =
+					site && input.semanticGraph
+						? boundaryArmRendersInBrowserDiagnostic(site, input.semanticGraph, symbol.id)
+						: undefined;
+				if (warning) diagnostics.push(warning);
 			}
 			continue;
 		}
@@ -1699,15 +1753,16 @@ function renderBranchArms(
 						)
 					: undefined;
 			if (symbol) {
+				const componentName = renderData.chunks.find(
+					(chunk) => chunk.id === branch.armChunkIds[0],
+				)?.componentName;
 				const refused = branchArmUnsupportedDiagnostic(
 					branch,
 					refusals[0],
 					symbol.id,
 					input.semanticGraph,
+					componentName,
 				);
-				const componentName = renderData.chunks.find(
-					(chunk) => chunk.id === branch.armChunkIds[0],
-				)?.componentName;
 				const props = [
 					...new Set([
 						...branch.testReads.flatMap((read) =>
@@ -1721,30 +1776,60 @@ function renderBranchArms(
 					refused.severity === 'warning' &&
 					componentName !== undefined &&
 					rowListDeciders(branch, input.semanticGraph) !== null;
+				const escalatable =
+					refusals.length > 0 && refusals.every((refusal) => refusal.escalatable);
+				const browserRenders = decided && escalatable;
+				const rootsWidgets = escalatable && armRootsWidgets(input, branch);
+				const seedsShared = escalatable && armSeedsShared(input, branch);
+				// A prop some caller changes renders the arm in the browser, as a test over state does.
+				const rendersForCaller = browserRenders && callerChanges(input, componentName, props);
 				const diagnostic = decided
 					? { ...refused, decidedByProps: { componentName, props } }
 					: refused;
 				diagnostics.push(diagnostic);
 				if (decided)
-					propDecided.push({ componentName, props, symbolId: symbol.id, diagnostic });
+					propDecided.push({
+						componentName,
+						props,
+						symbolId: symbol.id,
+						diagnostic,
+						...(browserRenders && {
+							browserRender: rendersForCaller ? ('linked' as const) : ('available' as const),
+							...(rootsWidgets && { rootsWidgets: true as const }),
+							...(seedsShared && { seedsShared: true as const }),
+						}),
+					});
 				// Every refusal escalatable, or none: a branch that also holds a shape
 				// no re-render answers stays plainly refused. A refusal that only warns
 				// blocks no build, so its branch keeps shipping the plan it ships today.
-				if (
-					diagnostic.severity === 'error' &&
-					refusals.length > 0 &&
-					refusals.every((refusal) => refusal.escalatable)
-				) {
+				if (escalatable && (diagnostic.severity === 'error' || rendersForCaller)) {
+					const site = input.semanticGraph?.branchSites.find(
+						(candidate) => candidate.id === branch.branchSiteId,
+					);
 					const emptyArms = arms.flatMap((arm, index) => (arm?.length === 0 ? [index] : []));
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
-						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
+						...(rootsWidgets && {
+							rootsWidgets: true as const,
+							componentName: site?.componentName ?? componentName,
+						}),
+						...(seedsShared && { seedsShared: true as const }),
+						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
+						...(rendersForCaller && { decidedByProps: true as const }),
 					});
-					diagnostics.push(
-						branchArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
-					);
+					const quiet =
+						(refusals.every((refusal) => refusal.nestedBranch) &&
+							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
+						(site !== undefined &&
+							input.semanticGraph !== undefined &&
+							refusals.every((refusal) => refusal.runs === undefined) &&
+							armsNeedTheTestedValue(site, input.semanticGraph));
+					if (!quiet)
+						diagnostics.push(
+							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
+						);
 				}
 			}
 			continue;
@@ -1760,50 +1845,122 @@ function renderBranchArms(
 	return { armsBySite, diagnostics, escalationCandidates, propDecided };
 }
 
+// Whether some caller of the component changes one of these props, as far as the build told this compile.
+function callerChanges(
+	input: SymbolModulesInput,
+	componentName: string,
+	props: ReadonlyArray<string>,
+): boolean {
+	const changing = input.source?.changingProps;
+	if (changing !== true)
+		return props.some((prop) => changing?.[componentName]?.includes(prop) === true);
+	// The router renders a page anew rather than changing its props, unless a query-only navigation updates it in place.
+	const page =
+		input.source?.routeRoot === true &&
+		input.semanticGraph?.pageQueryInPlace !== true &&
+		input.semanticGraph?.components.some(
+			(component) => component.name === componentName && component.exportName === 'default',
+		);
+	return props.length > 0 && !page;
+}
+
 // Whether any arm renders a component that roots a widget, itself or through what it renders or is handed.
 function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
 	const semanticGraph = input.semanticGraph;
-	const chunks = input.renderData?.chunks ?? [];
 	if (!semanticGraph) return false;
 	const widgets = componentsWithWidgets(semanticGraph, input.source?.importedModuleInterfaces);
+	return armRenders(input, branch, widgets, (component) => component.widgets === true);
+}
+
+// Whether any arm renders a component that seeds a shared() instance, itself or through what it renders or is handed.
+function armSeedsShared(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph) return false;
+	const seeding = componentsSeedingShared(semanticGraph, input.source?.importedModuleInterfaces);
+	return armRenders(input, branch, seeding, (component) => component.sharedSeeds === true);
+}
+
+// Whether any arm holds a @try, whose values the arm's own component keeps, or a component that resolves shared() ones.
+function armShowsKeptAsync(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph?.moduleGraphInterface.asyncPlanes?.async) return false;
+	const live = componentsWithLiveShared(semanticGraph, input.source?.importedModuleInterfaces);
+	return (
+		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'async') ||
+		armRenders(input, branch, live, (component) => component.liveShared === true)
+	);
+}
+
+function armRenders(
+	input: SymbolModulesInput,
+	branch: RenderDataBranch,
+	local: ReadonlySet<string>,
+	imported: (component: NonNullable<ReturnType<typeof importedEdgeComponent>>) => boolean,
+): boolean {
 	const interfaces = input.source?.importedModuleInterfaces;
+	return [...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => {
+		if (slot.kind !== 'child-component') return false;
+		const edge = input.semanticGraph?.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+		if (!edge?.importSource) return edge !== undefined && local.has(edge.childComponentName);
+		const component = importedEdgeComponent(edge, interfaces?.[edge.importSource]);
+		return component !== undefined && imported(component);
+	});
+}
+
+// Whether an arm holds a component or a @try block at any depth: the only content that keeps something a new render loses.
+function armRunsComponents(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	armChunkIds: ReadonlyArray<string>,
+): boolean {
+	for (const slot of armSlots(chunks, armChunkIds))
+		if (slot.kind === 'child-component' || slot.kind === 'async' || slot.kind === 'dynamic-host') return true;
+	return false;
+}
+
+function* armSlots(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	armChunkIds: ReadonlyArray<string>,
+): Generator<SemanticMarkupSlot> {
 	const seen = new Set<string>();
-	const pending = [...branch.armChunkIds];
+	const pending = [...armChunkIds];
 	while (pending.length > 0) {
 		const id = pending.pop()!;
 		if (seen.has(id)) continue;
 		seen.add(id);
 		for (const slot of chunks.find((chunk) => chunk.id === id)?.slots ?? []) {
-			if (slot.kind === 'child-component') {
-				const edge = semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-				const imported = edge?.importSource
-					? importedEdgeComponent(edge, interfaces?.[edge.importSource])
-					: undefined;
-				if (edge && (edge.importSource ? imported?.widgets === true : widgets.has(edge.childComponentName)))
-					return true;
-				if (slot.projectionChunkId) pending.push(slot.projectionChunkId);
-			} else if (slot.kind === 'branch') pending.push(...slot.armTemplateIds);
-			else if (slot.kind === 'repeat') pending.push(slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : []));
-			else if (slot.kind === 'async') pending.push(...Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : [])));
-			else if (slot.kind === 'dynamic-host') pending.push(slot.childChunkId);
+			yield slot;
+			pending.push(...slotChunkIds(slot));
 		}
 	}
-	return false;
 }
 
-// A computed counts as a prop when everything it derives from is one: `@if (from <= 0)` is decided by `from`.
-function readsOnlyProps(
-	graphNodeId: string,
+// The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
+function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
+	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
+	if (slot.kind === 'branch') return slot.armTemplateIds;
+	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
+	if (slot.kind === 'async') return Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : []));
+	return slot.kind === 'dynamic-host' ? [slot.childChunkId] : [];
+}
+
+// A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
+export function readsOnlyCallerProps(
+	read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> },
+	componentName: string | undefined,
 	semanticGraph: SemanticGraphArtifact | undefined,
 	seen = new Set<string>(),
 ): boolean {
-	if (graphNodeId.startsWith('prop:')) return true;
+	const { graphNodeId } = read;
+	if (graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)) {
+		const propPath = ownPropsPath(graphNodeId, read.path) ?? [];
+		return !semanticGraph || !readsFollowedPageQuery(propPath, componentName, semanticGraph);
+	}
 	if (seen.has(graphNodeId)) return false;
 	seen.add(graphNodeId);
 	const binding = semanticGraph?.graphBindings.find((candidate) => candidate.id === graphNodeId);
-	if (binding?.kind !== 'computed' || !binding.dependencies?.length) return false;
+	if (binding?.kind !== 'computed' || binding.async || !binding.dependencies?.length) return false;
 	return binding.dependencies.every((dependency) =>
-		readsOnlyProps(dependency.graphNodeId, semanticGraph, seen),
+		readsOnlyCallerProps(dependency, componentName, semanticGraph, seen),
 	);
 }
 
@@ -1842,52 +1999,22 @@ function readPropNames(
 	);
 }
 
-const BRANCH_ARM_RENDERS_IN_BROWSER_CODE = 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER' as const;
-
-function armComponentNames(input: SymbolModulesInput, branch: RenderDataBranch): string[] {
-	const edges = input.semanticGraph?.componentEdges ?? [];
-	return branch.armChunkIds.flatMap((chunkId) =>
-		(input.renderData?.chunks.find((chunk) => chunk.id === chunkId)?.slots ?? []).flatMap(
-			(slot) =>
-				slot.kind === 'child-component'
-					? (edges.find((edge) => edge.id === slot.componentEdgeId)?.childComponentName ??
-						[])
-					: [],
-		),
-	);
-}
-
-// Spec 12 D2: an arm the browser renders by running its components says so, with the restructure that avoids it.
-function branchArmRendersInBrowserDiagnostic(
+function refusedArmRendersInBrowserDiagnostic(
 	branch: RenderDataBranch,
 	refusals: ReadonlyArray<ArmRefusal>,
 	symbolId: string,
 ): SymbolModulesDiagnostic {
-	const label = branch.kind === 'switch' ? '@switch' : '@if';
 	const names = [
 		...new Set(refusals.flatMap((refusal) => /^<([^>]+)>/.exec(refusal.detail)?.[1] ?? [])),
 	].map((name) => `<${name}>`);
 	names.push(...new Set(refusals.flatMap((refusal) => refusal.runs ?? [])));
-	const shown = names.length > 0 ? names.join(', ') : 'its components';
-	return {
-		code: BRANCH_ARM_RENDERS_IN_BROWSER_CODE,
-		severity: 'warning',
-		phase: 'public-render',
-		title: `This ${label} renders ${shown} in the browser when it changes`,
-		message: `when ${branch.testSource} changes, the browser renders this ${label}'s content by running ${shown}, instead of rebuilding it from compiled markup. Each time the content appears, ${shown} starts fresh: anything it kept from the last time it was shown is gone.`,
-		why: 'A flip rebuilds plain markup and value reads without running anything. Content that only running a component can produce is rendered in the browser the way the server rendered it, which loads that component and its records on the first flip.',
-		...(refusals[0]?.span ? { primarySpan: refusals[0].span } : {}),
-		passId: 'symbol-modules',
-		artifactKeys: ['renderData', 'symbolResolver', 'symbolModules'],
+	return branchArmRendersInBrowserDiagnostic({
+		kind: branch.kind,
+		testSource: branch.testSource,
+		shown: names,
+		span: refusals[0]?.span,
 		symbolId,
-		source: branch.testSource,
-		suggestions: [
-			{
-				message: `To keep ${shown} and what it holds across changes, render it outside the ${label} and hide it with an attribute instead.`,
-			},
-		],
-		docsUrl: `https://markless.dev/errors/${BRANCH_ARM_RENDERS_IN_BROWSER_CODE}`,
-	};
+	});
 }
 
 function branchArmUnsupportedDiagnostic(
@@ -1895,13 +2022,14 @@ function branchArmUnsupportedDiagnostic(
 	refusal: ArmRefusal | undefined,
 	symbolId: string,
 	semanticGraph: SemanticGraphArtifact | undefined,
+	componentName: string | undefined,
 ): SymbolModulesDiagnostic {
 	const label = branch.kind === 'switch' ? '@switch' : '@if';
 	const detail = refusal?.detail ?? 'it holds content that has no compiled markup';
 	// A prop is the caller's to change, and a caller that never changes it ships
 	// correctly today, so only a test this file can write blocks the build.
 	const decidedByProp = branch.testReads.every((read) =>
-		readsOnlyProps(read.graphNodeId, semanticGraph),
+		readsOnlyCallerProps(read, componentName, semanticGraph),
 	);
 	return {
 		code: 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
@@ -1917,7 +2045,7 @@ function branchArmUnsupportedDiagnostic(
 		source: branch.testSource,
 		suggestions: [
 			{
-				message: `Render the component outside the ${label} and hide it with the \`hidden\` attribute instead of the ${label}; or declare what it keeps in the component that owns the ${label} and read it inside the ${label}; or keep the ${label} content to plain elements, text, and state reads. Moving the ${label} into the component does not help: there it tests a prop, and a prop that changes is refused the same way.`,
+				message: `Keep the state that decides this ${label} in the component that holds the ${label}, not in a prop passed to it: the browser can then render the content each time it shows. If the component inside takes children or a function, also import it from its own file. Or keep the ${label} content to plain elements, text, and state reads. As a last resort, render the component outside the ${label} and hide it with the \`hidden\` attribute; hidden content stays in the page, with its elements and state.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
@@ -1972,9 +2100,9 @@ function renderChunkParts(
 		return null;
 	};
 	// This module's own render answers it; an imported child's content keeps refuse()'s answer.
-	const renderedHere = (detail: string, runs: string) => {
+	const renderedHere = (detail: string, runs: string, nestedBranch?: true) => {
 		if (!context.inline || child?.imported) return refuse(detail);
-		context.refusals?.push({ detail, escalatable: true, runs });
+		context.refusals?.push({ detail, escalatable: true, runs, ...(nestedBranch ? { nestedBranch } : {}) });
 		return null;
 	};
 	const chunk = (child?.chunks ?? renderData.chunks).find(
@@ -2243,6 +2371,7 @@ function renderChunkParts(
 				return renderedHere(
 					armSlotRefusalDetail(slot),
 					`the ${nested?.kind === 'switch' ? '@switch' : '@if'} it holds`,
+					true,
 				);
 			}
 			return refuse(armSlotRefusalDetail(slot));
@@ -2583,7 +2712,7 @@ function emitSymbolModule(
 	renderData: SymbolModulesInput['renderData'],
 	omitAuthoredSource: boolean,
 	sourceFileName: string,
-	repeatingTimerGlobals: ReadonlySet<string>,
+	quietTurnGlobals: ReadonlySet<string>,
 ): GeneratedSymbolModule[] {
 	if (symbol.kind === 'sync-computed-derive') {
 		return [
@@ -2614,7 +2743,7 @@ function emitSymbolModule(
 		sourceFileName,
 		localNames,
 		usesArgumentVector,
-		repeatingTimerGlobals,
+		quietTurnGlobals,
 	});
 	if (!emitted) return [];
 
@@ -2624,6 +2753,14 @@ function emitSymbolModule(
 			kind: symbol.kind,
 			exportName: symbolExportName(symbol.id),
 			source: emitted.code,
+			...('readsAfterWrite' in symbol && symbol.readsAfterWrite
+				? {
+						symbolImports: symbol.readsAfterWrite.map(({ deriveSymbolId }) => ({
+							symbolId: deriveSymbolId,
+							localName: readAfterWriteDeriveName(deriveSymbolId),
+						})),
+					}
+				: {}),
 		},
 	];
 }
@@ -2969,7 +3106,7 @@ function authoredSourceLines(source: string, omit: boolean): string[] {
 export function canEmitBehaviorModule(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>,
 ): boolean {
-	if (symbol.moduleImport) return true;
+	if (symbol.moduleImport || symbol.moduleScopeFactory) return true;
 
 	return isInlineFunctionSource(symbol.functionSource);
 }
@@ -4912,6 +5049,17 @@ function asyncRunnerModuleScopeCarry(input: AsyncComputedRunnerEmissionInput): {
 	};
 }
 
+/** The runner of an async value the browser never runs: it asks the page's own address for the value instead. */
+export function emitPageReloadRunnerModule(symbolId: string, graphNodeId: string): string {
+	return [
+		'import { marklessAskPage } from "@markless/web/fns/ask-page";',
+		`export function ${symbolExportName(symbolId)}(context) {`,
+		`  return marklessAskPage(context, ${JSON.stringify(graphNodeId)});`,
+		'}',
+		'',
+	].join('\n');
+}
+
 function symbolExportName(symbolId: string): string {
 	const name = symbolId.replace(/[^$0-9A-Z_a-z]/g, '_');
 	if (/^[$A-Z_a-z]/.test(name)) return name;
@@ -6483,14 +6631,16 @@ export type EventHandlerEmissionInput = {
 	readonly moduleImports?: readonly SemanticModuleImport[];
 	/** An attach behavior's parameter is its element, not an event. */
 	readonly parametersFrom?: 'element';
-	/** `repeatingTimerGlobals`: names a `setInterval` call reaches the browser's timer through; omitted means none. */
-	readonly repeatingTimerGlobals?: ReadonlySet<string>;
+	/** `quietTurnGlobals`: names a `setInterval` call or a `new EventSource`/`new WebSocket` reaches the browser's global through; omitted means none. */
+	readonly quietTurnGlobals?: ReadonlySet<string>;
 	/** The calls in this handler the build ran ahead of time; omitted means none. */
 	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
 /** The body of the `/* scalar leaf marker: ... *\/` comment, delimiters excluded. */
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
+
+const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6576,11 +6726,13 @@ export function buildEventHandlerEmission(
 	const source = projection?.source ?? symbol.source;
 
 	const shownReads = symbol.kind === 'event-handler' ? symbol.shownReads : undefined;
+	const readsAfterWrite = symbol.readsAfterWrite;
 	const entryMarks = symbol.entryMarks;
 	const catchRunner = symbol.catchRunnerGraphNodeId;
 	const scalarLeaf =
 		input.captureSlots.length === 0 &&
 		!shownReads &&
+		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
 		!input.buildResultCalls?.length
@@ -6639,9 +6791,26 @@ export function buildEventHandlerEmission(
 			...buildResultImports(input.buildResultCalls ?? []),
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
+	const navigation = handleReadingNavigate(symbol, imports);
 
 	return {
 		program: moduleProgramNode([
+			...(navigation
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: AFTER_NAVIGATE_FN,
+							importedName: 'afterNavigate',
+							source: '@markless/web/fns/outliving-handles',
+						}),
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: ROUTER_NAVIGATE_FN,
+							importedName: navigation.importedName,
+							source: navigation.source,
+						}),
+					]
+				: []),
 			// Only a symbol that dispatches through a slot its own module resolved
 			// carries this import, so no other page pays for it.
 			...(referenced.has(ROW_ITEM_PATH_FN)
@@ -6698,12 +6867,30 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(referenced.has(MESSAGE_SOURCE_FN)
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: MESSAGE_SOURCE_FN,
+							source: '@markless/web/fns/message-source',
+						}),
+					]
+				: []),
 			...(catchRunner
 				? [
 						moduleImportNode({
 							kind: 'named' as const,
 							localName: catchFn,
 							source: '@markless/web/fns/handler-catch',
+						}),
+					]
+				: []),
+			...(readsAfterWrite
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: READS_AFTER_WRITE_FN,
+							source: '@markless/web/fns/read-after-write',
 						}),
 					]
 				: []),
@@ -6739,10 +6926,23 @@ export function buildEventHandlerEmission(
 				}),
 			),
 			...declarationStatements,
+			...(symbol.seesFieldAtEvent
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: FIELD_AT_EVENT_FN,
+							source: '@markless/web/fns/field-at-event',
+						}),
+					]
+				: []),
 			exportNamedDeclarationNode(
-				eventHandlerFunctionNode(exportName, isAsync, [
+				fieldAtEventNode(symbol, eventHandlerFunctionNode(exportName, isAsync, [
+					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
+					...(readsAfterWrite
+						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
+						: []),
 					...(shownReads ? [shownReadsStatement(shownReads)] : []),
-					...(importedReference ? [] : eventHandlerParameterStatements(input)),
+					...(importedReference ? [] : eventHandlerParameterStatements(input, projection)),
 					...(entryMarks
 						? [
 								entryMarkCallStatement(ENTRY_MARK_START_FN, entryMarks),
@@ -6751,13 +6951,47 @@ export function buildEventHandlerEmission(
 								]),
 							]
 						: bodyStatements),
-				], symbol),
+				], symbol)),
 			),
 		]),
 		source: carried.source,
 		outputFileName: `${exportName}.js`,
 		site,
 	};
+}
+
+/**
+ * The router's `navigate` as the handler imports it, when the handler also reads an element handle:
+ * a handle read after `await navigate()` names the page the navigation shows, not the one it retired.
+ */
+function handleReadingNavigate(
+	symbol: EventHandlerEmissionInput['symbol'],
+	imports: ReadonlyArray<SemanticModuleImport>,
+): SemanticModuleImport | undefined {
+	if (!symbol.elementHandleReads?.length) return undefined;
+	return imports.find(
+		(moduleImport) =>
+			moduleImport.kind === 'named' &&
+			moduleImport.source === '@markless/router' &&
+			moduleImport.importedName === 'navigate',
+	);
+}
+
+/** `const navigate = (...args) => marklessAfterNavigate(context, marklessRouterNavigate(...args));` */
+function afterNavigateStatement(localName: string): EmissionNode {
+	const args = identifierNode('args');
+	return constDeclarationNode(localName, {
+		type: 'ArrowFunctionExpression',
+		id: null,
+		params: [{ type: 'RestElement', argument: args }],
+		body: callNode(identifierNode(AFTER_NAVIGATE_FN), [
+			identifierNode('context'),
+			callNode(identifierNode(ROUTER_NAVIGATE_FN), [{ type: 'SpreadElement', argument: args }]),
+		]),
+		expression: true,
+		async: false,
+		generator: false,
+	} as EmissionNode);
 }
 
 /**
@@ -6928,6 +7162,31 @@ function eventHandlerFunctionNode(
 			],
 		},
 	};
+}
+
+// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`.
+function fieldAtEventNode(symbol: EventHandlerSymbol, handler: EmissionNode): EmissionNode {
+	if (!symbol.seesFieldAtEvent) return handler;
+	return {
+		...handler,
+		async: false,
+		body: {
+			type: 'BlockStatement',
+			body: [
+				returnStatementNode(
+					callNode(identifierNode(FIELD_AT_EVENT_FN), [
+						identifierNode('context'),
+						{
+							...handler,
+							type: 'ArrowFunctionExpression',
+							id: null,
+							expression: false,
+						} as EmissionNode,
+					]),
+				),
+			],
+		},
+	} as EmissionNode;
 }
 
 // The relay's carrier says whether this owner still hears the browser's event; the handler then runs on that event.
@@ -7150,10 +7409,13 @@ function importedHandlerCallStatement(
  * `const <p> = context.event;` per parameter, or the argument-vector form with
  * its legacy-binding note underneath.
  */
-function eventHandlerParameterStatements(input: EventHandlerEmissionInput): EmissionNode[] {
+function eventHandlerParameterStatements(
+	input: EventHandlerEmissionInput,
+	projection: EventHandlerProjection | null,
+): EmissionNode[] {
 	const { symbol } = input;
 	const parameters = symbol.parameters ?? [];
-	if (parameters.length === 0) return [];
+	if (parameters.length === 0 || takesPatternParameters(symbol, projection)) return [];
 
 	// The binder is not always visible here, so a callback prop tests for the
 	// argument vector at call time rather than being compiled for one route.
@@ -7245,7 +7507,65 @@ function eventHandlerAuthoredStatements(
 	// Narrowed by the handler's own bindings before the first statement is walked:
 	// a parameter or declaration named like the row local is that binding.
 	const rewrite = scopedEventHandlerRewrite(fn, eventHandlerRewrite(input, source), true);
-	return statements.map((statement) => rewriteEventHandlerNode(statement, undefined, rewrite));
+	return [
+		...(takesPatternParameters(symbol, projection)
+			? [patternParametersStatement(input, asNodes(fn.params), rewrite)]
+			: []),
+		...statements.map((statement) => rewriteEventHandlerNode(statement, undefined, rewrite)),
+	];
+}
+
+/** A parameter that is not a plain name; a callback prop's plain pattern is already one of its `parameters`. */
+function takesPatternParameters(
+	symbol: EventHandlerSymbol,
+	projection: EventHandlerProjection | null,
+): boolean {
+	return asNodes(eventHandlerFunctionExpression(projection)?.params).some(
+		(parameter) =>
+			parameter.type !== 'Identifier' &&
+			(symbol.kind !== 'callback-prop' || patternEvaluates(parameter)),
+	);
+}
+
+function patternEvaluates(pattern: AnyNode): boolean {
+	let evaluates = false;
+	walkNode(pattern, (node) => {
+		evaluates ||=
+			node.type === 'AssignmentPattern' || (node.type === 'Property' && node.computed === true);
+	});
+	return evaluates;
+}
+
+/** `const [<parameters>] = [<arguments>];`, which binds them as the call would. */
+function patternParametersStatement(
+	input: EventHandlerEmissionInput,
+	parameters: ReadonlyArray<AnyNode>,
+	rewrite: EventHandlerRewrite,
+): EmissionNode {
+	const args = memberChainNode('context.args');
+	const event = memberChainNode('context.event');
+	return {
+		type: 'VariableDeclaration',
+		kind: 'const',
+		declarations: [
+			{
+				type: 'VariableDeclarator',
+				id: {
+					type: 'ArrayPattern',
+					elements: parameters.map((parameter) =>
+						rewriteEventHandlerNode(parameter, undefined, rewrite),
+					),
+				},
+				init: isUpdateMoment(input.symbol)
+					? logicalNode('??', args, arrayNode([]))
+					: input.symbol.kind === 'callback-prop'
+						? logicalNode('??', args, arrayNode([event]))
+						: arrayNode([
+								input.parametersFrom === 'element' ? memberChainNode('context.element') : event,
+							]),
+			},
+		],
+	};
 }
 
 type EventHandlerRewrite = {
@@ -7267,7 +7587,7 @@ type EventHandlerRewrite = {
 	readonly claimedWrites: Set<LoweredStateWrite>;
 	readonly claimedHandleCalls: Set<EventElementHandleCall>;
 	readonly boundHandleNames: ReadonlySet<string>;
-	readonly repeatingTimerGlobals: ReadonlySet<string>;
+	readonly quietTurnGlobals: ReadonlySet<string>;
 	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
@@ -7281,6 +7601,9 @@ function eventHandlerRewrite(
 		symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'
 			? (symbol.elementHandleReads ?? [])
 			: [];
+	// A callback prop's parameters are its arguments, not a DOM event to read fields off.
+	const eventParameters =
+		takesArgumentVector(symbol) || input.parametersFrom === 'element' ? [] : parameters;
 
 	return {
 		source,
@@ -7289,15 +7612,10 @@ function eventHandlerRewrite(
 		valueSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
 		callbackSlots: input.captureSlots.filter(callbackCaptureSlot),
 		unfilledCallbackSlotSources: input.unfilledCallbackSlotSources ?? new Set(),
-		eventParameters: parameters,
+		eventParameters,
 		writeValueInput: {
 			valueSource: undefined,
-			// `spliceEventHandlerBody` blanks the parameters for a callback prop's
-			// writes, because a callback prop has no DOM event to read fields off.
-			eventParameters:
-				takesArgumentVector(symbol) || input.parametersFrom === 'element'
-					? []
-					: parameters,
+			eventParameters,
 			graphReads: symbol.reads ?? [],
 			elementHandleReads: handleReads,
 			captureSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
@@ -7313,7 +7631,7 @@ function eventHandlerRewrite(
 		claimedWrites: new Set(),
 		claimedHandleCalls: new Set(),
 		boundHandleNames: new Set(),
-		repeatingTimerGlobals: input.repeatingTimerGlobals ?? new Set(),
+		quietTurnGlobals: input.quietTurnGlobals ?? new Set(),
 		buildResultCalls: input.buildResultCalls,
 	};
 }
@@ -7476,6 +7794,9 @@ function rewriteEventHandlerNode(
 
 	const timer = repeatingTimerCallNode(node, rewrite);
 	if (timer) return carryEventHandlerComments(node, timer);
+
+	const messageSource = messageSourceNewNode(node, rewrite);
+	if (messageSource) return carryEventHandlerComments(node, messageSource);
 
 	if (node.type === 'ChainExpression' && isNode(node.expression)) {
 		return chainExpressionNode(node, rewriteEventHandlerNode(node.expression, node, rewrite));
@@ -8424,44 +8745,50 @@ const WRITE_THROUGH_FN = 'marklessWriteThrough';
 const OBJECT_ASSIGN_FN = 'marklessObjectAssign';
 const ELEMENT_PATH_FN = 'marklessElementPath';
 const CHANGED_FN = 'marklessChanged';
+const AFTER_NAVIGATE_FN = 'marklessAfterNavigate';
+const ROUTER_NAVIGATE_FN = 'marklessRouterNavigate';
 const CATCH_RESET_FN = 'marklessCatchReset';
 const REPEATING_TIMER_FN = 'marklessRepeatingTimer';
-// The browser's `setInterval`, called bare or through one of these globals.
-const REPEATING_TIMER_ROOTS = ['setInterval', 'window', 'globalThis', 'self'] as const;
+const MESSAGE_SOURCE_FN = 'marklessMessageSource';
+// What the browser pushes without a person asking: what these sources' listeners write refreshes quietly, as a poll does.
+const MESSAGE_SOURCE_CONSTRUCTORS = ['EventSource', 'WebSocket'] as const;
+// The browser's `setInterval` and message sources, reached bare or through one of these globals.
+const GLOBAL_OBJECTS: readonly string[] = ['window', 'globalThis', 'self'];
+const QUIET_TURN_ROOTS = ['setInterval', ...MESSAGE_SOURCE_CONSTRUCTORS, ...GLOBAL_OBJECTS];
 
-/** The timer roots the authored module binds nowhere, so the analyzer resolves each use to the browser's global. */
-function repeatingTimerGlobals(source: SymbolModulesInput['source']): ReadonlySet<string> {
+/** The quiet-turn roots the authored module binds nowhere, so the analyzer resolves each use to the browser's global. */
+function quietTurnGlobals(source: SymbolModulesInput['source']): ReadonlySet<string> {
 	if (!source) return new Set();
 	try {
 		const bound = new Set(moduleSemantics(source.source, source.filename).bindings.map((binding) => binding.name));
-		return new Set(REPEATING_TIMER_ROOTS.filter((name) => !bound.has(name)));
+		return new Set(QUIET_TURN_ROOTS.filter((name) => !bound.has(name)));
 	} catch {
 		// The semantic pass owns parse diagnostics; an unreadable module wraps nothing.
 		return new Set();
 	}
 }
 
-function reachesRepeatingTimer(callee: AnyNode, rewrite: EventHandlerRewrite): boolean {
-	const global = (node: AnyNode, name?: string) => {
+function reachesBrowserGlobal(callee: AnyNode, rewrite: EventHandlerRewrite, name: string): boolean {
+	const global = (node: AnyNode, expected?: string) => {
 		const found = getIdentifierName(node);
 		return (
 			node.type === 'Identifier' &&
 			!!found &&
-			(name === undefined || found === name) &&
-			rewrite.repeatingTimerGlobals.has(found) &&
+			(expected === undefined || found === expected) &&
+			rewrite.quietTurnGlobals.has(found) &&
 			!rewrite.boundHandleNames.has(found) &&
 			!rewrite.localNames.has(found)
 		);
 	};
-	if (callee.type === 'Identifier') return global(callee, 'setInterval');
+	if (callee.type === 'Identifier') return global(callee, name);
 	return (
 		callee.type === 'MemberExpression' &&
 		callee.computed !== true &&
 		isNode(callee.object) &&
 		isNode(callee.property) &&
-		getIdentifierName(callee.property) === 'setInterval' &&
+		getIdentifierName(callee.property) === name &&
 		callee.object.type === 'Identifier' &&
-		getIdentifierName(callee.object) !== 'setInterval' &&
+		GLOBAL_OBJECTS.includes(getIdentifierName(callee.object) ?? '') &&
 		global(callee.object)
 	);
 }
@@ -8469,7 +8796,7 @@ function reachesRepeatingTimer(callee: AnyNode, rewrite: EventHandlerRewrite): b
 // `setInterval(tick, ms)` keeps its shape; the tick runs as a repeating timer's turn, so the poll it drives refreshes quietly.
 function repeatingTimerCallNode(node: AnyNode, rewrite: EventHandlerRewrite): EmissionNode | null {
 	if (node.type !== 'CallExpression' || node.optional === true || !isNode(node.callee)) return null;
-	if (!reachesRepeatingTimer(node.callee, rewrite)) return null;
+	if (!reachesBrowserGlobal(node.callee, rewrite, 'setInterval')) return null;
 	const [tick, ...rest] = asNodes(node.arguments);
 	if (!tick || tick.type === 'SpreadElement') return null;
 	const walk = (child: AnyNode) => rewriteEventHandlerNode(child, node, rewrite);
@@ -8481,6 +8808,22 @@ function repeatingTimerCallNode(node: AnyNode, rewrite: EventHandlerRewrite): Em
 			...rest.map(walk),
 		],
 	};
+}
+
+// `new EventSource(url)` keeps its shape inside a wrap that runs each listener added to it as a quiet turn.
+function messageSourceNewNode(node: AnyNode, rewrite: EventHandlerRewrite): EmissionNode | null {
+	if (node.type !== 'NewExpression' || !isNode(node.callee)) return null;
+	const callee = node.callee;
+	if (!MESSAGE_SOURCE_CONSTRUCTORS.some((name) => reachesBrowserGlobal(callee, rewrite, name))) return null;
+	const walk = (child: AnyNode) => rewriteEventHandlerNode(child, node, rewrite);
+	return callNode(identifierNode(MESSAGE_SOURCE_FN), [
+		identifierNode('context'),
+		{
+			...(node as unknown as EmissionNode),
+			callee: walk(callee),
+			arguments: asNodes(node.arguments).map(walk),
+		},
+	]);
 }
 const HANDLER_CATCH_FN = 'marklessHandlerCatch';
 const HANDLER_CATCH_RETURNED_FN = 'marklessHandlerCatchReturned';
@@ -8528,6 +8871,38 @@ function shownReadsStatement(
 			right: callNode(identifierNode(SHOWN_READS_FN), [
 				identifierNode('context'),
 				jsonValueNode(reads.map(({ graphNodeId, path }) => ({ graphNodeId, path }))),
+			]),
+		},
+	};
+}
+
+const READS_AFTER_WRITE_FN = 'marklessReadsAfterWrite';
+const readAfterWriteDeriveName = (symbolId: string) => `${symbolExportName(symbolId)}_derive`;
+
+function readsAfterWriteStatement(
+	derives: ReadonlyArray<ReadAfterWriteDerive>,
+	captureSlots: ReadonlyArray<CaptureSlot>,
+): EmissionNode {
+	return {
+		type: 'ExpressionStatement',
+		expression: {
+			type: 'AssignmentExpression',
+			operator: '=',
+			left: identifierNode('context'),
+			right: callNode(identifierNode(READS_AFTER_WRITE_FN), [
+				identifierNode('context'),
+				arrayNode(
+					derives.map(({ graphNodeId, deriveSymbolId, dependencies }) =>
+						arrayNode([
+							literalNode(graphNodeId),
+							identifierNode(readAfterWriteDeriveName(deriveSymbolId)),
+							jsonValueNode(dependencies.map((read) => [read.graphNodeId, read.path])),
+							...(captureSlots.some((slot) => slot.deriveSymbolId === deriveSymbolId)
+								? [literalNode(`@${deriveSymbolId}`)]
+								: []),
+						]),
+					),
+				),
 			]),
 		},
 	};
@@ -9236,8 +9611,8 @@ export type SymbolModuleEmissionInput = {
 	readonly localNames?: ReadonlySet<string>;
 	/** Whether some other symbol binds this one as a callback route. */
 	readonly usesArgumentVector?: boolean;
-	/** `repeatingTimerGlobals`: names a `setInterval` call reaches the browser's timer through. */
-	readonly repeatingTimerGlobals?: ReadonlySet<string>;
+	/** `quietTurnGlobals`: names a `setInterval` call or a `new EventSource`/`new WebSocket` reaches the browser's global through. */
+	readonly quietTurnGlobals?: ReadonlySet<string>;
 };
 
 /** The symbol kinds `buildSymbolModuleEmission` can print from nodes today. */
@@ -9330,6 +9705,9 @@ export function buildSymbolModuleEmission(
 						asyncComputedGraphNodeIds(input.semanticGraph),
 					),
 					writes: symbol.graphAccess.writes,
+					...(symbol.graphAccess.elementHandleReads
+						? { elementHandleReads: symbol.graphAccess.elementHandleReads }
+						: {}),
 					...(symbol.graphAccess.catchResets ? { catchResets: symbol.graphAccess.catchResets } : {}),
 				},
 				localNames: input.localNames ?? emptyLocalNames,
@@ -9339,7 +9717,7 @@ export function buildSymbolModuleEmission(
 				moduleDeclarations: input.moduleDeclarations,
 				moduleImports: input.moduleImports,
 				parametersFrom: 'element',
-				...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+				...(input.quietTurnGlobals ? { quietTurnGlobals: input.quietTurnGlobals } : {}),
 				buildResultCalls: callsWithin(symbol.graphAccess.sourceSpan, input.semanticGraph),
 			});
 		if (!canEmitBehaviorModule(symbol)) return null;
@@ -9379,7 +9757,7 @@ export function buildSymbolModuleEmission(
 			sourceFileName: input.sourceFileName,
 			moduleDeclarations: input.moduleDeclarations,
 			moduleImports: input.moduleImports,
-			...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+			...(input.quietTurnGlobals ? { quietTurnGlobals: input.quietTurnGlobals } : {}),
 			buildResultCalls: callsWithin(symbol.sourceSpan, input.semanticGraph),
 		});
 	}

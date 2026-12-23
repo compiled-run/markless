@@ -1,0 +1,86 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 118,
+			"reason": "Dev only: a Link after a page edit loads a document instead of resuming stale code; production carries one guarded call",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "Dev only: a Link after a page edit loads a document instead of resuming stale code; production carries one guarded call",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "Dev only: a Link after a page edit loads a document instead of resuming stale code; production carries one guarded call",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "Dev only: a Link after a page edit loads a document instead of resuming stale code; production carries one guarded call",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 41,
+			"reason": "Dev only: a Link after a page edit loads a document instead of resuming stale code; production carries one guarded call",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 41,
+			"reason": "Dev only: a Link after a page edit loads a document instead of resuming stale code; production carries one guarded call",
+			"date": "2026-12-17"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 41,
+			"reason": "Dev only: a Link after a page edit loads a document instead of resuming stale code; production carries one guarded call",
+			"date": "2026-12-17"
+		}
+	]
+}

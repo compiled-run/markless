@@ -26,7 +26,7 @@
 			"do": {
 				"tap": "Showcase"
 			},
-			"visible": [{ "contains": "I added `clamp` next to `sum`" }, { "contains": "This turn is a replay" }],
+			"visible": [{ "contains": "I added clamp next to sum" }, { "contains": "This turn is a replay" }],
 			"absent": ["Hello from the phone ${RUN}"]
 		},
 		{

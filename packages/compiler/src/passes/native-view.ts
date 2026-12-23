@@ -1753,7 +1753,7 @@ export function createNativeViewPayload(
 				: exported(target, direct.importedName, depth + 1);
 		}
 		for (const entry of reexports) {
-			if (entry.exportName !== '*' || entry.source.startsWith('@markless/icons')) continue;
+			if (entry.exportName !== '*') continue;
 			const target = moduleAt(module, entry.source);
 			const found = target && exported(target, name, depth + 1);
 			if (found) return found;
@@ -6491,7 +6491,8 @@ export function createNativeViewPayload(
 				}
 				for (const event of scope.module.eventsByHost.get(item.id) ?? []) {
 					if (scope.module === rootModule) loweredEvents.add(event.id);
-					if (NOT_ON_PHONES.has(event.eventName)) continue;
+					// A GET form's address is the web's: a phone has none to follow it to.
+					if (NOT_ON_PHONES.has(event.eventName) || event.inPlaceSubmit === 'navigate') continue;
 					if (
 						KEYBOARD_ONLY.has(event.eventName) &&
 						!keptForScripts(event.eventName) &&

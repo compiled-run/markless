@@ -69,6 +69,38 @@ A host runs many copies of your server, called *instances*, and each has its own
 const pool = (globalThis.dbPool ??= createPool(process.env.DATABASE_URL));
 ```
 
+A Cloudflare Worker can't share a pool. A connection opened while answering one request can't be used by another, and the Worker fails with "Cannot perform I/O on behalf of a different request". There, open the client where it is used and close it before you answer:
+
+```ts title="api/reviews.get.ts"
+import { env } from 'cloudflare:workers';
+
+export default async function list() {
+	const client = createClient(env.DATABASE_URL);
+	try {
+		return Response.json(await client.query('SELECT id, text FROM reviews'));
+	} finally {
+		await client.end();
+	}
+}
+```
+
+## Code that runs when the server starts and stops
+
+A file in `plugins/` runs once when the server starts. Its `close` hook runs once when the server stops: on SIGTERM or SIGINT in the built Node server, and when the dev server stops or restarts. Pages, api routes and plugins share one copy of each module, so the hook closes the same pool your routes use:
+
+```ts title="plugins/pool.ts"
+import { definePlugin } from 'nitro';
+import { pool } from '../server/db.ts';
+
+export default definePlugin((nitroApp) => {
+	nitroApp.hooks.hook('close', () => pool.end());
+});
+```
+
+`definePlugin` comes from Nitro, so an app that imports it lists `nitro` in its own `package.json`. The router brings Nitro either way, and the built server holds one copy of it: the one the router runs.
+
+The built server finishes requests already in flight, runs the hook, and exits once nothing holds it open. A Cloudflare Worker has no stop, so its `close` hook never runs. If `CI` or `TEST` is set where the built server runs, it stops at once without running the hook.
+
 <Collapsible summary="Nitro settings in vite.config.ts">
 
 Put Nitro settings under a top-level `nitro` key, and the router merges them in. This app serves from a sub-path:

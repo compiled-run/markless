@@ -10,6 +10,7 @@
 import { expect, test } from 'vitest';
 import { marklessCsrRemapChildGraph } from '../../src/fns/composition.ts';
 import { marklessSsrAppendChildView } from '../../src/fns/ssr.ts';
+import { marklessGraphWidgetRegistry, marklessInstanceScopedGraph } from '../../src/fns/instance-scope.ts';
 import { composedBranchGraph } from '../../src/resume-branches.ts';
 
 const emptyChildView = {
@@ -171,6 +172,16 @@ test('the record graph answers a scoped prop read with the caller node', () => {
 		['c0:p1:prop:props', ['tone']],
 		['c0:p1:cell:other', []],
 	]);
+});
+
+test('the record graph names the page graph, so what an arm files against the page lands there', () => {
+	const { graph, base } = recordReads({
+		composedInstancePath: 'c0:',
+		composedGraphProps: [{ name: 'note', graphNodeId: 'state:note' }],
+	});
+	const registry = marklessGraphWidgetRegistry(graph as never);
+	expect(registry).toBe(marklessGraphWidgetRegistry(base as never));
+	expect(marklessGraphWidgetRegistry(marklessInstanceScopedGraph(graph as never, 'c0:').marklessPageGraph)).toBe(registry);
 });
 
 test('a record with no route table is handed the page graph untouched', () => {

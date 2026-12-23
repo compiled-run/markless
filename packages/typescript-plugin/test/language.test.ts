@@ -45,25 +45,10 @@ test('recognizes .tsrx as Markless TSRX and leaves other extensions alone', () =
 	).toBe(MARKLESS_TSRX_LANGUAGE_ID);
 });
 
-test('configures Zed to highlight .tsrx as TSX and load the workspace plugin', () => {
-	const settings = JSON.parse(readFileSync('.zed/settings.json', 'utf8')) as any;
+test('the workspace tsconfig includes package .tsrx sources', () => {
 	const tsconfig = JSON.parse(readFileSync('tsconfig.json', 'utf8')) as any;
 
-	expect(settings.file_types?.TSX).toEqual(['tsrx', '**/*.tsrx']);
-	expect(settings.file_types?.TSRX).toBeUndefined();
 	expect(tsconfig.include).toContain('packages/*/src/**/*.tsrx');
-	expect(settings.lsp?.vtsls?.settings).toMatchObject({
-		typescript: { tsdk: './node_modules/typescript/lib' },
-		vtsls: { autoUseWorkspaceTsdk: true },
-	});
-	expect(settings.lsp?.vtsls?.settings?.vtsls?.tsserver?.globalPlugins).toEqual([
-		{
-			name: '@markless/typescript-plugin',
-			location: './node_modules/@markless/typescript-plugin',
-			languages: ['typescriptreact'],
-			configNamespace: 'typescript',
-		},
-	]);
 });
 
 test('compiles TSRX source into type-checkable TSX for TypeScript', () => {
@@ -229,10 +214,7 @@ test('package CommonJS entry is generated into dist instead of maintained in src
 	expect(packageJson.main).toBe('./dist/index.cjs');
 	expect(packageJson.exports['.'].require).toBe('./dist/index.cjs');
 	expect(packageJson.scripts?.['build:cjs']).toContain('vp pack src/index.ts');
-	expect(packageJson.publishConfig.exports['./jsx-runtime'].types).toBe(
-		'./dist/markless-tsrx.d.ts',
-	);
-	expect(existsSync('packages/typescript-plugin/dist/markless-tsrx.d.ts')).toBe(true);
+	expect(packageJson.publishConfig.exports['./jsx-runtime']).toBeUndefined();
 	expect(existsSync('packages/typescript-plugin/src/index.cjs')).toBe(false);
 });
 
@@ -310,7 +292,7 @@ test('tsserver protocol opens configured .tsrx files without JSX or parser diagn
 		{
 			file: 'Control.tsrx',
 			syntactic: [],
-			// The compiler's own warning for a stale prop read inside @try reaches the editor.
+			// The compiler's own warning for an expression it cannot follow inside @try reaches the editor.
 			semantic: [
 				expect.objectContaining({
 					category: 'warning',
@@ -565,7 +547,7 @@ export function App() @{
 			@case 'a': { <span>{message.toUpperCase()}</span> }
 			@default: { <span>{pending}</span> }
 		}
-		@try { <span>{message.length > 3 ? 'long' : 'short'}</span> } @pending { <span>{pending}</span> } @catch (error) { <span>{error.message}</span> }
+		@try { <span>{((text) => (text.length > 3 ? 'long' : 'short'))(message)}</span> } @pending { <span>{pending}</span> } @catch (error) { <span>{error.message}</span> }
 	</section>
 }`,
 		},

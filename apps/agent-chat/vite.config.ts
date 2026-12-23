@@ -8,6 +8,12 @@ const server = process.env.AGENT_CHAT_SERVER ?? 'http://127.0.0.1:3773';
 
 export default defineConfig({
 	plugins: [markless(), router(), tailwindcss()],
+	// T3's client loads at the first press; naming it here prepares its packages at start, or Vite reloads the page and drops that press.
+	optimizeDeps: {
+		entries: ['lib/*.ts'],
+		// Only while Markless is served from source in this repo: an installed copy is prepared by Markless itself.
+		include: ['@markless/router > @virtualstate/navigation', '@markless/router > pathe', '@markless/router > ufo'],
+	},
 	server: {
 		proxy: {
 			'/api': { target: server },

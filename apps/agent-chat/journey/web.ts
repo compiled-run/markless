@@ -219,7 +219,7 @@ async function journeyRun(index: number, browser: Browser): Promise<Check[]> {
 			const t3ThreadUrl = (threadId: string) => `${t3Origin}/${environment.environmentId}/${encodeURIComponent(threadId)}`;
 			await ours.goto(`${appOrigin}${threadUrl(showcase.threadId)}`);
 			const replayed = await ours
-				.getByText('I added `clamp` next to `sum`', { exact: false })
+				.locator('[data-kind="assistant"] p', { hasText: 'I added clamp next to sum and the tests pass.' })
 				.waitFor({ timeout: STEP_TIMEOUT })
 				.then(
 					() => true,
@@ -282,7 +282,7 @@ async function journeyRun(index: number, browser: Browser): Promise<Check[]> {
 						key: (element as HTMLElement).dataset.key ?? '',
 						length: element.querySelector('[data-role="assistant-text"]')?.textContent?.length ?? 0,
 						streaming: (element as HTMLElement).dataset.streaming === 'true',
-						final: element.querySelector('[data-role="assistant-text"]')?.textContent?.includes('## Done') ?? false,
+						final: [...element.querySelectorAll('[data-md="heading"]')].some((heading) => heading.textContent?.trim() === 'Done'),
 					})),
 				);
 				for (const row of rows) {

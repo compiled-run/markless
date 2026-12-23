@@ -1,6 +1,7 @@
 import type { ProtocolSubmitEventFacts } from '@markless/serializer/protocol';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
 import type { KeptSubmission } from './inline/sync-policy-core.ts';
+import { followed } from './resume-return-reask.ts';
 import { holdSubmit } from './submit-hold.ts';
 
 // Loaded on the first submit sent in place. A field named like a form property shadows it, so the form is read through its prototype.
@@ -96,14 +97,25 @@ export async function sendInPlace(
 			: response.redirected
 				? new URL(response.url)
 				: undefined;
-	// Only a web address is followed: a javascript: or data: location would run on this page, which a native submit never does.
-	if (landed && landed.protocol !== 'http:' && landed.protocol !== 'https:')
-		throw new Error('The save answered with a redirect that is not a web address.');
-	if (landed && landed.origin !== location.origin) return location.assign(landed.href);
-	if (landed && pageKey(landed) !== pageKey(new URL(location.href))) return follow(landed);
-	// Fields changed since the press hold what the person typed next, so they are kept.
-	if (record.inPlaceSubmit === 'reset' && unchanged(form, by, kept.data))
-		HTMLFormElement.prototype.reset.call(form);
+	// Nothing shown here is asked again when the answer took the page elsewhere.
+	let left = !!landed;
+	try {
+		// Only a web address is followed: a javascript: or data: location would run on this page, which a native submit never does.
+		if (landed && landed.protocol !== 'http:' && landed.protocol !== 'https:')
+			throw new Error('The save answered with a redirect that is not a web address.');
+		if (landed && landed.origin !== location.origin) return location.assign(landed.href);
+		// Fields changed since the press hold what the person typed next, so they are kept.
+		const fresh = record.inPlaceSubmit === 'reset' && unchanged(form, by, kept.data);
+		if (landed && pageKey(landed) !== pageKey(new URL(location.href))) {
+			follow(landed);
+			// A page updated in place commits the address in the click and stays; any other page is swapped or loaded later.
+			if (pageKey(new URL(location.href)) !== pageKey(landed)) return;
+		}
+		left = false;
+		if (fresh) HTMLFormElement.prototype.reset.call(form);
+	} finally {
+		followed.get(response)?.(left);
+	}
 }
 
 const carried = (data: FormData) =>
