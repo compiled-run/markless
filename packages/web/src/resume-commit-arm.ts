@@ -96,6 +96,7 @@ export function createArmCommitter(
 		readonly renderHtml?: (html: string, parent?: ResumeDomNode | null) => ReadonlyArray<ResumeDomNode>;
 		readonly elementsByHostId: Map<string, ResumeDomElement>;
 		readonly disposedHosts: Set<string>;
+		readonly disposed?: () => boolean;
 		readonly disposeHost: (hostNodeId: string, options?: { readonly ignoreFutureEvents?: boolean }) => void;
 		readonly addEventRecord: (element: ResumeDomElement, record: ResumeEventRecord) => void;
 		readonly registerElementHandle: (
@@ -264,6 +265,7 @@ function registerArmNow(
 		endAnchor: boundary.endAnchor,
 		armRecords: update.armRecords,
 		elementsByHostId: update.elementsByHostId,
+		disposed: deps.disposed,
 	});
 	for (const [hostNodeId, element] of materialized.elementsByHostId) {
 		deps.disposedHosts.delete(hostNodeId);
@@ -409,11 +411,16 @@ function replaceAnchorRange(
 	const parent = start.parentNode ?? start.parentElement;
 	if (!parent || parent !== (end.parentNode ?? end.parentElement))
 		throw armCommitAnchorsError(boundary);
+	// What streamed into the range leaves with it.
+	delete (start as { __marklessServed?: unknown }).__marklessServed;
 	const siblings = Array.from(parent.childNodes);
 	const startIndex = siblings.indexOf(start);
 	const endIndex = siblings.indexOf(end);
 	if (startIndex === -1 || endIndex <= startIndex) throw armCommitAnchorsError(boundary);
-	for (const node of siblings.slice(startIndex + 1, endIndex)) parent.removeChild(node);
+	for (const node of siblings.slice(startIndex + 1, endIndex)) {
+		(node as { __marklessSwapped?: 1 }).__marklessSwapped = 1;
+		parent.removeChild(node);
+	}
 	for (const node of fresh) parent.insertBefore(node, end);
 }
 

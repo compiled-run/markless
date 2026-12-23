@@ -51,13 +51,14 @@ function bootSharedGraphPolicy(): SharedGraphPolicy {
 	const root = {
 		addEventListener: () => {},
 		querySelector: () => null,
+		querySelectorAll: () => [],
+		childNodes: [],
 	};
 	const fakeDocument = {
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),
 			getAttribute: () => null,
 		},
-		createTreeWalker: () => ({ nextNode: () => null }),
 	};
 	const previousDocument = globalScope.document;
 	try {

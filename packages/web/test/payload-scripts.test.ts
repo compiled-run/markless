@@ -553,9 +553,9 @@ test('payload document resume applies DOM journal entries through markless/view 
 });
 
 test('payload script resume loads async computed runner symbols only when demanded', async () => {
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [start, paragraph, end]);
 	const loadedSymbols: string[] = [];
 	const runnerInputs: Array<{
@@ -657,9 +657,9 @@ test('payload script resume loads async computed runner symbols only when demand
 });
 
 test('payload script resume restores fulfilled async computed snapshots before revalidation', async () => {
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [start, paragraph, end]);
 	const loadedSymbols: string[] = [];
 	const state = createProtocolStatePayload({
@@ -751,9 +751,9 @@ test('payload script resume restores fulfilled async computed snapshots before r
 });
 
 test('payload script resume restarts pending async computed snapshots on graph start', async () => {
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [start, paragraph, end]);
 	const loadedSymbols: string[] = [];
 	const runnerInputs: Array<{ readonly key: unknown; readonly readValue: unknown }> = [];
@@ -2116,7 +2116,7 @@ test('payload document resume settles pending async boundaries through the defau
 test('a trigger group woken after the settle boot filled an arm adopts that arm', async () => {
 	const increase = element('BUTTON');
 	const weighted = element('OUTPUT');
-	const root = element('SECTION', [increase, comment('arm-start'), weighted, comment('arm-end')]);
+	const root = element('SECTION', [increase, comment('markless:async:async:feed'), weighted, comment('/markless:async:async:feed')]);
 	type Handoff = { readonly event: FakeEvent; readonly syncPolicyAlreadyApplied?: boolean };
 	type Dispatch = (handoff: Handoff) => Promise<void>;
 	let fallbackDispatches = 0;

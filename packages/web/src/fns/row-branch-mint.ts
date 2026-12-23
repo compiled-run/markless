@@ -166,7 +166,12 @@ function slotWrites(
 		const element = address && (marklessElementAt(holder, address) as (AttributableNode & Record<string, unknown>) | undefined);
 		if (!element) return;
 		if (at - from < texts) {
-			if (Array.from(element.childNodes ?? []).some((kid, index) => index || kid.nodeType !== 3))
+			// Page translation splits a text and puts it in <font>s: all of it is still the one text.
+			if (
+				Array.from(element.childNodes ?? []).some(
+					(kid) => kid.nodeType !== 3 && (kid as { localName?: string }).localName !== 'font',
+				)
+			)
 				return;
 			writes.push(() => (element.textContent = String(value ?? '')));
 		} else {

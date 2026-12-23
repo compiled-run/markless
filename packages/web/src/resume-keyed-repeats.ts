@@ -290,7 +290,7 @@ export function wireKeyedRepeats(
 					? []
 					: repeat.rowRange
 					? rowRanges!.servedRowRanges(parent, repeat, items.length)
-					: repeatRowElements(parent, repeat, items.length),
+					: (repeat.enclosingRow || checkServedRows(parent), repeatRowElements(parent, repeat, items.length)),
 				items,
 			);
 		}
@@ -776,13 +776,40 @@ function repeatRowElements(
 	repeat: ResumeKeyedRepeatRecord,
 	count: number,
 ): ReadonlyArray<ResumeDomElement> {
-	const offset = rowsFrom(parent, repeat, count);
-	return elementChildren(parent).slice(offset, offset + count);
+	// A row taken out from outside still holds its item's place.
+	const children = elementsOf(Array.from(parent.__marklessNodes?.(true) ?? pageNodes(parent)));
+	const offset =
+		repeat.rowEndOffset === undefined
+			? (repeat.rowStartOffset ?? 0)
+			: Math.max(0, children.length - repeat.rowEndOffset - count);
+	return children.slice(offset, offset + count);
 }
-function rowsFrom(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord, count = 0): number {
+// Outside code may add or take rows while the wake's own files load, after the page was checked. Reads one element of the boot's list per repeat.
+function checkServedRows(parent: ResumeDomElement): void {
+	const inside = (parent as unknown as Partial<Element>).getElementsByTagName?.('*');
+	const root = inside?.length && !parent.__marklessNodes && (censusRoot(parent) as ServedListsRoot | undefined);
+	if (!root) return;
+	const lists = [root.__marklessServed ?? [], ...(root.__marklessArmLists ?? [])];
+	for (const list of lists) {
+		const at = Array.prototype.indexOf.call(list, parent);
+		if (at < 0) continue;
+		if ((list[at + inside.length] as unknown) === inside[inside.length - 1]) return;
+		const own = new Set<unknown>(lists.flatMap((each) => Array.from(each)));
+		const live = () => Array.from(parent.childNodes ?? []);
+		const added = new Set(live().filter((node) => node.nodeType === 1 && !own.has(node)));
+		if (added.size) parent.__marklessNodes = () => live().filter((node) => !added.has(node));
+		void import('./fns/lost-host.ts').then((lost) => lost.reportTakenRow(root, list, at));
+		return;
+	}
+}
+type ServedListsRoot = ResumeDomElement & {
+	readonly __marklessServed?: ArrayLike<ResumeDomElement>;
+	readonly __marklessArmLists?: ReadonlyArray<ArrayLike<ResumeDomElement>>;
+};
+function rowsFrom(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord): number {
 	return repeat.rowEndOffset === undefined
 		? (repeat.rowStartOffset ?? 0)
-		: Math.max(0, elementChildren(parent).length - repeat.rowEndOffset - count);
+		: Math.max(0, elementChildren(parent).length - repeat.rowEndOffset);
 }
 function elementChildren(element: ResumeDomElement): ResumeDomElement[] {
 	return elementsOf(pageNodes(element));

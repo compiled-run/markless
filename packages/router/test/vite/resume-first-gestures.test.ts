@@ -467,12 +467,8 @@ test('a script that swaps an element Markless updates breaks only that element',
 	await page.waitForFunction(
 		() => document.querySelector('[data-other-count]')?.textContent === '1',
 	);
-	// The census is pinned after load, so after the swap: only the swapped element and its child are reported.
-	expect(
-		errors.map((error) => /Resume locator (\w+) expected <(\w+)>/.exec(error)?.slice(1)),
-	).toEqual([
-		['h1', 'p'],
-		['h2', 'span'],
+	expect(errors).toEqual([
+		'RuntimeResumeError: Code outside Markless took <p data-owned="" class="off"> out of the page before the page woke. What it showed and handled is gone; the rest of the page answers.',
 	]);
 	await page.close();
 }, 30_000);

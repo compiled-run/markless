@@ -883,9 +883,9 @@ test('resume runtime startup installs container wiring without importing app sym
 	const button = element('BUTTON');
 	const image = element('IMG');
 	const canvas = element('CANVAS');
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [button, image, canvas, start, paragraph, end]);
 	const loadedSymbols: string[] = [];
 	const observed: FakeElement[] = [];
@@ -1366,7 +1366,7 @@ test('a second resume runtime keeps its DOM-order hosts after foreign DOM replac
 });
 
 test('resume runtime reports structured errors for missing async boundary anchors', async () => {
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const root = element('SECTION', [start]);
 
 	await expect(async () => {
@@ -2643,9 +2643,9 @@ test('resume runtime allows branch flips to declared empty arms', async () => {
 });
 
 test('resume runtime materializes async boundary comment anchors', async () => {
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [start, paragraph, end]);
 	const graph = createRuntimeGraph({
 		cells: [],
@@ -2773,9 +2773,9 @@ test('resume runtime indexes fragment sibling elements and async boundary commen
 
 test('resume runtime emits structural async boundary journal entries without symbol imports', async () => {
 	const result = deferred<{ readonly title: string }>();
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [start, paragraph, end]);
 	const journalBatches: ReadonlyArray<DomJournalEntry>[] = [];
 	const loadedSymbols: string[] = [];
@@ -2919,9 +2919,9 @@ test('re-settle skips the structural pending journal once the boundary has settl
 		deferred<{ readonly title: string }>(),
 	];
 	let runCount = 0;
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [start, paragraph, end]);
 	const journalBatches: ReadonlyArray<DomJournalEntry>[] = [];
 	const graph = createRuntimeGraph({
@@ -3016,9 +3016,9 @@ test('re-settle skips the structural pending journal once the boundary has settl
 
 test('resume runtime does not treat async runner symbols as DOM update symbols', async () => {
 	const result = deferred<string>();
-	const start = comment('async:boundary:0:start');
+	const start = comment('markless:async:boundary:0');
 	const paragraph = element('P');
-	const end = comment('async:boundary:0:end');
+	const end = comment('/markless:async:boundary:0');
 	const root = element('SECTION', [start, paragraph, end]);
 	const loadedSymbols: string[] = [];
 	const seenStatuses: string[] = [];

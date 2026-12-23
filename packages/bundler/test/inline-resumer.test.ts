@@ -103,6 +103,7 @@ function bootScript(source: string) {
 		addEventListener(type: string, _listener: unknown, capture: unknown) {
 			listeners.push({ type, capture });
 		},
+		querySelectorAll: () => [],
 	};
 	const currentScript = {
 		closest: (selector: string) => (selector === '[data-async-container]' ? root : null),

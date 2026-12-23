@@ -9,6 +9,7 @@ import {
 } from '@markless/serializer/record-templates';
 import { setDataField } from '../../serializer/src/value-own-field.ts';
 import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.ts';
+import { reportLostPlace } from './inline/resume-errors.ts';
 import { pageNodes } from './resume-anchor-census.ts';
 import {
 	marklessControlEditsRead,
@@ -57,6 +58,7 @@ export type EventResumePayloadScriptElement = {
 
 export type EventResumePayloadDocument = {
 	readonly querySelector: (selector: string) => EventResumePayloadScriptElement | null;
+	readonly __marklessServed?: ArrayLike<EventResumePayloadScriptElement & { readonly type?: string }>;
 };
 
 export type EventResumeRecord = ProtocolViewPayload['events'][number];
@@ -213,7 +215,9 @@ async function createEventResumeContainerState(
 }
 
 function readPayloadJson<T>(document: EventResumePayloadDocument, type: RuntimePayloadType): T {
-	const script = document.querySelector(`script[type="${type}"]`);
+	const script =
+		document.querySelector(`script[type="${type}"]`) ??
+		Array.from(document.__marklessServed ?? []).find((served) => served.type === type);
 	const text = script?.textContent ?? script?.text ?? script?.innerHTML;
 	if (text == null) throw new Error(`Missing ${type} payload script.`);
 
@@ -584,14 +588,18 @@ function materializeDomLocators(
 
 	for (const locator of locators) {
 		const element = elements[locator.index];
-		if (!element) throw new Error(`Missing resume locator ${locator.hostNodeId}.`);
+		if (!element) {
+			reportLostPlace(root, new Error(`Missing resume locator ${locator.hostNodeId}.`));
+			continue;
+		}
 		// '*' marks dynamic-tag hosts whose rendered tag is unknowable at
 		// compile time; skip validation like the full resume runtime does.
 		if (
 			locator.tagName !== '*' &&
 			element.tagName.toLowerCase() !== locator.tagName.toLowerCase()
 		) {
-			throw new Error(`Mismatched resume locator ${locator.hostNodeId}.`);
+			reportLostPlace(root, new Error(`Mismatched resume locator ${locator.hostNodeId}.`));
+			continue;
 		}
 		byHostId.set(locator.hostNodeId, element);
 	}

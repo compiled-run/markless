@@ -328,18 +328,29 @@ describe('debug registration mirrors successful framework wiring', () => {
 			};
 		parent.childNodes = [start, end];
 		(root as any).closest = () => root;
+		(root as any).querySelectorAll = (root as any).getElementsByTagName = () => [
+			article,
+			sibling,
+			button,
+		];
 		const prior = [
 			(globalThis as any).document,
 			globalThis.performance,
 			(globalThis as any).requestAnimationFrame,
 		];
 		delete (globalThis as any).__mArm;
+		const recordScript = {
+			type: 'markless/arm',
+			dataset: { boundary: 'stream' },
+			textContent: records,
+		};
 		(globalThis as any).document = {
 			body: {},
 			querySelector: (selector: string) =>
 				selector.startsWith('template')
-					? { content: {}, remove() {} }
-					: { textContent: records },
+					? { content: { querySelectorAll: () => [] }, remove() {} }
+					: recordScript,
+			querySelectorAll: () => [recordScript],
 			createTreeWalker(target: unknown) {
 				const nodes =
 					target === root ? [start, article, sibling, button, end] : [start, end];

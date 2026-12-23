@@ -99,23 +99,15 @@ function bootResumer() {
 	const root = {
 		addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
 		querySelector: () => null,
+		// The boot lists the parsed page's elements.
+		childNodes: [],
+		querySelectorAll: () => [host],
 	};
 	host.parentElement = root as unknown as FakeElement;
 	const fakeDocument = {
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),
 			getAttribute: () => null,
-		},
-		// The resumer pins the container's census at its first forward; index 0 is the root.
-		createTreeWalker: () => {
-			let done = false;
-			return {
-				nextNode: () => {
-					if (done) return null;
-					done = true;
-					return host;
-				},
-			};
 		},
 	};
 

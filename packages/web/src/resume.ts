@@ -1,5 +1,5 @@
-import { RuntimeResumeError, runtimeResumeError } from './inline/resume-errors.ts';
-import { pageCommentCensus } from './resume-anchor-census.ts';
+import { reportLostPlace, RuntimeResumeError, runtimeResumeError } from './inline/resume-errors.ts';
+import { blockComments } from './resume-anchor-census.ts';
 import {
 	connectedElement,
 	materializeDomLocators,
@@ -124,15 +124,22 @@ function materializeAsyncBoundaryLocators(
 ): Map<string, ResumeAsyncBoundaryRecord> {
 	const byId = new Map<string, ResumeAsyncBoundaryRecord>();
 	if (boundaries.length === 0) return byId;
-	const comments = pageCommentCensus(root);
+	const comment = blockComments(root, 'async', boundaries);
 	for (const boundary of boundaries) {
 		const start = boundary.startAnchor as typeof boundary.startAnchor & ResumeDomComment;
 		const end = boundary.endAnchor as typeof boundary.endAnchor & ResumeDomComment;
 		const live = start?.nodeType === 8 && end?.nodeType === 8;
-		const startAnchor = live ? start : comments[start.index],
-			endAnchor = live ? end : comments[end.index];
-		if (!startAnchor) throw missingCommentAnchorError(boundary.id, 'startAnchor', start.index);
-		if (!endAnchor) throw missingCommentAnchorError(boundary.id, 'endAnchor', end.index);
+		const startAnchor = live ? start : comment(boundary.id, start.index),
+			endAnchor = live ? end : comment(boundary.id, end.index, true);
+		if (!startAnchor || !endAnchor) {
+			reportLostPlace(
+				root,
+				startAnchor
+					? missingCommentAnchorError(boundary.id, 'endAnchor', end.index)
+					: missingCommentAnchorError(boundary.id, 'startAnchor', start.index),
+			);
+			continue;
+		}
 		byId.set(boundary.id, { ...boundary, startAnchor, endAnchor });
 	}
 	return byId;

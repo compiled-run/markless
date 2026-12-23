@@ -83,22 +83,15 @@ function bootResumer(options: {
 		addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
 		removeEventListener: (type: string) => listeners.delete(type),
 		querySelector: () => null,
+		// The boot lists the parsed page's elements.
+		childNodes: [],
+		querySelectorAll: () => [host],
 	};
 	host.parentElement = root as unknown as FakeElement;
 	const fakeDocument = {
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),
 			getAttribute: () => null,
-		},
-		createTreeWalker: () => {
-			let done = false;
-			return {
-				nextNode: () => {
-					if (done) return null;
-					done = true;
-					return host;
-				},
-			};
 		},
 	};
 

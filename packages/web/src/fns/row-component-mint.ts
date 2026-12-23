@@ -721,6 +721,7 @@ function replaceRow(
 	const path = liveRow.nodeType === 1 && focusPath(liveRow);
 	const outgoing = liveRow.nodeType === 1 ? [liveRow] : rowRangeNodes(liveRow);
 	const incoming = row.rowRoot.nodeType === 1 ? [row.rowRoot] : row.nodes;
+	for (const node of outgoing) (node as { __marklessSwapped?: 1 }).__marklessSwapped = 1;
 	(outgoing[0] as ReplaceableNode).replaceWith?.(...incoming);
 	for (const node of outgoing.slice(1)) (node as ReplaceableNode).replaceWith?.();
 	for (let node: ResumeDomElement | null | undefined = parent; node; node = node.parentElement)
@@ -1294,6 +1295,7 @@ function placeMintedChild(
 			}),
 	};
 	const place = () => {
+		for (const node of outgoing) (node as { __marklessSwapped?: 1 }).__marklessSwapped = 1;
 		(outgoing[0] as ReplaceableNode).replaceWith?.(...childNodes);
 		for (const node of outgoing.slice(1)) (node as ReplaceableNode).replaceWith?.();
 		for (

@@ -73,6 +73,8 @@ test.each(['click', 'keydown'])(
 				selector === `script[type="${PROTOCOL_SYNC_POLICY_TABLE_TYPE}"]`
 					? { textContent: JSON.stringify(policyTable.policies) }
 					: null,
+			childNodes: [],
+			querySelectorAll: () => [host],
 		};
 		const host = {
 			tagName: 'BUTTON',
@@ -81,16 +83,6 @@ test.each(['click', 'keydown'])(
 		};
 		const document = {
 			currentScript: { closest: () => root, getAttribute: () => null },
-			createTreeWalker: () => {
-				let done = false;
-				return {
-					nextNode: () => {
-						if (done) return null;
-						done = true;
-						return host;
-					},
-				};
-			},
 		};
 		expect(source).toContain(bootTail);
 		const runnable = renderInlineResumerPageSource(

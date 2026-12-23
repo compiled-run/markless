@@ -2,15 +2,10 @@ import {
 	PROTOCOL_IDLE_EVENT_NAME,
 	PROTOCOL_VISIBLE_EVENT_NAME,
 } from '../../../serializer/src/protocol-event-names.ts';
-import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../../serializer/src/protocol-locator-paths.ts';
 import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../../serializer/src/protocol-event-host.ts';
 
 // The attribute name as a CSS attribute selector spells it: its `:` escaped.
 const PROTOCOL_EVENT_HOST_SELECTOR = PROTOCOL_EVENT_HOST_ATTRIBUTE.replace(':', '\\:');
-import {
-	PROTOCOL_CONTAINER_END_COMMENT,
-	PROTOCOL_CONTAINER_START_COMMENT,
-} from '../../../serializer/src/protocol-page-markers.ts';
 import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol-stream-open.ts';
 import { RUNTIME_ERROR_REPORTED } from '../runtime-error-reporting.ts';
 
@@ -28,8 +23,8 @@ type DeferRoot = Element & {
 	__asyncResumeRuntimeStarted?: boolean;
 	__marklessDelegatedDispatch?: boolean | string;
 	__marklessArmRegistering?: Set<unknown>;
-	__marklessCensus?: Array<Element | null>;
-	__marklessShifted?: number;
+	// The base boot's: pins the page's elements before the runtime reads one by index.
+	__mPin?: () => void;
 	__marklessDispatch?: (input: Parameters<DeferModule['resumeContainerEvent']>[0]) => unknown;
 	__mResume?: Promise<DeferModule>;
 	__mL?: object;
@@ -67,9 +62,6 @@ export type MarklessDefer = ((
  */
 export function createMarklessDefer(
 	loadModule: (url: string) => Promise<DeferModule>,
-	pageStart: string,
-	pageEnd: string,
-	pathsAttribute: string,
 	hostSelector: string,
 	streamOpenProperty: string,
 ): MarklessDefer {
@@ -87,26 +79,6 @@ export function createMarklessDefer(
 						? requestIdleCallback(run, { timeout: 2000 })
 						: setTimeout(run, 200),
 		};
-	// The page's elements only: an author's element as the container marks where the page starts and ends.
-	const census = (root: DeferRoot): Element[] => {
-		const live: Element[] = [root];
-		const walker = document.createTreeWalker(root, 129);
-		for (let next = walker.nextNode(); next; next = walker.nextNode())
-			if (next.nodeType !== 8) live.push(next as Element);
-			else if ((next as Comment).data === pageStart) live.length = 1;
-			else if ((next as Comment).data === pageEnd) break;
-		const paths = pathsAttribute && root.getAttribute?.(pathsAttribute);
-		const order = paths && paths.split('|')[3];
-		let signature = 0;
-		if (order)
-			for (const element of live.slice(1)) {
-				const name = element.localName ?? element.tagName ?? '';
-				signature = (signature * 31 + name.length * 32 + (name.charCodeAt(0) | 32)) | 0;
-			}
-		if (paths && (parseInt(paths) !== live.length || (order && order !== (signature >>> 0).toString(36))))
-			root.__marklessShifted = 1;
-		return live;
-	};
 	const idle = (root: DeferRoot, run: () => void) => {
 		const clock = clockOf(root);
 		// Records an arm is still registering would leave the event unmatched, so wait one more idle period.
@@ -157,7 +129,7 @@ export function createMarklessDefer(
 			}
 			claimed.add(host);
 			if (lane !== 'visible') fired.add(host);
-			root.__marklessCensus ||= census(root);
+			root.__mPin?.();
 			root.__marklessDelegatedDispatch ||= eventName;
 			pending++;
 			const release = () => {
@@ -211,7 +183,7 @@ export const INLINE_DEFER_LOADER_SOURCE = `(url) => import(/* @vite-ignore */ ur
 
 /** An expression that installs the helper once per document and evaluates to it; a build passes the factory minified. */
 export function inlineDeferSource(factory = createMarklessDefer.toString()): string {
-	return `(globalThis.__mDefer||=(${factory})(${INLINE_DEFER_LOADER_SOURCE},${JSON.stringify(PROTOCOL_CONTAINER_START_COMMENT)},${JSON.stringify(PROTOCOL_CONTAINER_END_COMMENT)},${JSON.stringify(PROTOCOL_LOCATOR_PATHS_ATTRIBUTE)},${JSON.stringify(PROTOCOL_EVENT_HOST_SELECTOR)},${JSON.stringify(PROTOCOL_STREAM_OPEN_PROPERTY)}))`;
+	return `(globalThis.__mDefer||=(${factory})(${INLINE_DEFER_LOADER_SOURCE},${JSON.stringify(PROTOCOL_EVENT_HOST_SELECTOR)},${JSON.stringify(PROTOCOL_STREAM_OPEN_PROPERTY)}))`;
 }
 
 /** One lane's registration, appended only to a served page whose records name that lane's event. */
@@ -228,9 +200,6 @@ export function marklessDefer(): MarklessDefer {
 		(globalThis as typeof globalThis & { __mDefer?: MarklessDefer }).__mDefer ??
 		(moduleDefer ||= createMarklessDefer(
 			(url) => import(/* @vite-ignore */ url),
-			PROTOCOL_CONTAINER_START_COMMENT,
-			PROTOCOL_CONTAINER_END_COMMENT,
-			PROTOCOL_LOCATOR_PATHS_ATTRIBUTE,
 			PROTOCOL_EVENT_HOST_SELECTOR,
 			PROTOCOL_STREAM_OPEN_PROPERTY,
 		))

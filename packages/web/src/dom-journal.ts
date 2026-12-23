@@ -197,7 +197,11 @@ function removeRange(start: unknown, end: unknown): void {
 	if (!parent || parent !== end.parentNode) return;
 
 	const removed = rangeContents(start, end);
-	for (const node of removed) parent.removeChild(node);
+	for (const node of removed) {
+		// Tells a block's comment Markless took out from one outside code did.
+		(node as { __marklessSwapped?: 1 }).__marklessSwapped = 1;
+		parent.removeChild(node);
+	}
 	spliceDomOrderCensus(parent, removed, []);
 }
 

@@ -102,6 +102,9 @@ function bootResumer(rowComponent: boolean) {
 	const root = {
 		addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
 		querySelector: () => null,
+		// The boot lists the parsed page's elements.
+		childNodes: [],
+		querySelectorAll: () => [servedRow],
 	};
 	servedRow.parentElement = root as unknown as FakeElement;
 	// The row a client mints after boot: in the document, named by no locator.
@@ -110,16 +113,6 @@ function bootResumer(rowComponent: boolean) {
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),
 			getAttribute: () => null,
-		},
-		createTreeWalker: () => {
-			let done = false;
-			return {
-				nextNode: () => {
-					if (done) return null;
-					done = true;
-					return servedRow;
-				},
-			};
 		},
 	};
 
