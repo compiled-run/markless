@@ -114,10 +114,16 @@ export function marklessControlWriteHeld(target: unknown, name: string, value: u
 	return false;
 }
 
-/** Set while a save or the reload it brings is on its way: the fields changed since, and whether a write would replace one. */
+/** Filled by the async-value code, as only an async value loads again after a save; `fields` are those changed since one was sent. */
 export const savedEdits: {
 	fields?: Set<EventTarget>;
+	start?: () => void;
+	/** Ends the noting once what `landed` names is painted, if `idle` still says nothing is on its way. */
+	release?: (landed: Promise<void> | undefined, idle: () => boolean) => void;
+	/** Whether a write would replace a changed field. */
 	hold?: (target: object, name: string) => boolean;
+	/** Before a range is rebuilt: the call that hands the changes in it on to what takes its place. */
+	leaving?: (outgoing: Iterable<unknown>) => ((incoming: Iterable<unknown>) => void) | undefined;
 } = {};
 
 function heldForUnread(target: ControlLike, name: string, value: unknown): boolean {

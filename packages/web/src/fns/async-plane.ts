@@ -19,12 +19,13 @@ import type {
 	ResumeDomComment,
 } from '../resume-types.ts';
 import type { BusyBoundary, busyElements } from './busy-elements.ts';
+import { savedEdits } from '../control-edit-hold.ts';
 import { runRecipe } from '../resume-return-reask.ts';
 
 // A page whose async values all arrived settled loads the refresh half with its first refresh, failure, handler rejection or entry mark.
 let refresh: AsyncRefreshModule | Promise<AsyncRefreshModule> | undefined;
 const loadRefresh = () =>
-	(refresh ??= import('./async-refresh.ts').then((module) => (refresh = module)));
+	(refresh ??= import('./async-refresh.ts').then((module) => (Object.assign(savedEdits, module.savedEditParts), (refresh = module))));
 
 // Methods, not properties: what a page never calls costs it nothing to install.
 const parts = {
@@ -108,8 +109,25 @@ const parts = {
 	},
 } satisfies AsyncPlaneSlot;
 
+const noteEdit = (event: Event) => void savedEdits.fields!.add(event.target!);
+
+const edits = {
+	start() {
+		if (savedEdits.fields || typeof document === 'undefined') return;
+		savedEdits.fields = new Set();
+		document.addEventListener('input', noteEdit, true);
+	},
+	async release(landed, idle) {
+		await landed?.catch(() => {});
+		if (!savedEdits.fields || !idle()) return;
+		document.removeEventListener('input', noteEdit, true);
+		savedEdits.fields = undefined;
+	},
+} satisfies typeof savedEdits;
+
 export function installMarklessAsyncPlane(): void {
 	Object.assign(asyncPlanes, parts);
+	Object.assign(savedEdits, edits);
 }
 
 type DependencyRecord = {

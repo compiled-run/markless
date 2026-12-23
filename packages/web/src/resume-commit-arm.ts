@@ -1,4 +1,4 @@
-import { editsLeaving } from './carry-edits.ts';
+import { savedEdits } from './control-edit-hold.ts';
 import { runtimeResumeError } from './inline/resume-errors.ts';
 import { isUncountedComment } from './resume-anchor-census.ts';
 import { boundaryArmRecordSet, materializeArmRecords } from './resume-arm-records.ts';
@@ -158,7 +158,7 @@ export function createArmCommitter(
 			boundary.endAnchor,
 		);
 		const captured = captureFocusScroll(deps, outgoing);
-		const carryEdits = editsLeaving(outgoing);
+		const carryEdits = savedEdits.leaving?.(outgoing);
 		installArmEventTypes(update.armRecords, installEventType);
 		for (const hostNodeId of hostIdsInsideRemovedElements(deps.elementsByHostId, outgoing)) {
 			deps.disposeHost(hostNodeId);

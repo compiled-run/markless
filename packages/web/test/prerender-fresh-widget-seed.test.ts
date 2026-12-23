@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
+import { armRender, evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
 
 // A part an arm renders together with its widget root reads the root's seed: the live graph has no node for that widget yet.
 const panel = 'shared:components/panel.tsrx#panelState/state:panel';
@@ -77,7 +77,12 @@ async function render(fresh: boolean, live: ReadonlyMap<string, unknown>) {
 		graph: graph as never,
 		requireHtml: true,
 		sharedSeeds: new Map([[panel, { label: 'seeded' }]]),
-		...(fresh ? { freshInstance: true as const, freshCellIds: new Set<string>() } : {}),
+		...(fresh
+			? {
+					freshInstance: true as const,
+					arm: armRender(surface as never, graph as never, undefined, { rootName: 'PanelPart', drawnAt: 'c0:p1:' }),
+				}
+			: {}),
 	});
 	return rendered.html;
 }

@@ -923,22 +923,12 @@ export function marklessCsrRemapChildKeyedRepeat(
 	// cell from inside two composed panels has one collection and two renderings,
 	// and only this tells the two apart.
 	const composedInstancePath = instancePath + (repeat.instancePath ?? '');
-	const qualified = <S extends { readonly graphNodeId: string }>(slots: ReadonlyArray<S>) =>
-		slots.map((slot) => ({
-			...slot,
-			graphNodeId: marklessComposedGraphNodeId(slot.graphNodeId, instancePath),
-		}));
-	const { emptyArm } = repeat;
 	const withPath = {
 		...mapped,
 		...(composedInstancePath && { instancePath: composedInstancePath }),
-		// Its slots read only state of the component that holds the list, never a prop.
-		...(emptyArm && {
-			emptyArm: {
-				...emptyArm,
-				...(emptyArm.textSlots && { textSlots: qualified(emptyArm.textSlots) }),
-				...(emptyArm.attributeSlots && { attributeSlots: qualified(emptyArm.attributeSlots) }),
-			},
+		// Its slots read only state of the component that holds the list, never a prop, so none is ever dropped.
+		...(repeat.emptyArm && {
+			emptyArm: composedRowTemplate(repeat.emptyArm as ComposeRowTemplate, graphProps, '', instancePath) as ComposeEmptyArm,
 		}),
 	};
 	// A row's outside read is a graph node id like the collection's, so it takes

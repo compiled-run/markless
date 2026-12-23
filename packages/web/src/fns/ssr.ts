@@ -1770,19 +1770,17 @@ export function marklessSsrAppendChildView(context: {
 				context.child.graphProps,
 			),
 		);
+		const { graphNodeId, path, ...composed } = mapped;
 		context.keyedRepeats.push({
 			...repeat,
+			...composed,
 			...marklessPrefixedRepeatId(repeat, context.child.hostPrefix),
 			parentHostNodeId: context.child.hostPrefix + repeat.parentHostNodeId,
 			...(repeat.ownerHostNodeId
 				? { ownerHostNodeId: context.child.hostPrefix + repeat.ownerHostNodeId }
 				: {}),
-			...(mapped.instancePath ? { instancePath: mapped.instancePath } : {}),
-			collectionGraphNodeId: mapped.graphNodeId,
-			collectionPath: mapped.path,
-			...(repeat.rowTemplate ? { rowTemplate: mapped.rowTemplate } : {}),
-			...(mapped.emptyArm ? { emptyArm: mapped.emptyArm } : {}),
-			...(mapped.propRoutes ? { propRoutes: mapped.propRoutes } : {}),
+			collectionGraphNodeId: graphNodeId,
+			collectionPath: path,
 			rowEvents,
 		});
 		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
@@ -2034,39 +2032,36 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				child.hostPrefix,
 				instancePath,
 			);
-			return mapped
-				? [
-						{
-							...repeat,
-							...marklessPrefixedRepeatId(repeat, child.hostPrefix),
-							parentHostNodeId: child.hostPrefix + repeat.parentHostNodeId,
-							...(repeat.ownerHostNodeId
-								? { ownerHostNodeId: child.hostPrefix + repeat.ownerHostNodeId }
-								: {}),
-							...(mapped.instancePath ? { instancePath: mapped.instancePath } : {}),
-							collectionGraphNodeId: mapped.graphNodeId,
-							collectionPath: mapped.path,
-							...(repeat.rowTemplate ? { rowTemplate: mapped.rowTemplate } : {}),
-							...(mapped.emptyArm ? { emptyArm: mapped.emptyArm } : {}),
-							...(mapped.propRoutes ? { propRoutes: mapped.propRoutes } : {}),
-							rowEvents: repeat.rowEvents.map((event) => ({
-								...event,
-								symbolIds: event.symbolIds.map((symbolId) =>
-									marklessBoundSymbolId(child, symbolId),
-								),
-								...(event.syncPolicy
-									? {
-											syncPolicy: marklessComposedSyncPolicy(
-												event.syncPolicy,
-												child.graphProps,
-												instancePath,
-											),
-										}
-									: {}),
-							})),
-						},
-					]
-				: [];
+			if (!mapped) return [];
+			const { graphNodeId, path, ...composed } = mapped;
+			return [
+				{
+					...repeat,
+					...composed,
+					...marklessPrefixedRepeatId(repeat, child.hostPrefix),
+					parentHostNodeId: child.hostPrefix + repeat.parentHostNodeId,
+					...(repeat.ownerHostNodeId
+						? { ownerHostNodeId: child.hostPrefix + repeat.ownerHostNodeId }
+						: {}),
+					collectionGraphNodeId: graphNodeId,
+					collectionPath: path,
+					rowEvents: repeat.rowEvents.map((event) => ({
+						...event,
+						symbolIds: event.symbolIds.map((symbolId) =>
+							marklessBoundSymbolId(child, symbolId),
+						),
+						...(event.syncPolicy
+							? {
+									syncPolicy: marklessComposedSyncPolicy(
+										event.syncPolicy,
+										child.graphProps,
+										instancePath,
+									),
+								}
+							: {}),
+					})),
+				},
+			];
 		}),
 		...(set.branches
 			? {
