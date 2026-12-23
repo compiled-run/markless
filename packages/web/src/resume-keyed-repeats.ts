@@ -353,12 +353,11 @@ export function wireKeyedRepeats(
 				)
 				.catch(() => {});
 		};
-		// No gesture changes a fixed prop list, so none waits for its row code: it loads when idle.
+		// No gesture changes a fixed prop list, so its row code loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);
-		// An event inside a row's @if arm is wired by row code, so it cannot wait for the reader.
-		if (deferredStart && !repeat.rowEvents.some((each) => each.arm)) afterReaderInput(startLoading);
-		else if (propCollection) (globalThis.requestIdleCallback ?? setTimeout)(startLoading);
-		else startLoading();
+		// Row code wires the events inside a row's @if arm, so those wait for nothing.
+		if (repeat.rowEvents.some((each) => each.arm) || !(deferredStart || propCollection)) startLoading();
+		else (deferredStart ? afterReaderInput : (globalThis.requestIdleCallback ?? setTimeout))(startLoading);
 		if (repeat.rowTemplate?.branchSlots && loading) armsWired.push(loading.catch(() => undefined));
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
 		const settledMint = (): { readonly mint: RowMint | undefined } | undefined => {
