@@ -45,13 +45,14 @@ export interface FragmentNavigationConfig {
 	readonly pageStartComment: string;
 	// The container's own attributes, never carried from the leaving page's element to the next one.
 	readonly containerAttributes: readonly [container: string, paths: string];
-	// The keep, own, vary and instance marks, and the vary mark's name for an element's own text.
+	// The keep, own, vary and instance marks, the vary mark's name for an element's own text, and the layout field mark.
 	readonly keepAttributes: readonly [
 		keep: string,
 		own: string,
 		vary: string,
 		instance: string,
 		text: string,
+		layout: string,
 	];
 	// 'document' apps swap the whole body: their shell renders from the request URL.
 	readonly documentLoads: boolean;
@@ -800,7 +801,7 @@ function morphRange(
 	}
 }
 
-let keepAttributes: FragmentNavigationConfig['keepAttributes'] = ['', '', '', '', ''];
+let keepAttributes: FragmentNavigationConfig['keepAttributes'] = ['', '', '', '', '', ''];
 // Loaded by a navigation that leaves a kept part with state; without it such a part is morphed.
 let keptSwap: typeof import('@markless/web/kept-swap') | undefined;
 
@@ -973,20 +974,30 @@ function morphNode(
 		return;
 	}
 	if (!page && element.isEqualNode(incoming)) return;
+	const keepsEdit = edited?.has(element) && (keepsPath || sameLayoutField(layoutField(element), incoming));
 	for (const attribute of element.getAttributeNames())
 		if (!incoming.hasAttribute(attribute)) element.removeAttribute(attribute);
 	for (const attribute of incoming.attributes)
 		if (element.getAttribute(attribute.name) !== attribute.value)
 			element.setAttribute(attribute.name, attribute.value);
-	if (page && !edited?.has(element)) resetControl(element);
+	if (page && !keepsEdit) resetControl(element);
 	if (name !== 'script') morphChildren(d, element, incoming, fresh, page);
 }
 
-// Set while a swap that keeps the path runs: the fields the person changed since it was asked for.
+// Set while a swap runs: the fields the person changed since it was asked for, and whether it keeps the path.
 let edited: ReadonlySet<EventTarget> | undefined;
+let keepsPath = false;
+
+// Names a field of a layout alike on every page of it; undefined for a field the page renders itself.
+function layoutField(field: Element): string | undefined {
+	const layout = field.getAttribute(keepAttributes[5]);
+	return layout ? JSON.stringify([layout, field.localName, field.getAttribute('type'), field.getAttribute('name')]) : undefined;
+}
+
+const sameLayoutField = (name: string | undefined, to: Element) => !!name && name === layoutField(to);
 
 type Choice = boolean | string | readonly string[] | undefined;
-type Edit = { field: Element; readonly box: ScrolledBox; readonly choice: Choice };
+type Edit = { field: Element; readonly box: ScrolledBox; readonly choice: Choice; readonly layout?: string };
 
 // What the person left in a field; a chosen file cannot be written, so it only stays with its own node.
 function choiceOf(field: Element): Choice {
@@ -1014,14 +1025,15 @@ function choose(field: Element, choice: Choice): void {
 }
 
 // A field the swap or a streamed part replaced hands its edit and its selection to the one at its place.
-function carryEdits(scope: Element, edits: Edit[]): void {
+function carryEdits(scope: Element, edits: readonly Edit[], samePath: boolean): void {
 	for (const edit of edits) {
 		const from = edit.field as HTMLInputElement;
 		if (from.isConnected) continue;
 		const same = (other: Element | undefined): other is HTMLInputElement =>
 			other?.localName === from.localName &&
 			(other as HTMLInputElement).type === from.type &&
-			(other as HTMLInputElement).name === from.name;
+			(other as HTMLInputElement).name === from.name &&
+			(samePath || sameLayoutField(edit.layout, other));
 		const placed = sameBox(scope, edit.box);
 		// Wrapped differently now, it is still the page's only field of that name.
 		const named = from.name && !same(placed) ? [...scope.querySelectorAll(from.localName)].filter(same) : [];
@@ -1280,7 +1292,7 @@ export async function navigate(
 	const w = d.defaultView;
 	if (!state || !w) return;
 	containerAttribute = state.config.containerAttributes[0];
-	keepAttributes = state.config.keepAttributes ?? ['', '', '', '', ''];
+	keepAttributes = state.config.keepAttributes ?? ['', '', '', '', '', ''];
 	const session = sessionFor(d);
 	const id = ++session.navigation;
 	// Unless the click wrote it, the history entry changes only when the page swaps in, so Back before then goes back from the page still shown.
@@ -1442,7 +1454,7 @@ export async function navigate(
 		keptSwap = swapping;
 	}
 	const samePath = new URL(leaving.key, landed).pathname === landed.pathname;
-	const edits: Edit[] = [];
+	let edits: Edit[] = [];
 	let restore = scroll;
 	let region!: Element;
 	let end!: Comment;
@@ -1541,15 +1553,21 @@ export async function navigate(
 		else syncHostAttributes(d, outgoing, incoming, own);
 		const fresh: Element[] = [];
 		region = outgoing;
-		edited = samePath ? (d as unknown as Record<string, Set<EventTarget> | undefined>)[state.config.editedProperty] : undefined;
-		for (const field of (edited ?? []) as Iterable<Element>)
-			if (scope.contains(field)) edits.push({ field, box: boxOf(scope, field), choice: choiceOf(field) });
+		edited = editedNow();
+		keepsPath = samePath;
+		for (const field of (edited ?? []) as Iterable<Element>) {
+			const layout = layoutField(field);
+			if (scope.contains(field) && (samePath || layout))
+				edits.push({ field, box: boxOf(scope, field), choice: choiceOf(field), layout });
+		}
 		for (const [parent, cursor, stop, nodes, page] of ranges)
 			morphRange(d, parent, cursor, stop, nodes, fresh, page);
 		edited = undefined;
+		if (!samePath)
+			edits = edits.filter(({ field, layout }) => !field.isConnected || sameLayoutField(layout, field));
 		// Resetting its neighbours, or new options, may have moved a choice the swap left alone.
 		for (const { field, choice } of edits) if (field.isConnected) choose(field, choice);
-		carryEdits(scope, edits);
+		carryEdits(scope, edits, samePath);
 		const container = isContainer(outgoing)
 			? outgoing
 			: outgoing.querySelector(`[${containerAttribute}]`);
@@ -1576,8 +1594,13 @@ export async function navigate(
 	};
 	// A query-only navigation is the page changing its own state: a control its swap or a streamed arm replaced hands focus to the one at its place.
 	const held = d.activeElement;
+	const editedNow = () =>
+		(d as unknown as Record<string, Set<EventTarget> | undefined>)[state.config.editedProperty];
 	const refocus: ScrolledBox | undefined =
-		held && held !== d.body && scope.contains(held) && new URL(leaving.key, d.baseURI).pathname === url.pathname
+		held &&
+		held !== d.body &&
+		scope.contains(held) &&
+		(new URL(leaving.key, d.baseURI).pathname === url.pathname || (editedNow()?.has(held) && layoutField(held)))
 			? boxOf(scope, held)
 			: undefined;
 	const focusBack = () => {
@@ -1617,7 +1640,7 @@ export async function navigate(
 	const active = d.activeElement as HTMLElement | null;
 	if (active && active !== d.body && !region.contains(active)) active.blur?.();
 	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
-	if (autofocus && !edits.some(({ box }) => box.element === held)) autofocus.focus();
+	if (autofocus && !edits.some(({ box, field }) => box.element === held && (samePath || field.isConnected))) autofocus.focus();
 	else focusBack();
 	if (restore === 'reset') {
 		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
@@ -1634,7 +1657,7 @@ export async function navigate(
 			state.config.streamExecutorGlobal
 		];
 		const back = () => {
-			if (id === session.navigation) carryEdits(scope, edits);
+			if (id === session.navigation) carryEdits(scope, edits, samePath);
 			focusBack();
 		};
 		if (arms?.idle) arms.idle(back);

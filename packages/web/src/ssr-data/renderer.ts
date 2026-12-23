@@ -494,6 +494,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 			? renderChunk(rootId, { ...input.rootContext, sharedSeeds: input.sharedSeeds })
 			: ({ html: '', tokens: [] } as RenderedPart),
 		(rendered): RenderSsrDataOutput => {
+			keep?.drew(rendered.tokens, input.renderData);
 			const payloadScripts =
 				input.state && input.view
 					? renderPayloadScripts({ state: input.state, view: input.view })
@@ -778,6 +779,8 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 											withoutProjectionMarks(child.html),
 											projection?.html,
 											child,
+											input,
+											slot,
 										)
 									: withoutProjectionMarks(child.html);
 								// Spliced: the child's own `{children}` slot already placed the projection

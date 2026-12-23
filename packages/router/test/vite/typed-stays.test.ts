@@ -175,6 +175,63 @@ describe.each([
 		await page.close();
 	});
 
+	const shop = (page: Page) =>
+		page.evaluate(() => {
+			const get = (name: string) => document.querySelector<HTMLInputElement>(`[data-${name}]`)!;
+			const find = get('layout-find');
+			return {
+				find: find.value,
+				caret: [find.selectionStart, find.selectionEnd],
+				focused: document.activeElement === find,
+				stock: get('layout-stock').checked,
+				card: get('card-field').value,
+				own: get('own-field').value,
+			};
+		});
+	const shows = (page: Page, title: string) =>
+		page.waitForFunction((text) => document.querySelector('[data-shop]')?.textContent === text, title);
+
+	test('a field of the layout both pages share keeps what was typed since the press, also on another page; the page’s own start fresh', async () => {
+		const page = await browser!.newPage();
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		const answers = await hold(page, pages);
+		await page.goto(`${server!.origin}/shop-one`);
+		await page.waitForLoadState('load');
+		await page.click('[data-to-shop-two]');
+		await answers.asked();
+		await page.fill('[data-card-field]', 'my amount');
+		await page.fill('[data-own-field]', 'my own');
+		await page.check('[data-layout-stock]');
+		await page.fill('[data-layout-find]', '');
+		await page.focus('[data-layout-find]');
+		await page.keyboard.type('annabel');
+		await page.evaluate(() => document.querySelector<HTMLInputElement>('[data-layout-find]')!.setSelectionRange(2, 5));
+		await answers.release();
+		await shows(page, 'Two');
+		expect(await shop(page)).toEqual({ find: 'annabel', caret: [2, 5], focused: true, stock: true, card: 'two', own: 'two' });
+		// Typed before the next press, so that answer decides.
+		await page.click('[data-to-one]');
+		await shows(page, 'One');
+		expect(await shop(page)).toMatchObject({ find: 'one', stock: false, card: 'one', own: 'one' });
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('a page without that layout starts fresh', async () => {
+		const page = await browser!.newPage();
+		const answers = await hold(page, pages);
+		await page.goto(`${server!.origin}/shop-one`);
+		await page.waitForLoadState('load');
+		await page.click('[data-to-bare]');
+		await answers.asked();
+		await page.fill('[data-layout-find]', 'typed late');
+		await answers.release();
+		await page.waitForSelector('[data-page="two"]');
+		expect(await page.inputValue('[data-q]')).toBe('fresh');
+		await page.close();
+	});
+
 	test('typing at random moments loses no letter', async () => {
 		const text = 'annabel lee';
 		for (let seed = 1; seed <= 8; seed++) {
@@ -275,7 +332,26 @@ describe.each([
 		await page.close();
 	});
 
-	if (name === 'chromium')
+	if (name === 'chromium') {
+		test('a word being composed in the layout goes on being composed on another page', async () => {
+			const page = await browser!.newPage();
+			const answers = await hold(page, pages);
+			await page.goto(`${server!.origin}/shop-one`);
+			await page.waitForLoadState('load');
+			await page.click('[data-to-shop-two]');
+			await answers.asked();
+			await page.focus('[data-layout-find]');
+			await page.keyboard.press('End');
+			const cdp = await page.context().newCDPSession(page);
+			await cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+			await answers.release();
+			await shows(page, 'Two');
+			await cdp.send('Input.imeSetComposition', { text: 'にほ', selectionStart: 2, selectionEnd: 2 });
+			await cdp.send('Input.insertText', { text: '日本' });
+			expect(await page.inputValue('[data-layout-find]')).toBe('one日本');
+			await page.close();
+		});
+
 		test('a word being composed goes on being composed', async () => {
 			const { page, errors } = await open();
 			const answers = await hold(page, pages);
@@ -303,4 +379,5 @@ describe.each([
 			expect(errors).toEqual([]);
 			await page.close();
 		});
+	}
 });

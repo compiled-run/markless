@@ -8,15 +8,18 @@ import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../../serializer/src/protocol-
 import {
 	PROTOCOL_KEEP_ATTRIBUTE,
 	PROTOCOL_KEEP_INSTANCE_ATTRIBUTE,
+	PROTOCOL_LAYOUT_FIELD_ATTRIBUTE,
 	PROTOCOL_OWN_ATTRIBUTE,
 	PROTOCOL_VARY_ATTRIBUTE,
 	PROTOCOL_VARY_TEXT,
 } from '../../../serializer/src/protocol-keep.ts';
-import { KEEP_PARTS_HOOK, type KeepParts } from './keep-parts-hook.ts';
+import type { SsrRenderData } from '../ssr-data/renderer.ts';
+import { KEEP_PARTS_HOOK, type KeepParts, type KeepPartsRender } from './keep-parts-hook.ts';
 
 export {
 	PROTOCOL_KEEP_ATTRIBUTE,
 	PROTOCOL_KEEP_INSTANCE_ATTRIBUTE,
+	PROTOCOL_LAYOUT_FIELD_ATTRIBUTE,
 	PROTOCOL_OWN_ATTRIBUTE,
 	PROTOCOL_VARY_ATTRIBUTE,
 	PROTOCOL_VARY_TEXT,
@@ -480,10 +483,82 @@ function keptPart(child: object): KeptPart | undefined {
 	return sites ? { sites } : statefulPart(child as SsrDataChildOutput, view);
 }
 
+type LayoutSlot = {
+	readonly coordinate: { readonly path: ReadonlyArray<number> };
+	readonly componentEdgeId?: string;
+	readonly projectionChunkId?: string;
+};
+
+// Elements that may stand beside a layout in a page's template: they show nothing in the page's own place.
+const HEAD_ONLY = new Set(['head', 'title', 'meta', 'link', 'style', 'script']);
+
+// A page's layouts are the components that wrap all it renders, one inside the other; a component further in belongs to the page.
+function isLayout({ renderData, idPrefix }: KeepPartsRender, componentEdgeId: string | undefined): boolean {
+	if (idPrefix) return false;
+	let id = renderData.root?.templateId;
+	while (id) {
+		const chunk = renderData.chunks.find((candidate) => candidate.id === id);
+		const slots: LayoutSlot[] = chunk?.slots.filter(({ coordinate }) => coordinate.path.length === 1) ?? [];
+		if (slots.length !== 1) return false;
+		const beside = chunk!.statics.join('');
+		for (const tag of startTags(beside)) if (!tag || !HEAD_ONLY.has(tagName(beside, tag))) return false;
+		if (slots[0]!.componentEdgeId === componentEdgeId) return true;
+		id = slots[0]!.projectionChunkId;
+	}
+	return false;
+}
+
+const tagName = (html: string, tag: StartTag) =>
+	html.slice(html.lastIndexOf('<', tag.nameEnd - 1) + 1, tag.nameEnd).toLowerCase();
+
+const templates = new WeakMap<object, SsrRenderData>();
+
+// Named by its own template, so every page that uses the component names it alike.
+function layoutName(child: object): string | undefined {
+	const tokens = (child as { readonly structureTokens?: object }).structureTokens;
+	const template = tokens && templates.get(tokens);
+	return (
+		template &&
+		hashText(JSON.stringify([template.root?.templateId, template.chunks.map(({ statics }) => statics)]))
+	);
+}
+
+const FIELDS = new Set(['input', 'textarea', 'select']);
+
+const LAYOUT_MARK = new RegExp(` ${PROTOCOL_LAYOUT_FIELD_ATTRIBUTE}="[0-9a-z]+"`, 'g');
+
+// Marks the fields of a layout's own markup, never those of the page it was given.
+function layoutFieldsMarked(html: string, projected: string, child: object): string {
+	const start = html.indexOf(projected);
+	if (start === -1 || html.indexOf(projected, start + 1) !== -1) return html;
+	const name = layoutName(child);
+	if (!name) return html;
+	const marked = (own: string) => {
+		let out = '';
+		let from = 0;
+		for (const tag of startTags(own)) {
+			if (!tag) break;
+			if (!FIELDS.has(tagName(own, tag))) continue;
+			out += `${own.slice(from, tag.nameEnd)} ${PROTOCOL_LAYOUT_FIELD_ATTRIBUTE}="${name}"`;
+			from = tag.nameEnd;
+		}
+		return out + own.slice(from);
+	};
+	return marked(html.slice(0, start)) + projected + marked(html.slice(start + projected.length));
+}
+
 // Leaves on the child's output whether its html as placed holds a kept part with state, which a navigation carries:
 // a part kept whole drops the marks nested in it, so only its own instance counts then.
-const keepParts: KeepParts = (html, projected, child) => {
+const keepParts = (
+	...[rendered, projected, child, placedBy, slot]: Parameters<KeepParts>
+): string => {
 	const part = keptPart(child);
+	// Placed by no render it is an MDX page's island: the page's own content, whatever wraps it.
+	const html = !placedBy
+		? rendered.replace(LAYOUT_MARK, '')
+		: projected && isLayout(placedBy, slot?.componentEdgeId)
+			? layoutFieldsMarked(rendered, projected, child)
+			: rendered;
 	const marked = keepMarked(html, projected, part);
 	if (marked !== html) (child as { keptState?: boolean }).keptState = part?.instance !== undefined;
 	return marked;
@@ -491,5 +566,7 @@ const keepParts: KeepParts = (html, projected, child) => {
 
 /** Installs keep-parts for every render in this process. */
 export function installKeepParts(): void {
-	(globalThis as { [KEEP_PARTS_HOOK]?: KeepParts })[KEEP_PARTS_HOOK] = keepParts;
+	(globalThis as { [KEEP_PARTS_HOOK]?: KeepParts })[KEEP_PARTS_HOOK] = Object.assign(keepParts, {
+		drew: (tokens: object, renderData: SsrRenderData) => void templates.set(tokens, renderData),
+	});
 }

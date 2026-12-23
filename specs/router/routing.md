@@ -128,8 +128,16 @@ render of a `#/` route.
   being composed. The request was sent without that change, so the answer knows
   nothing of it. Fields they did not touch since show the server's value. A
   field the swap or a streamed part replaces hands its value and selection to
-  the one in its place. A form sent in place counts from its own submit. A
-  navigation to another path starts every field fresh.
+  the one in its place. A form sent in place counts from its own submit.
+- A navigation to another path does the same for a field of a layout both pages
+  share, and starts every other field fresh. A layout is a component that wraps
+  all its page renders, or all another layout of the page was given; the page
+  may only place head elements beside it. The page server marks each field such
+  a component renders outside its children with `data-markless-layout`
+  (`PROTOCOL_LAYOUT_FIELD_ATTRIBUTE`), a hash of the component's template, and
+  the swap keeps an edit when the next page's field in its place has the same
+  mark, `name` and `type`. A field the browser rendered itself, or one that
+  streamed in after the page, has no mark and starts fresh.
 - The address and its history entry change when the navigation commits: in
   the task that swaps the next page in, so the address bar never names a page
   that is not on screen. A navigation updated in place (below) commits at the

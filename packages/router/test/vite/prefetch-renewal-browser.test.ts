@@ -68,7 +68,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		pageEndComment: 'end',
 		pageStartComment: 'start',
 		containerAttributes: ['x', 'x'],
-		keepAttributes: ['', '', '', '', ''],
+		keepAttributes: ['', '', '', '', '', ''],
 		documentLoads: false,
 		hoverDwellMs: 20,
 		prefetchTtlMs: setup.ttlMs,

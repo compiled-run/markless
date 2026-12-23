@@ -11,3 +11,5 @@ export const PROTOCOL_VARY_ATTRIBUTE = 'data-markless-vary';
 export const PROTOCOL_KEEP_INSTANCE_ATTRIBUTE = 'data-markless-instance';
 // In a vary mark: the element's own text, which its part writes, differs between pages.
 export const PROTOCOL_VARY_TEXT = '#text';
+// On a field a page's layout renders itself: names the layout, so an edit outlives a navigation to a page of the same one.
+export const PROTOCOL_LAYOUT_FIELD_ATTRIBUTE = 'data-markless-layout';
