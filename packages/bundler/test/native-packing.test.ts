@@ -341,6 +341,37 @@ test('critical packs lead with the V8 eager-compile hint; deferred and lazy chun
 	}
 });
 
+test('an app splits the same way however long the path of its folder is', async () => {
+	const packsIn = async (root: string) => {
+		const page = (name: string) => `${root}/pages/${name}.tsrx?markless-route`;
+		const mentions = Array.from({ length: 40 }, (_, at) => JSON.stringify(`${root}/part-${at}`));
+		const sources: Record<string, string> = {
+			[`${root}/entry.js`]: ['alpha', 'beta']
+				.map((name) => `export const ${name}=()=>import(${JSON.stringify(page(name))});`)
+				.join(''),
+			[page('alpha')]: `export const run=()=>import(${JSON.stringify(`${root}/later.js`)});`,
+			[page('beta')]: 'export const run=()=>1;',
+			[`${root}/later.js`]: `export const parts=[${mentions}];`,
+		};
+		const build = await rolldown({
+			input: `${root}/entry.js`,
+			plugins: [
+				{ name: 'memory', resolveId: (id) => (id in sources ? id : null), load: (id) => sources[id] },
+				...nativePackingPlugins(() => root),
+			],
+		});
+		try {
+			const { output } = await build.generate({ format: 'es' });
+			return output
+				.flatMap((chunk) => (chunk.type === 'chunk' ? [chunk.moduleIds.map((id) => id.replace(root, '')).sort()] : []))
+				.sort();
+		} finally {
+			await build.close();
+		}
+	};
+	expect(await packsIn(`/${'long-folder-name/'.repeat(20)}app`)).toEqual(await packsIn('/app'));
+});
+
 test('packed init exports carry no trace of the build directory', async () => {
 	const root = '/home/ci/repo/app';
 	const shared = `\0virtual:markless:resolver:${encodeURIComponent(`${root}/shared.tsrx`)}`;
