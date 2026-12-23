@@ -349,6 +349,7 @@ export function Profile({ who }: { who?: string }) @{
 	);
 	const person = '(who ? PEOPLE[who] : undefined)';
 	expect(lifted.map((binding) => binding.functionSource)).toEqual([
+		`() => !${person}`,
 		`() => (!(!${person}) && (mode) === ('card') && (${person}.team)) ? ${person}.team.label : undefined`,
 		`() => (!(!${person}) && (mode) === ('card') && (${person}.team)) ? ${person}.name : undefined`,
 		`() => (!(!${person}) && !((mode) === ('card'))) ? ${person}.name : undefined`,

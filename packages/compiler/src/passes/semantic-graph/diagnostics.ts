@@ -301,6 +301,25 @@ export function templateExpressionUnsupportedDiagnostic(input: {
 	});
 }
 
+/** A condition over state beside a value of the component body that cannot be worked out again after the render. */
+export function branchConditionBodyValueDiagnostic(input: {
+	readonly name: string;
+	readonly source: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+		title: 'A branch condition that depends on state needs a route the page can follow',
+		message: `This branch condition reads \`${input.name}\`, a value of the component body, in \`${input.source}\`, so the page cannot decide the branch again when its state changes.`,
+		why: 'The body runs only during the render. An `@if` with its `@else if`s is decided as one, so one such value in any of its conditions would leave the first answer on the page for good, and nothing would say so.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion:
+			`Make \`${input.name}\` a \`computed()\`, write what it is made of in the condition itself, or give it an \`@if\` of its own around one that reads only state.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+	});
+}
+
 export function componentSpreadUnsupportedDiagnostic(input: {
 	readonly source: string;
 	readonly childComponentName: string;

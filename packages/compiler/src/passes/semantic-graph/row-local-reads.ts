@@ -84,7 +84,7 @@ function followLocal(
 }
 
 // Identifiers in `node` that resolve to a local of an enclosing function, not a graph binding, a row binding or a module value.
-function bodyLocalsNamed(
+export function bodyLocalsNamed(
 	node: AnyNode,
 	state: WalkState,
 ): ReadonlyArray<{ readonly name: string; readonly symbolId: number }> {

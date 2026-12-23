@@ -12,12 +12,16 @@ import {
 	freeReadSources,
 	mintTemplateExpressionComputed,
 	pureCompositeReadSources,
+	readsUnroutedGraphCell,
 	type GraphReadSource,
 } from './composite-reads.ts';
+import { liftRenderLocalComposite, liftRenderLocalsTogether } from './render-local-inline.ts';
+import { bodyLocalsNamed } from './row-local-reads.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { ifChainOf, isElseIfLink } from './if-chain.ts';
 import { propTestOf } from './prop-test.ts';
 import {
+	branchConditionBodyValueDiagnostic,
 	stateWriteInTemplateDiagnostic,
 	templateExpressionUnsupportedDiagnostic,
 } from './diagnostics.ts';
@@ -75,7 +79,9 @@ function branchTest(
 		BRANCH_CONDITION_READ_OPTIONS,
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
-	refuseUnreadableFunctionCondition([test], state);
+	const lifted = liftRenderLocalComposite(test, state, BRANCH_CONDITION_READ_OPTIONS);
+	if (lifted) return { testSource, testComputedGraphNodeId: lifted.graphNodeId };
+	refuseUnfollowedCondition([test], state);
 	return { testSource };
 }
 
@@ -115,10 +121,36 @@ function unparenthesized(node: AnyNode | undefined): AnyNode | undefined {
 	return current;
 }
 
-// A function the condition passes whose body hides its reads would leave a condition over state that never updates.
-function refuseUnreadableFunctionCondition(tests: ReadonlyArray<AnyNode>, state: WalkState): void {
+// A condition over state that no computed could be made for would never update.
+function refuseUnfollowedCondition(tests: ReadonlyArray<AnyNode>, state: WalkState): void {
 	// A row of a keyed @for decides its own branches when it renders, as text in a row does.
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
+	if (refuseUnreadableFunctionCondition(tests, state)) return;
+	refuseBodyValueCondition(tests, state);
+}
+
+// A value of the component body that no definition gives again: beside a state read, in any test of a chain, it leaves the whole decision unfollowed.
+function refuseBodyValueCondition(tests: ReadonlyArray<AnyNode>, state: WalkState): void {
+	const scope = {
+		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+	};
+	if (!tests.some((test) => readsUnroutedGraphCell(test, state, scope, BRANCH_CONDITION_READ_OPTIONS, true))) return;
+	const test = tests.find((candidate) => bodyLocalsNamed(candidate, state).length > 0);
+	if (!test) return;
+	state.graph.diagnostics.push(
+		branchConditionBodyValueDiagnostic({
+			name: bodyLocalsNamed(test, state)[0]!.name,
+			source: expressionSource(test, state.source),
+			node: test,
+			filename: state.filename,
+		}),
+	);
+}
+
+// A function the condition passes whose body hides its reads would leave a condition over state that never updates.
+function refuseUnreadableFunctionCondition(tests: ReadonlyArray<AnyNode>, state: WalkState): boolean {
+	let refused = false;
 	for (const test of tests) {
 		const functions: AnyNode[] = [];
 		walkNode(test, (node) => {
@@ -142,7 +174,9 @@ function refuseUnreadableFunctionCondition(tests: ReadonlyArray<AnyNode>, state:
 				filename: state.filename,
 			}),
 		);
+		refused = true;
 	}
+	return refused;
 }
 
 function readsGraphValue(test: AnyNode, state: WalkState): boolean {
@@ -261,19 +295,20 @@ function collectIfChainSite(node: AnyNode, state: WalkState): void {
 			state,
 		);
 	const sources = chain.tests.map((test) => expressionSource(test, state.source));
-	const indexSource = sources
-		.map((source, index) => `(${source}) ? ${index} : `)
-		.join('')
-		.concat(String(chain.tests.length));
+	const indexOf = (tests: ReadonlyArray<string>) =>
+		tests
+			.map((source, index) => `(${source}) ? ${index} : `)
+			.join('')
+			.concat(String(chain.tests.length));
 	state.graph.branchSites.push({
 		id: `branch-site:${state.nextBranchSiteId++}`,
 		kind: 'if',
 		armCount: chain.tests.length + (chain.arms[chain.arms.length - 1] ? 1 : 0),
 		testSource: sources.join(', '),
-		armIndexSource: indexSource,
+		armIndexSource: indexOf(sources),
 		...armIndexTest(
 			chain.tests,
-			indexSource,
+			indexOf,
 			state,
 			armIndexTree(
 				chain.tests.map((test, index) => ({ index, test })),
@@ -315,19 +350,18 @@ function switchArmIndexTest(
 	const tests = cases.flatMap((switchCase, index) =>
 		switchCase.test ? [{ index, test: switchCase.test as AnyNode }] : [],
 	);
-	const indexSource = tests
-		.map(
-			({ index, test }) =>
-				`(${discriminantSource}) === (${expressionSource(test, state.source)}) ? ${index} : `,
-		)
-		.join('')
-		.concat(String(fallback));
+	const indexOf = ([subject, ...cases]: ReadonlyArray<string>) =>
+		cases
+			.map((source, at) => `(${subject}) === (${source}) ? ${tests[at]!.index} : `)
+			.join('')
+			.concat(String(fallback));
+	const indexSource = indexOf([discriminantSource, ...tests.map(({ test }) => expressionSource(test, state.source))]);
 	return {
 		testSource: discriminantSource,
 		armIndexSource: indexSource,
 		...armIndexTest(
 			[...(discriminant ? [discriminant] : []), ...tests.map(({ test }) => test)],
-			indexSource,
+			indexOf,
 			state,
 			discriminant &&
 				armIndexTree(
@@ -344,7 +378,7 @@ function switchArmIndexTest(
 // The index computed over every read the arm decision makes, or the row-item mark when a test reads the row.
 function armIndexTest(
 	reads: ReadonlyArray<AnyNode>,
-	indexSource: string,
+	indexOf: (sources: ReadonlyArray<string>) => string,
 	state: WalkState,
 	// The index as one expression tree over the authored tests, for the value table a saved value shows from.
 	indexTree?: AnyNode,
@@ -354,13 +388,13 @@ function armIndexTest(
 	for (const read of reads) {
 		const sources = pureCompositeReadSources(read, state, BRANCH_CONDITION_READ_OPTIONS);
 		if (!sources) {
-			refuseUnreadableFunctionCondition(reads, state);
+			refuseUnfollowedCondition(reads, state);
 			return {};
 		}
 		readSources.push(...sources);
 	}
 	const minted = mintTemplateExpressionComputed(
-		indexSource,
+		indexOf(reads.map((read) => expressionSource(read, state.source))),
 		readSources,
 		state,
 		undefined,
@@ -372,7 +406,9 @@ function armIndexTest(
 		indexTree,
 	);
 	if (minted) return { testComputedGraphNodeId: minted.graphNodeId };
-	refuseUnreadableFunctionCondition(reads, state);
+	const lifted = liftRenderLocalsTogether(reads, indexOf, state, BRANCH_CONDITION_READ_OPTIONS);
+	if (lifted) return { testComputedGraphNodeId: lifted.graphNodeId };
+	refuseUnfollowedCondition(reads, state);
 	return {};
 }
 

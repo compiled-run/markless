@@ -26,6 +26,7 @@ import {
 	joinReadSources,
 	pureCompositeReadSources,
 	type CompositeReadOptions,
+	type GraphReadSource,
 } from './composite-reads.ts';
 import {
 	handlerReadsRenderLocalDiagnostic,
@@ -480,6 +481,33 @@ export function liftRenderLocalComposite(
 			collectDefinitionReads(definition, state);
 	// A spliced function has no body to run in, so the update record carries the spliced call.
 	return lifted && inlineFunctions ? { ...lifted, splicedSource: inlined.source } : lifted;
+}
+
+/** The same lift for several expressions decided as one: `join` writes the whole from their sources, body constants replaced by their definitions. */
+export function liftRenderLocalsTogether(
+	expressions: ReadonlyArray<AnyNode>,
+	join: (sources: ReadonlyArray<string>) => string,
+	state: WalkState,
+	options: CompositeReadOptions,
+): { readonly graphNodeId: string } | null {
+	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return null;
+	const sources: string[] = [];
+	const definitions = new Set<AnyNode>();
+	const reads: Array<ReadonlyArray<GraphReadSource>> = [];
+	for (const expression of expressions) {
+		const readSources = pureCompositeReadSources(expression, state, options);
+		if (!readSources) return null;
+		const inlined = inlineRenderLocals(expression, state);
+		if (inlined.kind !== 'inlined') return null;
+		sources.push(inlined.source);
+		for (const definition of inlined.definitions) definitions.add(definition);
+		reads.push(readSources.filter((read) => readsGraphRoot(read.source, state)));
+	}
+	if (definitions.size === 0) return null;
+	for (const definition of definitions) reads.push(collectGraphDependencies(definition, state));
+	const lifted = mintTemplateExpressionComputed(join(sources), joinReadSources(reads)!, state);
+	if (lifted) for (const definition of definitions) collectDefinitionReads(definition, state);
+	return lifted;
 }
 
 // `label(count)` naming a function declared in the component body: the call runs its spliced definition.
