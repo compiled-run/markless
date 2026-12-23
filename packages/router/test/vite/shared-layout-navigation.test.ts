@@ -239,6 +239,37 @@ test('a text field the layout keeps shows what the server rendered for the next 
 	await page.close();
 });
 
+// The server rendered the next page before these letters were typed: showing its value would take them away under the visitor's hands.
+test('what is typed in a kept text field while the next page is on its way stays, with the caret', async () => {
+	const { page, errors } = await open('/alpha');
+	let answer = () => {};
+	const typed = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(/fragment\/beta/, async (route) => {
+		await typed;
+		await route.continue();
+	});
+	await page.reload();
+	await page.fill('[data-layout-field]', 'be');
+	await page.evaluate(() => (document.querySelector('[data-top="beta"]') as HTMLElement).click());
+	await page.locator('[data-layout-field]').pressSequentially('fore', { delay: 20 });
+	await page.keyboard.press('ArrowLeft');
+	expect(await page.textContent('[data-title]')).toBe('Alpha');
+	answer();
+	await page.waitForFunction(() => document.querySelector('[data-title]')?.textContent === 'Beta');
+	expect(
+		await page.evaluate(() => {
+			const field = document.querySelector<HTMLInputElement>('[data-layout-field]')!;
+			return [field.value, field.selectionStart, document.activeElement === field];
+		}),
+	).toEqual(['before', 5, true]);
+	// The next navigation starts afresh: what was typed before it is the server's to answer, as above.
+	await page.evaluate(() => (document.querySelector('[data-top="alpha"]') as HTMLElement).click());
+	await page.waitForFunction(() => document.querySelector('[data-title]')?.textContent === 'Alpha');
+	expect(await page.inputValue('[data-layout-field]')).toBe('/alpha');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 // A content element both pages render at the same place, with a class and colour of its own and a colour transition:
 // the swap must show the leaving colour or the arriving one, never a frame in between (a badge morphing, a panel flashing).
 test('a content element whose class changes across a navigation never animates between the two pages', async () => {
