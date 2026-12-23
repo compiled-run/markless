@@ -691,7 +691,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		: undefined;
 	const recordsModule =
 		refersToRecords && servedRenderData
-			? compiledRecordsModule(compiled, compiledRecordsId(encodedModuleId), input)
+			? compiledRecordsModule(compiled, compiledRecordsId(encodedModuleId), input, servedRenderData)
 			: undefined;
 	const virtualModules: MarklessVirtualModule[] = [
 		...(compiled.publicRenderModule.renderDataModuleSource
@@ -1502,7 +1502,7 @@ async function prerenderDataModuleSource(
 		const functions = [
 			...(held === undefined
 				? []
-				: [`state:marklessRecordSets[${held}]`, `view:marklessRecordSets[${held + 1}]`]),
+				: [`state:marklessRecordSets[${held[0]}]`, `view:marklessRecordSets[${held[1]}]`]),
 			...(reader ? [`readResidue:${reader}`] : []),
 			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
@@ -1598,8 +1598,8 @@ async function prerenderDataModuleSource(
 
 type CompiledRecordsModule = {
 	readonly module: MarklessVirtualModule;
-	/** Where each component's state and view start, for its render data to read them from here. */
-	readonly held: ReadonlyMap<string, number>;
+	/** Which sets are each component's state and view, for its render data to read them from here. */
+	readonly held: ReadonlyMap<string, readonly [state: number, view: number]>;
 };
 
 // A function returns them, so importing them runs nothing until a payload refers to them.
@@ -1607,19 +1607,26 @@ function compiledRecordsModule(
 	compiled: CompileTsrxModuleResult,
 	id: string,
 	input: TransformTsrxModuleInput,
+	served: ServedRenderDataArtifact,
 ): CompiledRecordsModule {
-	const sets: RecordSet[] = [];
-	const held = new Map<string, number>();
+	const sets = new Map<string, { readonly at: number; readonly set: RecordSet }>();
+	const held = new Map<string, readonly [state: number, view: number]>();
+	const hold = (set: RecordSet) => {
+		const text = JSON.stringify(set);
+		let entry = sets.get(text);
+		if (!entry) sets.set(text, (entry = { at: sets.size, set }));
+		return entry.at;
+	};
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const record = definition as Readonly<Record<string, unknown>>;
+		// Records a landing's own code does not read would only be a file for it to download: a page serves those in full.
+		if (!('view' in servedDefinition(record, served, record.rootsWidget))) continue;
 		const own = [record.state, record.view] as RecordSet[];
 		// JSON text cannot carry a non-finite number, so such records stay literals in the render data.
-		const shared = own.every((set) => set && jsonSourceWithNonFiniteNumbers(set) === JSON.stringify(set));
-		if (shared) held.set(String(record.name), sets.length);
-		sets.push(...(shared ? own : own.map(compiledRecordSet)));
+		if (!own.every((set) => set && jsonSourceWithNonFiniteNumbers(set) === JSON.stringify(set))) continue;
+		held.set(String(record.name), [hold(own[0]!), hold(own[1]!)]);
 	}
-	const texts = sets.map((set) => JSON.stringify(set));
-	const factored = factorRenderDataLiterals(texts, '');
+	const texts = [...sets.keys()];
 	const key = renderDataContentHash(texts.join()).slice('mrd1-'.length);
 	const imports = new Set<string>();
 	for (const edge of compiled.semanticGraph.componentEdges) {
@@ -1643,10 +1650,9 @@ function compiledRecordsModule(
 				...[...imports].map(
 					(source, at) => `import { marklessRecords as ${locals[at]} } from ${JSON.stringify(source)};`,
 				),
-				...factored.factories,
-				`export const marklessRecords = { key: ${JSON.stringify(key)}, sets: () => [${factored.records.join()}], imports: () => [${locals.join()}] };`,
+				`export const marklessRecords = { key: ${JSON.stringify(key)}, sets: () => [${texts.join()}], imports: () => [${locals.join()}] };`,
 			].join('\n'),
-			compiledRecords: { key, sets: sets.map(compiledRecordSet) },
+			compiledRecords: { key, sets: [...sets.values()].map(({ set }) => compiledRecordSet(set)) },
 		},
 		held,
 	};
