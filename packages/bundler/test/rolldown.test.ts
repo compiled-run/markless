@@ -845,11 +845,11 @@ let active = state(true);
 
 	test('base plugin resolves generated inline helper imports from the web package source', async () => {
 		const plugin = marklessClient();
-		const result = await callResolveId(plugin, '@markless/web/inline/sync-policy-core');
+		const result = await callResolveId(plugin, '@markless/web/inline/sync-policy-core-lazy');
 
 		expect(result).toEqual(
 			expect.objectContaining({
-				id: expect.stringMatching(/packages\/web\/src\/inline\/sync-policy-core\.ts$/),
+				id: expect.stringMatching(/packages\/web\/src\/inline\/sync-policy-core-lazy\.ts$/),
 			}),
 		);
 	});
