@@ -451,6 +451,10 @@ const browserRunFix = (sites: Set<BrowserRunSite>) =>
 				`Fix for ${[...sites].map((site) => site.what).join(', ')}: code that runs in the browser after the page wakes cannot read a server module. Read it only in code that runs before the page is shown (the component body, or a computed no browser change re-runs), and hand the browser the result; or have the browser code fetch an API route that reads it.`,
 			];
 
+// The page code at fault, for a first line that names it.
+const browserRunCause = (named: ReadonlySet<BrowserRunSite>, needs: string) =>
+	[...named].map((site) => `${site.what} ${needs}, but ${site.runsWhen}`).join('; ');
+
 const carriedLine = (names: readonly string[], what = 'the next module') =>
 	`      its plain export${names.length > 1 ? 's' : ''} ${names.map((name) => `\`${name}\``).join(', ')} import${names.length > 1 ? '' : 's'} ${what}`;
 
@@ -502,8 +506,11 @@ export function nodeInBrowserMessage(
 	}
 	const carried = new Set<string>();
 	const named = new Set<BrowserRunSite>();
+	let everyFindingNamed = true;
 	const sections = [...byImporter].map(([importer, findings]) => {
-		const lines = chainLines(chainOf(importer), root, carriers, carried, sites, named);
+		const chain = chainOf(importer);
+		everyFindingNamed &&= chain.some((link) => sites(link.id));
+		const lines = chainLines(chain, root, carriers, carried, sites, named);
 		// Imports resolve concurrently, so findings are ordered by what they name, not by when they were recorded.
 		const described = [
 			...new Set(
@@ -520,12 +527,18 @@ export function nodeInBrowserMessage(
 		return [...lines, ...described].join('\n');
 	});
 	return [
-		`${NODE_IN_BROWSER_ERROR}: Node-only code is reachable from the browser build ("${environment}").`,
+		everyFindingNamed
+			? `${NODE_IN_BROWSER_ERROR}: ${browserRunCause(named, 'needs Node')}.`
+			: `${NODE_IN_BROWSER_ERROR}: Node-only code is reachable from the browser build ("${environment}").`,
 		'',
 		sections.join('\n\n'),
 		'',
 		'A browser cannot run Node code: Vite would ship an empty stand-in that breaks when it is used.',
-		'Fix: move what the browser side needs (a constant, a type, a pure function) into a module that imports nothing from Node, and import that module instead. Keep Node work in server-only files.',
+		...(everyFindingNamed
+			? []
+			: [
+					'Fix: move what the browser side needs (a constant, a type, a pure function) into a module that imports nothing from Node, and import that module instead. Keep Node work in server-only files.',
+				]),
 		...browserRunFix(named),
 		...plainExportFix(carried),
 	].join('\n');
@@ -542,12 +555,17 @@ export function serverInBrowserMessage(
 ): string {
 	const carried = new Set<string>();
 	const named = new Set<BrowserRunSite>();
+	let everyFindingNamed = true;
 	const sections = violations.map((violation) => {
-		const lines = chainLines(chainOf(violation.importer), root, carriers, carried, sites, named);
+		const chain = chainOf(violation.importer);
+		everyFindingNamed &&= chain.some((link) => sites(link.id));
+		const lines = chainLines(chain, root, carriers, carried, sites, named);
 		return [...lines, `      ${describeServerFinding(violation)}`].join('\n');
 	});
 	return [
-		`${SERVER_IN_BROWSER_ERROR}: a server env value or env file is reachable from the browser build ("${environment}").`,
+		everyFindingNamed
+			? `${SERVER_IN_BROWSER_ERROR}: ${browserRunCause(named, 'reads a server env value or env file')}.`
+			: `${SERVER_IN_BROWSER_ERROR}: a server env value or env file is reachable from the browser build ("${environment}").`,
 		'',
 		sections.join('\n\n'),
 		'',

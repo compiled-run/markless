@@ -63,11 +63,13 @@ async function app(...extraPages: string[]): Promise<string> {
 		join(root, 'node_modules/nitro'),
 		'dir',
 	);
-	await writeFile(
-		join(root, 'vendor/fake-pool/package.json'),
-		JSON.stringify({ name: 'fake-pool', type: 'module', exports: './index.js' }),
-	);
-	await symlink(join(root, 'vendor/fake-pool'), join(root, 'node_modules/fake-pool'), 'dir');
+	for (const name of ['fake-pool', 'fake-host']) {
+		await writeFile(
+			join(root, 'vendor', name, 'package.json'),
+			JSON.stringify({ name, type: 'module', exports: './index.js' }),
+		);
+		await symlink(join(root, 'vendor', name), join(root, 'node_modules', name), 'dir');
+	}
 	return root;
 }
 
@@ -323,6 +325,7 @@ const reloadApp = () =>
 		'child-notes/[id]',
 		'child-read-loaded',
 		'server-read-streaming',
+		'server-read-node-package',
 	).then(async (root) => {
 		await cp(
 			resolve(import.meta.dirname, '../fixtures/server-boundary-app/cases/guard.ts'),
@@ -390,6 +393,11 @@ describe('a server module a page reaches only before the page is shown stays out
 		expect(await reloadHtml('/server-read-before-shown')).toContain(
 			`<p data-total="">${200 + RUN_KEY.length}</p>`,
 		);
+	});
+
+	test('a server/ file that imports only a package needing Node is a server module', async () => {
+		expect((await shippedModules(await reloadApp())).filter((key) => key.startsWith('server/'))).toEqual([]);
+		expect(await reloadHtml('/server-read-node-package')).toContain('<p data-host="">from the host</p>');
 	});
 
 	test('a server read copied into state() builds and the module ships in no browser chunk', async () => {

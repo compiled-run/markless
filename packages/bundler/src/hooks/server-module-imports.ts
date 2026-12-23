@@ -26,8 +26,8 @@ const ownCodeByFile = new Map<
 
 /**
  * The value imports of `importer` (the analyzer's, framework API imports left out) whose module, or an app module
- * it statically imports, is server-only code as the browser guard defines it. Packages and `.tsrx` modules are not
- * walked into: a package is judged by its specifier and resolution, a `.tsrx` module by its own compile.
+ * it statically imports, is server-only code as the browser guard defines it. A package is judged by whether the
+ * files a browser would get for it import a Node module; a `.tsrx` module by its own compile.
  */
 export async function serverModuleImports(
 	context: LinkResolveContext,
@@ -75,15 +75,57 @@ async function reachesServerCode(
 		!isAbsolute(file) ||
 		visited.has(file) ||
 		TSRX_SOURCE_FILE.test(file) ||
-		!SCRIPT_FILE.test(file) ||
-		!isAppModule(file, walk.root)
+		!SCRIPT_FILE.test(file)
 	)
 		return false;
 	visited.add(file);
+	if (!isAppModule(file, walk.root)) return packageNeedsNode(context, file);
 	if (ownCodeIsServerOnly(file, walk.root)) return true;
 	for (const entry of moduleCallReachOf(file)?.imports ?? []) {
 		if (entry.dynamic) continue;
 		if (await reachesServerCode(context, file, entry.specifier, walk, visited)) return true;
+	}
+	return false;
+}
+
+const needsNodeByEntry = new WeakMap<LinkResolveContext, Map<string, Promise<boolean>>>();
+
+function packageNeedsNode(context: LinkResolveContext, entry: string): Promise<boolean> {
+	let byEntry = needsNodeByEntry.get(context);
+	if (!byEntry) needsNodeByEntry.set(context, (byEntry = new Map()));
+	let needs = byEntry.get(entry);
+	if (!needs) byEntry.set(entry, (needs = importsNode(context, entry)));
+	return needs;
+}
+
+// A bare `buffer` or `events` can be an installed polyfill, so inside a package only what the import resolves to counts.
+async function importsNode(context: LinkResolveContext, entry: string): Promise<boolean> {
+	const seen = new Set([entry]);
+	let wave = [entry];
+	while (wave.length > 0) {
+		const imports = wave.flatMap((file) =>
+			(moduleCallReachOf(file)?.imports ?? []).flatMap((entry) =>
+				entry.dynamic ? [] : [{ file, specifier: entry.specifier }],
+			),
+		);
+		if (imports.some(({ specifier }) => specifier.startsWith('node:'))) return true;
+		const ids = await Promise.all(
+			imports.map(async ({ file, specifier }) => {
+				const resolved = await context.resolve(specifier, file, {
+					skipSelf: true,
+					custom: { [CALL_REACH_RESOLVE]: true },
+				});
+				return typeof resolved === 'string' ? resolved : resolved?.external ? undefined : resolved?.id;
+			}),
+		);
+		wave = [];
+		for (const id of ids) {
+			if (id === undefined) continue;
+			if (isBrowserExternal(id)) return true;
+			if (seen.has(id) || pathname(id) !== id || !isAbsolute(id) || !SCRIPT_FILE.test(id)) continue;
+			seen.add(id);
+			wave.push(id);
+		}
 	}
 	return false;
 }

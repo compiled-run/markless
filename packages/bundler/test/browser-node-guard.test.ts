@@ -507,6 +507,9 @@ test('a chain through browser-run code names that code, what runs it, and how to
 		(id) => (id.includes('symbol%3A2') ? site : undefined),
 	);
 	const lines = message.split('\n');
+	expect(lines[0]).toBe(
+		`MARKLESS_SERVER_IN_BROWSER: ${site.what} reads a server env value or env file, but ${site.runsWhen}.`,
+	);
 	const at = lines.findIndex((line) => line.includes('(Markless symbol module)'));
 	expect(lines[at + 1]).toBe(`      ${site.what} is browser code: ${site.runsWhen}`);
 	expect(message).toContain(

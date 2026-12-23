@@ -58,3 +58,30 @@ test('an import reaches server code through app modules, never through a dynamic
 	);
 	expect(found.toSorted()).toEqual(['../.env', '../lib/node.ts', '../lib/through.ts']);
 });
+
+test('a package that needs Node in the browser makes the module importing it server code; one with a browser build does not', async () => {
+	const root = await project({
+		'server/who.ts': "import { ask } from 'host';\nexport const who = () => ask();\n",
+		'lib/bytes.ts': "import { bytes } from 'portable';\nexport const size = () => bytes();\n",
+		'lib/later.ts': "import { later } from 'lazy';\nexport const wait = () => later();\n",
+		'node_modules/host/index.js': "export { ask } from './inner.js';\n",
+		'node_modules/host/inner.js':
+			"import './index.js';\nimport { AsyncLocalStorage } from 'node:async_hooks';\nexport const ask = () => new AsyncLocalStorage();\n",
+		'node_modules/portable/index.js':
+			"import { Buffer } from 'buffer';\nexport const bytes = () => Buffer.from('a').length;\n",
+		'node_modules/buffer/index.js': 'export const Buffer = { from: (text) => text };\n',
+		'node_modules/lazy/index.js': "export const later = () => import('node:fs');\n",
+	});
+	const found = await serverModuleImports(
+		resolver(root),
+		join(root, 'pages/index.tsrx'),
+		[
+			{ localName: 'who', source: '../server/who.ts', kind: 'named' },
+			{ localName: 'size', source: '../lib/bytes.ts', kind: 'named' },
+			{ localName: 'wait', source: '../lib/later.ts', kind: 'named' },
+			{ localName: 'ask', source: 'host', kind: 'named' },
+		],
+		{ root, envDir: root },
+	);
+	expect(found.toSorted()).toEqual(['../server/who.ts', 'host']);
+});
