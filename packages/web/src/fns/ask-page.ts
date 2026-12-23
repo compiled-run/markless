@@ -1,4 +1,5 @@
 import type { AsyncComputedPlane } from '@markless/runtime';
+import { NODE_BLOCKED } from '@markless/runtime/graph-async-load';
 import { REPLACE_ATTRIBUTE } from '../../../router/src/link-attributes.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
@@ -26,10 +27,21 @@ type Asking = {
 // Asks started before the next task share one request: a refresh starts every value it re-asks in one turn.
 let asking: Asking | undefined;
 
+// Answers of the last request to values that were waiting for one it asked: each is used once, by the run it lets start.
+let ahead: { readonly address: string; readonly byId: Map<string, Snapshot>; readonly until: number } | undefined;
+const AHEAD_MS = 1000;
+// The runs of the request started last: an older answer never replaces what a newer one brings.
+let latest: ReadonlyMap<string, AbortSignal> | undefined;
+
 /** Runs an async value the browser never runs: the page's own address is asked for its current answer. */
 export function marklessAskPage(context: AskContext, graphNodeId: string): Promise<unknown> {
 	const id = runningNodeId(context) ?? graphNodeId;
 	const address = pageAddress(context);
+	const early = ahead?.address === address && performance.now() <= ahead.until ? ahead.byId.get(id) : undefined;
+	if (early) {
+		ahead!.byId.delete(id);
+		return valueOf(early);
+	}
 	if (asking?.address !== address) {
 		const runs = new Map<string, AbortSignal>();
 		const started: Asking = {
@@ -37,7 +49,10 @@ export function marklessAskPage(context: AskContext, graphNodeId: string): Promi
 			runs,
 			answers: new Promise<void>((resolve) => setTimeout(resolve, 0)).then(() => {
 				if (asking === started) asking = undefined;
-				return askPage(address, runs);
+				ahead = undefined;
+				latest = runs;
+				const waiting = waitingNodeIds(context).filter((waitingId) => !runs.has(waitingId));
+				return askPage(address, runs, waiting);
 			}),
 		};
 		asking = started;
@@ -62,6 +77,13 @@ function runningNodeId(context: AskContext): string | undefined {
 		if (node.controller?.signal === context.signal) return id;
 }
 
+// Values that run once one of the asked ones settles: the same render answers them, so parent and child show one moment.
+function waitingNodeIds(context: AskContext): string[] {
+	return [...(context.graph?.asyncPlane?.()?.nodes.values() ?? [])].flatMap((node) =>
+		node.phase === NODE_BLOCKED && node.snapshot.status === 'pending' && !node.boundaryGate ? [node.graphNodeId] : [],
+	);
+}
+
 const pageKey = (url: URL | Location) => url.pathname + url.search;
 
 // The page's own url, not the address bar: Back names the next page while this one is still shown.
@@ -70,7 +92,7 @@ function pageAddress(context: AskContext): string {
 	return pageKey(props?.url instanceof URL ? props.url : location);
 }
 
-async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>): Promise<Answers> {
+async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>, waiting: ReadonlyArray<string>): Promise<Answers> {
 	// The origin is spelled out: a path that starts with // would name another host.
 	let url = new URL(location.origin + own);
 	const { pathname } = url;
@@ -81,7 +103,7 @@ async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>): Pro
 		const address = pageKey(url);
 		if (asked.has(address)) throw new Error(`Markless: ${own} redirects back to itself when asked for its loaded values`);
 		asked.add(address);
-		const response = await fetch(location.origin + pageValuesPath(runs.keys(), url.pathname) + url.search, {
+		const response = await fetch(location.origin + pageValuesPath([...runs.keys(), ...waiting], url.pathname) + url.search, {
 			headers: { [PAGE_VALUES_HEADER]: '1' },
 			cache: 'no-store',
 			// Followed by fetch, the ask would reach the page the redirect names, which answers with its own values.
@@ -96,7 +118,10 @@ async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>): Pro
 			}
 			const answer = await valuesOf(response, address);
 			if (!moot() && loadsNewBuild(answer.build, address)) return undefined;
-			return new Map(answer.values.map((value) => [value.graphNodeId, value.snapshot]));
+			const byId = new Map(answer.values.map((value) => [value.graphNodeId, value.snapshot]));
+			if (waiting.length > 0 && address === own && latest === runs)
+				ahead = { address, byId: new Map([...byId].filter(([id]) => waiting.includes(id))), until: performance.now() + AHEAD_MS };
+			return byId;
 		}
 		if (moot()) return undefined;
 		// Only the browser can read where this one points, so it loads the page's address as a document.
@@ -173,6 +198,10 @@ async function answerOf(byId: ReadonlyMap<string, Snapshot>, graphNodeId: string
 			);
 		throw missing;
 	}
+	return valueOf(snapshot);
+}
+
+async function valueOf(snapshot: Snapshot): Promise<unknown> {
 	const { deserializeGraphValueForClient } = await import('../../../serializer/src/value-decode-client-lazy.ts');
 	if (snapshot.status === 'rejected') throw await deserializeGraphValueForClient(snapshot.error as SerializedGraphPayload);
 	return deserializeGraphValueForClient(snapshot.value as SerializedGraphPayload);
