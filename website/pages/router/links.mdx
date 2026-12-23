@@ -85,6 +85,7 @@ A form whose `method` is `get`, or that has no `method`, is a link whose query t
 - The page renders for the new address, so everything that reads `url` shows the new query. State the page holds starts over, as after any link.
 - One submit adds one history entry. Back and Forward bring back the address, the page and its fields together.
 - A button with `formmethod="get"` sends its form the same way.
+- Letters typed while the results load stay, with the cursor. A field nobody touched since shows the server's value.
 - Without JavaScript, the browser sends the form itself, empty fields included, so read an empty value as absent.
 
 The form stays the browser's when it has an `onSubmit` on it or on an element around it, a `target` other than `_self`, `rel="external"`, or an `action` on another site, and when your own `submit` listener calls `event.preventDefault()`. Only a page with such a form carries the check that decides this, about 750 bytes compressed.

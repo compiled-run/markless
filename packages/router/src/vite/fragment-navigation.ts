@@ -1153,8 +1153,16 @@ export function runFragmentNavigation(
 	for (const type of ['pointerdown', 'touchstart', 'focusin'])
 		d.addEventListener(type, press, { passive: true });
 
+	// The fields the person changes from now until the page asked for swaps in: they outrank what the server rendered.
+	const watchEdits = () => {
+		const page = d as unknown as Record<string, Set<EventTarget> | undefined>;
+		const name = config.editedProperty;
+		if (!page[name]) w.addEventListener('input', (event) => page[name]!.add(event.target!), true);
+		page[name] = new Set();
+	};
 	// Links are taken in the capture phase, ahead of page handlers; a plain anchor after them, as the browser would follow it.
-	const go = (anchor: Element, askedAt = w.performance.now()): boolean => {
+	const go = (anchor: Element, askedEarlier?: number): boolean => {
+		const askedAt = askedEarlier ?? w.performance.now();
 		const url = eligible(anchor, true);
 		if (!url) return false;
 		stopRest();
@@ -1170,6 +1178,8 @@ export function runFragmentNavigation(
 			return true;
 		}
 		settle(key);
+		// A form sent before this code arrived has been watching since.
+		if (askedEarlier === undefined || !(config.editedProperty in d)) watchEdits();
 		const replace = anchor.hasAttribute(config.replaceAttribute);
 		const manual = anchor.getAttribute(config.scrollAttribute) === 'manual';
 		const stops = state.stops;
@@ -1242,6 +1252,7 @@ export function runFragmentNavigation(
 		const url = new URL(location.href);
 		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) return void resume();
 		settle(pageKey(url));
+		watchEdits();
 		const saved = (
 			w.history.state as { __marklessFragment?: { x: number; y: number; id?: string } } | null
 		)?.__marklessFragment;

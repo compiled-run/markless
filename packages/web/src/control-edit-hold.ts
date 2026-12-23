@@ -98,6 +98,7 @@ function edited(element: ControlLike): boolean {
  * One that changes the control while an earlier dispatch runs may answer older text.
  */
 export function marklessControlWriteHeld(target: unknown, name: string, value: unknown): boolean {
+	if (savedEdits.hold?.(target as object, name)) return true;
 	if (heldForUnread(target as ControlLike, name, value)) return true;
 	const notes = noted.get(target as ControlLike);
 	const newest = notes?.[notes.length - 1];
@@ -112,6 +113,12 @@ export function marklessControlWriteHeld(target: unknown, name: string, value: u
 	newest.set(name, value);
 	return false;
 }
+
+/** Set while a save or the reload it brings is on its way: the fields changed since, and whether a write would replace one. */
+export const savedEdits: {
+	fields?: Set<EventTarget>;
+	hold?: (target: object, name: string) => boolean;
+} = {};
 
 function heldForUnread(target: ControlLike, name: string, value: unknown): boolean {
 	if (unread.get(target)?.size && target[name] !== value) return true;

@@ -98,6 +98,7 @@ export { prepareSsrResumeRecords } from './prerender/records.ts';
 export { CONTAINER_RETIRE_PROPERTY } from './payload-resume-registry.ts';
 export { CONTAINER_HANDLING_PROPERTY } from './event-current-target.ts';
 export { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
+export { EDITED_FIELDS } from './inline/in-place-navigation.ts';
 
 type RosterResumeHost = {
 	__marklessRosterResume?: () => Promise<typeof import('./fns/roster-resume.ts')>;

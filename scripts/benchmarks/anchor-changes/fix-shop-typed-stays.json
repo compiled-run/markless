@@ -1,0 +1,172 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/carry-edits"
+			],
+			"set": 1745,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/inline/in-place-navigation"
+			],
+			"set": 153,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/control-edit-hold"
+			],
+			"delta": 86,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/form-send"
+			],
+			"delta": 606,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 160,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-return-reask"
+			],
+			"delta": 1064,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -64,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/carry-edits"
+			],
+			"set": 1745,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/inline/in-place-navigation"
+			],
+			"set": 153,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/control-edit-hold"
+			],
+			"delta": 86,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/form-send"
+			],
+			"delta": 606,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 160,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-return-reask"
+			],
+			"delta": 1064,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -479,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -65,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		}
+	]
+}
