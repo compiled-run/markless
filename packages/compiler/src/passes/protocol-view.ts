@@ -61,7 +61,7 @@ import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-mo
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
 import { showsAsyncChain } from './paired-async-values.ts';
-import { componentEdgeInstanceSegment } from '../component-edge-instance.ts';
+import { componentEdgeInstanceSegment, placedBoundSymbolIds } from '../component-edge-instance.ts';
 
 function renderDataOf(input: ProtocolViewPayloadInput): RenderDataArtifact {
 	if (!input.renderData) {
@@ -2024,18 +2024,19 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 	const eventSymbols = new Map<string, string[]>();
 	const boundEventSymbols = boundEventSymbolIds(input);
 	const boundDomUpdateSymbols = boundDomUpdateSymbolIds(input);
+	const placedSymbolId = placedBoundSymbolIds(input.captureAnalysis);
 	const domUpdateSymbols = new Map<string, string>();
 	for (const symbol of input.symbolResolver.symbols) {
 		if (symbol.kind === 'event-handler') {
 			const key = `${symbol.hostNodeId}:${symbol.eventName}`;
 			const symbols = eventSymbols.get(key) ?? [];
-			symbols[symbol.order] = boundEventSymbols.get(symbol.id) ?? symbol.id;
+			symbols[symbol.order] = symbol.id;
 			eventSymbols.set(key, symbols);
 		}
 		if (symbol.kind === 'dom-update') {
 			domUpdateSymbols.set(
 				`${symbol.hostNodeId}:${domUpdateTargetKey(symbol.target)}:${symbol.graphNodeId}:${symbol.source}`,
-				boundDomUpdateSymbols.get(symbol.id) ?? symbol.id,
+				symbol.id,
 			);
 		}
 	}
@@ -2043,6 +2044,10 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 	return branch.armChunkIds.map((chunkId) => {
 		const hostIds = branchArmHostPaths(input, chunkId);
 		const repeatParents = armRepeatParents(input, chunkId, hostIds, pageRepeats);
+		const symbolIdOn = (hostNodeId: string, symbolId: string, bound: ReadonlyMap<string, string>) =>
+			placedSymbolId(symbolId, hostIds.get(hostNodeId)!.componentEdgePath) ??
+			bound.get(symbolId) ??
+			symbolId;
 		return {
 			...(repeatParents.length > 0 ? { repeatParents } : {}),
 			events: oneRecordPerEvent(input.payloadArena.view.events)
@@ -2051,7 +2056,9 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 					hostPath: hostIds.get(event.hostNodeId)!.path,
 					eventName: event.eventName,
 					syncPolicy: event.syncPolicy,
-					symbolIds: eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? [],
+					symbolIds: (eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? []).map(
+						(symbolId) => symbolIdOn(event.hostNodeId, symbolId, boundEventSymbols),
+					),
 					...submitEventFacts(input, event),
 				})),
 			domUpdates: input.payloadArena.view.domUpdates
@@ -2063,13 +2070,14 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 						domUpdate.graphNodeId,
 						domUpdate.path ?? [],
 					);
+					const symbolId = domUpdateSymbols.get(
+						`${domUpdate.hostNodeId}:${domUpdateTargetKey(domUpdate.target)}:${domUpdate.graphNodeId}:${domUpdate.source}`,
+					);
 					return {
 						...domUpdate,
 						...(live ? live : {}),
 						hostPath: placement.path,
-						symbolId: domUpdateSymbols.get(
-							`${domUpdate.hostNodeId}:${domUpdateTargetKey(domUpdate.target)}:${domUpdate.graphNodeId}:${domUpdate.source}`,
-						),
+						symbolId: symbolId && symbolIdOn(domUpdate.hostNodeId, symbolId, boundDomUpdateSymbols),
 					};
 				}),
 			behaviors: withBehaviorSymbols(

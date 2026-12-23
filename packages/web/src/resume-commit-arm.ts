@@ -42,7 +42,7 @@ export type ArmCommitUpdate = {
 	readonly computed?: ProtocolStatePayload['computed'];
 	// Cells of components this render created: nothing in the live graph answers
 	// for them until the commit writes them in.
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	/** The async boundary arm this commit paints; rows written straight into it follow it. */
 	readonly arm?: number;
 	/** Keep the shown content and paint this arm after it, replacing only a previous `after` commit. */
@@ -207,6 +207,8 @@ export async function registerArmRecordSet(
 	// Before any refresh subscribes: a derive that runs first would read nothing.
 	for (const cell of update.cells ?? []) {
 		if (!deps.graph) throw new Error('Markless arm state registration is unavailable.');
+		// The render already derived it, so what the last showing left pending is not run.
+		if (cell.derived) deps.graph.pullBeforeRead?.(cell.graphNodeId, () => {});
 		deps.graph.write({ graphNodeId: cell.graphNodeId, value: cell.value });
 		deps.graphNodeIds?.add?.(cell.graphNodeId);
 	}
