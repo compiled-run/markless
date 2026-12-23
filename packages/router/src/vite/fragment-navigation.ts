@@ -354,6 +354,28 @@ export function startFragmentNavigation(
 	}
 }
 
+// False in the run half of an app whose document head carries no such text.
+declare const __MARKLESS_HEAD_TEXTS__: boolean | undefined;
+
+/** The name of an inline head script's or style's text. The run half carries its own copy, being served as source. */
+export function headTextName(text: string): string {
+	return ((text: string) => {
+		let a = 0xdeadbeef;
+		let b = 0x41c6ce57;
+		for (let at = 0; at < text.length; at++) {
+			const code = text.charCodeAt(at);
+			a = Math.imul(a ^ code, 2654435761);
+			b = Math.imul(b ^ code, 1597334677);
+		}
+		a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+		b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+		return (4294967296 * (b & 2097151) + (a >>> 0)).toString(36);
+	})(text);
+}
+
+/** A shorter text costs about what its name does. */
+export const HEAD_TEXT_CHARS = 100;
+
 export type FragmentIntent = {
 	readonly heldTexts: readonly [attribute: string, header: string];
 	// The swap module and the files it statically imports.
@@ -683,6 +705,33 @@ export function runFragmentNavigation(
 			},
 		};
 	};
+	const heldHead =
+		typeof __MARKLESS_HEAD_TEXTS__ === 'undefined' || __MARKLESS_HEAD_TEXTS__ ? config.heldHead : undefined;
+	const headTextNames = new Map<string, string>();
+	const headTextName = (text: string) => {
+		let a = 0xdeadbeef;
+		let b = 0x41c6ce57;
+		for (let at = 0; at < text.length; at++) {
+			const code = text.charCodeAt(at);
+			a = Math.imul(a ^ code, 2654435761);
+			b = Math.imul(b ^ code, 1597334677);
+		}
+		a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+		b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+		return (4294967296 * (b & 2097151) + (a >>> 0)).toString(36);
+	};
+	// The inline scripts and styles in this document's head, each by a name the server works out from the text too.
+	const headTexts = () => {
+		const held = new Map<string, string>();
+		for (const { textContent } of d.head.querySelectorAll('script,style')) {
+			const text = textContent!;
+			if (text.length < heldHead![2]) continue;
+			let name = headTextNames.get(text);
+			if (!name) headTextNames.set(text, (name = headTextName(text)));
+			held.set(name, text);
+		}
+		return held;
+	};
 	// One request: the destination's region document and its resume payload, read as it arrives (no script runs), so the click only swaps.
 	const request = (
 		url: URL,
@@ -727,6 +776,7 @@ export function runFragmentNavigation(
 			target = new URL(url.href);
 			target.hash = '';
 			target.pathname = prefix + target.pathname;
+			const held = heldHead && !started ? headTexts() : undefined;
 			const response = await (started?.response ??
 				w.fetch(target.href, {
 					credentials: 'same-origin',
@@ -735,6 +785,7 @@ export function runFragmentNavigation(
 						[config.heldTexts[1]]: [...d.querySelectorAll(`script[${config.heldTexts[0]}]`)]
 							.map((script) => script.getAttribute(config.heldTexts[0]))
 							.join(' '),
+						...(held?.size && { [heldHead![1]]: [...held.keys()].join() }),
 					},
 					// The idle tier never competes with what the page itself still loads.
 					priority: speculative === 'idle' ? 'low' : speculative ? 'auto' : 'high',
@@ -757,6 +808,17 @@ export function runFragmentNavigation(
 				throw new Error('MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE: redirected');
 			finalUrl.pathname = finalUrl.pathname.slice(prefix.length);
 			finalUrl.hash = url.hash;
+			const left = (heldHead && response.headers.get(heldHead[1])?.split(',')) || [];
+			// A shared cache answered with what another page's request left out.
+			if (heldHead && left.some((name) => !held?.has(name)))
+				throw new Error('MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE: texts not held');
+			const whole =
+				heldHead &&
+				((served: string) =>
+					left.reduce(
+						(page, name) => page.split(` ${heldHead[0]}="${name}">`).join(`>${held!.get(name)}`),
+						served,
+					));
 			// A guess stops past the budget in wire bytes: a declared length is that, an uncompressed body counts as it reads.
 			const declared = Number(response.headers.get('content-length') ?? 0);
 			// Too big by its own declaration: stopped before its body comes, so it counts only what it received.
@@ -777,7 +839,7 @@ export function runFragmentNavigation(
 				if (text.includes(config.regionEndMarker)) {
 					const arrived = fragmentOf(
 						finalUrl.href,
-						text,
+						whole ? whole(text) : text,
 						speculative ? drain(reader, closed, (more) => (bytes += more)) : reader,
 						!speculative,
 					);
@@ -787,7 +849,13 @@ export function runFragmentNavigation(
 				const chunk = await reader.read();
 				if (chunk.done) {
 					closed();
-					const arrived = fragmentOf(finalUrl.href, text + decoder.decode(), undefined, !speculative);
+					text += decoder.decode();
+					const arrived = fragmentOf(
+						finalUrl.href,
+						whole ? whole(text) : text,
+						undefined,
+						!speculative,
+					);
 					if (!speculative) void arrived.doc;
 					return hold(entry, arrived, text.length);
 				}

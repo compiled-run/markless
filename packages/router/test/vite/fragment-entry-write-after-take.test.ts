@@ -107,6 +107,7 @@ async function install(page: Page): Promise<void> {
 			renderedEvent: 'rendered',
 			requestPrefix: '/_f',
 			heldTexts: ['data-texts', 'x-texts'],
+			heldHead: ['data-head-text', 'x-head-texts', 100],
 			heldReferences: ['data-refers', 0, '|'],
 			regionEndMarker: '<!--end-->',
 			appendMarker: '<!--append-->',

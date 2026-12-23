@@ -87,7 +87,7 @@ import {
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
 } from '../../navigation-timing.ts';
 import { MARKLESS_ROUTER_RENDERED_EVENT } from '../../route-state.ts';
-import { fragmentPage, placePage, splitPageHtml, type PageHtml } from './page-region.ts';
+import { fragmentPage, placePage, splitPageHtml, withoutHeldTexts, type PageHtml } from './page-region.ts';
 import {
 	FRAGMENT_APPEND_END,
 	FRAGMENT_GUESS_BUDGET_BYTES,
@@ -106,6 +106,8 @@ import {
 	STYLESHEET_KEY_ATTRIBUTE,
 	checkBridgeMove,
 	fragmentPageUrl,
+	HEAD_TEXT_CHARS,
+	headTextName,
 	runFragmentNavigation,
 	startFragmentNavigation,
 	watchViewport,
@@ -243,6 +245,8 @@ export type LinkBridgeOptions = Pick<
 	| 'fragmentNavigationViewportSource'
 	| 'routeFileIds'
 > & {
+	// Whether the document's head may carry a text a page fetch would name.
+	readonly headTexts?: boolean;
 	// The build computes the bridge outside the bundle, where markless()'s debug define does not reach.
 	readonly debug?: boolean;
 };
@@ -260,6 +264,7 @@ function fragmentBridgeFor(
 				viewportSource:
 					options.fragmentNavigationViewportSource ?? watchViewport.toString(),
 				prefetch: prefetchPolicy(options.prefetch),
+				headTexts: options.headTexts ?? true,
 				pages: manifest.routes.map((route) => route.pathname.replace(/:[^/]+/g, ':')),
 			}
 		: undefined;
@@ -592,6 +597,16 @@ export function createServerEntry(options: ServerEntryOptions) {
 			(fragmentNavigation && !fragment ? servedHtmlAttributesScript() : '') +
 			(fragment ? '' : (options.importMap ?? ''));
 
+		const lean = (shell: string): string => {
+			const held = fragment && request.headers.get(HEAD_TEXTS_HEADER);
+			if (!held) return shell;
+			const named = withoutHeldTexts(shell, new Set(held.split(',')), HEAD_TEXT_ATTRIBUTE, headTextName, HEAD_TEXT_CHARS);
+			if (!named.left.length) return shell;
+			headers[HEAD_TEXTS_HEADER] = named.left.join();
+			headers.vary = headers.vary ? `${headers.vary}, ${HEAD_TEXTS_HEADER}` : HEAD_TEXTS_HEADER;
+			return named.shell;
+		};
+
 		// Blocking opt-out: the pre-T107 whole-page await.
 		if (options.render === 'blocking') {
 			const pageHtml = splitPageHtml(
@@ -604,8 +619,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 				headStart,
 			);
 			privateToVisitor();
+			const leanShell = lean(shell);
 			return new Response(
-				wholeDocument(shell, pageHtml, fragment, documentLoads),
+				wholeDocument(leanShell, pageHtml, fragment, documentLoads),
 				http.commit(status, headers),
 			);
 		}
@@ -623,16 +639,17 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headStart,
 		);
 		privateToVisitor();
+		const leanShell = lean(shell);
 		if (stream.pendingArmCount === 0) {
 			return new Response(
-				wholeDocument(shell, pageHtml, fragment, documentLoads),
+				wholeDocument(leanShell, pageHtml, fragment, documentLoads),
 				http.commit(status, headers),
 			);
 		}
 		const placed = placePage(shell, DOCUMENT_CHILDREN_PLACEHOLDER, pageHtml);
 		// A fragment is a whole region document first; each settled arm then follows on its own, delimited.
 		const prefix = fragment
-			? fragmentDocument(shell, pageHtml, documentLoads) + FRAGMENT_REGION_END
+			? fragmentDocument(leanShell, pageHtml, documentLoads) + FRAGMENT_REGION_END
 			: placed.prefix;
 		const suffix = fragment ? '' : placed.suffix;
 		const appendEnd = fragment ? FRAGMENT_APPEND_END : '';
@@ -1538,6 +1555,7 @@ interface FragmentBridge {
 	readonly viewportSource: string;
 	readonly entryImports: readonly string[];
 	readonly prefetch: PrefetchPolicy;
+	readonly headTexts: boolean;
 	readonly pages: readonly string[];
 }
 
@@ -1562,6 +1580,11 @@ function boundFragmentRun(
 	return `(d,...a)=>(${fragment.runSource})(d,${escapeScriptJson(config)},...a${viewport})`;
 }
 
+/** On a head script or style of an in-place answer: the name of the text its asker holds. */
+const HEAD_TEXT_ATTRIBUTE = 'data-markless-head-text';
+/** The names a page fetch says its document's head holds; on the answer, those it left out. */
+const HEAD_TEXTS_HEADER = 'x-markless-head-texts';
+
 function fragmentConfig(
 	fragment: FragmentBridge,
 	documentLoads: boolean,
@@ -1571,6 +1594,7 @@ function fragmentConfig(
 		entryImports: fragment.entryImports,
 		swapModulesAttribute: SWAP_MODULES_SCRIPT_ATTRIBUTE,
 		heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER],
+		...(fragment.headTexts && { heldHead: [HEAD_TEXT_ATTRIBUTE, HEAD_TEXTS_HEADER, HEAD_TEXT_CHARS] }),
 		heldReferences: HELD_REFERENCES,
 		linkAttribute: LINK_ATTRIBUTE,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,

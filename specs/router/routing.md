@@ -312,6 +312,14 @@ URL itself answers the whole document.
   no visit downloads it ahead of need. A cache may serve either form: the swap
   fetches the file for a text the tab lacks, and a script served as references
   also fetches it by itself when run, as an older tab does after a deploy.
+- A fragment does not send the document's inline head scripts and styles again.
+  A page fetch names those its document holds, each by a hash of its text, in
+  `x-markless-head-texts`; the answer leaves those texts out, names what it left
+  out in the same header and varies on it. The text goes back in before anything
+  reads the answer, so the swap sees the page as it is served whole. An answer
+  that leaves out a text the document does not hold loads the page as a document.
+  An app whose `document.tsrx` writes no such text in its head ships none of the
+  code for this.
 - A fragment carries no early event capture: the document it lands in finished
   loading.
 - A redirect off the fragment path answers with a whole document; the router

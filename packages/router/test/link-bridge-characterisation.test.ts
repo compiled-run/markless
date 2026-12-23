@@ -137,6 +137,7 @@ function bridge(options: BridgeOptions = {}) {
 			hoverDwellMs: DWELL_MS,
 			requestPrefix: '/_fragment',
 			heldTexts: ['data-texts', 'x-texts'],
+			heldHead: ['data-head-text', 'x-head-texts', 100],
 			prefetchAttribute: PREFETCH,
 			idleBytesPerSecond: 1,
 			idleMeasuredBytes: 1,
