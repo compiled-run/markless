@@ -924,6 +924,10 @@ export function runFragmentNavigation(
 	let landing: string | undefined;
 	const queueLanding = () => {
 		if (!landing || landing === state.shown || state.visited.has(landing) || state.landing) return;
+		// A page over what a guess may read would only be thrown away again; its own document tells its size.
+		const sent = w.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+		if (sent && (sent.encodedBodySize > config.idleFragmentBytes || sent.decodedBodySize > config.idleFragmentDecodedBytes))
+			return;
 		const url = new URL(landing, location.href);
 		if (isPage(url.pathname)) idleQueue.unshift(url);
 	};

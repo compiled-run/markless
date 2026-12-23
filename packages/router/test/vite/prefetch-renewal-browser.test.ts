@@ -35,7 +35,7 @@ afterAll(async () => {
 	for (const server of servers) server.close();
 });
 
-type Setup = { readonly ttlMs: number; readonly links?: number };
+type Setup = { readonly ttlMs: number; readonly links?: number; readonly landingBytes?: number };
 
 function config(setup: Setup): FragmentNavigationConfig {
 	const policy = prefetchPolicy({ idle: 'all' });
@@ -99,7 +99,7 @@ function landing(setup: Setup): string {
 		['/', []],
 		...Array.from({ length: count }, (_, i) => [`/p/${i}`, []]),
 	]);
-	return `<!doctype html><html><head></head><body style="margin:0">${links}<p>no links here</p><script>
+	return `<!doctype html><html><head></head><body style="margin:0">${links}<p>no links here</p><!--${'x'.repeat(setup.landingBytes ?? 0)}--><script>
 const d = document;
 d.__marklessFragmentIdle = Promise.resolve(true);
 const navigate = async (_d, url) => {
@@ -289,6 +289,15 @@ describe('the page the visit began on, once left', () => {
 		await s.rest(ANSWER_MS * 2 + 300);
 		expect(await held(s)).toBe(true);
 		expect(await asked(s)).toBe(1);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('is never asked for when it is over the size a guess may read', async () => {
+		const s = await open({ ttlMs: 30_000, landingBytes: FRAGMENT_IDLE_FRAGMENT_BYTES });
+		await s.press('/p/0');
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await asked(s)).toBe(0);
 		expect(s.errors).toEqual([]);
 		await s.page.close();
 	});

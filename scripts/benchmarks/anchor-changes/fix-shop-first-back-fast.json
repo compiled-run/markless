@@ -16,9 +16,33 @@
 				"loadWeight",
 				"linux-x64",
 				"bench /",
+				"executedChars"
+			],
+			"delta": 166,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 423,
+			"delta": 424,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 166,
 			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
 			"date": "2026-12-23"
 		},
@@ -30,7 +54,19 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 423,
+			"delta": 424,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"executedChars"
+			],
+			"delta": 166,
 			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
 			"date": "2026-12-23"
 		},
@@ -42,7 +78,19 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 423,
+			"delta": 424,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 189,
 			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
 			"date": "2026-12-23"
 		},
@@ -54,7 +102,19 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 7793,
+			"delta": 7794,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 189,
 			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
 			"date": "2026-12-23"
 		},
@@ -66,7 +126,19 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 4765,
+			"delta": 4766,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 189,
 			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
 			"date": "2026-12-23"
 		},
@@ -78,7 +150,7 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 7793,
+			"delta": 7794,
 			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
 			"date": "2026-12-23"
 		}
