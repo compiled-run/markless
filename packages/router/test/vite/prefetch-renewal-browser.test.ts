@@ -54,6 +54,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		retireProperty: 'x',
 		handlingProperty: 'x',
 		reaskProperty: 'x',
+		editedProperty: '__edited',
 		sharedInstances: ['x', 'x'],
 		streamExecutorGlobal: 'x',
 		streamedArmSelector: 'x',

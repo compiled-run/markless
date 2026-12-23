@@ -33,6 +33,7 @@ import {
 	CONTAINER_HANDLING_PROPERTY,
 	CONTAINER_REASK_PROPERTY,
 	CONTAINER_RETIRE_PROPERTY,
+	EDITED_FIELDS,
 } from '@markless/web/render-to-string';
 import {
 	CONTAINER_ATTRIBUTE,
@@ -1607,6 +1608,7 @@ function fragmentConfig(
 		retireProperty: CONTAINER_RETIRE_PROPERTY,
 		handlingProperty: CONTAINER_HANDLING_PROPERTY,
 		reaskProperty: CONTAINER_REASK_PROPERTY,
+		editedProperty: EDITED_FIELDS,
 		sharedInstances: [PROTOCOL_SHARED_INSTANCES_PROPERTY, RESUME_MODULE_ATTRIBUTE],
 		streamExecutorGlobal: STREAM_ARM_EXECUTOR_GLOBAL,
 		streamedArmSelector: STREAMED_ARM_SELECTOR,

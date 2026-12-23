@@ -123,6 +123,13 @@ render of a `#/` route.
   scripts are always fresh nodes and run again, `<template>` elements are always
   replaced, a custom element is replaced unless it is unchanged, and a form
   control shows the value the server rendered for the next page.
+- A navigation that keeps the path leaves alone every field the person changed
+  after asking for it: its value or choice, cursor, selection and a word still
+  being composed. The request was sent without that change, so the answer knows
+  nothing of it. Fields they did not touch since show the server's value. A
+  field the swap or a streamed part replaces hands its value and selection to
+  the one in its place. A form sent in place counts from its own submit. A
+  navigation to another path starts every field fresh.
 - The address changes when the navigation commits: in the task that swaps the
   next page in, so the address bar never names a page that is not on screen.
   Its history entry is added at the click, still naming the page shown (marked

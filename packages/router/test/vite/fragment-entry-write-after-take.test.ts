@@ -98,6 +98,7 @@ async function install(page: Page): Promise<void> {
 			retireProperty: '__retire',
 			handlingProperty: '__handling',
 			reaskProperty: '__reask',
+			editedProperty: '__edited',
 			sharedInstances: ['__shared', 'data-shared-resume'],
 			streamExecutorGlobal: '__exec',
 			streamedArmSelector: 'template[data-streamed]',

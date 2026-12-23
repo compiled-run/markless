@@ -1,5 +1,6 @@
 import type { ProtocolSubmitEventFacts } from '@markless/serializer/protocol';
 import { IN_PLACE_LOCATION_HEADER, IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
+import { EDITED_FIELDS } from './inline/in-place-navigation.ts';
 import type { KeptSubmission } from './inline/sync-policy-core.ts';
 import { followed } from './resume-return-reask.ts';
 import { holdSubmit } from './submit-hold.ts';
@@ -39,13 +40,21 @@ async function failure(response: Response): Promise<Error> {
 const pageKey = (url: URL) => url.pathname + url.search;
 
 // A click on a link to the page: the router, when the app has one, swaps it in place; otherwise the browser loads it.
-function follow(url: URL): void {
+// `edited` are the fields changed since the save was sent: they outrank the page it leads to as well.
+function follow(url: URL, edited: ReadonlySet<EventTarget>): void {
 	const link = document.createElement('a');
 	link.href = url.href;
 	link.hidden = true;
 	document.body.append(link);
 	try {
 		link.click();
+		// The router starts this set in the click, or finds it here when its code is still loading.
+		const page = document as { [EDITED_FIELDS]?: Set<EventTarget> };
+		if (!page[EDITED_FIELDS]) {
+			page[EDITED_FIELDS] = new Set();
+			addEventListener('input', (event) => page[EDITED_FIELDS]!.add(event.target!), true);
+		}
+		for (const field of edited) page[EDITED_FIELDS]!.add(field);
 	} finally {
 		link.remove();
 	}
@@ -68,6 +77,23 @@ export async function sendInPlace(
 	const form = event.target as HTMLFormElement;
 	const by = event.submitter;
 	held(holdSubmit(form, by, sent, record.authoredSubmitAriaDisabled));
+	const edited = new Set<EventTarget>();
+	const note = (event: Event) => edited.add(event.target!);
+	addEventListener('input', note, true);
+	try {
+		await send(form, by, kept, record, edited);
+	} finally {
+		removeEventListener('input', note, true);
+	}
+}
+
+async function send(
+	form: HTMLFormElement,
+	by: HTMLElement | null,
+	kept: KeptSubmission,
+	record: ProtocolSubmitEventFacts,
+	edited: ReadonlySet<EventTarget>,
+): Promise<void> {
 	const relList = Object.getOwnPropertyDescriptor(
 		HTMLFormElement.prototype,
 		'relList',
@@ -107,7 +133,7 @@ export async function sendInPlace(
 		// Fields changed since the press hold what the person typed next, so they are kept.
 		const fresh = record.inPlaceSubmit === 'reset' && unchanged(form, by, kept.data);
 		if (landed && pageKey(landed) !== pageKey(new URL(location.href))) {
-			follow(landed);
+			follow(landed, edited);
 			// A page updated in place commits the address in the click and stays; any other page is swapped or loaded later.
 			if (pageKey(new URL(location.href)) !== pageKey(landed)) return;
 		}
