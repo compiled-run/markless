@@ -60,6 +60,8 @@ export interface FragmentNavigationConfig {
 	readonly heldChars: number;
 	// At most this many unused prefetches may still be streaming; starting another cancels the oldest.
 	readonly prefetchConnections: number;
+	// How long after a press the page starts nothing new ahead of need.
+	readonly pressHoldMs: number;
 	// Wire bytes viewport and idle fetches may spend per page shown.
 	readonly guessBudget: number;
 	// Development and tests: a move a lifecycle does not allow throws; in production it is reported and recovers.

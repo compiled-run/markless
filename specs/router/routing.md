@@ -460,6 +460,12 @@ site that is not a read (as it starts and as it ends), drops every kept page,
 so a page fetched before the visitor's own save is never shown after it. Apps
 that fetch nothing ahead build without this code.
 
+Fetching ahead never competes with a press. The code of pages guessed ahead
+comes two files at a time. A press, a touch or a key stops new guesses for
+`FRAGMENT_PRESS_HOLD_MS` (1 s), or until the page a link press asked for is on
+screen. Off a link it also drops the pages still arriving, which are guessed
+again afterwards. A pressed link's own page and code start at once.
+
 Guessing (the viewport and idle triggers) has one state per tab: paused while
 a navigation is on its way, then for each page shown: shown, armed at the
 main thread's first idle moment after it (nothing is guessed, and no guess

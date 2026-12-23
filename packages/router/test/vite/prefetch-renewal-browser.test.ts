@@ -73,6 +73,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		prefetchTtlMs: setup.ttlMs,
 		heldChars: FRAGMENT_HELD_CHARS,
 		prefetchConnections: policy.concurrency,
+		pressHoldMs: 1000,
 		guessBudget: policy.budget,
 		prefetchMarks: PREFETCH_MARKS,
 		strictMoves: true,
