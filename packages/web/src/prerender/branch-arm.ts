@@ -1,3 +1,4 @@
+import { marklessSsrArmListIds, withEnclosedLists } from '../fns/ssr.ts';
 import type { ResumeArmRecordSet } from '../resume-types.ts';
 
 // A flip whose arm holds a component that has to run cannot be rebuilt from
@@ -33,8 +34,10 @@ type BranchRangeInput = {
 		readonly domUpdates?: ReadonlyArray<HostedRecord>;
 		readonly behaviors: ReadonlyArray<HostedRecord>;
 		readonly elementHandles: ReadonlyArray<HostedRecord>;
-		readonly keyedRepeats?: ReadonlyArray<{ readonly parentHostNodeId: string }>;
+		readonly keyedRepeats?: ResumeArmRecordSet['keyedRepeats'];
 	};
+	/** The branches inside this one, which the commit wires with the lists their arms hold. */
+	readonly inside?: ResumeArmRecordSet['branches'];
 };
 
 /**
@@ -63,8 +66,11 @@ export function prerenderBranchArm(input: BranchRangeInput): {
 	const armHostIds = new Set(locators.map((locator) => locator.hostNodeId));
 	const inRange = <T extends HostedRecord>(records: ReadonlyArray<T> | undefined) =>
 		(records ?? []).filter((record) => armHostIds.has(record.hostNodeId));
-	const keyedRepeats = (input.view.keyedRepeats ?? []).filter((record) =>
-		armHostIds.has(record.parentHostNodeId),
+	const repeats = input.view.keyedRepeats ?? [];
+	// An inner arm renders its lists' parents, so no locator names them: they go with the branch that holds them.
+	const branchLists = withEnclosedLists(marklessSsrArmListIds(input.inside ?? []), repeats);
+	const keyedRepeats = repeats.filter(
+		(record) => armHostIds.has(record.parentHostNodeId) || branchLists.has(record.id),
 	);
 	return {
 		html: anchor.html,

@@ -1482,7 +1482,10 @@ export function marklessSsrArmizeBranches(
 	});
 }
 // A list inside another list's rows is wired through its enclosing list, so it stays wherever that list's record goes.
-function withEnclosedLists(ids: ReadonlyArray<string>, repeats: ReadonlyArray<SsrKeyedRepeatRecord>): Set<string> {
+export function withEnclosedLists(
+	ids: ReadonlyArray<string>,
+	repeats: ReadonlyArray<Pick<SsrKeyedRepeatRecord, 'id' | 'enclosingRow'>>,
+): Set<string> {
 	const lists = new Set(ids);
 	for (let grew = lists.size > 0; grew; ) {
 		grew = false;
@@ -1495,7 +1498,11 @@ function withEnclosedLists(ids: ReadonlyArray<string>, repeats: ReadonlyArray<Ss
 	return lists;
 }
 // The page record ids of the lists whose parent element the branches' arms render.
-function marklessSsrArmListIds(branches: ReadonlyArray<SsrBranchRecord>): string[] {
+export function marklessSsrArmListIds(
+	branches: ReadonlyArray<{
+		readonly armRecords?: ReadonlyArray<{ readonly repeatParents?: ReadonlyArray<{ readonly repeatId: string }> }>;
+	}>,
+): string[] {
 	return branches.flatMap((branch) =>
 		(branch.armRecords ?? []).flatMap((arm) => (arm.repeatParents ?? []).map((list) => list.repeatId)),
 	);

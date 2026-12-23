@@ -549,9 +549,13 @@ export async function renderPrerenderBranch(
 			cells: freshArmCells(output, cellIds),
 			...placed,
 		};
+	const range = records.view.branches?.find((candidate) => candidate.id === siteId);
+	const nested = range ? boundariesInside(records.view, range) : [];
+	const flips = range ? branchesInside(records.view, range) : [];
 	const arm = prerenderBranchArm({
 		structure: output.structure,
 		branchSiteId: drawnAt + siteId,
+		inside: flips,
 		// The structure's element ranges count the render's own elements; the
 		// prepared view has already shifted for the container root, so the range
 		// has to be read off the render's own locators.
@@ -564,14 +568,19 @@ export async function renderPrerenderBranch(
 			| ReadonlyArray<{ readonly id: string; readonly servedArmRecords?: ResumeArmRecordSet }>
 			| undefined
 	)?.find((branch) => branch.id === siteId)?.servedArmRecords;
-	const range = records.view.branches?.find((candidate) => candidate.id === siteId);
-	const nested = range ? boundariesInside(records.view, range) : [];
-	const flips = range ? branchesInside(records.view, range) : [];
 	const armRecords = served ?? arm.armRecords;
+	// The lists of the branches inside stayed in the page's view, where a flip finds nothing: they go with this arm.
+	const lists = [
+		...(armRecords.keyedRepeats ?? []),
+		...(served ? (arm.armRecords.keyedRepeats ?? []) : []).filter(
+			(list) => !served?.keyedRepeats?.some((own) => own.id === list.id),
+		),
+	];
 	return {
 		...arm,
 		armRecords: {
 			...armRecords,
+			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
 		},
@@ -608,9 +617,15 @@ function armBranchRange(
 	if (!owner || !served || Array.isArray(served))
 		throw new Error(`MARKLESS_PRERENDER_BRANCH_MISSING: ${branchSiteId}`);
 	const set = served as ResumeArmRecordSet;
+	// Branches the range's markup holds flip inside it, so the commit wires them again.
+	const outer = new Map(anchors.map((anchor) => [anchor.id, anchor.outer]));
+	const inRange = (id: string | undefined): boolean =>
+		id !== undefined && (outer.get(id) === range.id || inRange(outer.get(id)));
+	const branches = (set.branches ?? []).filter((branch) => inRange(drawnAt + branch.id));
 	const arm = prerenderBranchArm({
 		structure: { anchors: [{ ...range, kind: 'branch' }] },
 		branchSiteId: range.id,
+		inside: branches,
 		view: {
 			...set,
 			locators: set.locators.map((locator) => ({
@@ -637,11 +652,6 @@ function armBranchRange(
 				index: boundary.endAnchor.index - range.startIndex,
 			},
 		}));
-	// Branches the range's markup holds flip inside it, so the commit wires them again.
-	const outer = new Map(anchors.map((anchor) => [anchor.id, anchor.outer]));
-	const inRange = (id: string | undefined): boolean =>
-		id !== undefined && (outer.get(id) === range.id || inRange(outer.get(id)));
-	const branches = (set.branches ?? []).filter((branch) => inRange(drawnAt + branch.id));
 	return {
 		...arm,
 		armRecords: {
