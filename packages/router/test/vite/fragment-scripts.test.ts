@@ -56,7 +56,7 @@ type Session = {
 	readonly asked: { readonly path: string; readonly held: string }[];
 };
 
-async function open(browser: Browser, path: string): Promise<Session> {
+async function open(browser: Browser, path: string, prepare?: (page: Page) => Promise<unknown>): Promise<Session> {
 	const page = await browser.newPage();
 	const errors: string[] = [];
 	const documents: string[] = [];
@@ -72,6 +72,7 @@ async function open(browser: Browser, path: string): Promise<Session> {
 		if (request.resourceType() === 'document' && !fragment)
 			documents.push(url.pathname);
 	});
+	await prepare?.(page);
 	await page.goto(origin + path, { waitUntil: 'load' });
 	return { page, errors, documents, asked };
 }
@@ -171,13 +172,17 @@ for (const [name, browserType] of [
 		});
 
 		test('a page boots from the scripts the landing held, without waiting for their file', async () => {
-			const { page, errors, asked } = await open(browser, '/library');
+			let answering = true;
+			// Routed from the start: Playwright misses a request made while a route is being added.
+			const { page, errors, asked } = await open(browser, '/library', (opened) =>
+				opened.route('**/page-scripts-*.js', (route) => (answering ? route.continue() : undefined)),
+			);
 			await settled(page);
 			const held = page.locator(`script[${HELD_TEXTS_ATTRIBUTE}]`).first();
 			const file = (await held.getAttribute(HELD_TEXTS_ATTRIBUTE))!.split('#')[0]!;
 			expect((await fetch(origin + file)).headers.get('cache-control')).toContain('immutable');
 			// Never answered: whatever waits for it never happens.
-			await page.route(origin + file, () => {});
+			answering = false;
 			await page.locator('[data-go="plain"]').click();
 			await landedOn(page, 'plain');
 			await page.locator('[data-go="library"]').click();
