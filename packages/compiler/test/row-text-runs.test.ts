@@ -144,6 +144,6 @@ test('text decided by a prop names the prop, so the build checks every caller', 
 		'{ label }: { readonly label: string }',
 	);
 	expect(warnings.map((entry) => entry.decidedByProps)).toEqual([
-		{ componentName: 'Page', props: ['label'] },
+		{ componentName: 'Page', props: ['label'], warns: true },
 	]);
 });

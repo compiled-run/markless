@@ -45,6 +45,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	armWidgets?: boolean;
 	// Set the same way, by file, once a client build found a caller changing a prop that decides an @if only the browser can render.
 	changingProps?: ReadonlyMap<string, ChangingProps>;
+	// What this build already said about rows a changing prop leaves stale.
+	warnedPropFlow?: Set<string>;
 	// The build driver runs that second client build; a client build without it refuses such a @for or @if instead.
 	joinedKeysRebuild?: boolean;
 	// Set per build: a page no file imports, so only the router renders it and its props never change.

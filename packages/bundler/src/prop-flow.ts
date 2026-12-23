@@ -41,6 +41,8 @@ export type ModulePropFlow = {
 		readonly props: ReadonlyArray<string>;
 		readonly message: string;
 		readonly docsUrl?: string;
+		/** What to do about it, for a finding a changing prop only warns about; without it the build stops. */
+		readonly warnsWith?: string;
 		/** The @if ships no code to change what it shows, so a caller that changes the prop leaves the browser asking for code nobody wrote. */
 		readonly shipsNoFlip?: true;
 		/** The browser can render what the @if shows: `linked` when the module was compiled to, for a caller that changes the prop. */
@@ -126,6 +128,9 @@ export function modulePropFlow(
 							props: diagnostic.decidedByProps.props,
 							message: diagnostic.message,
 							...(diagnostic.docsUrl ? { docsUrl: diagnostic.docsUrl } : {}),
+							...(diagnostic.decidedByProps.warns
+								? { warnsWith: diagnostic.suggestions?.[0]?.message ?? '' }
+								: {}),
 							...(branch ? { shipsNoFlip: true as const } : {}),
 							...(branch?.browserRender ? { browserRender: branch.browserRender } : {}),
 							...(branch?.rootsWidgets ? { rootsWidgets: true as const } : {}),
@@ -658,9 +663,19 @@ export class PropFlowRegistry {
 	 * renders the `changingProps` arms in the browser follows, so only what that render cannot answer is refused.
 	 */
 	decidedRefusals(linksNext = false): ReadonlyArray<PropFlowRefusal> {
+		return this.#brokenVerdicts(linksNext, false);
+	}
+
+	/** One message per prop-decided finding that ships anyway although some caller changes the prop. */
+	warnings(): ReadonlyArray<string> {
+		return this.#brokenVerdicts(false, true).map((finding) => finding.message);
+	}
+
+	#brokenVerdicts(linksNext: boolean, warns: boolean): ReadonlyArray<PropFlowRefusal> {
 		const refusals: PropFlowRefusal[] = [];
 		for (const [source, { flow }] of this.#modules)
 			for (const decided of flow.decided) {
+				if ((decided.warnsWith !== undefined) !== warns) continue;
 				// A changed row item builds its row again instead of flipping the @if inside it.
 				const rowsOnly = decided.browserRender === 'linked' || (linksNext && decided.browserRender === 'available');
 				for (const prop of decided.props) {
@@ -948,6 +963,8 @@ function refusalMessage(
 ): string {
 	const where = decided.position ? `${source}:${decided.position.line}:${decided.position.column}` : source;
 	const at = `${where}: <${decided.componentName}>: ${decided.message}`;
+	if (decided.warnsWith !== undefined)
+		return `${decided.code}: ${at} The prop \`${prop}\` changes: ${reason} ${decided.warnsWith}${decided.docsUrl ? `\n${decided.docsUrl}` : ''}`;
 	switch (decided.code) {
 		case 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED':
 			return `MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: ${at} Its test reads the prop \`${prop}\`, and ${reason} Keep that state in <${decided.componentName}>, which holds the @if, instead of passing it as \`${prop}\`: the browser can then render the content each time it shows. Or pass \`${prop}\` a value that does not change. As a last resort, render the content outside the @if and hide it with the \`hidden\` attribute; hidden content stays in the page.`;

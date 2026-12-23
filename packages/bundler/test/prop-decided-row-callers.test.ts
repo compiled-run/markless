@@ -57,7 +57,7 @@ export function Tree({ nodes }) @{
 }
 `;
 
-async function buildPage(name: string, files: Readonly<Record<string, string>>) {
+async function buildPage(name: string, files: Readonly<Record<string, string>>, warnings?: string[]) {
 	const directory = await mkdtemp(resolve(root, `.prop-decided-rows-${name}-`));
 	try {
 		for (const [file, source] of Object.entries({
@@ -75,6 +75,7 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>) 
 				write: false,
 				target: 'es2022',
 				rolldownOptions: {
+					onwarn: (warning) => void warnings?.push(warning.message ?? String(warning)),
 					input: resolve(directory, 'page.tsrx'),
 					preserveEntrySignatures: 'exports-only',
 				},
@@ -421,3 +422,55 @@ for (const [name, imports, tag] of [
 		).rejects.toThrow(/<PillTable>: This @for row holds @if/);
 	});
 }
+
+// Rows of a list that never changes, whose text the browser cannot place when the prop changes.
+const slots = `
+import Chip from './chip.tsrx';
+
+const SLOTS = [0, 1, 2, 3];
+const at = (items, slot) => items[slot] ?? '';
+
+export function Slots({ items }) @{
+	<ul>
+		@for (const slot of SLOTS; key slot) {
+			<li><Chip label={'slot'} /><Chip label={'value'} /><b>{at(items, slot)} so far</b></li>
+		}
+	</ul>
+}
+`;
+
+test('a row value a changing prop leaves stale warns with what to do, and says nothing when callers pass a fixed value', async () => {
+	const fixed: string[] = [];
+	await buildPage('stale-fixed', {
+		'slots.tsrx': slots,
+		'page.tsrx': `
+import { Slots } from './slots.tsrx';
+
+export default function Page() @{
+	<Slots items={['a', 'b']} />
+}
+`,
+	}, fixed);
+	expect(fixed.filter((message) => message.includes('ROW_VALUE_UNPAINTED'))).toEqual([]);
+	const changing: string[] = [];
+	await buildPage('stale-changing', {
+		'slots.tsrx': slots,
+		'page.tsrx': `
+import { state } from '@markless/core';
+import { Slots } from './slots.tsrx';
+
+export default function Page() @{
+	let items = state(['a', 'b']);
+	<main>
+		<button type="button" onClick={() => (items = ['c'])}>swap</button>
+		<Slots items={items} />
+	</main>
+}
+`,
+	}, changing);
+	expect(changing.filter((message) => message.includes('ROW_VALUE_UNPAINTED'))).toEqual([
+		expect.stringMatching(
+			/slots\.tsrx:\d+:\d+: <Slots>: This @for row over slot .*The prop `items` changes: <Page> in .*page\.tsrx passes it `items`, which changes\. .*(element of its own|component of its own)/s,
+		),
+	]);
+});

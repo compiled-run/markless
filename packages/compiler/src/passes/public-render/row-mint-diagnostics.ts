@@ -181,7 +181,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 						node,
 						filename: input.filename,
 					}),
-					...(decidedByProps ? { decidedByProps } : {}),
+					...(decidedByProps ? { decidedByProps: { ...decidedByProps, warns: true as const } } : {}),
 				});
 		};
 		if (record?.rowTemplate ?? record?.rowComponent ?? record?.fixed) {
@@ -241,7 +241,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 					node,
 					filename: input.filename,
 				}),
-				...(decidedByProps ? { decidedByProps } : {}),
+				...(decidedByProps ? { decidedByProps: { ...decidedByProps, warns: true as const } } : {}),
 			});
 		for (const read of input.semanticGraph.templateReads) {
 			if (read.keyedRepeatId !== repeat.id) continue;
