@@ -204,6 +204,15 @@ test('closing an @if and changing what an @if inside it tests, in one handler, c
 	await page.close();
 });
 
+test('an @if closes that holds a @try with an @if on what it loaded', async () => {
+	const { page, errors } = await open('/close-with-loaded-if');
+	await expect.poll(() => text(page, '[data-loaded-dialog] p')).toBe('Teapot');
+	await page.click('[data-loaded-close]');
+	await expect.poll(() => page.locator('[data-loaded-dialog]').count()).toBe(0);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('an async value in its own element beside a state hole in @try survives a click', async () => {
 	const { page, errors } = await open('/try-button');
 	await page.locator('[data-try-button]').waitFor();
