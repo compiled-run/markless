@@ -498,7 +498,8 @@ Back to the page the visit began on needs no request either. Its document held
 the only copy of it, so the first page navigated to fetches it first at idle,
 under the idle trigger's network rule and the page's budget. A click made while it
 is still arriving does not cancel it: it is low priority, and every page until then
-would ask for it again. It is kept for
+would ask for it again. A page whose own document was over the size a guess
+may read is not fetched, since it would only be thrown away. It is kept for
 Back past the 30 s, until a write; the write's answer fetches it again. Shown by
 Back after that time, it loads its async values again quietly, as any page Back
 returns to does.
