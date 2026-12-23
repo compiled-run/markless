@@ -238,6 +238,15 @@ test('what a component shows in its @try starts afresh each time an @if opens it
 	await page.close();
 });
 
+test('an @if closes that holds a @try with an @if on what it loaded', async () => {
+	const { page, errors } = await open('/close-with-loaded-if');
+	await expect.poll(() => text(page, '[data-loaded-dialog] p')).toBe('Teapot');
+	await page.click('[data-loaded-close]');
+	await expect.poll(() => page.locator('[data-loaded-dialog]').count()).toBe(0);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('an async value in its own element beside a state hole in @try survives a click', async () => {
 	const { page, errors } = await open('/try-button');
 	await page.locator('[data-try-button]').waitFor();
