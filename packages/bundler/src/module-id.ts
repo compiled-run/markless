@@ -149,7 +149,7 @@ export function symbolExecutionLogId(virtualModuleId: string, root: string | und
 }
 
 const EMBEDDED_SOURCE_RE = new RegExp(
-	`^(${String.fromCharCode(0)}?(?:virtual:markless:[a-z-]+:|imported:))([^:?]*)(.*)$`,
+	`^(${String.fromCharCode(0)}?(?:virtual:markless:[a-z-]+:|imported:))((?:[A-Za-z]:(?=/))?[^:?]*)(.*)$`,
 	's',
 );
 
