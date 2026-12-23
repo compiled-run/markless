@@ -691,7 +691,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		: undefined;
 	const recordsModule =
 		refersToRecords && servedRenderData
-			? compiledRecordsModule(compiled, compiledRecordsId(encodedModuleId), input, servedRenderData)
+			? compiledRecordsModule(compiled, compiledRecordsId(encodedModuleId), input)
 			: undefined;
 	const virtualModules: MarklessVirtualModule[] = [
 		...(compiled.publicRenderModule.renderDataModuleSource
@@ -1607,7 +1607,6 @@ function compiledRecordsModule(
 	compiled: CompileTsrxModuleResult,
 	id: string,
 	input: TransformTsrxModuleInput,
-	served: ServedRenderDataArtifact,
 ): CompiledRecordsModule {
 	const sets = new Map<string, { readonly at: number; readonly set: RecordSet }>();
 	const held = new Map<string, readonly [state: number, view: number]>();
@@ -1619,8 +1618,6 @@ function compiledRecordsModule(
 	};
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const record = definition as Readonly<Record<string, unknown>>;
-		// Records a landing's own code does not read would only be a file for it to download: a page serves those in full.
-		if (!('view' in servedDefinition(record, served, record.rootsWidget))) continue;
 		const own = [record.state, record.view] as RecordSet[];
 		// JSON text cannot carry a non-finite number, so such records stay literals in the render data.
 		if (!own.every((set) => set && jsonSourceWithNonFiniteNumbers(set) === JSON.stringify(set))) continue;

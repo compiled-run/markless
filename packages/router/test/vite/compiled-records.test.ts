@@ -90,35 +90,6 @@ export default function Clock({ params }: { readonly params: { readonly id: stri
 	</main>
 }
 `,
-	// The browser never renders this one, so a landing needs none of its records.
-	'components/panel.tsrx': `import { state } from '@markless/core';
-
-export function Panel({ name }: { readonly name: string }) @{
-	let open = state(false);
-
-	<div>
-		${latches}
-	</div>
-}
-`,
-	'pages/still/[id].tsrx': `import { state } from '@markless/core';
-import { Jar } from '../../components/jar.tsrx';
-import { Panel } from '../../components/panel.tsrx';
-
-export default function Still({ params }: { readonly params: { readonly id: string } }) @{
-	let added = state<string[]>([]);
-
-	<main>
-		<Panel name={params.id} />
-		<ul>
-			@for (const name of [params.id, ...added]; index place; key name) {
-				<li><Jar name={name} place={place} /></li>
-			}
-		</ul>
-		<button type="button" onClick={() => (added = [...added, 'new' + added.length])}>add</button>
-	</main>
-}
-`,
 	'pages/small.tsrx': `import { state } from '@markless/core';
 
 export default function Small() @{
@@ -196,23 +167,6 @@ describe('a page served as references to its compiled records', () => {
 		expect(routes.records['pages/about.tsrx'] ?? []).toSatisfy((files: string[]) =>
 			files.every((href) => !about.includes(href)),
 		);
-	});
-
-	test('a component the browser never renders is served its records, and no file holds them', async () => {
-		const answer = JSON.parse(script(await text(`${FRAGMENT_PATH_PREFIX}/still/one`), 'view')) as {
-			compiled?: { lists: Record<string, unknown[]> };
-		};
-		expect(answer.compiled).toBeDefined();
-		const { chunks } = JSON.parse(
-			await readFile(join(root, '.output/markless/build/byte-attribution.json'), 'utf8'),
-		) as { chunks: Record<string, { modules: Array<[kind: string, id: string, bytes: number]> }> };
-		const bytes = (name: string) =>
-			Object.values(chunks)
-				.flatMap(({ modules }) => modules)
-				.filter(([, id]) => id.endsWith(`render-data-records:components/${name}.tsrx`))
-				.reduce((sum, [, , size]) => sum + size, 0);
-		expect(bytes('jar')).toBeGreaterThan(5000);
-		expect(bytes('panel')).toBeLessThan(500);
 	});
 
 	test('records two components share are held once', () => {
