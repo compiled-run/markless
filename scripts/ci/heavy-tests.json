@@ -288,7 +288,7 @@
 		},
 		{
 			"test": "packages/cli/test/starter-packed-install.test.ts",
-			"why": "runs `pnpm build`, packs every release package, installs each starter with pnpm 12 and runs its `vp build` through spawnSync"
+			"why": "runs `pnpm build`, packs every release package, creates each starter with npm, pnpm 12 and bun and runs its `vp build` in child processes"
 		},
 		{
 			"test": "packages/router/test/navigation-chunk.test.ts",

@@ -56,7 +56,7 @@
 	"peerDependencies": {
 		"@tsrx/typescript-plugin": "0.3.112",
 		"@volar/typescript": "~2.4.28",
-		"typescript": "^5.9.3 || ^7.1.1-rc"
+		"typescript": "^5.9.3 || ^7.1.0"
 	},
 	"peerDependenciesMeta": {
 		"@tsrx/typescript-plugin": {

@@ -35,9 +35,12 @@ function unmetPeers(app: Manifest): string[] {
 	const pinned = { ...app.dependencies, ...app.devDependencies };
 	const unmet: string[] = [];
 	const seen = new Set<string>();
-	const pending = Object.keys(pinned)
-		.filter((name) => workspace.has(name))
-		.map((name) => workspace.get(name)!);
+	const pending = Object.keys(pinned).map((name) => {
+		const dir = workspace.get(name) ?? installedPackageDir(name, repoRoot);
+		if (!dir)
+			throw new Error(`this checkout does not install ${name}, so its peers cannot be read`);
+		return dir;
+	});
 	while (pending.length > 0) {
 		const dir = pending.pop()!;
 		if (seen.has(dir)) continue;
@@ -48,7 +51,8 @@ function unmetPeers(app: Manifest): string[] {
 			// An optional peer is still checked when the app installs it.
 			if (!version || app.overrides?.[peer]) continue;
 			const range = declared === 'catalog:' ? catalog[peer]! : declared;
-			if (!satisfies(version, range, { includePrerelease: true }))
+			// As npm reads it: `^7.0.0` does not take the release candidate 7.1.1-rc.
+			if (!satisfies(version, range))
 				unmet.push(`${manifest.name} wants ${peer}@${range}, the app pins ${version}`);
 		}
 		for (const dependency of Object.keys(manifest.dependencies ?? {})) {
@@ -75,5 +79,14 @@ test('every starter format pins the vite-plus, vite alias, TypeScript 7 and cont
 });
 
 test('every peer the node starter installs accepts what the starter pins, so npm installs it without --legacy-peer-deps', () => {
-	expect(unmetPeers(json('../templates/formats/node/package.json'))).toEqual([]);
+	const starter = json('../templates/formats/node/package.json');
+	expect(unmetPeers(starter)).toEqual([]);
+
+	const candidate = {
+		...starter,
+		devDependencies: { ...starter.devDependencies, typescript: '7.1.1-rc' },
+	};
+	expect(unmetPeers(candidate).join('\n')).toContain(
+		'@voidzero-dev/vite-plus-core wants typescript@',
+	);
 });
