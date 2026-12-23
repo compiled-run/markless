@@ -385,15 +385,12 @@ function armIndexTest(
 ): { readonly testComputedGraphNodeId?: string; readonly testReadsRowItem?: true } {
 	if (reads.some((read) => readsShadowingRowItem(read, state))) return { testReadsRowItem: true };
 	const readSources: GraphReadSource[] = [];
-	for (const read of reads) {
+	const readable = reads.every((read) => {
 		const sources = pureCompositeReadSources(read, state, BRANCH_CONDITION_READ_OPTIONS);
-		if (!sources) {
-			refuseUnfollowedCondition(reads, state);
-			return {};
-		}
-		readSources.push(...sources);
-	}
-	const minted = mintTemplateExpressionComputed(
+		if (sources) readSources.push(...sources);
+		return sources !== null;
+	});
+	const minted = readable && mintTemplateExpressionComputed(
 		indexOf(reads.map((read) => expressionSource(read, state.source))),
 		readSources,
 		state,

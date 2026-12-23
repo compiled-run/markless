@@ -496,12 +496,14 @@ export function liftRenderLocalsTogether(
 	const reads: Array<ReadonlyArray<GraphReadSource>> = [];
 	for (const expression of expressions) {
 		const readSources = pureCompositeReadSources(expression, state, options);
-		if (!readSources) return null;
-		const inlined = inlineRenderLocals(expression, state);
+		const inlineFunctions = !readSources && callsBodyFunction(expression, state);
+		if (!readSources && !inlineFunctions) return null;
+		const inlined = inlineRenderLocals(expression, state, { inlineFunctions });
 		if (inlined.kind !== 'inlined') return null;
+		if (inlineFunctions && inlined.definitions.some((definition) => writesOutside(definition, state))) return null;
 		sources.push(inlined.source);
 		for (const definition of inlined.definitions) definitions.add(definition);
-		reads.push(readSources.filter((read) => readsGraphRoot(read.source, state)));
+		reads.push((readSources ?? collectGraphDependencies(expression, state)).filter((read) => readsGraphRoot(read.source, state)));
 	}
 	if (definitions.size === 0) return null;
 	for (const definition of definitions) reads.push(collectGraphDependencies(definition, state));

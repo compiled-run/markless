@@ -74,3 +74,13 @@ test('a condition inside another is only worked out while the outer one shows it
 		`() => (!(!${picture})) ? preview === ${picture}.kind.name : undefined`,
 	);
 });
+
+test('a function of the body a condition calls is followed as well', async () => {
+	const { bindings, sites, refusals } = await compile(
+		"@switch (preview) { @case winter(): { <b>winter</b> } @case 'new': { <i>new</i> } }",
+		'const winter = () => id;',
+	);
+	expect(refusals).toEqual([]);
+	const decided = bindings.find(({ id }) => id === sites[0]!.testComputedGraphNodeId);
+	expect(decided?.dependencies?.map(({ source }) => source).sort()).toEqual(['id', 'preview']);
+});

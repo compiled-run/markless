@@ -246,7 +246,8 @@ test('a @switch whose index computed cannot be minted never reads the bare discr
 import { state } from '@markless/core';
 export function Tabs() @{
 	let tab = state('b');
-	const first = () => 'a';
+	let asked = 0;
+	const first = () => { asked += 1; return 'a'; };
 	<nav>
 		@switch (tab) {
 			@case first(): { <i>first</i> }
