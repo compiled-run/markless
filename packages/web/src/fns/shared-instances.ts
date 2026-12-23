@@ -180,10 +180,12 @@ export function bindDefinitions(
 ): { readonly bound: Bound[]; readonly differing: Set<string> } {
 	const served = new Map(cells.map((cell) => [cell.graphNodeId, cell.value]));
 	const seeded = new Set((state.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
+	// Only a page that reads a computed is served its value; each container derives it from the shared cells.
+	const derived = new Set(state.computed.map((computed) => computed.graphNodeId));
 	const bound: Bound[] = [];
 	const differing = new Set<string>();
 	for (const definition of liveDefinitions(state)) {
-		const cellIds = definition.graphNodeIds.filter((id) => served.has(id));
+		const cellIds = definition.graphNodeIds.filter((id) => served.has(id) && !derived.has(id));
 		if (cellIds.length === 0) continue;
 		const shape = cellIds
 			.slice()

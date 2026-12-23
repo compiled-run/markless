@@ -1492,6 +1492,15 @@ function withEnclosedLists(ids: ReadonlyArray<string>, repeats: ReadonlyArray<Ss
 	}
 	return lists;
 }
+// The lists a block inside a drawn arm wires for itself: their parent elements are its own, not the arm's.
+export function marklessSsrNestedArmLists<R>(branches: ReadonlyArray<unknown>, repeats: ReadonlyArray<R>, kept: ReadonlyArray<R> = []): R[] {
+	const lists = withEnclosedLists(
+		marklessSsrArmListIds(branches as ReadonlyArray<SsrBranchRecord>),
+		repeats as unknown as ReadonlyArray<SsrKeyedRepeatRecord>,
+	);
+	const idOf = (repeat: R) => (repeat as { readonly id: string }).id;
+	return repeats.filter((repeat) => lists.has(idOf(repeat)) && !kept.some((each) => idOf(each) === idOf(repeat)));
+}
 // The page record ids of the lists whose parent element the branches' arms render.
 function marklessSsrArmListIds(branches: ReadonlyArray<SsrBranchRecord>): string[] {
 	return branches.flatMap((branch) =>

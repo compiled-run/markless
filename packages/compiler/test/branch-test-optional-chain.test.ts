@@ -1,0 +1,83 @@
+import { expect, test } from 'vitest';
+import { compileTsrxModule } from '../src/index.ts';
+
+// `a?.b`, `a!.b` and `(a as T).b` read the graph path `a.b`, in a condition as in text. Left unresolved, the server
+// evaluates the authored text, which names a local the render function does not have.
+async function branchOf(condition: string) {
+	const compiled = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { computed, state } from '@markless/core';
+
+type Note = { status: string };
+
+export default function Page() @{
+	const page = computed(async () => ({ note: null as Note | null, open: true }));
+	let picked = state<Note | null>(null);
+	@try {
+		<main>@if (${condition}) { <b>shown</b> }</main>
+	} @pending {
+		<p>loading</p>
+	}
+}`,
+		symbols: [],
+	});
+	const errors = [
+		...compiled.semanticGraph.diagnostics,
+		...compiled.publicRenderPlan.diagnostics,
+		...compiled.symbolModules.diagnostics,
+	].filter((entry) => entry.severity === 'error');
+	expect(errors).toEqual([]);
+	const [branch] = compiled.renderData.branches;
+	return { branch };
+}
+
+const PATHS = {
+	'page.note?.status': 'computed:page',
+	'page.note!.status': 'computed:page',
+	'page?.note?.status': 'computed:page',
+	'(page.note as Note).status': 'computed:page',
+	'picked?.status': 'state:picked',
+	'picked!.status': 'state:picked',
+} as const;
+
+for (const [condition, graphNodeId] of Object.entries(PATHS)) {
+	test(`@if (${condition}) reads ${graphNodeId}`, async () => {
+		const { branch } = await branchOf(condition);
+		expect(branch?.testReads).toEqual([
+			{ graphNodeId, path: graphNodeId === 'computed:page' ? ['note', 'status'] : ['status'] },
+		]);
+		// What the author wrote is what a message quotes.
+		expect(branch?.testSource).toBe(condition);
+	});
+}
+
+for (const condition of ['!page.note!.status', '!page.note?.status', "page.note!.status === 'hot'", 'page.open && picked!.status', '!(page.note as Note).status'])
+	test(`@if (${condition}) reads through one computed`, async () => {
+		const { branch } = await branchOf(condition);
+		expect(branch?.testComputedGraphNodeId).toMatch(/^computed:templateExpression:/);
+	});
+
+for (const [place, markup] of Object.entries({
+	text: "<b>{page.note!.status === 'hot' ? 'x' : 'y'}</b>",
+	'an attribute': "<b class={(page.note as Note).status === 'hot' ? 'x' : 'y'}>t</b>",
+}))
+	test(`${place} may read past a type assertion inside a longer expression`, async () => {
+		const compiled = await compileTsrxModule({
+			filename: 'src/Page.tsrx',
+			source: `import { computed } from '@markless/core';
+
+type Note = { status: string };
+
+export default function Page() @{
+	const page = computed(async () => ({ note: { status: 'hot' } as Note | null }));
+	@try { ${markup} } @pending { <p>loading</p> }
+}`,
+			symbols: [],
+		});
+		expect([
+			...compiled.publicRenderPlan.diagnostics,
+			...compiled.symbolModules.diagnostics,
+		]).toEqual([]);
+		const derive = compiled.symbolModules.modules.find((module) => /derive/.test(module.kind));
+		expect(derive?.source).toContain('context.graph.read("computed:page", ["value", "note"])');
+	});

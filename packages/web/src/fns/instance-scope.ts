@@ -1107,6 +1107,8 @@ function composedBoundaryPrefixes(
 	return { prefix, symbols };
 }
 
+type ArmBehavior = Pick<ResumeArmRecordSet['behaviors'][number], 'inputGraphReads' | 'symbolId'>;
+
 // Composed child-owned boundaries load their update symbol through the
 // instance prefix riding boundary.id (c0:boundary:1 -> prefix "c0:"). The
 // arm-render module mints records in the child module's own id space, so
@@ -1263,6 +1265,16 @@ function composedBoundaryArmRecords(
 							? { contentReads: contentReadsOf(branch)!.map(qualifyRead) }
 							: {}),
 						...(branch.symbolId ? { symbolId: symbol(branch.symbolId) } : {}),
+						// The arm it was first drawn with, already in the owner's own space as the rest of the set is.
+						...(branch.servedArmRecords && {
+							servedArmRecords: composedBoundaryArmRecords(
+								boundary,
+								branch.servedArmRecords,
+								graph,
+								symbolPrefix,
+								moduleRootPath,
+							),
+						}),
 						...(branch.armRecords
 							? {
 									armRecords: branch.armRecords.map((arm) => ({
@@ -1280,6 +1292,15 @@ function composedBoundaryArmRecords(
 												? { symbolId: symbol(String(update.symbolId)) }
 												: {}),
 										})),
+										...(arm.behaviors && {
+											behaviors: (arm.behaviors as ReadonlyArray<ArmBehavior>).map((behavior) => ({
+												...behavior,
+												...(behavior.inputGraphReads && {
+													inputGraphReads: behavior.inputGraphReads.map(qualifyRead),
+												}),
+												...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
+											})),
+										}),
 									})),
 								}
 							: {}),

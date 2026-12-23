@@ -23,6 +23,7 @@ import {
 	marklessComposeState,
 	marklessSsrComposeView,
 	marklessSsrMergeBranches,
+	marklessSsrNestedArmLists,
 	marklessSsrRemapGraphOutput,
 	marklessSsrSpreadProps,
 	type MarklessSsrComposedChild,
@@ -518,10 +519,12 @@ export async function renderPrerenderBranch(
 	const nested = range ? boundariesInside(records.view, range) : [];
 	const flips = range ? branchesInside(records.view, range) : [];
 	const armRecords = served ?? arm.armRecords;
+	const lists = marklessSsrNestedArmLists(flips, records.view.keyedRepeats ?? [], armRecords.keyedRepeats as never);
 	return {
 		...arm,
 		armRecords: {
 			...armRecords,
+			...(lists.length > 0 && { keyedRepeats: [...(armRecords.keyedRepeats ?? []), ...lists] as never }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
 		},
@@ -592,10 +595,12 @@ function armBranchRange(
 	const inRange = (id: string | undefined): boolean =>
 		id !== undefined && (outer.get(id) === range.id || inRange(outer.get(id)));
 	const branches = (set.branches ?? []).filter((branch) => inRange(drawnAt + branch.id));
+	const lists = marklessSsrNestedArmLists(branches, set.keyedRepeats ?? [], arm.armRecords.keyedRepeats);
 	return {
 		...arm,
 		armRecords: {
 			...arm.armRecords,
+			...(lists.length > 0 && { keyedRepeats: [...(arm.armRecords.keyedRepeats ?? []), ...lists] }),
 			...(branches.length > 0 && { branches }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
 		},

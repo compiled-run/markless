@@ -248,7 +248,7 @@ function collectBoundaryGateReads(
 			site.asyncBoundaryId && site.asyncBoundaryArm === 0 && !site.testReadsRowItem
 				? [
 						{
-							source: site.testSource,
+							source: site.testReadPath ?? site.testSource,
 							asyncBoundaryId: site.asyncBoundaryId,
 							computedGraphNodeId: site.testComputedGraphNodeId,
 							branchTest: true,

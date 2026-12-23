@@ -89,3 +89,26 @@ test('arrays of different lengths are different values, holes included', () => {
 	expect(sameValue(new Map([['a', 1]]), new Map([['a', 2]]))).toBe(false);
 	expect(sameValue(new Date(1), new Date(1))).toBe(true);
 });
+
+test('a page served a computed joins an instance made by a page that was not', async () => {
+	const document = {};
+	const label = `${id}/computed:label`;
+	const first = mount(document, { value: 'cli' });
+	first.write({ graphNodeId: cell, path: ['value'], value: 'manual' });
+	await settle(first);
+	const served = {
+		...state,
+		computed: [{ graphNodeId: label, name: 'label', async: false, value: null }],
+		sharedDefinitions: [{ ...state.sharedDefinitions![0]!, graphNodeIds: [cell, label] }],
+	} as unknown as ProtocolStatePayload;
+	const root = { ownerDocument: document, isConnected: true, __mL: {} };
+	const bound = bindSharedCells(root, served, [
+		{ graphNodeId: cell, value: { value: 'cli' } },
+		{ graphNodeId: label, value: null },
+	]);
+	const second = createRuntimeGraph({ cells: bound.cells, sharedDefinitions: served.sharedDefinitions });
+	bound.connect(second);
+	reconcileSharedCells(second);
+	await settle(second);
+	expect(second.read(cell, ['value'])).toBe('manual');
+});
