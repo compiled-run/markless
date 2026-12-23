@@ -45,6 +45,7 @@ import {
 	type GraphReadScope,
 	collectCompositeTemplateExpression,
 	liftArmModuleValue,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	pureCompositeReadSources,
 	readsUnroutedGraphCell,
@@ -501,10 +502,11 @@ function componentPropBindings(
 		// in a sibling component is not in scope here (defect 46).
 		const caught = expression ? catchErrorPropScope(expression, scope, state) : null;
 		const propScope = caught?.scope ?? scope;
-		const graph = repeatRowBindsName(source, state)
+		const readSource = memberReadPath(expression) ?? source;
+		const graph = repeatRowBindsName(readSource, state)
 			? null
-			: (resolveGraphPath(source, propScope.bindings, propScope.aliases) ??
-				resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName));
+			: (resolveGraphPath(readSource, propScope.bindings, propScope.aliases) ??
+				resolveSharedInstanceGraphPath(readSource, state.graph, state.currentComponentName));
 		if (graph) {
 			if (
 				caught &&

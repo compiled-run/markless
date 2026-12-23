@@ -101,3 +101,35 @@ export default function Visitor({ http }: { http: { locals: object } }) @{
 		),
 	).toEqual([]);
 });
+
+test.each([
+	['page.note!.status', ['note', 'status']],
+	['page.note?.status', ['note', 'status']],
+	['page!.note!.status', ['note', 'status']],
+	['page.note.status', ['note', 'status']],
+])('a component prop written `%s` follows the same path', async (read, path) => {
+	const { semanticGraph } = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { computed } from '@markless/core';
+
+type Note = { status: string };
+
+function Badge({ status }: { status: string | undefined }) @{
+	<b>{status}</b>
+}
+
+export default function Page() @{
+	const page = computed(async () => ({ note: null as Note | null }));
+	@try {
+		<main><Badge status={${read}} /></main>
+	} @pending {
+		<p>loading</p>
+	}
+}`,
+		symbols: [],
+	});
+	expect(semanticGraph.diagnostics.filter((entry) => entry.severity === 'error')).toEqual([]);
+	expect(semanticGraph.componentEdges.flatMap((edge) => edge.props)).toMatchObject([
+		{ name: 'status', kind: 'graph-reference', graphNodeId: 'computed:page', path },
+	]);
+});
