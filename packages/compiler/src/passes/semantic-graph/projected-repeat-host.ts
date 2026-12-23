@@ -8,6 +8,7 @@ import type {
 	SemanticKeyedRepeat,
 	SemanticMarkupChunk,
 } from '../../artifacts.ts';
+import { componentEdgeHostSegment } from '../../component-edge-instance.ts';
 import { isRepeatChunkId } from './collect-markup.ts';
 import { projectedRepeatHoleRepeatedDiagnostic } from './diagnostics.ts';
 import { projectionPlacementFields } from './projection-placement.ts';
@@ -80,11 +81,8 @@ function projectedRepeatPlacement(
 
 	const site = projectionSlotFor(chunks, owner.id);
 	if (!site) return undefined;
-	const edges = input.graph.componentEdges.filter(
-		(edge) => edge.parentComponentName === owner.componentName,
-	);
-	const edgeIndex = edges.findIndex((edge) => edge.id === site.componentEdgeId);
-	const edge = edges[edgeIndex];
+	const edges = input.graph.componentEdges;
+	const edge = edges.find((candidate) => candidate.id === site.componentEdgeId);
 	if (!edge) return undefined;
 
 	const projection = childProjection(input, edge);
@@ -99,7 +97,7 @@ function projectedRepeatPlacement(
 	if (projection.elementsBeforeProjection === 'unknown') return undefined;
 	return {
 		kind: 'element',
-		parentHostNodeId: `c${edgeIndex}:${projection.parentHostNodeId}`,
+		parentHostNodeId: componentEdgeHostSegment(edge, edges) + projection.parentHostNodeId,
 		elementsBefore: projection.elementsBeforeProjection,
 	};
 }

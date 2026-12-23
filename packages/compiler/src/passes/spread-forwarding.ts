@@ -1,5 +1,6 @@
 import type { ProtocolViewPayload } from '@markless/serializer';
 import { isEventAttribute, normalizeEventName } from '../ast/events.ts';
+import { componentEdgeHostSegment } from '../component-edge-instance.ts';
 import type {
 	ModuleGraphInterfaceSpreadHost,
 	PlannedSymbol,
@@ -206,19 +207,18 @@ function spreadHostsByEdge(input: ForwardedSpreadInput): ReadonlyArray<{
 }> {
 	const semanticGraph = input.semanticGraph;
 	if (!semanticGraph) return [];
-	return semanticGraph.components.flatMap((component) => {
-		// The edge order the composition seam numbers `c0:`, `c1:`, ... from.
-		const edges = semanticGraph.componentEdges.filter(
-			(edge) => edge.parentComponentName === component.name,
-		);
-		return edges.flatMap((edge, index) =>
-			childSpreadHosts(input, edge).map((spread) => ({
-				hostNodeId: `c${index}:${spread.hostNodeId}`,
-				edge,
-				spread,
-			})),
-		);
-	});
+	const edges = semanticGraph.componentEdges;
+	return semanticGraph.components.flatMap((component) =>
+		edges
+			.filter((edge) => edge.parentComponentName === component.name)
+			.flatMap((edge) =>
+				childSpreadHosts(input, edge).map((spread) => ({
+					hostNodeId: componentEdgeHostSegment(edge, edges) + spread.hostNodeId,
+					edge,
+					spread,
+				})),
+			),
+	);
 }
 
 function childSpreadHosts(
