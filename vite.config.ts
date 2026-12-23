@@ -149,6 +149,7 @@ const buildOrder: PackUserConfig[] = [
 			'event-resume': './src/event-resume.ts',
 			'inline/resumer': './src/inline/resumer.ts',
 			'inline/sync-policy-core-lazy': './src/inline/sync-policy-core-lazy.ts',
+			'held-script': './src/held-script.ts',
 			'overlay-protocol': './src/overlay-protocol.ts',
 			payload: './src/payload.ts',
 			render: './src/render.ts',

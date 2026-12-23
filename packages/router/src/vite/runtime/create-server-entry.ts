@@ -60,6 +60,7 @@ import {
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
 import type { PageValues } from '@markless/web/fns/page-values-protocol';
+import { HELD_REFERENCES, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
@@ -552,6 +553,8 @@ export function createServerEntry(options: ServerEntryOptions) {
 		};
 		const renderOptions = {
 			cookie,
+			arrives: fragment,
+			holds: request.headers.get(HELD_TEXTS_HEADER),
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
@@ -1263,7 +1266,7 @@ function linkBridgeBody(
 	const fragmentNavigation = fragment !== undefined;
 	const fragmentSource = fragment
 		? `
-(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(REPLACE_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: FRAGMENT_PATH_PREFIX, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS},${FRAGMENT_IDLE_BYTES_PER_SECOND}${inline ? `,${checkBridgeMove.toString()}` : ''});`
+(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(REPLACE_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: FRAGMENT_PATH_PREFIX, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS},${FRAGMENT_IDLE_BYTES_PER_SECOND}${inline ? `,${checkBridgeMove.toString()}` : ''});`
 		: '';
 	const indexed =
 		!fragmentNavigation && linkIntent
@@ -1504,6 +1507,8 @@ function fragmentConfig(
 		entry: fragment.entry,
 		entryImports: fragment.entryImports,
 		swapModulesAttribute: SWAP_MODULES_SCRIPT_ATTRIBUTE,
+		heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER],
+		heldReferences: HELD_REFERENCES,
 		linkAttribute: LINK_ATTRIBUTE,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,
 		replaceAttribute: REPLACE_ATTRIBUTE,

@@ -99,7 +99,7 @@ function bridge(options: BridgeOptions = {}) {
 			appendChild: (link: { href: string }) => void preloaded.push(link.href),
 		},
 		createElement: () => ({}),
-		querySelectorAll: () => [table],
+		querySelectorAll: (selector: string) => (selector.includes('data-texts') ? [] : [table]),
 		querySelector: () => (options.listed ? table : null),
 		addEventListener: (type: string, listener: Listener) => {
 			if (type === 'click') documentClicks.push(listener);
@@ -136,6 +136,7 @@ function bridge(options: BridgeOptions = {}) {
 			intent: options.intent ?? 2,
 			hoverDwellMs: DWELL_MS,
 			requestPrefix: '/_fragment',
+			heldTexts: ['data-texts', 'x-texts'],
 			prefetchAttribute: PREFETCH,
 			idleBytesPerSecond: 1,
 			idleMeasuredBytes: 1,

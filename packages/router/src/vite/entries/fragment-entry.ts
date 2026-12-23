@@ -9,6 +9,10 @@ export interface FragmentNavigationConfig {
 	readonly entryImports: readonly string[];
 	// Marks the list of swap modules a page that keeps state across a navigation needs to be left.
 	readonly swapModulesAttribute: string;
+	// On a document's scripts: the texts they hold. A page fetch names them in the header, and the answer refers to those.
+	readonly heldTexts: readonly [attribute: string, header: string];
+	// HELD_REFERENCES of @markless/web/held-script.
+	readonly heldReferences: readonly [attribute: string, start: number, mark: string];
 	readonly linkAttribute: string;
 	readonly prefetchAttribute: string;
 	readonly replaceAttribute: string;
@@ -209,6 +213,77 @@ function sessionFor(d: Document): Session {
 			w.history.scrollRestoration = 'manual';
 	});
 	return created;
+}
+
+// The inline script texts this tab holds, by the file that numbers them: a newer build's page names that build's own.
+const heldTexts = new Map<string, Record<number, string>>();
+
+function holdTexts(file: string, texts: Readonly<Record<number, string>>): Record<number, string> {
+	const held = heldTexts.get(file) ?? {};
+	heldTexts.set(file, Object.assign(held, texts));
+	return held;
+}
+
+// These two read what @markless/web/held-script writes. Importing them from there would bring the server's renderer along.
+/** The texts the page shown holds, by the file that numbers them. */
+export function textsHeldBy(attribute: string, text: string): readonly [string, Record<number, string>] {
+	const [file, places] = attribute.split('#') as [string, string];
+	const texts: Record<number, string> = {};
+	for (const place of places.split(',')) {
+		const [index, start, length] = place.split('.').map(Number) as [number, number, number];
+		texts[index] = text.substr(start, length);
+	}
+	return [file, texts];
+}
+
+/** The whole script a served reference stands for and where it holds each text, or undefined while a text it names is not held. */
+export function resolveReferences(
+	script: string,
+	file: string,
+	texts: Readonly<Record<number, string | undefined>>,
+	[, start, mark]: readonly [attribute: string, start: number, mark: string],
+): { readonly text: string; readonly places: string } | undefined {
+	const places: string[] = [];
+	let text = '';
+	for (const [index, part] of (JSON.parse(script.slice(start, -1)) as string).split(mark).entries()) {
+		const held = index % 2 ? texts[+part] : part;
+		if (held === undefined) return undefined;
+		if (index % 2) places.push(`${part}.${text.length}.${held.length}`);
+		text += held;
+	}
+	return { text, places: `${file}#${places.join()}` };
+}
+
+/** Writes out the scripts of an arrived page that refer to texts, fetching their file only for a text this tab lacks. */
+function fillScripts(
+	d: Document,
+	next: Document,
+	{ heldTexts: [holding], heldReferences }: FragmentNavigationConfig,
+): Promise<unknown> | undefined {
+	const [referring] = heldReferences;
+	for (const script of d.querySelectorAll(`script[${holding}]`))
+		holdTexts(...textsHeldBy(script.getAttribute(holding)!, script.textContent!));
+	const waits: Promise<unknown>[] = [];
+	for (const script of next.querySelectorAll(`script[${referring}]`)) {
+		const file = script.getAttribute(referring)!;
+		const fill = (texts: Readonly<Record<number, string>>) => {
+			const whole = resolveReferences(script.textContent!, file, texts, heldReferences);
+			if (!whole) return false;
+			script.removeAttribute(referring);
+			script.setAttribute(holding, whole.places);
+			script.textContent = whole.text;
+			return true;
+		};
+		const url = new URL(file, d.baseURI).href;
+		if (!fill(heldTexts.get(file) ?? {}))
+			waits.push(
+				import(/* @vite-ignore */ url).then(
+					(module: { readonly heldScripts: readonly string[] }) =>
+						fill(holdTexts(file, { ...module.heldScripts })),
+				),
+			);
+	}
+	return waits.length ? Promise.all(waits) : undefined;
 }
 
 function saveScroll(w: Window, id: string): void {
@@ -1325,6 +1400,15 @@ export async function navigate(
 		fetched = { ...fetched, rest: held.reader };
 	}
 	if (stale()) return abandon();
+	const filling = fillScripts(d, fetched.doc, state.config);
+	if (filling) {
+		try {
+			await filling;
+		} catch {
+			return fallback(url.href);
+		}
+		if (stale()) return abandon();
+	}
 	// A prefetch is shared by every link to the page, so the address takes the clicked link's #fragment.
 	const landed = new URL(fetched.url);
 	landed.hash = url.hash;

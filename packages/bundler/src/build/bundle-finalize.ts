@@ -38,7 +38,9 @@ import { rewriteGeneratedSymbolTableUrls, verifyGeneratedSymbolTableRoutes } fro
 import {
 	type ExecutionAttributionTables,
 	executionLogActivationInjection,
+	normalizeExecutionLogMode,
 } from '../execution-log.ts';
+import { heldScriptsFile } from '../shared-inline-sources.ts';
 import type { ModuleMetadataRegistry } from '../module-metadata-registry.ts';
 import { chunkImportMapEnabled, nativePackingEnabled } from '../packing-option.ts';
 import { appIdentity, rootRelativeId } from '../module-id.ts';
@@ -67,6 +69,7 @@ export type FinalizeBundleOptions = {
 	experimentalNativePacking?: boolean;
 	packing?: boolean;
 	dev?: boolean;
+	inlineResumerDebug?: boolean;
 	chunkImportMap?: boolean;
 	documentStylesheets?: boolean;
 	routeModules?: (moduleId: string) => boolean;
@@ -241,6 +244,14 @@ injectHeadLinks(
 	}),
 );
 
+const pageScripts =
+	options.routeModules && !options.dev
+		? await heldScriptsFile({
+				debug: options.inlineResumerDebug === true,
+				executionLog: normalizeExecutionLogMode(options.executionLog),
+			})
+		: undefined;
+if (pageScripts) context.emitFile({ type: 'asset', ...pageScripts });
 context.emitFile({
 	type: 'asset',
 	fileName: MARKLESS_BUNDLE_GRAPH,
@@ -263,7 +274,13 @@ context.emitFile(
 	),
 );
 context.emitFile(
-	createByteAttributionAsset(manifestBundle, renderedModules, input.root, stripBuildPrefix),
+	createByteAttributionAsset(
+		manifestBundle,
+		renderedModules,
+		input.root,
+		stripBuildPrefix,
+		pageScripts && [pageScripts],
+	),
 );
 // The demand map lives in payload-module exports (tree-shaken from built
 // pages by design); ship it as a build asset so witness boxes and tooling

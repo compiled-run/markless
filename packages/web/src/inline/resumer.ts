@@ -18,6 +18,7 @@ import type { MarklessExecutionLogMode } from '../dev-log.ts';
 import type { OverlayInstalledRoot, OverlayPrimedDismissalHost } from '../overlay-handoff.ts';
 import { INLINE_DEFER_LOADER_SOURCE, inlineDeferSource, type MarklessDefer } from './defer.ts';
 import type { EarlyEventRoot } from './early-events.ts';
+import { INLINE_RESUMER_PAGE_TOKEN } from './page-token.ts';
 import { marklessServedCensus } from './served-census.ts';
 import { inPlaceNavigation, IN_PLACE_NAVIGATION } from './in-place-navigation.ts';
 import { inPlaceSubmission } from './sync-policy-core.ts';
@@ -151,6 +152,8 @@ export type InlineResumerSourceVariants = {
 	readonly inPlaceCheck?: string;
 	/** The in-place GET submit check, minified. */
 	readonly inPlaceNavigation?: string;
+	/** The browser file holding these texts, where the build emits one: a page swapped in refers to it. */
+	readonly file?: string;
 };
 
 /** Function expressions the wake scripts call, plus the module loader they pass. */
@@ -303,9 +306,7 @@ export const INLINE_PAGE_FORWARDS_UNKNOWN = 1;
 /** The page has branches or async boundaries, so a link click can land in an arm. */
 export const INLINE_PAGE_SCOPED = 2;
 
-// The compiled boot is shared by every page of a build, so the page facts stay a
-// free identifier the minifier keeps and the emitter substitutes.
-export const INLINE_RESUMER_PAGE_TOKEN = '__MARKLESS_INLINE_PAGE__';
+export { INLINE_RESUMER_PAGE_TOKEN };
 
 export function renderInlineResumerPageSource(source: string, page: InlineResumerPage): string {
 	if (!source.includes(INLINE_RESUMER_PAGE_TOKEN))

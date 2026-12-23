@@ -65,7 +65,7 @@ function bridge() {
 		readyState: 'loading',
 		head: { querySelectorAll: () => [], appendChild: () => {} },
 		createElement: () => ({}),
-		querySelectorAll: () => [table],
+		querySelectorAll: (selector: string) => (selector.includes('data-texts') ? [] : [table]),
 		querySelector: () => null,
 		addEventListener: () => {},
 	};
@@ -97,6 +97,7 @@ function bridge() {
 			intent: 2,
 			hoverDwellMs: 100,
 			requestPrefix: '/_fragment',
+			heldTexts: ['data-texts', 'x-texts'],
 			prefetchAttribute: 'data-prefetch',
 			idleBytesPerSecond: 1,
 			idleMeasuredBytes: 1,
