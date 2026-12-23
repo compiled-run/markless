@@ -188,6 +188,25 @@ test('a plain const string passed to a child that reads it in a handler', async 
 	await page.close();
 });
 
+// A component an @if opens starts afresh each time, and so does what its own @try shows once its value has loaded.
+test('what a component shows in its @try starts afresh each time an @if opens it', async () => {
+	const { page, errors } = await open('/opened-form');
+	for (const from of ['page', 'beside']) {
+		const pick = page.locator(`[data-form="${from}"] [data-pick]`);
+		for (const _ of [1, 2, 3]) {
+			await page.click(`[data-toggle-${from}]`);
+			await expect.poll(() => pick.count()).toBe(1);
+			expect(await pick.textContent()).toBe('nobody');
+			await pick.click();
+			await expect.poll(() => pick.textContent()).toBe('Ada');
+			await page.click(`[data-toggle-${from}]`);
+			await expect.poll(() => pick.count()).toBe(0);
+		}
+	}
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('an async value in its own element beside a state hole in @try survives a click', async () => {
 	const { page, errors } = await open('/try-button');
 	await page.locator('[data-try-button]').waitFor();
