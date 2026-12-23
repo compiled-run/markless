@@ -4,7 +4,7 @@ import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { HELD_SCRIPT_ATTRIBUTE, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
-import { fragmentPageUrl, fragmentRequestUrl } from '../../src/vite/fragment-navigation.ts';
+import { fragmentPageUrl, fragmentRequestUrl, headTextName } from '../../src/vite/fragment-navigation.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -105,6 +105,30 @@ async function settled(page: Page): Promise<unknown> {
 	return read(page, '__order');
 }
 
+test('an answer names only the head texts its request does, and is the full answer once they are back', async () => {
+	const url = fragmentRequestUrl(`${origin}/library`);
+	const plain = await fetch(url);
+	const whole = await plain.text();
+	expect(plain.headers.get('x-markless-head-texts')).toBeNull();
+	const texts = new Map(
+		[...whole.slice(0, whole.indexOf('</head>')).matchAll(/<(script|style)[^>]*>([^]*?)<\/\1>/g)]
+			.filter(([, , text]) => text!.length >= 100)
+			.map(([, , text]) => [headTextName(text!), text!]),
+	);
+	expect(texts.size).toBeGreaterThanOrEqual(2);
+	const answer = await fetch(url, { headers: { 'x-markless-head-texts': [...texts.keys(), 'unknown'].join() } });
+	expect(answer.headers.get('vary')).toContain('x-markless-head-texts');
+	const left = answer.headers.get('x-markless-head-texts')!.split(',');
+	expect(left.toSorted()).toEqual([...texts.keys()].toSorted());
+	const lean = await answer.text();
+	expect(lean.length).toBeLessThan(whole.length - 100);
+	expect(
+		left.reduce((page, name) => page.replaceAll(` data-markless-head-text="${name}">`, () => `>${texts.get(name)}`), lean),
+	).toBe(whole);
+	const document = await fetch(`${origin}/library`, { headers: { 'x-markless-head-texts': [...texts.keys()].join() } });
+	expect(document.headers.get('x-markless-head-texts')).toBeNull();
+});
+
 for (const [name, browserType] of [
 	['chromium', chromium],
 	['webkit', webkit],
@@ -164,6 +188,54 @@ for (const [name, browserType] of [
 			expect(asked.find(({ path }) => path === '/')!.held).toContain(`${file}#`);
 			await page.locator('[data-tap]').click();
 			await expect.poll(() => page.locator('[data-taps]').textContent()).toBe('1');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a page comes without the head scripts and styles its document holds, and shows them as a full answer would', async () => {
+			const { page, errors, documents } = await open(browser, '/');
+			const answers: { left: string | undefined; text: string }[] = [];
+			await page.route(`${origin}/_markless/fragment/library`, async (route) => {
+				const response = await route.fetch();
+				answers.push({ left: response.headers()['x-markless-head-texts'], text: await response.text() });
+				await route.fulfill({ response });
+			});
+			const head = () =>
+				page.evaluate(() =>
+					[...document.head.querySelectorAll('script:not([src]),style')].map(({ outerHTML }) => outerHTML),
+				);
+			const site = (await head()).filter((html) => html.includes('site'));
+			expect(site.length).toBe(2);
+			// The first press may be answered before the code that names them is here.
+			await page.locator('[data-go="library"]').hover();
+			await landedOn(page, 'plain');
+			await page.locator('[data-go="library"]').click();
+			await landedOn(page, 'library');
+			await settled(page);
+			expect(await head()).toEqual(expect.arrayContaining(site));
+			expect(await read(page, '__siteRuns')).toBe(1);
+			const lean = answers.filter(({ left }) => left);
+			expect(lean.length).toBe(answers.length);
+			for (const { left, text } of lean) {
+				expect(left!.split(',').length).toBe(2);
+				expect(text).not.toContain('word for word');
+				expect(text).not.toContain('carried-by-every-page');
+			}
+			expect(documents).toEqual(['/']);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('an answer that leaves out a text this document does not hold loads the page as a document', async () => {
+			const { page, errors, documents } = await open(browser, '/');
+			await page.route(`${origin}/_markless/fragment/library`, async (route) => {
+				const response = await route.fetch();
+				await route.fulfill({ response, headers: { ...response.headers(), 'x-markless-head-texts': 'another' } });
+			});
+			await page.locator('[data-go="library"]').click();
+			await landedOn(page, 'library');
+			await settled(page);
+			expect(documents).toEqual(['/', '/library']);
 			expect(errors).toEqual([]);
 			await page.close();
 		});

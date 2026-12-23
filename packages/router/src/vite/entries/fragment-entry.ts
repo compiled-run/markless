@@ -11,6 +11,8 @@ export interface FragmentNavigationConfig {
 	readonly swapModulesAttribute: string;
 	// On a document's scripts: the texts they hold. A page fetch names them in the header, and the answer refers to those.
 	readonly heldTexts: readonly [attribute: string, header: string];
+	// On a head script or style an answer names because its asker said, in the header, that it holds the text; and the shortest such text.
+	readonly heldHead: readonly [attribute: string, header: string, chars: number];
 	// HELD_REFERENCES of @markless/web/held-script.
 	readonly heldReferences: readonly [attribute: string, start: number, mark: string];
 	readonly linkAttribute: string;
