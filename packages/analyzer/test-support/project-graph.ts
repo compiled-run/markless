@@ -247,8 +247,8 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 	),
 	appBuildOutput(
 		'packages/router/src/vite/entries/fragment-entry.ts',
-		1,
-		"fillScripts() imports the data-markless-held URL of a page swapped in: the page-scripts file the client build of its app wrote.",
+		2,
+		"fillScripts() imports the data-markless-held URL of a page swapped in: the page-scripts file the client build of its app wrote. reread() imports a container's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/bundler/src/build/delegate-loader.ts',

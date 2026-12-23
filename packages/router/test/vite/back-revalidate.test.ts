@@ -185,6 +185,28 @@ for (const [name, type] of engines) {
 			await page.close();
 		});
 
+		test.each([false, true])('a save answered after the visitor moved on is read again on the page shown (its code running: %s)', async (running) => {
+			const page = await open(browser, '/other');
+			// Saves are heard once the navigation code runs, which is at idle.
+			await page.waitForFunction(() => '__marklessFragmentNav' in document);
+			await page.locator('[data-save-late]').click();
+			await page.locator('[data-to-list]').click();
+			await landedOn(page, 'list');
+			if (running) {
+				await page.locator('[data-press]').click();
+				await expect.poll(() => page.locator('[data-press]').textContent()).toBe('pressed 1');
+			}
+			const before = await run(page);
+			const scrollY = await holdFocusAndScroll(page);
+			await newerThan(page, before);
+			await landedInPlace(page, scrollY);
+			// Once: the save is not taken for another one, so nothing loops.
+			const after = await run(page);
+			await page.waitForTimeout(600);
+			expect(await run(page)).toBe(after);
+			await page.close();
+		});
+
 		test('a page the browser shows from its HTTP cache re-asks quietly in place', async () => {
 			const page = await open(browser, '/list');
 			const before = await run(page);

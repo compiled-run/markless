@@ -488,8 +488,11 @@ use it up: once its page has finished arriving, it stays kept for the rest of
 the 30 s counted from its fetch, so a later link to it within that time shows
 it again with no request. A submitted form, or a `fetch` to the page's own
 site that is not a read (as it starts and as it ends), drops every kept page,
-so a page fetched before the visitor's own save is never shown after it. Apps
-that fetch nothing ahead build without this code.
+so a page fetched before the visitor's own save is never shown after it. A save
+that succeeds once the visitor has moved to another page loads that page's async
+values again, quietly, as Back does: its HTML was rendered before the save. This
+covers a save sent once the navigation code runs, which is at idle or at the
+first press on a link. Apps that fetch nothing ahead build without this code.
 
 Back to the page the visit began on needs no request either. Its document held
 the only copy of it, so the first page navigated to fetches it first at idle,
