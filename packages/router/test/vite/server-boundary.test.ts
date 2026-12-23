@@ -23,7 +23,7 @@ import {
 import { buildFixture } from '../support/fixture-build.ts';
 import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
 import { urlKeyedCache } from '../support/url-keyed-cache.ts';
-import { PAGE_VALUES_HEADER, pageValuesPath } from '../../../web/src/fns/page-values-protocol.ts';
+import { PAGE_VALUES_HEADER, PAGE_VALUES_PATH_PREFIX, pageValuesPath } from '../../../web/src/fns/page-values-protocol.ts';
 import { valuesAddress } from '../../src/vite/runtime/asked-values.ts';
 import { IN_PLACE_LOCATION_HEADER } from '../../../web/src/fns/in-place-headers.ts';
 
@@ -322,6 +322,7 @@ const reloadApp = () =>
 		'child-read-whole-url',
 		'child-notes/[id]',
 		'child-read-loaded',
+		'child-read-beside-count',
 		'server-read-streaming',
 	).then(async (root) => {
 		await cp(
@@ -1344,6 +1345,35 @@ describe('a server read in a child whose props the server knows asks the page', 
 			await expect.poll(() => notes(page.tab, '[data-rows]')).toEqual([`t2: 1 saved (${size})`, `t1: 1 saved (${size})`]);
 			await page.tab.waitForLoadState('networkidle');
 			expect(new Set(asked(page))).toEqual(new Set(['/child-read-loaded']));
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a value and a child read that waits for it: one request brings both, so no frame shows the new one beside the old', async () => {
+		const page = await openReloadApp('child-read-beside-count');
+		try {
+			await expect.poll(() => notes(page.tab)).toEqual([`t1: 0 saved (${size})`]);
+			// Long enough that a value from a second request would be on screen beside the first one's.
+			await page.tab.route(`**${PAGE_VALUES_PATH_PREFIX}/**`, async (route) => {
+				await new Promise((resolve) => setTimeout(resolve, 200));
+				await route.continue();
+			});
+			await page.tab.evaluate(() => {
+				const shown = ((window as unknown as { shown: string[] }).shown = []) as string[];
+				const frame = () => {
+					const now = `${document.querySelector('[data-count]')?.textContent} | ${document.querySelector('[data-note]')?.textContent}`;
+					if (shown.at(-1) !== now) shown.push(now);
+					requestAnimationFrame(frame);
+				};
+				frame();
+			});
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab)).toEqual([`t2: 1 saved (${size})`]);
+			await page.tab.waitForLoadState('networkidle');
+			expect(await page.tab.evaluate(() => (window as unknown as { shown: string[] }).shown)).toEqual([`0 | t1: 0 saved (${size})`, `1 | t2: 1 saved (${size})`]);
+			expect(asked(page)).toEqual(['/child-read-beside-count']);
 			expect(page.errors).toEqual([]);
 		} finally {
 			await page.close();
