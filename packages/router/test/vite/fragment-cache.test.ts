@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
@@ -16,6 +16,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let origin = '';
+let bridgeFiles = '';
 let close = async () => {};
 
 beforeAll(async () => {
@@ -41,6 +42,7 @@ beforeAll(async () => {
 	} finally {
 		vi.unstubAllEnvs();
 	}
+	bridgeFiles = join(root, '.output/public', LINK_BRIDGE_DIR);
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
@@ -52,6 +54,13 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => close());
+
+test('an app whose routes name no records ships no code that names them', async () => {
+	const files = await readdir(bridgeFiles);
+	expect(files.length).toBeGreaterThan(0);
+	for (const file of files)
+		expect(await readFile(join(bridgeFiles, file), 'utf8')).not.toContain('x-markless-records');
+});
 
 // A write the page never sees, as another tab or another user makes it.
 async function bumpElsewhere(): Promise<number> {

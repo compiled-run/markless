@@ -243,6 +243,8 @@ export type LinkBridgeOptions = Pick<
 	| 'fragmentNavigationViewportSource'
 	| 'routeFileIds'
 > & {
+	// Whether any route's pages may name records.
+	readonly records?: boolean;
 	// The build computes the bridge outside the bundle, where markless()'s debug define does not reach.
 	readonly debug?: boolean;
 };
@@ -260,6 +262,7 @@ function fragmentBridgeFor(
 				viewportSource:
 					options.fragmentNavigationViewportSource ?? watchViewport.toString(),
 				prefetch: prefetchPolicy(options.prefetch),
+				records: options.records ?? true,
 				pages: manifest.routes.map((route) => route.pathname.replace(/:[^/]+/g, ':')),
 			}
 		: undefined;
@@ -562,11 +565,19 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// An answer refers only to what its asker holds; anything else would hold the swap until its file came.
+		const varyOn = (header: string) => (headers.vary = headers.vary ? `${headers.vary}, ${header}` : header);
+		const heldTexts = fragment ? request.headers.get(HELD_TEXTS_HEADER) : null;
+		if (heldTexts) varyOn(HELD_TEXTS_HEADER);
+		const recordsFiles = options.routeRecordsModulePreloads?.[file] ?? [];
+		const loadedFiles = fragment ? request.headers.get(RECORDS_HEADER)?.split(' ') : undefined;
+		const holdsRecords = recordsFiles.length > 0 && recordsFiles.every((href) => loadedFiles?.includes(href));
+		if (holdsRecords) varyOn(RECORDS_HEADER);
 		const renderOptions = {
 			cookie,
 			arrives: fragment,
-			holds: request.headers.get(HELD_TEXTS_HEADER),
-			compiledRecords: await routeCompiledRecords(options, file),
+			holds: heldTexts,
+			compiledRecords: holdsRecords ? await routeCompiledRecords(options, file) : undefined,
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
@@ -1227,7 +1238,10 @@ function arrivalPreloads(options: ServerEntryOptions): ServerEntryOptions['route
 	let arrival = arrivalPreloadsByOptions.get(options);
 	if (!arrival) {
 		arrival = Object.fromEntries(
-			Object.entries(landing).map(([file, preloads]) => [file, [...preloads, ...(records[file] ?? [])]]),
+			Object.entries(landing).map(([file, preloads]) => [
+				file,
+				[...preloads, ...(records[file] ?? []).map((href) => ({ href, records: true as const }))],
+			]),
 		);
 		arrivalPreloadsByOptions.set(options, arrival);
 	}
@@ -1530,6 +1544,7 @@ interface FragmentBridge {
 	readonly viewportSource: string;
 	readonly entryImports: readonly string[];
 	readonly prefetch: PrefetchPolicy;
+	readonly records: boolean;
 	readonly pages: readonly string[];
 }
 
@@ -1554,6 +1569,9 @@ function boundFragmentRun(
 	return `(d,...a)=>(${fragment.runSource})(d,${escapeScriptJson(config)},...a${viewport})`;
 }
 
+/** The records files a page fetch says its browser has loaded. */
+const RECORDS_HEADER = 'x-markless-records';
+
 function fragmentConfig(
 	fragment: FragmentBridge,
 	documentLoads: boolean,
@@ -1563,6 +1581,7 @@ function fragmentConfig(
 		entryImports: fragment.entryImports,
 		swapModulesAttribute: SWAP_MODULES_SCRIPT_ATTRIBUTE,
 		heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER],
+		...(fragment.records && { recordsHeader: RECORDS_HEADER }),
 		heldReferences: HELD_REFERENCES,
 		linkAttribute: LINK_ATTRIBUTE,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,

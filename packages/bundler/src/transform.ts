@@ -64,7 +64,7 @@ import {
 	demandsOverlay,
 	emitOverlayLoaderInstall,
 	behaviorsLoader,
-	emitResumeModule,
+	resumeModule,
 	emitSettleModule,
 	emitSourceModule,
 	payloadModule,
@@ -683,10 +683,74 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		refersToRecords && servedRenderData
 			? moduleCompiledRecords(compiled, servedRenderData, input)
 			: undefined;
-	const sharedRecords = compiledRecords && sharedRecordsModule(compiled, encodedModuleId);
 	const recordsModule =
 		compiledRecords && input.routeModule === true
 			? routeRecordsModule(compiledRecords, encodedModuleId, input.linkedCompiledRecords)
+			: undefined;
+	const resume = resumeModule({
+		payloadId,
+		resolverId,
+		payloadState: compiled.payloadScripts.state,
+		asyncPlanes,
+		payloadView: containerScopedResumeView(compiled.payloadScripts.view),
+		hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
+		rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
+		rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
+		behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
+		updateMoments: compiled.moduleGraphInterface.updateMoments === true,
+		streamsArms: authorsPendingArm(compiled.semanticGraph.markup),
+		runtimeDemandMap: compiled.runtimeDemandMap,
+		servedScalarPlans,
+		executionLog: input.executionLog,
+		// The capability closure (page + linked children) decides the wake;
+		// the variant is ADDITIVE: CSR prerender pages boot through this
+		// regular resume module, so suppressing its records mode when a
+		// variant also exists strands them on the payload path. Ineligible
+		// pages (artifact-shaped package children) emit ordinary render
+		// data, so records mode must not import from it.
+		needsFullResume: prerenderClosureNeedsWake,
+		followsPageUrl: compiled.semanticGraph.pageQueryInPlace === true,
+		// Trigger groups are the staged FIRST choice, not a replacement:
+		// the unmatched-interaction fallback derives from the render-data
+		// surface, so staged modules keep their prerenderDataId.
+		prerenderDataId:
+			input.prerenderRecords && prerenderInterfacesComplete(compiled, input)
+				? renderDataId
+				: undefined,
+		lazyRenderDataId,
+		...(recordsModule ? { compiledRecordsId: recordsModule.id } : {}),
+		...(servedRenderData
+			? { servedRenderDataId: servedRenderDataEntryId(encodedModuleId) }
+			: {}),
+		// Only the canonical emission exports `marklessPrerenderData`, so a page
+		// without one has no surface a component row could be minted against.
+		renderDataId:
+			canonicalRenderData && compiled.publicRenderModule.renderDataModuleSource
+				? renderDataId
+				: undefined,
+		linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
+		linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
+		linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
+		linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
+		linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
+		linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
+		linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
+		linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
+		linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
+		linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
+		rosterDerivation,
+		hasLiveSharedState,
+		storageCells,
+		hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
+		boundSymbolDescriptors,
+		symbols: symbolRows,
+		symbolRoutes,
+		closurePlanRoutes,
+	});
+	// Only a route's own resume module loads its served form; when it does not, there is no second copy to save.
+	const sharedRecords =
+		compiledRecords && (input.routeModule !== true || resume.loadsServedRenderData)
+			? sharedRecordsModule(compiled, encodedModuleId)
 			: undefined;
 	const virtualModules: MarklessVirtualModule[] = [
 		...(compiled.publicRenderModule.renderDataModuleSource
@@ -785,73 +849,14 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		{
 			id: resumeId,
 			type: 'resume',
-			source: emitResumeModule({
-				payloadId,
-				resolverId,
-				payloadState: compiled.payloadScripts.state,
-				asyncPlanes,
-				payloadView: containerScopedResumeView(compiled.payloadScripts.view),
-				hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
-				rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
-				rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
-				behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
-				updateMoments: compiled.moduleGraphInterface.updateMoments === true,
-				streamsArms: authorsPendingArm(compiled.semanticGraph.markup),
-				runtimeDemandMap: compiled.runtimeDemandMap,
-				servedScalarPlans,
-				executionLog: input.executionLog,
-				// The capability closure (page + linked children) decides the wake;
-				// the variant is ADDITIVE: CSR prerender pages boot through this
-				// regular resume module, so suppressing its records mode when a
-				// variant also exists strands them on the payload path. Ineligible
-				// pages (artifact-shaped package children) emit ordinary render
-				// data, so records mode must not import from it.
-				needsFullResume: prerenderClosureNeedsWake,
-				followsPageUrl: compiled.semanticGraph.pageQueryInPlace === true,
-				// Trigger groups are the staged FIRST choice, not a replacement:
-				// the unmatched-interaction fallback derives from the render-data
-				// surface, so staged modules keep their prerenderDataId.
-				prerenderDataId:
-					input.prerenderRecords && prerenderInterfacesComplete(compiled, input)
-						? renderDataId
-						: undefined,
-				lazyRenderDataId,
-				...(recordsModule ? { compiledRecordsId: recordsModule.id } : {}),
-				...(servedRenderData
-					? { servedRenderDataId: servedRenderDataEntryId(encodedModuleId) }
-					: {}),
-				// Only the canonical emission exports `marklessPrerenderData`, so a page
-				// without one has no surface a component row could be minted against.
-				renderDataId:
-					canonicalRenderData && compiled.publicRenderModule.renderDataModuleSource
-						? renderDataId
-						: undefined,
-				linkedRowSlotReaders: importedRowSlotReaders(input.importedModuleInterfaces),
-				linkedRowComponents: importedRowComponentMints(input.importedModuleInterfaces),
-				linkedRowTemplates: importedRowTemplateMints(input.importedModuleInterfaces),
-				linkedNestedRepeats: importedNestedRepeats(input.importedModuleInterfaces),
-				linkedNestedPartRows: importedNestedPartRows(input.importedModuleInterfaces),
-				linkedRowArms: importedRowArmMints(input.importedModuleInterfaces),
-				linkedNestedRowCollections: importedNestedRowCollections(input.importedModuleInterfaces),
-				linkedRowBranches: importedRowBranchMints(input.importedModuleInterfaces),
-				linkedRowTextRuns: importedRowTextRuns(input.importedModuleInterfaces),
-				linkedEmptyArmSlots: importedEmptyArmSlots(input.importedModuleInterfaces),
-				rosterDerivation,
-				hasLiveSharedState,
-				storageCells,
-				hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
-				boundSymbolDescriptors,
-				symbols: symbolRows,
-				symbolRoutes,
-				closurePlanRoutes,
-			}),
+			source: resume.source,
 		},
 		...(emitsPrerenderWakeVariant
 			? [
 					{
 						id: prerenderWakeId,
 						type: 'prerender-wake' as const,
-						source: emitResumeModule({
+						source: resumeModule({
 							payloadId,
 							resolverId,
 							payloadState: compiled.payloadScripts.state,
@@ -894,7 +899,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							boundSymbolDescriptors,
 							symbols: symbolRows,
 							symbolRoutes,
-						}),
+						}).source,
 					},
 				]
 			: []),

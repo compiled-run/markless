@@ -1069,7 +1069,10 @@ export function demandsOverlay(runtimeDemandMap: unknown): boolean {
 /** On a resume module whose pages refer to compiled records: writes a page's payload scripts out in full. */
 export const FILL_COMPILED_RECORDS_EXPORT = 'marklessFillRecords';
 
-export function emitResumeModule(input: {
+export const emitResumeModule = (input: Parameters<typeof resumeModule>[0]): string => resumeModule(input).source;
+
+/** The resume module's source, and whether it loads the render data the served page was made from. */
+export function resumeModule(input: {
 	readonly payloadId: string;
 	readonly resolverId: string;
 	readonly payloadState?: unknown;
@@ -1142,7 +1145,7 @@ export function emitResumeModule(input: {
 		readonly hostPath?: ReadonlyArray<number>;
 		readonly moduleId: string;
 	}>;
-}) {
+}): { readonly source: string; readonly loadsServedRenderData: boolean } {
 	const routeSymbols = input.symbolRoutes.length > 0;
 	const resumeSymbolLoader = routeSymbols ? 'marklessSsrLoadSymbolRoute' : 'loadSymbol';
 	// Served-only plans answer only where the container serves its view, so they never reach the static dispatcher.
@@ -1153,6 +1156,7 @@ export function emitResumeModule(input: {
 		servedPlansOnly ? { ...input, runtimeDemandMap: input.servedScalarPlans } : input,
 	);
 	const stagedPrerender = (input.prerenderTriggerGroups?.length ?? 0) > 0;
+	const loadsRowRenderData = componentRowLoader(input) !== undefined;
 	// Every resume module owns dispatch through the same queue. Staged modules
 	// may replace the active handler, while ordinary modules remain the fallback
 	// authority for interactions outside the staged closure. The queue is not a
@@ -1177,7 +1181,7 @@ export function emitResumeModule(input: {
 			input.executionLog !== 'never',
 			input.prerenderDataId,
 			stagedPrerender,
-			componentRowLoader(input)
+			loadsRowRenderData
 				? (input.servedRenderDataId ?? input.lazyRenderDataId ?? input.renderDataId)
 				: undefined,
 			input.symbolRoutes.length > 0 || servedPlansOnly,
@@ -1198,7 +1202,7 @@ export function emitResumeModule(input: {
 		'marklessRunClosureAction',
 		'marklessRunRoutedClosure',
 	].filter((name) => resumeContainerEvent.includes(name));
-	return [
+	const source = [
 		input.boundSymbolDescriptors
 			? `export const ${MARKLESS_BOUND_SYMBOLS_EXPORT} = ${emitBoundSymbolDescriptors(input.boundSymbolDescriptors)};`
 			: null,
@@ -1325,6 +1329,7 @@ export function emitResumeModule(input: {
 	]
 		.filter((line): line is string => line !== null)
 		.join('\n');
+	return { source, loadsServedRenderData: input.servedRenderDataId !== undefined && (loadsRowRenderData || fillsRecords) };
 }
 
 // Key order is the compiler's boundary order, not object-literal chance, so the
