@@ -1,0 +1,148 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"executedChars"
+			],
+			"delta": 713,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 404,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 713,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 404,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"executedChars"
+			],
+			"delta": 713,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 404,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 793,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 401,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 789,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 401,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 789,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 401,
+			"reason": "A page names the inline head scripts and styles it holds when it fetches another: about 750 characters run and 404 B more on a page with links, for 1.1 KB less in every Epic page and 4 to 5 KB less in every CRM page fetched ahead or moved to",
+			"date": "2026-12-23"
+		}
+	]
+}
