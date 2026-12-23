@@ -203,6 +203,22 @@ test("the first press on a button in a row's @if is answered, when the list is a
 	await page.close();
 });
 
+// The inner flip renders its arm afresh, and that render, with the outer @if closed, has no such @if.
+test('closing an @if and changing what an @if inside it tests, in one handler, closes it', async () => {
+	const { page, errors } = await open('/close-and-reset');
+	for (const button of ['save', 'cancel', 'save']) {
+		await page.click('[data-reset-open]');
+		await page.click('[data-reset-create]');
+		await page.click(`[data-reset-${button}]`);
+		await expect.poll(() => page.locator('[data-reset-dialog]').count()).toBe(0);
+	}
+	await page.click('[data-reset-open]');
+	await expect.poll(() => page.locator('[data-reset-create]').count()).toBe(1);
+	expect(await page.locator('[data-reset-save]').count()).toBe(0);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('an async value in its own element beside a state hole in @try survives a click', async () => {
 	const { page, errors } = await open('/try-button');
 	await page.locator('[data-try-button]').waitFor();
