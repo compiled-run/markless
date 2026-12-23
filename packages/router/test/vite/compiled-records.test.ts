@@ -15,6 +15,9 @@ import { buildFixture } from '../support/fixture-build.ts';
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
+// Enough of them that naming the records pays for the code that fills them in.
+const latches = Array.from({ length: 24 }, (_, at) => `<i class={open ? 'on' : 'off'} title={'latch ${at} ' + name} onClick={() => (open = !open)}></i>`).join('\n\t\t');
+
 const files = {
 	'components/jar.tsrx': `import { state } from '@markless/core';
 
@@ -28,6 +31,7 @@ export function Jar({ name, place }: { readonly name: string; readonly place: nu
 		} @else {
 			<p class="lid">{'lid on ' + name}</p>
 		}
+		${latches}
 	</div>
 }
 `,
@@ -64,6 +68,14 @@ export default function Clock({ params }: { readonly params: { readonly id: stri
 			}
 		</ul>
 	</main>
+}
+`,
+	'pages/small.tsrx': `import { state } from '@markless/core';
+
+export default function Small() @{
+	let presses = state(0);
+
+	<button type="button" onClick={() => presses++}>{'pressed ' + presses}</button>
 }
 `,
 	'pages/about.tsrx': `export default function About() @{
@@ -139,6 +151,9 @@ describe('a page served as references to its compiled records', () => {
 
 	test('the page whose code holds no such records sends its own', async () => {
 		expect(asset.routes['pages/about.tsrx']).toBeUndefined();
+		// Its few records would save less than the code that fills them in.
+		expect(asset.routes['pages/small.tsrx']).toBeUndefined();
+		expect(await text(`${FRAGMENT_PATH_PREFIX}/small`)).not.toContain('"compiled":{');
 		expect(await text('/about')).not.toContain('"compiled":{');
 	});
 

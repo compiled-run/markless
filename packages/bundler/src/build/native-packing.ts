@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
-import { isRecordsWriter } from './compiled-records.ts';
+import { isRecordsWriter, recordsOnlyPagesName } from './compiled-records.ts';
 import { isStartupPack, MARKLESS_RECORDS_PACK, planRoutePackGroups } from './route-pack-groups.ts';
 import { isAppModule } from './byte-attribution.ts';
 import { entryReachableModuleIds } from './bundle-graph.ts';
@@ -142,6 +142,7 @@ export function nativePackingPlugins(
 						stylesheet?: boolean;
 						reExportsOnly?: boolean;
 						pageOwn?: boolean;
+						arrivalOnly?: boolean;
 					}
 				>();
 				const routes = new Map<string, string[]>();
@@ -196,6 +197,7 @@ export function nativePackingPlugins(
 						entryIds.add(id);
 					}
 				}
+				for (const id of recordsOnlyPagesName(modules)) modules.get(id)!.arrivalOnly = true;
 				// A direct-DOM mount never takes render()'s other paths or the runtime loaders app modules install, so
 				// that framework code stays out of the startup packs and loads only if something does reach it.
 				const renderFallbacks = new Set<string>();

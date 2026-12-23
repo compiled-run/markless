@@ -86,6 +86,8 @@ export function planRoutePackGroups(input: {
 			readonly stylesheet?: boolean;
 			// Never joins a pack that a route not reaching it loads.
 			readonly pageOwn?: boolean;
+			// Only a page moved to in place runs it, so no landing or press ever counts as its first use.
+			readonly arrivalOnly?: boolean;
 		}
 	>;
 	readonly routes: ReadonlyMap<string, readonly string[]>;
@@ -260,7 +262,7 @@ export function planRoutePackGroups(input: {
 	);
 	for (const id of planned)
 		for (const route of owners.get(id)!)
-			if (!known.has(route))
+			if (!known.has(route) && !input.modules.get(id)?.arrivalOnly)
 				add(landing.has(id) || !rootedLandings.has(route) ? firstUse : render, id, route);
 	const gzipKb = (ids: readonly string[]) =>
 		estimatedGzipKb(ids.reduce((sum, id) => sum + (input.modules.get(id)?.size ?? 0), 0));
