@@ -304,9 +304,10 @@ URL itself answers the whole document.
   (`packages/web/src/held-script.ts`). A fragment refers to the texts; the swap
   writes the scripts out before it adopts the page, marked the same way. Every
   page fetch names the texts its document holds in `x-markless-texts`, and a
-  script that needs another one comes whole, so no page waits for the file and
-  no visit downloads it ahead of need. A cache may serve either form: the swap
-  fetches the file for a text the tab lacks, and a script served as references
+  script that needs another one comes whole, as every script does for a fetch
+  that names none. So no page waits for the file and no visit downloads it ahead
+  of need. The answer varies on the header; behind a cache that ignores that,
+  the swap fetches the file for a text the tab lacks, and a script served as references
   also fetches it by itself when run, as an older tab does after a deploy.
 - A fragment carries no early event capture: the document it lands in finished
   loading.

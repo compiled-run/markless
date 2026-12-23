@@ -551,10 +551,13 @@ export function createServerEntry(options: ServerEntryOptions) {
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// An answer refers only to the texts its asker holds.
+		const heldTexts = fragment ? request.headers.get(HELD_TEXTS_HEADER) : null;
+		if (heldTexts) headers.vary = headers.vary ? `${headers.vary}, ${HELD_TEXTS_HEADER}` : HELD_TEXTS_HEADER;
 		const renderOptions = {
 			cookie,
 			arrives: fragment,
-			holds: request.headers.get(HELD_TEXTS_HEADER),
+			holds: heldTexts,
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,

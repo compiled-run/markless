@@ -185,7 +185,11 @@ for (const [name, browserType] of [
 		});
 
 		test('a page names the build\'s inline scripts, and boots whichever build\'s file it names', async () => {
-			const answer = await (await fetch(fragmentRequestUrl(`${origin}/library`))).text();
+			const landing = await (await fetch(`${origin}/library`)).text();
+			const [held] = new RegExp(` ${HELD_TEXTS_ATTRIBUTE}="([^"#]+)#`).exec(landing)!.slice(1);
+			// A cache may answer with a page made for a tab that holds every text.
+			const holding = { [HELD_TEXTS_HEADER]: `${held}#${Array.from({ length: 64 }, (_, at) => `${at}.0.0`).join()}` };
+			const answer = await (await fetch(fragmentRequestUrl(`${origin}/library`), { headers: holding })).text();
 			const named = [...answer.matchAll(new RegExp(` ${HELD_SCRIPT_ATTRIBUTE}="([^"]+)"`, 'g'))];
 			expect(named.length).toBeGreaterThan(0);
 			const file = named[0]![1]!;
@@ -196,8 +200,7 @@ for (const [name, browserType] of [
 				page.on('request', (request) => asked.push(new URL(request.url()).pathname));
 				const newer = file.replace('.js', '-newer.js');
 				await page.route(`${origin}/_markless/fragment/**`, async (route) => {
-					const { [HELD_TEXTS_HEADER]: _, ...headers } = route.request().headers();
-					await route.continue({ headers });
+					await route.continue({ headers: { ...route.request().headers(), ...holding } });
 				});
 				await page.route(origin + newer, async (route) =>
 					route.fulfill({ response: await route.fetch({ url: origin + file }) }),
