@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
@@ -275,7 +276,7 @@ test('an async computed that reads the instance re-derives from the live value a
 
 describe.each([
 	['chromium', chromium],
-	['firefox', firefox],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
 	['webkit', webkit],
 ] as const)('a write that lands after the visitor moved on (%s)', (_name, type) => {
 	let engine: Browser | undefined;
