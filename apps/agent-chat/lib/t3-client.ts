@@ -26,7 +26,12 @@ import {
 import { createOrchestrationEnvironmentAtoms } from '@t3tools/client-runtime/state/orchestration';
 import { createEnvironmentSessionAtoms } from '@t3tools/client-runtime/state/session';
 import { runAtomCommand, selectEnvironmentQueryData } from '@t3tools/client-runtime/state/runtime';
-import { createEnvironmentShellAtoms, EnvironmentShells, ShellSnapshotLoader } from '@t3tools/client-runtime/state/shell';
+import { createServerEnvironmentAtoms } from '@t3tools/client-runtime/state/server';
+import {
+	createEnvironmentShellAtoms,
+	EnvironmentShells,
+	ShellSnapshotLoader,
+} from '@t3tools/client-runtime/state/shell';
 import {
 	BoundedThreadSnapshotLoader,
 	createEnvironmentThreadStateAtoms,
@@ -63,6 +68,7 @@ import { AtomRegistry, Atom } from 'effect/reactivity';
 import * as Socket from 'effect/socket/Socket';
 import { initializeGT } from 'gt-i18n';
 import { type MarkdownBlock, markdownBlocks } from './markdown.ts';
+import type { ModelChoice } from './models.ts';
 import { pendingWork, type PendingWork } from './requests.ts';
 
 // T3's client writes its errors through this library and throws, unseen, before it is set up.
@@ -108,9 +114,6 @@ export interface TimelineEntry {
 	/** An assistant message's markdown as T3 Code renders it; empty for every other entry. */
 	readonly markdown: readonly MarkdownBlock[];
 }
-
-export const DEV_REPLAY_INSTANCE = 'devReplay';
-export const DEV_REPLAY_MODELS = ['showcase', 'command-output', 'approval', 'question', 'todo-list', 'multi-turn', 'bench-heavy', 'bench-stream'] as const;
 
 // T3's own feed rules (work-log/thread-feed, as its phone app uses them) fold a settled run's work under "Worked for".
 function timelineFrom(
@@ -358,7 +361,11 @@ function makeT3Client(origin: string) {
 	const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState: shell.stateValueAtom });
 	const commands = createThreadEnvironmentAtoms(runtime, families.snapshotAtom, shell.commandHistoryAtom);
 	const session = createEnvironmentSessionAtoms(runtime);
-	return { registry, catalog, shell, threadState, commands, orchestration, session };
+	const server = createServerEnvironmentAtoms(runtime, {
+		initialConfigValueAtom: session.initialConfigValueAtom,
+		omitRefreshedProviders: true,
+	});
+	return { registry, catalog, shell, threadState, commands, orchestration, session, server };
 }
 
 type T3Client = ReturnType<typeof makeT3Client>;
@@ -507,6 +514,7 @@ export interface ThreadView extends PendingWork {
 	readonly title: string;
 	readonly projectId: string;
 	readonly access: RuntimeMode;
+	readonly model: ModelChoice;
 	readonly timeline: TimelineEntry[];
 }
 
@@ -547,6 +555,11 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 			title: latest.thread.title,
 			projectId: latest.thread.projectId,
 			access: latest.thread.runtimeMode,
+			model: {
+				instanceId: latest.thread.modelSelection.instanceId,
+				model: latest.thread.modelSelection.model,
+				options: latest.thread.modelSelection.options ?? [],
+			},
 			timeline: timelineFrom(latest, details, expandedRuns, cache),
 			...pendingWork(latest, mayRemember),
 		});
@@ -599,9 +612,19 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 
 /** The client's registry and commands once its environment is known. */
 export async function connectedClient(origin: string) {
-	const { registry, commands } = t3(origin);
-	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(origin, resolve));
-	return { registry, commands, environmentId };
+	const { registry, commands, server } = t3(origin);
+	const environmentId = await new Promise<EnvironmentId>((resolve) =>
+		environmentReady(origin, resolve),
+	);
+	return { registry, commands, server, environmentId };
+}
+
+function selectionOf(choice: ModelChoice) {
+	return {
+		instanceId: ProviderInstanceId.make(choice.instanceId),
+		model: choice.model,
+		...(choice.options.length > 0 ? { options: choice.options } : {}),
+	};
 }
 
 export async function sendToThread(
@@ -609,6 +632,7 @@ export async function sendToThread(
 	threadId: string,
 	text: string,
 	access: { readonly from: RuntimeMode | ''; readonly to: RuntimeMode },
+	model: ModelChoice | null,
 ): Promise<{ readonly error: string }> {
 	const { registry, commands, environmentId } = await connectedClient(origin);
 	// As T3 does, a mode picked for this thread is saved with the message that uses it.
@@ -623,7 +647,13 @@ export async function sendToThread(
 		environmentId,
 		input: {
 			threadId: ThreadId.make(threadId),
-			message: { messageId: MessageId.make(randomUUID()), role: 'user', text, attachments: [] },
+			message: {
+				messageId: MessageId.make(randomUUID()),
+				role: 'user',
+				text,
+				attachments: [],
+			},
+			...(model ? { modelSelection: selectionOf(model) } : {}),
 			runtimeMode: access.to,
 			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
 		},
@@ -631,17 +661,17 @@ export async function sendToThread(
 	return { error: sent._tag === 'Success' ? '' : 'The server did not accept the message.' };
 }
 
-export async function startDevReplayThread(input: {
+export async function startThread(input: {
 	readonly origin: string;
 	readonly projectId: string;
-	readonly model: string;
+	readonly model: ModelChoice;
 	readonly text: string;
 	readonly access: RuntimeMode;
 }): Promise<{ readonly threadId: string; readonly error: string }> {
 	const origin = input.origin;
 	const { registry, commands, environmentId } = await connectedClient(origin);
 	const threadId = ThreadId.make(randomUUID());
-	const modelSelection = { instanceId: ProviderInstanceId.make(DEV_REPLAY_INSTANCE), model: input.model };
+	const modelSelection = selectionOf(input.model);
 	const created = await runAtomCommand(registry, commands.create, {
 		environmentId,
 		input: {

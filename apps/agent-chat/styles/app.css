@@ -252,3 +252,11 @@
 	position-area: block-start span-inline-end;
 	margin-block-end: 0.25rem;
 }
+
+/* Above the composer, as T3 opens its model picker; fixed, or the composer's own box would be all the room it has. */
+.model-picker {
+	position: fixed;
+	position-area: block-start span-inline-end;
+	position-try-fallbacks: flip-block;
+	margin-block: 4px;
+}

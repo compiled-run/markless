@@ -9,8 +9,8 @@ T3's names, logos and icons stay out of it (`apps/agent-chat/vendor/t3code/TRADE
 |---|---|
 | Vendored T3 Code | v0.1.17 (`7d83e0cad`, 19 December) |
 | Markless | `origin/integration/ready` at `9ed31dbe8`, from source |
-| Works | pairing, projects and threads, starting a thread, a streaming answer, follow-ups, approvals, questions, Stop, permissions |
-| Missing | the real model picker, diffs, git, terminals, files, settings, search beyond titles, notifications, most shortcuts |
+| Works | pairing, projects and threads, starting a thread, a streaming answer, follow-ups, approvals, questions, Stop, permissions, the model picker with effort levels |
+| Missing | diffs, git, terminals, files, settings, search beyond titles, notifications, most shortcuts |
 
 ## How to run
 
@@ -37,6 +37,9 @@ node apps/agent-chat/journey/steps-web.ts --journey journey/desktop.json --size 
    answer has not been seen working end to end.
 6. The web journey asked for "at least three steps" of a growing reply, which depended on how the server groups its text. It now counts the
    pieces the server sends and expects each one on the page.
+
+7. The model picker: agents, search, favourites, effort levels. With the free replay agent no effort level is offered, so that column has only
+   been tried with a model that was given levels for the test.
 
 ## What it taught about Markless
 
@@ -121,6 +124,70 @@ without their text when a thread was opened by its address.
 
 Neutral example and test: `packages/vitest-browser/browser/on-idle/idle-nested-list.tsrx`. Fix: `packages/web/src/resume-keyed-repeats.ts`,
 where a list in a row the browser just built no longer waits. Released 0.25.0 was not tried.
+
+### A new list row put a whole shared store back to its starting values (fixed on this branch)
+
+Opening a thread that already waited for an approval left an empty page: no sidebar, no title, no approval, and nothing in the console.
+
+```tsx
+export const orders = shared(() => {
+	let box = state({ status: 'idle', list: NO_ORDERS }); // NO_ORDERS is imported
+	...
+@for (const order of o.box.list; key order.id) {
+	<li><OrderCard id={order.id} /></li> // OrderCard calls orders() too
+}
+```
+
+The browser drew the row, ran the store's starting value again for it, and wrote the result over the live store. With only plain values in
+`state({...})` it wrote the live value back, so nothing showed; one imported constant was enough to lose everything. A row no longer writes a
+cell the whole page shares (`packages/web/src/fns/row-component-mint.ts`), and it is drawn from the live value (`prerender/evaluator.ts`).
+Tests: `packages/router/test/vite/shared-navigation.test.ts` (page `/orders`) and `packages/web/test/prerender-shared-page-cell.test.ts`.
+
+### A widget's callback in an `@if` ran another component's handler (fixed on this branch)
+
+```tsx
+@if (access !== DEFAULT) {
+	<AccessPicker mode={access} /> // inside: <menu.root onOpenChange={() => ...}>
+}
+```
+
+With this `@if` in a component the page composes, opening the menu ran handler number 1 of the composer instead of number 1 of the picker:
+its Escape handler, which threw `context.event.__mGo is not a function`. The picker never heard that its menu opened or closed. An arm the
+browser draws spelled the callback from its own component and left out where that component stands on the page. Directly in a page that
+place is empty, so it worked there. Fix: `packages/web/src/fns/instance-scope.ts`, `prerender/evaluator.ts`.
+Test: `packages/vitest-browser/browser/arm-widget-callback-slot`. The journey's last check, "no error was thrown on the page", found it.
+
+### After a link, every `@if` below a list belonged to its neighbour (fixed on this branch)
+
+Going from one thread to another threw hundreds of errors and drew the sidebar again and again, up to 26 copies in two seconds.
+A list over a shared store draws its live rows while the next page starts. Each row with an `@if` adds markers to the page, and the
+`@if`s below were then found by counting markers on the changed page, so each one got another's. Elements were already counted once, as
+served; markers now are too (`packages/web/src/resume-runtime-start.ts`). Test: `packages/router/test/vite/shared-navigation.test.ts`, page `/tasks`.
+
+### A list in a shared sidebar is empty for a moment on every link (open)
+
+The server draws the next page with a shared store's starting values, so the sidebar's list is empty in it. The swap removes the rows on
+screen, and the page's own code draws them again when it starts. Texts and attributes do not have this fault: they are painted with the
+live value before the swap. Kept parts would cure it, but a part whose state drives a list is not kept yet (`specs/router/routing.md`,
+"Kept parts", "Not yet"). The rows are new elements too, so the list also loses its scroll position and focus. In the dev server it lasts 80 to
+700 ms on a busy machine. The small two-page example looked right from the first frame, so it does not show this one yet.
+
+### `picked[key]` from a shared store is refused inside a handler
+
+`chat.send(text, chat.pickedModels[key] ?? null)` in `onSubmit` stops the build with MARKLESS_STATE_DYNAMIC_PATH_READ. A handler tracks
+nothing, so it could read the object and index it. The way round is a helper, `pickedModel(chat.pickedModels, key)` (`lib/models.ts`, marked).
+A second error then blames `chat` for being named in the handler, with advice about passing methods as values, which this code does not do.
+
+### `@markless/ui`: a popover stays inside a positioned parent, a menu does not
+
+`menu.content` is `position: fixed`, `popover.content` is `position: absolute`. In a composer with `position: relative` the popover's room is
+the composer's own box, so `position-area: block-start` found no space and it opened over its own button. `position: fixed` on the content
+cures it (`styles/app.css`, `.model-picker`). The two families should agree, or the popover page should say so.
+
+### A callback prop may take only one argument (open)
+
+`<Picker pick={(agent, model) => chat.pick(agent, model)} />` is refused with MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED. One object with two
+fields works. Ordinary component code passes two arguments all the time.
 
 ### A const worked out in the component is missing inside attach
 

@@ -1,11 +1,14 @@
 import { computed, element } from '@markless/core';
+import { DEFAULT_RUNTIME_MODE } from '@t3tools/contracts';
 import { navigate } from '@markless/router';
 import { agentChat } from '../lib/agent-chat.tsrx';
-import { DEV_REPLAY_MODELS, threadPath } from '../lib/t3-client.ts';
+import { threadPath } from '../lib/t3-client.ts';
 import { accessOf } from '../lib/access-modes.ts';
 import { closedMenu } from '../lib/menu-close.ts';
+import { chosenModel, pickedModel } from '../lib/models.ts';
 import { draftOf } from '../lib/requests.ts';
 import AccessPicker from './AccessPicker.tsrx';
+import ModelPicker from './ModelPicker.tsrx';
 import QuestionPanel from './QuestionPanel.tsrx';
 
 // Desktop: T3's ChatComposer frame and toolbar. Below 768px: the phone app's rounded composer (ThreadComposer.tsx).
@@ -13,12 +16,13 @@ import QuestionPanel from './QuestionPanel.tsrx';
 export default function Composer({ projectParam, inThread }: { readonly projectParam: string; readonly inThread: boolean }) @{
 	const chat = agentChat();
 	const message = element<HTMLTextAreaElement>();
-	const model = element<HTMLSelectElement | undefined>();
 	const draftKey = computed(() => (inThread ? chat.threadId : `new:${projectParam}`));
 	const question = computed(() => (inThread ? chat.question : null));
 	const text = computed(() => (question ? question.typed : draftOf(chat.drafts, draftKey)));
 	const access = computed(() => accessOf(chat.pickedAccess, draftKey, inThread ? chat.threadAccess : ''));
-	const sendable = computed(() => chat.connection === 'live' && chat.send !== 'sending' && text.trim() !== '');
+	const model = computed(() => chosenModel(chat.pickedModels, draftKey, inThread ? chat.threadModel : null, chat.catalog));
+	const lockedTo = computed(() => (inThread ? (chat.catalog.providers.find((provider) => provider.id === chat.threadModel?.instanceId)?.driver ?? '') : ''));
+	const sendable = computed(() => model !== null && chat.connection === 'live' && chat.send !== 'sending' && text.trim() !== '');
 	const showStop = computed(() => inThread && chat.stoppable && (question !== null || text.trim() === ''));
 
 	<form
@@ -31,8 +35,8 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 			}
 			const key = draftKey;
 			const sent = text;
-			if (inThread) await chat.sendFollowUp(chat.threadId, sent, access);
-			else await chat.startThread(projectParam || (chat.projects[0]?.id ?? ''), model?.value ?? DEV_REPLAY_MODELS[0], sent, access);
+			if (inThread) await chat.sendFollowUp(chat.threadId, sent, access, pickedModel(chat.pickedModels, key));
+			else if (model) await chat.startThread(projectParam || (chat.projects[0]?.id ?? ''), model, sent, access);
 			if (chat.send !== 'sent') return;
 			chat.writeDraft(key, '');
 			if (!inThread) navigate(threadPath(chat.sentThreadId));
@@ -75,21 +79,19 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 				/>
 			</div>
 			<div class="flex shrink-0 flex-nowrap items-center gap-1 pe-[7px] pb-[7px] md:min-w-0 md:gap-2 md:px-2 md:pb-2">
-				@if (!inThread) {
-					<label class="relative flex min-w-0 items-center">
-						<span class="sr-only">Replay model</span>
-						<select
-							el={model}
-							name="model"
-							class="h-7 min-w-0 cursor-pointer appearance-none rounded-(--control-radius) bg-transparent px-2 text-sm font-medium text-phone-muted outline-none hover:bg-accent md:text-foreground/80 md:hover:text-foreground"
-						>
-							@for (const name of DEV_REPLAY_MODELS; key name) {
-								<option value={name}>{name}</option>
-							}
-						</select>
-					</label>
+				<ModelPicker
+					catalog={chat.catalog}
+					choice={model}
+					lockedTo={lockedTo}
+					access={access}
+					onAccess={(mode) => chat.pickAccess(draftKey, mode)}
+					onOpen={() => chat.modelsOpened()}
+					onPick={(choice) => chat.pickModel(draftKey, choice)}
+					onStar={(key) => chat.star(key)}
+				/>
+				@if (access !== DEFAULT_RUNTIME_MODE) {
+					<AccessPicker mode={access} onPick={(mode) => chat.pickAccess(draftKey, mode)} />
 				}
-				<AccessPicker mode={access} onPick={(mode) => chat.pickAccess(draftKey, mode)} />
 				<span class="hidden flex-1 md:block"></span>
 				@if (question) {
 					<>

@@ -2,13 +2,15 @@
 import type { ProviderApprovalDecision, RuntimeMode } from '@t3tools/contracts';
 import { computed, shared, state } from '@markless/core';
 import { accessMode } from './access-modes.ts';
+import { refreshModels, saveFavorite, watchCatalog } from './catalog.ts';
 import { cancelLater, later } from './later.ts';
 import { type ApprovalView, draftOf, type QuestionDrafts, questionStep, type QuestionView, setAside, withOption, withTyped } from './requests.ts';
+import { type ModelChoice, NO_MODELS } from './models.ts';
 import {
 	exchangePairingToken,
 	type ProjectRow,
 	sendToThread,
-	startDevReplayThread,
+	startThread,
 	toggleRun,
 	type ThreadRow,
 	type TimelineEntry,
@@ -40,6 +42,9 @@ export const agentChat = shared(
 			threadTitle: '',
 			threadProjectId: '',
 			threadAccess: '' as RuntimeMode | '',
+			// The open thread's model; null until the thread has arrived.
+			threadModel: null as ModelChoice | null,
+			catalog: NO_MODELS,
 			timeline: [] as TimelineEntry[],
 			follow: 'following' as TimelineFollow,
 			send: 'idle' as SendPhase,
@@ -60,6 +65,7 @@ export const agentChat = shared(
 			drafts: {} as Readonly<Record<string, string>>,
 			// Access modes picked and not sent yet, under the same keys.
 			pickedAccess: {} as Readonly<Record<string, RuntimeMode>>,
+			pickedModels: {} as Readonly<Record<string, ModelChoice>>,
 			// The T3 server's origin the shell connected to; later calls reach the same server.
 			server: '',
 		});
@@ -82,6 +88,9 @@ export const agentChat = shared(
 				if (box.connection !== 'idle') return;
 				box.server = origin;
 				box.connection = 'connecting';
+				void watchCatalog(origin, (catalog) => {
+					box.catalog = catalog;
+				});
 				watchShell(origin, (view) => {
 					box.connection = view.status;
 					box.connectionError = view.error;
@@ -96,6 +105,7 @@ export const agentChat = shared(
 				cancelLater('stop-overdue');
 				box.threadId = threadId;
 				box.threadAccess = '';
+				box.threadModel = null;
 				box.timeline = [];
 				box.follow = 'following';
 				box.approvals = [];
@@ -111,6 +121,7 @@ export const agentChat = shared(
 					box.threadTitle = view.title;
 					box.threadProjectId = view.projectId;
 					box.threadAccess = view.access;
+					box.threadModel = view.model;
 					box.timeline = view.timeline;
 					box.approvals = view.approvals;
 					if (view.questions[0]?.id !== box.questions[0]?.id) {
@@ -187,6 +198,25 @@ export const agentChat = shared(
 				box.pickedAccess = { ...box.pickedAccess, [key]: accessMode(mode).mode };
 			},
 
+			pickModel(key: string, choice: ModelChoice) {
+				box.pickedModels = { ...box.pickedModels, [key]: choice };
+			},
+
+			modelsOpened() {
+				void refreshModels(box.server);
+			},
+
+			async star(key: string) {
+				const row = box.catalog.models.find((model) => model.key === key);
+				if (!row) return;
+				const mark = (isFavorite: boolean) => {
+					box.catalog = { ...box.catalog, models: box.catalog.models.map((model) => (model.key === key ? { ...model, isFavorite } : model)) };
+				};
+				mark(!row.isFavorite);
+				box.sendError = await saveFavorite(box.server, { instanceId: row.instanceId, model: row.slug }, !row.isFavorite);
+				if (box.sendError) mark(row.isFavorite);
+			},
+
 			readerScrolled(atEnd: boolean) {
 				box.follow = atEnd ? 'following' : 'released';
 			},
@@ -195,20 +225,20 @@ export const agentChat = shared(
 				toggleRun(runId);
 			},
 
-			async sendFollowUp(threadId: string, text: string, access: RuntimeMode) {
+			async sendFollowUp(threadId: string, text: string, access: RuntimeMode, model: ModelChoice | null) {
 				// As T3 does: your own message is followed, wherever you had scrolled.
 				box.follow = 'following';
 				box.send = 'sending';
 				box.sendError = '';
-				const result = await sendToThread(box.server, threadId, text, { from: box.threadAccess, to: access });
+				const result = await sendToThread(box.server, threadId, text, { from: box.threadAccess, to: access }, model);
 				box.sendError = result.error;
 				box.send = result.error === '' ? 'sent' : 'failed';
 			},
 
-			async startThread(projectId: string, model: string, text: string, access: RuntimeMode) {
+			async startThread(projectId: string, model: ModelChoice, text: string, access: RuntimeMode) {
 				box.send = 'sending';
 				box.sendError = '';
-				const result = await startDevReplayThread({ origin: box.server, projectId, model, text, access });
+				const result = await startThread({ origin: box.server, projectId, model, text, access });
 				box.sentThreadId = result.threadId;
 				box.sendError = result.error;
 				box.send = result.error === '' ? 'sent' : 'failed';
