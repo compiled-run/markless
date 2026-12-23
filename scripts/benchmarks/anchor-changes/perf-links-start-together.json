@@ -18,8 +18,8 @@
 				"bench /",
 				"executedChars"
 			],
-			"delta": 566,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 579,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +13: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -30,8 +30,8 @@
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 433,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 488,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +55: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -42,8 +42,8 @@
 				"bench /records",
 				"executedChars"
 			],
-			"delta": 575,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 588,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +13: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -54,8 +54,8 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 433,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 488,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +55: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -66,8 +66,8 @@
 				"bench /settings",
 				"executedChars"
 			],
-			"delta": 575,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 588,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +13: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -78,8 +78,8 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 433,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 488,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +55: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -90,8 +90,8 @@
 				"docs /",
 				"executedChars"
 			],
-			"delta": 574,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 697,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +123: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -102,8 +102,8 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 425,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 468,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +43: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -114,8 +114,8 @@
 				"docs /concepts/state",
 				"executedChars"
 			],
-			"delta": 574,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 697,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +123: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -126,8 +126,8 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 425,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 468,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +43: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -138,8 +138,8 @@
 				"docs /ui/accordion",
 				"executedChars"
 			],
-			"delta": 574,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 697,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +123: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		},
 		{
@@ -150,8 +150,8 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 425,
-			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281",
+			"delta": 468,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +43: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
 			"date": "2026-12-23"
 		}
 	]
