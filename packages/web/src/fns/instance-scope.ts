@@ -1364,7 +1364,7 @@ function composedBoundaryArmRecords(
 
 type ComposedUpdate = {
 	readonly armRecords: ResumeArmRecordSet;
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly callback?: true }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly callback?: boolean }>;
 	readonly moduleRootPath?: string;
 	readonly computed?: ReadonlyArray<{
 		readonly graphNodeId: string;

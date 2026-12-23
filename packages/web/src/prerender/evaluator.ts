@@ -635,25 +635,21 @@ function branchesInside(
 
 // The error each shown @catch renders, for the commit to write into its cell; it never passes through serialization.
 const caughtErrors = new WeakMap<ReadonlySet<string>, Map<string, unknown>>();
-// The callback ids an arm's render handed down, spelled from that render's root as its event records are.
-const armCallbackIds = new WeakMap<ReadonlySet<string>, Set<string>>();
 
 // Taken before serialization: nothing in the live graph answers for a component this render is creating.
 function freshArmCells(
 	output: SsrRenderOutput,
 	freshCellIds: ReadonlySet<string>,
-): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly callback?: true }> {
-	return (output.state?.cells ?? []).flatMap((cell) =>
-		freshCellIds.has(cell.graphNodeId)
+): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly callback?: boolean }> {
+	const cells: ReadonlyArray<{ readonly graphNodeId: string; readonly directValue?: unknown }> =
+		output.state?.cells ?? [];
+	return cells.flatMap(({ graphNodeId, directValue }) =>
+		freshCellIds.has(graphNodeId)
 			? [
 					{
-						graphNodeId: cell.graphNodeId,
-						value:
-							caughtErrors.get(freshCellIds)?.get(cell.graphNodeId) ??
-							(cell as { readonly directValue?: unknown }).directValue,
-						...(armCallbackIds
-							.get(freshCellIds)
-							?.has((cell as { readonly directValue?: unknown }).directValue as string) && { callback: true as const }),
+						graphNodeId,
+						value: caughtErrors.get(freshCellIds)?.get(graphNodeId) ?? directValue,
+						callback: freshCellIds.has(directValue as string),
 					},
 				]
 			: [],
@@ -1167,8 +1163,7 @@ export function evaluatePrerenderDataComponent(input: {
 	const rosterPositionContext = marklessRosterRenderContext(positions, input.sharedSeeds);
 	const initials = definition.initialValues ?? [];
 	const derived = marklessWalk(initials.length, (index) => {
-		const initial = initials[index]!;
-		const symbolValue = initial.value;
+		const { graphNodeId, value: symbolValue } = initials[index]!;
 		if (symbolValue.kind !== 'symbol-function') return undefined;
 		// A constant initial value is seed data every same-module component may
 		// read, so the producer hands the whole list to each of them. Running a
@@ -1176,18 +1171,20 @@ export function evaluatePrerenderDataComponent(input: {
 		// declared it, and only that component's evaluation carries the edge
 		// binding the symbol was compiled against. A page that runs its child's
 		// derive reaches it unbound and dies on the capture context it never got.
-		if (!marklessOwnsDerivedNode(input.surface, input.componentName, initial.graphNodeId))
+		if (!marklessOwnsDerivedNode(input.surface, input.componentName, graphNodeId))
 			return undefined;
 		// Component-body code: a live cell's initializer never runs again.
-		if (liveCellIds?.has(initial.graphNodeId)) return undefined;
-		if (pageCellIds.has(initial.graphNodeId) && input.sharedSeeds?.has(initial.graphNodeId)) return undefined;
-		if (asyncPlanes.awaits?.(definition.state, initial.graphNodeId, symbolRead))
+		if (
+			liveCellIds?.has(graphNodeId) ||
+			(pageCellIds.has(graphNodeId) && input.sharedSeeds?.has(graphNodeId)) ||
+			asyncPlanes.awaits?.(definition.state, graphNodeId, symbolRead)
+		)
 			return undefined;
 		const symbolId = symbolValue.symbolId;
 		const initializer = definition.initializerResidues?.[symbolId];
 		if (initializer && definition.readResidue) {
 			values.set(
-				initial.graphNodeId,
+				graphNodeId,
 				definition.readResidue(
 					{ kind: 'authored-expression', source: initializer },
 					{ read },
@@ -1277,7 +1274,7 @@ export function evaluatePrerenderDataComponent(input: {
 							})
 						: loaded()) as Awaitable<unknown>,
 					(value) => {
-						values.set(initial.graphNodeId, value);
+						values.set(graphNodeId, value);
 					},
 				);
 			},
@@ -1605,11 +1602,8 @@ export function evaluatePrerenderDataComponent(input: {
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
 									if (symbolId) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
-										if (input.freshCellIds && input.symbolPrefix)
-											armCallbackIds.set(
-												input.freshCellIds,
-												(armCallbackIds.get(input.freshCellIds) ?? new Set()).add(callbacks[prop.name]!),
-											);
+										// Spelled from this render's root, so the slot that holds it is placed with the arm.
+										if (input.symbolPrefix) input.freshCellIds?.add(callbacks[prop.name]!);
 									}
 								} else if (prop.source !== undefined && definition.readResidue) {
 									childProps[prop.name] = readDecision(prop.source, context);
