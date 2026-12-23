@@ -3,25 +3,9 @@ import { playwright } from 'vite-plus/test/browser-playwright';
 import type { Plugin } from 'vite';
 import { defineProject } from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
+import { noErrorOverlay } from '../../scripts/test-utils/no-error-overlay.ts';
 import { executedModulesPlugin } from '../bundler/test-support/executed-modules-plugin.ts';
 import { testSSR } from './src/ssr-plugin.ts';
-
-// A refused fixture's error overlay covers the shared tester page for every later file;
-// the browser server forces `hmr: false`, so `hmr.overlay` cannot turn it off.
-function noErrorOverlay(): Plugin {
-	return {
-		name: 'markless-test:no-error-overlay',
-		configureServer(server) {
-			const hot = server.environments.client.hot;
-			const send = hot.send.bind(hot) as (...args: unknown[]) => void;
-			hot.send = ((...args: unknown[]) => {
-				const payload = args[0] as { readonly type?: unknown } | string | undefined;
-				if (typeof payload === 'object' && payload?.type === 'error') return;
-				send(...args);
-			}) as typeof hot.send;
-		},
-	};
-}
 
 // A module whose file name starts `served-late-` is served 1.5 s late, the way a cold runner serves a page's later code.
 function servedLateModules(): Plugin {

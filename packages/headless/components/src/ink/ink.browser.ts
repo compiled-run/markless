@@ -2,7 +2,7 @@ import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import { clearDevServerErrorOverlay } from '../../test-support/dev-error-overlay.ts';
+import { refusedWithoutErrorScreen } from '../../test-support/dev-error-overlay.ts';
 import {
 	heldPaths,
 	joinPaths,
@@ -847,7 +847,5 @@ test('a stroke abandoned mid-flight leaves the surface ready for the next one', 
 // packages/compiler/test/cross-module-shared-method.test.ts.
 test('undo() called from a consumer module is refused at build time', async () => {
 	await expect(import('./scenarios/method.tsrx')).rejects.toThrow();
-	// The dev server paints the refusal over the tester page, outside the iframe
-	// cleanup() owns; left up it swallows every later real gesture in the lane.
-	await expect.poll(() => clearDevServerErrorOverlay()).toBeGreaterThan(0);
+	await refusedWithoutErrorScreen(new URL('./scenarios/method.tsrx?import', import.meta.url));
 });
