@@ -10,6 +10,7 @@ import {
 	type CompositeReadOptions,
 	collectCompositeTemplateExpression,
 	freeReadSources,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	pureCompositeReadSources,
 	type GraphReadSource,
@@ -41,6 +42,7 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * an object or array prop (`opened.includes(post.id)`) too.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
+	throughTypeAssertions: true,
 	unaryOperators: true,
 	methodCalls: true,
 	readsIntoProps: true,
@@ -64,6 +66,7 @@ function branchTest(
 ): {
 	readonly testSource: string;
 	readonly testComputedGraphNodeId?: string;
+	readonly testReadPath?: string;
 	readonly testReadsRowItem?: true;
 } {
 	if (!test) return { testSource: '' };
@@ -76,7 +79,8 @@ function branchTest(
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
 	refuseUnreadableFunctionCondition([test], state);
-	return { testSource };
+	const testReadPath = memberReadPath(test, BRANCH_CONDITION_READ_OPTIONS);
+	return testReadPath && testReadPath !== testSource ? { testSource, testReadPath } : { testSource };
 }
 
 function presenceTestOf(

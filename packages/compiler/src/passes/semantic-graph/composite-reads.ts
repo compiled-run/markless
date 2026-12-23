@@ -1,5 +1,12 @@
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
-import { asNodes, childNodes, getIdentifierName, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	unwrapTypeAssertion,
+	walkNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import type {
 	SemanticGraphAlias,
@@ -72,6 +79,9 @@ export type CompositeReadOptions = {
 	readonly readsIntoProps?: boolean;
 	/** A call may take an expression-bodied arrow, `opened.some((id) => id === post.id)`; names it binds are not reads. */
 	readonly arrowArguments?: boolean;
+	/** A branch condition says yes: `(a as T).b` reads `a`. Elsewhere such a read stays with the server, which text such as
+	 * `{(http.locals as Locals).id}` depends on. */
+	readonly throughTypeAssertions?: boolean;
 };
 
 type ArrowReadOptions = CompositeReadOptions & {
@@ -117,14 +127,27 @@ export function isDottedPath(node: AnyNode | undefined): boolean {
 	);
 }
 
-/** The graph path `a.b.c` that `a?.b.c`, `a!.b.c` or `(a).b.c` reads: a graph read through a missing value is already undefined. */
-export function memberReadPath(node: AnyNode | undefined): string | null {
+/** What `a!` asserts about, and with `throughTypeAssertions` what `a as T` does. */
+function unwrapAssertion(
+	node: AnyNode | undefined,
+	options: CompositeReadOptions,
+): AnyNode | undefined {
+	if (options.throughTypeAssertions === true) return unwrapTypeAssertion(node);
+	let cursor = node;
+	while (cursor?.type === 'TSNonNullExpression') cursor = cursor.expression as AnyNode | undefined;
+	return cursor;
+}
+
+/** The graph path `a.b.c` that `a?.b.c`, `a!.b.c`, `(a).b.c` or, where asked for, `(a as T).b.c` reads: a graph read through a missing value is already undefined. */
+export function memberReadPath(
+	node: AnyNode | undefined,
+	options: CompositeReadOptions = {},
+): string | null {
 	const segments: string[] = [];
 	let cursor = node;
-	while (cursor) {
+	while ((cursor = unwrapAssertion(cursor, options))) {
 		if (
 			cursor.type === 'ChainExpression' ||
-			cursor.type === 'TSNonNullExpression' ||
 			cursor.type === 'ParenthesizedExpression'
 		) {
 			cursor = cursor.expression as AnyNode | undefined;
@@ -199,6 +222,8 @@ export function pureCompositeReadSources(
 	options: ArrowReadOptions = {},
 ): ReadonlyArray<GraphReadSource> | null {
 	if (!node) return [];
+	const asserted = unwrapAssertion(node, options);
+	if (asserted !== node) return pureCompositeReadSources(asserted, state, options);
 	if (node.type === 'ChainExpression' || node.type === 'ParenthesizedExpression') {
 		return pureCompositeReadSources(node.expression as AnyNode | undefined, state, options);
 	}
@@ -399,9 +424,23 @@ function memberReadSources(
 	if (object?.type === 'CallExpression' && options.arrowArguments === true)
 		return pureCompositeReadSources(object, state, options);
 	if (object?.type === 'CallExpression' || object?.type === 'NewExpression') return null;
+	// `a!.b` and `(a as T).b` read `a`, as `a?.b` does: the authored text names no path the graph has.
+	if (readsThroughAssertion(object, options)) return pureCompositeReadSources(object, state, options);
 	const source = expressionSource(node, state.source);
 	if (!source) return null;
 	return readsModuleValue(node, source, state) ? [] : [graphReadSource(node, source)];
+}
+
+function readsThroughAssertion(
+	node: AnyNode | undefined,
+	options: CompositeReadOptions,
+): boolean {
+	let cursor = node;
+	while (cursor?.type === 'MemberExpression' || cursor?.type === 'ParenthesizedExpression')
+		cursor = (cursor.type === 'MemberExpression' ? cursor.object : cursor.expression) as
+			| AnyNode
+			| undefined;
+	return cursor !== undefined && unwrapAssertion(cursor, options) !== cursor;
 }
 
 // A module binding or a global is the same value for every render: the derive
