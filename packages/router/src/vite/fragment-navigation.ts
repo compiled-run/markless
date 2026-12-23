@@ -41,6 +41,8 @@ export function startFragmentNavigation(
 	intentOf: () => FragmentIntent | null,
 	// How long a failed run-half load waits for pagehide before it loads the clicked page as a document.
 	leaveDeadlineMs: number,
+	// The slowest link, measured from the page's own downloads, the run half loads on beside them.
+	loadAtBytesPerSecond: number,
 	// Development only: throws on a phase move the bridge does not allow. The production bridge passes none.
 	checkMove?: (from: number, to: number) => void,
 ): void {
@@ -101,17 +103,15 @@ export function startFragmentNavigation(
 	).connection;
 	// Set once the page's own downloads are measured; until then the browser's report stands in.
 	let fast: boolean | undefined;
-	// Idle downloads need evidence of a fast link: the rate the page's own downloads crossed it at, a lower bound on its speed.
-	host.__marklessFragmentIdle = landed.then(() => {
-		const intent = intentOf();
-		if (!intent) return false;
+	// The rate the page's own downloads crossed the link at so far, a lower bound on its speed; 0 before any has.
+	const crossed = () => {
 		let bytes = 0;
 		const spans: [number, number][] = [];
 		for (const entry of [
 			...w.performance.getEntriesByType('navigation'),
 			...w.performance.getEntriesByType('resource'),
 		] as PerformanceResourceTiming[]) {
-			if (!(entry.transferSize > 0)) continue;
+			if (!(entry.transferSize > 0 && entry.responseEnd)) continue;
 			bytes += entry.transferSize;
 			spans.push([entry.responseStart, entry.responseEnd]);
 		}
@@ -121,8 +121,14 @@ export function startFragmentNavigation(
 			busy += Math.max(0, to - Math.max(from, reach));
 			reach = Math.max(reach, to);
 		}
-		if (bytes && (busy === 0 || (bytes / busy) * 1000 >= intent.idleBytesPerSecond))
-			return (fast = true);
+		return { bytes, rate: bytes && (bytes / busy) * 1000 };
+	};
+	// Idle downloads need evidence of a fast link.
+	host.__marklessFragmentIdle = landed.then(() => {
+		const intent = intentOf();
+		if (!intent) return false;
+		const { bytes, rate } = crossed();
+		if (rate >= intent.idleBytesPerSecond) return (fast = true);
 		if (bytes >= intent.idleMeasuredBytes) return (fast = false);
 		// Too few bytes crossed the link to tell round trips from bandwidth: only a browser reporting a fast connection says so.
 		return (fast = connection?.effectiveType === '4g' && connection.saveData !== true);
@@ -312,12 +318,15 @@ export function startFragmentNavigation(
 		);
 	};
 	// The idle tier only fetches destinations the server listed, so a page listing none never schedules it.
-	if (d.querySelector(`script[${tableAttribute}]`))
+	if (d.querySelector(`script[${tableAttribute}]`)) {
+		// A link that brought the page fast brings this beside the page's last code; on a slower one it waits for all of that.
+		if (crossed().rate >= loadAtBytesPerSecond) loadRun().catch(() => {});
 		void landed.then(() =>
 			w.requestIdleCallback
 				? w.requestIdleCallback(() => wake(), { timeout: 3000 })
 				: w.setTimeout(() => wake(), 500),
 		);
+	}
 }
 
 export type FragmentIntent = {

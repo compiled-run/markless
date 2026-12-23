@@ -9,12 +9,7 @@ import { servedLinkBridge } from './support/link-bridge.ts';
 
 type BridgeOptions = Pick<
 	Parameters<typeof createServerEntry>[0],
-	| 'documentNavigation'
-	| 'prefetch'
-	| 'dev'
-	| 'linkBridgePaths'
-	| 'fragmentEntryPath'
-	| 'routeSsrModulePreloads'
+	'documentNavigation' | 'prefetch' | 'dev' | 'linkBridgePaths'
 >;
 
 function bridgeEntry(options: BridgeOptions = {}) {
@@ -124,21 +119,6 @@ describe('router link bridge', () => {
 		expect(stub?.[1]).toMatch(/\basync\b/);
 	});
 
-	test('a page with links loads the file that fetches ahead beside its own code, not a round trip after it', async () => {
-		for (const prefetch of [undefined, false] as const) {
-			const entry = bridgeEntry({
-				prefetch,
-				fragmentEntryPath: '/build/swap.js',
-				routeSsrModulePreloads: { 'pages/about.tsrx': ['/build/about.js'] },
-			});
-			const run = entry.linkBridgeModules![2]!.path;
-			const page = async (path: string) =>
-				(await entry.fetch(new Request(`http://router.test${path}`))).text();
-			expect(await page('/')).toContain(`<link rel="modulepreload" href="${run}"`);
-			expect(await page('/about')).not.toContain(run);
-		}
-	});
-
 	test('declares only what the page uses at load', async () => {
 		const source = await servedBridge({ prefetch: false });
 		expect(source).not.toContain('prefetchAttr');
@@ -240,6 +220,7 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 			idleMeasuredBytes: 1,
 		}),
 		1000,
+		Infinity,
 	);
 	const dispatch = (type: string, event: Record<string, unknown> = {}) => {
 		for (const listener of listeners.get(type) ?? [])

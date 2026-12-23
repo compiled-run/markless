@@ -178,7 +178,7 @@ export interface ServerEntryOptions {
 	// fetchFilesAtIdle, minified by the build; dev writes its own source.
 	readonly idleFilesSource?: string;
 	// The link bridge files the build wrote into the client output; without them the entry derives the paths itself.
-	readonly linkBridgePaths?: LinkBridgePaths;
+	readonly linkBridgePaths?: readonly [withoutHashLinks: string, withHashLinks: string];
 }
 
 interface RenderOutput {
@@ -282,10 +282,10 @@ export function createServerEntry(options: ServerEntryOptions) {
 		options.dev || options.linkBridgePaths
 			? undefined
 			: routerLinkBridgeModules(options, manifest);
-	const linkBridges: LinkBridgePaths | undefined = options.dev
+	const linkBridges: readonly [string, string] | undefined = options.dev
 		? undefined
 		: (options.linkBridgePaths ??
-			(linkBridgeModules && linkBridgePaths(linkBridgeModules)));
+			(linkBridgeModules && [linkBridgeModules[0].path, linkBridgeModules[1].path]));
 
 	const inlineStylesheets = inlineStylesheetPlan(options);
 	// A press preloads the stylesheets a destination adds beside its page: its route's, and those its document writes for its URL.
@@ -559,11 +559,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			modulePreloads: (html: string, resumes: boolean) =>
 				landingModulePreloads(
 					resumes ? options.routeSsrModulePreloads?.[file] : undefined,
-					linkBridges && [
-						linkBridges[html.includes('href="#/') ? 1 : 0],
-						// A page with links loads this at its first idle moment anyway: arriving with the page saves that round trip.
-						html.includes(` ${LINK_TABLE_SCRIPT_ATTRIBUTE}>`) ? linkBridges[2] : undefined,
-					],
+					linkBridges?.[html.includes('href="#/') ? 1 : 0],
 				),
 		};
 
@@ -767,7 +763,7 @@ function routedPageArtifact(
 	intentPreloads?: (html: string) => Promise<Record<string, readonly FragmentPreload[]>>,
 	documentLoads = false,
 	fragment?: FragmentBridge,
-	linkBridgePaths?: LinkBridgePaths,
+	linkBridgePaths?: readonly [string, string],
 	swapModules?: SwapModulesAtPress,
 	idlePreloads?: readonly string[],
 	idleFiles?: { readonly files: readonly (readonly [string, number])[]; readonly source: string },
@@ -884,13 +880,13 @@ function withPagePropsCell(state: unknown, props: PageComponentProps): unknown {
 
 function landingModulePreloads(
 	routePreloads: readonly ModulePreloadInput[] | undefined,
-	linkBridge: readonly (string | undefined)[] = [],
+	linkBridgePath?: string,
 ): readonly ModulePreloadInput[] | undefined {
 	const preloads: ModulePreloadInput[] = [];
 	addModulePreloads(preloads, new Set(), routePreloads);
 	// Low: Chromium sends a high-priority script ahead of first paint, and Lighthouse counts every one finished before it as render-blocking.
 	const landing = preloads.map(lowFetchPriority);
-	for (const href of linkBridge) if (href) landing.push({ href, fetchPriority: 'low' });
+	if (linkBridgePath) landing.push({ href: linkBridgePath, fetchPriority: 'low' });
 	return landing.length > 0 ? landing : undefined;
 }
 
@@ -1267,7 +1263,7 @@ function linkBridgeBody(
 	const fragmentNavigation = fragment !== undefined;
 	const fragmentSource = fragment
 		? `
-(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: FRAGMENT_PATH_PREFIX, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS}${inline ? `,${checkBridgeMove.toString()}` : ''});`
+(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: FRAGMENT_PATH_PREFIX, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS},${FRAGMENT_IDLE_BYTES_PER_SECOND}${inline ? `,${checkBridgeMove.toString()}` : ''});`
 		: '';
 	const indexed =
 		!fragmentNavigation && linkIntent
@@ -1413,15 +1409,6 @@ export type LinkBridgeFiles = readonly [
 	...later: LinkBridgeModule[],
 ];
 
-/** Those two, then the file that fetches pages ahead and takes clicks, when the app swaps pages in place. */
-export type LinkBridgePaths = readonly [withoutHashLinks: string, withHashLinks: string, run?: string];
-
-export function linkBridgePaths([withoutHashLinks, withHashLinks, run]: LinkBridgeFiles): LinkBridgePaths {
-	return run
-		? [withoutHashLinks.path, withHashLinks.path, run.path]
-		: [withoutHashLinks.path, withHashLinks.path];
-}
-
 function contentHash(text: string): string {
 	let hash = 0x811c9dc5;
 	for (let at = 0; at < text.length; at++)
@@ -1435,7 +1422,7 @@ function renderLinkBridgeScript(
 	documentLoads = false,
 	fragment?: FragmentBridge,
 	hashLinks = false,
-	modulePaths?: LinkBridgePaths,
+	modulePaths?: readonly [string, string],
 ): string {
 	const debugBootstrap =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__

@@ -22,10 +22,13 @@ type BridgeOptions = {
 	readonly intent?: number;
 	readonly connection?: { readonly effectiveType?: string; readonly saveData?: boolean };
 	readonly hidden?: boolean;
+	// How the page's own document crossed the link: 0 for responseEnd while it still arrives.
+	readonly document?: { readonly transferSize: number; readonly responseStart: number; readonly responseEnd: number };
 };
 
 const DWELL_MS = 100;
 const LEAVE_MS = 1000;
+const LOAD_AT_BYTES_PER_SECOND = 250_000;
 const LINK = 'data-link';
 const PREFETCH = 'data-prefetch';
 
@@ -55,7 +58,7 @@ function bridge(options: BridgeOptions = {}) {
 		performance: {
 			now: () => clock,
 			getEntriesByName: () => [],
-			getEntriesByType: () => [],
+			getEntriesByType: (type: string) => (type === 'navigation' && options.document ? [{ type: 'navigate', ...options.document }] : []),
 		},
 		addEventListener: (type: string, listener: Listener) => {
 			listeners.set(type, [...(listeners.get(type) ?? []), listener]);
@@ -130,6 +133,7 @@ function bridge(options: BridgeOptions = {}) {
 			idleMeasuredBytes: 1,
 		}),
 		LEAVE_MS,
+		LOAD_AT_BYTES_PER_SECOND,
 	);
 	const anchor = (
 		href: string,
@@ -262,6 +266,37 @@ describe('link bridge prefetch policy', () => {
 		b.loads[0]!.resolve();
 		await b.settled();
 		expect(b.log.at(-1)).toMatch(/^go http:\/\/router.test\/about/);
+	});
+});
+
+describe('link bridge loading the run half ahead of the page going idle', () => {
+	const atStart = (options: BridgeOptions) => bridge({ listed: true, ...options }).loads.length;
+	const fast = { transferSize: 26_000, responseStart: 100, responseEnd: 130 };
+
+	test('a link that brought the page fast brings it beside the page, and nothing runs yet', async () => {
+		const b = bridge({ listed: true, document: fast });
+		expect(b.loads).toHaveLength(1);
+		b.loads[0]!.resolve();
+		await b.settled();
+		expect(b.log).toEqual([]);
+	});
+
+	test('a slow link, a page still arriving, or no measure keeps it off the line until the page is idle', () => {
+		expect(atStart({ document: { ...fast, responseEnd: 620 } })).toBe(0);
+		expect(atStart({ document: { ...fast, responseEnd: 0 } })).toBe(0);
+		expect(atStart({})).toBe(0);
+	});
+
+	test('a page that lists no links never loads it early', () => {
+		expect(atStart({ listed: false, document: fast })).toBe(0);
+	});
+
+	test('a failed early load leaves the first press to load it again', async () => {
+		const b = bridge({ listed: true, document: fast });
+		b.loads[0]!.reject();
+		await b.settled();
+		b.dispatch('pointerdown', b.anchor('/about'));
+		expect(b.loads).toHaveLength(2);
 	});
 });
 

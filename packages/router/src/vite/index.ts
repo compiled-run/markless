@@ -129,7 +129,6 @@ import {
 } from '../route-manifest.ts';
 import {
 	PAGE_STYLESHEET_SOURCES_EXPORT,
-	linkBridgePaths,
 	routerLinkBridgeModules,
 	type LinkBridgeModule,
 } from './runtime/create-server-entry.ts';
@@ -1394,7 +1393,7 @@ function linkBridgeFilesPlugin(
 				target.code = target.code!.replace(
 					LINK_BRIDGE_PATHS_PLACEHOLDER,
 					jsStringLiteralContent(
-						JSON.stringify(linkBridgePaths(built)),
+						JSON.stringify(built.slice(0, 2).map((module) => module.path)),
 					),
 				);
 			},

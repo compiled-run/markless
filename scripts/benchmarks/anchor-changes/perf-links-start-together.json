@@ -8,8 +8,8 @@
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 68,
-			"reason": "A click whose swap module is still loading asks for its page in the same task: 68 to 102 B gzip more link code, for one round trip less on a first press",
+			"delta": 118,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
 			"date": "2026-12-22"
 		},
 		{
@@ -20,8 +20,8 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 68,
-			"reason": "A click whose swap module is still loading asks for its page in the same task: 68 to 102 B gzip more link code, for one round trip less on a first press",
+			"delta": 118,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
 			"date": "2026-12-22"
 		},
 		{
@@ -32,8 +32,8 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 68,
-			"reason": "A click whose swap module is still loading asks for its page in the same task: 68 to 102 B gzip more link code, for one round trip less on a first press",
+			"delta": 118,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
 			"date": "2026-12-22"
 		},
 		{
@@ -44,8 +44,8 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 65,
-			"reason": "A click whose swap module is still loading asks for its page in the same task: 68 to 102 B gzip more link code, for one round trip less on a first press",
+			"delta": 115,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
 			"date": "2026-12-22"
 		},
 		{
@@ -56,8 +56,8 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 65,
-			"reason": "A click whose swap module is still loading asks for its page in the same task: 68 to 102 B gzip more link code, for one round trip less on a first press",
+			"delta": 115,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
 			"date": "2026-12-22"
 		},
 		{
@@ -68,8 +68,8 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 65,
-			"reason": "A click whose swap module is still loading asks for its page in the same task: 68 to 102 B gzip more link code, for one round trip less on a first press",
+			"delta": 115,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
 			"date": "2026-12-22"
 		},
 		{

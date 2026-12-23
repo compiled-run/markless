@@ -384,8 +384,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await page.goto(productionOrigin + '/');
 			const bridgeFiles = () =>
 				requests.filter((request) => request.startsWith('/_markless/links/'));
-			// Both came with the page; the half that acts on a click has not run.
-			expect(bridgeFiles()).toHaveLength(2);
+			// On this fast link both come with the page; the half that acts on a click has not run.
+			await expect.poll(bridgeFiles).toHaveLength(2);
 			expect(await page.evaluate(() => '__marklessFragmentNav' in document)).toBe(false);
 			await page.evaluate(() =>
 				(document.querySelector('[data-nav="other"]') as HTMLElement).click(),
@@ -429,7 +429,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				(url) => isLinkBridgeModulePath(url.pathname) && url.pathname !== listener,
 				(route) => void (run = route),
 			);
-			// The held file is one the page preloads, so its load event waits for it too.
+			// WebKit's load event waits for the held file too.
 			await page.goto(productionOrigin + '/', { waitUntil: 'domcontentloaded' });
 			await page.waitForFunction(() => '__marklessFragmentTables' in document);
 			await page.evaluate(() =>
