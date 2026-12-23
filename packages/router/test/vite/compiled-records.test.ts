@@ -169,11 +169,17 @@ describe('a page served as references to its compiled records', () => {
 		);
 	});
 
-	test('records two components share are held once', () => {
-		for (const sets of Object.values(asset.modules)) {
-			const texts = sets.map((set) => JSON.stringify(set));
-			expect(texts).toEqual([...new Set(texts)]);
-		}
+	test('only a route that names records ships the code that reads them', async () => {
+		const { routes } = JSON.parse(await readFile(join(root, '.output/markless/build/router-client-manifest.json'), 'utf8')) as {
+			routes: { records: Record<string, string[]> };
+		};
+		expect(Object.keys(routes.records).sort()).toEqual(['pages/clock/[id].tsrx', 'pages/shelf/[id].tsrx']);
+		const { chunks } = JSON.parse(await readFile(join(root, '.output/markless/build/byte-attribution.json'), 'utf8')) as {
+			chunks: Record<string, { modules: Array<[string, string, number]> }>;
+		};
+		const modules = Object.values(chunks).flatMap((chunk) => chunk.modules.map(([, id]) => id));
+		const records = modules.filter((id) => id.includes('render-data-records:')).map((id) => decodeURIComponent(id.split('render-data-records:')[1]!));
+		expect(records.sort()).toEqual(['pages/clock/[id].tsrx', 'pages/shelf/[id].tsrx']);
 	});
 
 	test('the page whose code holds no such records sends its own', async () => {

@@ -425,9 +425,13 @@ them, so every reader sees the records the render produced.
   named key is the error `MARKLESS_COMPILED_RECORDS_MISSING`; reading a payload
   that was not written out is `MARKLESS_COMPILED_RECORDS_UNFILLED`. Neither ever
   reads as undefined.
-- Each component's compiled records are one module of their own, which its render
-  data reads them from, so a build ships them once. Importing it evaluates
-  nothing until a payload refers to it.
+- The records stay in the render data the page loads anyway. A route that names
+  any has one small module saying where in its render data each set is; nothing
+  imports it until a payload refers to it. The build works out a route's records
+  when it writes that route's code, so a route with too few to pay for the code
+  that fills them in carries none of it.
+- A component file with many records keeps them in one module that its full and
+  its served render data both read, so a page that loads both holds one copy.
 - A document whose runtime starts without a press (an idle or visible trigger, a
   storage cell, an unsettled boundary) is served its records ready to read, so
   no load runs more code. A page swapped in may always refer to them.

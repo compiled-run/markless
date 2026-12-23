@@ -1,25 +1,31 @@
 import { fillCompiledRecords, type RecordSet } from '@markless/serializer/compiled-records';
 
-/** A component module's compiled records, and those of the components it renders. */
-export type CompiledRecordsModule = {
-	readonly key: string;
-	sets(): ReadonlyArray<RecordSet>;
-	imports(): ReadonlyArray<CompiledRecordsModule | undefined>;
+type RenderData = {
+	readonly components: Readonly<Record<string, { readonly state: RecordSet; readonly view: RecordSet }>>;
+	readonly imports: Readonly<Record<string, RenderData>>;
 };
 
-function recordFinder(
-	page: CompiledRecordsModule,
-): (key: string) => ReadonlyArray<RecordSet> | undefined {
-	const byKey = new Map<string, CompiledRecordsModule>();
-	const seen = new Set<CompiledRecordsModule>();
-	const visit = (records: CompiledRecordsModule | undefined) => {
-		if (!records || seen.has(records)) return;
-		seen.add(records);
-		byKey.set(records.key, records);
-		records.imports().forEach(visit);
+/** Where a route's render data holds the records its pages may name. */
+export type CompiledRecordsModule = {
+	readonly renderData: RenderData;
+	/** Each module that holds some: its key, the module before it whose render data imports it and as which import, and the sets that render data lacks. */
+	readonly modules: ReadonlyArray<
+		readonly [key: string, parent: number, place: number, unheld?: Readonly<Record<number, RecordSet>>]
+	>;
+};
+
+function recordFinder(page: CompiledRecordsModule): (key: string) => ReadonlyArray<RecordSet> | undefined {
+	const held: RenderData[] = [];
+	for (const [, parent, place] of page.modules)
+		held.push(parent < 0 ? page.renderData : Object.values(held[parent]!.imports)[place]!);
+	return (key) => {
+		const at = page.modules.findIndex((module) => module[0] === key);
+		return at < 0
+			? undefined
+			: Object.values(held[at]!.components)
+					.flatMap(({ state, view }) => [state, view])
+					.map((set, index) => page.modules[at]![3]?.[index] ?? set);
 	};
-	visit(page);
-	return (key) => byKey.get(key)?.sets();
 }
 
 /** Writes a page's payload scripts out in full, before anything reads them, from the records its code was compiled to. */
