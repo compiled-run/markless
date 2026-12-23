@@ -174,7 +174,7 @@
 				"runtimeModules",
 				"router/vite/entries/fragment-entry"
 			],
-			"delta": 2122,
+			"delta": 2990,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -236,7 +236,7 @@
 				"bench /",
 				"executedChars"
 			],
-			"delta": 34,
+			"delta": 57,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -248,7 +248,7 @@
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 931,
+			"delta": 1099,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -260,7 +260,7 @@
 				"bench /records",
 				"executedChars"
 			],
-			"delta": 34,
+			"delta": 57,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -272,7 +272,7 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 931,
+			"delta": 1099,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -284,7 +284,7 @@
 				"bench /settings",
 				"executedChars"
 			],
-			"delta": 34,
+			"delta": 57,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -296,7 +296,7 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 931,
+			"delta": 1099,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -308,7 +308,7 @@
 				"docs /",
 				"executedChars"
 			],
-			"delta": 32,
+			"delta": 55,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -320,7 +320,7 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 850,
+			"delta": 1051,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -332,7 +332,7 @@
 				"docs /concepts/state",
 				"executedChars"
 			],
-			"delta": 32,
+			"delta": 55,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -344,7 +344,7 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 850,
+			"delta": 1051,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -356,7 +356,7 @@
 				"docs /ui/accordion",
 				"executedChars"
 			],
-			"delta": 32,
+			"delta": 55,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
@@ -368,7 +368,7 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 850,
+			"delta": 1051,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
 		},
