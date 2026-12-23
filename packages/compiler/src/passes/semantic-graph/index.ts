@@ -222,6 +222,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const absentComponents =
 		state.deviceTarget?.componentsAbsentOnTarget(statements as never, state as never) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
+	const exportedLater = namesExportedLater(statements);
 	for (const statement of statements) {
 		const componentFunction = getComponentFunction(statement);
 		if (!componentFunction || absentComponents.has(componentFunction.name)) continue;
@@ -230,6 +231,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		graph.components.push({
 			name: componentFunction.name,
 			...(exportName ? { exportName } : {}),
+			...(!exportName && exportedLater.has(componentFunction.name) ? { exportedLater: true as const } : {}),
 			...(NATIVE_FACTS && state.nativeFacts
 				? {
 						native: nativeCollectors(state.nativeFacts).component(
@@ -902,6 +904,18 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 function componentExportName(statement: AnyNode, componentName: string): string | null {
 	if (statement.type === 'ExportDefaultDeclaration') return 'default';
 	return statement.type === 'ExportNamedDeclaration' ? componentName : null;
+}
+
+function namesExportedLater(statements: ReadonlyArray<AnyNode>): ReadonlySet<string> {
+	const names = statements.flatMap((statement) => {
+		if (statement.type === 'ExportDefaultDeclaration')
+			return [getIdentifierName(statement.declaration as AnyNode | undefined)];
+		if (statement.type !== 'ExportNamedDeclaration' || statement.source) return [];
+		return asNodes(statement.specifiers).map((specifier) =>
+			getIdentifierName(specifier.local as AnyNode | undefined),
+		);
+	});
+	return new Set(names.filter((name) => name !== null && name !== undefined));
 }
 
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
