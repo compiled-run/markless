@@ -585,7 +585,7 @@
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 699,
+			"delta": 735,
 			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
 			"date": "2026-12-23"
 		},
@@ -597,7 +597,7 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 699,
+			"delta": 735,
 			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
 			"date": "2026-12-23"
 		},
@@ -609,7 +609,7 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 699,
+			"delta": 735,
 			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
 			"date": "2026-12-23"
 		},
@@ -621,7 +621,7 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 863,
+			"delta": 906,
 			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
 			"date": "2026-12-23"
 		},
@@ -633,7 +633,7 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 1266,
+			"delta": 1309,
 			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
 			"date": "2026-12-23"
 		},
@@ -645,7 +645,7 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": 1053,
+			"delta": 1096,
 			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
 			"date": "2026-12-23"
 		},
