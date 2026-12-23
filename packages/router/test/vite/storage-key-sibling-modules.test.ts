@@ -234,8 +234,7 @@ describe('a component on the same key rendered later in the browser', () => {
 		});
 	}, 20_000);
 
-	// A reopened arm paints live values, but its derive-on-read nodes keep what they held at close, so a write back to that value notifies nothing.
-	test.fails('after reopening, a write back to the value it closed with reaches its derived spots', async () => {
+	test('after reopening, a write back to the value it closed with reaches its derived spots', async () => {
 		await visit('/later', async (page) => {
 			await click(page, 'Show window');
 			await click(page, 'Flip window');
