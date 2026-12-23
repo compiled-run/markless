@@ -52,6 +52,7 @@ const poll = <T>(read: () => T | Promise<T>, { timeout = 5000 } = {}) => {
 		vi.waitFor(async () => check(await read()), { timeout });
 	return {
 		toBe: (wanted: T) => until((value) => expect(value).toBe(wanted)),
+		toEqual: (wanted: T) => until((value) => expect(value).toEqual(wanted)),
 		toBeGreaterThan: (least: number) => until((value) => expect(value).toBeGreaterThan(least)),
 		not: { toBe: (unwanted: T) => until((value) => expect(value).not.toBe(unwanted)) },
 	};
@@ -119,6 +120,10 @@ describe.concurrent.each([
 			await press(page, '[data-tap]');
 			await poll(() => text(page, '[data-tap]')).toBe('taps 1');
 			await page.fill('[data-field]', 'mine');
+			// Firefox scrolls to the caret a frame after the fill, on any page.
+			await page.evaluate(
+				() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+			);
 			await page.evaluate(() => {
 				document.querySelector('details')!.open = true;
 				window.scrollTo(0, 500);
@@ -304,9 +309,10 @@ describe.concurrent.each([
 			await page.waitForTimeout(800);
 			expect(await text(page, '[data-late]')).toBe(shown);
 			await poll(() => text(page, '[data-late]'), { timeout: 5000 }).not.toBe(shown);
-			await expect
-				.poll(() => page.evaluate(() => (window as { seen?: string[] }).seen!))
-				.toEqual([shown, await text(page, '[data-late]')]);
+			await poll(() => page.evaluate(() => (window as { seen?: (string | null)[] }).seen!)).toEqual([
+				shown,
+				await text(page, '[data-late]'),
+			]);
 			expect(errors).toEqual([]);
 			await page.close();
 		});
