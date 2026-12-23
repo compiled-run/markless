@@ -98,7 +98,9 @@ export async function bindRunningGraph(
 		for (const id of binding.cellIds) {
 			const now = graph.read(id, []);
 			agreed.set(id, now);
-			if (written.has(id)) {
+			const follows = seeded.has(id) || derived.has(id);
+			// A write still on its way to `written` already stands in the graph, so a value unlike the served one was written here.
+			if (written.has(id) || (!follows && !sameValue(base.get(id), now))) {
 				// Another container may have written other fields while this one's binding loaded.
 				const merged = mergeWrite(base.get(id), binding.instance.cells[id], now);
 				if (!sameValue(merged, now))
@@ -106,7 +108,7 @@ export async function bindRunningGraph(
 				agreed.set(id, merged);
 				binding.instance.cells[id] = cloneValue(merged);
 				published.push([binding, id]);
-			} else if (!seeded.has(id) && !derived.has(id) && !sameValue(binding.instance.cells[id], now)) {
+			} else if (!follows && !sameValue(binding.instance.cells[id], now)) {
 				agreed.set(id, binding.instance.cells[id]);
 				graph.write({ graphNodeId: id, value: cloneValue(binding.instance.cells[id]) });
 			}
@@ -128,11 +130,14 @@ function mergeWrite(base: unknown, theirs: unknown, ours: unknown): unknown {
 	return merged;
 }
 
-// Called once the runtime's bindings exist: the reads land the live values through them.
+// Called once the runtime's bindings exist: the reads land the live values through them, announced again for what start-up read early.
 export function reconcileSharedCells(graph: RuntimeGraph): boolean {
 	const reads = reconcileReads.get(graph);
 	reconcileReads.delete(graph);
-	for (const id of reads ?? []) graph.read(id, []);
+	for (const id of reads ?? []) {
+		graph.read(id, []);
+		graph.changed({ graphNodeId: id, path: [] });
+	}
 	return !!reads?.length;
 }
 

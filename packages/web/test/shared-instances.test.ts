@@ -1,7 +1,7 @@
 import { createRuntimeGraph, type RuntimeGraph } from '@markless/runtime';
 import type { ProtocolStatePayload } from '@markless/serializer/protocol';
 import { expect, test } from 'vitest';
-import { bindSharedCells, reconcileSharedCells, sameValue } from '../src/fns/shared-instances.ts';
+import { bindRunningGraph, bindSharedCells, reconcileSharedCells, sameValue } from '../src/fns/shared-instances.ts';
 
 // Two containers on one document bound to one shared() instance, without a DOM: the graph is the container.
 
@@ -62,6 +62,45 @@ test('a cyclic value binds, publishes and compares without overflowing', async (
 	const shown = second.read(cell, []) as { name: string; self: unknown };
 	expect(shown.name).toBe('b');
 	expect(shown.self).toBe(shown);
+});
+
+test('a write the binding was not told about yet is kept when the running graph binds', async () => {
+	const served = {
+		...state,
+		cells: [
+			{ graphNodeId: cell, name: 'p', valueKind: 'scalar', value: { version: 1, root: 7, records: [] } },
+		],
+	} as unknown as ProtocolStatePayload;
+	const root = { ownerDocument: {}, isConnected: true, __mL: {} };
+	const graph = createRuntimeGraph({
+		cells: [{ graphNodeId: cell, value: 7 }],
+		sharedDefinitions: state.sharedDefinitions,
+	});
+	graph.write({ graphNodeId: cell, path: [], value: 8 });
+	await bindRunningGraph(root, served, graph, new Set());
+	expect(graph.read(cell, [])).toBe(8);
+	const other = mount(root.ownerDocument, 7);
+	expect(other.read(cell, [])).toBe(8);
+});
+
+test('a live value that start-up already read still reaches what subscribed after that read', async () => {
+	const document = {};
+	const first = mount(document, 0);
+	first.write({ graphNodeId: cell, path: [], value: 3 });
+	await settle(first);
+	const bound = bindSharedCells({ ownerDocument: document, isConnected: true, __mL: {} }, state, [
+		{ graphNodeId: cell, value: 0 },
+	]);
+	const second = createRuntimeGraph({ cells: bound.cells, sharedDefinitions: state.sharedDefinitions });
+	bound.connect(second);
+	expect(second.read(cell, [])).toBe(3);
+	await settle(second);
+	const seen: unknown[] = [];
+	second.subscribe({ id: 'late', graphNodeId: cell, path: [], run: (value) => void seen.push(value) });
+	reconcileSharedCells(second);
+	await settle(second);
+	expect(seen).toEqual([3]);
+	expect(first.read(cell, [])).toBe(3);
 });
 
 test('a container mounted after a write starts from the live value', async () => {

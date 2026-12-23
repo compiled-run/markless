@@ -177,6 +177,23 @@ test('a page that only reads the instance, and a widget seeded from it, show the
 	await page.close();
 });
 
+test('a press that changes a list and a text shows both, and the next page shows them with the @if they open', async () => {
+	const { page, errors } = await open('/notes');
+	const read = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll('[data-notes] :is(p, li)')].map((element) => element.textContent),
+		);
+	const loaded = ['two notes', 'some', 'first', 'second'];
+	expect(await read()).toEqual(['none']);
+	await page.click('[data-load]');
+	await expect.poll(read).toEqual(loaded);
+	await page.click('[data-go-pinned]');
+	await title(page, 'Pinned');
+	await expect.poll(read).toEqual(loaded);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('the next page writes the kept instance, and its handlers read the live value', async () => {
 	const { page, errors } = await open('/');
 	await page.click('[data-manual]');
