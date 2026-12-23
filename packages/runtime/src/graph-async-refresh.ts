@@ -19,7 +19,7 @@ import {
 	type RunCause,
 	type RuntimeAsyncComputedNode,
 } from './graph-async-load.ts';
-import { lastGood } from './graph-kept.ts';
+import { asksTheSame, lastGood } from './graph-kept.ts';
 
 // The publish that ends a save's mark: a failure says so, and a page left behind ends it without a word.
 function saysOutcome(snapshot: RuntimeGraphAsyncSnapshot, outcome: SavesOutcome): RuntimeGraphAsyncSnapshot {
@@ -325,7 +325,7 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		if (
 			node.phase >= NODE_RUNNING &&
 			!node.controller?.signal.aborted &&
-			Object.is((node.snapshot as { readonly key?: unknown }).key, nextKey)
+			asksTheSame((node.snapshot as { readonly key?: unknown }).key, nextKey)
 		)
 			return;
 
