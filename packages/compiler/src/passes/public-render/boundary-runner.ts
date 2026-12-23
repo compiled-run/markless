@@ -184,6 +184,8 @@ function collectBoundaryGateReads(
 		readonly path?: ReadonlyArray<string>;
 		// An `@if`/`@switch` test: the settled block picks its arm from it.
 		readonly branchTest?: true;
+		// One value of a joined text: the server writes it into its own place in the arm's markup.
+		readonly joinedValue?: true;
 		// A read inside an attach function: a name that is not a graph value is the function's own JS.
 		readonly attachRead?: true;
 		readonly hostNodeId?: string;
@@ -212,6 +214,21 @@ function collectBoundaryGateReads(
 						hostNodeId: read.hostNodeId,
 					}))
 				: [read],
+		),
+		...semanticGraph.templateReads.flatMap((read) =>
+			(read.armHoles ?? []).flatMap((hole): ReadonlyArray<GateRead> =>
+				hole.computedGraphNodeId
+					? [
+							{
+								source: read.source,
+								asyncBoundaryId: read.asyncBoundaryId,
+								computedGraphNodeId: hole.computedGraphNodeId,
+								joinedValue: true,
+								hostNodeId: read.hostNodeId,
+							},
+						]
+					: [],
+			),
 		),
 		...semanticGraph.keyedRepeats.map((repeat) => ({
 			source: repeat.collectionSource,
@@ -305,6 +322,7 @@ function collectBoundaryGateReads(
 					resolved.binding.id.startsWith(TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX) &&
 					asyncInputs.length > 0 &&
 					(read.branchTest === true ||
+						read.joinedValue === true ||
 						resolved.binding.joinsText === true ||
 						asyncInputs.length < (resolved.binding.dependencies ?? []).length);
 				if (derived) derivedGraphNodeIds.add(resolved.binding.id);
