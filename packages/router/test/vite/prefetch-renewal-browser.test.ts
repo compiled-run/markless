@@ -279,6 +279,20 @@ describe('the page the visit began on, once left', () => {
 		await s.page.close();
 	});
 
+	test('a click while it is still arriving does not cancel it, so it is asked for once', async () => {
+		const s = await open({ ttlMs: 30_000 });
+		await s.press('/p/0');
+		await s.rest(1);
+		expect(await asked(s)).toBe(1);
+		expect(await held(s)).toBe(false);
+		await s.press('/p/1');
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await held(s)).toBe(true);
+		expect(await asked(s)).toBe(1);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
 	test('is fetched again after a write', async () => {
 		const s = await open({ ttlMs: 30_000 });
 		await s.press('/p/0');
