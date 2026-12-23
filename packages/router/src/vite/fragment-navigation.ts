@@ -305,6 +305,8 @@ export function startFragmentNavigation(
 	// Not passive: a click this code holds must be able to cancel the browser's own navigation.
 	w.addEventListener('click', listen, true);
 	if (!here(shown)) traverse();
+	// Of the clicks held while the code loads, the last one counts.
+	let newest: Event | undefined;
 	// A click that beats the woken code holds the link until it can swap, or follows it as the browser would.
 	const early = (event: Event) => {
 		const mouse = event as MouseEvent;
@@ -314,13 +316,12 @@ export function startFragmentNavigation(
 		const url = followed(anchor);
 		if (!url || url.hash.startsWith('#/') || (url.href.includes('#') && here(url))) return;
 		event.preventDefault();
-		// A click on the page shown keeps it; once a navigation was woken, the run half also cancels that one.
-		if (here(url) && !(phase & STARTING)) return;
 		const at = w.performance.now();
 		w.clearTimeout(leaving);
 		const waiting = () => w.history.state?.__marklessFragment?.waiting;
 		// The entry `go` completes, written now so Back stays on this page; a replacing link adds none.
-		const adds = !anchor.hasAttribute(replaceAttribute);
+		const adds = !anchor.hasAttribute(replaceAttribute) && url.href !== w.location.href;
+		newest = event;
 		if (adds && !waiting()) {
 			const from = w.history.state?.__marklessFragment?.id;
 			// Kept per entry: the one being left must not scroll by itself when Back returns to it.
@@ -338,7 +339,7 @@ export function startFragmentNavigation(
 		};
 		const leave = () => w.location[adds ? 'replace' : 'assign'](url.href);
 		wake().then(
-			(api) => cancelled() || api.go(anchor, at) || leave(),
+			(api) => newest !== event || cancelled() || api.go(anchor, at) || leave(),
 			() => cancelled() || fall(leave),
 		);
 	};
@@ -828,6 +829,8 @@ export function runFragmentNavigation(
 			const response = await (started?.response ??
 				w.fetch(target.href, {
 					credentials: 'same-origin',
+					// The page shown is asked for to see what is new, so a copy the browser kept does not answer.
+					...(!speculative && key === state.shown && { cache: 'no-cache' }),
 					headers: {
 						...(speculative && { purpose: 'prefetch' }),
 						[config.heldTexts[1]]: [...d.querySelectorAll(`script[${config.heldTexts[0]}]`)]
@@ -1114,6 +1117,7 @@ export function runFragmentNavigation(
 	// the landing page's, low priority and wanted by every page until it arrives, goes on.
 	const settle = (key: string) => {
 		landing ??= state.shown;
+		held = undefined;
 		speculate(PAUSED);
 		idleQueue = [];
 		filesAhead = [];
@@ -1244,6 +1248,9 @@ export function runFragmentNavigation(
 	};
 	// Fetch writes not yet answered: links in view are fetched again once the last one answers.
 	let writing = 0;
+	const kept = d as unknown as Record<string, Promise<unknown> | undefined>;
+	// The saves a held press has seen answered.
+	let landedSaves: Promise<unknown> | undefined;
 	d.addEventListener('submit', wrote, true);
 	const read = new Set(['GET', 'HEAD', 'OPTIONS']);
 	const send = w.fetch;
@@ -1262,6 +1269,7 @@ export function runFragmentNavigation(
 			if (same) {
 				writing++;
 				wrote();
+				kept[config.savesProperty] = Promise.allSettled([kept[config.savesProperty], response]).then(() => {});
 				const page = speculation.page;
 				const answered = (answer?: Response) => {
 					writing--;
@@ -1341,6 +1349,30 @@ export function runFragmentNavigation(
 		d.addEventListener(type, press, { passive: true });
 	for (const type of ['keydown', 'click']) d.addEventListener(type, (event) => yieldToPress(!!anchorOf(event)), { capture: true, passive: true });
 
+	// A press on the page shown, held while a save it must not undo is on its way or Back steps off a cancelled page's entry.
+	let held: readonly [anchor: Element, askedAt: number] | undefined;
+	let steppingOff = false;
+	const goHeld = () => {
+		if (held) go(...held);
+	};
+	const writtenAtBuild = () => d.querySelector(`script[${config.builtAttribute}]`);
+	// A page written at build time holds the same values as when it was loaded, so its text comes from this tab or the browser's cache.
+	const ownCopy = (url: URL, at: number): FragmentPrefetch => {
+		const text = state.visited.get(pageKey(url));
+		return {
+			at,
+			writes: state.writes,
+			phase: ARRIVED,
+			result: (async () => {
+				if (text !== undefined) return parse(url.href, text);
+				const response = await w.fetch(url.href, { cache: 'force-cache' });
+				if (!response.ok) throw new Error(`MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE: ${response.status}`);
+				return parse(url.href, await response.text());
+			})(),
+			want() {},
+			abort() {},
+		};
+	};
 	// The page a click asked for beside a swap module still loading; the newest click's alone is kept.
 	let asked: FragmentPrefetch | undefined;
 	// The fields the person changes from now until the page asked for swaps in: they outrank what the server rendered.
@@ -1358,24 +1390,36 @@ export function runFragmentNavigation(
 		stopRest();
 		const key = pageKey(url);
 		const addressed = pageKey(new URL(location.href));
-		if (key === addressed) {
-			// The address already names it while its page is on its way: that navigation goes on.
-			if (addressed !== state.shown && speculation.phase === PAUSED) return true;
-			// A link to the page already shown keeps it, scroll and state included, as client routers do.
-			state.stops = (state.stops ?? 0) + 1;
-			resume();
-			if ((w.history.state as FragmentHistoryState)?.__marklessFragment?.waiting) w.history.back();
-			d.dispatchEvent(new CustomEvent(config.renderedEvent));
-			return true;
-		}
-		settle(key);
+		// The address already names it while its page is on its way: that navigation goes on.
+		if (key === addressed && addressed !== state.shown && speculation.phase === PAUSED) return true;
 		// A form sent before this code arrived has been watching since.
 		if (askedEarlier === undefined || !(config.editedProperty in d)) watchEdits();
-		const replace = anchor.hasAttribute(config.replaceAttribute);
+		// The page shown is read again, as a browser loads it again: nothing fetched before the press answers it.
+		const same = key === addressed;
+		if (same) {
+			state.stops = (state.stops ?? 0) + 1;
+			const stepsOff = (w.history.state as FragmentHistoryState)?.__marklessFragment?.waiting;
+			const saves = kept[config.savesProperty];
+			if (stepsOff || saves !== landedSaves) {
+				const own = (held = [anchor, askedAt]);
+				// Back takes the entry of the page this press cancels off the screen; `traverse` then goes on.
+				if (stepsOff) {
+					if (!steppingOff) w.history.back();
+					steppingOff = true;
+				} else
+					void saves!.then(() => {
+						landedSaves = saves;
+						if (held === own) goHeld();
+					});
+				return true;
+			}
+		}
+		settle(key);
+		const replace = anchor.hasAttribute(config.replaceAttribute) || url.href === location.href;
 		const manual = anchor.getAttribute(config.scrollAttribute) === 'manual';
 		const stops = state.stops;
 		// A page already fetched changes the address at the click, as Next.js does; one still on its way, when it swaps in.
-		const ready = state.prefetches.get(key);
+		const ready = same ? undefined : state.prefetches.get(key);
 		const history = w.history;
 		const before = [history.state as FragmentHistoryState, location.href] as const;
 		let written: FragmentWritten | undefined;
@@ -1396,13 +1440,16 @@ export function runFragmentNavigation(
 		}
 		asked?.abort();
 		asked = undefined;
-		if (!loaded && !(ready && fresh(ready, askedAt))) {
+		if (same) asked = writtenAtBuild() ? ownCopy(url, askedAt) : request(url, false);
+		else if (!loaded && !(ready && fresh(ready, askedAt))) {
 			asked = request(url, false);
 			preloadCode(url, false, true);
 		}
 		const own = asked;
+		const taken = () => void (asked === own && (asked = undefined));
 		const swap = (entry: FragmentEntryModule) => {
-			if (asked === own) asked = undefined;
+			// A page asked for again stays droppable until it shows: a second press ends the first one's request.
+			if (!same) taken();
 			return entry
 				.navigate(
 					d,
@@ -1422,7 +1469,8 @@ export function runFragmentNavigation(
 					)
 						history.replaceState(before[0], '', before[1]);
 					failed(error);
-				});
+				})
+				.then(taken);
 		};
 		if (loaded) void swap(loaded);
 		else
@@ -1454,7 +1502,11 @@ export function runFragmentNavigation(
 	const traverse = () => {
 		state.stops = (state.stops ?? 0) + 1;
 		const url = new URL(location.href);
-		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) return void resume();
+		steppingOff = false;
+		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) {
+			resume();
+			return goHeld();
+		}
 		settle(pageKey(url));
 		watchEdits();
 		const saved = (

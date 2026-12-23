@@ -3,7 +3,7 @@ import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { savedEdits } from './control-edit-hold.ts';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
-import { IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
+import { IN_PLACE_REQUEST_HEADER, PAGE_SAVES } from './fns/in-place-headers.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -48,6 +48,8 @@ export function reaskOnReturn(root: object, graph: Graph, boundaries: Boundaries
 }
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
+// True in an app with the router, whose links read it.
+declare const __MARKLESS_PAGE_SAVES__: boolean;
 
 // The paint hold the write watch installs, here so a page that cannot save never downloads it.
 /** `value` with fresh containers along `path` (and the value at `path` when `leaf`), so writing through them leaves `value` as it was. */
@@ -514,6 +516,10 @@ function patchFetch(): void {
 		const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
 		const url = request?.url ?? String(input);
 		if (READS.has(method) || !sameOrigin(url)) return response;
+		if (typeof __MARKLESS_PAGE_SAVES__ !== 'undefined' && __MARKLESS_PAGE_SAVES__) {
+			const page = document as unknown as Record<string, Promise<unknown>>;
+			page[PAGE_SAVES] = Promise.allSettled([page[PAGE_SAVES], response]).then(() => {});
+		}
 		if (recipe) writerRuns.add(recipe);
 		const open = dispatchSpans();
 		const current = currentDispatch();

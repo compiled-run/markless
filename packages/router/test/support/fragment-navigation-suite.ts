@@ -1250,7 +1250,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 						link.getAttribute('media'),
 					),
 				),
-			).toEqual(['not all']);
+			).toEqual([]);
 			await page.locator('[data-pager-next]').click();
 			await landedOn(page, 'alpha');
 			expect(await head()).toEqual([

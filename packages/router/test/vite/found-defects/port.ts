@@ -337,8 +337,7 @@ function tests({ visit }: SharedApp) {
 		});
 	});
 
-	// Whether an author can ask the server for the page already shown, short of a document reload, is not specified yet.
-	test('navigate() to the address already shown keeps the page without asking the server', async () => {
+	test('navigate() to the address already shown reads its values again, without a document load', async () => {
 		await visit('/same-address', async (page) => {
 			const first = await page.locator('[data-served]').textContent();
 			let asked = 0;
@@ -346,9 +345,8 @@ function tests({ visit }: SharedApp) {
 				if (new URL(request.url()).pathname === '/same-address') asked++;
 			});
 			await page.getByRole('button', { name: 'Again' }).click();
-			await page.waitForLoadState('networkidle');
+			await expect.poll(() => page.locator('[data-served]').textContent()).not.toBe(first);
 			expect(asked).toBe(0);
-			expect(await page.locator('[data-served]').textContent()).toBe(first);
 		});
 	});
 }

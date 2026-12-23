@@ -31,6 +31,10 @@ export interface FragmentNavigationConfig {
 	readonly reaskProperty: string;
 	// The document property holding the fields changed since the navigation was asked for.
 	readonly editedProperty: string;
+	// The document property holding a promise of every save sent so far being answered.
+	readonly savesProperty: string;
+	// Marks the link bridge script of a page the build wrote.
+	readonly builtAttribute: string;
 	// Where the document (or a container element) holds its live shared() instances, which the swap keeps,
 	// and the resumer script attribute naming the module that binds the next page to them.
 	readonly sharedInstances: readonly [property: string, resumeModuleAttribute: string];
@@ -1277,10 +1281,10 @@ type HeldStream = {
 	readonly ended: boolean;
 };
 
-// Reads ahead until the stream ends or `ms` pass, then hands back a reader that replays what it read.
+// Reads ahead until the stream ends or `ms` pass, if given, then hands back a reader that replays what it read.
 function holdStream(
 	reader: ReadableStreamDefaultReader<Uint8Array>,
-	ms: number,
+	ms: number | undefined,
 	w: Window,
 ): Promise<HeldStream> {
 	const chunks: Uint8Array[] = [];
@@ -1297,10 +1301,10 @@ function holdStream(
 		cancel: (reason?: unknown) => reader.cancel(reason),
 	} as ReadableStreamDefaultReader<Uint8Array>;
 	return new Promise((resolve) => {
-		const timer = w.setTimeout(
-			() => resolve({ reader: replay, ended: false }),
-			Math.max(0, ms),
-		);
+		const timer =
+			ms === undefined
+				? undefined
+				: w.setTimeout(() => resolve({ reader: replay, ended: false }), Math.max(0, ms));
 		void (async () => {
 			try {
 				for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
@@ -1398,6 +1402,7 @@ export async function navigate(
 	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
 		return fallback(url.href);
 	const started = w.performance.now();
+	const same = mode !== 'traverse' && pageKey(url) === state.shown;
 	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
 	const restored =
 		mode === 'traverse' &&
@@ -1430,7 +1435,7 @@ export async function navigate(
 		const key = pageKey(url);
 		const copy = fetched;
 		const other = state.prefetches.get(key);
-		if (!copy || (other && other.phase > 1) || !state.fresh(taken, w.performance.now()))
+		if (!copy || same || (other && other.phase > 1) || !state.fresh(taken, w.performance.now()))
 			return taken.abort();
 		other?.abort();
 		state.prefetches.set(key, {
@@ -1462,7 +1467,8 @@ export async function navigate(
 	if (fetched.rest) {
 		const held = await holdStream(
 			fetched.rest,
-			state.config.pendingDeadlineMs - (w.performance.now() - started),
+			// The page shown again never gives way to its own @pending arms.
+			same ? undefined : state.config.pendingDeadlineMs - (w.performance.now() - started),
 			w,
 		);
 		arrived = held.ended;

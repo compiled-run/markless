@@ -34,6 +34,7 @@ import {
 	CONTAINER_REASK_PROPERTY,
 	CONTAINER_RETIRE_PROPERTY,
 	EDITED_FIELDS,
+	PAGE_SAVES,
 } from '@markless/web/render-to-string';
 import {
 	CONTAINER_ATTRIBUTE,
@@ -69,6 +70,7 @@ import { PAGE_BUILD_ATTRIBUTE, type PageValues } from '@markless/web/fns/page-va
 import { HELD_REFERENCES, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
+	LINK_BRIDGE_BUILT_ATTRIBUTE,
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
 	LINK_TABLE_SCRIPT_ATTRIBUTE,
 	linkBridgeModulePath,
@@ -554,6 +556,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 			fragmentBridge && options.resumeEntryPath
 				? updateQueryInPlaceScript(options)
 				: undefined,
+			request.headers.has(NITRO_PRERENDER_HEADER),
 		);
 		let rendersStorage = false;
 		const routedArtifact = {
@@ -813,6 +816,7 @@ function routedPageArtifact(
 	filePreloads?: readonly { readonly href: string }[],
 	// The script a page the build updates in place for a query-only navigation serves ahead of the link bridge.
 	queryInPlace?: string,
+	writtenAtBuild = false,
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -848,6 +852,7 @@ function routedPageArtifact(
 						fragment,
 						output.html.includes('href="#/'),
 						linkBridgePaths,
+						writtenAtBuild,
 					)
 				: '';
 			const press = fragment && swapModules ? swapModulesAtPress(output, swapModules) : '';
@@ -1508,6 +1513,7 @@ function renderLinkBridgeScript(
 	fragment?: FragmentBridge,
 	hashLinks = false,
 	modulePaths?: readonly [string, string],
+	writtenAtBuild = false,
 ): string {
 	const debugBootstrap =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
@@ -1527,6 +1533,7 @@ function renderLinkBridgeScript(
 					indexedPreloads(intentPreloads),
 				)
 			: '';
+	const marks = LINK_BRIDGE_SCRIPT_ATTRIBUTE + (writtenAtBuild ? ` ${LINK_BRIDGE_BUILT_ATTRIBUTE}` : '');
 	const modulePath = modulePaths?.[hashLinks ? 1 : 0];
 	if (modulePath) {
 		const indexed = !fragment && intentPreloads ? indexedPreloads(intentPreloads) : undefined;
@@ -1534,7 +1541,7 @@ function renderLinkBridgeScript(
 			? ['0', escapeScriptJson(indexed.preloads), escapeScriptJson(indexed.destinations)]
 			: [];
 		// Async: a module script waits for every one before it, so the document's own scripts would wait on this low-priority download.
-		return `${debugBootstrap}${table}<script type="module" async ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}>${escapeInlineScript(`import b from${JSON.stringify(modulePath)};b(${args.join(',')})`)}</script>`;
+		return `${debugBootstrap}${table}<script type="module" async ${marks}>${escapeInlineScript(`import b from${JSON.stringify(modulePath)};b(${args.join(',')})`)}</script>`;
 	}
 	const body = linkBridgeBody(
 		resumeEntryPath,
@@ -1546,7 +1553,7 @@ function renderLinkBridgeScript(
 			hashLinks,
 		},
 	);
-	return `${debugBootstrap}${table}<script ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}>${escapeInlineScript(`(()=>{const d=document,s=d.currentScript,r=s&&s.closest('[data-async-container]');if(!r)return;${body}
+	return `${debugBootstrap}${table}<script ${marks}>${escapeInlineScript(`(()=>{const d=document,s=d.currentScript,r=s&&s.closest('[data-async-container]');if(!r)return;${body}
 })();`)}</script>`;
 }
 
@@ -1610,6 +1617,8 @@ function fragmentConfig(
 		handlingProperty: CONTAINER_HANDLING_PROPERTY,
 		reaskProperty: CONTAINER_REASK_PROPERTY,
 		editedProperty: EDITED_FIELDS,
+		savesProperty: PAGE_SAVES,
+		builtAttribute: LINK_BRIDGE_BUILT_ATTRIBUTE,
 		sharedInstances: [PROTOCOL_SHARED_INSTANCES_PROPERTY, RESUME_MODULE_ATTRIBUTE],
 		streamExecutorGlobal: STREAM_ARM_EXECUTOR_GLOBAL,
 		streamedArmSelector: STREAMED_ARM_SELECTOR,

@@ -60,8 +60,9 @@ type Setup = {
 	// The query the page lands with.
 	readonly search?: string;
 	// 'hang': a click's navigation never swaps, as when its page is still on its way.
+	// 'hang first': only the first click's hangs.
 	// 'throw': the swap module's navigate rejects.
-	readonly navigation?: 'swap' | 'hang' | 'throw';
+	readonly navigation?: 'swap' | 'hang' | 'hang first' | 'throw';
 	readonly heldChars?: number;
 	// The swap module arrives only once the test lets it: `window.__swapModule()`.
 	readonly swapModuleHeld?: boolean;
@@ -147,6 +148,7 @@ const navigate = async (_d, url, _mode, _scroll, _stops, _askedAt, _written, ask
 	window.__navigated.push(url.pathname);
 	window.__asked.push(asked && (await asked.result.then((page) => page.doc.querySelector('main').textContent, () => 'dropped')));
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'hang') return new Promise(() => {});
+	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'hang first' && window.__navigated.length === 1) return new Promise(() => {});
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'throw') throw new Error('navigate failed');
 	const state = d.__marklessFragmentNav;
 	state.shown = url.pathname;
@@ -161,6 +163,7 @@ window.__api = run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)
 		const tier = watch(...a);
 		return { ...tier, watch: (more) => (tier.watch(more), window.__watched++) };
 	});
+addEventListener('popstate', () => window.__api.traverse());
 </script></body></html>`;
 }
 
@@ -612,12 +615,12 @@ describe('a click', () => {
 		await s.page.close();
 	});
 
-	test('cancelled by a click on the page shown, guessing resumes, and the pages it dropped are fetched again', async () => {
+	test('cancelled by a click on the page shown, guessing resumes once that page is read again, and the pages it dropped are fetched again', async () => {
 		// Only links 0 to 3 are guessed, so the pages fetched after the cancel can only be the ones dropped.
 		const s = await open({
 			prefetch: { viewport: 'all', idle: 'none', concurrency: 4 },
 			holdMs: Infinity,
-			navigation: 'hang',
+			navigation: 'hang first',
 			attributes: Object.fromEntries(
 				Array.from({ length: LINKS - 4 }, (_, i) => [i + 4, `${PREFETCH_ATTRIBUTE}="intent"`]),
 			),
@@ -629,8 +632,12 @@ describe('a click', () => {
 		await s.page.click(`a[href="${kept}"]`);
 		await expect.poll(() => s.aborted.length).toBe(3);
 		await s.page.click('a[href="/"]');
+		await expect.poll(async () => (await s.paths()).at(-1)).toBe('/');
+		s.release();
 		await s.armed();
-		await expect.poll(async () => (await s.paths()).slice(4).toSorted()).toEqual(others.toSorted());
+		await expect
+			.poll(async () => (await s.paths()).slice(4).toSorted())
+			.toEqual(['/', kept, ...others].toSorted());
 		await s.page.close();
 	});
 });

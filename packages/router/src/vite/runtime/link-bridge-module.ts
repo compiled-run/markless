@@ -1,6 +1,9 @@
 /** Marks the page's link bridge script: inline in dev, a module stub importing the shared bridge in a build. */
 export const LINK_BRIDGE_SCRIPT_ATTRIBUTE = 'data-markless-router-link-resumer';
 
+/** On the link bridge script of a page the build wrote: a link to that same page has nothing new to ask the server for. */
+export const LINK_BRIDGE_BUILT_ATTRIBUTE = 'data-markless-built';
+
 /** Marks the page's route table: inert JSON `[preloads, destinations]`, each destination a list of indexes into preloads. */
 export const LINK_TABLE_SCRIPT_ATTRIBUTE = 'data-markless-router-links';
 

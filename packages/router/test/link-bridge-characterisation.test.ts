@@ -189,6 +189,7 @@ function bridge(options: BridgeOptions = {}) {
 		loads,
 		handed,
 		location,
+		state: () => (w.history as { state: unknown }).state,
 		back: () => {
 			(w.history as { state: unknown }).state = null;
 		},
@@ -481,20 +482,22 @@ describe('link bridge before the run half loads', () => {
 		expect(b.log).toContain(`replace ${ABOUT}`);
 	});
 
-	test('a click on the page shown keeps it and loads nothing until a navigation was woken', async () => {
+	test('a click on the page shown is held for the run half like any other, and adds no history entry', async () => {
 		const b = bridge();
 		expect(b.click(b.anchor('/'))).toBe(true);
-		expect(b.loads).toEqual([]);
-		b.dispatch('pointerover', b.anchor('/about'));
-		expect(b.click(b.anchor('/'))).toBe(true);
+		expect(b.state()).toBeNull();
 		b.loads[0]!.resolve();
 		await b.settled();
-		expect(b.log).toEqual([
-			'run',
-			'replay pointerover',
-			'replay none',
-			'go http://router.test/ at 0',
-		]);
+		expect(b.log).toEqual(['run', 'replay none', 'go http://router.test/ at 0']);
+	});
+
+	test('of two links clicked while the run half loads, the last one counts', async () => {
+		const b = bridge();
+		b.click(b.anchor('/'));
+		b.click(b.anchor('/about'));
+		b.loads[0]!.resolve();
+		await b.settled();
+		expect(b.log.filter((entry) => entry.startsWith('go'))).toEqual([`go ${ABOUT} at 0`]);
 	});
 
 	test('a plain anchor is taken only once its click reaches the document unhandled', () => {
@@ -683,13 +686,13 @@ describe('link bridge after a failed run-half load', () => {
 		expect(b.log).toEqual(['run', 'replay none', `go ${ABOUT} at 0`]);
 	});
 
-	test('a click on the page shown after a failed load is kept, with nothing loaded', async () => {
+	test('a click on the page shown whose run half cannot load loads the page as a document', async () => {
 		const b = bridge();
-		b.dispatch('pointerover', b.anchor('/about'));
+		expect(b.click(b.anchor('/'))).toBe(true);
 		b.loads[0]!.reject();
 		await b.settled();
-		expect(b.click(b.anchor('/'))).toBe(true);
-		expect(b.loads).toHaveLength(1);
+		b.elapse(LEAVE_MS);
+		expect(b.log).toEqual(['assign http://router.test/']);
 	});
 });
 

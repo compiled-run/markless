@@ -395,6 +395,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				);
 			}
 			config.define = {
+				// The router turns it on, whichever of the two plugins comes first.
+				__MARKLESS_PAGE_SAVES__: 'false',
 				...config.define,
 				__MARKLESS_DEBUG_ENABLED__: debugDefine,
 				__MARKLESS_DEV_ENABLED__: devDefine,

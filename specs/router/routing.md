@@ -145,9 +145,33 @@ render of a `#/` route.
   one entry. Back cancels it and stays on the page shown, so Back pressed just
   after a link never leaves the site, whether or not the router's code had
   arrived. The cancelled entry stays ahead, still naming the page shown; the
-  next link takes its place. A click on a link to the page shown cancels it and
-  steps back off that entry; a click on a `#anchor` of the page cancels it and
+  next link takes its place. A click on a link to the page shown cancels it,
+  steps back off that entry and shows this page again; a click on a `#anchor` of the page cancels it and
   adds the browser's own entry after it.
+- A link, a GET form or `navigate()` to the address shown does what a browser
+  does with it on a plain page, in place (decided 2026-12-23; Chromium, Firefox
+  and WebKit agree). With no `#` in the link, the page is asked for again and
+  swapped in as any other: its values are read from the address again, its own
+  `state()`, fields and open details start afresh, and it is scrolled to the
+  top (`scroll: false` keeps the position). The history entry is replaced;
+  only when the address shown has a `#fragment` the link lacks is one added, as
+  in a browser. A link with a `#`, to this page, stays the browser's: it scrolls
+  and reads nothing, the same `#` again included.
+  - Kept, as in every in-place navigation and unlike a load: `shared()` values,
+    a layout part both renders share with what is typed in it, focus, and a
+    field changed after the press.
+  - The page shown stays until the whole answer has arrived, its `@try` blocks
+    included, however long that takes: its own values never give way to
+    `@pending`.
+  - No answer fetched before the press is used, nor one the browser kept under a
+    `max-age`: the request goes to the server. Of several presses the last
+    counts and drops the request of the one before it.
+  - A save already sent lands first: the page is asked for once every write to
+    this origin has been answered. A page with async values tracks its writes
+    from its start, any other page from when the router's click code has loaded.
+  - A page written at build time (`data-markless-built` on its link bridge
+    script) has nothing new to read: it starts afresh from the text this tab
+    holds, or from the browser's cached copy of its document.
 - The next page's head changes in the swap as well: before it, only its
   stylesheets (not applied) and preloads are added, so a cancelled navigation
   leaves the head of the page shown.
@@ -597,7 +621,7 @@ and the props the next page passes flow into it.
 code exactly as a click on `<Link href={href} replace scroll>` does: a page of
 the app swaps in place, and anything the router cannot take (a path that names
 no page, another origin, a call before the router has started) loads as a
-document. `replace` replaces the
+document. The address shown reads its page again. `replace` replaces the
 current history entry; `scroll: false` keeps the scroll position. It returns a
 promise that resolves once the new page is in place; a navigation that loads a
 new document leaves the page, so its promise never settles. It runs in the
