@@ -11,7 +11,7 @@ import {
 	marklessWidgetScope,
 } from './instance-scope.ts';
 import type { MarklessRowTemplate, MarklessWidgetRegistry } from './instance-scope.ts';
-import type { ResumeSymbol, ResumeSymbolContext } from '../resume-types.ts';
+import type { ResumeKeyedRepeatRecord, ResumeSymbol, ResumeSymbolContext } from '../resume-types.ts';
 import type { ProtocolStatePayload } from '@markless/serializer';
 import { protocolStateVersion } from '../../../serializer/src/protocol-constants.ts';
 
@@ -47,13 +47,16 @@ export type ComposeKeyedRepeat = {
 	readonly collectionGraphNodeId?: string;
 	readonly collectionPath: ReadonlyArray<string>;
 	readonly rowTemplate?: ComposeRowTemplate;
+	readonly emptyArm?: ComposeEmptyArm;
 	readonly instancePath?: string;
 	readonly [key: string]: unknown;
 };
+type ComposeEmptyArm = NonNullable<ResumeKeyedRepeatRecord['emptyArm']>;
 // `rowTemplate` is present and undefined exactly when the child shipped one that
 // composition then dropped, which is what tells a caller to unset its own.
 export type ComposeMappedKeyedRepeat = ComposeGraphRead & {
 	readonly rowTemplate?: ComposeRowTemplate;
+	readonly emptyArm?: ComposeEmptyArm;
 	readonly instancePath?: string;
 	readonly propRoutes?: ReadonlyArray<ComposePropRoute>;
 };
@@ -920,9 +923,24 @@ export function marklessCsrRemapChildKeyedRepeat(
 	// cell from inside two composed panels has one collection and two renderings,
 	// and only this tells the two apart.
 	const composedInstancePath = instancePath + (repeat.instancePath ?? '');
-	const withPath = composedInstancePath
-		? { ...mapped, instancePath: composedInstancePath }
-		: mapped;
+	const qualified = <S extends { readonly graphNodeId: string }>(slots: ReadonlyArray<S>) =>
+		slots.map((slot) => ({
+			...slot,
+			graphNodeId: marklessComposedGraphNodeId(slot.graphNodeId, instancePath),
+		}));
+	const { emptyArm } = repeat;
+	const withPath = {
+		...mapped,
+		...(composedInstancePath && { instancePath: composedInstancePath }),
+		// Its slots read only state of the component that holds the list, never a prop.
+		...(emptyArm && {
+			emptyArm: {
+				...emptyArm,
+				...(emptyArm.textSlots && { textSlots: qualified(emptyArm.textSlots) }),
+				...(emptyArm.attributeSlots && { attributeSlots: qualified(emptyArm.attributeSlots) }),
+			},
+		}),
+	};
 	// A row's outside read is a graph node id like the collection's, so it takes
 	// the same qualification or the mint reads a node the live graph never holds.
 	if (!repeat.rowTemplate) return withPath;

@@ -19,6 +19,7 @@ import type {
 	ComposeChildOutput,
 	ComposeGraphProps,
 	ComposeGraphRead,
+	ComposeMappedKeyedRepeat,
 	ComposeRowTemplate,
 	ComposeStateDraft,
 	ComposeStateNode,
@@ -85,6 +86,7 @@ type SsrKeyedRepeatRecord = SsrRecord & {
 	readonly collectionGraphNodeId?: string;
 	readonly collectionPath: ReadonlyArray<string>;
 	readonly rowTemplate?: ComposeRowTemplate;
+	readonly emptyArm?: ComposeMappedKeyedRepeat['emptyArm'];
 	readonly rowEvents: ReadonlyArray<SsrRowEventRecord>;
 	rowBehaviors?: ReadonlyArray<SsrRecord & { readonly symbolId: string; readonly inputGraphReads?: ReadonlyArray<ComposeGraphRead> }>;
 	readonly enclosingRow?: { readonly repeatId: string; readonly prefix?: string };
@@ -1779,6 +1781,7 @@ export function marklessSsrAppendChildView(context: {
 			collectionGraphNodeId: mapped.graphNodeId,
 			collectionPath: mapped.path,
 			...(repeat.rowTemplate ? { rowTemplate: mapped.rowTemplate } : {}),
+			...(mapped.emptyArm ? { emptyArm: mapped.emptyArm } : {}),
 			...(mapped.propRoutes ? { propRoutes: mapped.propRoutes } : {}),
 			rowEvents,
 		});
@@ -2044,6 +2047,7 @@ export function marklessSsrPrefixBoundaryArmRecords(
 							collectionGraphNodeId: mapped.graphNodeId,
 							collectionPath: mapped.path,
 							...(repeat.rowTemplate ? { rowTemplate: mapped.rowTemplate } : {}),
+							...(mapped.emptyArm ? { emptyArm: mapped.emptyArm } : {}),
 							...(mapped.propRoutes ? { propRoutes: mapped.propRoutes } : {}),
 							rowEvents: repeat.rowEvents.map((event) => ({
 								...event,

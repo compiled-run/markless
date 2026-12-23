@@ -1191,7 +1191,14 @@ function composedBoundaryArmRecords(
 		const read = qualifyRead({ graphNodeId: loose.graphNodeId, path: loose.graphPath ?? [] });
 		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path } as unknown as S;
 	};
-	const qualifySlots = <T extends Pick<RowTemplate, 'textSlots' | 'attributeSlots'>>(owner: T): T => ({
+	const qualifySlots = <
+		T extends {
+			readonly textSlots?: ReadonlyArray<RowTemplateSlot>;
+			readonly attributeSlots?: ReadonlyArray<RowTemplateSlot>;
+		},
+	>(
+		owner: T,
+	): T => ({
 		...owner,
 		...(owner.textSlots && { textSlots: owner.textSlots.map(qualifyRowSlot) }),
 		...(owner.attributeSlots && { attributeSlots: owner.attributeSlots.map(qualifyRowSlot) }),
@@ -1246,6 +1253,7 @@ function composedBoundaryArmRecords(
 				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
 			}),
 			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
+			...(repeat.emptyArm && { emptyArm: qualifySlots(repeat.emptyArm) }),
 			rowEvents: repeat.rowEvents.map((event) => ({
 				...event,
 				symbolIds: event.symbolIds.map(symbol),
