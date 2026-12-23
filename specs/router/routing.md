@@ -461,9 +461,10 @@ so a page fetched before the visitor's own save is never shown after it. Apps
 that fetch nothing ahead build without this code.
 
 Fetching ahead never competes with a press. The code of pages guessed ahead
-comes six files at a time, the connections a browser opens to one HTTP/1.1
-server: with fewer, a press on a far-away server waits a round trip more for
-code still in the queue. A press, a touch or a key stops new guesses for
+is asked for at low priority: all at once when the server has started any answer
+of this page's within 100 ms, since the browser then empties its queue before
+most presses; else six files at a time, the connections a browser opens to one
+HTTP/1.1 server, so an early press finds few guesses ahead of it. A press, a touch or a key stops new guesses for
 `FRAGMENT_PRESS_HOLD_MS` (1 s), or until the page a link press asked for is on
 screen. Off a link it also drops the pages still arriving, which are guessed
 again afterwards. A pressed link's own page and code start at once.

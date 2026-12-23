@@ -520,12 +520,18 @@ export function runFragmentNavigation(
 		}
 		if (low) pumpFiles();
 	};
-	// Files fetched ahead, low priority and never evaluated: as many at a time as a browser opens HTTP/1.1 connections, and none started while a press is being answered.
+	// Files fetched ahead, low priority and never evaluated: all at once from a quick server, else as many at a time as a browser opens HTTP/1.1 connections; none started while a press is being answered.
 	let filesAhead: [string, Exclude<FragmentPreload, string>][] = [];
 	let filesArriving = 0;
 	const FILES_AHEAD_AT_ONCE = 6;
+	const QUICK_ANSWER_MS = 100;
+	let quick = false;
+	const quickServer = () =>
+		(quick ||= (w.performance.getEntriesByType('resource') as PerformanceResourceTiming[]).some(
+			(sent) => sent.transferSize > 0 && sent.responseStart - sent.requestStart < QUICK_ANSWER_MS,
+		));
 	const pumpFiles = () => {
-		while (filesAhead.length && filesArriving < FILES_AHEAD_AT_ONCE && !yielding()) {
+		while (filesAhead.length && !yielding() && (filesArriving < FILES_AHEAD_AT_ONCE || quickServer())) {
 			const [href, entry] = filesAhead.shift()!;
 			if (arriving.has(href)) continue;
 			// A stylesheet's prefetch reports no arrival in every browser, so it holds no place.
