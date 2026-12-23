@@ -50,10 +50,17 @@ function bridge(options: BridgeOptions = {}) {
 		pathname: '/',
 		search: '',
 		assign: (href: string) => void log.push(`assign ${href}`),
+		replace: (href: string) => void log.push(`replace ${href}`),
 		reload: () => void log.push('reload'),
 	};
 	const w: Record<string, unknown> = {
 		location,
+		history: {
+			state: null as unknown,
+			pushState(state: unknown) {
+				this.state = state;
+			},
+		},
 		navigator: options.connection ? { connection: options.connection } : {},
 		performance: {
 			now: () => clock,
@@ -109,6 +116,7 @@ function bridge(options: BridgeOptions = {}) {
 	startFragmentNavigation(
 		d as unknown as Document,
 		() => LINK,
+		'data-replace',
 		'data-links',
 		async () => ({}),
 		() =>
@@ -179,6 +187,9 @@ function bridge(options: BridgeOptions = {}) {
 		loads,
 		handed,
 		location,
+		back: () => {
+			(w.history as { state: unknown }).state = null;
+		},
 		anchor,
 		at: (time: number) => void (clock = time),
 		dispatch: (type: string, target?: Anchor, extra?: Record<string, unknown>) =>
@@ -465,7 +476,7 @@ describe('link bridge before the run half loads', () => {
 		b.click(b.anchor('/about'));
 		b.loads[0]!.resolve();
 		await b.settled();
-		expect(b.log).toContain(`assign ${ABOUT}`);
+		expect(b.log).toContain(`replace ${ABOUT}`);
 	});
 
 	test('a click on the page shown keeps it and loads nothing until a navigation was woken', async () => {
@@ -582,7 +593,7 @@ describe('link bridge after a failed run-half load', () => {
 		await b.settled();
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`assign ${ABOUT}`]);
+		expect(b.log).toEqual([`replace ${ABOUT}`]);
 	});
 
 	test('pagehide cancels that document load', async () => {
@@ -607,7 +618,16 @@ describe('link bridge after a failed run-half load', () => {
 		await b.settled();
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`assign ${OTHER}`]);
+		expect(b.log).toEqual([`replace ${OTHER}`]);
+	});
+
+	test('Back pressed while the run half loads cancels the click: nothing is followed and no page loads', async () => {
+		const b = bridge();
+		b.click(b.anchor('/about'));
+		b.back();
+		b.loads[0]!.resolve();
+		await b.settled();
+		expect(b.log.filter((line) => /^(go|assign|replace)/.test(line))).toEqual([]);
 	});
 
 	test('Back cancels a failed click’s fallback', async () => {
@@ -646,7 +666,7 @@ describe('link bridge after a failed run-half load', () => {
 		expect(b.loads).toHaveLength(2);
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`assign ${ABOUT}`]);
+		expect(b.log).toEqual([`replace ${ABOUT}`]);
 	});
 
 	test('a click whose retried load succeeds swaps, and the failed click before it never loads its page', async () => {

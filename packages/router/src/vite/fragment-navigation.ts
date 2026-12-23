@@ -33,6 +33,7 @@ export function checkBridgeMove(from: number, to: number): void {
 export function startFragmentNavigation(
 	d: Document,
 	linkAttributeOf: () => string,
+	replaceAttribute: string,
 	// The attribute marking the page's route table, inert JSON `[preloads, destinations]` parsed on first lookup.
 	tableAttribute: string,
 	importModule: (href: string) => Promise<unknown>,
@@ -312,9 +313,28 @@ export function startFragmentNavigation(
 		if (here(url) && !(phase & STARTING)) return;
 		const at = w.performance.now();
 		w.clearTimeout(leaving);
+		const waiting = () => w.history.state?.__marklessFragment?.waiting;
+		// The entry `go` completes, written now so Back stays on this page; a replacing link adds none.
+		const adds = !anchor.hasAttribute(replaceAttribute);
+		if (adds && !waiting()) {
+			const from = w.history.state?.__marklessFragment?.id;
+			// Kept per entry: the one being left must not scroll by itself when Back returns to it.
+			w.history.scrollRestoration = 'manual';
+			w.history.pushState(
+				{ __marklessFragment: { id: Math.random().toString(36).slice(2), x: 0, y: 0, waiting: { from } } },
+				'',
+			);
+		}
+		// Back took the visitor off that entry: the click is cancelled.
+		const cancelled = () => {
+			if (!adds || waiting()) return false;
+			w.history.scrollRestoration = 'auto';
+			return true;
+		};
+		const leave = () => w.location[adds ? 'replace' : 'assign'](url.href);
 		wake().then(
-			(api) => api.go(anchor, at) || w.location.assign(url.href),
-			() => fall(() => w.location.assign(url.href)),
+			(api) => cancelled() || api.go(anchor, at) || leave(),
+			() => cancelled() || fall(leave),
 		);
 	};
 	// The idle tier only fetches destinations the server listed, so a page listing none never schedules it.
@@ -491,9 +511,9 @@ export function runFragmentNavigation(
 			target && target.nodeType === 1 ? (target as Element) : target?.parentElement;
 		return element?.closest('a[href]');
 	};
-	// The destination's landing plan and the swap module; intent adds the swap's lazy modules leaving this page needs, a guess never.
+	// The destination's landing plan, the swap module, and the swap's lazy modules leaving the page shown needs, which are the same for every page.
 	// Its stylesheets are preloaded only once the visitor follows the link: before that they are prefetched, which no swap waits on.
-	const preloadCode = (url: URL, low: boolean, following = false) => {
+	const preloadCode = (url: URL | undefined, low: boolean, following = false) => {
 		const present = new Set(
 			[
 				...d.querySelectorAll<HTMLLinkElement>(
@@ -501,11 +521,11 @@ export function runFragmentNavigation(
 				),
 			].map((link) => link.href),
 		);
-		const leaving = !low && d.querySelector(`script[${config.swapModulesAttribute}]`);
+		const leaving = d.querySelector(`script[${config.swapModulesAttribute}]`);
 		for (const item of [
 			config.entry,
 			...config.entryImports,
-			...(state.routes[url.pathname] ?? []),
+			...((url && state.routes[url.pathname]) ?? []),
 			...(leaving ? (JSON.parse(leaving.textContent!) as string[]) : []),
 		]) {
 			const entry = typeof item === 'string' ? { href: item } : item;
@@ -869,7 +889,9 @@ export function runFragmentNavigation(
 			const current = state.prefetches.get(key);
 			if (!current || stamps.get(current) !== stamp) return;
 			state.prefetches.delete(key);
-			current.abort();
+			// Back still shows the landing page as it was, however long ago it was fetched.
+			if (key === landing && current.phase === ARRIVED) state.landing = [key, current];
+			else current.abort();
 			renew(key);
 		}, config.prefetchTtlMs);
 	};
@@ -898,6 +920,13 @@ export function runFragmentNavigation(
 		speculation = { phase, page, spent: page === speculation.page ? speculation.spent : 0 };
 	};
 	let idleQueue: URL[] = [];
+	// The page shown when the first navigation left it: its document held its only copy, so Back needs it fetched.
+	let landing: string | undefined;
+	const queueLanding = () => {
+		if (!landing || landing === state.shown || state.visited.has(landing) || state.landing) return;
+		const url = new URL(landing, location.href);
+		if (isPage(url.pathname)) idleQueue.unshift(url);
+	};
 	const unfetched = (url: URL) =>
 		!state.prefetches.has(pageKey(url)) &&
 		!fetched.has(pageKey(url)) &&
@@ -952,6 +981,7 @@ export function runFragmentNavigation(
 	for (const type of ['click', 'keyup']) d.addEventListener(type, more, { passive: true });
 	// A click or Back/Forward pauses guessing and cancels every fetch still arriving but its own page's, so none competes with it.
 	const settle = (key: string) => {
+		landing ??= state.shown;
 		speculate(PAUSED);
 		idleQueue = [];
 		watched = new Map();
@@ -1024,6 +1054,9 @@ export function runFragmentNavigation(
 					if (watched.size < config.idleFragments) watched.set(key, url);
 					if (idleQueue.length < config.idleFragments && unfetched(url)) idleQueue.push(url);
 				}
+				queueLanding();
+				// A page fetched ahead by an earlier page brings no code of its own again, and leaving this one may need more.
+				if (watched.size && config.guessBudget && allows(idleLevel)) preloadCode(undefined, true);
 				pumpIdle();
 			};
 			if (w.requestIdleCallback) w.requestIdleCallback(arm, { timeout: 3000 });
@@ -1072,6 +1105,7 @@ export function runFragmentNavigation(
 		for (const entry of state.prefetches.values()) entry.abort();
 		state.prefetches.clear();
 		state.visited.clear();
+		state.landing = undefined;
 	};
 	// Fetch writes not yet answered: links in view are fetched again once the last one answers.
 	let writing = 0;
@@ -1096,7 +1130,11 @@ export function runFragmentNavigation(
 				const answered = () => {
 					writing--;
 					wrote();
-					if (!writing) for (const key of watched.keys()) renew(key);
+					if (writing) return;
+					for (const key of watched.keys()) renew(key);
+					if (landing) fetched.delete(landing);
+					queueLanding();
+					queueMicrotask(pumpIdle);
 				};
 				response.then(answered, answered);
 			}
@@ -1177,6 +1215,7 @@ export function runFragmentNavigation(
 			// A link to the page already shown keeps it, scroll and state included, as client routers do.
 			state.stops = (state.stops ?? 0) + 1;
 			resume();
+			if ((w.history.state as FragmentHistoryState)?.__marklessFragment?.waiting) w.history.back();
 			d.dispatchEvent(new CustomEvent(config.renderedEvent));
 			return true;
 		}
@@ -1189,16 +1228,19 @@ export function runFragmentNavigation(
 		const history = w.history;
 		const before = [history.state as FragmentHistoryState, location.href] as const;
 		let written: FragmentWritten | undefined;
-		if (ready?.phase === ARRIVED && fresh(ready, askedAt)) {
-			written = {
-				id: Math.random().toString(36).slice(2),
-				from: before[0]?.__marklessFragment?.id,
-			};
+		const arrived = ready?.phase === ARRIVED && fresh(ready, askedAt);
+		// Until its page arrives the new entry keeps the address of the page shown: Back then stays on that page, never on the site before it.
+		if (arrived || !replace) {
+			const waited = before[0]?.__marklessFragment;
+			written = waited?.waiting
+				? { id: waited.id!, from: waited.waiting.from }
+				: { id: Math.random().toString(36).slice(2), from: waited?.id };
 			history.scrollRestoration = 'manual';
-			history[replace ? 'replaceState' : 'pushState'](
-				{ __marklessFragment: { id: written.id, x: 0, y: 0 } },
+			const entry = { id: written.id, x: 0, y: 0 };
+			history[replace || waited?.waiting ? 'replaceState' : 'pushState'](
+				{ __marklessFragment: arrived ? entry : { ...entry, waiting: { from: written.from } } },
 				'',
-				url.href,
+				arrived ? url.href : location.href,
 			);
 		}
 		asked?.abort();
