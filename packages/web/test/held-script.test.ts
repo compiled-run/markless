@@ -61,7 +61,11 @@ test.each([
 ])('a page swapped in refers to the build\'s scripts and stands for the same ones: %s', async (_, events) => {
 	const plain = scriptsOf(await renderToString(page(events) as never, { arrives: true }));
 	const artifact = page(events, '/held.js') as never;
-	const arriving = scriptsOf(await renderToString(artifact, { arrives: true }));
+	const all = `/held.js#${Object.keys(texts).map((at) => `${at}.0.0`).join()}`;
+	const arriving = scriptsOf(await renderToString(artifact, { arrives: true, holds: all }));
+	// Who does not say what it holds would have to fetch the file before it shows the page.
+	const own = scriptsOf(await renderToString(artifact, { arrives: true }));
+	expect(own.map(({ text }) => text)).toEqual(plain.map(({ text }) => text));
 	expect(arriving.length).toBe(plain.length);
 	const referring = arriving.filter((script) => script.attributes.includes(HELD_SCRIPT_ATTRIBUTE));
 	expect(referring.length).toBeGreaterThan(0);
