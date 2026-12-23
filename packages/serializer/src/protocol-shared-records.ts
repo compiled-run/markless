@@ -1,4 +1,5 @@
 import type { SerializedRecord, SerializedSlot } from './value.ts';
+import type { SharedRecord } from './protocol.ts';
 
 type Envelope = { readonly root: SerializedSlot; records: ReadonlyArray<SerializedRecord> };
 
@@ -8,7 +9,7 @@ type SharedRecordsState = {
 		readonly value?: unknown;
 		readonly snapshot?: { readonly key?: unknown; readonly value?: unknown; readonly error?: unknown };
 	}>;
-	readonly sharedRecords?: ReadonlyArray<SerializedRecord>;
+	readonly sharedRecords?: ReadonlyArray<SharedRecord>;
 };
 
 function isEnvelope(value: unknown): value is Envelope {
@@ -101,98 +102,212 @@ function forEachRef(record: SerializedRecord, visit: (id: number) => void): void
 /**
  * Serves each subtree of records that two or more value envelopes hold once, in `sharedRecords`.
  * A component that hands its rows their own subtrees as props holds every subtree again at each
- * level above it. Only a subtree each of whose records the envelope reaches exactly once is
- * shared, so `expandSharedRecords` rebuilds one fresh copy per reference and every decoded value
- * keeps exactly the object identities it was served with. An envelope's root record stays its own.
+ * level above it. A subtree is shared when nothing outside it refers into it. A record it reaches
+ * more than once is listed in `once` on the record every way to it goes through, so
+ * `expandSharedRecords` rebuilds one fresh copy per reference and every decoded value keeps exactly
+ * the object identities it was served with. An envelope's root record stays its own.
  */
 export function shareStateRecords<T extends object>(state: T): T {
 	const envelopes = envelopesOf(state as SharedRecordsState);
 	if (envelopes.length < 2) return state;
-	const keyIndex = new Map<string, number>();
-	const holders: number[] = [];
-	const lastHolder: number[] = [];
-	const representative: Array<{
-		readonly record: SerializedRecord;
-		readonly keys: Map<number, number | null>;
-	}> = [];
-	const keysByEnvelope = envelopes.map((envelope, holder) => {
-		const byId = new Map(envelope.records.map((record) => [record.id, record]));
-		const references = new Map<number, number>();
-		const count = (id: number) => references.set(id, (references.get(id) ?? 0) + 1);
-		const root = rootRecordId(envelope);
-		if (root !== undefined) count(root);
-		for (const record of envelope.records) forEachRef(record, count);
-		const keys = new Map<number, number | null>();
-		const keyOf = (id: number): number | null => {
-			if (keys.has(id)) return keys.get(id)!;
-			keys.set(id, null);
-			const record = byId.get(id);
-			if (!record || references.get(id) !== 1) return null;
-			let reachedTwice = false;
-			const { id: _id, ...shape } = mapRecordSlots(record, (child) => {
-				const key = keyOf(child);
-				if (key === null) reachedTwice = true;
-				return key ?? -1;
-			});
-			if (reachedTwice) return null;
-			const text = JSON.stringify(shape);
-			let key = keyIndex.get(text);
-			if (key === undefined) {
-				key = keyIndex.size;
-				keyIndex.set(text, key);
-				holders.push(0);
-				lastHolder.push(-1);
-				representative.push({ record, keys });
+	const texts = new Map<string, number>();
+	const holders = new Map<string, { count: number; last: number }>();
+	const partsByEnvelope = envelopes.map((envelope, holder) => {
+		const parts = partsOf(envelope, texts);
+		for (const { name } of parts.values()) {
+			const known = holders.get(name);
+			if (!known) holders.set(name, { count: 1, last: holder });
+			else if (known.last !== holder) {
+				known.last = holder;
+				known.count++;
 			}
-			if (lastHolder[key] !== holder) {
-				lastHolder[key] = holder;
-				holders[key]!++;
-			}
-			keys.set(id, key);
-			return key;
-		};
-		for (const record of envelope.records) keyOf(record.id);
-		return keys;
+		}
+		return parts;
 	});
 	let base = 0;
 	for (const envelope of envelopes)
 		for (const record of envelope.records) base = Math.max(base, record.id + 1);
-	const sharedIds = new Map<number, number>();
-	const sharedRecords: SerializedRecord[] = [];
-	const sharedId = (key: number): number => {
-		let id = sharedIds.get(key);
+	const sharedIds = new Map<string, number>();
+	const sharedRecords: SharedRecord[] = [];
+	const sharedId = (part: Part, parts: ReadonlyMap<number, Part>): number => {
+		let id = sharedIds.get(part.name);
 		if (id !== undefined) return id;
 		id = base + sharedIds.size;
-		sharedIds.set(key, id);
-		const { record, keys } = representative[key]!;
-		const at = sharedRecords.push(record) - 1;
-		sharedRecords[at] = { ...mapRecordSlots(record, (child) => sharedId(keys.get(child)!)), id };
+		sharedIds.set(part.name, id);
+		const child = (of: number) => sharedId(parts.get(of)!, parts);
+		const at = sharedRecords.push(part.record) - 1;
+		sharedRecords[at] = {
+			...mapRecordSlots(part.record, child),
+			...(part.once.length > 0 ? { once: part.once.map(child) } : {}),
+			id,
+		};
 		return id;
 	};
 	const rewritten = new Map<Envelope, Envelope>();
 	envelopes.forEach((envelope, holder) => {
-		const keys = keysByEnvelope[holder]!;
+		const parts = partsByEnvelope[holder]!;
 		const root = rootRecordId(envelope);
 		const shared = (id: number) => {
-			const key = keys.get(id);
-			return id !== root && key != null && holders[key]! >= 2 ? key : undefined;
+			const part = parts.get(id);
+			return id !== root && part?.whole && holders.get(part.name)!.count >= 2 ? part : undefined;
 		};
-		if (!envelope.records.some((record) => shared(record.id) !== undefined)) return;
+		// Inside a shared subtree every record is served there, whatever holds it elsewhere.
+		const served = new Set<number>();
+		const byId = new Map(envelope.records.map((record) => [record.id, record]));
+		const serve = (id: number) => {
+			if (served.has(id)) return;
+			served.add(id);
+			forEachRef(byId.get(id)!, serve);
+		};
+		for (const record of envelope.records) if (shared(record.id)) serve(record.id);
+		if (served.size === 0) return;
 		rewritten.set(envelope, {
 			...envelope,
 			records: envelope.records.flatMap((record) =>
-				shared(record.id) !== undefined
+				served.has(record.id)
 					? []
 					: [
-							mapRecordSlots(record, (id) => {
-								const key = shared(id);
-								return key === undefined ? id : sharedId(key);
-							}),
+							mapRecordSlots(record, (id) =>
+								served.has(id) ? sharedId(parts.get(id)!, parts) : id,
+							),
 						],
 			),
 		});
 	});
 	return rewritten.size > 0 ? { ...withEnvelopes(state, rewritten), sharedRecords } : state;
+}
+
+/** One record with what it reaches: equal names stand for equal subtrees. */
+type Part = {
+	readonly record: SerializedRecord;
+	readonly name: string;
+	/** The records reached more than once, every way to them through this one. */
+	readonly once: ReadonlyArray<number>;
+	/** Referred to once, and nothing outside refers into what it reaches. */
+	readonly whole: boolean;
+};
+
+// The envelope's records but those on or above a cycle.
+function partsOf(envelope: Envelope, texts: Map<string, number>): ReadonlyMap<number, Part> {
+	const parts = new Map<number, Part>();
+	const root = rootRecordId(envelope);
+	if (root === undefined) return parts;
+	const byId = new Map(envelope.records.map((record) => [record.id, record]));
+	const { again, onceOf, heights } = repeatsOf(root, byId);
+	const outside = new Map<number, ReadonlySet<number>>();
+	const names = new Map<number, string>();
+	const visiting = new Set<number>();
+	const visit = (id: number): Part | undefined => {
+		if (parts.has(id)) return parts.get(id);
+		const record = byId.get(id);
+		if (!record || visiting.has(id)) return undefined;
+		visiting.add(id);
+		const reaches = new Set<number>();
+		let cyclic = false;
+		const nameOf = (child: number): string => {
+			const part = visit(child);
+			if (!part) cyclic = true;
+			else {
+				for (const open of outside.get(child)!) reaches.add(open);
+				if (again.has(child)) reaches.add(child);
+			}
+			return part?.name ?? '';
+		};
+		const { id: _id, ...shape } = mapRecordSlots(record, (child) => nameOf(child) as never);
+		if (cyclic) return undefined;
+		const once = onceOf.get(id) ?? [];
+		for (const child of once) reaches.delete(child);
+		const text = JSON.stringify([shape, once.map((child) => names.get(child))]);
+		let key = texts.get(text);
+		if (key === undefined) texts.set(text, (key = texts.size));
+		// Among equal records reached more than once, which one: the holder nearest the leaves first, then its order there.
+		const place = again.get(id);
+		const name =
+			place === undefined
+				? String(key)
+				: `${key}.${heights.get(place)}.${onceOf.get(place)!.indexOf(id)}`;
+		names.set(id, name);
+		outside.set(id, reaches);
+		const part = { record, name, once, whole: place === undefined && reaches.size === 0 };
+		parts.set(id, part);
+		return part;
+	};
+	visit(root);
+	return parts;
+}
+
+type Repeats = {
+	/** Each record referred to more than once, with the nearest record every way to it goes through. */
+	readonly again: ReadonlyMap<number, number>;
+	readonly onceOf: ReadonlyMap<number, ReadonlyArray<number>>;
+	/** How many records with a `once` list nest in this one, itself counted. */
+	readonly heights: ReadonlyMap<number, number>;
+};
+
+const NO_REPEATS: Repeats = { again: new Map(), onceOf: new Map(), heights: new Map() };
+
+function repeatsOf(root: number, byId: ReadonlyMap<number, SerializedRecord>): Repeats {
+	const from = new Map<number, number[]>([[root, []]]);
+	const finished: number[] = [];
+	const visit = (id: number) => {
+		const record = byId.get(id);
+		if (record)
+			forEachRef(record, (child) => {
+				const known = from.get(child);
+				if (known) known.push(id);
+				else {
+					from.set(child, [id]);
+					visit(child);
+				}
+			});
+		finished.push(id);
+	};
+	visit(root);
+	const twice = [...from].filter(([, parents]) => parents.length > 1).map(([id]) => id);
+	if (twice.length === 0) return NO_REPEATS;
+	const place = new Map(finished.map((id, at) => [id, at]));
+	const above = new Map([[root, root]]);
+	const meet = (left: number, right: number): number => {
+		while (left !== right)
+			if (place.get(left)! < place.get(right)!) left = above.get(left)!;
+			else right = above.get(right)!;
+		return left;
+	};
+	for (let moved = true; moved;) {
+		moved = false;
+		for (let at = finished.length - 2; at >= 0; at--) {
+			const id = finished[at]!;
+			const next = from
+				.get(id)!
+				.filter((parent) => above.has(parent))
+				.reduce(meet);
+			if (above.get(id) === next) continue;
+			above.set(id, next);
+			moved = true;
+		}
+	}
+	const again = new Map<number, number>();
+	const onceOf = new Map<number, number[]>();
+	for (const id of twice) {
+		if (id === root) continue;
+		const holder = above.get(id)!;
+		again.set(id, holder);
+		onceOf.set(holder, [...(onceOf.get(holder) ?? []), id]);
+	}
+	const heights = new Map<number, number>();
+	for (const id of finished) {
+		if (!onceOf.has(id)) continue;
+		const height = (heights.get(id) ?? 0) + 1;
+		heights.set(id, height);
+		for (let up = id; up !== root;) {
+			up = above.get(up)!;
+			if (onceOf.has(up)) {
+				heights.set(up, Math.max(heights.get(up) ?? 0, height));
+				break;
+			}
+		}
+	}
+	return { again, onceOf, heights };
 }
 
 function rootRecordId(envelope: Envelope): number | undefined {
