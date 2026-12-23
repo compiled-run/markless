@@ -273,7 +273,11 @@ function handleLinkClick(
 	preloadRouteModule(context, match.route.file);
 	event.preventDefault();
 	navigation.navigate(url.href, {
-		history: anchor.hasAttribute(REPLACE_ATTRIBUTE) ? 'replace' : 'push',
+		// As a browser does, a link to the very address shown adds no entry.
+		history:
+			anchor.hasAttribute(REPLACE_ATTRIBUTE) || url.href === context.window.location.href
+				? 'replace'
+				: 'push',
 		info: {
 			[LINK_INFO]: true,
 			scroll: anchor.getAttribute(SCROLL_ATTRIBUTE) === 'manual' ? 'manual' : undefined,

@@ -1135,6 +1135,7 @@ function virtualModulesPlugin(
 			return {
 				define: {
 					__MARKLESS_ROUTER_LINK_INTENT__: JSON.stringify(linkIntentEnabled(options)),
+					__MARKLESS_PAGE_SAVES__: 'true',
 				},
 			};
 		},

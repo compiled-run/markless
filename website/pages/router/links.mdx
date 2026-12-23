@@ -149,4 +149,15 @@ export default function Checkout() @{
 
 `prefetch={false}` belongs on a link, or on a component that passes it to one ([why anywhere else stops the build](/errors/MARKLESS_ELEMENT_ONLY_ATTRIBUTE_MISPLACED)).
 
+## A link to this page reads it again
+
+Link to the address you're on and the page loads again, as it does in any browser: new values, the top of the page, no new history entry. Here it happens in place. So a refresh button is a link, or one line:
+
+```tsrx title="orders.tsrx"
+<a href="">Refresh</a>
+<button onClick={() => navigate(location.pathname + location.search, { scroll: false })}>Refresh, stay here</button>
+```
+
+The old values stay on screen until the new ones arrive. A link with a `#` only scrolls, so leave the `#` out of `navigate()` when you want new values.
+
 Pages often need data from somewhere slow. [Load it in the page](/router/data).

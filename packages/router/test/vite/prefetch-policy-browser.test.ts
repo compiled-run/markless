@@ -60,13 +60,16 @@ type Setup = {
 	// The query the page lands with.
 	readonly search?: string;
 	// 'hang': a click's navigation never swaps, as when its page is still on its way.
+	// 'hang first': only the first click's hangs.
 	// 'throw': the swap module's navigate rejects.
-	readonly navigation?: 'swap' | 'hang' | 'throw';
+	readonly navigation?: 'swap' | 'hang' | 'hang first' | 'throw';
 	readonly heldChars?: number;
 	// The swap module arrives only once the test lets it: `window.__swapModule()`.
 	readonly swapModuleHeld?: boolean;
 	// The code files of these link indexes; the server holds every file's answer until `releaseFiles`.
 	readonly files?: Record<number, readonly string[]>;
+	// The least time the server takes to start any answer after the landing page's.
+	readonly serverMs?: number;
 };
 
 type Fetch = { readonly path: string; readonly purpose?: string };
@@ -147,6 +150,7 @@ const navigate = async (_d, url, _mode, _scroll, _stops, _askedAt, _written, ask
 	window.__navigated.push(url.pathname);
 	window.__asked.push(asked && (await asked.result.then((page) => page.doc.querySelector('main').textContent, () => 'dropped')));
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'hang') return new Promise(() => {});
+	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'hang first' && window.__navigated.length === 1) return new Promise(() => {});
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'throw') throw new Error('navigate failed');
 	const state = d.__marklessFragmentNav;
 	state.shown = url.pathname;
@@ -161,6 +165,7 @@ window.__api = run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)
 		const tier = watch(...a);
 		return { ...tier, watch: (more) => (tier.watch(more), window.__watched++) };
 	});
+addEventListener('popstate', () => window.__api.traverse());
 </script></body></html>`;
 }
 
@@ -202,7 +207,8 @@ async function open(setup: Setup) {
 	page.on('pageerror', (error) => errors.push(String(error)));
 	const answered: Fetch[] = [];
 	const askedFiles: string[] = [];
-	const heldFiles: ServerResponse[] = [];
+	const heldFiles: { response: ServerResponse; asked: number }[] = [];
+	const serverMs = setup.serverMs ?? 0;
 	const aborted: string[] = [];
 	let open = 0;
 	let mostOpen = 0;
@@ -212,9 +218,10 @@ async function open(setup: Setup) {
 		const destination = fragmentPageUrl(url);
 		if (url.pathname.startsWith('/file-')) {
 			askedFiles.push(url.pathname);
-			return void heldFiles.push(response);
+			return void heldFiles.push({ response, asked: performance.now() });
 		}
 		if (!destination) {
+			if (serverMs && url.pathname !== '/') await new Promise((done) => setTimeout(done, serverMs));
 			response.writeHead(200, {
 				'content-type': url.pathname === '/' ? 'text/html' : 'text/javascript',
 			});
@@ -227,7 +234,7 @@ async function open(setup: Setup) {
 		open++;
 		mostOpen = Math.max(mostOpen, open);
 		request.on('close', () => request.destroyed && open--);
-		const hold = setup.holdMs ?? 0;
+		const hold = setup.holdMs ?? serverMs;
 		if (hold === Infinity)
 			return void servers.at(-1)!.held.push(
 				Object.assign(response, { page: destination.pathname }),
@@ -265,10 +272,11 @@ async function open(setup: Setup) {
 		mostOpen: () => mostOpen,
 		askedFiles,
 		releaseFiles: () => {
-			for (const response of heldFiles.splice(0)) {
-				response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=3600' });
-				response.end('');
-			}
+			for (const { response, asked } of heldFiles.splice(0))
+				setTimeout(() => {
+					response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=3600' });
+					response.end('');
+				}, asked + serverMs - performance.now());
 		},
 		// Answers every response held so far, as an instantly answering server would have.
 		release: () => {
@@ -612,12 +620,12 @@ describe('a click', () => {
 		await s.page.close();
 	});
 
-	test('cancelled by a click on the page shown, guessing resumes, and the pages it dropped are fetched again', async () => {
+	test('cancelled by a click on the page shown, guessing resumes once that page is read again, and the pages it dropped are fetched again', async () => {
 		// Only links 0 to 3 are guessed, so the pages fetched after the cancel can only be the ones dropped.
 		const s = await open({
 			prefetch: { viewport: 'all', idle: 'none', concurrency: 4 },
 			holdMs: Infinity,
-			navigation: 'hang',
+			navigation: 'hang first',
 			attributes: Object.fromEntries(
 				Array.from({ length: LINKS - 4 }, (_, i) => [i + 4, `${PREFETCH_ATTRIBUTE}="intent"`]),
 			),
@@ -629,8 +637,12 @@ describe('a click', () => {
 		await s.page.click(`a[href="${kept}"]`);
 		await expect.poll(() => s.aborted.length).toBe(3);
 		await s.page.click('a[href="/"]');
+		await expect.poll(async () => (await s.paths()).at(-1)).toBe('/');
+		s.release();
 		await s.armed();
-		await expect.poll(async () => (await s.paths()).slice(4).toSorted()).toEqual(others.toSorted());
+		await expect
+			.poll(async () => (await s.paths()).slice(4).toSorted())
+			.toEqual(['/', kept, ...others].toSorted());
 		await s.page.close();
 	});
 });
@@ -638,8 +650,9 @@ describe('a click', () => {
 describe('a press while files are fetched ahead', () => {
 	const files = { 0: Array.from({ length: 14 }, (_, at) => `/file-${at}.js`), 5: ['/file-own.js'] };
 	// The pages' own answers are in, so only files are still on their way.
-	const fetchingFiles = async (ahead = files[0], started = 6) => {
+	const fetchingFiles = async (ahead = files[0], started = 6, serverMs = 150) => {
 		const s = await open({
+			serverMs,
 			files: { ...files, 0: ahead },
 			// Fetched only on intent, so its file is never among those fetched ahead.
 			attributes: { 5: `${PREFETCH_ATTRIBUTE}="intent"` },
@@ -658,7 +671,20 @@ describe('a press while files are fetched ahead', () => {
 		await afterFrames(s.page);
 	};
 
-	test('six files are fetched ahead at a time', async () => {
+	test('a quick server is asked for every file fetched ahead at once, at low priority', async () => {
+		const s = await fetchingFiles(files[0], 6, 0);
+		const links = await s.page.evaluate(() =>
+			[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href*="/file-"]')].map((link) => [
+				new URL(link.href).pathname,
+				link.fetchPriority,
+			]),
+		);
+		expect(links).toEqual(files[0].map((path) => [path, 'low']));
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('a slow server is asked for six files fetched ahead at a time', async () => {
 		const s = await fetchingFiles();
 		s.releaseFiles();
 		await expect.poll(() => s.askedFiles.length).toBe(12);

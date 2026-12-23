@@ -366,7 +366,7 @@ for (const [name, browserType] of [
 			await page.close();
 		});
 
-		test('a click on the page already shown, before another page arrived, cancels that page and keeps this one', async () => {
+		test('a click on the page already shown, before another page arrived, cancels that page and shows this one', async () => {
 			const { page, errors } = await open(browser, '/');
 			const before = await page.evaluate(() => history.length);
 			await watchViews(page);
@@ -376,8 +376,9 @@ for (const [name, browserType] of [
 			expect(new URL(page.url()).pathname).toBe('/');
 			// The cancelled page's entry is ahead, so one Back still leaves this page.
 			expect(await page.evaluate(() => history.length)).toBe(before + 1);
+			// Leaving saves the scroll in the entry, which Playwright may take for the navigation.
 			await page.goBack();
-			expect(page.url()).toBe('about:blank');
+			await expect.poll(() => page.url()).toBe('about:blank');
 			expect(errors).toEqual([]);
 			await page.close();
 		});

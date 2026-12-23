@@ -135,7 +135,7 @@ for (const [name, browserType] of [
 			await browser?.close();
 		});
 
-		test('navigate() to the page shown resolves at once and keeps the page, before and after the router code loads', async () => {
+		test('navigate() to the page shown resolves once it is shown again, before and after the router code loads', async () => {
 			const { page, errors } = await open(browser);
 			await start(page, 'here', 'early');
 			await expect.poll(() => settled(page), { timeout: 2000 }).toEqual(['early drive']);

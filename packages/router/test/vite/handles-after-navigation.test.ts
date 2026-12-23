@@ -85,8 +85,13 @@ async function modulesOf(files: readonly string[]): Promise<string[]> {
 
 test('a page with no shared() that outlives it never downloads the handle forwarding, even when a handler awaits navigate()', async () => {
 	const { page, errors, files } = await open('/plain');
+	await page.evaluate(() => {
+		document.addEventListener('marklessrouterrendered', () => document.body.toggleAttribute('data-read-again', true));
+	});
 	await page.click('[data-bump]');
-	await expect.poll(() => page.textContent('[data-count]'), { timeout: 3_000 }).toBe('1');
+	await page.waitForSelector('body[data-read-again]');
+	// The page the handler named is the one shown: read again, its own state starts afresh.
+	expect(await page.textContent('[data-count]')).toBe('0');
 	await page.waitForLoadState('networkidle');
 	const modules = await modulesOf(files);
 	expect(modules.length).toBeGreaterThan(0);

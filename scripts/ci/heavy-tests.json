@@ -228,6 +228,7 @@
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
 		"packages/router/test/vite/rows-rendered-in-browser.test.ts",
+		"packages/router/test/vite/same-address.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
 		"packages/router/test/vite/save-after-deploy.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
