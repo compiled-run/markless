@@ -5,6 +5,7 @@ import { isStartupPack, planRoutePackGroups } from './route-pack-groups.ts';
 import { isAppModule } from './byte-attribution.ts';
 import { entryReachableModuleIds } from './bundle-graph.ts';
 import { lazyModuleFacadesPlugin } from './lazy-module-facades.ts';
+import { withoutMachinePaths } from './machine-paths.ts';
 import { shortExportNamesPlugin } from './short-export-names.ts';
 import { packTopLevelPlugin } from './pack-top-level.ts';
 import { dynamicImportersOf, isPlannedCoLocation } from './planned-co-location.ts';
@@ -139,7 +140,13 @@ export function nativePackingPlugins(
 				const routeSources = new Set<string>();
 				const entrySources = new Set<string>();
 				const entryIds = new Set<string>();
-				for (const id of entryReachableModuleIds(this)) {
+				// Weighed without the checkout's path and in one order, so neither the app's folder nor which file loads first decides how it splits.
+				const weighed = new Map<string, string>();
+				const reachable = new Map(
+					entryReachableModuleIds(this).map((id) => [withoutMachinePaths(id, root()), id]),
+				);
+				for (const spelled of [...reachable.keys()].sort()) {
+					const id = reachable.get(spelled)!;
 					const info = this.getModuleInfo(id);
 					if (!info || ('isExternal' in info && info.isExternal)) continue;
 					const file = fileModuleOf?.(info.meta);
@@ -159,6 +166,7 @@ export function nativePackingPlugins(
 					// Full render data only a client render imports is no sibling of its source: a page that runs the source's handlers never loads it.
 					const clientRenderOnly =
 						isRenderDataSourceRequest(id) && !isServedRenderDataRequest(id);
+					weighed.set(id, withoutMachinePaths(info.code ?? '', root()));
 					modules.set(id, {
 						firstEvent:
 							!!eventSource ||
@@ -174,7 +182,7 @@ export function nativePackingPlugins(
 								? (source ?? marklessVirtualModuleSourceFile(id, root()) ?? undefined)
 								: undefined,
 						reachedFrom: renderDataReachedFromQuery(id),
-						size: info.code?.length ?? 0,
+						size: weighed.get(id)!.length,
 						app: isAppModule(id, root()),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
@@ -230,11 +238,10 @@ export function nativePackingPlugins(
 				});
 				// Entry-rooted builds resolve symbols through their source's symbol chunk, so their first use counts as unknown.
 				partitioned = routeSources.size > 0;
-				const moduleCode = (id: string) => this.getModuleInfo(id)?.code ?? '';
 				groups = planRoutePackGroups({
 					modules,
 					routes,
-					compressedBytes: (ids) => gzipSync(ids.map(moduleCode).join('\n')).length,
+					compressedBytes: (ids) => gzipSync(ids.map((id) => weighed.get(id) ?? '').join('\n')).length,
 					routeSets,
 					eagerLazyRoutes,
 					moduleRoutes,
