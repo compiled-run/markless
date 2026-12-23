@@ -108,3 +108,23 @@ test('a subtree-scoped shared() node stays the placed instance its own', async (
 	expect((await rendered).html).toBe('<span></span>');
 	expect([...freshCellIds]).toEqual([`c1:${user}`]);
 });
+
+test('a list row drawn in the browser keeps the live shared() value where the starting value is worked out by code', async () => {
+	const surface = surfaceFor(undefined);
+	surface.components.Avatar.initialValues = [
+		{ graphNodeId: user, value: { kind: 'symbol-function', symbolId: 'symbol:user' } } as never,
+	];
+	const rendered = await evaluatePrerenderDataComponent({
+		surface: surface as never,
+		componentName: 'Avatar',
+		props: {},
+		idPrefix: 'c1:',
+		symbolPrefix: 'c1:',
+		loadSymbol: () => () => ({ name: 'start' }),
+		graph: undefined,
+		requireHtml: true,
+		sharedSeeds: new Map([[user, { name: 'ada' }]]),
+	});
+	expect(rendered.html).toBe('<span>ada</span>');
+	expect(rendered.state?.cells[0]).toMatchObject({ directValue: { name: 'ada' } });
+});

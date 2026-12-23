@@ -1543,6 +1543,11 @@ async function seedMintedGraphNodes(
 	for (const cell of state.cells) {
 		// A held state the row read was rendered from its shown value; the graph already holds the written one.
 		if (graph.paintHold?.()?.shows(cell.graphNodeId)) continue;
+		// A page-wide cell has one value for every row: written back, it would undo what changed since this row was drawn.
+		if (/^(?:shared|storage):/.test(cell.graphNodeId) && graph.read(cell.graphNodeId, []) !== undefined) {
+			deps.graphNodeIds?.add?.(cell.graphNodeId);
+			continue;
+		}
 		const direct = (cell as { readonly directValue?: unknown }).directValue;
 		graph.write({
 			graphNodeId: cell.graphNodeId,

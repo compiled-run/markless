@@ -194,6 +194,58 @@ test('a press that changes a list and a text shows both, and the next page shows
 	await page.close();
 });
 
+test('an @if after a list keeps its own place when the next page draws the kept rows as it wakes', async () => {
+	const { page, errors } = await open('/tasks');
+	const rows = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll('[data-tasks] li')].map((row) => row.textContent!.trim()),
+		);
+	const loaded = ['urgentfirst', 'second'];
+	await page.click('[data-load]');
+	await expect.poll(rows).toEqual(loaded);
+	for (const next of ['Next', 'Tasks', 'Next']) {
+		await page.click('[data-go]');
+		await title(page, next);
+		await page.click('[data-send]');
+		await page.click('[data-toggle]');
+		await expect.poll(() => page.textContent('[data-sent]')).toBe('1');
+		await expect.poll(() => page.textContent('[data-tasks] i')).toBe('closed');
+		expect(await rows()).toEqual(loaded);
+	}
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a list row whose component reads the store leaves the store as it is', async () => {
+	const { page, errors } = await open('/orders');
+	const cards = () =>
+		page.evaluate(() => [...document.querySelectorAll('[data-card]')].map((card) => card.textContent));
+	const status = () => page.textContent('[data-status]');
+	await page.click('[data-load]');
+	await expect.poll(status).toBe('live 0');
+	await page.click('[data-go]');
+	await title(page, 'List');
+	const painted = page.evaluate(
+		() =>
+			new Promise<string[]>((done) => {
+				const seen: string[] = [];
+				new MutationObserver((records) => {
+					for (const record of records)
+						for (const node of record.addedNodes)
+							seen.push(node.textContent!);
+					if (seen.includes('second')) done(seen);
+				}).observe(document.querySelector('ul')!, { childList: true, subtree: true });
+				setTimeout(() => done(seen), 5000);
+			}),
+	);
+	await page.click('[data-add]');
+	expect(await painted).toEqual(['second']);
+	await expect.poll(cards).toEqual(['first', 'second']);
+	await expect.poll(status).toBe('live 50');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('the next page writes the kept instance, and its handlers read the live value', async () => {
 	const { page, errors } = await open('/');
 	await page.click('[data-manual]');

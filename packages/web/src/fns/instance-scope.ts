@@ -1364,7 +1364,7 @@ function composedBoundaryArmRecords(
 
 type ComposedUpdate = {
 	readonly armRecords: ResumeArmRecordSet;
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly callback?: true }>;
 	readonly moduleRootPath?: string;
 	readonly computed?: ReadonlyArray<{
 		readonly graphNodeId: string;
@@ -1424,18 +1424,25 @@ function composedUpdateNodes<U extends ComposedUpdate>(
 		graphNodeId: node(dependency.graphNodeId),
 		...marklessPropRoute(owner.composedGraphProps, dependency.graphNodeId, dependency.path),
 	});
+	const symbol = (symbolId: string) =>
+		(update.moduleRootPath !== undefined && protocolBoundSymbolBase(symbolId) ? update.moduleRootPath : symbolPrefix) +
+		symbolId;
 	return {
 		...qualified,
-		...(update.cells && { cells: update.cells.map((cell) => ({ ...cell, graphNodeId: node(cell.graphNodeId) })) }),
+		...(update.cells && {
+			cells: update.cells.map((cell) => ({
+				...cell,
+				graphNodeId: node(cell.graphNodeId),
+				// A widget's callback slot holds a symbol id, placed as the arm's event records are.
+				...(cell.callback && { value: symbol(cell.value as string) }),
+			})),
+		}),
 		...(update.computed && {
 			computed: update.computed.map((computed) => ({
 				...computed,
 				graphNodeId: node(computed.graphNodeId),
 				...(computed.deriveSymbolId && {
-					deriveSymbolId:
-						(update.moduleRootPath !== undefined && protocolBoundSymbolBase(computed.deriveSymbolId)
-							? update.moduleRootPath
-							: symbolPrefix) + computed.deriveSymbolId,
+					deriveSymbolId: symbol(computed.deriveSymbolId),
 				}),
 				...(computed.dependencies && { dependencies: computed.dependencies.map(read) }),
 			})),

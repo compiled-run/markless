@@ -635,12 +635,14 @@ function branchesInside(
 
 // The error each shown @catch renders, for the commit to write into its cell; it never passes through serialization.
 const caughtErrors = new WeakMap<ReadonlySet<string>, Map<string, unknown>>();
+// The callback ids an arm's render handed down, spelled from that render's root as its event records are.
+const armCallbackIds = new WeakMap<ReadonlySet<string>, Set<string>>();
 
 // Taken before serialization: nothing in the live graph answers for a component this render is creating.
 function freshArmCells(
 	output: SsrRenderOutput,
 	freshCellIds: ReadonlySet<string>,
-): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }> {
+): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly callback?: true }> {
 	return (output.state?.cells ?? []).flatMap((cell) =>
 		freshCellIds.has(cell.graphNodeId)
 			? [
@@ -649,6 +651,9 @@ function freshArmCells(
 						value:
 							caughtErrors.get(freshCellIds)?.get(cell.graphNodeId) ??
 							(cell as { readonly directValue?: unknown }).directValue,
+						...(armCallbackIds
+							.get(freshCellIds)
+							?.has((cell as { readonly directValue?: unknown }).directValue as string) && { callback: true as const }),
 					},
 				]
 			: [],
@@ -1175,6 +1180,7 @@ export function evaluatePrerenderDataComponent(input: {
 			return undefined;
 		// Component-body code: a live cell's initializer never runs again.
 		if (liveCellIds?.has(initial.graphNodeId)) return undefined;
+		if (pageCellIds.has(initial.graphNodeId) && input.sharedSeeds?.has(initial.graphNodeId)) return undefined;
 		if (asyncPlanes.awaits?.(definition.state, initial.graphNodeId, symbolRead))
 			return undefined;
 		const symbolId = symbolValue.symbolId;
@@ -1597,8 +1603,14 @@ export function evaluatePrerenderDataComponent(input: {
 								} else if (prop.kind === 'callback') {
 									const symbolId =
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
-									if (symbolId)
+									if (symbolId) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
+										if (input.freshCellIds && input.symbolPrefix)
+											armCallbackIds.set(
+												input.freshCellIds,
+												(armCallbackIds.get(input.freshCellIds) ?? new Set()).add(callbacks[prop.name]!),
+											);
+									}
 								} else if (prop.source !== undefined && definition.readResidue) {
 									childProps[prop.name] = readDecision(prop.source, context);
 								} else {
