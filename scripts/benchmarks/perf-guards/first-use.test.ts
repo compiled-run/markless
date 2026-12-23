@@ -27,6 +27,14 @@ document.getElementById('network').addEventListener('click', () => import('/unca
 </script>
 </body></html>`;
 
+// Idle periods that only ask for the next one, for longer than the guard waits for a request, before one fetches code.
+const CHAINED_PAGE = `<!doctype html><html><body>
+<script type="module">
+const step = (left) => requestIdleCallback(() => (left ? setTimeout(() => step(left - 1), 100) : import('/idle-only.js')));
+step(12);
+</script>
+</body></html>`;
+
 let server: ReturnType<typeof createServer>;
 let origin = '';
 let browser: { close(): Promise<void> };
@@ -36,6 +44,10 @@ beforeAll(async () => {
 		if (request.url === '/') {
 			response.setHeader('content-type', 'text/html');
 			return response.end(PAGE);
+		}
+		if (request.url === '/chained') {
+			response.setHeader('content-type', 'text/html');
+			return response.end(CHAINED_PAGE);
 		}
 		if (request.url === '/slow.html') {
 			response.setHeader('content-type', 'text/html');
@@ -73,6 +85,17 @@ test('a page counts as idle only once the work its idle periods start has finish
 	const visit = await openPage(browser);
 	try {
 		await visit.goto(`${origin}/`);
+		await visit.idle();
+		expect(visit.state.js.load.map((url: string) => new URL(url).pathname)).toContain('/idle-only.js');
+	} finally {
+		await visit.close();
+	}
+}, 60_000);
+
+test('a page whose idle periods still ask for more is not idle, though none of them fetched yet', async () => {
+	const visit = await openPage(browser);
+	try {
+		await visit.goto(`${origin}/chained`);
 		await visit.idle();
 		expect(visit.state.js.load.map((url: string) => new URL(url).pathname)).toContain('/idle-only.js');
 	} finally {
