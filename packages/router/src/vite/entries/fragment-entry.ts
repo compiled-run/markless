@@ -118,12 +118,14 @@ export type FragmentNavigationState = {
 	readonly routes: FragmentRouteCode;
 	readonly prefetches: Map<string, FragmentPrefetch>;
 	readonly visited: Map<string, string>;
+	// The page the document was loaded with, fetched for Back and kept past its time; a write drops it.
+	landing?: readonly [key: string, entry: FragmentPrefetch];
 	// Writes this page has started or finished: each one makes every page fetched before it stale.
 	writes: number;
 	readonly fresh: (entry: FragmentPrefetch, now: number) => boolean;
 	shown: string;
 	readonly eligible: (anchor: Element | null | undefined, forClick?: boolean) => URL | undefined;
-	readonly preloadCode: (url: URL, low: boolean, following?: boolean) => void;
+	readonly preloadCode: (url: URL | undefined, low: boolean, following?: boolean) => void;
 	// speculative: a prefetch (low priority, `Purpose: prefetch`), not a click.
 	readonly request: (url: URL, speculative: boolean) => FragmentPrefetch;
 	readonly prefetch: (url: URL) => void;
@@ -157,10 +159,16 @@ export type FragmentEntryModule = {
 	) => Promise<void>;
 };
 
-// The history entry a click wrote for a page already fetched, and the entry it left; the swap writes none.
+// The history entry a click wrote, and the entry it left; the swap only completes it.
 export type FragmentWritten = { readonly id: string; readonly from?: string };
 export type FragmentHistoryState = {
-	readonly __marklessFragment?: { readonly id?: string; readonly x: number; readonly y: number };
+	readonly __marklessFragment?: {
+		readonly id?: string;
+		readonly x: number;
+		readonly y: number;
+		// Set while the entry waits for its page to arrive: it still names the page shown.
+		readonly waiting?: { readonly from?: string };
+	};
 } | null;
 
 type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
@@ -247,11 +255,17 @@ function take(
 		};
 	}
 	state.preloadCode(url, false, true);
-	if (existing && state.fresh(existing, now)) {
+	const landing = traverse && state.landing?.[0] === key ? state.landing[1] : undefined;
+	if (landing) state.landing = undefined;
+	if (existing && (state.fresh(existing, now) || (traverse && existing.phase === 2 && existing.writes === state.writes))) {
 		existing.want();
 		return existing;
 	}
 	existing?.abort();
+	if (landing) {
+		landing.want();
+		return landing;
+	}
 	return state.request(url, false);
 }
 
@@ -1228,7 +1242,6 @@ export async function navigate(
 	keepAttributes = state.config.keepAttributes ?? ['', '', '', '', ''];
 	const session = sessionFor(d);
 	const id = ++session.navigation;
-	// Unless the click wrote it, the history entry changes only when the page swaps in, so Back before then goes back from the page still shown.
 	const stale = () => id !== session.navigation || (mode !== 'traverse' && stops !== state.stops);
 	if (stale()) return asked?.abort();
 	const fallback = (href: string) => {
@@ -1241,8 +1254,10 @@ export async function navigate(
 	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
 		return fallback(url.href);
 	const started = w.performance.now();
-	const restored = mode === 'traverse' && state.visited.has(pageKey(url));
 	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
+	const restored =
+		mode === 'traverse' &&
+		(state.visited.has(pageKey(url)) || state.landing?.[0] === pageKey(url) || (!!ahead && !state.fresh(ahead, started)));
 	let taken = take(state, url, mode === 'traverse', askedAt ?? started, asked);
 	// The next page is served with shared() defaults; once a runtime has bound an instance it takes the
 	// live values before it is shown. A document whose instances hold no values swaps in this task.
@@ -1408,7 +1423,11 @@ export async function navigate(
 			const entry = { __marklessFragment: { id: (session.current = written?.id ?? entryId()), x: 0, y: 0 } };
 			// An entry the click wrote changes only to take the address the page landed at, as after a redirect.
 			if (mode === 'push' && !written) w.history.pushState(entry, '', landed.href);
-			else if (!written || landed.href !== w.location.href)
+			else if (
+				!written ||
+				landed.href !== w.location.href ||
+				(w.history.state as FragmentHistoryState)?.__marklessFragment?.waiting
+			)
 				w.history.replaceState(entry, '', landed.href);
 		}
 		// The leaving page keeps its stream until now: closed early, its unanswered @try runs the recipe in the browser.

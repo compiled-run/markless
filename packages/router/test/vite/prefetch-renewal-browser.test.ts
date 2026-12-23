@@ -246,6 +246,66 @@ describe('a link in view answers its press from a page fetched ahead', () => {
 	});
 });
 
+describe('the page the visit began on, once left', () => {
+	const held = (s: { page: Page }) =>
+		s.page.evaluate(() => {
+			const state = (
+				document as unknown as {
+					__marklessFragmentNav: {
+						prefetches: Map<string, { phase: number; writes: number }>;
+						landing?: readonly [string, { phase: number; writes: number }];
+						writes: number;
+					};
+				}
+			).__marklessFragmentNav;
+			const entry = state.prefetches.get('/') ?? (state.landing?.[0] === '/' ? state.landing[1] : undefined);
+			return !!entry && entry.phase === 2 && entry.writes === state.writes;
+		});
+	const asked = async (s: { fetches: () => Promise<{ path: string }[]> }) =>
+		(await s.fetches()).filter((fetch) => fetch.path === '/').length;
+
+	test('is fetched once at idle and kept for Back however long the visitor stays', async () => {
+		const ttlMs = 1200;
+		const s = await open({ ttlMs });
+		expect(await asked(s)).toBe(0);
+		await s.press('/p/0');
+		await s.rest(ttlMs * 3);
+		expect(await held(s)).toBe(true);
+		expect(await asked(s)).toBe(1);
+		await s.press('/p/1');
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await asked(s)).toBe(1);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('a click while it is still arriving does not cancel it, so it is asked for once', async () => {
+		const s = await open({ ttlMs: 30_000 });
+		await s.press('/p/0');
+		await s.rest(1);
+		expect(await asked(s)).toBe(1);
+		expect(await held(s)).toBe(false);
+		await s.press('/p/1');
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await held(s)).toBe(true);
+		expect(await asked(s)).toBe(1);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('is fetched again after a write', async () => {
+		const s = await open({ ttlMs: 30_000 });
+		await s.press('/p/0');
+		await s.rest(ANSWER_MS * 2 + 300);
+		await s.page.evaluate(() => fetch('/api/save', { method: 'POST' }).then((response) => response.text()));
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await held(s)).toBe(true);
+		expect(await asked(s)).toBe(2);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+});
+
 describe('renewing costs nothing where it is not needed', () => {
 	test('a page with no page links fetches nothing however long it stays', async () => {
 		const ttlMs = 300;

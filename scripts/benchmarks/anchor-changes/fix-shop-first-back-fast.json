@@ -1,0 +1,86 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 384,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 423,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 423,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 423,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 7793,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 4765,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 7793,
+			"reason": "the first Back is answered from a page kept for it, Back pressed before a page arrives stays on the site, and a guess brings the swap modules every page shares, once",
+			"date": "2026-12-23"
+		}
+	]
+}
