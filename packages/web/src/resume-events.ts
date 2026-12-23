@@ -876,6 +876,8 @@ export function createEventWiring(input: {
 								),
 							)
 							.catch(() => undefined);
+						// Only a build preloads the marks' code; on a dev server the pass waits for it, so both still paint together.
+						if (import.meta.env?.DEV && painted) void hold.then(graph.holdFlush?.());
 					}
 					// A body that returns a promise owns what follows, which may be the navigation it started.
 					marklessEventHandled(input.root, event);
