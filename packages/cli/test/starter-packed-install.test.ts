@@ -118,7 +118,7 @@ beforeAll(async () => {
 afterAll(async () => {
 	await registry?.close();
 	if (root) await rm(root, { force: true, recursive: true });
-});
+}, 300_000);
 
 // A visitor's own monorepo, whose root never gets the new app's overrides.
 async function hostWorkspace(manager: Manager): Promise<string> {
