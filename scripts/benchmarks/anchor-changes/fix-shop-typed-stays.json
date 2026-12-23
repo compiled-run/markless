@@ -403,8 +403,8 @@
 				"clientModules",
 				"value"
 			],
-			"delta": 1,
-			"reason": "every routed app now carries the small inline script that keeps letters typed while the next page is on its way",
+			"delta": 2,
+			"reason": "every routed app now carries the inline script and the module that keep letters typed while the next page is on its way",
 			"date": "2026-12-23"
 		}
 	]
