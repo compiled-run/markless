@@ -53,7 +53,7 @@ Typed route error: /blgo/[slug] does not match any route in pages/.
 An *in-place navigation* keeps the page you're on and swaps in only its middle.
 
 - The address changes when the new middle lands, not at the click.
-- Back and Forward bring back each page and its scroll.
+- Back and Forward bring back each page and its scroll. Back pressed before the new middle lands keeps you where you are.
 - Plain `<a>` links to your pages do the same.
 
 Swap the sheet, then try to pull the clip off.
@@ -85,6 +85,7 @@ A form whose `method` is `get`, or that has no `method`, is a link whose query t
 - The page renders for the new address, so everything that reads `url` shows the new query. State the page holds starts over, as after any link.
 - One submit adds one history entry. Back and Forward bring back the address, the page and its fields together.
 - A button with `formmethod="get"` sends its form the same way.
+- Letters typed while the results load stay, with the cursor. A field nobody touched since shows the server's value.
 - Without JavaScript, the browser sends the form itself, empty fields included, so read an empty value as absent.
 
 The form stays the browser's when it has an `onSubmit` on it or on an element around it, a `target` other than `_self`, `rel="external"`, or an `action` on another site, and when your own `submit` listener calls `event.preventDefault()`. Only a page with such a form carries the check that decides this, about 750 bytes compressed.

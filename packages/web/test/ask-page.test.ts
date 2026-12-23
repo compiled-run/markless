@@ -1,8 +1,8 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { serializeRuntimeAsyncSnapshots } from '@markless/serializer';
 import { marklessAskPage } from '../src/fns/ask-page.ts';
 import { IN_PLACE_LOCATION_HEADER } from '../src/fns/in-place-headers.ts';
-import { PAGE_VALUES_HEADER, PAGE_VALUES_PATH_PREFIX } from '../src/fns/page-values-protocol.ts';
+import { PAGE_BUILD_ATTRIBUTE, PAGE_VALUES_HEADER, PAGE_VALUES_PATH_PREFIX } from '../src/fns/page-values-protocol.ts';
 
 type Asked = {
 	readonly url: string;
@@ -53,6 +53,9 @@ function running(graphNodeId: string, controller = new AbortController(), url?: 
 	};
 }
 
+beforeEach(() => {
+	vi.stubGlobal('document', { querySelector: () => null });
+});
 afterEach(() => {
 	vi.unstubAllGlobals();
 });
@@ -145,6 +148,61 @@ const settledWithin = (answer: Promise<unknown>) =>
 		),
 		new Promise((resolve) => setTimeout(resolve, 20, 'still running')),
 	]);
+
+/** A page of build `own` whose server answers as build `served`, in a session that remembers what it loaded again for. */
+function builds(own: string | undefined, served: string | undefined, session = new Map<string, string>()) {
+	const here = at('/orders', '?page=2');
+	vi.stubGlobal('location', here);
+	vi.stubGlobal('document', {
+		querySelector: (selector: string) =>
+			own !== undefined && selector === `script[${PAGE_BUILD_ATTRIBUTE}]` ? { getAttribute: () => own } : null,
+	});
+	vi.stubGlobal('sessionStorage', {
+		getItem: (key: string) => session.get(key) ?? null,
+		setItem: (key: string, value: string) => void session.set(key, value),
+	});
+	vi.stubGlobal('fetch', async (href: string) => {
+		const [record] = serializeRuntimeAsyncSnapshots([
+			{ graphNodeId: 'computed:rows', async: true, snapshot: { status: 'fulfilled', version: 1, key: undefined, value: ['new'] } },
+		] as never);
+		return Response.json({
+			address: askOf(href).page,
+			build: served,
+			values: [{ graphNodeId: 'computed:rows', snapshot: record!.snapshot }],
+		});
+	});
+	return { here, session };
+}
+const ask = () => marklessAskPage(running('computed:rows'), 'computed:rows');
+
+test("an answer of the page's own build is shown, and so is any answer to a page that names no build", async () => {
+	for (const own of ['a1', undefined]) {
+		const { here } = builds(own, 'a1');
+		expect(await ask()).toEqual(['new']);
+		expect(here.replace).not.toHaveBeenCalled();
+	}
+});
+
+test.each(['b2', undefined])('an answer of another build (%s) loads the page instead of being shown, once for each such build', async (served) => {
+	const first = builds('a1', served);
+	expect(await settledWithin(ask())).toBe('still running');
+	expect(first.here.replace.mock.calls).toEqual([[`${shop}/orders?page=2`]]);
+	expect(first.here.reload).not.toHaveBeenCalled();
+	// The load brought back the old page, as a cache in front of it can.
+	const second = builds('a1', served, first.session);
+	expect(await ask()).toEqual(['new']);
+	expect(second.here.replace).not.toHaveBeenCalled();
+	const third = builds('a1', 'c3', first.session);
+	expect(await settledWithin(ask())).toBe('still running');
+	expect(third.here.replace).toHaveBeenCalledOnce();
+});
+
+test('a browser that keeps no session storage shows the values of another build and loads nothing', async () => {
+	const { here } = builds('a1', 'b2');
+	vi.stubGlobal('sessionStorage', undefined);
+	expect(await ask()).toEqual(['new']);
+	expect(here.replace).not.toHaveBeenCalled();
+});
 
 test('queries of the page that redirect to each other reject instead of going round', async () => {
 	const asked: string[] = [];

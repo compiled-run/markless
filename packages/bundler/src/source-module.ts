@@ -1066,6 +1066,9 @@ export function demandsOverlay(runtimeDemandMap: unknown): boolean {
 	return Array.isArray(records) && records.some((record) => record.kind === 'overlay');
 }
 
+/** On a resume module whose pages refer to compiled records: writes a page's payload scripts out in full. */
+export const FILL_COMPILED_RECORDS_EXPORT = 'marklessFillRecords';
+
 export function emitResumeModule(input: {
 	readonly payloadId: string;
 	readonly resolverId: string;
@@ -1100,6 +1103,8 @@ export function emitResumeModule(input: {
 	readonly lazyRenderDataId?: string;
 	// The same for the served render data, which a page resumed from its served records loads instead.
 	readonly servedRenderDataId?: string;
+	/** The compiled records a page moved to in place names, where this module can fill them in. */
+	readonly compiledRecordsId?: string;
 	// The page's canonical render-data module, for the component-row mint alone.
 	// `prerenderDataId` is gated on prerendered records, so a plain resumed page
 	// has none - and a component row still has to reach the surface.
@@ -1182,8 +1187,10 @@ export function emitResumeModule(input: {
 				!input.prerenderDataId,
 			input.streamsArms === true,
 			input.updateMoments === true,
+			!!input.compiledRecordsId,
 		),
 	);
+	const fillsRecords = resumeContainerEvent.includes(`${FILL_COMPILED_RECORDS_EXPORT}(`);
 	const closureImports = [
 		'marklessClosureRouted',
 		'marklessPrimeClosure',
@@ -1302,6 +1309,13 @@ export function emitResumeModule(input: {
 			: '',
 		routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
 		routeSymbols ? emitComposedArmRecordsInstall() : null,
+		fillsRecords
+			? `export const ${FILL_COMPILED_RECORDS_EXPORT} = async (root) => {
+	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes('"compiled":{'))) return;
+	const [{ marklessWriteRecords }, { marklessRecords }] = await Promise.all([import('@markless/web/fns/compiled-records'), import(${singleQuoted(input.compiledRecordsId!)})]);
+	marklessWriteRecords(root, marklessRecords);
+};`
+			: null,
 		stagedPrerender ? emitPrerenderTriggerGroupLoader(input.prerenderTriggerGroups ?? []) : '',
 		resumeContainerEvent.includes('marklessClosurePlanRoute')
 			? emitClosurePlanRoute(input.closurePlanRoutes ?? [], 'marklessClosurePlanRoute', [])
@@ -1757,6 +1771,7 @@ function emitResumeContainerEvent(
 	routedClosures = false,
 	streamsArms = false,
 	moments = false,
+	refersToRecords = false,
 ): string {
 	// An in-place navigation that swapped the page while a wake awaited code gave the container a new lifetime: the wake stops before reading the next page's DOM.
 	const lifeOpen = (indent: string) => `${indent}const marklessLife = handoff.root.__mL;`;
@@ -1782,6 +1797,14 @@ function emitResumeContainerEvent(
 	// Lazy: a page that never mints never fetches the render-data chunk.
 	const renderDataEntry = (indent: string, expression: string): ReadonlyArray<string> =>
 		componentRowRenderDataId ? [`${indent}renderData: () => ${expression},`] : [];
+	// Lean dispatch reads the served scripts itself, so only a page the full runtime always starts for has records to fill in.
+	const actionScopedLean =
+		leanMode === 'scalar' && scalarSpecializations.length > 0 && !prerenderDataId;
+	const fillsRecords =
+		refersToRecords &&
+		!!componentRowRenderDataId &&
+		!prerenderDataId &&
+		(needsFullResume ? !actionScopedLean : leanMode === 'none');
 	const fullResumeHandoff =
 		stagedPrerender && prerenderDataId
 			? [
@@ -1860,6 +1883,7 @@ function emitResumeContainerEvent(
 						'async function marklessFullResumeHandoff(handoff) {',
 						lifeOpen('\t'),
 						'	handoff.root.__asyncResumeRuntimeStarted = true;',
+						...(fillsRecords ? [`\tawait ${FILL_COMPILED_RECORDS_EXPORT}(handoff.root);`, lifeCheck('\t')] : []),
 						...armsOpen('\t'),
 						`	const { resumeFromPayloadDocument } = await import(${singleQuoted(resumeEntry)});`,
 						lifeCheck('\t'),
@@ -1893,10 +1917,6 @@ function emitResumeContainerEvent(
 					!scalarOnlySpecialized && routedClosures,
 				)
 			: emitSpecializedScalarDispatcher([], loadSymbolName, 'full', 'static');
-	// Per-action lean: a page whose other records need the full runtime still
-	// runs its scalar-planned actions lean and hands everything else to full resume.
-	const actionScopedLean =
-		leanMode === 'scalar' && scalarSpecializations.length > 0 && !prerenderDataId;
 
 	// The execution log forwards an event no record names only to record it; it never starts the runtime.
 	const logOnlyReturn = executionLogEnabled

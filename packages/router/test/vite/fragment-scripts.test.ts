@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
-import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
+import { HELD_SCRIPT_ATTRIBUTE, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
+import { fragmentPageUrl, fragmentRequestUrl, headTextName } from '../../src/vite/fragment-navigation.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -47,23 +48,33 @@ afterAll(async () => {
 	await close?.();
 });
 
-type Session = { readonly page: Page; readonly errors: string[]; readonly documents: string[] };
+type Session = {
+	readonly page: Page;
+	readonly errors: string[];
+	readonly documents: string[];
+	// Every page asked for in place since the landing, with the texts its request says the document holds.
+	readonly asked: { readonly path: string; readonly held: string }[];
+};
 
-async function open(browser: Browser, path: string): Promise<Session> {
+async function open(browser: Browser, path: string, prepare?: (page: Page) => Promise<unknown>): Promise<Session> {
 	const page = await browser.newPage();
 	const errors: string[] = [];
 	const documents: string[] = [];
+	const asked: { path: string; held: string }[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));
 	page.on('console', (message) => {
 		if (message.type() === 'error') errors.push(message.text());
 	});
 	page.on('request', (request) => {
 		const url = new URL(request.url());
-		if (request.resourceType() === 'document' && !fragmentPageUrl(url))
+		const fragment = fragmentPageUrl(url);
+		if (fragment) asked.push({ path: fragment.pathname, held: request.headers()[HELD_TEXTS_HEADER] ?? '' });
+		if (request.resourceType() === 'document' && !fragment)
 			documents.push(url.pathname);
 	});
+	await prepare?.(page);
 	await page.goto(origin + path, { waitUntil: 'load' });
-	return { page, errors, documents };
+	return { page, errors, documents, asked };
 }
 
 const read = (page: Page, name: string) =>
@@ -94,6 +105,30 @@ async function settled(page: Page): Promise<unknown> {
 	await expect.poll(() => read(page, '__asyncRuns')).toBe(1);
 	return read(page, '__order');
 }
+
+test('an answer names only the head texts its request does, and is the full answer once they are back', async () => {
+	const url = fragmentRequestUrl(`${origin}/library`);
+	const plain = await fetch(url);
+	const whole = await plain.text();
+	expect(plain.headers.get('x-markless-head-texts')).toBeNull();
+	const texts = new Map(
+		[...whole.slice(0, whole.indexOf('</head>')).matchAll(/<(script|style)[^>]*>([^]*?)<\/\1>/g)]
+			.filter(([, , text]) => text!.length >= 100)
+			.map(([, , text]) => [headTextName(text!), text!]),
+	);
+	expect(texts.size).toBeGreaterThanOrEqual(2);
+	const answer = await fetch(url, { headers: { 'x-markless-head-texts': [...texts.keys(), 'unknown'].join() } });
+	expect(answer.headers.get('vary')).toContain('x-markless-head-texts');
+	const left = answer.headers.get('x-markless-head-texts')!.split(',');
+	expect(left.toSorted()).toEqual([...texts.keys()].toSorted());
+	const lean = await answer.text();
+	expect(lean.length).toBeLessThan(whole.length - 100);
+	expect(
+		left.reduce((page, name) => page.replaceAll(` data-markless-head-text="${name}">`, () => `>${texts.get(name)}`), lean),
+	).toBe(whole);
+	const document = await fetch(`${origin}/library`, { headers: { 'x-markless-head-texts': [...texts.keys()].join() } });
+	expect(document.headers.get('x-markless-head-texts')).toBeNull();
+});
 
 for (const [name, browserType] of [
 	['chromium', chromium],
@@ -134,6 +169,138 @@ for (const [name, browserType] of [
 			expect(await read(page, '__libraryRuns')).toBe(1);
 			expect(errors).toEqual([]);
 			await page.close();
+		});
+
+		test('a page boots from the scripts the landing held, without waiting for their file', async () => {
+			let answering = true;
+			// Routed from the start: Playwright misses a request made while a route is being added.
+			const { page, errors, asked } = await open(browser, '/library', (opened) =>
+				opened.route('**/page-scripts-*.js', (route) => (answering ? route.continue() : undefined)),
+			);
+			await settled(page);
+			const held = page.locator(`script[${HELD_TEXTS_ATTRIBUTE}]`).first();
+			const file = (await held.getAttribute(HELD_TEXTS_ATTRIBUTE))!.split('#')[0]!;
+			expect((await fetch(origin + file)).headers.get('cache-control')).toContain('immutable');
+			// Never answered: whatever waits for it never happens.
+			answering = false;
+			await page.locator('[data-go="plain"]').click();
+			await landedOn(page, 'plain');
+			await page.locator('[data-go="library"]').click();
+			await landedOn(page, 'library');
+			// The landing's own scripts are gone by now: the page swapped in holds them instead.
+			expect(await page.locator(`script[${HELD_TEXTS_ATTRIBUTE}^="${file}#"]`).count()).toBeGreaterThan(0);
+			// Asked ahead of the click or by it, always from the landing.
+			expect(asked.find(({ path }) => path === '/')!.held).toContain(`${file}#`);
+			await page.locator('[data-tap]').click();
+			await expect.poll(() => page.locator('[data-taps]').textContent()).toBe('1');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a page comes without the head scripts and styles its document holds, and shows them as a full answer would', async () => {
+			const answers: { left: string | undefined; text: string }[] = [];
+			const { page, errors, documents } = await open(browser, '/', (opened) =>
+				opened.route(`${origin}/_markless/fragment/library`, async (route) => {
+					const response = await route.fetch();
+					answers.push({ left: response.headers()['x-markless-head-texts'], text: await response.text() });
+					await route.fulfill({ response });
+				}),
+			);
+			const head = () =>
+				page.evaluate(() =>
+					[...document.head.querySelectorAll('script:not([src]),style')].map(({ outerHTML }) => outerHTML),
+				);
+			const site = (await head()).filter((html) => html.includes('site'));
+			expect(site.length).toBe(2);
+			// The first press may be answered before the code that names them is here.
+			await page.locator('[data-go="library"]').hover();
+			await landedOn(page, 'plain');
+			await page.locator('[data-go="library"]').click();
+			await landedOn(page, 'library');
+			await settled(page);
+			expect(await head()).toEqual(expect.arrayContaining(site));
+			expect(await read(page, '__siteRuns')).toBe(1);
+			const lean = answers.filter(({ left }) => left);
+			expect(lean.length).toBeGreaterThan(0);
+			expect(lean.length).toBe(answers.length);
+			for (const { left, text } of lean) {
+				expect(left!.split(',').length).toBe(2);
+				expect(text).not.toContain('word for word');
+				expect(text).not.toContain('carried-by-every-page');
+			}
+			expect(documents).toEqual(['/']);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('an answer that leaves out a text this document does not hold loads the page as a document', async () => {
+			const { page, errors, documents } = await open(browser, '/', (opened) =>
+				opened.route(`${origin}/_markless/fragment/library`, async (route) => {
+					const response = await route.fetch();
+					await route.fulfill({ response, headers: { ...response.headers(), 'x-markless-head-texts': 'another' } });
+				}),
+			);
+			await page.locator('[data-go="library"]').click();
+			await landedOn(page, 'library');
+			await settled(page);
+			expect(documents).toEqual(['/', '/library']);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a page whose document holds no scripts yet comes with its own', async () => {
+			const { page, errors } = await open(browser, '/');
+			await page.route('**/page-scripts-*.js', () => {});
+			await page.locator('[data-go="library"]').click();
+			await landedOn(page, 'library');
+			await page.locator('[data-tap]').click();
+			await expect.poll(() => page.locator('[data-taps]').textContent()).toBe('1');
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a page names the build\'s inline scripts, and boots whichever build\'s file it names', async () => {
+			const answer = await (await fetch(fragmentRequestUrl(`${origin}/library`))).text();
+			const named = [...answer.matchAll(new RegExp(` ${HELD_SCRIPT_ATTRIBUTE}="([^"]+)"`, 'g'))];
+			expect(named.length).toBeGreaterThan(0);
+			const file = named[0]![1]!;
+			// An older tab's swap code does not know the attribute, so it runs the script as it was served.
+			for (const olderTab of [false, true]) {
+				const { page, errors, documents } = await open(browser, '/');
+				const asked: string[] = [];
+				page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+				const newer = file.replace('.js', '-newer.js');
+				await page.route(`${origin}/_markless/fragment/**`, async (route) => {
+					const { [HELD_TEXTS_HEADER]: _, ...headers } = route.request().headers();
+					await route.continue({ headers });
+				});
+				await page.route(origin + newer, async (route) =>
+					route.fulfill({ response: await route.fetch({ url: origin + file }) }),
+				);
+				await page.evaluate(
+					([from, to, unknown]) => {
+						const parse = DOMParser.prototype.parseFromString;
+						DOMParser.prototype.parseFromString = function (text, type) {
+							const next = parse.call(this, text.replaceAll(from!, to!), type);
+							const query = next.querySelectorAll.bind(next);
+							if (unknown)
+								next.querySelectorAll = ((selector: string) =>
+									query(selector.includes(unknown) ? 'no-such' : selector)) as never;
+							return next;
+						};
+					},
+					[file, newer, olderTab ? HELD_SCRIPT_ATTRIBUTE : ''],
+				);
+				await page.locator('[data-go="library"]').click();
+				await landedOn(page, 'library');
+				await expect.poll(() => asked).toContain(newer);
+				expect(await page.locator(`script[${HELD_SCRIPT_ATTRIBUTE}]`).count()).toBe(olderTab ? 1 : 0);
+				await page.locator('[data-tap]').click();
+				await expect.poll(() => page.locator('[data-taps]').textContent()).toBe('1');
+				expect(documents).toEqual(['/']);
+				expect(errors).toEqual([]);
+				await page.close();
+			}
 		});
 
 		// A chart script reads the markup at the end of the page: whether it runs now or watches from an earlier visit,

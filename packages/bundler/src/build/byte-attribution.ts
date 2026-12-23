@@ -46,7 +46,7 @@ const RUNTIME_PACKAGE_PATH = new RegExp(
 const NODE_MODULES = /.*[/\\]node_modules[/\\]((?:@[^/\\]+[/\\])?[^/\\]+)/;
 const MARKLESS_VIRTUAL = 'virtual:markless:';
 // Handler bodies and compiled markup are the author's code; the per-construct wrapper around them is priced by construct anchors.
-const AUTHOR_VIRTUAL_KINDS = ['symbol', 'render-data', 'render-data-served'].map(
+const AUTHOR_VIRTUAL_KINDS = ['symbol', 'render-data', 'render-data-served', 'render-data-shared', 'render-data-records'].map(
 	(kind) => `${MARKLESS_VIRTUAL}${kind}:`,
 );
 const MARKLESS_QUERY = /[?&]markless-/;
@@ -146,8 +146,17 @@ export function createByteAttributionAsset(
 	rendered: ReadonlyMap<object, ReadonlyArray<readonly [string, number]>>,
 	root: string | undefined,
 	canonPath: (fileName: string) => string,
+	/** Scripts the build writes out itself, from the web package's source. */
+	written: ReadonlyArray<{ readonly fileName: string; readonly source: string }> = [],
 ) {
 	const chunks: Record<string, ByteAttributionChunk> = {};
+	for (const { fileName, source } of written) {
+		const bytes = new TextEncoder().encode(source).length;
+		chunks[canonPath(fileName)] = {
+			bytes,
+			modules: [[BYTE_CATEGORY.runtime, 'web/held-script', bytes]],
+		};
+	}
 	for (const item of Object.values(bundle)) {
 		if (item.type !== 'chunk') continue;
 		const modules = rendered.get(item);

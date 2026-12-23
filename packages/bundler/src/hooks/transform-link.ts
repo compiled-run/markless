@@ -324,6 +324,8 @@ export async function linkTransformChildren(
 				linkedGraph.interfaces,
 			),
 			...(renderDataImportSources ? { renderDataImportSources } : {}),
+			linkedCompiledRecords: (moduleId) =>
+				moduleLinkArtifacts.get(sourceForModuleId(moduleId, ctx.getRoot()))?.compiledRecords,
 			linkedStyleModuleIds: [
 				...new Set(
 					resolvedChildren.flatMap((child) => [

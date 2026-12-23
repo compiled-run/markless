@@ -88,7 +88,10 @@ the HTML:
    only when a dependency is written (`03-state-graph.md`). A served value is
    one more envelope in the state arena, so a subtree it shares with a state
    cell is written once in the arena's shared records rather than twice; each
-   envelope still decodes to its own copy. A computed whose derive reads no
+   envelope still decodes to its own copy. A shared record's `once` lists the
+   shared records that are one object within each copy of it, so a subtree that
+   holds an object twice is shared too and still holds it twice; only a subtree
+   something outside it refers into, or one in a cycle, stays in its envelope. A computed whose derive reads no
    graph node and captures nothing from its component (an imported constant,
    or one built only from module-scope values) is never served, even there: the
    browser already has its value in the module the derive loads. Resume derives
@@ -410,6 +413,36 @@ reaches something only the server holds) keeps serving its records. The next
 best form of those records is a cacheable file the HTML references and the
 browser fetches on first interaction or prefetches when idle, which runs no JS
 at load; the inline payload scripts remain the form of last resort.
+
+A page that keeps serving its records still does not send the ones its own code
+holds. When the page's route can render its own component rows, its payload
+scripts carry a `compiled` field instead of those lists: the keys of
+the component modules whose compiled records it uses, and for each record the
+step from the last one, the instance paths of its host and graph ids, and the
+fields that differ. A record no compiled one fits is sent whole. The route's
+resume module writes both scripts out in full, once, before anything reads
+them, so every reader sees the records the render produced.
+
+- A key is a content hash of the module's compiled records, so it is also the
+  check that the page and the code belong together. Code that does not hold a
+  named key is the error `MARKLESS_COMPILED_RECORDS_MISSING`; reading a payload
+  that was not written out is `MARKLESS_COMPILED_RECORDS_UNFILLED`. Neither ever
+  reads as undefined.
+- The records stay in the render data the page loads anyway. A route that names
+  any has one small module saying where in its render data each set is; nothing
+  imports it until a payload refers to it. The build works out a route's records
+  when it writes that route's code, so a route with too few to pay for the code
+  that fills them in carries none of it.
+- A component file with many records keeps them in one module that its full and
+  its served render data both read, so a page that loads both holds one copy.
+- A document whose runtime starts without a press (an idle or visible trigger, a
+  storage cell, an unsettled boundary) is served its records ready to read, so
+  no load runs more code. A page swapped in may always refer to them.
+- Cells and top-level events are always sent as they are, because code that runs
+  before the page's own module reads them.
+- The client build lists each route's keys and records in `compiled-records.json`,
+  a build file the server build reads and no page can request. Dev pages, pages
+  written at build time and pages whose code holds no records send their own.
 
 The rebuild is subject to `06-runtime-resumer.md` ("Records rebuilt on first
 interaction"): it produces records only and has no effect a user can observe.

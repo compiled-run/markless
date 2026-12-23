@@ -1,6 +1,7 @@
 import type { AsyncComputedPlane, PaintHoldInternals, PaintHoldPlane, RuntimeGraph } from '@markless/runtime';
 import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
+import { savedEdits } from './control-edit-hold.ts';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
 import { IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
 
@@ -355,6 +356,7 @@ function settleReload(reload: Reload, landed?: Promise<void>): void {
 	reloads.delete(reload);
 	for (const stop of reload.stops.splice(0)) stop?.();
 	roundDone(reload.senders, false, landed);
+	void releaseEdits(landed);
 }
 
 // `wentOn` is a sender that went on past its save, so the reload need not wait for it to return.
@@ -405,6 +407,7 @@ function begin(open: ReadonlySet<DispatchSpan>): DispatchSpan | undefined {
 			if (span.control) holdBusy(span.control, span, true);
 		}
 	}
+	holdEdits();
 	const now: WriteState = state;
 	const held: Held = now.phase === WRITE_IDLE ? new Map() : now.held;
 	for (const container of containers)
@@ -420,6 +423,36 @@ function begin(open: ReadonlySet<DispatchSpan>): DispatchSpan | undefined {
 		else move({ phase: now.phase, inFlight: now.inFlight + 1, ...round });
 	}
 	return senders[0];
+}
+
+// The fields changed since the oldest save still to land was sent. A write a handler makes still shows; only the reload's own is held.
+let edited: Set<EventTarget> | undefined;
+const noteEdit = (event: Event) => void edited!.add(event.target!);
+
+function holdEdits(): void {
+	if (edited || typeof document === 'undefined') return;
+	edited = savedEdits.fields = new Set();
+	document.addEventListener('input', noteEdit, true);
+	savedEdits.hold = (target, name) => {
+		if (!edited!.size || dispatchSpans().size > 0) return false;
+		if (name === 'selected') return edited!.has((target as HTMLOptionElement).closest('select')!);
+		if (name !== 'value' && name !== 'checked') return false;
+		if (edited!.has(target as Element)) return true;
+		const { type, name: group, form } = target as HTMLInputElement;
+		// Choosing one radio button changed the others of its group too.
+		return (
+			type === 'radio' &&
+			[...(edited as Set<HTMLInputElement>)].some((other) => other.type === type && other.name === group && other.form === form)
+		);
+	};
+}
+
+// The reload's writes land with the pass `landed` names.
+async function releaseEdits(landed?: Promise<void>): Promise<void> {
+	await landed?.catch(() => {});
+	if (!edited || state.phase !== WRITE_IDLE || reloads.size > 0) return;
+	document.removeEventListener('input', noteEdit, true);
+	edited = savedEdits.fields = savedEdits.hold = undefined;
 }
 
 // The sender's own part: holding once all its saves answered and one succeeded, ended at once when every one failed.
@@ -446,6 +479,7 @@ export function end(outcome: WriteOutcome, sender?: DispatchSpan): void {
 	if (outcome === 'left') {
 		move({ phase: WRITE_IDLE });
 		endHolds(held, 'left');
+		void releaseEdits();
 		return roundDone(rounds.keys(), true);
 	}
 	const phase = outcome === 'saved' ? WRITE_WRITING_SUCCEEDED : state.phase;
@@ -454,6 +488,7 @@ export function end(outcome: WriteOutcome, sender?: DispatchSpan): void {
 	if (phase === WRITE_WRITING) {
 		move({ phase: WRITE_IDLE });
 		endHolds(held, 'failed');
+		void releaseEdits();
 		return roundDone(senders);
 	}
 	const due = new Map<Container, Versions>();

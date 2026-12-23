@@ -1,7 +1,8 @@
 import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
-import { isStartupPack, planRoutePackGroups } from './route-pack-groups.ts';
+import { isRecordsWriter, recordsOwner } from './compiled-records.ts';
+import { isStartupPack, MARKLESS_RECORDS_PACK, planRoutePackGroups } from './route-pack-groups.ts';
 import { isAppModule } from './byte-attribution.ts';
 import { entryReachableModuleIds } from './bundle-graph.ts';
 import { lazyModuleFacadesPlugin } from './lazy-module-facades.ts';
@@ -264,6 +265,11 @@ export function nativePackingPlugins(
 						]),
 					),
 				});
+				for (const id of modules.keys()) {
+					const route = recordsOwner(id);
+					if (route) groups.set(id, `${MARKLESS_RECORDS_PACK}-${route}`);
+					else if (isRecordsWriter(id)) groups.set(id, MARKLESS_RECORDS_PACK);
+				}
 				dynamicImporters = dynamicImportersOf(modules);
 			},
 			onLog(_level, log) {

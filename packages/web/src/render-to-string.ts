@@ -18,6 +18,7 @@ import {
 } from '../../serializer/src/payload-script-texts.ts';
 import {
 	encodeProtocolPayloadLists,
+	type CompiledRecordTable,
 	renderPayloadScripts,
 	serializeGraphValue,
 	setDataField,
@@ -80,6 +81,15 @@ import { derivePrerenderResumeRecords } from './prerender/evaluator.ts';
 import type { FieldReads } from './fns/field-properties.ts';
 import { createInlineFieldCaptureSource } from './inline/field-capture.ts';
 import { createEarlyEventCaptureSource } from './inline/early-events.ts';
+import {
+	escapeInlineScript,
+	heldScriptTexts,
+	holdingScript,
+	holdsReferences,
+	referencedSources,
+	referringScript,
+	type InlineScript,
+} from './held-script.ts';
 import { INLINE_RESUMER_ATTRIBUTE, STORAGE_PAINTED_PROPERTY } from './inline/storage-paint.ts';
 import {
 	createEarlyGlobalEventCaptureSource,
@@ -98,6 +108,7 @@ export { prepareSsrResumeRecords } from './prerender/records.ts';
 export { CONTAINER_RETIRE_PROPERTY } from './payload-resume-registry.ts';
 export { CONTAINER_HANDLING_PROPERTY } from './event-current-target.ts';
 export { CONTAINER_REASK_PROPERTY } from './resume-return-reask.ts';
+export { EDITED_FIELDS } from './inline/in-place-navigation.ts';
 
 type RosterResumeHost = {
 	__marklessRosterResume?: () => Promise<typeof import('./fns/roster-resume.ts')>;
@@ -165,6 +176,12 @@ export type RenderToStringOptions = {
 	readonly armEmission?: string;
 	/** Rendered ahead of time at this path: every spot a saved storage() value shows is filled in before the first frame. */
 	readonly storagePaint?: { readonly page: string };
+	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
+	readonly arrives?: boolean;
+	/** The script texts the document says it holds (HELD_TEXTS_HEADER); null when it does not say. */
+	readonly holds?: string | null;
+	/** The compiled records the page's own code holds: it serves references to them. */
+	readonly compiledRecords?: CompiledRecordTable;
 };
 
 export type ModulePreloadInput =
@@ -272,11 +289,25 @@ export async function assembleSsrContainer(
 					payloadRecords === requestRecords
 						? { state, view: servedView }
 						: payloadRecords,
-					encodeProtocolPayloadLists,
+					options.compiledRecords &&
+						executionLog === 'never' &&
+						payloadRecords === requestRecords &&
+						// A page's first document would only trade these bytes for a file it does not have yet.
+						options.arrives
+						? (type, payload) => encodeProtocolPayloadLists(type, payload, options.compiledRecords)
+						: encodeProtocolPayloadLists,
 				)
 			: undefined;
 	const selectedResumeModuleUrl = wakeChannelEnabled ? prerenderWakeModuleUrl : resumeModuleUrl;
-	const artifactSources = artifactInlineResumerSources(component);
+	const wholeSources = artifactInlineResumerSources(component);
+	const artifactSources = wholeSources?.file ? referencedSources(wholeSources) : wholeSources;
+	const inlineScript = (source: string): InlineScript =>
+		!wholeSources?.file
+			? { text: escapeInlineScript(source) }
+			: options.arrives &&
+				  (options.holds == null || holdsReferences(options.holds, source, wholeSources.file))
+				? referringScript(source, wholeSources.file)
+				: holdingScript(source, wholeSources.file, heldScriptTexts(wholeSources));
 	const optionPreloads =
 		typeof options.modulePreloads === 'function'
 			? options.modulePreloads(output.html, hasPayload && browserTriggers)
@@ -348,6 +379,7 @@ export async function assembleSsrContainer(
 						(capturesInHead ? '' : fieldCapture),
 					artifactSources?.defer,
 					artifactSources?.wakes,
+					inlineScript,
 				)
 			: '';
 	const policyTable = createSyncPolicyTable();
@@ -364,7 +396,7 @@ export async function assembleSsrContainer(
 					lookups: renderedStorageLookups.get(output) ?? new Map(),
 					html: markedHtml,
 					seeds: storageSeeds,
-					wiring: storagePaintWiring(state, view, artifactSources),
+					wiring: storagePaintWiring(state, view, wholeSources),
 					scripts:
 						payloadRecords === requestRecords
 							? payloadScriptTexts({ state, view: servedView }, encodeWithPlainCells)
@@ -402,7 +434,7 @@ export async function assembleSsrContainer(
 									[html, scripts.stateScript, scripts.viewScript, '<script></script>'].join(''),
 									served.locators,
 								) ?? null,
-							wiring: storagePaintWiring(records.state, records.view, artifactSources),
+							wiring: storagePaintWiring(records.state, records.view, wholeSources),
 						};
 					},
 				})
@@ -413,13 +445,21 @@ export async function assembleSsrContainer(
 		painted?.head && payloadScripts && payloadRecords === requestRecords
 			? renderPayloadScripts({ state, view: servedView }, encodeWithPlainCells)
 			: payloadScripts;
+	const captureSource = !capturesInHead
+		? ''
+		: options.arrives
+			? fieldCapture
+			: createEarlyEventCaptureSource(elementEventNames(view)) +
+				createEarlyGlobalEventCaptureSource(browserEventNames(view)) +
+				fieldCapture;
+	const capture = inlineScript(captureSource);
 	const resumerScript = resumerFor(!painted?.covered || (painted.head ? 'unpainted' : false));
 	const pageHtml = resumerScript ? (painted?.html ?? markedHtml) : output.html;
 	const storageSeedScript = renderStorageSeedScript(storageSeeds, options.nonce);
 
 	return [
-		resumerScript && capturesInHead
-			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}>${escapeInlineScript(createEarlyEventCaptureSource(elementEventNames(view)) + createEarlyGlobalEventCaptureSource(browserEventNames(view)) + fieldCapture)}</script>`
+		resumerScript && captureSource
+			? `<script${options.nonce ? ` nonce="${escapeAttribute(options.nonce)}"` : ''}${scriptAttribute(capture)}>${capture.text}</script>`
 			: '',
 		storageSeedScript,
 		painted?.head,
@@ -1506,6 +1546,7 @@ function renderInlineResumerScript(
 	appendedSource = '',
 	deferFactory?: string,
 	wakes?: InlineWakeSources,
+	inlineScript: (source: string) => InlineScript = (text) => ({ text: escapeInlineScript(text) }),
 ): string {
 	const nonceAttribute = nonce ? ` nonce="${escapeAttribute(nonce)}"` : '';
 	const resumeModuleAttribute = resumeModuleUrl
@@ -1527,8 +1568,12 @@ function renderInlineResumerScript(
 	const body = rest.length
 		? `${first}${inlineDeferSource(deferFactory)}${rest.join('globalThis.__mDefer')}`
 		: first!;
-	return `<script ${INLINE_RESUMER_ATTRIBUTE}${nonceAttribute}${resumeModuleAttribute}${settleModuleAttribute}${selfWakeAttribute}>${escapeInlineScript(body)}</script>`;
+	const script = inlineScript(body);
+	return `<script ${INLINE_RESUMER_ATTRIBUTE}${nonceAttribute}${resumeModuleAttribute}${settleModuleAttribute}${selfWakeAttribute}${scriptAttribute(script)}>${script.text}</script>`;
 }
+
+const scriptAttribute = ({ attribute }: InlineScript) =>
+	attribute ? ` ${attribute[0]}="${escapeAttribute(attribute[1])}"` : '';
 
 /**
  * Every sync policy the page ships, wherever it was recorded.
@@ -1603,10 +1648,6 @@ function defaultInlineResumerSource(options: {
 
 function escapeAttribute(value: string): string {
 	return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-}
-
-function escapeInlineScript(value: string): string {
-	return value.replace(/<\/script/gi, '<\\/script');
 }
 
 // `</style` can only sit in a CSS string or comment, where `\/` reads as `/`.

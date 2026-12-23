@@ -79,7 +79,7 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 					} else for (const { graphNodeId, path = [] } of dependencies) state.dirtyPaths.push({ graphNodeId, path });
 				}
 			} else if (state.reconcile) return state.reconcile.publishAsync(node, previous, shown, carried);
-			// A save's mark, a handler's failure and a failed save's end keep the shown value: only how the block shows is dirtied.
+			// A save's mark, a handler's failure and the end of a save that failed or left the page keep the shown value: only how the block shows is dirtied.
 			else if (kept && carried) return shown.forEach((path) => state.markDirtyPath(node.graphNodeId, path));
 			state.markDirtyPath(node.graphNodeId, []);
 		});
@@ -423,7 +423,7 @@ export function bindAsyncRefresh(state: AsyncPlaneState): AsyncRefresh {
 		if (node.version !== hold.version) return;
 		// A new version, so the block settles on it: its input's failure was held back while this value was busy.
 		const restored = outlived ? { ...hold.previous, version: ++node.version } : hold.previous;
-		publish(node, saysOutcome(restored as RuntimeGraphAsyncSnapshot, hold.outcome), false, !outlived && hold.outcome === SAVES_FAILED);
+		publish(node, saysOutcome(restored as RuntimeGraphAsyncSnapshot, hold.outcome), false, !outlived && hold.outcome !== SAVES_ANSWERED);
 		void state.flush?.();
 	};
 

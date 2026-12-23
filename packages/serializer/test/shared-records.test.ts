@@ -60,6 +60,15 @@ function served(state: ProtocolStatePayload): ProtocolStatePayload {
 const decoded = (state: ProtocolStatePayload) =>
 	state.cells.map((cell) => deserializeGraphValue(cell.value as SerializedGraphPayload));
 
+test('what cells share stands before them, nearest the markup it repeats', () => {
+	const script = renderPayloadScripts(
+		{ state: createProtocolStatePayload({ cells: rowCells(tree(3)) }), view: viewPayload },
+		encodeProtocolPayloadLists,
+	).stateScript;
+	expect(script.indexOf('"sharedRecords"')).toBeGreaterThan(-1);
+	expect(script.indexOf('"sharedRecords"')).toBeLessThan(script.indexOf('"cells"'));
+});
+
 test('a subtree every level holds again is served once and decodes into every cell', () => {
 	const root = tree(6);
 	const state = createProtocolStatePayload({ cells: rowCells(root) });
@@ -184,4 +193,64 @@ test('a payload whose cells share nothing is served as it was', () => {
 	expect(shareStateRecords(state)).toBe(state);
 	const parsed = JSON.parse(JSON.stringify(state));
 	expect(decodeProtocolPayloadLists('markless/state', parsed)).toEqual(state);
+});
+
+const cellsOf = (values: readonly unknown[]) =>
+	createProtocolStatePayload({
+		cells: values.map((value, at) => ({
+			graphNodeId: `cell:${at}`,
+			name: `cell${at}`,
+			valueKind: 'object' as const,
+			value,
+		})),
+	});
+const scriptOf = (state: ProtocolStatePayload) =>
+	renderPayloadScripts({ state, view: viewPayload }, encodeProtocolPayloadLists).stateScript;
+
+test('a value two cells hold is served once even when it holds one object twice', () => {
+	const owner = { label: 'the owner' };
+	const page = () => ({ title: 'the page', first: { owner }, second: { owner } });
+	const state = cellsOf([{ page: page() }, { view: page(), other: true }]);
+	const script = scriptOf(state);
+	expect(script.split('"the page"')).toHaveLength(2);
+	expect(script.split('"the owner"')).toHaveLength(2);
+	const back = decoded(served(state)) as Array<Record<string, ReturnType<typeof page>>>;
+	expect(back).toEqual(decoded(state));
+	const pages = [back[0]!.page!, back[1]!.view!];
+	for (const { first, second } of pages) expect(first.owner).toBe(second.owner);
+	expect(pages[0]!.first.owner).not.toBe(pages[1]!.first.owner);
+});
+
+test('two copies of such a value in one cell each hold an object of their own', () => {
+	const part = () => {
+		const tag = { label: 'tag' };
+		return { tags: [tag, tag] };
+	};
+	const nested = () => {
+		const inner = part();
+		return { left: inner, right: inner, tags: [part(), part()] };
+	};
+	const state = cellsOf([{ a: nested(), b: nested() }, { c: nested() }]);
+	const [cell] = decoded(served(state)) as [
+		{ a: ReturnType<typeof nested>; b: ReturnType<typeof nested> },
+	];
+	expect(cell).toEqual(decoded(state)[0]);
+	const { a, b } = cell;
+	expect(a.left).toBe(a.right);
+	expect(a.left).not.toBe(b.left);
+	const held = [a.left, b.left, ...a.tags, ...b.tags].map(({ tags }) => {
+		expect(tags[0]).toBe(tags[1]);
+		return tags[0];
+	});
+	expect(new Set(held).size).toBe(held.length);
+});
+
+test('an object a cell also holds outside the value stays one object', () => {
+	const owner = { label: 'the owner' };
+	const page = (held: object) => ({ title: 'the page', owner: held });
+	const state = cellsOf([{ page: page(owner), owner }, { page: page({ label: 'the owner' }) }]);
+	const back = decoded(served(state));
+	const [first] = back as [{ page: { owner: object }; owner: object }];
+	expect(first.page.owner).toBe(first.owner);
+	expect(back).toEqual(decoded(state));
 });

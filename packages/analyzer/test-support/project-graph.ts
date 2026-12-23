@@ -237,13 +237,18 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 	),
 	appBuildOutput(
 		'packages/web/src/kept-swap.ts',
-		1,
+		2,
 		"A kept swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/router/src/vite/entries/resume-entry.ts',
 		2,
 		"loadRouteResumeModule() imports the route script's built chunk URL, and in dev the route file's resume-module URL again under a fresh query after a failed load: the route's resume module from the app build.",
+	),
+	appBuildOutput(
+		'packages/router/src/vite/entries/fragment-entry.ts',
+		2,
+		"fillScripts() imports the data-markless-held URL of a page swapped in: the page-scripts file the client build of its app wrote. reread() imports a container's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/bundler/src/build/delegate-loader.ts',

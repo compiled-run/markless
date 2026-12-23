@@ -158,10 +158,17 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 		pathname: '/',
 		search: '',
 		assign: (href: string) => void left.push(href),
+		replace: (href: string) => void left.push(href),
 		reload: () => void left.push('reload'),
 	};
 	const w = {
 		location,
+		history: {
+			state: null as unknown,
+			pushState(state: unknown) {
+				this.state = state;
+			},
+		},
 		navigator: {},
 		performance: { now: () => ++now, getEntriesByName: () => [], getEntriesByType: () => [] },
 		addEventListener: (type: string, listener: Listener) => {
@@ -181,7 +188,7 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 		readyState: 'loading',
 		head: { querySelectorAll: () => [], appendChild: () => {} },
 		createElement: () => ({}),
-		querySelectorAll: () => [table],
+		querySelectorAll: (selector: string) => (selector.includes('data-texts') ? [] : [table]),
 		querySelector: () => null,
 		addEventListener: () => {},
 	};
@@ -202,6 +209,7 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 	startFragmentNavigation(
 		d as unknown as Document,
 		() => 'data-link',
+		'data-replace',
 		'data-links',
 		async () => ({}),
 		() =>
@@ -215,11 +223,13 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 			intent: 2,
 			hoverDwellMs: 100,
 			requestPrefix: '/_fragment',
+			heldTexts: ['data-texts', 'x-texts'],
 			prefetchAttribute: 'data-prefetch',
 			idleBytesPerSecond: 1,
 			idleMeasuredBytes: 1,
 		}),
 		1000,
+		Infinity,
 	);
 	const dispatch = (type: string, event: Record<string, unknown> = {}) => {
 		for (const listener of listeners.get(type) ?? [])

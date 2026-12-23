@@ -1,0 +1,86 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 118,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 118,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 118,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 114,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 114,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 114,
+			"reason": "A click whose swap module is still loading asks for its page in the same task, and on a link measured fast the code that takes clicks loads before the page is idle: 118 B gzip more link code, for a round trip less on a first press",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 90,
+			"reason": "The swap takes over the page a click already asked for, and drops it when a newer click came",
+			"date": "2026-12-22"
+		}
+	]
+}

@@ -3,7 +3,7 @@ import { REPLACE_ATTRIBUTE } from '../../../router/src/link-attributes.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { IN_PLACE_LOCATION_HEADER } from './in-place-headers.ts';
-import { PAGE_VALUES_HEADER, pageValuesPath, type PageValues } from './page-values-protocol.ts';
+import { PAGE_BUILD_ATTRIBUTE, PAGE_VALUES_HEADER, pageValuesPath, type PageValues } from './page-values-protocol.ts';
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
 
@@ -94,7 +94,9 @@ async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>): Pro
 				follow(url);
 				if (pageKey(location) !== address) return undefined;
 			}
-			return valuesOf(response, address);
+			const answer = await valuesOf(response, address);
+			if (!moot() && loadsNewBuild(answer.build, address)) return undefined;
+			return new Map(answer.values.map((value) => [value.graphNodeId, value.snapshot]));
 		}
 		if (moot()) return undefined;
 		// Only the browser can read where this one points, so it loads the page's address as a document.
@@ -110,7 +112,23 @@ async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>): Pro
 	}
 }
 
-async function valuesOf(response: Response, address: string): Promise<ReadonlyMap<string, Snapshot>> {
+// A page of another build may read these values wrongly, so its address is loaded as a document. Once: a cache may hold the old page.
+function loadsNewBuild(build: string | undefined, address: string): boolean {
+	const own = document.querySelector(`script[${PAGE_BUILD_ATTRIBUTE}]`)?.getAttribute(PAGE_BUILD_ATTRIBUTE);
+	if (!own || own === build) return false;
+	const key = `markless:build:${own}:${build}:${address}`;
+	try {
+		if (sessionStorage.getItem(key) !== null) return false;
+		sessionStorage.setItem(key, '');
+	} catch {
+		return false;
+	}
+	// Not reload(), which sends a page that answered a form its form again.
+	location.replace(location.origin + address);
+	return true;
+}
+
+async function valuesOf(response: Response, address: string): Promise<PageValues> {
 	const type = response.headers.get('content-type') ?? '';
 	const answer =
 		response.ok && type.includes('application/json')
@@ -119,7 +137,7 @@ async function valuesOf(response: Response, address: string): Promise<ReadonlyMa
 	// A shared cache in front of the page may answer with its stored document, and middleware with another page's values.
 	if (answer?.address !== address || !answer.values)
 		throw new Error(`Markless: ${address} answered ${response.status} ${type} when asked for its loaded values`);
-	return new Map(answer.values.map((value) => [value.graphNodeId, value.snapshot]));
+	return answer as PageValues;
 }
 
 // A click on a link that replaces the history entry: the router takes it when the app has one, otherwise the browser loads it.

@@ -431,7 +431,8 @@ function renderDataNativeDependencies(
 				!module ||
 				(module.type !== 'symbol' &&
 					module.type !== 'symbol-bundle' &&
-					module.type !== 'render-data-served')
+					module.type !== 'render-data-served' &&
+					module.type !== 'render-data-shared')
 			)
 				continue;
 			selected.set(id, module);

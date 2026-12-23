@@ -290,8 +290,11 @@ export type ProtocolStatePayload = {
 		readonly key: string;
 	}>;
 	// Served form only: value records two or more envelopes hold, which decoding copies back into each.
-	readonly sharedRecords?: ReadonlyArray<SerializedRecord>;
+	readonly sharedRecords?: ReadonlyArray<SharedRecord>;
 };
+
+/** `once`: the shared records that are one object within each copy of this one, however often it reaches them. */
+export type SharedRecord = SerializedRecord & { readonly once?: ReadonlyArray<number> };
 
 // D3 arm-relative coordinates: records inside an async boundary arm index
 // from the boundary's start anchor (locator index 0 names the first element

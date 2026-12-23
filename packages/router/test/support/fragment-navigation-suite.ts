@@ -384,7 +384,9 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await page.goto(productionOrigin + '/');
 			const bridgeFiles = () =>
 				requests.filter((request) => request.startsWith('/_markless/links/'));
-			expect(bridgeFiles()).toHaveLength(1);
+			// On this fast link both come with the page; the half that acts on a click has not run.
+			await expect.poll(bridgeFiles).toHaveLength(2);
+			expect(await page.evaluate(() => '__marklessFragmentNav' in document)).toBe(false);
 			await page.evaluate(() =>
 				(document.querySelector('[data-nav="other"]') as HTMLElement).click(),
 			);
@@ -420,12 +422,16 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				else return answer();
 			});
 			await page.goto(away);
-			await page.goto(productionOrigin + '/');
+			const landing = await (await fetch(productionOrigin + '/')).text();
+			const listener = /data-markless-router-link-resumer>import b from"([^"]+)"/.exec(landing)![1];
 			let run: Route | undefined;
 			await page.route(
-				(url) => isLinkBridgeModulePath(url.pathname),
+				(url) => isLinkBridgeModulePath(url.pathname) && url.pathname !== listener,
 				(route) => void (run = route),
 			);
+			// WebKit's load event waits for the held file too.
+			await page.goto(productionOrigin + '/', { waitUntil: 'domcontentloaded' });
+			await page.waitForFunction(() => '__marklessFragmentTables' in document);
 			await page.evaluate(() =>
 				(document.querySelector('[data-nav="other"]') as HTMLElement).click(),
 			);
@@ -434,7 +440,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			return { page, errors, documents, away, awayAnswers, holdBack, run: run! };
 		};
 
-		test('Back to another document while the run half is still loading goes back, and never loads the clicked page', async () => {
+		test('leaving for another document while the run half is still loading leaves, and never loads the clicked page', async () => {
 			const { page, errors, documents, away, awayAnswers, holdBack, run } =
 				await clickBeforeRunHalf();
 			const landing = documents.length;
@@ -451,7 +457,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				(request) => request === run.request(),
 			);
 			holdBack();
-			await page.evaluate(() => history.back());
+			// One step back is the page shown; two leave it.
+			await page.evaluate(() => history.go(-2));
 			await expect.poll(() => awayAnswers.length, { timeout: 10_000 }).toBe(1);
 			// As WebKit does on leaving: the import in flight fails while the document is still shown.
 			void run.abort('aborted').catch(() => {});

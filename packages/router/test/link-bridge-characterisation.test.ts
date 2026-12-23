@@ -22,10 +22,13 @@ type BridgeOptions = {
 	readonly intent?: number;
 	readonly connection?: { readonly effectiveType?: string; readonly saveData?: boolean };
 	readonly hidden?: boolean;
+	// How the page's own document crossed the link: 0 for responseEnd while it still arrives.
+	readonly document?: { readonly transferSize: number; readonly responseStart: number; readonly responseEnd: number };
 };
 
 const DWELL_MS = 100;
 const LEAVE_MS = 1000;
+const LOAD_AT_BYTES_PER_SECOND = 250_000;
 const LINK = 'data-link';
 const PREFETCH = 'data-prefetch';
 
@@ -47,15 +50,22 @@ function bridge(options: BridgeOptions = {}) {
 		pathname: '/',
 		search: '',
 		assign: (href: string) => void log.push(`assign ${href}`),
+		replace: (href: string) => void log.push(`replace ${href}`),
 		reload: () => void log.push('reload'),
 	};
 	const w: Record<string, unknown> = {
 		location,
+		history: {
+			state: null as unknown,
+			pushState(state: unknown) {
+				this.state = state;
+			},
+		},
 		navigator: options.connection ? { connection: options.connection } : {},
 		performance: {
 			now: () => clock,
 			getEntriesByName: () => [],
-			getEntriesByType: () => [],
+			getEntriesByType: (type: string) => (type === 'navigation' && options.document ? [{ type: 'navigate', ...options.document }] : []),
 		},
 		addEventListener: (type: string, listener: Listener) => {
 			listeners.set(type, [...(listeners.get(type) ?? []), listener]);
@@ -89,7 +99,7 @@ function bridge(options: BridgeOptions = {}) {
 			appendChild: (link: { href: string }) => void preloaded.push(link.href),
 		},
 		createElement: () => ({}),
-		querySelectorAll: () => [table],
+		querySelectorAll: (selector: string) => (selector.includes('data-texts') ? [] : [table]),
 		querySelector: () => (options.listed ? table : null),
 		addEventListener: (type: string, listener: Listener) => {
 			if (type === 'click') documentClicks.push(listener);
@@ -106,6 +116,7 @@ function bridge(options: BridgeOptions = {}) {
 	startFragmentNavigation(
 		d as unknown as Document,
 		() => LINK,
+		'data-replace',
 		'data-links',
 		async () => ({}),
 		() =>
@@ -125,11 +136,14 @@ function bridge(options: BridgeOptions = {}) {
 			intent: options.intent ?? 2,
 			hoverDwellMs: DWELL_MS,
 			requestPrefix: '/_fragment',
+			heldTexts: ['data-texts', 'x-texts'],
+			heldHead: ['data-head-text', 'x-head-texts', 100],
 			prefetchAttribute: PREFETCH,
 			idleBytesPerSecond: 1,
 			idleMeasuredBytes: 1,
 		}),
 		LEAVE_MS,
+		LOAD_AT_BYTES_PER_SECOND,
 	);
 	const anchor = (
 		href: string,
@@ -175,6 +189,9 @@ function bridge(options: BridgeOptions = {}) {
 		loads,
 		handed,
 		location,
+		back: () => {
+			(w.history as { state: unknown }).state = null;
+		},
 		anchor,
 		at: (time: number) => void (clock = time),
 		dispatch: (type: string, target?: Anchor, extra?: Record<string, unknown>) =>
@@ -262,6 +279,37 @@ describe('link bridge prefetch policy', () => {
 		b.loads[0]!.resolve();
 		await b.settled();
 		expect(b.log.at(-1)).toMatch(/^go http:\/\/router.test\/about/);
+	});
+});
+
+describe('link bridge loading the run half ahead of the page going idle', () => {
+	const atStart = (options: BridgeOptions) => bridge({ listed: true, ...options }).loads.length;
+	const fast = { transferSize: 26_000, responseStart: 100, responseEnd: 130 };
+
+	test('a link that brought the page fast brings it beside the page, and nothing runs yet', async () => {
+		const b = bridge({ listed: true, document: fast });
+		expect(b.loads).toHaveLength(1);
+		b.loads[0]!.resolve();
+		await b.settled();
+		expect(b.log).toEqual([]);
+	});
+
+	test('a slow link, a page still arriving, or no measure keeps it off the line until the page is idle', () => {
+		expect(atStart({ document: { ...fast, responseEnd: 620 } })).toBe(0);
+		expect(atStart({ document: { ...fast, responseEnd: 0 } })).toBe(0);
+		expect(atStart({})).toBe(0);
+	});
+
+	test('a page that lists no links never loads it early', () => {
+		expect(atStart({ listed: false, document: fast })).toBe(0);
+	});
+
+	test('a failed early load leaves the first press to load it again', async () => {
+		const b = bridge({ listed: true, document: fast });
+		b.loads[0]!.reject();
+		await b.settled();
+		b.dispatch('pointerdown', b.anchor('/about'));
+		expect(b.loads).toHaveLength(2);
 	});
 });
 
@@ -430,7 +478,7 @@ describe('link bridge before the run half loads', () => {
 		b.click(b.anchor('/about'));
 		b.loads[0]!.resolve();
 		await b.settled();
-		expect(b.log).toContain(`assign ${ABOUT}`);
+		expect(b.log).toContain(`replace ${ABOUT}`);
 	});
 
 	test('a click on the page shown keeps it and loads nothing until a navigation was woken', async () => {
@@ -547,7 +595,7 @@ describe('link bridge after a failed run-half load', () => {
 		await b.settled();
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`assign ${ABOUT}`]);
+		expect(b.log).toEqual([`replace ${ABOUT}`]);
 	});
 
 	test('pagehide cancels that document load', async () => {
@@ -572,7 +620,16 @@ describe('link bridge after a failed run-half load', () => {
 		await b.settled();
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`assign ${OTHER}`]);
+		expect(b.log).toEqual([`replace ${OTHER}`]);
+	});
+
+	test('Back pressed while the run half loads cancels the click: nothing is followed and no page loads', async () => {
+		const b = bridge();
+		b.click(b.anchor('/about'));
+		b.back();
+		b.loads[0]!.resolve();
+		await b.settled();
+		expect(b.log.filter((line) => /^(go|assign|replace)/.test(line))).toEqual([]);
 	});
 
 	test('Back cancels a failed click’s fallback', async () => {
@@ -611,7 +668,7 @@ describe('link bridge after a failed run-half load', () => {
 		expect(b.loads).toHaveLength(2);
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`assign ${ABOUT}`]);
+		expect(b.log).toEqual([`replace ${ABOUT}`]);
 	});
 
 	test('a click whose retried load succeeds swaps, and the failed click before it never loads its page', async () => {

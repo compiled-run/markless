@@ -48,6 +48,10 @@ export type MarklessVirtualModuleType =
 	| 'render-data'
 	// The render data a server-rendered page's browser loads: only what it can still render.
 	| 'render-data-served'
+	// The compiled records both of those read.
+	| 'render-data-shared'
+	// Where a route's render data holds the records its pages name.
+	| 'render-data-records'
 	// `export *` of the render data: every lazy import names this, every static import the render data.
 	| 'render-data-entry'
 	| 'resolver'
@@ -69,6 +73,10 @@ export interface MarklessVirtualModule {
 	symbolId?: string;
 	exportName?: string;
 	canonicalRenderData?: boolean;
+	/** `render-data-records` only: the records themselves, for the build to list. */
+	compiledRecords?: ReadonlyArray<import('@markless/serializer').CompiledRecordSource>;
+	/** `render-data` only: what a route's build is known by, so a page can tell that its server runs another one. */
+	wiring?: { readonly key: string; readonly children: ReadonlyArray<string>; readonly asksPage: boolean };
 	symbolClaims?: ReadonlyArray<string>;
 	/** A grouped symbol module: the symbols whose code it holds. */
 	groupedSymbolIds?: ReadonlyArray<string>;
@@ -113,6 +121,10 @@ export interface TransformTsrxModuleInput {
 	renderDataImportSources?: Readonly<Record<string, string>>;
 	/** Pages are rendered on the server, so a browser-side render loads full render data only when it runs. */
 	serverRenderedPages?: boolean;
+	/** A built page's answer names the compiled records its browser code holds; a dev page serves its own. */
+	pagesNameRecords?: boolean;
+	/** The compiled records of a module already linked, by its module id. */
+	linkedCompiledRecords?: (moduleId: string) => ModuleCompiledRecords | undefined;
 	artifactChildMaterializations?: Readonly<Record<string, ArtifactChildMaterialization>>;
 	symbols?: import('@markless/compiler').SymbolResolverModuleInput['symbols'];
 	devResumeReexport?: boolean;
@@ -161,6 +173,7 @@ export interface TransformTsrxModuleResult {
 	/** The resolved ids of the stylesheets the module imports for their effect, in source order. */
 	stylesheetImports: ReadonlyArray<string>;
 	/** Each import but `import type`, in source order: a stylesheet by its resolved id, any other by its specifier. */
+	compiledRecords?: ModuleCompiledRecords;
 	importOrder?: ReadonlyArray<{ readonly stylesheet: string } | { readonly specifier: string }>;
 	artifactChildren: ReadonlyArray<ArtifactChildCandidate>;
 	propFlow?: import('./prop-flow.ts').ModulePropFlow;
@@ -178,6 +191,17 @@ export interface TransformTsrxModuleResult {
 		readonly marklessPlainExportImports: import('@markless/compiler').PlainExportsArtifact['importSources'];
 	};
 }
+
+/** The render data a page's browser loads for a module: only its served part, or all of it when the browser renders the module itself. */
+export type RenderDataForm = 'served' | 'full';
+
+/** A module's compiled records, and what its render data holds of them. */
+export type ModuleCompiledRecords = import('@markless/serializer').CompiledRecordSource & {
+	/** The modules whose render data each form imports, in its order. */
+	readonly children: Readonly<Record<RenderDataForm, ReadonlyArray<{ readonly moduleId: string; readonly form: RenderDataForm }>>>;
+	/** The places in `sets` of those each form does not hold as listed. */
+	readonly unheld: Readonly<Record<RenderDataForm, ReadonlyArray<number>>>;
+};
 
 export type ArtifactChildCandidate = {
 	readonly edgeId: string;
@@ -201,7 +225,7 @@ export type ArtifactChildCandidate = {
 
 export type MarklessModuleLinkArtifact = Pick<
 	TransformTsrxModuleResult,
-	'interfaceHash' | 'moduleGraphInterface' | 'moduleImports'
+	'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'compiledRecords'
 > & {
 	/** The module composes a child this build did not compile, so only its reached render data is canonical. */
 	readonly delegateChildren?: boolean;

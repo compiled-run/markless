@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
@@ -16,6 +16,7 @@ vi.setConfig({ testTimeout: 30_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 let origin = '';
+let bridgeFiles = '';
 let close = async () => {};
 
 beforeAll(async () => {
@@ -45,6 +46,7 @@ beforeAll(async () => {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 	origin = server.origin;
+	bridgeFiles = join(root, '.output/public', LINK_BRIDGE_DIR);
 	close = async () => {
 		server.close();
 		await rm(root, { recursive: true, force: true });
@@ -52,6 +54,13 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => close());
+
+test('an app whose document head carries no text ships no code that names one', async () => {
+	const files = await readdir(bridgeFiles);
+	expect(files.length).toBeGreaterThan(0);
+	for (const file of files)
+		expect(await readFile(join(bridgeFiles, file), 'utf8')).not.toMatch(/head-text|2654435761/);
+});
 
 // A write the page never sees, as another tab or another user makes it.
 async function bumpElsewhere(): Promise<number> {

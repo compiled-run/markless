@@ -486,6 +486,14 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
+  A field the person changed after the save was sent keeps what they typed or
+  chose, with its cursor and selection, when the refresh would write its value
+  or rebuild the block it is in; the save was sent without that change. Fields
+  they did not touch since show the new value. A write a handler makes still
+  shows. In a rebuilt block an edit moves to the field with the same `id`, or
+  to the only one of the same kind, name and label; among repeated fields, to
+  the only one served with the same value. When none is certain, the new field
+  shows the new value. Validated by `packages/router/test/vite/typed-stays.test.ts`.
   The save watch starts with the page's full runtime. A handler that a
   compiled closure could run without that runtime therefore starts it anyway
   when both hold: the page, or a component it renders, has an async value,

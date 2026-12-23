@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 368,
+	total: 370,
 	guided: 68,
 	groups: [
 		{
@@ -2076,6 +2076,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a new list row is empty markless_repeat_row_mint_empty a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_COMPILED_RECORDS_MISSING',
+					title: 'A page and its code are from different builds',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page and its code are from different builds markless_compiled_records_missing a markless runtime error from @markless/serializer.',
+				},
+				{
 					code: 'MARKLESS_ASYNC_PLANE_MISSING',
 					title: 'A page reads an async value no compiled code set up',
 					chip: 'error',
@@ -2090,6 +2098,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a page sets its response from a value the server cannot load markless_ssr_response_value_missing a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_COMPILED_RECORDS_UNFILLED',
+					title: 'A page was read before its records were filled in',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page was read before its records were filled in markless_compiled_records_unfilled a markless runtime error from @markless/serializer.',
 				},
 				{
 					code: 'MARKLESS_SYMBOL_UNKNOWN',

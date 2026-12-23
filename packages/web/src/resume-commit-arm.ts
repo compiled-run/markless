@@ -1,3 +1,4 @@
+import { editsLeaving } from './carry-edits.ts';
 import { runtimeResumeError } from './inline/resume-errors.ts';
 import { isUncountedComment } from './resume-anchor-census.ts';
 import { boundaryArmRecordSet, materializeArmRecords } from './resume-arm-records.ts';
@@ -157,11 +158,13 @@ export function createArmCommitter(
 			boundary.endAnchor,
 		);
 		const captured = captureFocusScroll(deps, outgoing);
+		const carryEdits = editsLeaving(outgoing);
 		installArmEventTypes(update.armRecords, installEventType);
 		for (const hostNodeId of hostIdsInsideRemovedElements(deps.elementsByHostId, outgoing)) {
 			deps.disposeHost(hostNodeId);
 		}
 		replaceAnchorRange(boundary, fresh);
+		carryEdits?.(elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor));
 		spliceDomOrderCensus(deps.root, outgoing, fresh);
 		// Arm content is in the DOM before its records; a press inside this range waits on this entry.
 		const pending = ((deps.root as { __marklessArmRegistering?: Set<ResumeArmRegistration> })
