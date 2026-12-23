@@ -16,7 +16,9 @@ export async function resumeContainerEvent(input: {
 		const resume = (routeResumeModule as RouteResumeModule | undefined)?.resumeContainerEvent;
 		if (typeof resume !== 'function') {
 			throw new Error(
-				`Markless Router could not resume route module: ${file ?? '<unknown>'}`,
+				file
+					? `Markless Router could not resume route module: ${file}`
+					: 'Markless Router could not wake this page: code outside Markless took its data scripts out before the page finished loading. Links and forms still work; reload the page to get the rest back.',
 			);
 		}
 		await resume(input);
@@ -87,7 +89,13 @@ function devResumeModuleLoader(file: string): (() => Promise<unknown>) | undefin
 }
 
 function routeFromRoot(root: ParentNode): RouteScript | undefined {
-	const script = root.querySelector?.('script[type="@markless/core/route"]');
+	const selector = 'script[type="@markless/core/route"]';
+	// The boot's list still holds the script when code outside Markless took it out of the page.
+	const script =
+		root.querySelector?.(selector) ??
+		Array.from(
+			(root as { readonly __marklessServed?: ArrayLike<Element> }).__marklessServed ?? [],
+		).find((element) => element.matches(selector));
 	const text = script?.textContent;
 	if (!text) {
 		return undefined;

@@ -77,12 +77,12 @@ test('full resume row dispatch wires declared branches but not unrelated async o
 	const root = element('SECTION', [
 		tbody,
 		element('DIV'),
-		comment('async start'),
+		comment('markless:async:async:0'),
 		element('SMALL'),
-		comment('async end'),
-		comment('branch start'),
+		comment('/markless:async:async:0'),
+		comment('markless:branch:site:0'),
 		element('P'),
-		comment('branch end'),
+		comment('/markless:branch:site:0'),
 	]);
 	root.dispatchEvent = () => true;
 	const graph = createRuntimeGraph({
@@ -122,9 +122,9 @@ test('branch records wire eagerly once and source writes still apply the current
 	});
 
 	const { createResumeRuntime } = await import('../src/resume.ts');
-	const start = comment('branch start');
+	const start = comment('markless:branch:site:0');
 	const shown = element('P');
-	const end = comment('branch end');
+	const end = comment('/markless:branch:site:0');
 	const root = element('SECTION', [start, shown, end]);
 	const hidden = element('P');
 	const graph = createRuntimeGraph({ cells: [{ graphNodeId: 'state:flag', value: true }] });
@@ -193,9 +193,9 @@ test('row collection writes do not import unrelated async or behavior capabiliti
 	const { createResumeRuntime } = await import('../src/resume.ts');
 	const root = element('SECTION', [
 		element('TBODY', [element('TR')]),
-		comment('branch start'),
+		comment('markless:branch:site:0'),
 		element('P'),
-		comment('branch end'),
+		comment('/markless:branch:site:0'),
 	]);
 	const graph = createRuntimeGraph({
 		cells: [

@@ -1,6 +1,6 @@
 import type { RuntimeGraph } from '@markless/runtime';
 import type { ProtocolViewPayload } from '@markless/serializer';
-import { pageCommentCensus } from '../resume-anchor-census.ts';
+import { blockComments } from '../resume-anchor-census.ts';
 import { marklessInstanceScopedLoadSymbol } from './instance-scope.ts';
 import type { ResumeDomElement, ResumeRuntime, ResumeRuntimeInput } from '../resume-types.ts';
 import { callWithoutWrites, passWrittenAtMoment } from './moment-writes.ts';
@@ -84,7 +84,7 @@ export function installUpdateMoments(input: UpdateMomentsInput): void {
 		moment[kind].push(...record.symbolIds);
 	}
 	const branches = input.view.branches ?? [];
-	const comments = branches.length ? pageCommentCensus(input.root) : [];
+	const comment = blockComments(input.root, 'branch', branches);
 	for (const [hostNodeId, moment] of moments) {
 		const ready = () => {
 			const pending = [...moment.before, ...moment.after].map(load).filter((each) => each);
@@ -99,7 +99,7 @@ export function installUpdateMoments(input: UpdateMomentsInput): void {
 			if (repeat.collectionGraphNodeId && inside(runtime.getElement(repeat.parentHostNodeId)))
 				watches.push({ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath, rows: true });
 		for (const branch of branches)
-			if (inside(comments[branch.startAnchor.index]))
+			if (inside(comment(branch.id, branch.startAnchor.index)))
 				for (const read of [...(branch.testReads ?? []), ...(branch.contentReads ?? [])])
 					watches.push({ graphNodeId: read.graphNodeId, path: read.path });
 		for (const watch of watches)

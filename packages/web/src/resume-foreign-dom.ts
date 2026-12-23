@@ -7,6 +7,9 @@ type ForeignRoot = ResumeDomElement & {
 	readonly children?: ArrayLike<ResumeDomElement>;
 };
 
+const UNPLACED =
+	' Code outside Markless took it out, together with what it stood in, before the page woke; the rest of the page still resumes.';
+
 /** Dev only: where a located element went, for a resume error to say who moved it. */
 export function describeForeignChange(
 	root: ResumeDomElement,
@@ -19,10 +22,10 @@ export function describeForeignChange(
 	if (found)
 		return ` A script outside Markless put ${describeNode(found)} there (at ${selectorOf(root, found)}) before the page woke; that element is left alone and the rest of the page still resumes.`;
 	const entry = decodeLocatorPaths(value).entries.find((item) => item.index === index);
-	if (!entry) return '';
+	if (!entry) return UNPLACED;
 	const { parent: parentIndex, child } = entry;
 	const parent = census[parentIndex];
-	if (!parent) return '';
+	if (!parent) return UNPLACED;
 	const standIn = (
 		parentIndex
 			? (parent as ForeignRoot).children

@@ -1,0 +1,903 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"serializer/protocol-event-host"
+			],
+			"set": 180,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/lost-host"
+			],
+			"set": 3688,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"runtime/graph"
+			],
+			"delta": 293,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/dom-journal"
+			],
+			"delta": 37,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/arm-gate"
+			],
+			"delta": 31,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 199,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/ssr"
+			],
+			"delta": 78,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/inline/resume-errors"
+			],
+			"delta": 322,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/prerender/evaluator"
+			],
+			"delta": -40,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/prerender/owning-surface"
+			],
+			"delta": -121,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume"
+			],
+			"delta": 90,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-anchor-census"
+			],
+			"delta": 1176,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-records"
+			],
+			"delta": 372,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"delta": 443,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 96,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-events"
+			],
+			"delta": 814,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 1071,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-locators"
+			],
+			"delta": -100,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime"
+			],
+			"delta": 81,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 762,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"serializer/protocol-event-host"
+			],
+			"set": 180,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"serializer/protocol-record-keys"
+			],
+			"set": 1091,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"serializer/protocol-record-templates"
+			],
+			"set": 1699,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"serializer/protocol-shared-records-decode"
+			],
+			"set": 1968,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"serializer/protocol-templated-lists"
+			],
+			"set": 434,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"web/fns/lost-host"
+			],
+			"set": 536,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"web/inline/resume-errors"
+			],
+			"set": 514,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"web/fns/served-census-repair"
+			],
+			"delta": 10592,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"web/resume-anchor-census"
+			],
+			"delta": 108,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-ssr",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 2661,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-ssr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 4845,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"serializer/protocol-event-host"
+			],
+			"set": 180,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/lost-host"
+			],
+			"set": 3688,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"runtime/graph"
+			],
+			"delta": 293,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/dom-journal"
+			],
+			"delta": 37,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/arm-gate"
+			],
+			"delta": 31,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 199,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/ssr"
+			],
+			"delta": 78,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/inline/resume-errors"
+			],
+			"delta": 322,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/prerender/evaluator"
+			],
+			"delta": -40,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/prerender/owning-surface"
+			],
+			"delta": -121,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume"
+			],
+			"delta": 90,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-anchor-census"
+			],
+			"delta": 1176,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-records"
+			],
+			"delta": 372,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"delta": 443,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 96,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-events"
+			],
+			"delta": 814,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 1071,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-locators"
+			],
+			"delta": -100,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime"
+			],
+			"delta": 81,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 192,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 742,
+			"reason": "A node that outside code adds, moves or takes out costs at most its own part: blocks are found by their comments' names, lists and copies are checked where they are read, and the repair itself is a file only a changed page downloads. Whole-runtime pages grow 0.7 KB gzip of 58 KB; js-framework 1 B.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 735,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 735,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 735,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 906,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 1309,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 1096,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 252,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": -1926,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 34,
+			"reason": "The boot keeps the list of elements the browser received, so a later press can tell whether the page was changed: 34 characters run at load, measured the same on three docs pages against the parent commit. The rest of the distance to the anchor was on the parent already.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 34,
+			"reason": "The boot keeps the list of elements the browser received, so a later press can tell whether the page was changed: 34 characters run at load, measured the same on three docs pages against the parent commit. The rest of the distance to the anchor was on the parent already.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 34,
+			"reason": "The boot keeps the list of elements the browser received, so a later press can tell whether the page was changed: 34 characters run at load, measured the same on three docs pages against the parent commit. The rest of the distance to the anchor was on the parent already.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"serializer/protocol-event-host"
+			],
+			"set": 180,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/lost-host"
+			],
+			"set": 3688,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/resume-entry"
+			],
+			"delta": 302,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/dom-journal"
+			],
+			"delta": 37,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/row-mint"
+			],
+			"delta": 18,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/served-census-repair"
+			],
+			"delta": 10474,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/text-node"
+			],
+			"delta": 407,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/inline/resume-errors"
+			],
+			"delta": 322,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-document-common"
+			],
+			"delta": 86,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-resume"
+			],
+			"delta": 584,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume"
+			],
+			"delta": 90,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-anchor-census"
+			],
+			"delta": 1176,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-arm-records"
+			],
+			"delta": 372,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-branches"
+			],
+			"delta": 443,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-commit-arm"
+			],
+			"delta": 96,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-events"
+			],
+			"delta": 814,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 1090,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-locators"
+			],
+			"delta": -100,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime"
+			],
+			"delta": 81,
+			"reason": "A page that outside code changed before the first press keeps every part it did not touch: blocks are found by name, lists are checked when they wire, a lost part is named. 0.7 KB gzip on full-runtime pages; the repair and the messages are files only a changed page downloads.",
+			"date": "2026-12-23"
+		}
+	]
+}

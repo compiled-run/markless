@@ -1,6 +1,7 @@
 import type { DomJournalEntry, DomJournalResult, RuntimeGraph } from '@markless/runtime';
 import { loadRangeJournal } from './dom-journal-load.ts';
-import { marklessElementAt, pageCommentCensus } from './resume-anchor-census.ts';
+import { blockComments, marklessElementAt, servedBetween } from './resume-anchor-census.ts';
+import { reportLostPlace } from './inline/resume-errors.ts';
 import { composedArmRecordQualifier } from './resume-handle-qualifier.ts';
 import type {
 	ResumeBehaviorRecord,
@@ -40,7 +41,7 @@ export function wireBranches(input: any) {
 			wiredEscalationIds,
 		},
 	);
-	for (const branch of materializeBranchLocators(input.root, input.view.branches ?? []))
+	for (const branch of materializeBranchLocators(input.root, input.view.branches ?? [], input.disposed?.()))
 		wireBranchRecord(branch);
 	for (const record of input.view.branches ?? [])
 		if (record.armBoundaryId && !record.symbolId) wireEscalatedRecord(record);
@@ -241,7 +242,13 @@ function createBranchRegistration(
 					graphNodeId: read.graphNodeId,
 					path: read.path,
 					async run() {
-						if (!wired()) return release();
+						if (!wired()) {
+							if ((branch.startAnchor as { readonly parentNode?: unknown }).parentNode === null)
+								void import('./fns/lost-host.ts').then((lost) =>
+									lost.reportLostBlock(input.root, branch.startAnchor, () => branchesById.get(branch.id) === branch),
+								);
+							return release();
+						}
 						// Hold the prior arm while the deciding async computed re-runs (the branch's only test read).
 						if (kind === 'test' && input.holdPendingFlip?.(read.graphNodeId)) return;
 						const arm = branch.testReads.length
@@ -535,9 +542,10 @@ function isDecidedBranch(branch: {
 function materializeBranchLocators(
 	root: ResumeDomElement,
 	branches: NonNullable<ResumeViewRecord['branches']>,
+	left?: boolean,
 ): Array<RegisteredResumeBranch> {
 	const records: RegisteredResumeBranch[] = [],
-		comments = pageCommentCensus(root);
+		comment = blockComments(root, 'branch', branches);
 	for (const branch of branches) {
 		if (!branch.symbolId || !branch.testReads?.length) {
 			if (!isDecidedBranch(branch)) continue;
@@ -547,14 +555,22 @@ function materializeBranchLocators(
 		const live = isLiveComment(branch.startAnchor) && isLiveComment(branch.endAnchor);
 		const startAnchor = live
 				? (branch.startAnchor as unknown as ResumeDomComment)
-				: comments[branch.startAnchor.index],
+				: comment(branch.id, branch.startAnchor.index),
 			endAnchor = live
 				? (branch.endAnchor as unknown as ResumeDomComment)
-				: comments[branch.endAnchor.index];
-		if (!startAnchor)
-			throw missingCommentAnchorError(branch.id, 'startAnchor', branch.startAnchor.index);
-		if (!endAnchor)
-			throw missingCommentAnchorError(branch.id, 'endAnchor', branch.endAnchor.index);
+				: comment(branch.id, branch.endAnchor.index, true);
+		if (!startAnchor || !endAnchor) {
+			reportLostPlace(
+				root,
+				missingCommentAnchorError(
+					branch.id,
+					startAnchor ? 'endAnchor' : 'startAnchor',
+					branch[startAnchor ? 'endAnchor' : 'startAnchor'].index,
+				),
+				left,
+			);
+			continue;
+		}
 		records.push({ ...branch, startAnchor, endAnchor } as RegisteredResumeBranch);
 	}
 	return records;
@@ -563,6 +579,8 @@ function materializeBranchLocators(
 // The arm is its anchors' siblings between them; walking from the root per branch made resume quadratic.
 function nodesBetweenAnchors(startAnchor: ResumeDomNode, endAnchor: ResumeDomNode): ResumeDomNode[] {
 	type Sibling = ResumeDomNode & { readonly nextSibling?: Sibling | null };
+	const served = servedBetween(startAnchor, endAnchor);
+	if (served) return served;
 	const nodes: ResumeDomNode[] = [];
 	for (let node = (startAnchor as Sibling).nextSibling; node && node !== endAnchor; node = node.nextSibling)
 		nodes.push(node);

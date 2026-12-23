@@ -208,6 +208,10 @@ type InlineRoot = HTMLElement &
 		__marklessCensus?: Array<Element | null>;
 		// Set when that census no longer matches what the server counted; resume renumbers it.
 		__marklessShifted?: number;
+		// Every element the boot found on the parsed page, kept by reference.
+		__marklessServed?: Iterable<Element> & ArrayLike<Element>;
+		// Pins the census once, from whichever startup script needs it first.
+		__mPin?: () => void;
 	};
 type InlineDispatchInput = {
 	readonly root: InlineRoot;
@@ -458,7 +462,7 @@ function runInlineResumerStorageWake(
 export function createInlineResumerOverlayPrimerSource(
 	resumeModuleUrl: string | undefined,
 ): string {
-	return `;(${withPageMarkers(runInlineResumerOverlayPrimer.toString())})(${JSON.stringify(resumeModuleUrl)},${INLINE_MODULE_LOADER_SOURCE});`;
+	return `;(${runInlineResumerOverlayPrimer.toString()})(${JSON.stringify(resumeModuleUrl)},${INLINE_MODULE_LOADER_SOURCE});`;
 }
 
 // The page's event names vary, so a precompiled boot cannot bake them in. The
@@ -538,6 +542,10 @@ function runPrerenderSettleBoot(
 		currentScript?.getAttribute?.('data-markless-resume-module') ?? fallbackResumeModuleUrl;
 	if (!root || !resumeModuleUrl) return;
 	const life = (root.__mL ||= {});
+	root.__marklessServed = root.querySelectorAll('*');
+	root.__mPin = () => {
+		if (!root.__marklessCensus) census(root, pathsAttribute);
+	};
 	const settleModuleUrl = currentScript?.getAttribute?.('data-markless-settle-module');
 	const planScript = root.querySelector('script[type="markless/fill-plan"]');
 	const filled: Array<readonly [Node, Node]> = [];
@@ -585,7 +593,7 @@ function runPrerenderSettleBoot(
 	const dispatch = (event: Event): unknown => {
 		if (root.__mL !== life) return root.removeEventListener(event.type, dispatch, true);
 		root.__marklessDelegatedDispatch = true;
-		if (!root.__marklessCensus) census(root, pathsAttribute);
+		root.__mPin!();
 		replay(event.target as Element);
 		// Queued, not dropped: a gesture arriving before the arm settles
 		// waits for the fill. Dispatching it first would boot a runtime whose
@@ -675,6 +683,8 @@ function runPrerenderSettleBoot(
 					},
 				});
 				filled.push(anchors);
+				// The fill is Markless' own change, not one from outside.
+				root.__marklessShifted ??= 0;
 				// The wake reads the boundary's own node with an empty path to get a
 				// SNAPSHOT (that is the graph's shape for an async computed); every
 				// other read is a plain value walk.
@@ -902,13 +912,17 @@ function runPrerenderInlineResumer(
 		currentScript?.getAttribute?.('data-markless-resume-module') ?? fallbackResumeModuleUrl;
 	if (!root || !resumeModuleUrl) return;
 	const life = (root.__mL ||= {});
+	root.__marklessServed = root.querySelectorAll('*');
+	root.__mPin = () => {
+		if (!root.__marklessCensus) census(root, pathsAttribute);
+	};
 	// One import promise for this root, not one per event: same FIFO rule the
 	// classic resumer's `forward` follows.
 	let loaded: Promise<InlineResumeModule> | undefined;
 	const dispatch = (event: Event): unknown => {
 		if (root.__mL !== life) return root.removeEventListener(event.type, dispatch, true);
 		root.__marklessDelegatedDispatch = true;
-		if (!root.__marklessCensus) census(root, pathsAttribute);
+		root.__mPin!();
 		const handling = (root.__mH ||= new Map());
 		let settle: (() => void) | undefined;
 		// A followed link is the navigation itself: it holds none back.
@@ -1022,15 +1036,7 @@ function runInlineResumerOverlayPrimer(
 		if ((event as KeyboardEvent).key === 'Escape')
 			root.__marklessOverlayPrimedDismissal = 'escape';
 		if (root.__marklessDelegatedDispatch === true) return;
-		if (!root.__marklessCensus) {
-			const census: Element[] = [root];
-			const walker = document.createTreeWalker(root, 129);
-			for (let next = walker.nextNode(); next; next = walker.nextNode())
-				if (next.nodeType !== 8) census.push(next as Element);
-				else if ((next as Comment).data === __MARKLESS_PAGE_START__) census.length = 1;
-				else if ((next as Comment).data === __MARKLESS_PAGE_END__) break;
-			root.__marklessCensus = census;
-		}
+		root.__mPin?.();
 		setTimeout(() => {
 			if (root.__marklessDelegatedDispatch === true || root.__mL !== life) return;
 			root.__marklessDelegatedDispatch = true;
@@ -1094,18 +1100,19 @@ function runInlineResumer(
 		__MARKLESS_INLINE_RESUME_MODULE_URL__;
 	if (!root || !resumeModuleUrl) return;
 	const life = (root.__mL ||= {});
+	root.__marklessServed = root.querySelectorAll('*');
 	const [eventNames, nestedEventNames, flags] = page;
 	let forwardsUnknownElements = !!(flags & 1);
 	// Reuse the import promise to preserve native event arrival order.
 	// The shell's DOM order, pinned once the page is idle or at the first forward, before any arm commits.
-	const pin = () => {
+	const pin = (root.__mPin = () => {
 		if (
 			root.__mL === life &&
 			!root.__marklessCensus &&
 			!__MARKLESS_INLINE_CENSUS__(root, __MARKLESS_INLINE_PATHS_ATTRIBUTE__)[0]
 		)
 			forwardsUnknownElements = true;
-	};
+	});
 	addEventListener('load', () => (globalThis.requestIdleCallback || setTimeout)(pin), {
 		once: true,
 	});

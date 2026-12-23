@@ -20,24 +20,24 @@ export const entry: ErrorEntry = {
 		},
 		{
 			id: 'f1',
-			file: 'packages/web/src/inline/resume-errors.ts',
+			file: 'packages/web/src/fns/lost-host.ts',
 		},
 		{
 			id: 'f2',
-			file: 'packages/web/src/resume-arm-records.ts',
+			file: 'packages/web/src/fns/served-census-repair.ts',
 		},
 		{
 			id: 'f3',
-			file: 'packages/web/src/resume-async-boundaries.ts',
+			file: 'packages/web/src/inline/resume-errors.ts',
 		},
 		{
 			id: 'f4',
-			file: 'packages/web/src/resume-branches.ts',
+			file: 'packages/web/src/resume-arm-records.ts',
 		},
 		{
 			id: 'f5',
-			file: 'packages/web/src/resume-commit-arm.ts',
+			file: 'packages/web/src/resume-async-boundaries.ts',
 		},
 	],
-	moreSources: 1,
+	moreSources: 3,
 };

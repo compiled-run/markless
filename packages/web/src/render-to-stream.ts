@@ -734,9 +734,10 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 	// One executor serves every streamed page in the document, so a boot imports the arm's own root's module.
 	const wake = resumeModuleUrl
 		? `
-		const rec = d.querySelector('script[type="${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}"][data-boundary="' + id + '"]');
+		const rec = kept.find((x) => x.type === '${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}' && x.dataset.boundary === id);
 		const r = s.parentElement && s.parentElement.closest && s.parentElement.closest('[data-async-container]');
 		if (!rec || !r) return;
+			(r.__marklessKept ||= []).push(...kept);
 			const records = (JSON.parse(rec.textContent || 'null') || [])[1] || {};
 			const names = new Set(records.eventNames || (records.events || []).map((x) => x.eventName));
 			const armEnd = e;
@@ -781,7 +782,7 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 	let last = -1 / 0;
 	let scheduled = false;
 	const idle = [];
-	const commit = (id) => {
+	const commit = (id, kept) => {
 	const w = d.createTreeWalker(d.body, 128);
 	let s, e, n;
 	while ((n = w.nextNode())) {
@@ -791,21 +792,24 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 	if (!s || !e || s.parentNode !== e.parentNode) throw new Error('MARKLESS_STREAM_ARM_ANCHORS_MISSING: ' + id);
 	const root = s.parentElement && s.parentElement.closest && s.parentElement.closest('[data-async-container]');
 	if (root && !root.__marklessComments) {
-		const c = [root], m = [], cw = d.createTreeWalker(root, 129);
+		const m = [], cw = d.createTreeWalker(root, 128);
 		for (let x; (x = cw.nextNode());)
-			if (x.nodeType !== 8) c.push(x);
-			else if (x.data === ${JSON.stringify(PROTOCOL_CONTAINER_START_COMMENT)}) (c.length = 1), (m.length = 0);
+			if (x.data === ${JSON.stringify(PROTOCOL_CONTAINER_START_COMMENT)}) m.length = 0;
 			else if (x.data === ${JSON.stringify(PROTOCOL_CONTAINER_END_COMMENT)}) break;
 			else m.push(x);
 		root.__marklessComments = m;
-		root.__marklessCensus ||= c;
+		root.__marklessServed ||= root.querySelectorAll('*');
 	}
 	if (root && root.__mArmLive && root.__mArmLive(id)) return;
 	if (root && root.__mAdopted) return;
 	const tpl = d.querySelector('template[m\\\\:arm="' + id + '"]');
 	if (!tpl) throw new Error('MARKLESS_STREAM_ARM_TEMPLATE_MISSING: ' + id);
-	while (s.nextSibling && s.nextSibling !== e) s.parentNode.removeChild(s.nextSibling);
+	const size = () => (root ? root.getElementsByTagName('*').length : 0), was = size();
+	while (s.nextSibling && s.nextSibling !== e) (s.nextSibling.__marklessSwapped = 1), s.parentNode.removeChild(s.nextSibling);
+	s.__marklessServed = tpl.content.querySelectorAll('*');
+	if (root) (root.__marklessArmLists ||= []).push(s.__marklessServed);
 	s.parentNode.insertBefore(tpl.content, e);
+	if (root) root.__marklessGrown = (root.__marklessGrown || 0) + size() - was;
 	tpl.remove();${wake}
 	};
 	const flush = () => {
@@ -816,11 +820,11 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 			moved = false;
 			for (let i = 0; i < queue.length; i++) {
 				if (queue[i][1].some((dep) => !done.has(dep))) continue;
-				const id = queue.splice(i--, 1)[0][0];
+				const [id, , kept] = queue.splice(i--, 1)[0];
 				done.add(id);
 				moved = true;
 				last = performance.now();
-				try { commit(id); } catch (error) { setTimeout(() => { throw error; }); }
+				try { commit(id, kept); } catch (error) { setTimeout(() => { throw error; }); }
 			}
 		}
 		for (const f of idle.splice(0)) f();
@@ -832,7 +836,10 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 		if (!paint) return void requestAnimationFrame(flush);
 		setTimeout(flush, Math.max(paint.startTime + ${String(MARKLESS_PENDING_MIN_VISIBLE_MS)}, last + ${String(MARKLESS_REVEAL_TRAIN_CADENCE_MS)}) - performance.now());
 	};
-	const arm = (id, deps) => { queue.push([id, deps || []]); schedule(); };
+	const arm = (id, deps) => {
+		queue.push([id, deps || [], [...d.querySelectorAll('script[type^="markless/"]')]]);
+		schedule();
+	};
 	arm.idle = (f) => (scheduled ? idle.push(f) : f());
 	arm.flush = flush;
 	return arm;

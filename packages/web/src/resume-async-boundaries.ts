@@ -1,6 +1,6 @@
 import type { DomJournalEntry, DomJournalResult, RuntimeGraph } from '@markless/runtime';
-import { RuntimeResumeError, runtimeResumeError } from './inline/resume-errors.ts';
-import { pageCommentCensus } from './resume-anchor-census.ts';
+import { reportLostPlace, RuntimeResumeError, runtimeResumeError } from './inline/resume-errors.ts';
+import { blockComments } from './resume-anchor-census.ts';
 import type {
 	ElementHandleRegistry,
 	ResumeAsyncBoundaryRead,
@@ -104,15 +104,22 @@ function materializeAsyncBoundaryLocators(
 	root: ResumeDomElement,
 	boundaries: ResumeViewRecord['asyncBoundaries'],
 ): Map<string, ResumeAsyncBoundaryRecord> {
-	const comments = pageCommentCensus(root),
+	const comment = blockComments(root, 'async', boundaries),
 		byId = new Map<string, ResumeAsyncBoundaryRecord>();
 	for (const boundary of boundaries) {
-		const startAnchor = comments[boundary.startAnchor.index],
-			endAnchor = comments[boundary.endAnchor.index];
-		if (!startAnchor)
-			throw missingCommentAnchorError(boundary.id, 'startAnchor', boundary.startAnchor.index);
-		if (!endAnchor)
-			throw missingCommentAnchorError(boundary.id, 'endAnchor', boundary.endAnchor.index);
+		const startAnchor = comment(boundary.id, boundary.startAnchor.index),
+			endAnchor = comment(boundary.id, boundary.endAnchor.index, true);
+		if (!startAnchor || !endAnchor) {
+			reportLostPlace(
+				root,
+				missingCommentAnchorError(
+					boundary.id,
+					startAnchor ? 'endAnchor' : 'startAnchor',
+					boundary[startAnchor ? 'endAnchor' : 'startAnchor'].index,
+				),
+			);
+			continue;
+		}
 		byId.set(boundary.id, {
 			id: boundary.id,
 			runnerGraphNodeId: boundary.runnerGraphNodeId,

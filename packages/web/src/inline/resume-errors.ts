@@ -1,3 +1,4 @@
+import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../../serializer/src/protocol-locator-paths.ts';
 import type { ProtocolViewPayload } from '../../../serializer/src/protocol.ts';
 
 export type RuntimeResumeErrorCode =
@@ -61,6 +62,17 @@ export function ambiguousElementHandleError(
 		'MARKLESS_ELEMENT_HANDLE_INSTANCE_AMBIGUOUS',
 		`Element handle ${handleIdOrName} is registered by ${registrations} rendered widgets on this page, and the reading handler named no instance. Read the handle from a part of the widget that binds it.`,
 	);
+}
+/**
+ * A served page's places were measured, so one that is missing was taken by code outside Markless: it is
+ * reported and costs its own part. Without the measurement it is thrown, so a refused wake can retry; so is
+ * one looked up after the page itself changed (`left`), where the wake that asked is over.
+ */
+export function reportLostPlace(root: unknown, error: Error, left?: boolean): void {
+	if (left || !(root as Element).getAttribute?.(PROTOCOL_LOCATOR_PATHS_ATTRIBUTE)) throw error;
+	error.message +=
+		' Code outside Markless changed this part before the page woke, so it no longer updates; the rest of the page does.';
+	globalThis.reportError?.(error);
 }
 export function domOrderCommentLocator(index: number): string {
 	return `dom-order-comment:${index}`;

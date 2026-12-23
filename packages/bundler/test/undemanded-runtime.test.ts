@@ -273,3 +273,14 @@ test('a page whose rows are components lets every feature module be judged', asy
 		for (const id of used) expect(undemanded).not.toContain(id);
 	}
 });
+
+test('code only a changed page runs never travels with code every page loads', () => {
+	const changedPage = [
+		'/repo/packages/web/src/fns/served-census-repair.ts',
+		'/repo/packages/web/src/fns/lost-host.ts',
+	];
+	for (const demandMaps of [[demand()], [undefined], []])
+		expect([...undemandedRuntimeModules({ demandMaps, moduleIds: changedPage })]).toEqual(
+			changedPage,
+		);
+});

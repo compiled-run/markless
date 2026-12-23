@@ -172,7 +172,11 @@ const resumeOnDemandEntries = [
 // the rest, where it used to stop updating: 39,553 -> 40,005 raw source, one branch behind __MARKLESS_UNBUILT_ROWS__ in
 // resume-keyed-repeats.ts. A build with no such list compiles it out and ships the same bytes (joined-repeat-keys-build
 // compares the two outputs; the three bundle-size apps are unchanged file by file).
-const sourceByteLimit = 40005;
+// 2026-12-23: a node that code outside Markless added, moved or took out before the wake costs at most its own part, where
+// one used to end the whole page: 40,005 -> 44,140 raw source, finding a block by its comment's name (resume-anchor-census.ts),
+// checking a served list when it wires (resume-keyed-repeats.ts) and going on without a lost place. The repair is a file only
+// a changed page downloads; untouched pages ship 0.7 KB more gzip of 58 KB (todomvc, chat) and 1 B more on js-framework.
+const sourceByteLimit = 44140;
 
 const forbiddenClosureFiles = [
 	'packages/web/src/resume.ts',

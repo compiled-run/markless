@@ -27,6 +27,8 @@ export type CodePrefetchInput = {
 	readonly blocks: Readonly<Record<string, readonly string[]>>;
 	/** The chunks a chunk imports a task after it runs, read from its code: the bundler's warm packs. */
 	readonly warmImports: (code: string) => readonly string[];
+	/** Whether a module runs only on a page other code changed; the bundler names them. */
+	readonly changedPageOnly: (moduleId: string) => boolean;
 	/** The import map the built pages carry, from bare chunk name to URL. */
 	readonly importMap: Readonly<Record<string, string>>;
 	/** Files the workers download themselves, such as the parser binary, by built file name. */
@@ -48,6 +50,10 @@ export function codePrefetchManifest(bundle: PrefetchBundle, input: CodePrefetch
 		if (!url?.startsWith(input.base)) throw new Error(`${from} warms ${specifier}, which the import map does not name`);
 		return url.slice(input.base.length);
 	};
+	const onlyChangedPages = (fileName: string): boolean => {
+		const output = bundle[fileName];
+		return output?.type === 'chunk' && output.moduleIds.some(input.changedPageOnly);
+	};
 	// The frame's runtime code loads pieces of itself lazily, so its closure follows `import()` too, except
 	// from the chunk holding the frame's table of every runtime module, which a block reaches only by its own imports.
 	const closure = (roots: readonly string[], into = new Set<string>(), lazy = false): Set<string> => {
@@ -60,7 +66,8 @@ export function codePrefetchManifest(bundle: PrefetchBundle, input: CodePrefetch
 			if (output?.type !== 'chunk') continue;
 			stack.push(...output.imports);
 			for (const specifier of input.warmImports(output.code)) stack.push(fileOf(fileName, specifier));
-			if (lazy && !output.moduleIds.includes(input.runtimeTable)) stack.push(...output.dynamicImports);
+			if (lazy && !output.moduleIds.includes(input.runtimeTable))
+				stack.push(...output.dynamicImports.filter((file) => !onlyChangedPages(file)));
 		}
 		return into;
 	};

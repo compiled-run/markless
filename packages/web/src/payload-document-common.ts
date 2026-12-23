@@ -21,6 +21,7 @@ export type PayloadScriptElement = {
 
 export type PayloadScriptDocument = {
 	readonly querySelector: (selector: string) => PayloadScriptElement | null;
+	readonly __marklessServed?: ArrayLike<PayloadScriptElement & { readonly type?: string }>;
 };
 
 export type ResumePayloadDocumentInput = Omit<
@@ -72,7 +73,10 @@ function readPayloadScriptFromDocument(
 	type: RuntimePayloadType,
 ): string {
 	const selector = `script[type="${type}"]`;
-	const element = document.querySelector(selector);
+	// The boot's list still holds a script code outside Markless took out while the wake's files loaded.
+	const element =
+		document.querySelector(selector) ??
+		Array.from(document.__marklessServed ?? []).find((served) => served.type === type);
 	if (!element)
 		throw new RuntimePayloadError({
 			code: 'MARKLESS_PAYLOAD_INVALID',

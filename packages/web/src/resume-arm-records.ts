@@ -2,6 +2,7 @@ import type { RuntimeGraph } from '@markless/runtime';
 import {
 	mismatchedElementLocatorError,
 	missingElementLocatorError,
+	reportLostPlace,
 	runtimeResumeError,
 } from './inline/resume-errors.ts';
 import { marklessElementAt, pageCommentCensus } from './resume-anchor-census.ts';
@@ -171,6 +172,7 @@ type ArmMaterializeInput = {
 	readonly endAnchor?: ResumeDomComment;
 	readonly armRecords: ResumeArmRecordSet;
 	readonly elementsByHostId?: ReadonlyMap<string, ResumeDomElement>;
+	readonly disposed?: () => boolean;
 };
 
 // Registers one arm record set against the live DOM at (anchor offset +
@@ -191,14 +193,24 @@ export function materializeArmRecords(input: ArmMaterializeInput) {
 	void exhaustive;
 	const byHostId = new Map<string, ResumeDomElement>(input.elementsByHostId);
 	if (input.armRecords.locators.length) {
-		const { elements, offset } = elementsAndAnchorOffset(input.root, input.startAnchor);
+		const { elements, offset } = elementsAndAnchorOffset(
+			input.root,
+			input.startAnchor,
+			input.armRecords.locators,
+		);
 		for (const locator of input.armRecords.locators) {
 			const element = elements[offset + locator.index];
-			if (!element) throw missingElementLocatorError(locator);
 			const expected = locator.tagName.toLowerCase();
-			const actual = element.tagName.toLowerCase();
-			if (expected !== '*' && actual !== expected) {
-				throw mismatchedElementLocatorError(locator, actual);
+			const actual = element?.tagName.toLowerCase();
+			if (!element || (expected !== '*' && actual !== expected)) {
+				reportLostPlace(
+					input.root,
+					element
+						? mismatchedElementLocatorError(locator, actual!)
+						: missingElementLocatorError(locator),
+					input.disposed?.(),
+				);
+				continue;
 			}
 			byHostId.set(locator.hostNodeId, element);
 		}
@@ -230,6 +242,10 @@ function materializeArmBranchRecords(
 	if (!records.length) return [];
 	const planned = (anchor: ResumeArmBranchRecord['startAnchor']) =>
 		anchor as { readonly strategy?: string; readonly index?: number } | undefined;
+	const lost = (error: Error): [] => {
+		reportLostPlace(input.root, error, input.disposed?.());
+		return [];
+	};
 	// A composed child's own branch arrives still spelling the index it counted in
 	// its OWN module's census, which names nothing here; its anchors carry its page id.
 	const composed = (record: ResumeArmBranchRecord) =>
@@ -239,7 +255,7 @@ function materializeArmBranchRecords(
 	)
 		? armBranchCommentCensus(input.root, input.startAnchor, input.endAnchor)
 		: [];
-	return records.map((record) => {
+	return records.flatMap((record): ResumeArmBranchRecord[] => {
 		if (composed(record)) {
 			const own = (mark: string) =>
 				census.find(
@@ -247,12 +263,13 @@ function materializeArmBranchRecords(
 				);
 			const startAnchor = own('');
 			const endAnchor = own('/');
-			if (!startAnchor || !endAnchor) throw missingComposedArmBranchAnchorError(record.id);
-			return { ...record, startAnchor, endAnchor };
+			if (!startAnchor || !endAnchor)
+				return lost(missingComposedArmBranchAnchorError(record.id));
+			return [{ ...record, startAnchor, endAnchor }];
 		}
 		const startIndex = planned(record.startAnchor)?.index;
 		const endIndex = planned(record.endAnchor)?.index;
-		if (startIndex === undefined || endIndex === undefined) return record;
+		if (startIndex === undefined || endIndex === undefined) return [record];
 		// A branch nested in another's arm is found by name: planned indexes count siblings only.
 		const named = (index: number, mark: string) =>
 			[census[index], ...census].find(
@@ -261,8 +278,8 @@ function materializeArmBranchRecords(
 			);
 		const startAnchor = named(startIndex, '');
 		const endAnchor = named(endIndex, '/');
-		if (!startAnchor || !endAnchor) throw missingArmBranchAnchorError(record.id, startIndex);
-		return { ...record, startAnchor, endAnchor };
+		if (!startAnchor || !endAnchor) return lost(missingArmBranchAnchorError(record.id, startIndex));
+		return [{ ...record, startAnchor, endAnchor }];
 	});
 }
 
@@ -310,12 +327,18 @@ function missingComposedArmBranchAnchorError(id: string): Error {
 	);
 }
 
-// Pre-order element walk (root included, matching dom-order locators) that
-// also reports how many elements precede the anchor — the arm's offset.
+type StreamedAnchor = ResumeDomComment & { __marklessServed?: ArrayLike<ResumeDomElement> };
+
+// The elements an arm's locators count, and where the arm starts among them: the streamed arm's
+// own list, else what the repair of a changed page found, else the pinned census, else the live page.
 function elementsAndAnchorOffset(
 	root: ResumeDomElement,
 	anchor: ResumeDomComment,
-): { readonly elements: ReadonlyArray<ResumeDomElement>; readonly offset: number } {
+	locators: ResumeArmRecordSet['locators'],
+): { readonly elements: ArrayLike<ResumeDomElement | null>; readonly offset: number } {
+	const own =
+		(anchor as StreamedAnchor).__marklessServed ?? root.__marklessArmElements?.(anchor, locators);
+	if (own) return { elements: own, offset: 0 };
 	const elements: ResumeDomElement[] = [];
 	let offset = -1;
 	(function visit(node: ResumeDomNode): void {

@@ -307,39 +307,75 @@ fixture.
 
 ### View locator materialization
 
-The v1 `markless/view` locator model uses a browser-native `TreeWalker` over
-`ELEMENT` and `COMMENT` nodes to materialize encoded DOM-order records onto the
-existing initially-rendered DOM. This is a locator-decoding step only:
+The v1 `markless/view` locator model counts the served page's elements and
+comments in DOM order. Resume turns those records into live nodes without
+trusting that the page still looks as it was served:
 
 ```txt
-markless/view locator stream
--> TreeWalker over existing DOM (the census)
--> if the container no longer holds the element count it was served with,
-   find each located host under its served parent instead of by position
--> attach records to real elements/comment anchors
+inline boot, as the page is parsed
+-> the browser's own static list of every element (kept by reference)
+first idle moment, or the first event
+-> the census: that list, trimmed to the page's elements
+resume
+-> locators read the census; blocks are found by their comment's own name
+-> only on a page changed from outside: the repair says which nodes were served
 ```
 
 A locator's DOM-order index counts every element the container was served
 with, so a third-party script that adds, removes or swaps an element before the
-page wakes would shift every later index. Resume does not trust positions alone
-for that reason. The container carries one `data-markless-paths` attribute
+page wakes would shift every later index. The boot therefore keeps
+`querySelectorAll('*')` of its container when it runs: the browser builds that
+list natively, the boot reads nothing from it during load, and because it holds
+element references, a later change moves no place in it. A streamed `@try` arm
+gets the same list of its own template before it is inserted.
+
+A block's comments carry the block's id, so a block is found by that name; its
+index among the page's comments is only where the search starts. A block whose
+comments are gone has no place left and is reported and skipped.
+
+Records that count children (a text node beside other nodes, a row's offset in
+its parent, a host's address in an arm) need to know which children were served.
+The resume module checks one thing before it reads any of them: whether the last
+served element still stands at its served place among the container's elements.
+Only when it does not, it imports `fns/served-census-repair`, which compares the
+page with the list, gives each parent whose children changed its nodes as served,
+puts back data scripts that were taken out, and reports each part that was taken
+out. A run of text nodes and page translation's `<font>` elements between two
+served nodes is one served text. A page nobody changed downloads none of this,
+and no page runs an observer or polls.
+
+The files a wake needs arrive after that check, and outside code can act in
+between. So each list compares its own last descendant with the boot's list when
+its rows are located, and leaves out children the list does not hold. A
+navigation that lands while the repair file arrives ends the waiting event: the
+arriving page has its own list and its own wake.
+
+The container also carries one `data-markless-paths` attribute
 (`PROTOCOL_LOCATOR_PATHS_ATTRIBUTE`), written by the server from the html it
 served: the served element count, then for every located host and each of its
 ancestors its parent, its parent's served element-child count, its place among
-those children and its tag. The inline boot walks the container once, when the
-loaded page is first idle, or at the first event it forwards (or the first
-deferred trigger) if that comes sooner, never during load: that is the moment
-the census is pinned, before the woken runtime commits any arm. The census holds
-element references, so a script that inserts elements after the pin moves no
-pinned element; one that removes or replaces a pinned element leaves that slot
-pointing at the detached element. When the
-count matches, the census is the walk. When it does not, each located element is
-matched by tag among its parent's children, scanning only as far as that
-parent's child count grew or shrank, so a change moves nothing outside the
-parent it happened in. Unlocated elements fill the census slots between located
-ones; extra elements are left out and missing ones leave null slots. Arm,
-boundary and keyed-row records already locate relative to their own comment
-anchor or row root, so they are unaffected by changes outside their range.
+those children and its tag, and a signature of the tags in order. When the
+census does not match the count or the signature, the page changed before the
+boot listed it. The repair then starts from what is certain, the hosts whose
+`m:on` names their event record and those hosts' ancestors, and places every
+other located element among its parent's children where the fewest nodes must
+have come or gone. Two places that explain the page equally well are no place:
+that element is reported and skipped, never guessed. A change this early can
+cost more than its own part: a node put inside a block that had not booted yet
+can stop the lists and open arms of that same block.
+
+What a change may cost:
+
+- Added nodes, attributes, split, wrapped or joined text, and wrappers around
+  served nodes cost nothing.
+- A removed or replaced part stops updating. The rest of the page answers, and
+  development and production both name what was lost: through `reportError` when
+  Markless needs the missing piece, through `console.warn` when it was only shown.
+- Data scripts taken out after the boot are read from the boot's list. Taken out
+  before the boot, the page cannot wake; it says so, and its links and forms
+  still work as plain html.
+- Without the paths attribute (a page the server did not measure) a missing
+  place is still thrown, so a refused wake can retry.
 
 A container that is an author's element (the router makes the document's
 `<body>` the container) can hold nodes the page did not render. The host closes
@@ -350,17 +386,15 @@ browser reads counts only the nodes between the two: the element census and its
 served count, comment-anchor indexes, and the child places the paths attribute
 records under the container. The server measures the page's html alone, so
 built resume modules hold the same positions whatever the document puts around
-the page. The census walk resets at the start comment and stops at the end
-comment in the same pass, so finding them costs no extra walk.
+the page. The two comments are direct children of the container, so trimming the
+list to the page reads only the container's own children.
 
 No static node gains an attribute: the paths ride on the container element only,
 and only event hosts carry `m:on`.
 A foreign change that removes or swaps a located element itself drops that one
 host. Under the paths attribute a host whose element is missing or has the wrong
 tag is reported through `reportError` and skipped, and the rest of the page
-resumes; development builds add which node now stands there and where. Without
-the attribute (a page the server did not measure) the mismatch is still a thrown
-`MARKLESS_RESUME_LOCATOR_MISMATCH`, so a refused wake can retry.
+resumes; development builds add which node now stands there and where.
 
 The resumer stores the result in internal side tables such as:
 
@@ -374,7 +408,7 @@ dynamic anchors such as branches, keyed lists, async boundaries, fragments, and
 streamed/patch segments. Static nodes should have no per-node attributes and no
 runtime record.
 
-This is deliberately not VDOM recovery. The `TreeWalker` pass does not
+This is deliberately not VDOM recovery. The census does not
 materialize component VNodes, child VNode trees, or client render functions. It
 only maps compact `markless/view` metadata to existing DOM nodes so later graph
 writes, events, visibility triggers, and behavior setup can address those nodes

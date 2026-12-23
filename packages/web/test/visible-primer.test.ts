@@ -1,7 +1,6 @@
 import {
 	ASYNC_PROTOCOL_VERSION,
 	PROTOCOL_EVENT_HOST_ATTRIBUTE,
-	PROTOCOL_LOCATOR_PATHS_ATTRIBUTE,
 	PROTOCOL_VISIBLE_EVENT_NAME,
 } from '@markless/serializer';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -28,12 +27,6 @@ const queryHosts = (hosts: readonly Host[], selector: string) =>
 		}),
 	);
 
-// The page's elements in DOM order, the way a tree walker over the container yields them.
-const elementWalker = (root: { getElementsByTagName?: (name: string) => ArrayLike<unknown> }) => {
-	const all = root.getElementsByTagName?.('*') ?? [];
-	let next = 0;
-	return { nextNode: () => all[next++] ?? null };
-};
 type Entry = { readonly target: Host; readonly isIntersecting: boolean };
 
 afterEach(() => {
@@ -42,18 +35,17 @@ afterEach(() => {
 
 // The visible lane of the shared deferred-trigger helper over a page whose first and last elements
 // host a visible record, the last one after another entry.
-function boot(options: { readonly startsRuntime?: boolean; readonly servedCount?: number } = {}) {
+function boot(options: { readonly startsRuntime?: boolean } = {}) {
 	const top = host('top', `${PROTOCOL_VISIBLE_EVENT_NAME}:0`);
 	const press = host('press', 'click:1');
 	const bottom = host('bottom', `click:2;${PROTOCOL_VISIBLE_EVENT_NAME}:3`);
+	const pin = vi.fn();
 	const root: Record<string, unknown> & { name: string } = {
 		name: 'root',
-		getElementsByTagName: () => [top, press, bottom],
 		querySelectorAll: (selector: string) => queryHosts([top, press, bottom], selector),
-		getAttribute: (name: string) =>
-			name === PROTOCOL_LOCATOR_PATHS_ATTRIBUTE && options.servedCount !== undefined
-				? String(options.servedCount)
-				: null,
+		getAttribute: () => null,
+		// The base boot's: the helper asks for the pin and never lists the page itself.
+		__mPin: pin,
 	};
 	let callback: ((entries: Entry[]) => void) | undefined;
 	const observed = new Set<Host>();
@@ -82,7 +74,6 @@ function boot(options: { readonly startsRuntime?: boolean; readonly servedCount?
 				getAttribute: (name: string) =>
 					name === 'data-markless-resume-module' ? '/build/resume.js' : null,
 			},
-			createTreeWalker: elementWalker,
 		},
 		FakeObserver,
 		load,
@@ -90,6 +81,7 @@ function boot(options: { readonly startsRuntime?: boolean; readonly servedCount?
 	const settle = () => new Promise((resolve) => setTimeout(resolve));
 	return {
 		root,
+		pin,
 		top,
 		press,
 		bottom,
@@ -108,7 +100,7 @@ test('boot observes only visible hosts and fetches nothing before an intersectio
 	f.intersect(f.bottom, false);
 	expect(f.load).not.toHaveBeenCalled();
 	expect(f.root.__marklessDelegatedDispatch).toBeUndefined();
-	expect(f.root.__marklessCensus).toBeUndefined();
+	expect(f.pin).not.toHaveBeenCalled();
 });
 
 test('the first intersection forwards the visible host once, with no gesture', async () => {
@@ -125,16 +117,8 @@ test('the first intersection forwards the visible host once, with no gesture', a
 	expect(f.root.__marklessDelegatedDispatch).toBeUndefined();
 	expect([...f.observed]).toEqual([f.bottom]);
 	expect((f.root.__mFired as WeakSet<Host>).has(f.top)).toBe(true);
-	expect(f.root.__marklessCensus).toEqual([f.root, f.top, f.press, f.bottom]);
-	expect(f.root.__marklessShifted).toBeUndefined();
-});
-
-test('the first claim marks the census shifted when it no longer matches the served count', async () => {
-	const f = boot({ servedCount: 3 });
-	f.intersect(f.top);
-	await f.settle();
-	expect(f.root.__marklessCensus).toHaveLength(4);
-	expect(f.root.__marklessShifted).toBe(1);
+	expect(f.pin).toHaveBeenCalledOnce();
+	expect(f.pin.mock.invocationCallOrder[0]).toBeLessThan(f.load.mock.invocationCallOrder[0]!);
 });
 
 // A wake-channel page starts one trigger group's runtime per host, so later hosts still forward; a full runtime ignores them and fires its own.

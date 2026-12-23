@@ -243,8 +243,12 @@ async function marklessResumeContainerEvent(input) {
 }
 export function resumeContainerEvent(input) {
 	const root = input.root;
-	if (input.eventIndex >= 0) input = { ...input, eventRecord: (root.__mE ||= JSON.parse(root.querySelector('script[type="markless/view"]').textContent).events)[input.eventIndex] };
-	if (root.__marklessShifted) return import('@markless/web/fns/served-census-repair').then((census) => (census.marklessRepairCensus(root), resumeContainerEvent(input)));
+	root.__mPin?.();
+	const served = root.__marklessServed, last = served?.length - 1;
+	root.__marklessShifted ??= last >= 0 && root.getElementsByTagName('*')[last + (root.__marklessGrown ?? 0)] !== served[last] ? 2 : 0;
+	const life = root.__mL;
+	if (root.__marklessShifted) return import('@markless/web/fns/served-census-repair').then((census) => { if (root.__mL === life) return census.marklessRepairCensus(root), resumeContainerEvent(input); });
+	if (input.eventIndex >= 0) input = { ...input, eventRecord: (root.__mE ||= JSON.parse((root.querySelector('script[type="markless/view"]') ?? [...root.__marklessServed].find(element => element.type === "markless/view")).textContent).events)[input.eventIndex] };
 	if (!root.__marklessDispatch) {
 		let handler = marklessResumeContainerEvent, tail = Promise.resolve(), done = tail, lastEvent = null, lastEventTime = undefined, seen = new WeakMap(), life = root.__mL;
 		root.__marklessRegisterDispatch = next => {

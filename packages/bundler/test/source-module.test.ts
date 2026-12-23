@@ -310,6 +310,7 @@ test('emitResumeModule keeps trigger staging behind the prerender wake boundary'
 				eventName: 'click',
 				hostIndex: -1,
 				hostTagName: '*',
+				branchId: 'player',
 				branchStartIndex: 0,
 				branchEndIndex: 1,
 				hostPath: [0],

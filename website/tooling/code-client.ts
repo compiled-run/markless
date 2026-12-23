@@ -26,10 +26,12 @@ async function siteRuntimeSources(): Promise<Record<string, string[]>> {
 	return JSON.parse(stdout) as Record<string, string[]>;
 }
 
-async function warmPackReader(): Promise<(code: string) => string[]> {
+async function bundlerFacts(): Promise<{
+	readonly warmEvaluatedImports: (code: string) => string[];
+	readonly isChangedPageModule: (moduleId: string) => boolean;
+}> {
 	const core = createRequire(createRequire(import.meta.url).resolve('@markless/core'));
-	const preload = await import(pathToFileURL(core.resolve('@markless/bundler/preload')).href);
-	return preload.warmEvaluatedImports;
+	return import(pathToFileURL(core.resolve('@markless/bundler/preload')).href);
 }
 
 /** The import map the bundler wrote into a built page. */
@@ -341,6 +343,7 @@ export function codeClient(): Plugin[] {
 					const file = join(dir, CODE_FRAME_FILE);
 					const frameHtml = readFileSync(file, 'utf8');
 					writeFileSync(file, dropSitePreloads(frameHtml));
+					const facts = await bundlerFacts();
 					const manifest = codePrefetchManifest(bundle as unknown as PrefetchBundle, {
 						base,
 						sessionEntry: BROWSER_ENTRIES['virtual:code-session-url']!.file,
@@ -350,7 +353,8 @@ export function codeClient(): Plugin[] {
 						frameFile: `${base}${CODE_FRAME_FILE}`,
 						blocks: await runtimeSources!,
 						workerAssets: parserFile ? [parserFile] : [],
-						warmImports: await warmPackReader(),
+						warmImports: facts.warmEvaluatedImports,
+						changedPageOnly: facts.isChangedPageModule,
 						importMap: importMapOf(frameHtml),
 					});
 					const listed = [manifest.session, manifest.live, manifest.cache, ...Object.values(manifest.blocks)].flat();

@@ -22,7 +22,8 @@ import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record
 import { installMarklessAsyncPlane } from '../src/fns/async-plane.ts';
 
 // A compiled page installs this loader when its analysis found attach or onVisible.
-(globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');
+(globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () =>
+	import('../src/fns/behaviors.ts');
 
 // Each module serving async values installs their plane; these tests build such graphs by hand.
 installMarklessAsyncPlane();
@@ -39,6 +40,7 @@ type FakeElement = {
 	textContent?: string;
 	parentElement?: FakeElement | null;
 	querySelector?: (selector: string) => { readonly textContent?: string | null } | null;
+	querySelectorAll?: (selector: string) => ArrayLike<FakeElement>;
 	addEventListener(
 		type: string,
 		listener: (event: FakeEvent) => Promise<void>,
@@ -583,7 +585,9 @@ async function captureDispatchModuleUrl(
 		);
 		browserModuleSource = browserModuleSource.split(imported.specifier).join(moduleUrl);
 	}
-	for (const sharedId of new Set(browserModuleSource.match(/virtual:markless:inline-sources-[^"']+/g)))
+	for (const sharedId of new Set(
+		browserModuleSource.match(/virtual:markless:inline-sources-[^"']+/g),
+	))
 		browserModuleSource = browserModuleSource
 			.split(sharedId)
 			.join(javascriptModuleUrl((await sharedInlineSourcesModuleSource(sharedId))!));
@@ -2643,7 +2647,8 @@ test('renderToString envelope-encodes live directValue state cells before servin
 // 1,514 -> 1,590: the primer goes quiet once a navigation that keeps the container in place starts the next page.
 // 1,590 -> 1,612: its wake checks the page again once the resume module has arrived.
 // 1,612 -> 1,791: its module loader settles a failure the runtime already reported instead of rejecting unhandled.
-const OVERLAY_PRIMER_BYTES = 1791;
+// 1,791 -> 1,420: the census is the base boot's to pin; the primer asks for it instead of walking the page itself.
+const OVERLAY_PRIMER_BYTES = 1420;
 
 function inlineResumerSourceOf(html: string): string {
 	const found = /<script data-async-resumer[^>]*>([\s\S]*?)<\/script>/.exec(html);
@@ -3547,19 +3552,12 @@ test('renderToString inline event resumer imports the resume module only after i
 			options === true || (typeof options === 'object' && options.capture === true);
 		if (type === 'click' && capture) listeners.push(listener);
 	};
+	root.querySelectorAll = () => [button];
 	const document = {
 		currentScript: {
 			closest(selector: string) {
 				return selector === '[data-async-container]' ? root : null;
 			},
-		},
-		createTreeWalker() {
-			const nodes = [button];
-			return {
-				nextNode() {
-					return nodes.shift() ?? null;
-				},
-			};
 		},
 	};
 	const globalScope = globalThis as typeof globalThis & {
@@ -3634,15 +3632,12 @@ test('renderToString inline event resumer serializes a cold interaction storm th
 			options === true || (typeof options === 'object' && options.capture === true);
 		if (type === 'click' && capture) listeners.push(listener);
 	};
+	root.querySelectorAll = () => [button];
 	const document = {
 		currentScript: {
 			closest(selector: string) {
 				return selector === '[data-async-container]' ? root : null;
 			},
-		},
-		createTreeWalker() {
-			const nodes = [button];
-			return { nextNode: () => nodes.shift() ?? null };
 		},
 	};
 	const globalScope = globalThis as typeof globalThis & {
@@ -3773,19 +3768,12 @@ test('renderToString inline event resumer remains the sole authority after runti
 			options === true || (typeof options === 'object' && options.capture === true);
 		if (type === 'click' && capture) listeners.push(listener);
 	};
+	root.querySelectorAll = () => [button];
 	const document = {
 		currentScript: {
 			closest(selector: string) {
 				return selector === '[data-async-container]' ? root : null;
 			},
-		},
-		createTreeWalker() {
-			const nodes = [button];
-			return {
-				nextNode() {
-					return nodes.shift() ?? null;
-				},
-			};
 		},
 	};
 	const globalScope = globalThis as typeof globalThis & {
@@ -3866,19 +3854,12 @@ test('renderToString inline event resumer runs sync policy before importing resu
 			options === true || (typeof options === 'object' && options.capture === true);
 		if (type === 'keydown' && capture) listeners.push(listener);
 	};
+	root.querySelectorAll = () => [button];
 	const document = {
 		currentScript: {
 			closest(selector: string) {
 				return selector === '[data-async-container]' ? root : null;
 			},
-		},
-		createTreeWalker() {
-			const nodes = [button];
-			return {
-				nextNode() {
-					return nodes.shift() ?? null;
-				},
-			};
 		},
 	};
 	const globalScope = globalThis as typeof globalThis & {
@@ -3983,19 +3964,12 @@ test('renderToString inline event resumer evaluates sync policy before importing
 			options === true || (typeof options === 'object' && options.capture === true);
 		if (type === 'click' && capture) listeners.push(listener);
 	};
+	root.querySelectorAll = () => [button];
 	const document = {
 		currentScript: {
 			closest(selector: string) {
 				return selector === '[data-async-container]' ? root : null;
 			},
-		},
-		createTreeWalker() {
-			const nodes = [button];
-			return {
-				nextNode() {
-					return nodes.shift() ?? null;
-				},
-			};
 		},
 	};
 	const globalScope = globalThis as typeof globalThis & {
@@ -4104,19 +4078,12 @@ test('renderToString inline event resumer reads graph-backed sync policy before 
 			options === true || (typeof options === 'object' && options.capture === true);
 		if (type === 'click' && capture) listeners.push(listener);
 	};
+	root.querySelectorAll = () => [button];
 	const document = {
 		currentScript: {
 			closest(selector: string) {
 				return selector === '[data-async-container]' ? root : null;
 			},
-		},
-		createTreeWalker() {
-			const nodes = [button];
-			return {
-				nextNode() {
-					return nodes.shift() ?? null;
-				},
-			};
 		},
 	};
 	const globalScope = globalThis as typeof globalThis & {
@@ -4273,19 +4240,12 @@ test('renderToString inline event resumer reads built-in graph values for sync p
 			options === true || (typeof options === 'object' && options.capture === true);
 		if (type === 'click' && capture) listeners.push(listener);
 	};
+	root.querySelectorAll = () => [button];
 	const document = {
 		currentScript: {
 			closest(selector: string) {
 				return selector === '[data-async-container]' ? root : null;
 			},
-		},
-		createTreeWalker() {
-			const nodes = [button];
-			return {
-				nextNode() {
-					return nodes.shift() ?? null;
-				},
-			};
 		},
 	};
 	const globalScope = globalThis as typeof globalThis & {

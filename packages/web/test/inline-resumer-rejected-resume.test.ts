@@ -8,7 +8,11 @@ import {
 	INLINE_RESUMER_PAGE_TOKEN,
 	renderInlineResumerPageSource,
 } from '../src/inline/resumer.ts';
-import { createSyncPolicyTable, inlineResumerPage, withEventHostMarks } from '../src/render-to-string.ts';
+import {
+	createSyncPolicyTable,
+	inlineResumerPage,
+	withEventHostMarks,
+} from '../src/render-to-string.ts';
 
 const RESUME_URL = '/build/resume.js';
 const REASK = '__mReaskTest';
@@ -38,7 +42,8 @@ function page() {
 		removeEventListener: () => {},
 		getAttribute: () => null,
 		querySelector: () => null,
-		querySelectorAll: () => [],
+		childNodes: [],
+		querySelectorAll: (selector: string) => (selector === '*' ? [host] : []),
 	};
 	host.parentElement = root;
 	const windowListeners = new Map<string, Listener>();
@@ -46,12 +51,8 @@ function page() {
 		readyState: 'complete',
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),
-			getAttribute: (name: string) => (name === 'data-markless-resume-module' ? RESUME_URL : null),
-		},
-		createTreeWalker: () => {
-			const all = [host];
-			let next = 0;
-			return { nextNode: () => all[next++] ?? null };
+			getAttribute: (name: string) =>
+				name === 'data-markless-resume-module' ? RESUME_URL : null,
 		},
 	};
 	const resumeContainerEvent = vi.fn();
@@ -138,7 +139,11 @@ test('a click after a rejected self-wake import imports again and still surfaces
 	captureUnhandledRejections();
 	const f = page();
 	f.bootClassic();
-	f.run(createInlineResumerSelfWakeSource(RESUME_URL).replace(INLINE_MODULE_LOADER_SOURCE, 'load').slice(1));
+	f.run(
+		createInlineResumerSelfWakeSource(RESUME_URL)
+			.replace(INLINE_MODULE_LOADER_SOURCE, 'load')
+			.slice(1),
+	);
 	await drain();
 	expect(f.root.__mResume).toBeUndefined();
 	expect(surfaced).toEqual([f.failure]);

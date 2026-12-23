@@ -18,7 +18,7 @@ test('hosts that wait behind a press start in page order when its queue lands be
 		currentScript: { getAttribute: () => '/build/resume.js' },
 		createTreeWalker: () => ({ nextNode: () => null }),
 	});
-	const defer = createMarklessDefer(() => Promise.reject(new Error('unused')), '', '', '', 'm\\:on', '');
+	const defer = createMarklessDefer(() => Promise.reject(new Error('unused')), 'm\\:on', '');
 	defer(root as unknown as Element, 'idle', 0, PROTOCOL_IDLE_EVENT_NAME);
 
 	tasks.shift()!();

@@ -1132,6 +1132,7 @@ export function emitResumeModule(input: {
 		readonly eventName: string;
 		readonly hostIndex: number;
 		readonly hostTagName: string;
+		readonly branchId?: string;
 		readonly branchStartIndex?: number;
 		readonly branchEndIndex?: number;
 		readonly hostPath?: ReadonlyArray<number>;
@@ -1342,12 +1343,16 @@ export function emitQueuedResumeContainerEvent(
 		implementation,
 		'export function resumeContainerEvent(input) {',
 		'\tconst root = input.root;',
-		// The boot names a host's record by its index in the served events; a templated list answers none, and dispatch matches the element.
-		'\tif (input.eventIndex >= 0) input = { ...input, eventRecord: (root.__mE ||= JSON.parse(root.querySelector(\'script[type="markless/view"]\').textContent).events)[input.eventIndex] };',
-		// Only a page a foreign script changed evaluates the repair; the packer keeps it beside this module.
+		// The boot listed the parsed page's elements: when the last one no longer stands at its place, something outside Markless added or removed one before it.
 		censusRepair
-			? "\tif (root.__marklessShifted) return import('@markless/web/fns/served-census-repair').then((census) => (census.marklessRepairCensus(root), resumeContainerEvent(input)));"
+			? "\troot.__mPin?.();\n\tconst served = root.__marklessServed, last = served?.length - 1;\n\troot.__marklessShifted ??= last >= 0 && root.getElementsByTagName('*')[last + (root.__marklessGrown ?? 0)] !== served[last] ? 2 : 0;"
 			: '',
+		// Only a page a foreign script changed fetches the repair; a navigation landing meanwhile leaves this event no page.
+		censusRepair
+			? "\tconst life = root.__mL;\n\tif (root.__marklessShifted) return import('@markless/web/fns/served-census-repair').then((census) => { if (root.__mL === life) return census.marklessRepairCensus(root), resumeContainerEvent(input); });"
+			: '',
+		// The boot names a host's record by its index in the served events; a templated list answers none, and dispatch matches the element.
+		'\tif (input.eventIndex >= 0) input = { ...input, eventRecord: (root.__mE ||= JSON.parse((root.querySelector(\'script[type="markless/view"]\') ?? [...root.__marklessServed].find(element => element.type === "markless/view")).textContent).events)[input.eventIndex] };',
 		'\tif (!root.__marklessDispatch) {',
 		// A navigation that keeps the container in place starts a new page lifetime; what this queue still holds belongs to the page that left.
 		'\t\tlet handler = marklessResumeContainerEvent, tail = Promise.resolve(), done = tail, lastEvent = null, lastEventTime = undefined, seen = new WeakMap(), life = root.__mL;',
@@ -1985,6 +1990,7 @@ function emitPrerenderTriggerGroupLoader(
 		readonly eventName: string;
 		readonly hostIndex: number;
 		readonly hostTagName: string;
+		readonly branchId?: string;
 		readonly branchStartIndex?: number;
 		readonly branchEndIndex?: number;
 		readonly hostPath?: ReadonlyArray<number>;
@@ -1999,12 +2005,14 @@ function emitPrerenderTriggerGroupLoader(
 		'\tconst target = input.event?.target;',
 		'\treturn host === target || (!!target?.nodeType && typeof host.contains === "function" && host.contains(target));',
 		'}',
-		'function marklessPrerenderBranchTriggerMatches(input, startIndex, endIndex, hostPath, eventName) {',
+		'function marklessPrerenderBranchTriggerMatches(input, id, startIndex, endIndex, hostPath, eventName) {',
 		'\tif (input.event?.type !== eventName) return false;',
 		'\tconst comments = [];',
 		'\tconst collect = node => { for (const child of node.childNodes ?? []) { if (child.nodeType === 8) comments.push(child); collect(child); } };',
 		'\tcollect(input.root);',
-		'\tconst start = comments[startIndex], end = comments[endIndex], armNodes = [];',
+		// A comment is taken at its built place when its own name stands there, else wherever the name does.
+		'\tconst named = (index, name) => comments[index]?.data === name ? comments[index] : comments.find(comment => comment.data === name) ?? comments[index];',
+		'\tconst start = named(startIndex, `markless:branch:${id}`), end = named(endIndex, `/markless:branch:${id}`), armNodes = [];',
 		'\tlet within = false, done = false;',
 		'\tconst between = node => { for (const child of node.childNodes ?? []) { if (child === start) { within = true; continue; } if (child === end) { done = true; return; } if (within) armNodes.push(child); else between(child); if (done) return; } };',
 		'\tbetween(input.root);',
@@ -2018,7 +2026,7 @@ function emitPrerenderTriggerGroupLoader(
 				group.eventName === 'self-wake'
 					? 'input.event === 0'
 					: group.hostPath
-						? `marklessPrerenderBranchTriggerMatches(input, ${group.branchStartIndex}, ${group.branchEndIndex}, ${JSON.stringify(group.hostPath)}, ${JSON.stringify(group.eventName)})`
+						? `marklessPrerenderBranchTriggerMatches(input, ${JSON.stringify(group.branchId)}, ${group.branchStartIndex}, ${group.branchEndIndex}, ${JSON.stringify(group.hostPath)}, ${JSON.stringify(group.eventName)})`
 						: `marklessPrerenderTriggerMatches(input, ${group.hostIndex}, ${JSON.stringify(group.hostTagName.toLowerCase())}, ${JSON.stringify(group.eventName)})`;
 			return `\tif (${matches}) return import(${JSON.stringify(group.moduleId)});`;
 		}),

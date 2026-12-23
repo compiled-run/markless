@@ -22,12 +22,29 @@ export const CARRIES_UNLISTED_RECORDS = {
 
 const CAPABILITY_MODULE_IDS = new Set(RUNTIME_CAPABILITY_MODULE_IDS);
 
-// Possible runtime modules no compiled record demands; empty whenever any demand map leaves demand open.
-// Arm and row records a map does not enumerate narrow the answer to capabilities every map enumerates.
-export function undemandedRuntimeModules(input: {
+// Runs only on a page that code outside Markless changed, which no record can say: never beside code every page loads.
+const CHANGED_PAGE_MODULE_IDS = new Set(['web/fns/served-census-repair', 'web/fns/lost-host']);
+
+/** Whether a module runs only on a page changed from outside, so nothing should download it ahead of time. */
+export const isChangedPageModule = (moduleId: string): boolean =>
+	CHANGED_PAGE_MODULE_IDS.has(runtimeModuleIdFromOrigin(moduleId.split('?')[0]!) ?? '');
+
+type UndemandedInput = {
 	readonly demandMaps: Iterable<RuntimeDemandMapManifest | undefined>;
 	readonly moduleIds: Iterable<string>;
-}): Set<string> {
+};
+
+export function undemandedRuntimeModules(input: UndemandedInput): Set<string> {
+	const moduleIds = [...input.moduleIds];
+	const undemanded = unnamedByAnyRecord({ ...input, moduleIds });
+	for (const moduleId of moduleIds)
+		if (isChangedPageModule(moduleId)) undemanded.add(moduleId);
+	return undemanded;
+}
+
+// Possible runtime modules no compiled record demands; empty whenever any demand map leaves demand open.
+// Arm and row records a map does not enumerate narrow the answer to capabilities every map enumerates.
+function unnamedByAnyRecord(input: UndemandedInput): Set<string> {
 	const maps = [...input.demandMaps];
 	if (maps.length === 0 || maps.some((map) => !map)) return new Set();
 	const possible = new Set<string>();

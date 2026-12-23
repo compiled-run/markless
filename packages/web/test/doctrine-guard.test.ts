@@ -80,34 +80,42 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		"The neutral emitted locator helper walks elements by compiler-recorded DOM order, counting the page's elements between the start and end comments an author's element carries.",
 	'packages/web/src/fns/dom-order.ts :: if (n.nodeType !== 8) c.push(n);':
 		'The emitted locator census tells the page start and end comments from the elements it counts.',
-	'packages/web/src/inline/defer.ts :: const walker = document.createTreeWalker(root, 129);':
-		"The deferred-trigger helper censuses the container in DOM order to reach its compiler-emitted host indexes, counting the page's elements between the start and end comments an author's element carries.",
-	'packages/web/src/inline/defer.ts :: if (next.nodeType !== 8) live.push(next as Element);':
-		'The deferred-trigger census tells the page start and end comments from the elements it counts.',
 	'packages/web/src/inline/defer.ts :: ...root.querySelectorAll(':
 		'The deferred-trigger helper finds the hosts of its lane by the m:on event host attribute the server wrote, one native attribute query in place of a census walk.',
 	'packages/web/src/fns/global-relay.ts :: for (const owner of current.querySelectorAll(selector(name))) {':
 		'The document and window relay finds the owners of its record name by the owner attribute the compiler wrote on them, the same native attribute query the deferred-trigger helper makes.',
 	'packages/web/src/inline/resumer.ts :: for (const element of input.root.querySelectorAll(':
 		'Debug builds only: the inline debug registration finds event hosts by their m:on attribute to record them for explainInteraction.',
-	'packages/web/src/inline/resumer.ts :: const walker = document.createTreeWalker(root, 129);':
-		"The overlay primer pins the container's DOM-order census before a dismissal moves it, counting the page's elements between the start and end comments an author's element carries.",
-	'packages/web/src/inline/resumer.ts :: if (next.nodeType !== 8) census.push(next as Element);':
-		'The overlay primer census tells the page start and end comments from the elements it counts.',
-	'packages/web/src/inline/served-census.ts :: const walker = document.createTreeWalker(root, 129);':
-		"The inline boots census the container in DOM order and flag a count the server did not serve, counting the page's elements between the start and end comments an author's element carries.",
-	'packages/web/src/inline/served-census.ts :: if (next.nodeType !== 8) live.push(next as Element);':
-		'The inline census tells the page start and end comments from the elements it counts.',
-	'packages/web/src/render-to-stream.ts :: const c = [root], m = [], cw = d.createTreeWalker(root, 129);':
-		"The streamed-arm executor pins the container's DOM-order census and served comments before the first arm commit moves them, counting the page's nodes between the start and end comments an author's element carries.",
-	'packages/web/src/render-to-stream.ts :: if (x.nodeType !== 8) c.push(x);':
-		'The streamed-arm census tells the page start and end comments from the elements it counts.',
 	'packages/web/src/resume-anchor-census.ts :: const data = child.nodeType === 8 ? (child as { data?: string }).data : undefined;':
 		"The page's top-level nodes are found by the start and end comments among the container's own children.",
 	'packages/web/src/resume-anchor-census.ts :: const data = child.nodeType === 8 ? (child as ResumeDomComment).data : undefined;':
 		"An element address step reads one parent's own children, telling a block's start and end comments from the elements it counts, never the page.",
 	'packages/web/src/resume-anchor-census.ts :: if (node.nodeType === 8 && !isUncountedComment(node as ResumeDomComment))':
 		"Async-boundary and branch adoption map serialized indexes to compiler-emitted comment anchors among the page's nodes.",
+	'packages/web/src/render-to-stream.ts :: const m = [], cw = d.createTreeWalker(root, 128);':
+		"The streamed-arm executor pins the served comments before the first arm commit moves them, between the page start and end comments an author's element carries.",
+	"packages/web/src/render-to-stream.ts :: root.__marklessServed ||= root.querySelectorAll('*');":
+		"An arm can commit before the boot ran, so the executor takes the same list of the parsed page's elements.",
+	"packages/web/src/render-to-stream.ts :: s.__marklessServed = tpl.content.querySelectorAll('*');":
+		"A streamed arm's locators count its own template's elements, listed before another script can reach them.",
+	'packages/web/src/render-to-stream.ts :: queue.push([id, deps || [], [...d.querySelectorAll(\'script[type^="markless/"]\')]]);':
+		'The records streamed with an arm are kept by reference, so the wake still reads them after another script took them out.',
+	'packages/web/src/fns/served-census-repair.ts :: const comments = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);':
+		"Only a page another script changed before the wake loads the repair: it tells the page's own elements from the ones added to it.",
+	"packages/web/src/fns/served-census-repair.ts :: for (const element of Array.from(root.querySelectorAll('*')))":
+		"Only a page another script changed before the wake loads the repair: it tells the page's own elements from the ones added to it.",
+	"packages/web/src/fns/served-census-repair.ts :: Array.from((node as Element).querySelectorAll('*')).some((inner) =>":
+		"Only a page another script changed before the wake loads the repair: it tells the page's own elements from the ones added to it.",
+	"packages/web/src/fns/served-census-repair.ts :: found.push(node as Element, ...Array.from((node as Element).querySelectorAll('*')));":
+		"Only a page another script changed before the wake loads the repair: it tells the page's own elements from the ones added to it.",
+	"packages/web/src/fns/served-census-repair.ts :: for (const element of Array.from(root.querySelectorAll('*'))) {":
+		"Only a page another script changed before the wake loads the repair: it tells the page's own elements from the ones added to it.",
+	'packages/web/src/fns/served-census-repair.ts :: Array.from(element.childNodes).some((node) => node.nodeType === 8);':
+		"Only a page another script changed before the wake loads the repair: it tells the page's own elements from the ones added to it.",
+	"packages/web/src/inline/resumer.ts :: root.__marklessServed = root.querySelectorAll('*');":
+		"Each boot keeps the browser's own list of the parsed page's elements by reference, so a node another script adds or removes later moves none of the places the server counted.",
+	"packages/web/src/inline/served-census.ts :: const live: Element[] = [root, ...(root.__marklessServed ||= root.querySelectorAll('*'))];":
+		"The inline census is that list, trimmed to the page's elements between the start and end comments an author's element carries, and flags a count or order the server did not serve.",
 };
 
 type SourceMatch = {

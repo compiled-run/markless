@@ -30,6 +30,7 @@ export type PrerenderTriggerGroup = {
 	readonly eventName: string;
 	readonly hostIndex: number;
 	readonly hostTagName: string;
+	readonly branchId?: string;
 	readonly branchStartIndex?: number;
 	readonly branchEndIndex?: number;
 	readonly hostPath?: ReadonlyArray<number>;
@@ -591,6 +592,7 @@ export function planPrerenderTriggerGroups(input: {
 					hostTagName: host?.tagName ?? '*',
 					...(branch
 						? {
+								branchId: branch.id,
 								branchStartIndex: branch.startAnchor.index,
 								branchEndIndex: branch.endAnchor.index,
 								hostPath,

@@ -14,8 +14,13 @@ type TextParent = {
 	insertBefore?: (node: ResumeDomNode, before: ResumeDomNode | null) => unknown;
 };
 
+// Page translation puts each text in a <font>, which stands for that text.
+const isTranslated = (node: ResumeDomNode) => (node as { localName?: string }).localName === 'font';
+
 function childElements(node: ResumeDomNode | undefined): ResumeDomNode[] {
-	return Array.from(node?.childNodes ?? []).filter((child) => child.nodeType === 1);
+	return Array.from(node?.childNodes ?? []).filter(
+		(child) => child.nodeType === 1 && !isTranslated(child),
+	);
 }
 
 const patchTextRuns: typeof patchRow = (row, repeat, before, after, rewire) => {
@@ -60,7 +65,12 @@ function textPlace(
 		if (index < 0) return;
 		live = childElements(live).at(fromEnd!.includes(at + 1) ? index - kids.length : index);
 	}
-	return live && [live, elements(Array.from(source?.childNodes ?? []).slice(path.at(-1)! + 1)).length];
+	return (
+		live && [
+			live,
+			elements(Array.from(source?.childNodes ?? []).slice(path.at(-1)! + 1)).length,
+		]
+	);
 }
 
 // Served text is one node, a minted row may hold several, and an empty value has none.
@@ -70,9 +80,13 @@ function writeText(parent: ResumeDomNode, following: number, text: string): void
 		at = elements.length - following,
 		next = elements[at];
 	const [first, ...rest] = kids
-		.slice(at > 0 ? kids.indexOf(elements[at - 1]!) + 1 : 0, next ? kids.indexOf(next) : undefined)
-		.filter((kid) => kid.nodeType === 3) as TextNode[];
-	if (first) first.data = text;
+		.slice(
+			at > 0 ? kids.indexOf(elements[at - 1]!) + 1 : 0,
+			next ? kids.indexOf(next) : undefined,
+		)
+		.filter((kid) => kid.nodeType === 3 || isTranslated(kid)) as TextNode[];
+	if (first && isTranslated(first)) (first as { textContent?: string }).textContent = text;
+	else if (first) first.data = text;
 	else if (text) {
 		const owner = parent as unknown as TextParent;
 		owner.insertBefore?.(owner.ownerDocument!.createTextNode!(text), next ?? null);

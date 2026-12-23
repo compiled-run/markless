@@ -98,24 +98,17 @@ function bootResumer(options: {
 		addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
 		removeEventListener: (type: string) => listeners.delete(type),
 		querySelector: () => null,
+		childNodes: [],
 		querySelectorAll: (selector: string) =>
-			[host].filter((element) => matchesSelector(element, selector)),
+			selector === '*'
+				? [host]
+				: [host].filter((element) => matchesSelector(element, selector)),
 	};
 	host.parentElement = root as unknown as FakeElement;
 	const fakeDocument = {
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),
 			getAttribute: () => null,
-		},
-		createTreeWalker: () => {
-			let done = false;
-			return {
-				nextNode: () => {
-					if (done) return null;
-					done = true;
-					return host;
-				},
-			};
 		},
 	};
 
@@ -290,10 +283,6 @@ test('a visibility forward leaves the crossing primer armed, and both share one 
 			currentScript: {
 				closest: () => resumer.root,
 				getAttribute: () => '/build/resume-C3d4.js',
-			},
-			createTreeWalker: () => {
-				let done = false;
-				return { nextNode: () => (done ? null : ((done = true), resumer.host)) };
 			},
 		},
 		FakeObserver,

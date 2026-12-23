@@ -271,7 +271,12 @@ export function patchRow(
 		const element = node as (AttributableNode & Record<string, unknown>) | undefined;
 		if (!element) return false;
 		if (at < texts.length) {
-			if (Array.from(element.childNodes ?? []).some((kid, at) => at || kid.nodeType !== 3))
+			// Page translation splits a text and puts it in <font>s: all of it is still the one text.
+			if (
+				Array.from(element.childNodes ?? []).some(
+					(kid) => kid.nodeType !== 3 && (kid as { localName?: string }).localName !== 'font',
+				)
+			)
 				return false;
 			writes.push(() => (element.textContent = String(value ?? '')));
 		} else {

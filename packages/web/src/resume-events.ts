@@ -351,6 +351,8 @@ export function createEventWiring(input: {
 	const readHandle = marklessHandleFocusReader(input.elementHandles.get);
 	const eventRecords = new WeakMap<ResumeDomElement, Map<string, ResumeEventRecord>>();
 	const rowEventRecords: ResumeRowEventRecords = new WeakMap();
+	// Only an unanswered press on one of these tags can have met a copy of a host.
+	const hostTags = new Set<string>();
 	// The detached subtree's own top is the row the repeat took out, and it carries
 	// where it hung. That is what lets a dispatch several microtasks behind its
 	// press finish the walk the DOM would have given it at press time.
@@ -379,6 +381,7 @@ export function createEventWiring(input: {
 		if (!byName) {
 			byName = new Map();
 			eventRecords.set(element, byName);
+			hostTags.add(element.tagName);
 		}
 		// One element, one listener list. A part's own record and a record the
 		// consumer's `{...rest}` forwarded onto the same element arrive as two
@@ -502,6 +505,7 @@ export function createEventWiring(input: {
 		if (!byName) {
 			byName = new Map();
 			rowEventRecords.set(host, byName);
+			hostTags.add(host.tagName);
 		}
 		byName.set(match.rowEvent.eventName, match);
 		input.eventTypes.add(match.rowEvent.eventName);
@@ -641,13 +645,33 @@ export function createEventWiring(input: {
 				noMatch: true,
 				dispatchModuleId: 'web:resume-events',
 			});
+			let at: ResumeDomElement | null | undefined = rowAnchor ? undefined : target;
+			// The page's own elements answer here, so an ordinary press on nothing loads no file.
+			const own = [input.root.__marklessCensus ?? [], input.root.__marklessServed ?? []];
+			const known = (element: ResumeDomElement) =>
+				own.some((list) => Array.prototype.includes.call(list, element));
+			while (at && at !== input.root && (!hostTags.has(at.tagName) || known(at)))
+				at = at.parentElement;
+			const copied =
+				at &&
+				at !== input.root &&
+				import('./fns/lost-host.ts').then((lost) =>
+					lost.reportCopiedHost({
+						root: input.root,
+						target,
+						eventName: event.type,
+						hosts: input.elementsByHostId.values(),
+						answers: (host) =>
+							!!(eventRecords.get(host as never) ?? rowEventRecords.get(host as never))?.has(event.type),
+					}),
+				);
 			// Broad entry capture (inline resumer / specialized-wrapper fallback)
 			// forwards every captured event; non-markless clicks (e.g. router
 			// links) must pass through silently rather than throw.
 			if (options.ignoreUnmatched === true) return;
 			// Reported above before it is let go: a row the app itself removed is
 			// not a routing defect, but the no-match still belongs in the log.
-			if (rowAnchor) return;
+			if (rowAnchor || (await copied)) return;
 			throw unmatchedDispatchError(event, selector);
 		}
 		if (!options.syncPolicyAlreadyApplied && runPolicy) {

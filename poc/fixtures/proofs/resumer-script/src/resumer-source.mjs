@@ -40,6 +40,8 @@ export const EVENT_ONLY_RESUMER_ATTRIBUTION = {
 	failedImportRetry: 13,
 	// Paired OXC builds measured 1,415 -> 1,482: an event a host names a record for, received before the runtime starts, is recorded where a navigation waits for it, so its handler still runs.
 	inlineEventRecord: 67,
+	// Paired OXC builds measured 1,482 -> 1,529: the boot keeps the browser's own list of the parsed page's elements, so what code outside Markless adds, moves or takes out afterwards costs at most the part it touched. The overlay, visible and prerender boots share the same list and are smaller by more.
+	servedElementList: 47,
 	gzipCrossTerm: 3,
 };
 

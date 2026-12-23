@@ -24,7 +24,8 @@ const bundle: PrefetchBundle = {
 	'build/frame.js': chunk('build/frame.js', '/src/frame.ts', { imports: ['build/core.js', 'build/table.js'] }),
 	'build/table.js': chunk('build/table.js', null, { moduleIds: ['/src/frame-runtime.ts'], dynamicImports: ['build/text.js', 'build/unused-runtime.js'] }),
 	'build/unused-runtime.js': chunk('build/unused-runtime.js', '/pkg/unused.ts'),
-	'build/core.js': chunk('build/core.js', null, { moduleIds: ['/pkg/core.ts'], dynamicImports: ['build/lazy.js'] }),
+	'build/core.js': chunk('build/core.js', null, { moduleIds: ['/pkg/core.ts'], dynamicImports: ['build/lazy.js', 'build/changed.js'] }),
+	'build/changed.js': chunk('build/changed.js', '/pkg/changed.ts'),
 	'build/feature.js': chunk('build/feature.js', null, { moduleIds: ['/pkg/feature.ts'], code: 'run();setTimeout(()=>{for(const pack of[import("@markless/c/warm"),import("./near.js")])pack.catch(()=>{})});' }),
 	'build/warm.js': chunk('build/warm.js', '/pkg/warm.ts'),
 	'build/near.js': chunk('build/near.js', '/pkg/near.ts'),
@@ -34,6 +35,7 @@ const bundle: PrefetchBundle = {
 	'assets/other.js': { type: 'asset', fileName: 'assets/other.js', source: '' },
 };
 
+const changedPageOnly = (id: string) => id === '/pkg/changed.ts';
 const warmImports = (code: string) => [...code.matchAll(/import\("([^"]+)"\)/g)].map((match) => match[1]!);
 
 test('a block downloads its boot modules, worker with the parser binary it downloads, frame with what its runtime loads lazily, the runtime chunks its own starter imports, and the packs those chunks warm a task after they run', () => {
@@ -46,6 +48,7 @@ test('a block downloads its boot modules, worker with the parser binary it downl
 		frameFile: '/_code-frame.html',
 		blocks: { counter: ['/pkg/text-helper.ts', '/pkg/core.ts'], theme: ['/pkg/feature.ts'] },
 		warmImports,
+		changedPageOnly,
 		importMap: { '@markless/c/warm': '/build/warm.js' },
 		workerAssets: ['assets/yuku-tsrx-1.wasm'],
 	});
@@ -68,6 +71,7 @@ test('a runtime source no chunk holds fails the build instead of prefetching too
 			frameFile: '/_code-frame.html',
 			blocks: { gone: ['/pkg/missing.ts'] },
 			warmImports,
+			changedPageOnly,
 			importMap: {},
 			workerAssets: [],
 		}),
@@ -85,6 +89,7 @@ test('a warmed pack the import map does not name fails the build instead of pref
 			frameFile: '/_code-frame.html',
 			blocks: { theme: ['/pkg/feature.ts'] },
 			warmImports,
+			changedPageOnly,
 			importMap: {},
 			workerAssets: [],
 		}),

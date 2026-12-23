@@ -207,11 +207,21 @@ async function startDecodedResume(
 	if (pageLifetime(input.root) === life)
 		input.root.__marklessEventOnlyGraph = liveSyncPolicyCells(graph);
 	let runtime: ResumeRuntime | undefined;
+	const hostOf = (locator: string) => {
+		const element = runtime?.getElement(locator);
+		// Still filed, so Markless never let it go.
+		const filed = element ? undefined : runtime?.hostElements?.get(locator);
+		if (filed)
+			void import('./fns/lost-host.ts').then((lost) =>
+				lost.reportTakenHost(input.root, filed, () => runtime?.hostElements?.get(locator) === filed),
+			);
+		return element;
+	};
 	const applyDomJournal =
 		input.applyDomJournal ??
 		(async (entries) => {
 			if (entries.every(isDirectJournalEntry)) {
-				applyDirectJournalEntries(entries, (locator) => runtime?.getElement(locator));
+				applyDirectJournalEntries(entries, hostOf);
 				return;
 			}
 			const { applyDomJournalEntries } = await loadRangeJournal();
@@ -221,13 +231,19 @@ async function startDecodedResume(
 						String(locator),
 					);
 					if (rangeAnchor) {
-						const record =
+						const read = () =>
 							rangeAnchor[1] === 'branch'
 								? runtime?.getBranch(rangeAnchor[2]!)
 								: runtime?.getAsyncBoundary(rangeAnchor[2]!);
+						const record = read();
+						const start = record?.startAnchor as { readonly parentNode?: unknown } | undefined;
+						if (record && start?.parentNode === null)
+							void import('./fns/lost-host.ts').then((lost) =>
+								lost.reportLostBlock(input.root, start, () => read() === record),
+							);
 						return rangeAnchor[3] === 'end' ? record?.endAnchor : record?.startAnchor;
 					}
-					return runtime?.getElement(String(locator));
+					return hostOf(String(locator));
 				},
 			});
 		});

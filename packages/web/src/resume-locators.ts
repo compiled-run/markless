@@ -9,6 +9,7 @@ import {
 	ambiguousElementHandleError,
 	mismatchedElementLocatorError,
 	missingElementLocatorError,
+	reportLostPlace,
 } from './inline/resume-errors.ts';
 import { marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 import { censusElements, spliceCensus } from './resume-census.ts';
@@ -38,10 +39,12 @@ export function materializeDomLocators(
 			? mismatchedElementLocatorError(locator, actual!)
 			: missingElementLocatorError(locator);
 		// Paths are measured off the served html, so a mismatch under them means the page changed since.
-		if (!(root as unknown as Element).getAttribute?.(PROTOCOL_LOCATOR_PATHS_ATTRIBUTE))
-			throw error;
 		// A script outside Markless took this host: drop it alone so every other host still resumes.
-		if (!import.meta.env?.DEV) globalThis.reportError?.(error);
+		if (
+			!import.meta.env?.DEV ||
+			!(root as unknown as Element).getAttribute?.(PROTOCOL_LOCATOR_PATHS_ATTRIBUTE)
+		)
+			reportLostPlace(root, error);
 		else
 			void import('./resume-foreign-dom.ts').then(({ describeForeignChange }) => {
 				error.message += describeForeignChange(root, elements, locator.index, element);
@@ -136,7 +139,8 @@ export function materializeElementHandles(
 		const keys = [...new Set([handleId, bare, handle.name, scope + handleId])];
 		// An array handle declares its plural-ness on the record, never on the key,
 		// so a key minted here inherits it from the id it was minted from.
-		if (handle.plural || pluralKeys.has(handle.handleId)) for (const key of keys) pluralKeys.add(key);
+		if (handle.plural || pluralKeys.has(handle.handleId))
+			for (const key of keys) pluralKeys.add(key);
 		for (const key of keys) {
 			const filed = byKey.get(key);
 			if (filed) filed.push(element);

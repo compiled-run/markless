@@ -96,7 +96,11 @@ function paintedDocument() {
 	const frames: Array<() => void> = [];
 	const timers: Array<() => void> = [];
 	const microtasks: Array<() => void> = [];
-	const root = { addEventListener() {} } as Record<string, unknown>;
+	const root = {
+		addEventListener() {},
+		querySelectorAll: () => [],
+		getElementsByTagName: () => [],
+	} as Record<string, unknown>;
 	const aside = { closest: () => root };
 	const anchorParent = {
 		insertBefore: () => log.push('settled arm inserted'),
@@ -110,9 +114,13 @@ function paintedDocument() {
 	};
 	start.nextSibling = end;
 	let templatePresent = true;
-	const template = { content: {}, remove: () => (templatePresent = false) };
+	const template = {
+		content: { querySelectorAll: () => [] },
+		remove: () => (templatePresent = false),
+	};
 	const document = {
 		readyState: 'complete',
+		querySelectorAll: () => [],
 		body: {},
 		currentScript: {
 			closest: (selector: string) => (selector === '[data-async-container]' ? root : null),

@@ -58,6 +58,15 @@ export type ResumeDomElement = ResumeDomNode & {
 	// Container-scoped element census in DOM order, shared by every wake.
 	__marklessCensus?: ResumeDomElement[];
 	__marklessComments?: ResumeDomComment[];
+	/** The elements the server sent, listed as the page was parsed. */
+	__marklessServed?: ArrayLike<unknown>;
+	// Set by the repair on an element whose children changed from outside: its nodes as served, those taken out included on request.
+	__marklessNodes?: (removed?: boolean) => ArrayLike<ResumeDomNode>;
+	/** Set by the census repair: an arm's located elements by served index, on a page changed from outside. */
+	__marklessArmElements?: (
+		anchor: ResumeDomComment,
+		locators: ReadonlyArray<{ readonly index: number; readonly tagName: string }>,
+	) => ArrayLike<ResumeDomElement>;
 	// The arm each flipping branch shows, for rows written straight into an arm.
 	__marklessBranchArms?: Map<string, ResumeBranchArmEntry>;
 	__marklessShownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined;
@@ -331,7 +340,9 @@ export type ResumeArmRecordSet = {
 	readonly branches?: ReadonlyArray<ResumeArmBranchRecord>;
 	/** @try blocks the arm renders inside itself, anchor indexes counted from the arm start. */
 	readonly asyncBoundaries?: ReadonlyArray<
-		Omit<ResumeAsyncBoundaryPayload, 'armRecords'> & { readonly armRecords?: ResumeArmRecordSet }
+		Omit<ResumeAsyncBoundaryPayload, 'armRecords'> & {
+			readonly armRecords?: ResumeArmRecordSet;
+		}
 	>;
 };
 export type ResumeAsyncBoundaryPayload = ProtocolViewPayload['asyncBoundaries'][number] & {
@@ -362,7 +373,10 @@ export type ResumeSymbolContext = {
 	readonly signal?: AbortSignal;
 	readonly event?: ResumeDomEvent;
 	readonly element: ResumeDomElement;
-	readonly getElementHandle: (handleIdOrName: string, ownScope?: string) => ResumeElementHandleValue;
+	readonly getElementHandle: (
+		handleIdOrName: string,
+		ownScope?: string,
+	) => ResumeElementHandleValue;
 	/** Where the part this symbol derives for stands in its family's roster. */
 	readonly rosterPosition?: (rosterGraphNodeId: string, handleGraphNodeId: string) => number;
 	/** How many parts this symbol's family instance has in that roster. */

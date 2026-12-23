@@ -599,6 +599,7 @@ test('keeps every arm record and its lazy symbols when a staged group touches a 
 	]);
 	expect(groups[1]).toMatchObject({
 		id: 'branch:branch:0:click:0',
+		branchId: 'branch:0',
 		branchStartIndex: 0,
 		branchEndIndex: 1,
 		hostPath: [0],
