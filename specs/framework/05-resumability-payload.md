@@ -88,7 +88,10 @@ the HTML:
    only when a dependency is written (`03-state-graph.md`). A served value is
    one more envelope in the state arena, so a subtree it shares with a state
    cell is written once in the arena's shared records rather than twice; each
-   envelope still decodes to its own copy. A computed whose derive reads no
+   envelope still decodes to its own copy. A shared record's `once` lists the
+   shared records that are one object within each copy of it, so a subtree that
+   holds an object twice is shared too and still holds it twice; only a subtree
+   something outside it refers into, or one in a cycle, stays in its envelope. A computed whose derive reads no
    graph node and captures nothing from its component (an imported constant,
    or one built only from module-scope values) is never served, even there: the
    browser already has its value in the module the derive loads. Resume derives
