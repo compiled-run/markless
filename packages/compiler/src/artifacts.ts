@@ -384,6 +384,8 @@ export type SemanticComponent = {
 	readonly name: string;
 	/** How this module exports the component: `default`, the export name, or absent. */
 	readonly exportName?: string;
+	/** Exported apart from its declaration (`export { Name }`, `export default Name`). */
+	readonly exportedLater?: true;
 	/** Native builds only (`nativeFacts`). */
 	readonly native?: SemanticComponentNativeFacts;
 };
@@ -3353,6 +3355,8 @@ export type CaptureSlot = {
 	readonly propName?: string;
 	/** An attach behavior calls this prop, or passes it to a call that may. */
 	readonly mayCall?: true;
+	/** The slot's component is exported: its uses in this file are not all of them, and another module's passes its own value. */
+	readonly exportedOwner?: true;
 	readonly path: ReadonlyArray<string>;
 	/** The slot belongs to this sync computed's derive, which the symbol runs after its writes. */
 	readonly deriveSymbolId?: string;

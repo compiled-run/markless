@@ -474,10 +474,13 @@ function resolveBranchTestRead(
  * Whether every edge answers this slot with the SAME compile-time value. Such a
  * slot is emitted as that value, so it needs no bound row to read it from —
  * and one whose edges disagree does, or the instances would share one answer.
+ * So does one of an exported component: the one symbol serves edges of modules this compile does not see.
  */
 export function captureSlotFoldsToConstant(slot: {
+	readonly exportedOwner?: true;
 	readonly routes: ReadonlyArray<{ readonly kind: string; readonly value?: unknown }>;
 }): boolean {
+	if (slot.exportedOwner) return false;
 	const constants = slot.routes.flatMap((route) =>
 		route.kind === 'compiler-known-constant' ? [route.value] : [],
 	);
