@@ -63,6 +63,12 @@ type Setup = {
 	// 'throw': the swap module's navigate rejects.
 	readonly navigation?: 'swap' | 'hang' | 'throw';
 	readonly heldChars?: number;
+	// The swap module arrives only once the test lets it: `window.__swapModule()`.
+	readonly swapModuleHeld?: boolean;
+	// The code files of these link indexes; the server holds every file's answer until `releaseFiles`.
+	readonly files?: Record<number, readonly string[]>;
+	// The least time the server takes to start any answer after the landing page's.
+	readonly serverMs?: number;
 };
 
 type Fetch = { readonly path: string; readonly purpose?: string };
@@ -103,6 +109,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		prefetchTtlMs: 30_000,
 		heldChars: setup.heldChars ?? FRAGMENT_HELD_CHARS,
 		prefetchConnections: policy.concurrency,
+		pressHoldMs: 1000,
 		guessBudget: policy.budget,
 		prefetchMarks: PREFETCH_MARKS,
 		strictMoves: true,
@@ -125,7 +132,7 @@ function landing(setup: Setup): string {
 	).join('');
 	const routes = Object.fromEntries([
 		['/', []],
-		...Array.from({ length: LINKS }, (_, i) => [`/p/${i}`, []]),
+		...Array.from({ length: LINKS }, (_, i) => [`/p/${i}`, (setup.files?.[i] ?? []).map((href) => ({ href }))]),
 	]);
 	return `<!doctype html><html><head></head><body style="margin:0;height:${LINKS * 40 + 600}px">
 <a ${LINK} href="/" ${PREFETCH_ATTRIBUTE}="none" style="position:absolute;left:400px;top:5px">home</a>${links}<script>
@@ -133,8 +140,10 @@ const d = document;
 d.__marklessFragmentIdle = new Promise((done) => (window.__gate = done));
 window.__navigated = [];
 window.__watched = 0;
-const navigate = async (_d, url) => {
+window.__asked = [];
+const navigate = async (_d, url, _mode, _scroll, _stops, _askedAt, _written, asked) => {
 	window.__navigated.push(url.pathname);
+	window.__asked.push(asked && (await asked.result.then((page) => page.doc.querySelector('main').textContent, () => 'dropped')));
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'hang') return new Promise(() => {});
 	if (${JSON.stringify(setup.navigation ?? 'swap')} === 'throw') throw new Error('navigate failed');
 	const state = d.__marklessFragmentNav;
@@ -145,7 +154,7 @@ const navigate = async (_d, url) => {
 const watch = (${watchViewport.toString()});
 const run = (${runFragmentNavigation.toString()});
 window.__api = run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)},
-	async () => ({ navigate }), new Set(), new Map(), undefined, new URL(location.href),
+	async () => (${setup.swapModuleHeld ? 'await new Promise((done) => (window.__swapModule = done)), ' : ''}{ navigate }), new Set(), new Map(), undefined, new URL(location.href),
 	async () => (...a) => {
 		const tier = watch(...a);
 		return { ...tier, watch: (more) => (tier.watch(more), window.__watched++) };
@@ -190,6 +199,9 @@ async function open(setup: Setup) {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));
 	const answered: Fetch[] = [];
+	const askedFiles: string[] = [];
+	const heldFiles: { response: ServerResponse; asked: number }[] = [];
+	const serverMs = setup.serverMs ?? 0;
 	const aborted: string[] = [];
 	let open = 0;
 	let mostOpen = 0;
@@ -197,7 +209,12 @@ async function open(setup: Setup) {
 	const server = createServer(async (request, response) => {
 		const url = new URL(request.url!, 'http://localhost');
 		const destination = fragmentPageUrl(url);
+		if (url.pathname.startsWith('/file-')) {
+			askedFiles.push(url.pathname);
+			return void heldFiles.push({ response, asked: performance.now() });
+		}
 		if (!destination) {
+			if (serverMs && url.pathname !== '/') await new Promise((done) => setTimeout(done, serverMs));
 			response.writeHead(200, {
 				'content-type': url.pathname === '/' ? 'text/html' : 'text/javascript',
 			});
@@ -210,7 +227,7 @@ async function open(setup: Setup) {
 		open++;
 		mostOpen = Math.max(mostOpen, open);
 		request.on('close', () => request.destroyed && open--);
-		const hold = setup.holdMs ?? 0;
+		const hold = setup.holdMs ?? serverMs;
 		if (hold === Infinity)
 			return void servers.at(-1)!.held.push(
 				Object.assign(response, { page: destination.pathname }),
@@ -246,6 +263,14 @@ async function open(setup: Setup) {
 		fetches,
 		paths,
 		mostOpen: () => mostOpen,
+		askedFiles,
+		releaseFiles: () => {
+			for (const { response, asked } of heldFiles.splice(0))
+				setTimeout(() => {
+					response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=3600' });
+					response.end('');
+				}, asked + serverMs - performance.now());
+		},
 		// Answers every response held so far, as an instantly answering server would have.
 		release: () => {
 			for (const response of own.held.splice(0)) {
@@ -460,7 +485,8 @@ describe('viewport tier', () => {
 		}, LINK);
 		await s.page.click('button');
 		await expect.poll(s.idle).toBeGreaterThan(0);
-		await expect.poll(s.paths).toContain('/p/39');
+		// A second after the press, which has the line to itself until then.
+		await expect.poll(s.paths, { timeout: 5_000 }).toContain('/p/39');
 		await s.page.close();
 	});
 });
@@ -605,6 +631,138 @@ describe('a click', () => {
 		await s.armed();
 		await expect.poll(async () => (await s.paths()).slice(4).toSorted()).toEqual(others.toSorted());
 		await s.page.close();
+	});
+});
+
+describe('a press while files are fetched ahead', () => {
+	const files = { 0: Array.from({ length: 14 }, (_, at) => `/file-${at}.js`), 5: ['/file-own.js'] };
+	// The pages' own answers are in, so only files are still on their way.
+	const fetchingFiles = async (ahead = files[0], started = 6, serverMs = 150) => {
+		const s = await open({
+			serverMs,
+			files: { ...files, 0: ahead },
+			// Fetched only on intent, so its file is never among those fetched ahead.
+			attributes: { 5: `${PREFETCH_ATTRIBUTE}="intent"` },
+		});
+		await s.measured(true);
+		await expect.poll(s.idle).toBe(1);
+		await expect.poll(() => s.askedFiles.length).toBe(started);
+		await expect.poll(s.allArrived).toBe(true);
+		return s;
+	};
+	// Every load event of the files answered so far has run, so the next ones would have been asked for.
+	const filesLanded = async (s: Awaited<ReturnType<typeof open>>, count: number) => {
+		await expect
+			.poll(() => s.page.evaluate(() => performance.getEntriesByType('resource').filter((entry) => entry.name.includes('/file-')).length))
+			.toBe(count);
+		await afterFrames(s.page);
+	};
+
+	test('a quick server is asked for every file fetched ahead at once, at low priority', async () => {
+		const s = await fetchingFiles(files[0], 6, 0);
+		const links = await s.page.evaluate(() =>
+			[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href*="/file-"]')].map((link) => [
+				new URL(link.href).pathname,
+				link.fetchPriority,
+			]),
+		);
+		expect(links).toEqual(files[0].map((path) => [path, 'low']));
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('a slow server is asked for six files fetched ahead at a time', async () => {
+		const s = await fetchingFiles();
+		s.releaseFiles();
+		await expect.poll(() => s.askedFiles.length).toBe(12);
+		await filesLanded(s, 6);
+		expect(sorted(s.askedFiles)).toEqual(sorted(files[0].slice(0, 12)));
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	for (const [name, press] of [
+		['a press on the page', (page: Page) => page.mouse.click(600, 300)],
+		['a key', (page: Page) => page.keyboard.press('a')],
+	] as const)
+		test(`${name} has the line to itself: no further file starts until a second later`, async () => {
+			const s = await fetchingFiles();
+			await press(s.page);
+			const pressed = Date.now();
+			s.releaseFiles();
+			await expect.poll(() => s.askedFiles.length, { timeout: 5_000 }).toBe(12);
+			expect(Date.now() - pressed).toBeGreaterThan(900);
+			expect(s.errors).toEqual([]);
+			await s.page.close();
+		});
+
+	test('a page still arriving is dropped by the press and fetched again after it', async () => {
+		const s = await open({ holdMs: Infinity });
+		await s.measured(true);
+		await expect.poll(s.idle).toBe(1);
+		await expect.poll(() => s.answered.length).toBe(6);
+		await s.page.mouse.click(600, 300);
+		await expect.poll(() => s.aborted.length).toBe(6);
+		await expect.poll(() => s.answered.length, { timeout: 5_000 }).toBe(12);
+		expect(sorted(s.answered.slice(6).map((fetch) => fetch.path))).toEqual(sorted(s.answered.slice(0, 6).map((fetch) => fetch.path)));
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test("a press on a link fetches that page's own file at once", async () => {
+		// The server speaks HTTP/1.1, so two of the browser's six connections stay free.
+		const s = await fetchingFiles(files[0].slice(0, 4), 4);
+		const box = (await s.page.locator('a[href="/p/5"]').boundingBox())!;
+		await s.page.mouse.move(box.x + 5, box.y + 5);
+		await s.page.mouse.down();
+		await expect.poll(() => s.askedFiles).toContain('/file-own.js');
+		expect(s.askedFiles).toHaveLength(5);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+});
+
+describe('a click before the swap module arrives', () => {
+	const click = (page: Page, index: number) =>
+		page.evaluate((index) => document.querySelector<HTMLElement>(`a[href="/p/${index}"]`)!.click(), index);
+	const arrive = (page: Page) =>
+		page.evaluate(() => (window as unknown as { __swapModule: () => void }).__swapModule());
+	const asked = (page: Page) =>
+		page.evaluate(() => (window as unknown as { __asked: unknown[] }).__asked);
+
+	for (const prefetch of [false, undefined] as const)
+		test(`asks for its page in the same task, once, with prefetch ${prefetch ?? 'on'}`, async () => {
+			const { page, fetches, errors, held } = await open({ prefetch, swapModuleHeld: true });
+			await click(page, 3);
+			expect(await fetches()).toEqual([{ path: '/p/3', purpose: undefined }]);
+			// A page a click asked for is that navigation's own, never kept for a later click.
+			expect(await held()).toEqual([]);
+			await arrive(page);
+			await expect.poll(() => asked(page)).toEqual(['/p/3']);
+			expect(await fetches()).toHaveLength(1);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+	test('a later click drops the page the earlier one asked for', async () => {
+		const { page, paths, errors, aborted } = await open({ prefetch: false, swapModuleHeld: true, holdMs: Infinity });
+		await click(page, 3);
+		await click(page, 4);
+		expect(await paths()).toEqual(['/p/3', '/p/4']);
+		await expect.poll(() => aborted).toEqual(['/p/3']);
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('once the module is there, the swap asks for the page itself', async () => {
+		const { page, paths } = await open({ prefetch: false });
+		await click(page, 3);
+		await expect.poll(() => asked(page)).toHaveLength(1);
+		await click(page, 4);
+		await expect.poll(() => asked(page)).toHaveLength(2);
+		expect((await asked(page))[1]).toBeFalsy();
+		expect(await paths()).toEqual(['/p/3']);
+		await page.close();
 	});
 });
 

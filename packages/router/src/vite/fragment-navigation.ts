@@ -41,6 +41,8 @@ export function startFragmentNavigation(
 	intentOf: () => FragmentIntent | null,
 	// How long a failed run-half load waits for pagehide before it loads the clicked page as a document.
 	leaveDeadlineMs: number,
+	// The slowest link, measured from the page's own downloads, the run half loads on beside them.
+	loadAtBytesPerSecond: number,
 	// Development only: throws on a phase move the bridge does not allow. The production bridge passes none.
 	checkMove?: (from: number, to: number) => void,
 ): void {
@@ -101,17 +103,15 @@ export function startFragmentNavigation(
 	).connection;
 	// Set once the page's own downloads are measured; until then the browser's report stands in.
 	let fast: boolean | undefined;
-	// Idle downloads need evidence of a fast link: the rate the page's own downloads crossed it at, a lower bound on its speed.
-	host.__marklessFragmentIdle = landed.then(() => {
-		const intent = intentOf();
-		if (!intent) return false;
+	// The rate the page's own downloads crossed the link at so far, a lower bound on its speed; 0 before any has.
+	const crossed = () => {
 		let bytes = 0;
 		const spans: [number, number][] = [];
 		for (const entry of [
 			...w.performance.getEntriesByType('navigation'),
 			...w.performance.getEntriesByType('resource'),
 		] as PerformanceResourceTiming[]) {
-			if (!(entry.transferSize > 0)) continue;
+			if (!(entry.transferSize > 0 && entry.responseEnd)) continue;
 			bytes += entry.transferSize;
 			spans.push([entry.responseStart, entry.responseEnd]);
 		}
@@ -121,8 +121,14 @@ export function startFragmentNavigation(
 			busy += Math.max(0, to - Math.max(from, reach));
 			reach = Math.max(reach, to);
 		}
-		if (bytes && (busy === 0 || (bytes / busy) * 1000 >= intent.idleBytesPerSecond))
-			return (fast = true);
+		return { bytes, rate: bytes && (bytes / busy) * 1000 };
+	};
+	// Idle downloads need evidence of a fast link.
+	host.__marklessFragmentIdle = landed.then(() => {
+		const intent = intentOf();
+		if (!intent) return false;
+		const { bytes, rate } = crossed();
+		if (rate >= intent.idleBytesPerSecond) return (fast = true);
 		if (bytes >= intent.idleMeasuredBytes) return (fast = false);
 		// Too few bytes crossed the link to tell round trips from bandwidth: only a browser reporting a fast connection says so.
 		return (fast = connection?.effectiveType === '4g' && connection.saveData !== true);
@@ -312,12 +318,15 @@ export function startFragmentNavigation(
 		);
 	};
 	// The idle tier only fetches destinations the server listed, so a page listing none never schedules it.
-	if (d.querySelector(`script[${tableAttribute}]`))
+	if (d.querySelector(`script[${tableAttribute}]`)) {
+		// A link that brought the page fast brings this beside the page's last code; on a slower one it waits for all of that.
+		if (crossed().rate >= loadAtBytesPerSecond) loadRun().catch(() => {});
 		void landed.then(() =>
 			w.requestIdleCallback
 				? w.requestIdleCallback(() => wake(), { timeout: 3000 })
 				: w.setTimeout(() => wake(), 500),
 		);
+	}
 }
 
 export type FragmentIntent = {
@@ -503,26 +512,80 @@ export function runFragmentNavigation(
 			const href = new URL(entry.href, d.baseURI).href;
 			if (present.has(href) || arriving.has(href)) continue;
 			present.add(href);
-			const link = d.createElement('link');
-			if ('as' in entry) {
-				link.rel = following ? 'preload' : 'prefetch';
-				link.as = entry.as;
-			} else {
-				link.rel = 'modulepreload';
-				link.crossOrigin = entry.crossOrigin ?? 'anonymous';
+			if (low) {
+				filesAhead.push([href, entry]);
+				continue;
 			}
-			link.href = href;
-			if (low) link.fetchPriority = 'low';
-			if (link.rel !== 'prefetch')
-				arriving.set(
-				href,
-				new Promise((done) => {
-					link.addEventListener('load', done, { once: true });
-					link.addEventListener('error', done, { once: true });
-				}),
-			);
-			d.head.appendChild(link);
+			startFile(href, entry, following);
 		}
+		if (low) pumpFiles();
+	};
+	// Files fetched ahead, low priority and never evaluated: all at once from a quick server, else as many at a time as a browser opens HTTP/1.1 connections; none started while a press is being answered.
+	let filesAhead: [string, Exclude<FragmentPreload, string>][] = [];
+	let filesArriving = 0;
+	const FILES_AHEAD_AT_ONCE = 6;
+	const QUICK_ANSWER_MS = 100;
+	let quick = false;
+	const quickServer = () =>
+		(quick ||= (w.performance.getEntriesByType('resource') as PerformanceResourceTiming[]).some(
+			(sent) => sent.transferSize > 0 && sent.responseStart - sent.requestStart < QUICK_ANSWER_MS,
+		));
+	const pumpFiles = () => {
+		while (filesAhead.length && !yielding() && (filesArriving < FILES_AHEAD_AT_ONCE || quickServer())) {
+			const [href, entry] = filesAhead.shift()!;
+			if (arriving.has(href)) continue;
+			// A stylesheet's prefetch reports no arrival in every browser, so it holds no place.
+			const counts = !('as' in entry);
+			if (counts) filesArriving += 1;
+			startFile(href, entry, false, () => {
+				if (counts) filesArriving -= 1;
+				pumpFiles();
+			});
+		}
+	};
+	// What a press started, such as a handler's own read, has the line to itself this long.
+	let pressedAt = w.navigator.userActivation?.isActive ? w.performance.now() : -Infinity;
+	let resuming = 0;
+	const yielding = () => w.performance.now() - pressedAt < config.pressHoldMs;
+	const yieldToPress = (onLink: boolean) => {
+		pressedAt = w.performance.now();
+		w.clearTimeout(resuming);
+		resuming = w.setTimeout(resumeAhead, config.pressHoldMs);
+		// A link's own press makes room for its page itself.
+		if (!onLink)
+			for (const [key, entry] of state.prefetches)
+				if (entry.phase === GUESS) {
+					state.prefetches.delete(key);
+					entry.abort(true);
+					idleQueue.unshift(new URL(key, location.href));
+				}
+	};
+	const resumeAhead = () => {
+		pumpFiles();
+		pumpIdle();
+	};
+	if (yielding()) resuming = w.setTimeout(resumeAhead, config.pressHoldMs);
+	const startFile = (href: string, entry: Exclude<FragmentPreload, string>, following: boolean, arrived?: () => void) => {
+		const link = d.createElement('link');
+		if ('as' in entry) {
+			link.rel = following ? 'preload' : 'prefetch';
+			link.as = entry.as;
+		} else {
+			link.rel = 'modulepreload';
+			link.crossOrigin = entry.crossOrigin ?? 'anonymous';
+		}
+		link.href = href;
+		if (arrived) link.fetchPriority = 'low';
+		if (link.rel !== 'prefetch')
+			arriving.set(
+			href,
+			new Promise((done) => {
+				link.addEventListener('load', done, { once: true });
+				link.addEventListener('error', done, { once: true });
+			}),
+		);
+		if (arrived) for (const type of ['load', 'error']) link.addEventListener(type, arrived, { once: true });
+		d.head.appendChild(link);
 	};
 	// DOMParser parses with scripting off, where <noscript> holds elements (and, in <head>, spills them into <body>); a load parses it as raw text.
 	const parseAsLoaded = (html: string): Document => {
@@ -895,7 +958,7 @@ export function runFragmentNavigation(
 		!refused.has(pageKey(url));
 	// Idle and viewport guesses share the app's concurrency and wait for a free slot rather than cancel one another.
 	const pumpIdle = () => {
-		if (speculation.phase < ARMED) return;
+		if (speculation.phase < ARMED || yielding()) return;
 		for (;;) {
 			if (speculation.spent >= config.guessBudget) return;
 			let open = 0;
@@ -945,6 +1008,7 @@ export function runFragmentNavigation(
 	const settle = (key: string) => {
 		speculate(PAUSED);
 		idleQueue = [];
+		filesAhead = [];
 		watched = new Map();
 		viewport?.stop();
 		for (const [other, entry] of state.prefetches)
@@ -955,6 +1019,8 @@ export function runFragmentNavigation(
 	};
 	// A page is shown: after a swap, or when a navigation was cancelled and the page it left stays.
 	const rescan = () => {
+		// The page a press asked for is on screen: that press is answered.
+		if (speculation.page) pressedAt = -Infinity;
 		speculate(SHOWN, speculation.page + 1);
 		fetched = new Set();
 		watched = new Map();
@@ -1143,6 +1209,7 @@ export function runFragmentNavigation(
 		stopRest();
 		const anchor = anchorOf(event);
 		const url = eligible(anchor);
+		if (event.type !== 'focusin') yieldToPress(!!url);
 		if (url)
 			intend(
 				url,
@@ -1152,7 +1219,10 @@ export function runFragmentNavigation(
 	};
 	for (const type of ['pointerdown', 'touchstart', 'focusin'])
 		d.addEventListener(type, press, { passive: true });
+	for (const type of ['keydown', 'click']) d.addEventListener(type, (event) => yieldToPress(!!anchorOf(event)), { capture: true, passive: true });
 
+	// The page a click asked for beside a swap module still loading; the newest click's alone is kept.
+	let asked: FragmentPrefetch | undefined;
 	// Links are taken in the capture phase, ahead of page handlers; a plain anchor after them, as the browser would follow it.
 	const go = (anchor: Element, askedAt = w.performance.now()): boolean => {
 		const url = eligible(anchor, true);
@@ -1190,8 +1260,16 @@ export function runFragmentNavigation(
 				url.href,
 			);
 		}
-		const swap = (entry: FragmentEntryModule) =>
-			entry
+		asked?.abort();
+		asked = undefined;
+		if (!loaded && !(ready && fresh(ready, askedAt))) {
+			asked = request(url, false);
+			preloadCode(url, false, true);
+		}
+		const own = asked;
+		const swap = (entry: FragmentEntryModule) => {
+			if (asked === own) asked = undefined;
+			return entry
 				.navigate(
 					d,
 					url,
@@ -1200,6 +1278,7 @@ export function runFragmentNavigation(
 					stops,
 					askedAt,
 					written,
+					own,
 				)
 				.catch((error: unknown) => {
 					// A navigation that threw swapped nothing: the address names the page still shown again.
@@ -1210,6 +1289,7 @@ export function runFragmentNavigation(
 						history.replaceState(before[0], '', before[1]);
 					failed(error);
 				});
+		};
 		if (loaded) void swap(loaded);
 		else
 			load().then(swap, () => {
@@ -1365,6 +1445,8 @@ export const FRAGMENT_PREFETCH_TTL_MS = 30_000;
 // Unused prefetches still streaming their @pending pieces; older ones are cancelled past this.
 // As many as the idle tier's links (FRAGMENT_IDLE_FRAGMENTS), so a page's links in view are fetched together.
 export const FRAGMENT_PREFETCH_CONNECTIONS = 6;
+// How long after a press nothing new is fetched ahead.
+export const FRAGMENT_PRESS_HOLD_MS = 1000;
 // Wire bytes viewport and idle fetches may spend per page shown: about what the Next.js original of the shadcn docs prefetched (1.5 MB).
 export const FRAGMENT_GUESS_BUDGET_BYTES = 2 * 1024 * 1024;
 /** Performance marks a tool can read: the page's guess budget ran out; guessing was ruled out (detail.reason). */

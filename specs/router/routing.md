@@ -384,6 +384,12 @@ URL itself answers the whole document.
 
 ### Fetching ahead of a click
 
+The code that acts on links (the run half) loads when the page is idle, or on
+the first press or touch of a link. On a link whose own page came at
+`FRAGMENT_IDLE_BYTES_PER_SECOND` or faster it loads as soon as the listening
+half runs, and still runs only when idle or pressed. On a slower or unmeasured
+one it never shares the line with the page's own code.
+
 The router may fetch a linked page's fragment, and preload its code, before
 the click. `router({ prefetch })` sets when, as plain data (`RouterPrefetch` in
 `packages/router/src/vite/prefetch-policy.ts`). Each trigger runs on `'all'`
@@ -453,6 +459,15 @@ it again with no request. A submitted form, or a `fetch` to the page's own
 site that is not a read (as it starts and as it ends), drops every kept page,
 so a page fetched before the visitor's own save is never shown after it. Apps
 that fetch nothing ahead build without this code.
+
+Fetching ahead never competes with a press. The code of pages guessed ahead
+is asked for at low priority: all at once when the server has started any answer
+of this page's within 100 ms, since the browser then empties its queue before
+most presses; else six files at a time, the connections a browser opens to one
+HTTP/1.1 server, so an early press finds few guesses ahead of it. A press, a touch or a key stops new guesses for
+`FRAGMENT_PRESS_HOLD_MS` (1 s), or until the page a link press asked for is on
+screen. Off a link it also drops the pages still arriving, which are guessed
+again afterwards. A pressed link's own page and code start at once.
 
 Guessing (the viewport and idle triggers) has one state per tab: paused while
 a navigation is on its way, then for each page shown: shown, armed at the

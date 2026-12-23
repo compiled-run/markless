@@ -220,6 +220,7 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 			idleMeasuredBytes: 1,
 		}),
 		1000,
+		Infinity,
 	);
 	const dispatch = (type: string, event: Record<string, unknown> = {}) => {
 		for (const listener of listeners.get(type) ?? [])

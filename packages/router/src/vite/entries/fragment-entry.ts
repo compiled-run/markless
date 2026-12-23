@@ -60,6 +60,8 @@ export interface FragmentNavigationConfig {
 	readonly heldChars: number;
 	// At most this many unused prefetches may still be streaming; starting another cancels the oldest.
 	readonly prefetchConnections: number;
+	// How long after a press the page starts nothing new ahead of need.
+	readonly pressHoldMs: number;
 	// Wire bytes viewport and idle fetches may spend per page shown.
 	readonly guessBudget: number;
 	// Development and tests: a move a lifecycle does not allow throws; in production it is reported and recovers.
@@ -153,6 +155,7 @@ export type FragmentEntryModule = {
 		// When the click asked for it: a page fetched ahead is judged fresh as of then, not once this code arrived.
 		askedAt?: number,
 		written?: FragmentWritten,
+		asked?: FragmentPrefetch,
 	) => Promise<void>;
 };
 
@@ -221,10 +224,15 @@ function take(
 	url: URL,
 	traverse: boolean,
 	now: number,
+	asked?: FragmentPrefetch,
 ): FragmentPrefetch {
 	const key = pageKey(url);
 	const existing = state.prefetches.get(key);
 	state.prefetches.delete(key);
+	if (asked) {
+		existing?.abort();
+		return asked;
+	}
 	// Back and Forward restore the page as it was left, never waiting on a newer fetch of it.
 	const cached = traverse ? state.visited.get(key) : undefined;
 	if (cached !== undefined) {
@@ -1212,6 +1220,8 @@ export async function navigate(
 	stops?: number,
 	askedAt?: number,
 	written?: FragmentWritten,
+	// The page the click asked for while this module was on its way.
+	asked?: FragmentPrefetch,
 ): Promise<void> {
 	const state = (d as FragmentHost).__marklessFragmentNav;
 	const w = d.defaultView;
@@ -1222,7 +1232,7 @@ export async function navigate(
 	const id = ++session.navigation;
 	// Unless the click wrote it, the history entry changes only when the page swaps in, so Back before then goes back from the page still shown.
 	const stale = () => id !== session.navigation || (mode !== 'traverse' && stops !== state.stops);
-	if (stale()) return;
+	if (stale()) return asked?.abort();
 	const fallback = (href: string) => {
 		if (mode === 'traverse') w.location.reload();
 		else if (mode === 'replace' || written) w.location.replace(href);
@@ -1235,7 +1245,7 @@ export async function navigate(
 	const started = w.performance.now();
 	const restored = mode === 'traverse' && state.visited.has(pageKey(url));
 	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
-	let taken = take(state, url, mode === 'traverse', askedAt ?? started);
+	let taken = take(state, url, mode === 'traverse', askedAt ?? started, asked);
 	// The next page is served with shared() defaults; once a runtime has bound an instance it takes the
 	// live values before it is shown. A document whose instances hold no values swaps in this task.
 	const [sharedProperty, resumeAttribute] = state.config.sharedInstances;
