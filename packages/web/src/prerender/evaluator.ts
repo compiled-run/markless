@@ -932,8 +932,8 @@ function marklessChildNotYetLive(
 ): boolean {
 	if (!definition) return false;
 	const mounted = mountedInstances.get(graph);
-	if (mounted && (mounted.has(instancePrefix) || !inMintedRow(graph, instancePrefix)))
-		return !mounted.has(instancePrefix);
+	if (mounted && !mounted.has(instancePrefix) && !inMintedRow(graph, instancePrefix)) return true;
+	// Another @if the same press opens may have drawn it and not written its cells yet, so being placed says nothing alone.
 	const ids = instanceCellIds(surface, definition, instancePrefix, new Set());
 	return ids.length > 0 && ids.every((id) => graph.read(id) === undefined);
 }
