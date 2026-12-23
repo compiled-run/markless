@@ -362,7 +362,7 @@ export async function renderPrerenderBoundary(
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	readonly moduleRootPath?: string;
 }> {
 	if (isPrerenderDataSurface(page)) {
@@ -459,7 +459,7 @@ export async function renderPrerenderBranch(
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
-	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
 	// Bound symbol ids are spelled from the module root, which stands here on the page.
 	readonly moduleRootPath?: string;
@@ -635,8 +635,13 @@ const caughtErrors = new WeakMap<ReadonlySet<string>, Map<string, unknown>>();
 function freshArmCells(
 	output: SsrRenderOutput,
 	freshCellIds: ReadonlySet<string>,
-): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }> {
-	return (output.state?.cells ?? []).flatMap((cell) =>
+): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }> {
+	const derived = (output.state?.computed ?? []).flatMap((computed) =>
+		freshCellIds.has(computed.graphNodeId) && 'directValue' in computed
+			? [{ graphNodeId: computed.graphNodeId, value: computed.directValue, derived: true as const }]
+			: [],
+	);
+	const cells = (output.state?.cells ?? []).flatMap((cell) =>
 		freshCellIds.has(cell.graphNodeId)
 			? [
 					{
@@ -648,6 +653,7 @@ function freshArmCells(
 				]
 			: [],
 	);
+	return [...cells, ...derived];
 }
 
 // Composition routes read the live graph, where an async value is its snapshot's `value`.
@@ -1023,6 +1029,7 @@ export function evaluatePrerenderDataComponent(input: {
 	readonly placingBranchSiteId?: string;
 	// Set on a render rooted at a flip's owner its own file places.
 	readonly placedAbove?: OwnerRootedRender['placedAbove'];
+	readonly placeBranches?: OwnerRootedRender['placeBranches'];
 	// The arm the live page shows for a @try, by its page id.
 	readonly shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined;
 }): Awaitable<
@@ -1060,6 +1067,10 @@ export function evaluatePrerenderDataComponent(input: {
 	// prefix its symbols already carry; the commit writes composed ids.
 	for (const id of freshOwnCellIds ?? [])
 		input.freshCellIds?.add(pageCellIds.has(id) ? id : input.symbolPrefix + id);
+	// A sync value it works out replaces the one the last showing left, or a change back to that one looks like no change.
+	if (input.freshInstance)
+		for (const computed of ownedComputed(definition))
+			if (computed.async === false) input.freshCellIds?.add(input.symbolPrefix + computed.graphNodeId);
 	// Its derives read props off the graph, where nothing has written them yet.
 	if (input.freshInstance && definition.propCellId)
 		input.freshCellIds?.add(input.symbolPrefix + definition.propCellId);
@@ -1335,7 +1346,7 @@ export function evaluatePrerenderDataComponent(input: {
 												key: SERIALIZED_NULL_GRAPH_PAYLOAD,
 											},
 								}
-							: servedComputed.has(computed.graphNodeId) &&
+							: (servedComputed.has(computed.graphNodeId) || (input.freshInstance && input.freshCellIds)) &&
 								  values.has(computed.graphNodeId)
 								? { ...computed, directValue: values.get(computed.graphNodeId) }
 								: computed,
@@ -1702,6 +1713,7 @@ export function evaluatePrerenderDataComponent(input: {
 					}),
 					(rendered) => {
 						const view = structuredClone(definition.view) as SsrComposableView;
+						input.placeBranches?.(view as never);
 						const composition = (definition.rowHosts?.compose ?? marklessSsrComposeView)(
 							rendered.structure,
 							view,

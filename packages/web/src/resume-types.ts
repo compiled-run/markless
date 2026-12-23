@@ -242,7 +242,7 @@ export type ResumeBranchUpdate = {
 	readonly armRecords?: ResumeArmRecordSet;
 	readonly computed?: ProtocolStatePayload['computed'];
 	// State cells of components the escalated render created.
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 };
 // Async-arm records use indexes relative to the boundary's start anchor.
 export type ResumeArmLocator = {

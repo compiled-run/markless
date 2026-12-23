@@ -1263,6 +1263,16 @@ function composedBoundaryArmRecords(
 							? { contentReads: contentReadsOf(branch)!.map(qualifyRead) }
 							: {}),
 						...(branch.symbolId ? { symbolId: symbol(branch.symbolId) } : {}),
+						// The arm a nested escalating branch shows was drawn by the same render.
+						...(branch.servedArmRecords && {
+							servedArmRecords: composedBoundaryArmRecords(
+								{ ...boundary, id: prefix + branch.id },
+								branch.servedArmRecords,
+								graph,
+								symbols,
+								moduleRootPath,
+							),
+						}),
 						...(branch.armRecords
 							? {
 									armRecords: branch.armRecords.map((arm) => ({
@@ -1343,7 +1353,7 @@ function composedBoundaryArmRecords(
 
 type ComposedUpdate = {
 	readonly armRecords: ResumeArmRecordSet;
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	readonly moduleRootPath?: string;
 	readonly computed?: ReadonlyArray<{
 		readonly graphNodeId: string;

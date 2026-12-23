@@ -1,4 +1,5 @@
 import type { RuntimeGraph } from '@markless/runtime';
+import { protocolBoundSymbolBase } from '../../../serializer/src/protocol-constants.ts';
 import { marklessReboundSymbolId } from '../fns/bound-symbol.ts';
 import {
 	marklessInstanceScopedGraph,
@@ -15,6 +16,19 @@ export type OwnerRootedRender = {
 	readonly boundSymbols: BoundSymbols;
 	// What one of the owner's edges binds, carried on through the edges above the owner, as a whole render's composition would.
 	readonly placedAbove: (boundSymbols: BoundSymbols | undefined) => BoundSymbols | undefined;
+	// The owner's compiled @if blocks name the children they draw from the owner; the same edges bind those names on.
+	readonly placeBranches: (view: BranchView) => void;
+};
+
+type ArmRecords = {
+	readonly events?: Array<{ symbolIds: ReadonlyArray<string> }>;
+	readonly domUpdates?: Array<{ symbolId?: string }>;
+	readonly branches?: ReadonlyArray<BranchRecord>;
+};
+type BranchRecord = { readonly armRecords?: ReadonlyArray<ArmRecords> };
+type BranchView = {
+	readonly branches?: ReadonlyArray<BranchRecord>;
+	readonly asyncBoundaries?: ReadonlyArray<{ readonly armRecords?: ArmRecords | ReadonlyArray<ArmRecords> }>;
 };
 
 // A render rooted at an owner its file placed stands in for each component above it, read where it stands, so bound ids rebind through their edges as in a whole render.
@@ -49,6 +63,17 @@ export function ownerRootedRender(
 		path += segments.slice(at, next).join('');
 		at = next;
 	}
+	const place = (symbolId: string) =>
+		above.reduce((id, edge) => marklessReboundSymbolId(edge, id) ?? id, symbolId);
+	const placeBranch = (branch: BranchRecord): void => {
+		for (const arm of branch.armRecords ?? []) {
+			for (const event of arm.events ?? [])
+				event.symbolIds = event.symbolIds.map((id) => (protocolBoundSymbolBase(id) ? place(id) : id));
+			for (const update of arm.domUpdates ?? [])
+				if (update.symbolId && protocolBoundSymbolBase(update.symbolId)) update.symbolId = place(update.symbolId);
+			arm.branches?.forEach(placeBranch);
+		}
+	};
 	return (
 		composer &&
 		boundSymbols && {
@@ -57,11 +82,14 @@ export function ownerRootedRender(
 			placedAbove: (edgeSymbols) =>
 				edgeSymbols &&
 				Object.fromEntries(
-					Object.entries(edgeSymbols).map(([symbolId, bound]) => [
-						symbolId,
-						above.reduce((id, edge) => marklessReboundSymbolId(edge, id) ?? id, bound),
-					]),
+					Object.entries(edgeSymbols).map(([symbolId, bound]) => [symbolId, place(bound)]),
 				),
+			placeBranches: (view) => {
+				view.branches?.forEach(placeBranch);
+				for (const boundary of view.asyncBoundaries ?? [])
+					for (const arm of [boundary.armRecords ?? []].flat() as ReadonlyArray<ArmRecords>)
+						arm.branches?.forEach(placeBranch);
+			},
 		}
 	);
 }
