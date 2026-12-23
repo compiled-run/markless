@@ -50,12 +50,19 @@ export async function refusedChildReads(
 function callerSearch(context: ChildReadGraph, propFlow: PropFlowRegistry, root: string | undefined) {
 	const fileOf = (id: string) => marklessVirtualModuleSourceFile(normalizeVirtualId(id), root) ?? pathname(id);
 	const importersOf = new Map<string, Set<string>>();
+	// Files that import it in code of their own, not only in a module Markless generated for them.
+	const writtenImporters = new Map<string, Set<string>>();
 	for (const id of context.getModuleIds()) {
 		const info = context.getModuleInfo(id);
 		const file = fileOf(id);
 		const importers = importersOf.get(file) ?? new Set<string>();
-		for (const importer of [...(info?.importers ?? []), ...(info?.dynamicImporters ?? [])]) importers.add(fileOf(importer));
+		const written = writtenImporters.get(file) ?? new Set<string>();
+		for (const importer of [...(info?.importers ?? []), ...(info?.dynamicImporters ?? [])]) {
+			importers.add(fileOf(importer));
+			if (marklessVirtualModuleSourceFile(normalizeVirtualId(importer), root) === null) written.add(fileOf(importer));
+		}
 		importersOf.set(file, importers);
+		writtenImporters.set(file, written);
 	}
 	const usesByFile = new Map<string, ModuleNameUses | undefined>();
 	const usesOf = (file: string): ModuleNameUses | undefined => {
@@ -113,7 +120,7 @@ function callerSearch(context: ChildReadGraph, propFlow: PropFlowRegistry, root:
 				if (found) return found;
 			}
 			// The router's own modules import pages in code it generates.
-			if (!named && !(component.isPage && file === component.source && !isAppModule(importer, root)))
+			if (!named && writtenImporters.get(file)?.has(importer) && !(component.isPage && file === component.source && !isAppModule(importer, root)))
 				return `${importer} imports it in a way the build cannot follow`;
 		}
 		return undefined;

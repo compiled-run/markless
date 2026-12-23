@@ -6,6 +6,7 @@ import { moduleNameUses } from '@markless/compiler';
 import { refusedChildReads, type ChildReadGraph } from '../src/child-server-reads.ts';
 import { PropFlowRegistry } from '../src/prop-flow.ts';
 import { moduleServerReads } from '../src/server-read-branches.ts';
+import { symbolVirtualModuleId } from '../src/source-module.ts';
 import { transformTsrxModule } from '../src/transform.ts';
 
 const SERVER = './stock.ts';
@@ -34,7 +35,11 @@ export default function Page({ url, params, other }) @{
 `;
 
 // The reason the build gives for refusing the read in reader.tsrx, or 'asks the page'. Files compile in the order given.
-async function verdict(files: Readonly<Record<string, string>>): Promise<string> {
+async function verdict(
+	files: Readonly<Record<string, string>>,
+	/** Per file, the ids of modules Markless generated that import it, given the app's root. */
+	generated: (root: string) => Readonly<Record<string, string[]>> = () => ({}),
+): Promise<string> {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), 'markless-child-reads-')));
 	roots.push(root);
 	const all: Record<string, string> = { 'reader.tsrx': reader, 'stock.ts': 'export {}', ...files };
@@ -81,6 +86,8 @@ async function verdict(files: Readonly<Record<string, string>>): Promise<string>
 			),
 		);
 	}
+	for (const [name, ids] of Object.entries(generated(root)))
+		importers.set(join(root, name), [...(importers.get(join(root, name)) ?? []), ...ids]);
 	const graph: ChildReadGraph = {
 		getModuleIds: () => [...importers.keys(), ...Object.keys(all).map((name) => join(root, name))].values(),
 		getModuleInfo: (id) => ({ importers: importers.get(id) ?? [], dynamicImporters: [] }),
@@ -166,6 +173,15 @@ test.each([
 	['never renders it', {}, 'the build sees no component that renders <Reader>'],
 ] as const)('a build where a file %s: refused, because a caller may be unseen', async (_, files, why) => {
 	expect(await verdict(files)).toContain(why);
+});
+
+test('a module Markless generated for the page imports the component a block of the page renders deeper: it hides no caller', async () => {
+	const files = {
+		'section.tsrx': section('item={props.id}'),
+		'page.tsrx': page('@if (open) { <Section id="a" /> } @else { <button onClick={() => (open = true)}>x</button> }', 'let open = state(false);', `import { Section } from './section.tsrx';`),
+	};
+	const drawsBlock = (root: string) => ({ 'reader.tsrx': [`\0${symbolVirtualModuleId(join(root, 'page.tsrx'), 'symbol:1')}`] });
+	expect(await verdict(files, drawsBlock)).toBe('asks the page');
 });
 
 test('a file that only re-exports the component, and one that uses its neighbours, hide no caller', async () => {
