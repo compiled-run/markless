@@ -246,6 +246,11 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 		"loadRouteResumeModule() imports the route script's built chunk URL, and in dev the route file's resume-module URL again under a fresh query after a failed load: the route's resume module from the app build.",
 	),
 	appBuildOutput(
+		'packages/router/src/vite/entries/fragment-entry.ts',
+		1,
+		"fillScripts() imports the data-markless-held URL of a page swapped in: the page-scripts file the client build of its app wrote.",
+	),
+	appBuildOutput(
 		'packages/bundler/src/build/delegate-loader.ts',
 		3,
 		'importSpecifier() imports what a delegate the build is compiling imports, once resolved: modules of the app being built or of the packages it depends on.',

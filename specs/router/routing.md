@@ -298,6 +298,19 @@ URL itself answers the whole document.
   history entry is added, and scroll positions and page state stay; a
   navigation still waiting for its page is cancelled. A link to
   the same page with a `#anchor` is left to the browser, which scrolls to it.
+- A built app does not send its inline boot scripts again. The document a tab
+  landed on marks where each script text sits in its own scripts, and names one
+  immutable file that holds every text the build can serve
+  (`packages/web/src/held-script.ts`). A fragment refers to the texts; the swap
+  writes the scripts out before it adopts the page, marked the same way. Every
+  page fetch names the texts its document holds in `x-markless-texts`, and a
+  script that needs another one comes whole, as every script does for a fetch
+  that names none. So no page waits for the file and no visit downloads it ahead
+  of need. The answer varies on the header; behind a cache that ignores that,
+  the swap fetches the file for a text the tab lacks, and a script served as references
+  also fetches it by itself when run, as an older tab does after a deploy.
+- A fragment carries no early event capture: the document it lands in finished
+  loading.
 - A redirect off the fragment path answers with a whole document; the router
   then loads the destination as a document.
 - A page whose code before it is shown reads a server module is never drawn

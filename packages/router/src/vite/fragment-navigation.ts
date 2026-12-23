@@ -200,7 +200,12 @@ export function startFragmentNavigation(
 		const controller = new AbortController();
 		const response = w.fetch(target.href, {
 			credentials: 'same-origin',
-			headers: { purpose: 'prefetch' },
+			headers: {
+				purpose: 'prefetch',
+				[intent.heldTexts[1]]: [...d.querySelectorAll(`script[${intent.heldTexts[0]}]`)]
+					.map((script) => script.getAttribute(intent.heldTexts[0]))
+					.join(' '),
+			},
 			signal: controller.signal,
 		});
 		response.catch(() => {});
@@ -321,6 +326,7 @@ export function startFragmentNavigation(
 }
 
 export type FragmentIntent = {
+	readonly heldTexts: readonly [attribute: string, header: string];
 	// The swap module and the files it statically imports.
 	readonly code: readonly string[];
 	// Which networks hover, focus and press fetch on: 0 none, 1 fast, 2 all.
@@ -695,7 +701,12 @@ export function runFragmentNavigation(
 			const response = await (started?.response ??
 				w.fetch(target.href, {
 					credentials: 'same-origin',
-					headers: speculative ? { purpose: 'prefetch' } : {},
+					headers: {
+						...(speculative && { purpose: 'prefetch' }),
+						[config.heldTexts[1]]: [...d.querySelectorAll(`script[${config.heldTexts[0]}]`)]
+							.map((script) => script.getAttribute(config.heldTexts[0]))
+							.join(' '),
+					},
 					// The idle tier never competes with what the page itself still loads.
 					priority: speculative === 'idle' ? 'low' : speculative ? 'auto' : 'high',
 					signal: controller.signal,

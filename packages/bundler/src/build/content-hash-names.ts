@@ -330,6 +330,11 @@ async function digest(text: string): Promise<Uint8Array> {
 	);
 }
 
+/** The base64url content hash a file emitted outside the chunk graph is named by. */
+export async function contentHash(text: string): Promise<string> {
+	return encodeHash(await digest(text), 'base64');
+}
+
 async function digestHex(text: string): Promise<string> {
 	return encodeHash(await digest(text), 'hex');
 }

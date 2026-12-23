@@ -106,6 +106,8 @@ async function install(page: Page): Promise<void> {
 			swapDeadlineMs: swapDeadline,
 			renderedEvent: 'rendered',
 			requestPrefix: '/_f',
+			heldTexts: ['data-texts', 'x-texts'],
+			heldReferences: ['data-refers', 0, '|'],
 			regionEndMarker: '<!--end-->',
 			appendMarker: '<!--append-->',
 			pageEndComment: 'page-end',
