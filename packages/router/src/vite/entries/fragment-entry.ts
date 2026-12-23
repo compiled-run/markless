@@ -133,6 +133,8 @@ export type FragmentNavigationState = {
 	// Bumped by Back, Forward, a hash link and a click on the page shown: each cancels a navigation whose page has not swapped in.
 	stops?: number;
 	readonly scrolled: Set<Element>;
+	// When each field on screen was last edited.
+	readonly edited: Map<Element, number>;
 	// Code the intent started preloading, by absolute href, settling once each file has arrived.
 	readonly arriving: Map<string, Promise<unknown>>;
 };
@@ -785,6 +787,8 @@ function morphRange(
 let keepAttributes: FragmentNavigationConfig['keepAttributes'] = ['', '', '', '', ''];
 // Loaded by a navigation that leaves a kept part with state; without it such a part is morphed.
 let keptSwap: typeof import('@markless/web/kept-swap') | undefined;
+// Fields edited after the navigation was asked for: the server never saw what they hold.
+let editedSince: (element: Element) => boolean = () => false;
 
 // Both pages render this element byte for byte but for its vary-marked attributes: it stays, with what scripts did to it.
 function keptSlots(
@@ -960,9 +964,12 @@ function morphNode(
 	for (const attribute of incoming.attributes)
 		if (element.getAttribute(attribute.name) !== attribute.value)
 			element.setAttribute(attribute.name, attribute.value);
-	if (page) resetControl(element);
+	if (page && !(editedSince(element) && sameField(element, incoming))) resetControl(element);
 	if (name !== 'script') morphChildren(d, element, incoming, fresh, page);
 }
+
+const sameField = (from: Element, to: Element) =>
+	['name', 'type'].every((attribute) => from.getAttribute(attribute) === to.getAttribute(attribute));
 
 // A kept control shows what the server rendered for the next page, as a landing would.
 function resetControl(element: Element): void {
@@ -1404,6 +1411,7 @@ export async function navigate(
 					left,
 				});
 		state.scrolled.clear();
+		editedSince = (element) => (state.edited.get(element) ?? -1) > (askedAt ?? started);
 		retire(state, outgoing);
 		forgetRuntimeState(outgoing, sharedProperty);
 		(w as unknown as Record<string, unknown>)[state.config.streamExecutorGlobal] = undefined;
@@ -1468,6 +1476,7 @@ export async function navigate(
 		region = outgoing;
 		for (const [parent, cursor, stop, nodes, page] of ranges)
 			morphRange(d, parent, cursor, stop, nodes, fresh, page);
+		state.edited.clear();
 		const container = isContainer(outgoing)
 			? outgoing
 			: outgoing.querySelector(`[${containerAttribute}]`);

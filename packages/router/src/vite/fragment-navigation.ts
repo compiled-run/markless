@@ -1043,9 +1043,11 @@ export function runFragmentNavigation(
 		parse,
 		rescan,
 		scrolled,
+		edited: new Map(),
 		arriving,
 	};
 	host.__marklessFragmentNav = state;
+	d.addEventListener('input', (event) => state.edited.set(event.target as Element, w.performance.now()), true);
 	if (early) prefetch(new URL(early.url), true, early);
 
 	// A write may change any page, so a submitted form or a fetch that is not a read, as it starts and as it ends, drops every page fetched ahead.
