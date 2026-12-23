@@ -148,6 +148,7 @@ const buildOrder: PackUserConfig[] = [
 			'event-only-lean/scalar-resume': './src/event-only-lean/scalar-resume.ts',
 			'event-resume': './src/event-resume.ts',
 			'inline/resumer': './src/inline/resumer.ts',
+			'inline/sync-policy-core-lazy': './src/inline/sync-policy-core-lazy.ts',
 			'overlay-protocol': './src/overlay-protocol.ts',
 			payload: './src/payload.ts',
 			render: './src/render.ts',
