@@ -705,13 +705,14 @@ function buildDelegateSpecifierResolve(context: LinkResolveContext): DelegateSpe
 export function moduleLinkArtifact(
 	result: Pick<
 		TransformTsrxModuleResult,
-		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren'
+		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren' | 'compiledRecords'
 	>,
 ): MarklessModuleLinkArtifact {
 	return {
 		interfaceHash: result.interfaceHash,
 		moduleGraphInterface: result.moduleGraphInterface,
 		moduleImports: result.moduleImports,
+		...(result.compiledRecords ? { compiledRecords: result.compiledRecords } : {}),
 		delegateChildren: delegateChildResolutionRequests(result.artifactChildren).length > 0,
 	};
 }

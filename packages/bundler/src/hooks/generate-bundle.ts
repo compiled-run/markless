@@ -25,6 +25,7 @@ export async function generateBundleHook(
 	await finalizeBundle(pluginContext, bundle, {
 		options: internalOptions,
 		moduleMetadata,
+		virtualModules: ctx.state.virtualModules,
 		root: ctx.getRoot(),
 		executionLogEmittedIds,
 		executionAttributionTables: ctx.attributionTables,

@@ -43,6 +43,11 @@ import {
 	PROTOCOL_STREAM_OPEN_PROPERTY,
 	RESUME_MODULE_ATTRIBUTE,
 } from '@markless/web/fns/container-region';
+import {
+	createCompiledRecordTable,
+	type CompiledRecordTable,
+} from '../../../../serializer/src/protocol-compiled-records-encode.ts';
+import type { CompiledRecordSource } from '../../../../serializer/src/protocol-compiled-records.ts';
 import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol-shared-instances.ts';
 import {
 	installKeepParts,
@@ -59,7 +64,7 @@ import {
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
 import { renderPageValues } from '../../../../web/src/render-page-values.ts';
-import type { PageValues } from '@markless/web/fns/page-values-protocol';
+import { PAGE_BUILD_ATTRIBUTE, type PageValues } from '@markless/web/fns/page-values-protocol';
 import { HELD_REFERENCES, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
@@ -133,8 +138,12 @@ export interface ServerEntryOptions {
 	readonly routeSsrModulePreloads?: Record<string, readonly ModulePreloadInput[]>;
 	// Per route: the built chunk holding its resume module and the export that evaluates it; the route script carries it.
 	readonly routeResumeModules?: Readonly<Record<string, readonly string[]>>;
+	// The compiled records each route's code holds, by the key its pages name them under.
+	readonly compiledRecords?: () => Promise<CompiledRecordsAsset | undefined>;
 	// Preloaded low priority after the page's markup, apart from the resume module, before a press can need them.
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
+	// What fills in a page that names its compiled records: only a page moved to in place does.
+	readonly routeRecordsModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	// Files a landing's first-render code needs, linked after its code.
 	readonly routeFilePreloads?: Readonly<Record<string, readonly { readonly href: string }[]>>;
 	// Files a page's controls read, fetched at idle when the connection allows: [href, bytes], in the order of the controls.
@@ -449,7 +458,12 @@ export function createServerEntry(options: ServerEntryOptions) {
 			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
 			// The page's own load with the same request: it answers only what that load would put in the payload.
 			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
-			const answer: PageValues = { address: pageProps.url.pathname + pageProps.url.search, values: settled };
+			const build = (await options.compiledRecords?.())?.builds[file];
+			const answer: PageValues = {
+				address: pageProps.url.pathname + pageProps.url.search,
+				...(build ? { build } : {}),
+				values: settled,
+			};
 			const committed = http.commit(status, {});
 			// Whatever type the page names is its document's.
 			committed.headers.set('content-type', 'application/json;charset=utf-8');
@@ -471,9 +485,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const linkIntent = fragmentNavigation || prefetches(prefetchPolicy(options.prefetch));
 		// A document load or a fragment swap runs the destination's landing plan, not its client-navigation modules.
 		const destinationPreloads =
-			documentLoads || fragmentNavigation
-				? options.routeSsrModulePreloads
-				: options.routeModulePreloads;
+			fragmentNavigation
+				? arrivalPreloads(options)
+				: documentLoads
+					? options.routeSsrModulePreloads
+					: options.routeModulePreloads;
 		const pageArtifact = routedPageArtifact(
 			renderSsr,
 			baseArtifact,
@@ -484,6 +500,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					? { resume: options.routeResumeModules[file] }
 					: {}),
 			},
+			(await options.compiledRecords?.())?.builds[file],
 			options.navigationEntryPath,
 			(pageStylesheets(options, file) ?? []).map((href) =>
 				inlineStylesheets.injection(
@@ -555,13 +572,16 @@ export function createServerEntry(options: ServerEntryOptions) {
 			cookie,
 			arrives: fragment,
 			holds: request.headers.get(HELD_TEXTS_HEADER),
+			compiledRecords: await routeCompiledRecords(options, file),
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
 			resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 			modulePreloads: (html: string, resumes: boolean) =>
 				landingModulePreloads(
-					resumes ? options.routeSsrModulePreloads?.[file] : undefined,
+					resumes
+						? (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file]
+						: undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
 				),
 		};
@@ -760,6 +780,7 @@ function routedPageArtifact(
 	baseArtifact: SsrArtifact | undefined,
 	pageProps: PageComponentProps,
 	route: RouteScript,
+	build: string | undefined,
 	navigationEntryPath: string | undefined,
 	stylesheetInjections: ReadonlyArray<RenderHeadInjection>,
 	documentHeadInjections: ReadonlyArray<RenderHeadInjection> = [],
@@ -792,7 +813,7 @@ function routedPageArtifact(
 			if (!output) return { html: '' };
 			const routeScript =
 				output.state || output.view
-					? renderRouteScript(route) +
+					? renderRouteScript(route, build) +
 						renderFilePreloads(filePreloads) +
 						renderIdlePreloadLinks(idlePreloads) +
 						renderIdleFiles(idleFiles)
@@ -1204,13 +1225,55 @@ function insertHeadHtml(documentHtml: string, headHtml: string): string {
 	return `${documentHtml.slice(0, headEnd)}${headHtml}${documentHtml.slice(headEnd)}`;
 }
 
+const arrivalPreloadsByOptions = new WeakMap<ServerEntryOptions, ServerEntryOptions['routeSsrModulePreloads']>();
+
+/** The code each route's page needs when it is moved to in place: its landing's, and what fills in its records. */
+function arrivalPreloads(options: ServerEntryOptions): ServerEntryOptions['routeSsrModulePreloads'] {
+	const { routeSsrModulePreloads: landing, routeRecordsModulePreloads: records } = options;
+	if (!landing || !records || Object.keys(records).length === 0) return landing;
+	let arrival = arrivalPreloadsByOptions.get(options);
+	if (!arrival) {
+		arrival = Object.fromEntries(
+			Object.entries(landing).map(([file, preloads]) => [file, [...preloads, ...(records[file] ?? [])]]),
+		);
+		arrivalPreloadsByOptions.set(options, arrival);
+	}
+	return arrival;
+}
+
+type CompiledRecordsAsset = {
+	readonly routes: Readonly<Record<string, readonly string[]>>;
+	readonly modules: Readonly<Record<string, CompiledRecordSource['sets']>>;
+	readonly builds: Readonly<Record<string, string>>;
+};
+
+const compiledRecordTables = new WeakMap<ServerEntryOptions, Map<string, Promise<CompiledRecordTable | undefined>>>();
+
+function routeCompiledRecords(
+	options: ServerEntryOptions,
+	file: string,
+): Promise<CompiledRecordTable | undefined> | undefined {
+	if (!options.compiledRecords) return undefined;
+	let tables = compiledRecordTables.get(options);
+	if (!tables) compiledRecordTables.set(options, (tables = new Map()));
+	let table = tables.get(file);
+	if (!table) {
+		table = options.compiledRecords().then((asset) => {
+			const keys = asset?.routes[file];
+			return keys && createCompiledRecordTable(keys.map((key) => ({ key, sets: asset.modules[key]! })));
+		});
+		tables.set(file, table);
+	}
+	return table;
+}
+
 interface RouteScript {
 	readonly file: string;
 	readonly resume?: readonly string[];
 }
 
-function renderRouteScript(route: RouteScript): string {
-	return `<script type="${ROUTE_SCRIPT_TYPE}">${escapeScriptJson(route)}</script>`;
+function renderRouteScript(route: RouteScript, build?: string): string {
+	return `<script type="${ROUTE_SCRIPT_TYPE}"${build ? ` ${PAGE_BUILD_ATTRIBUTE}="${build}"` : ''}>${escapeScriptJson(route)}</script>`;
 }
 
 // A page arrives in one round trip, so any link in it starts before first paint; an inert template holds the

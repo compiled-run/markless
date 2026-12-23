@@ -1,0 +1,110 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 61,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 61,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 61,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -3053,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -369,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -4953,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": -210,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": -6900,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/kept-swap"
+			],
+			"delta": 704,
+			"reason": "Writes out the records a page moved to in place names; loaded only with such a page, which saves 3 to 15 KB each",
+			"date": "2026-12-23"
+		}
+	]
+}

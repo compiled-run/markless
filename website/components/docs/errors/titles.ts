@@ -319,6 +319,8 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_RESUME_DISPATCH_EXPORT_MISSING: 'A handler’s code is missing an export',
 	MARKLESS_RESUME_LOCATOR_MISMATCH: 'The page has a different element than the server sent',
 	MARKLESS_RESUME_LOCATOR_MISSING: 'An element the server sent is gone',
+	MARKLESS_COMPILED_RECORDS_MISSING: 'A page and its code are from different builds',
+	MARKLESS_COMPILED_RECORDS_UNFILLED: 'A page was read before its records were filled in',
 	MARKLESS_RESUME_RECORD_DELTA_DUPLICATE_KEY: 'An update repeats a key',
 	MARKLESS_RESUME_RECORD_DELTA_PARITY_MISMATCH: 'An update does not match the page',
 	MARKLESS_RESUME_RECORD_DELTA_REMOVAL_UNSUPPORTED: 'An update tries to remove a record',
