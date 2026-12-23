@@ -442,8 +442,8 @@ scroll. A link marked
 `prefetch="intent"` is left out of the viewport and idle triggers; one marked
 `prefetch="viewport"` is fetched on screen even with the viewport trigger off
 (on fast links then). A click, Back or Forward cancels every early fetch still
-arriving except its own page's, and drops queued ones, so none competes with
-the navigation. A viewport or idle fetch stops once its page passes 256 KiB on
+arriving except its own page's and the page the visit began on (below), and
+drops queued ones, so none competes with the navigation. A viewport or idle fetch stops once its page passes 256 KiB on
 the wire (4 MiB decoded when a compressed answer declares no length), and that
 page is left for intent. The viewport trigger's code is a bridge file of its
 own, loaded only when the config or a link on the page asks for links in view.
@@ -460,7 +460,9 @@ that fetch nothing ahead build without this code.
 
 Back to the page the visit began on needs no request either. Its document held
 the only copy of it, so the first page navigated to fetches it first at idle,
-under the idle trigger's network rule and the page's budget, and it is kept for
+under the idle trigger's network rule and the page's budget. A click made while it
+is still arriving does not cancel it: it is low priority, and every page until then
+would ask for it again. It is kept for
 Back past the 30 s, until a write; the write's answer fetches it again. Shown by
 Back after that time, it loads its async values again quietly, as any page Back
 returns to does.

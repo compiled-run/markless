@@ -970,7 +970,8 @@ export function runFragmentNavigation(
 			() => speculation.phase >= ARMED && viewport?.watch(true),
 		);
 	for (const type of ['click', 'keyup']) d.addEventListener(type, more, { passive: true });
-	// A click or Back/Forward pauses guessing and cancels every fetch still arriving but its own page's, so none competes with it.
+	// A click or Back/Forward pauses guessing and cancels every fetch still arriving but its own page's, so none competes with it;
+	// the landing page's, low priority and wanted by every page until it arrives, goes on.
 	const settle = (key: string) => {
 		landing ??= state.shown;
 		speculate(PAUSED);
@@ -978,7 +979,7 @@ export function runFragmentNavigation(
 		watched = new Map();
 		viewport?.stop();
 		for (const [other, entry] of state.prefetches)
-			if (other !== key && inFlight(entry)) {
+			if (other !== key && other !== landing && inFlight(entry)) {
 				state.prefetches.delete(other);
 				entry.abort(true);
 			}
