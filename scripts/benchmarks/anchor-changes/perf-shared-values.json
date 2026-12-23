@@ -1,0 +1,76 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 50,
+			"reason": "A value several cells hold is served once even when it holds one object twice: 4.3 to 6.2 KB less in every contact answer of the CRM port, for 50 B more in the code that reads a page's state",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 50,
+			"reason": "A value several cells hold is served once even when it holds one object twice: 4.3 to 6.2 KB less in every contact answer of the CRM port, for 50 B more in the code that reads a page's state",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 50,
+			"reason": "A value several cells hold is served once even when it holds one object twice: 4.3 to 6.2 KB less in every contact answer of the CRM port, for 50 B more in the code that reads a page's state",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 429,
+			"reason": "A value several cells hold is served once even when it holds one object twice: 4.3 to 6.2 KB less in every contact answer of the CRM port, for 50 B more in the code that reads a page's state; the docs site also ships the code that writes it, because its playground renders in the browser",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 480,
+			"reason": "A value several cells hold is served once even when it holds one object twice: 4.3 to 6.2 KB less in every contact answer of the CRM port, for 50 B more in the code that reads a page's state; the docs site also ships the code that writes it, because its playground renders in the browser",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 429,
+			"reason": "A value several cells hold is served once even when it holds one object twice: 4.3 to 6.2 KB less in every contact answer of the CRM port, for 50 B more in the code that reads a page's state; the docs site also ships the code that writes it, because its playground renders in the browser",
+			"date": "2026-12-22"
+		}
+	]
+}
