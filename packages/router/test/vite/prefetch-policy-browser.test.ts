@@ -636,13 +636,17 @@ describe('a click', () => {
 });
 
 describe('a press while files are fetched ahead', () => {
-	const files = { 0: [0, 1, 2, 3, 4, 5].map((at) => `/file-${at}.js`), 5: ['/file-own.js'] };
+	const files = { 0: Array.from({ length: 14 }, (_, at) => `/file-${at}.js`), 5: ['/file-own.js'] };
 	// The pages' own answers are in, so only files are still on their way.
-	const fetchingFiles = async () => {
-		const s = await open({ files });
+	const fetchingFiles = async (ahead = files[0], started = 6) => {
+		const s = await open({
+			files: { ...files, 0: ahead },
+			// Fetched only on intent, so its file is never among those fetched ahead.
+			attributes: { 5: `${PREFETCH_ATTRIBUTE}="intent"` },
+		});
 		await s.measured(true);
 		await expect.poll(s.idle).toBe(1);
-		await expect.poll(() => s.askedFiles.length).toBe(2);
+		await expect.poll(() => s.askedFiles.length).toBe(started);
 		await expect.poll(s.allArrived).toBe(true);
 		return s;
 	};
@@ -654,12 +658,12 @@ describe('a press while files are fetched ahead', () => {
 		await afterFrames(s.page);
 	};
 
-	test('two files are fetched ahead at a time', async () => {
+	test('six files are fetched ahead at a time', async () => {
 		const s = await fetchingFiles();
 		s.releaseFiles();
-		await expect.poll(() => s.askedFiles.length).toBe(4);
-		await filesLanded(s, 2);
-		expect(s.askedFiles).toEqual(['/file-0.js', '/file-1.js', '/file-2.js', '/file-3.js']);
+		await expect.poll(() => s.askedFiles.length).toBe(12);
+		await filesLanded(s, 6);
+		expect(sorted(s.askedFiles)).toEqual(sorted(files[0].slice(0, 12)));
 		expect(s.errors).toEqual([]);
 		await s.page.close();
 	});
@@ -673,7 +677,7 @@ describe('a press while files are fetched ahead', () => {
 			await press(s.page);
 			const pressed = Date.now();
 			s.releaseFiles();
-			await expect.poll(() => s.askedFiles.length, { timeout: 5_000 }).toBe(4);
+			await expect.poll(() => s.askedFiles.length, { timeout: 5_000 }).toBe(12);
 			expect(Date.now() - pressed).toBeGreaterThan(900);
 			expect(s.errors).toEqual([]);
 			await s.page.close();
@@ -693,12 +697,13 @@ describe('a press while files are fetched ahead', () => {
 	});
 
 	test("a press on a link fetches that page's own file at once", async () => {
-		const s = await fetchingFiles();
+		// The server speaks HTTP/1.1, so two of the browser's six connections stay free.
+		const s = await fetchingFiles(files[0].slice(0, 4), 4);
 		const box = (await s.page.locator('a[href="/p/5"]').boundingBox())!;
 		await s.page.mouse.move(box.x + 5, box.y + 5);
 		await s.page.mouse.down();
 		await expect.poll(() => s.askedFiles).toContain('/file-own.js');
-		expect(s.askedFiles).toHaveLength(3);
+		expect(s.askedFiles).toHaveLength(5);
 		expect(s.errors).toEqual([]);
 		await s.page.close();
 	});

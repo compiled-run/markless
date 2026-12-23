@@ -217,7 +217,8 @@ export function startFragmentNavigation(
 		});
 		response.catch(() => {});
 		// After the page fetch, so an origin's per-host connection limit never queues the page behind its code.
-		for (const item of [...intent.code, ...code]) preload(item, clicking);
+		for (const item of [...intent.code, ...code])
+			if (typeof item === 'string' || !('records' in item)) preload(item, clicking);
 		pressed = { url: url.href, at: w.performance.now(), controller, response };
 		move(phase | PRESSED);
 	};
@@ -356,6 +357,8 @@ export function startFragmentNavigation(
 
 // False in the run half of an app whose document head carries no such text.
 declare const __MARKLESS_HEAD_TEXTS__: boolean | undefined;
+// False in the run half of an app no route of which names records.
+declare const __MARKLESS_RECORDS__: boolean | undefined;
 
 /** The name of an inline head script's or style's text. The run half carries its own copy, being served as source. */
 export function headTextName(text: string): string {
@@ -557,6 +560,7 @@ export function runFragmentNavigation(
 			...(leaving ? (JSON.parse(leaving.textContent!) as string[]) : []),
 		]) {
 			const entry = typeof item === 'string' ? { href: item } : item;
+			if (recordsHeader && !low && 'records' in entry) continue;
 			const href = new URL(entry.href, d.baseURI).href;
 			if (present.has(href) || arriving.has(href)) continue;
 			present.add(href);
@@ -568,10 +572,30 @@ export function runFragmentNavigation(
 		}
 		if (low) pumpFiles();
 	};
-	// Files fetched ahead, low priority and never evaluated: a few at a time, and none started while a press is being answered.
+	const recordsHeader =
+		typeof __MARKLESS_RECORDS__ === 'undefined' || __MARKLESS_RECORDS__ ? config.recordsHeader : undefined;
+	const loadedCode = new Set<string>();
+	if (recordsHeader)
+		d.addEventListener(
+			'load',
+			({ target }) => {
+				if ((target as HTMLLinkElement).rel === 'modulepreload') loadedCode.add((target as HTMLLinkElement).href);
+			},
+			true,
+		);
+	// The records files of a page this browser could read without a fetch: they and all its other code are loaded.
+	const heldRecords = (url: URL) => {
+		const code = (state.routes[url.pathname] ?? []).map((item) => (typeof item === 'string' ? { href: item } : item));
+		const held = code.every((item) => {
+			const href = new URL(item.href, d.baseURI).href;
+			return 'as' in item || loadedCode.has(href) || w.performance.getEntriesByName(href).length > 0;
+		});
+		return held ? code.filter((item) => 'records' in item).map(({ href }) => href).join(' ') : '';
+	};
+	// Files fetched ahead, low priority and never evaluated: as many at a time as a browser opens HTTP/1.1 connections, and none started while a press is being answered.
 	let filesAhead: [string, Exclude<FragmentPreload, string>][] = [];
 	let filesArriving = 0;
-	const FILES_AHEAD_AT_ONCE = 2;
+	const FILES_AHEAD_AT_ONCE = 6;
 	const pumpFiles = () => {
 		while (filesAhead.length && filesArriving < FILES_AHEAD_AT_ONCE && !yielding()) {
 			const [href, entry] = filesAhead.shift()!;
@@ -614,11 +638,11 @@ export function runFragmentNavigation(
 			link.as = entry.as;
 		} else {
 			link.rel = 'modulepreload';
-			link.crossOrigin = entry.crossOrigin ?? 'anonymous';
+			link.crossOrigin = ('crossOrigin' in entry && entry.crossOrigin) || 'anonymous';
 		}
 		link.href = href;
 		if (arrived) link.fetchPriority = 'low';
-		if (link.rel !== 'prefetch')
+		if (link.rel !== 'prefetch' && !('records' in entry))
 			arriving.set(
 			href,
 			new Promise((done) => {
@@ -825,6 +849,7 @@ export function runFragmentNavigation(
 			target.hash = '';
 			target.pathname = prefix + target.pathname;
 			const held = heldHead && !started ? headTexts() : undefined;
+			const records = recordsHeader && !started ? heldRecords(url) : '';
 			const response = await (started?.response ??
 				w.fetch(target.href, {
 					credentials: 'same-origin',
@@ -834,6 +859,7 @@ export function runFragmentNavigation(
 							.map((script) => script.getAttribute(config.heldTexts[0]))
 							.join(' '),
 						...(held?.size && { [heldHead![1]]: [...held.keys()].join() }),
+						...(records && { [recordsHeader!]: records }),
 					},
 					// The idle tier never competes with what the page itself still loads.
 					priority: speculative === 'idle' ? 'low' : speculative ? 'auto' : 'high',

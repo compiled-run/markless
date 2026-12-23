@@ -129,7 +129,12 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
-const text = async (path: string) => (await fetch(`${server!.origin}${path}`)).text();
+const RECORDS_HEADER = 'x-markless-records';
+const text = async (path: string, headers: Record<string, string> = {}) => (await fetch(`${server!.origin}${path}`, { headers })).text();
+const recordsFiles = async (): Promise<Record<string, string[]>> =>
+	JSON.parse(await readFile(join(root, '.output/markless/build/router-client-manifest.json'), 'utf8')).routes.records;
+/** A page fetch from a browser that has loaded the route's records files. */
+const holding = async (route: string) => ({ [RECORDS_HEADER]: (await recordsFiles())[route]!.join(' ') });
 const script = (html: string, name: 'state' | 'view') =>
 	new RegExp(`<script type="markless/${name}"[^>]*>([\\s\\S]*?)</script>`).exec(html)![1]!;
 
@@ -137,7 +142,7 @@ describe('a page served as references to its compiled records', () => {
 	test('names only records its own route holds, and they read back in full', async () => {
 		const route = asset.routes['pages/shelf/[id].tsrx'];
 		expect(route?.length).toBeGreaterThan(0);
-		const html = await text(`${FRAGMENT_PATH_PREFIX}/shelf/top`);
+		const html = await text(`${FRAGMENT_PATH_PREFIX}/shelf/top`, await holding('pages/shelf/[id].tsrx'));
 		for (const name of ['state', 'view'] as const) {
 			const served = script(html, name);
 			const { compiled } = JSON.parse(served) as { compiled?: { keys: string[] } };
@@ -192,13 +197,69 @@ describe('a page served as references to its compiled records', () => {
 
 	test('a document that starts by itself is served its records, and the same page swapped in refers to them', async () => {
 		expect(await text('/clock/first')).not.toContain('"compiled":{');
-		expect(await text(`${FRAGMENT_PATH_PREFIX}/clock/first`)).toContain('"compiled":{');
+		expect(await text(`${FRAGMENT_PATH_PREFIX}/clock/first`, await holding('pages/clock/[id].tsrx'))).toContain('"compiled":{');
+	});
+
+	test('an answer names records only to a browser that has loaded all of their files, and varies on that', async () => {
+		const files = (await recordsFiles())['pages/shelf/[id].tsrx']!;
+		const url = `${server!.origin}${FRAGMENT_PATH_PREFIX}/shelf/top`;
+		const ask = (held?: string) => fetch(url, held === undefined ? {} : { headers: { [RECORDS_HEADER]: held } });
+		for (const held of [undefined, '/other.js', files.slice(1).join(' '), files.map((file) => `${file}x`).join(' ')])
+			expect(await (await ask(held)).text()).not.toContain('"compiled":{');
+		const named = await ask(['/other.js', ...files].join(' '));
+		expect(named.headers.get('vary')).toContain(RECORDS_HEADER);
+		expect(await named.text()).toContain('"compiled":{');
 	});
 
 	const engines: Array<[string, BrowserType]> = [
 		['chromium', chromium],
 		['webkit', webkit],
 	];
+	test.each(engines)('a page shows while its records file is still on its way, and the next answer names what that file brought in %s', async (_name, type) => {
+		const files = (await recordsFiles())['pages/shelf/[id].tsrx']!;
+		const browser = await launchBrowser(type);
+		try {
+			const page = await browser.newPage();
+			let release!: () => void;
+			const released = new Promise<void>((done) => (release = done));
+			let asked = 0;
+			await page.route(
+				(url) => files.includes(url.pathname),
+				async (route) => {
+					asked += 1;
+					await released;
+					await route.continue();
+				},
+			);
+			const answers: Promise<string>[] = [];
+			page.on('response', (response) => {
+				if (new URL(response.url()).pathname.startsWith(`${FRAGMENT_PATH_PREFIX}/`)) answers.push(response.text().catch(() => ''));
+			});
+			const jars = () => page.locator('.jar').allTextContents();
+			await page.goto(`${server!.origin}/shelf/top`);
+			await page.locator('.jar').first().click();
+			await page.getByRole('link', { name: 'other shelf' }).click();
+			await expect.poll(jars).toEqual(['oats 0', 'rye 1']);
+			await page.locator('.jar').first().click();
+			await expect.poll(() => page.locator('.inside').allTextContents()).toEqual(['inside oats']);
+			await expect.poll(() => asked).toBe(files.length);
+			expect((await Promise.all(answers)).join()).not.toContain('"compiled":{');
+
+			release();
+			await page.waitForFunction((files) => files.every((file) => performance.getEntriesByName(new URL(file, location.href).href).length > 0), files);
+			// A page kept from before the file came would hide the answer this asks about.
+			const answer = page.waitForResponse((response) => (response.request().headers()[RECORDS_HEADER] ?? '') !== '');
+			await page.evaluate(() => document.querySelector('a')!.setAttribute('href', '/shelf/top?again'));
+			await page.getByRole('link', { name: 'other shelf' }).click();
+			expect(await (await answer).text()).toContain('"compiled":{');
+			await expect.poll(jars).toEqual(['plum 0', 'fig 1', 'pear 2']);
+			await page.locator('.jar').last().click();
+			await expect.poll(() => page.locator('.inside').allTextContents()).toEqual(['inside pear']);
+		} finally {
+			await browser.close();
+		}
+	}, 60_000);
+
 	test.each(engines)('answers the first press, a move, the way back and a new row in %s', async (_name, type) => {
 		const browser = await launchBrowser(type);
 		try {

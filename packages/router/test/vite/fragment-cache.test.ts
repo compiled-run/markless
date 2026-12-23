@@ -55,11 +55,11 @@ beforeAll(async () => {
 
 afterAll(async () => close());
 
-test('an app whose document head carries no text ships no code that names one', async () => {
+test('an app whose document head carries no text, and whose routes name no records, ships no code that names either', async () => {
 	const files = await readdir(bridgeFiles);
 	expect(files.length).toBeGreaterThan(0);
 	for (const file of files)
-		expect(await readFile(join(bridgeFiles, file), 'utf8')).not.toMatch(/head-text|2654435761/);
+		expect(await readFile(join(bridgeFiles, file), 'utf8')).not.toMatch(/head-text|2654435761|x-markless-records/);
 });
 
 // A write the page never sees, as another tab or another user makes it.

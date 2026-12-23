@@ -301,7 +301,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			fragmentEntry,
 		),
 		pageStylesheetSourcesPlugin(routePreloads),
-		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, options),
+		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, routePreloads, options),
 		outsideVitest(devNitroClosePlugin(devNitro)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
@@ -1365,6 +1365,7 @@ function entryPath(entry: ResumeEntryState, entryId: string, root: string): stri
 function linkBridgeFilesPlugin(
 	navigationEntry: ResumeEntryState,
 	fragmentEntry: ResumeEntryState,
+	routePreloads: RoutePreloadState,
 	options: MarklessRouterOptions,
 ): Plugin {
 	let root = '';
@@ -1401,6 +1402,7 @@ function linkBridgeFilesPlugin(
 				const documentFile = join(root, 'document.tsrx');
 				const documentSource = await readFile(documentFile, 'utf8').catch(() => undefined);
 				const headTexts = documentHeadCarriesText(documentSource);
+				const records = Object.keys(routePreloads.routes.records ?? {}).length > 0;
 				const built = routerLinkBridgeModules({
 					base,
 					navigationEntryPath: entryPath(navigationEntry, NAVIGATION_ENTRY_ID, root),
@@ -1408,8 +1410,9 @@ function linkBridgeFilesPlugin(
 					fragmentEntryImports: fragmentEntry.imports,
 					fragmentNavigationSource: minifiedFragmentNavigationSource(),
 					fragmentNavigationRunSource:
-						minifiedFragmentNavigationSource(runFragmentNavigation, headTexts),
+						minifiedFragmentNavigationSource(runFragmentNavigation, headTexts, records),
 					headTexts,
+					records,
 					fragmentNavigationViewportSource:
 						minifiedFragmentNavigationSource(watchViewport),
 					prefetch: options.prefetch,
@@ -1519,10 +1522,11 @@ function serverEntrySource(
 function minifiedFragmentNavigationSource(
 	source: (...args: never[]) => unknown = startFragmentNavigation,
 	headTexts = true,
+	records = true,
 ): string {
 	const result = minifySync(
 		'markless-fragment-navigation.js',
-		`const __MARKLESS_HEAD_TEXTS__ = ${headTexts}; export default (${source.toString()});`,
+		`const __MARKLESS_HEAD_TEXTS__ = ${headTexts}, __MARKLESS_RECORDS__ = ${records}; export default (${source.toString()});`,
 		{ compress: true, mangle: true, module: true },
 	);
 	const prefix = 'export default';

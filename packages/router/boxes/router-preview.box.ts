@@ -6,6 +6,7 @@ import { planModulePreloadUrls } from '../../bundler/src/build/preload-plan.ts';
 import type { MarklessBundleGraph } from '../../bundler/src/types.ts';
 import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../../poc/fixtures/proofs/resumer-script/src/resumer-source.mjs';
 import { evaluateRouterPreloadWindow, evaluateRouterRequests } from './analyzer-gate.ts';
+import { FRAGMENT_PATH_PREFIX } from '../src/vite/fragment-navigation.ts';
 import { moduleScriptsAreOnlyLinkBridge } from '../src/vite/runtime/link-bridge-module.ts';
 import { routerAnalyzerPolicy } from './analyzer/policy.ts';
 import { invalidateRouterAnalyzerReceipt, writeRouterAnalyzerReceipt } from './analyzer-receipt.ts';
@@ -78,6 +79,9 @@ export default box(
 			await expect.page.attribute(page, DOCS_LINK, 'href', '/docs/getting-started', WAIT);
 			const preloaded = await waitForExpectedPreloadRequests(page, expectedPreloadHrefs, 0);
 			receipt.note(`router target interaction modulepreloads: ${formatRequests(preloaded)}`);
+			// A click on a page already fetched is one history step; on one still arriving it is two.
+			await page.hover(DOCS_LINK, WAIT);
+			await waitForFetchedPage(page, '/docs/getting-started');
 			const beforeNavigation = (await page.networkRequests()).length;
 			await page.click(DOCS_LINK, WAIT);
 			await expect.page.text(page, 'h1', 'Docs', WAIT);
@@ -110,6 +114,8 @@ export default box(
 				);
 			}
 			await expect.page.text(page, BACK_BUTTON, 'Back', WAIT);
+			await page.hover(BACK_BUTTON, WAIT);
+			await waitForFetchedPage(page, '/');
 			await page.click(BACK_BUTTON, WAIT);
 			await expect.page.text(page, 'h1', 'Markless Router', WAIT);
 			await expect.page.text(page, DOCS_LINK, 'Docs', WAIT);
@@ -242,6 +248,19 @@ async function waitForExpectedPreloadRequests(
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
 	throw new Error(`Expected router interaction modulepreloads, saw: ${formatRequests(latest)}`);
+}
+
+async function waitForFetchedPage(page: NetworkRequestPage, path: string): Promise<void> {
+	const deadline = Date.now() + WAIT.timeoutMs;
+	while (Date.now() < deadline) {
+		const requests = await page.networkRequests();
+		const fetched = requests.some(
+			(request) => request.status === 200 && new URL(request.url).pathname === FRAGMENT_PATH_PREFIX + path,
+		);
+		if (fetched && requests.every((request) => request.endTimeMs !== null || request.failedReason !== null)) return;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	throw new Error(`Expected ${path} to be fetched when the pointer rests on its link.`);
 }
 
 function jsBuildRequests(

@@ -178,7 +178,7 @@ export type RenderToStringOptions = {
 	readonly storagePaint?: { readonly page: string };
 	/** The page is swapped into a loaded document: it needs no early event capture, and refers to the scripts that document holds. */
 	readonly arrives?: boolean;
-	/** The script texts the document says it holds (HELD_TEXTS_HEADER); null when it does not say. */
+	/** The script texts the document says it holds (HELD_TEXTS_HEADER); a page asked for without saying comes with its own. */
 	readonly holds?: string | null;
 	/** The compiled records the page's own code holds: it serves references to them. */
 	readonly compiledRecords?: CompiledRecordTable;
@@ -305,7 +305,8 @@ export async function assembleSsrContainer(
 		!wholeSources?.file
 			? { text: escapeInlineScript(source) }
 			: options.arrives &&
-				  (options.holds == null || holdsReferences(options.holds, source, wholeSources.file))
+				  options.holds != null &&
+				  holdsReferences(options.holds, source, wholeSources.file)
 				? referringScript(source, wholeSources.file)
 				: holdingScript(source, wholeSources.file, heldScriptTexts(wholeSources));
 	const optionPreloads =

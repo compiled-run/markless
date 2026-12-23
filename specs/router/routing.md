@@ -315,9 +315,10 @@ URL itself answers the whole document.
   (`packages/web/src/held-script.ts`). A fragment refers to the texts; the swap
   writes the scripts out before it adopts the page, marked the same way. Every
   page fetch names the texts its document holds in `x-markless-texts`, and a
-  script that needs another one comes whole, so no page waits for the file and
-  no visit downloads it ahead of need. A cache may serve either form: the swap
-  fetches the file for a text the tab lacks, and a script served as references
+  script that needs another one comes whole, as every script does for a fetch
+  that names none. So no page waits for the file and no visit downloads it ahead
+  of need. The answer varies on the header; behind a cache that ignores that,
+  the swap fetches the file for a text the tab lacks, and a script served as references
   also fetches it by itself when run, as an older tab does after a deploy.
 - A fragment does not send the document's inline head scripts and styles again.
   A page fetch names those its document holds, each by a hash of its text, in
@@ -510,7 +511,9 @@ fetches them too, once and at low priority, so a press on a page fetched ahead
 waits for nothing. A page without such state lists none and fetches none.
 
 Fetching ahead never competes with a press. The code of pages guessed ahead
-comes two files at a time. A press, a touch or a key stops new guesses for
+comes six files at a time, the connections a browser opens to one HTTP/1.1
+server: with fewer, a press on a far-away server waits a round trip more for
+code still in the queue. A press, a touch or a key stops new guesses for
 `FRAGMENT_PRESS_HOLD_MS` (1 s), or until the page a link press asked for is on
 screen. Off a link it also drops the pages still arriving, which are guessed
 again afterwards. A pressed link's own page and code start at once.

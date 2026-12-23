@@ -395,6 +395,17 @@
 			"delta": 992,
 			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
 			"date": "2026-12-23"
+		},
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": 1,
+			"reason": "every routed app now carries the small inline script that keeps letters typed while the next page is on its way",
+			"date": "2026-12-23"
 		}
 	]
 }

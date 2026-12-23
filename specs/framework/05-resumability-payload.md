@@ -437,7 +437,12 @@ them, so every reader sees the records the render produced.
   its served render data both read, so a page that loads both holds one copy.
 - A document whose runtime starts without a press (an idle or visible trigger, a
   storage cell, an unsettled boundary) is served its records ready to read, so
-  no load runs more code. A page swapped in may always refer to them.
+  no load runs more code.
+- An answer names only what its asker holds. A page fetch lists the route's
+  records files in `x-markless-records` once they and the route's other code are
+  loaded, and only an answer to such a fetch refers to records; it varies on the
+  header. Any other answer carries its records itself. The records files are
+  fetched for later answers, at low priority, and no swap waits for them.
 - Cells and top-level events are always sent as they are, because code that runs
   before the page's own module reads them.
 - The client build lists each route's keys and records in `compiled-records.json`,
