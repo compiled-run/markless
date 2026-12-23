@@ -1,29 +1,35 @@
-// The phone journey (phone.json) on the web column: agent-chat's dev server against the T3 Code server at app.json's origin,
-// at a phone's size, each step's look matched as the ladder's web column matches it.
-import { execFile, spawn } from 'node:child_process';
+// A journey in the ladder's step format (phone.json by default, or --journey desktop.json --size 1100x760) on the web column:
+// agent-chat's dev server against the T3 Code server at app.json's origin, at the journey's window size, each step's look
+// matched as the ladder's web column matches it.
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs, promisify } from 'node:util';
+import { parseArgs } from 'node:util';
 import { chromium, type Locator, type Page } from 'playwright';
 import { describeText, selector, type LadderStep, type LadderText } from '../../../packages/mobile/proofs/ladder.ts';
+import { filledJourney, T3_SERVER_DEFAULTS } from './filled.ts';
 
-const run = promisify(execFile);
 const app = dirname(dirname(fileURLToPath(import.meta.url)));
 const config = JSON.parse(readFileSync(join(app, 'app.json'), 'utf8')) as { origin: string };
 const { values } = parseArgs({
 	options: {
-		t3: { type: 'string', default: join(process.env.HOME ?? '', 'src/t3code') },
+		t3: { type: 'string', default: T3_SERVER_DEFAULTS.t3 },
 		// The running server's --base-dir and HOME, where `t3 pair` mints a token for it.
-		base: { type: 'string', default: '/tmp/agent-chat-t3-3773/base' },
-		home: { type: 'string', default: '/tmp/agent-chat-t3-3773/home' },
+		base: { type: 'string', default: T3_SERVER_DEFAULTS.base },
+		home: { type: 'string', default: T3_SERVER_DEFAULTS.home },
+		journey: { type: 'string', default: 'journey/phone.json' },
+		// The phone the style exports lay out for, as the ladder's web column uses.
+		size: { type: 'string', default: '402x778' },
+		// A folder for a screenshot after each step.
+		shots: { type: 'string' },
 	},
 });
-const PHONE = { width: 402, height: 778 };
+const [width, height] = values.size.split('x').map(Number);
+if (!(width! > 0 && height! > 0)) throw new Error(`--size ${values.size} is not <width>x<height>`);
+const WINDOW = { width: width!, height: height! };
 const STEP_TIMEOUT = 30_000;
-const journey = JSON.parse(readFileSync(join(app, 'journey/phone.json'), 'utf8')) as { readonly steps: readonly LadderStep[] };
-
 const freePort = () =>
 	new Promise<number>((resolve, reject) => {
 		const server = createServer();
@@ -69,18 +75,6 @@ async function mismatches(page: Page, step: LadderStep): Promise<string[]> {
 	return failed;
 }
 
-const token = async (): Promise<string> => {
-	const printed = (
-		await run(process.execPath, ['apps/server/src/bin.ts', 'pair', '--base-dir', values.base], {
-			cwd: values.t3,
-			env: { HOME: values.home, PATH: `${dirname(process.execPath)}:/usr/bin:/bin` },
-		})
-	).stdout;
-	const line = printed.split('\n').find((entry) => entry.startsWith('Token:'));
-	if (line === undefined) throw new Error('t3 pair printed no token');
-	return line.slice('Token:'.length).trim();
-};
-
 const port = await freePort();
 const dev = spawn(join(app, 'node_modules/.bin/vp'), ['dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
 	cwd: app,
@@ -106,11 +100,11 @@ try {
 		if (Date.now() > until) throw new Error(`${origin} never answered`);
 		await new Promise((resolve) => setTimeout(resolve, 250));
 	}
-	const page = await (await browser.newContext({ viewport: PHONE })).newPage();
+	const page = await (await browser.newContext({ viewport: WINDOW })).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.goto(`${origin}/pair`);
-	const pairing = await token();
+	const journey = await filledJourney(join(app, values.journey), { t3: values.t3, base: values.base, home: values.home });
 	for (const [index, step] of journey.steps.entries()) {
 		const action = step.do;
 		if (action && 'tap' in action) {
@@ -119,7 +113,7 @@ try {
 		} else if (action && 'type' in action) {
 			const field = typedField(page, action.type.field);
 			await field.fill('');
-			await field.pressSequentially(action.type.text.replaceAll('${T3_PAIRING_TOKEN}', pairing));
+			await field.pressSequentially(action.type.text);
 		} else if (action) throw new Error(`step ${index}: the web column of this journey does not do ${Object.keys(action).join(', ')}`);
 		// Every look of a step at one moment, polled as Maestro waits for a view.
 		const deadline = Date.now() + STEP_TIMEOUT;
@@ -129,6 +123,7 @@ try {
 			failed = await mismatches(page, step);
 		}
 		const what = action ? Object.keys(action)[0] : 'launch';
+		if (values.shots) await page.screenshot({ path: join(values.shots, `step-${index}.png`) });
 		console.log(`${failed.length === 0 ? 'pass' : 'FAIL'} step ${index} (${what})${failed.length === 0 ? '' : `: ${failed.join('; ')}`}`);
 		if (failed.length > 0) {
 			failures += 1;

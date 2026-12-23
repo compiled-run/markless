@@ -18,6 +18,10 @@ T3 Code is MIT licensed: `vendor/t3code/LICENSE`. Notices for the npm packages t
 - `styles/app.css`: Tailwind 4 with T3 Code's theme tokens. `public/fonts/`: Inter (SIL Open Font License, `inter-LICENSE.txt`).
 - `pages/`: pairing, home (new thread), a thread, and a new thread for a project.
 - `journey/phone-census.ts`: compiles the app for phones with `compileNativeApp` and counts the refusals by cause.
+- `journey/phone.json`, `journey/desktop.json`: the phone journey (402x778) and the desktop one (1100x760, the sidebar beside the open thread) in the ladder's step format, for the phones' and the Mac's journeys. `${T3_PAIRING_TOKEN}` stands for a token `t3 pair` mints for the running server and `${RUN}` for a name each run gives its message (`journey/filled.ts` fills both).
+- `journey/steps-web.ts`: plays one of them on the web column against the T3 Code server at app.json's origin (`--journey journey/desktop.json --size 1100x760`; the phone's by default).
+- `journey/phone-proof.ts`: plays the phone journey on the iOS simulator and the Android emulator through `pnpm --filter @markless/mobile proof`: it writes the filled journey beside the app as `expected.json` with its `flow.yaml` for the run, forwards the server's port to the emulator (`adb reverse`), and removes both files afterwards (`--simulator`, `--avd`, `--port`, `--report`).
+- The thread timeline is its own scroll box and follows its end as T3 Code's does: it opens at the end, a thread view that arrives while the reader is within 40 px of the end scrolls it into view, scrolling away stops that, and sending follows again.
 - `journey/web.ts`: starts a T3 Code server with the free `devReplay` agent and drives this app and T3's own web app side by side.
 
 ## Run

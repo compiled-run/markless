@@ -57,6 +57,16 @@ import * as Stream from 'effect/Stream';
 import { FetchHttpClient } from 'effect/http';
 import { AtomRegistry, Atom } from 'effect/reactivity';
 import * as Socket from 'effect/socket/Socket';
+import { type MarkdownBlock, markdownBlocks } from './markdown.ts';
+
+/** A v4 UUID, as T3 Code's web app makes one: `crypto.randomUUID` exists only in a secure context, so not over plain HTTP on the LAN. */
+function randomUUID(): string {
+	const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+	bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+	bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+	const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export interface ProjectRow {
 	readonly id: string;
@@ -86,6 +96,8 @@ export interface TimelineEntry {
 	readonly fileName: string;
 	readonly additions: string;
 	readonly deletions: string;
+	/** An assistant message's markdown as T3 Code renders it; empty for every other entry. */
+	readonly markdown: readonly MarkdownBlock[];
 }
 
 export const DEV_REPLAY_INSTANCE = 'devReplay';
@@ -122,6 +134,7 @@ function timelineFrom(
 		fileName: '',
 		additions: '',
 		deletions: '',
+		markdown: [],
 	};
 	for (const row of rows) {
 		switch (row.type) {
@@ -132,6 +145,7 @@ function timelineFrom(
 					kind: row.message.role === 'user' ? 'user' : 'assistant',
 					text: row.message.text,
 					streaming: row.message.streaming,
+					markdown: row.message.role === 'user' ? [] : markdownBlocks(row.message.text),
 				});
 				break;
 			case 'run-fold':
@@ -492,6 +506,14 @@ export function toggleRun(runId: string): void {
 	reemit();
 }
 
+// Run after each thread view reached its watcher, so a reader of the page sees the view's rows: the timeline follows its end
+// from here, as T3 follows from the list changing.
+const threadShown = new Set<() => void>();
+export function afterThreadShown(listener: () => void): () => void {
+	threadShown.add(listener);
+	return () => threadShown.delete(listener);
+}
+
 // The thread snapshot leaves settled tool bodies out; T3's own item-detail rules say which to fetch with getTurnItem.
 export function watchThread(origin: string, threadId: string, onThread: (view: ThreadView) => void): void {
 	const { registry, threadState, orchestration } = t3(origin);
@@ -506,6 +528,7 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 			projectId: latest.thread.projectId,
 			timeline: timelineFrom(latest, details, expandedRuns, cache),
 		});
+		for (const listener of threadShown) listener();
 	};
 	expandedRuns.clear();
 	reemit = emit;
@@ -545,7 +568,7 @@ export async function sendToThread(origin: string, threadId: string, text: strin
 		environmentId,
 		input: {
 			threadId: ThreadId.make(threadId),
-			message: { messageId: MessageId.make(crypto.randomUUID()), role: 'user', text, attachments: [] },
+			message: { messageId: MessageId.make(randomUUID()), role: 'user', text, attachments: [] },
 			runtimeMode: DEFAULT_RUNTIME_MODE,
 			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
 		},
@@ -562,12 +585,12 @@ export async function startDevReplayThread(input: {
 	const origin = input.origin;
 	const { registry, commands } = t3(origin);
 	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(origin, resolve));
-	const threadId = ThreadId.make(crypto.randomUUID());
+	const threadId = ThreadId.make(randomUUID());
 	const modelSelection = { instanceId: ProviderInstanceId.make(DEV_REPLAY_INSTANCE), model: input.model };
 	const created = await runAtomCommand(registry, commands.create, {
 		environmentId,
 		input: {
-			commandId: CommandId.make(crypto.randomUUID()),
+			commandId: CommandId.make(randomUUID()),
 			threadId,
 			projectId: ProjectId.make(input.projectId),
 			title: input.text.split('\n')[0]?.slice(0, 80) || 'New thread',
@@ -583,7 +606,7 @@ export async function startDevReplayThread(input: {
 		environmentId,
 		input: {
 			threadId,
-			message: { messageId: MessageId.make(crypto.randomUUID()), role: 'user', text: input.text, attachments: [] },
+			message: { messageId: MessageId.make(randomUUID()), role: 'user', text: input.text, attachments: [] },
 			modelSelection,
 			runtimeMode: DEFAULT_RUNTIME_MODE,
 			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

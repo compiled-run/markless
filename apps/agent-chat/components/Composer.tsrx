@@ -35,6 +35,12 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 					placeholder="Ask anything"
 					value={draft}
 					onInput={(event) => (draft = event.currentTarget.value)}
+					onKeyDown={(event) => {
+						// T3's composer: Enter sends, Shift+Enter starts a new line, and Enter that confirms an IME composition does neither.
+						if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+						event.preventDefault();
+						if (chat.connection === 'live' && chat.send !== 'sending' && draft.trim() !== '') event.currentTarget.form?.requestSubmit();
+					}}
 					class="-m-1 block max-h-52 min-h-7 w-full md:min-h-12 resize-none bg-transparent p-1 text-base leading-relaxed text-phone-foreground placeholder:text-phone-muted focus:outline-none md:text-sm md:text-foreground md:placeholder:text-placeholder"
 				/>
 			</div>

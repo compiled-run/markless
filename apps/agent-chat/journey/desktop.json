@@ -1,0 +1,48 @@
+{
+	"rung": "AC-desktop",
+	"name": "agent-chat in a desktop window (1100x760): pair with the T3 Code server at app.json's origin, then open a thread with the sidebar still beside it and send one message",
+	"steps": [
+		{
+			"visible": ["Pair with this environment", "Pairing token", "Pair"],
+			"absent": ["Showcase"]
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Pairing token",
+					"text": "${T3_PAIRING_TOKEN}"
+				}
+			},
+			"visible": ["Pair"]
+		},
+		{
+			"do": {
+				"tap": "Pair"
+			},
+			"visible": ["Showcase", "Command output", "New thread"],
+			"absent": ["Pair with this environment"]
+		},
+		{
+			"do": {
+				"tap": "Showcase"
+			},
+			"visible": [{ "contains": "I added `clamp` next to `sum`" }, { "contains": "This turn is a replay" }, "Command output", "New thread"],
+			"absent": ["Back", "Hello from the desktop ${RUN}"]
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Message",
+					"text": "Hello from the desktop ${RUN}"
+				}
+			},
+			"visible": ["Send"]
+		},
+		{
+			"do": {
+				"tap": "Send"
+			},
+			"visible": ["Hello from the desktop ${RUN}", "Command output"]
+		}
+	]
+}

@@ -10,7 +10,7 @@ export default function Thread({ params, url }: PageProps<{ threadId: string }>)
 
 	<div data-connection={chat.connection} attach={() => { chat.connectShell(url.origin); chat.openThread(params.threadId); }} onIdle={() => {}}>
 		<Sidebar home={false} />
-		<main class="flex min-h-svh flex-col bg-phone-screen md:bg-background md:pl-(--sidebar-width)">
+		<main class="flex h-svh flex-col bg-phone-screen md:bg-background md:pl-(--sidebar-width)">
 			<header class="sticky top-0 z-10 grid h-11 shrink-0 grid-cols-[44px_minmax(0,1fr)_44px] items-center bg-phone-header md:hidden">
 				<a href="/" aria-label="Back" class="flex size-11 items-center justify-center text-phone-foreground">
 					<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>

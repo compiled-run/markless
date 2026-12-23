@@ -26,14 +26,14 @@
 			"do": {
 				"tap": "Showcase"
 			},
-			"visible": ["Show me what you can do", { "contains": "I added `clamp` next to `sum`" }],
-			"absent": ["Hello from the phone"]
+			"visible": [{ "contains": "I added `clamp` next to `sum`" }, { "contains": "This turn is a replay" }],
+			"absent": ["Hello from the phone ${RUN}"]
 		},
 		{
 			"do": {
 				"type": {
 					"field": "Message",
-					"text": "Hello from the phone"
+					"text": "Hello from the phone ${RUN}"
 				}
 			},
 			"visible": ["Send"]
@@ -42,7 +42,7 @@
 			"do": {
 				"tap": "Send"
 			},
-			"visible": ["Hello from the phone"]
+			"visible": ["Hello from the phone ${RUN}"]
 		}
 	]
 }

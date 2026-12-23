@@ -1,9 +1,23 @@
+import { element } from '@markless/core';
 import { agentChat } from '../lib/agent-chat.tsrx';
+import { afterThreadShown } from '../lib/t3-client.ts';
 
-// Desktop: T3's MessagesTimeline rows in a 46rem lane. Below 768px: the phone app's ThreadFeed rows.
+// T3's TIMELINE_FOLLOW_REARM_THRESHOLD_PX: within this many pixels of the end, the reader is at the end.
+const END_BAND = 40;
+
+function atEnd(box: HTMLElement | undefined, end: HTMLElement | undefined): boolean {
+	if (!box || !end) return true;
+	return end.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom <= END_BAND;
+}
+
+// Desktop: T3's MessagesTimeline rows in a 46rem lane. Below 768px: the phone app's ThreadFeed rows. Its own scroll box, as T3's is,
+// keeping the end in view while it follows (T3's useTimelineFollow): the end marker scrolls into view after each thread view is shown.
 export default function Timeline() @{
 	const chat = agentChat();
+	const box = element<HTMLDivElement>();
+	const end = element<HTMLDivElement>();
 
+	<div el={box} class="min-h-0 flex-1 overflow-y-auto" onScroll={() => chat.readerScrolled(atEnd(box, end))}>
 	<div class="px-4 pt-3 pb-48 md:px-12 md:pt-4">
 	<ol class="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col">
 		@for (const entry of chat.timeline; key entry.key) {
@@ -15,7 +29,111 @@ export default function Timeline() @{
 						</div>
 					}
 					@case 'assistant': {
-						<div data-role="assistant-text" class="mb-1 px-1 pb-3 text-base leading-[23px] whitespace-pre-wrap text-phone-foreground [overflow-wrap:anywhere] md:mb-0 md:py-0.5 md:pb-2 md:text-sm md:leading-relaxed md:text-foreground/90">{entry.text}</div>
+						<div data-role="assistant-text" class="chat-markdown mb-1 px-1 pb-3 text-base leading-[23px] text-phone-foreground [overflow-wrap:anywhere] md:mb-0 md:py-0.5 md:pb-2 md:text-sm md:leading-relaxed md:text-foreground/90">
+							@for (const block of entry.markdown; key block.key) {
+								@switch (block.kind) {
+									@case 'heading': {
+										<p data-md="heading" data-level={block.level}>
+										@for (const run of block.runs; key run.key) {
+											@if (run.href) {
+												<a href={run.href} target="_blank" rel="noreferrer" data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</a>
+											} @else if (run.code) {
+												<code>{run.text}</code>
+											} @else {
+												<span data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</span>
+											}
+										}
+										</p>
+									}
+									@case 'li': {
+										<p data-md="li" style={`padding-inline-start: ${1.25 * (block.level + 1)}rem`}>
+											<span data-md="marker">{block.marker}</span>
+										@for (const run of block.runs; key run.key) {
+											@if (run.href) {
+												<a href={run.href} target="_blank" rel="noreferrer" data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</a>
+											} @else if (run.code) {
+												<code>{run.text}</code>
+											} @else {
+												<span data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</span>
+											}
+										}
+										</p>
+									}
+									@case 'quote': {
+										<blockquote>
+										@for (const run of block.runs; key run.key) {
+											@if (run.href) {
+												<a href={run.href} target="_blank" rel="noreferrer" data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</a>
+											} @else if (run.code) {
+												<code>{run.text}</code>
+											} @else {
+												<span data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</span>
+											}
+										}
+										</blockquote>
+									}
+									@case 'pre': {
+										<pre><code>{block.code}</code></pre>
+									}
+									@case 'hr': {
+										<hr />
+									}
+									@case 'table': {
+										<table>
+											<thead>
+												<tr>
+													@for (const cell of block.head; key cell.key) {
+														<th>
+														@for (const run of cell.runs; key run.key) {
+															@if (run.href) {
+																<a href={run.href} target="_blank" rel="noreferrer" data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</a>
+															} @else if (run.code) {
+																<code>{run.text}</code>
+															} @else {
+																<span data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</span>
+															}
+														}
+														</th>
+													}
+												</tr>
+											</thead>
+											<tbody>
+												@for (const row of block.rows; key row.key) {
+													<tr>
+														@for (const cell of row.cells; key cell.key) {
+															<td>
+															@for (const run of cell.runs; key run.key) {
+																@if (run.href) {
+																	<a href={run.href} target="_blank" rel="noreferrer" data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</a>
+																} @else if (run.code) {
+																	<code>{run.text}</code>
+																} @else {
+																	<span data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</span>
+																}
+															}
+															</td>
+														}
+													</tr>
+												}
+											</tbody>
+										</table>
+									}
+									@default: {
+										<p>
+										@for (const run of block.runs; key run.key) {
+											@if (run.href) {
+												<a href={run.href} target="_blank" rel="noreferrer" data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</a>
+											} @else if (run.code) {
+												<code>{run.text}</code>
+											} @else {
+												<span data-b={run.bold} data-i={run.italic} data-s={run.struck}>{run.text}</span>
+											}
+										}
+										</p>
+									}
+								}
+							}
+						</div>
 					}
 					@case 'fold': {
 						<div class="mb-2 border-b border-phone-border pt-1 pb-2 md:border-border/60 md:pe-0.5">
@@ -67,5 +185,12 @@ export default function Timeline() @{
 			</li>
 		}
 	</ol>
+	</div>
+	<div el={end} class="h-px" attach={(marker) => {
+		if (chat.follow === 'following') marker.scrollIntoView();
+		return afterThreadShown(() => {
+			if (chat.follow === 'following') marker.scrollIntoView();
+		});
+	}} onIdle={() => {}}></div>
 	</div>
 }

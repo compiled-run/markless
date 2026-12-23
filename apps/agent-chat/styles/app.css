@@ -136,3 +136,103 @@
 		@apply text-foreground font-sans antialiased;
 	}
 }
+
+/* T3 Code's chat markdown (apps/web/src/index.css .chat-markdown), with its contrast tokens read as the text colour and border. */
+@layer components {
+	.chat-markdown > :first-child {
+		margin-top: 0;
+	}
+	.chat-markdown > :last-child {
+		margin-bottom: 0;
+	}
+	.chat-markdown :is(p, blockquote, pre, table) {
+		margin: 0.65rem 0;
+	}
+	.chat-markdown [data-md='heading'] {
+		margin: 1.25rem 0 0.5rem;
+		font-weight: 600;
+		line-height: 1.3;
+		color: var(--foreground);
+		font-size: 0.875rem;
+	}
+	.chat-markdown [data-md='heading'][data-level='1'] {
+		font-size: 1.25rem;
+	}
+	.chat-markdown [data-md='heading'][data-level='2'] {
+		font-size: 1.125rem;
+	}
+	.chat-markdown [data-md='heading'][data-level='3'] {
+		font-size: 1rem;
+	}
+	/* A list item is a flat block; its marker hangs in the gutter its depth indents, as an outside list marker does. */
+	.chat-markdown [data-md='li'] {
+		position: relative;
+		margin: 0.25rem 0;
+	}
+	.chat-markdown [data-md='marker'] {
+		position: absolute;
+		translate: -1.25rem 0;
+		font-variant-numeric: tabular-nums;
+	}
+	.chat-markdown [data-b='true'] {
+		font-weight: 700;
+	}
+	.chat-markdown [data-i='true'] {
+		font-style: italic;
+	}
+	.chat-markdown [data-s='true'] {
+		text-decoration: line-through;
+	}
+	.chat-markdown a {
+		color: oklch(0.488 0.217 264);
+		text-decoration: none;
+	}
+	.chat-markdown a:hover {
+		text-decoration: underline;
+	}
+	.chat-markdown blockquote {
+		border-inline-start: 2px solid var(--border);
+		padding-inline-start: 0.75rem;
+	}
+	.chat-markdown :not(pre) > code {
+		border-radius: 0.25rem;
+		background: color-mix(in srgb, var(--foreground) 10%, transparent);
+		padding: 0.1em 0.35em;
+		font-size: 0.85em;
+	}
+	.chat-markdown pre {
+		max-width: 100%;
+		overflow-x: auto;
+		border: 1px solid var(--border);
+		border-radius: 0.5rem;
+		background: var(--muted);
+		padding: 0.8rem 0.9rem;
+		white-space: pre;
+	}
+	.chat-markdown pre code {
+		font-family: var(--font-mono);
+		font-size: 0.8125rem;
+	}
+	.chat-markdown table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.875rem;
+	}
+	.chat-markdown :is(th, td) {
+		max-width: 24rem;
+		padding: 0.45rem 0.75rem;
+		overflow-wrap: break-word;
+		text-align: start;
+		vertical-align: top;
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+	}
+	.chat-markdown :is(th, td):first-child {
+		padding-inline-start: 0;
+	}
+	.chat-markdown :is(th, td):last-child {
+		padding-inline-end: 0;
+	}
+	.chat-markdown thead th {
+		font-weight: 600;
+	}
+}

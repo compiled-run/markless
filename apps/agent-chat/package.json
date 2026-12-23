@@ -20,13 +20,18 @@
 		"@t3tools/client-runtime": "workspace:*",
 		"@t3tools/contracts": "workspace:*",
 		"@t3tools/shared": "workspace:*",
-		"effect": "4.2.0"
+		"effect": "4.2.0",
+		"remark-parse": "11.0.0",
+		"remark-rehype": "11.1.2",
+		"unified": "11.0.5"
 	},
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*",
 		"@markless/compiler": "workspace:*",
 		"@markless/typescript-plugin": "workspace:*",
 		"@tailwindcss/vite": "4.3.3",
+		"@types/hast": "3.0.5",
+		"micromark-util-types": "2.0.2",
 		"playwright": "1.64.1",
 		"rolldown": "1.2.14",
 		"tailwindcss": "4.3.3",
