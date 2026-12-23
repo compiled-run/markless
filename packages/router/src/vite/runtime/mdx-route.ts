@@ -381,8 +381,8 @@ export async function renderMdxChild(
 	// An island with markdown between its tags places that content itself, so only a childless one is offered for keeping.
 	const offered: MdxRenderOutput & { instancePath?: string } = { ...output, instancePath: child.hostPrefix };
 	const html =
-		output?.html && keep && !child.childrenElementTags?.length
-			? keep(output.html, undefined, offered)
+		output?.html && keep
+			? keep(output.html, undefined, child.childrenElementTags?.length ? {} : offered)
 			: (output?.html ?? '');
 	if (output) children.push({ ...child, output, ...(offered.keptState ? { keptState: true as const } : {}) });
 	return html;
