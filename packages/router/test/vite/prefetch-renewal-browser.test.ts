@@ -35,7 +35,7 @@ afterAll(async () => {
 	for (const server of servers) server.close();
 });
 
-type Setup = { readonly ttlMs: number; readonly links?: number };
+type Setup = { readonly ttlMs: number; readonly links?: number; readonly landingBytes?: number };
 
 function config(setup: Setup): FragmentNavigationConfig {
 	const policy = prefetchPolicy({ idle: 'all' });
@@ -99,7 +99,7 @@ function landing(setup: Setup): string {
 		['/', []],
 		...Array.from({ length: count }, (_, i) => [`/p/${i}`, []]),
 	]);
-	return `<!doctype html><html><head></head><body style="margin:0">${links}<p>no links here</p><script>
+	return `<!doctype html><html><head></head><body style="margin:0">${links}<p>no links here</p><!--${'x'.repeat(setup.landingBytes ?? 0)}--><script>
 const d = document;
 d.__marklessFragmentIdle = Promise.resolve(true);
 const navigate = async (_d, url) => {
@@ -241,6 +241,75 @@ describe('a link in view answers its press from a page fetched ahead', () => {
 		await s.rest(ANSWER_MS * 2 + 300);
 		expect(await s.onHand('/p/0')).toBe(true);
 		expect(await s.press('/p/0')).toBe(0);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+});
+
+describe('the page the visit began on, once left', () => {
+	const held = (s: { page: Page }) =>
+		s.page.evaluate(() => {
+			const state = (
+				document as unknown as {
+					__marklessFragmentNav: {
+						prefetches: Map<string, { phase: number; writes: number }>;
+						landing?: readonly [string, { phase: number; writes: number }];
+						writes: number;
+					};
+				}
+			).__marklessFragmentNav;
+			const entry = state.prefetches.get('/') ?? (state.landing?.[0] === '/' ? state.landing[1] : undefined);
+			return !!entry && entry.phase === 2 && entry.writes === state.writes;
+		});
+	const asked = async (s: { fetches: () => Promise<{ path: string }[]> }) =>
+		(await s.fetches()).filter((fetch) => fetch.path === '/').length;
+
+	test('is fetched once at idle and kept for Back however long the visitor stays', async () => {
+		const ttlMs = 1200;
+		const s = await open({ ttlMs });
+		expect(await asked(s)).toBe(0);
+		await s.press('/p/0');
+		await s.rest(ttlMs * 3);
+		expect(await held(s)).toBe(true);
+		expect(await asked(s)).toBe(1);
+		await s.press('/p/1');
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await asked(s)).toBe(1);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('a click while it is still arriving does not cancel it, so it is asked for once', async () => {
+		const s = await open({ ttlMs: 30_000 });
+		await s.press('/p/0');
+		await s.rest(1);
+		expect(await asked(s)).toBe(1);
+		expect(await held(s)).toBe(false);
+		await s.press('/p/1');
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await held(s)).toBe(true);
+		expect(await asked(s)).toBe(1);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('is never asked for when it is over the size a guess may read', async () => {
+		const s = await open({ ttlMs: 30_000, landingBytes: FRAGMENT_IDLE_FRAGMENT_BYTES });
+		await s.press('/p/0');
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await asked(s)).toBe(0);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test('is fetched again after a write', async () => {
+		const s = await open({ ttlMs: 30_000 });
+		await s.press('/p/0');
+		await s.rest(ANSWER_MS * 2 + 300);
+		await s.page.evaluate(() => fetch('/api/save', { method: 'POST' }).then((response) => response.text()));
+		await s.rest(ANSWER_MS * 2 + 300);
+		expect(await held(s)).toBe(true);
+		expect(await asked(s)).toBe(2);
 		expect(s.errors).toEqual([]);
 		await s.page.close();
 	});

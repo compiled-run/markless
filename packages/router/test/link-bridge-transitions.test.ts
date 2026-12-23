@@ -40,7 +40,14 @@ function bridge() {
 			pathname: '/',
 			search: '',
 			assign: () => {},
+			replace: () => {},
 			reload: () => {},
+		},
+		history: {
+			state: null as unknown,
+			pushState(state: unknown) {
+				this.state = state;
+			},
 		},
 		navigator: {},
 		performance: { now: () => 0, getEntriesByName: () => [], getEntriesByType: () => [] },
@@ -75,6 +82,7 @@ function bridge() {
 	startFragmentNavigation(
 		d as unknown as Document,
 		() => 'data-link',
+		'data-replace',
 		'data-links',
 		async () => ({}),
 		() =>

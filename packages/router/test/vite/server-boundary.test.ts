@@ -1106,8 +1106,8 @@ describe('a server read that follows the page address asks the page, never runni
 			await page.tab.click('[data-item-two]');
 			await expect.poll(() => page.tab.textContent('[data-item]')).toMatch(/^item 2 /);
 			await page.tab.waitForLoadState('networkidle');
-			// The navigation brings /items/2 with its value: it is never asked for again.
-			expect(asked(page.requests.filter((request) => request.path !== '/_markless/fragment/items/2'))).toEqual([
+			// The navigation brings /items/2 with its value: it is never asked for again. /items/1 is fetched for Back.
+			expect(asked(page.requests.filter((request) => !/^\/_markless\/fragment\/items\/[12]$/.test(request.path)))).toEqual([
 				['POST', '/api/page-rows', false],
 				['GET', '/items/1', true],
 			]);

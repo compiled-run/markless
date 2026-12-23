@@ -740,7 +740,7 @@ test.each([
 	// The idle tier can fetch a visible link right after load, so the count starts before the page does.
 	const { page, errors } = await open('/hash-links', (page) =>
 		page.on('request', (request) => {
-			if (new URL(request.url()).pathname.startsWith('/_markless/fragment/')) fragments.push(request.url());
+			if (new URL(request.url()).pathname === '/_markless/fragment/hash-target') fragments.push(request.url());
 		}),
 	);
 	await page.evaluate(() => ((globalThis as { __stayed?: boolean }).__stayed = true));

@@ -158,10 +158,17 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 		pathname: '/',
 		search: '',
 		assign: (href: string) => void left.push(href),
+		replace: (href: string) => void left.push(href),
 		reload: () => void left.push('reload'),
 	};
 	const w = {
 		location,
+		history: {
+			state: null as unknown,
+			pushState(state: unknown) {
+				this.state = state;
+			},
+		},
 		navigator: {},
 		performance: { now: () => ++now, getEntriesByName: () => [], getEntriesByType: () => [] },
 		addEventListener: (type: string, listener: Listener) => {
@@ -202,6 +209,7 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 	startFragmentNavigation(
 		d as unknown as Document,
 		() => 'data-link',
+		'data-replace',
 		'data-links',
 		async () => ({}),
 		() =>

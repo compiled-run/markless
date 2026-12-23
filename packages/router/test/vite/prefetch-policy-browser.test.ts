@@ -367,8 +367,10 @@ describe('idle tier', () => {
 		// The landing page's scan and the next page's: the stale one does nothing, the current one runs.
 		await expect.poll(s.idle).toBeGreaterThan(0);
 		await expect
-			.poll(async () => (await s.fetches()).filter((fetch) => fetch.path !== '/p/2').length)
+			.poll(async () => (await s.fetches()).filter((fetch) => fetch.path.startsWith('/p/') && fetch.path !== '/p/2').length)
 			.toBe(6);
+		// And the page the visit began on, once, for Back.
+		expect((await s.fetches()).filter((fetch) => fetch.path === '/')).toHaveLength(1);
 		await s.page.close();
 	});
 });
