@@ -188,7 +188,6 @@ async function install(page: Page): Promise<void> {
 			rescan: () => log.push('rescan'),
 			stops: 0,
 			scrolled: new Set(),
-			edited: new Map(),
 			arriving: new Map(),
 		};
 		w.__marklessFragmentNav = state;
