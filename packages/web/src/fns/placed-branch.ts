@@ -8,11 +8,12 @@ import { marklessInstancePath, marklessInstanceSegments, type MarklessScopedGrap
  * the caller's props where the flip does, and a handler calling a callback the arm passes on goes by its instance path:
  * a bound id names only this module's binding, which cannot call a callback the caller wrote.
  */
-export function marklessPlacedBranchArm<T extends { readonly armRecords: ResumeArmRecordSet }>(
+export function marklessPlacedBranchArm<T extends { readonly armRecords?: ResumeArmRecordSet }>(
 	rendered: T,
 	graph: RuntimeGraph,
 	forwarded: Readonly<Record<string, readonly [prefix: string, symbolId: string]>>,
 ): T {
+	if (!rendered.armRecords) return rendered;
 	const { composedGraphProps, marklessInstancePath: composedInstancePath } = graph as ComposedBranchGraph &
 		MarklessScopedGraph;
 	const { branches, events } = rendered.armRecords;
