@@ -34,9 +34,29 @@ export function Jar({ name, place }: { readonly name: string; readonly place: nu
 		${latches}
 	</div>
 }
+
+export function Dot() @{
+	let lit = state(false);
+
+	<b class="dot" onClick={() => (lit = !lit)}>
+		@if (lit) {
+			<u>lit</u>
+		}
+	</b>
+}
+
+export function Dash() @{
+	let lit = state(false);
+
+	<b class="dash" onClick={() => (lit = !lit)}>
+		@if (lit) {
+			<u>lit</u>
+		}
+	</b>
+}
 `,
 	'pages/shelf/[id].tsrx': `import { state } from '@markless/core';
-import { Jar } from '../../components/jar.tsrx';
+import { Dash, Dot, Jar } from '../../components/jar.tsrx';
 
 const SHELVES: Record<string, string[]> = { top: ['plum', 'fig', 'pear'], low: ['oats', 'rye'] };
 
@@ -47,7 +67,7 @@ export default function Shelf({ params }: { readonly params: { readonly id: stri
 		<h1>{params.id}</h1>
 		<ul>
 			@for (const name of [...(SHELVES[params.id] ?? []), ...added]; index place; key name) {
-				<li><Jar name={name} place={place} /></li>
+				<li><Jar name={name} place={place} /><Dot /><Dash /></li>
 			}
 		</ul>
 		<button type="button" id="add" onClick={() => (added = [...added, 'new' + added.length])}>add</button>
@@ -147,6 +167,13 @@ describe('a page served as references to its compiled records', () => {
 		expect(routes.records['pages/about.tsrx'] ?? []).toSatisfy((files: string[]) =>
 			files.every((href) => !about.includes(href)),
 		);
+	});
+
+	test('records two components share are held once', () => {
+		for (const sets of Object.values(asset.modules)) {
+			const texts = sets.map((set) => JSON.stringify(set));
+			expect(texts).toEqual([...new Set(texts)]);
+		}
 	});
 
 	test('the page whose code holds no such records sends its own', async () => {

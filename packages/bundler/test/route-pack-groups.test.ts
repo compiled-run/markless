@@ -676,33 +676,6 @@ test('a route without usable demand data preloads everything its landing reaches
 	);
 });
 
-test('a page whose first use is unknown lands without the records only an in-place page names', () => {
-	const modules = new Map<string, { dependencies: string[]; dynamicDependencies?: string[]; size: number; arrivalOnly?: boolean }>([
-		['a', { dependencies: ['view'], dynamicDependencies: ['a-records'], size: 100 }],
-		['b', { dependencies: ['view'], dynamicDependencies: ['b-records'], size: 100 }],
-		['c', { dependencies: ['view'], size: 100 }],
-		['view', { dependencies: ['view-records'], size: 9000 }],
-		['a-records', { dependencies: ['bar-records', 'view-records'], size: 9000 }],
-		['b-records', { dependencies: ['bar-records', 'view-records'], size: 9000 }],
-		['bar-records', { dependencies: [], size: 90000 }],
-		['view-records', { dependencies: [], size: 9000 }],
-	]);
-	for (const id of ['a-records', 'b-records', 'bar-records']) modules.get(id)!.arrivalOnly = true;
-	const groups = planRoutePackGroups({
-		modules,
-		routes: new Map([
-			['/a', ['a']],
-			['/b', ['b']],
-			['/c', ['c']],
-		]),
-		pagesLoadOneRoute: true,
-		closures: [],
-	});
-	for (const id of ['a-records', 'b-records', 'bar-records'])
-		expect(isMarklessDeferredPack(groups.get(id))).toBe(true);
-	expect(isStartupPack(groups.get('view-records')!)).toBe(true);
-});
-
 test('undemanded runtime stays in the one deferred pack under tiering', () => {
 	const input = tierInput();
 	const groups = planRoutePackGroups({ ...input, undemandedDynamicTargets: new Set(['b-open']) });

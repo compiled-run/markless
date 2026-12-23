@@ -28,23 +28,6 @@ export function recordsOwner(id: string): string | undefined {
 		: undefined;
 }
 
-/** The records modules no other code imports outright: a page that names their records is all that reads them. */
-export function recordsOnlyPagesName(
-	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
-): readonly string[] {
-	const records = [...modules.keys()].filter((id) => recordsOwner(id) !== undefined);
-	const imported = new Set<string>();
-	const visit = (id: string) => {
-		for (const dependency of modules.get(id)?.dependencies ?? [])
-			if (recordsOwner(dependency) !== undefined && !imported.has(dependency)) {
-				imported.add(dependency);
-				visit(dependency);
-			}
-	};
-	for (const id of modules.keys()) if (recordsOwner(id) === undefined) visit(id);
-	return records.filter((id) => !imported.has(id));
-}
-
 const RECORDS_WRITER_MODULES: ReadonlySet<string> = new Set([
 	'web/fns/compiled-records',
 	'serializer/compiled-records',
