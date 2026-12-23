@@ -1835,7 +1835,7 @@ export default function CaptureSlotNested() @{
 				['component-edge:1', 'component-edge:0'],
 				['component-edge:2', 'component-edge:0'],
 			]);
-			expect(records.map((record) => record.hostNodeId)).toEqual(['c0:c0:h0', 'c1:c0:h0']);
+			expect(records.map((record) => record.hostNodeId)).toEqual(['c1:c0:h0', 'c2:c0:h0']);
 			const recordSymbolIds = records.map((record) => record.symbolIds[0]);
 
 			const buttons = descendants(output.root, 'BUTTON');

@@ -116,3 +116,20 @@ function Sheet({ close }: { close: () => void }) @{
 	for (const row of rowsOf(sheetRoutes[1]!)) expect(row).toMatch(/:0\/2$/);
 	expect(importedSymbolRoutes(routes)).toEqual([]);
 });
+
+// The browser turns a symbol's path into its host path to tell one component's element handle from another's of the same name.
+test('a component after another in the file has its elements under the number its symbols carry', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { Box, Panel } from './box.tsrx';
+function Pair({ children }) @{ <div><Box /><Box />{children}</div> }
+export function Page() @{ <main><Pair /><Panel /></main> }`,
+		symbols: [],
+	});
+
+	const placed = /"hostPrefix":"((?:c\d+:)+)","symbolPrefix":"([^"]+)"/g;
+	const pairs = [...(result.publicRenderModule.ssrModuleSource ?? '').matchAll(placed)].map(([, host, symbol]) => [host, symbol]);
+	expect(pairs.length).toBeGreaterThan(0);
+	expect(pairs.filter(([host, symbol]) => host !== symbol)).toEqual([]);
+	expect(pairs.map(([host]) => host)).toContain('c3:');
+});

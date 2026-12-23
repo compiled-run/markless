@@ -486,14 +486,11 @@ export function importedSymbolRoutes(
 	);
 }
 
-// Where a composed child's elements sit, as its composer's render spells their host ids: the edge's position among its parent component's own edges.
+// Where a composed child's elements sit. Numbered as its symbols are, by the module: `marklessHostScopePath` turns a symbol's
+// path into its host path, so a second component in the file must not start the count again.
 export function componentEdgeHostSegment(
 	edge: SemanticComponentEdge,
 	edges: ReadonlyArray<SemanticComponentEdge>,
 ): string {
-	return protocolInstanceSegment(
-		edges
-			.filter((candidate) => candidate.parentComponentName === edge.parentComponentName)
-			.findIndex((candidate) => candidate.id === edge.id),
-	);
+	return protocolInstanceSegment(componentEdgeIndex(edge, edges));
 }

@@ -60,6 +60,7 @@ import {
 } from './same-module.ts';
 import {
 	callbackSymbolIds,
+	componentEdgeHostSegment,
 	componentEdgeInstanceSegment,
 	componentEdgesFor,
 	componentReferenceKey,
@@ -1110,7 +1111,7 @@ function emitSsrDataLines(
 	// whether it roots a widget: the child's module surface and the name it
 	// declared, exactly as the render and seed calls spell them.
 	const childSurfaceArgsByEdgeId = new Map<string, string>();
-	const childCases = edges.flatMap((edge, index) => {
+	const childCases = edges.flatMap((edge) => {
 		const component = referenceByName.get(edgeReferenceKey(edge));
 		if (!component) return [];
 		const props = edge.props.flatMap((prop) => {
@@ -1181,7 +1182,7 @@ function emitSsrDataLines(
 				seedProps.push(`${PROJECTION_PROP_NAME}:${JSON.stringify(staticChildren)}`);
 		}
 		const child = {
-			hostPrefix: `c${index}:`,
+			hostPrefix: componentEdgeHostSegment(edge, input.semanticGraph.componentEdges),
 			symbolPrefix: componentEdgeInstanceSegment(edge, input.semanticGraph.componentEdges),
 			graphProps: componentEdgeGraphRoutes(
 				edge,

@@ -1,5 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import BesidePage from './beside-page.tsrx';
+import InsidePage from './inside-page.tsrx';
 import NestedPage from './nested-page.tsrx';
 import OutsidePage from './outside-page.tsrx';
 import RowsPage from './rows-page.tsrx';
@@ -139,6 +141,42 @@ test('CSR: a keyed-repeat row handler reads its own widget element', async () =>
 test('SSR resume: a keyed-repeat row handler reads its own widget element', async () => {
 	const screen = await renderSSR(RowsPage);
 	await expectRowReadsItsWidget(screen.container);
+});
+
+// Handles of one name in components of a file that holds more than one: each handler still reads its own component's.
+async function expectPanelReadsItsOwn(container: ParentNode) {
+	const boxes = [...container.querySelectorAll<HTMLElement>('[data-box]')];
+	const panel = container.querySelector<HTMLElement>('[data-panel]')!;
+	expect(boxes.length).toBe(2);
+
+	container.querySelector<HTMLButtonElement>('[data-mark]')!.click();
+	await expect.poll(() => panel.getAttribute('data-hit')).toBe('1');
+	expect(boxes.map((box) => box.getAttribute('data-hit'))).toEqual([null, null]);
+
+	boxes[1]!.click();
+	await expect.poll(() => boxes[1]!.getAttribute('data-hit')).toBe('1');
+	expect(boxes[0]!.getAttribute('data-hit')).toBeNull();
+	expect(escaped).toEqual([]);
+}
+
+test("CSR: a component beside the file's other component reads its own handle", async () => {
+	const screen = await render(BesidePage);
+	await expectPanelReadsItsOwn(screen.container as HTMLElement);
+});
+
+test("SSR resume: a component beside the file's other component reads its own handle", async () => {
+	const screen = await renderSSR(BesidePage);
+	await expectPanelReadsItsOwn(screen.container);
+});
+
+test("CSR: a component inside the file's other component reads its own handle", async () => {
+	const screen = await render(InsidePage);
+	await expectPanelReadsItsOwn(screen.container as HTMLElement);
+});
+
+test("SSR resume: a component inside the file's other component reads its own handle", async () => {
+	const screen = await renderSSR(InsidePage);
+	await expectPanelReadsItsOwn(screen.container);
 });
 
 // The genuine ambiguity: a handler that stands in no instance at all names none,
