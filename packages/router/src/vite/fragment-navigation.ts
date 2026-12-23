@@ -325,6 +325,9 @@ export function startFragmentNavigation(
 		);
 }
 
+// False in the run half of an app whose document head carries no such text.
+declare const __MARKLESS_HEAD_TEXTS__: boolean | undefined;
+
 /** The name of an inline head script's or style's text. The run half carries its own copy, being served as source. */
 export function headTextName(text: string): string {
 	return ((text: string) => {
@@ -673,6 +676,8 @@ export function runFragmentNavigation(
 			},
 		};
 	};
+	const heldHead =
+		typeof __MARKLESS_HEAD_TEXTS__ === 'undefined' || __MARKLESS_HEAD_TEXTS__ ? config.heldHead : undefined;
 	const headTextNames = new Map<string, string>();
 	const headTextName = (text: string) => {
 		let a = 0xdeadbeef;
@@ -691,7 +696,7 @@ export function runFragmentNavigation(
 		const held = new Map<string, string>();
 		for (const { textContent } of d.head.querySelectorAll('script,style')) {
 			const text = textContent!;
-			if (text.length < config.heldHead[2]) continue;
+			if (text.length < heldHead![2]) continue;
 			let name = headTextNames.get(text);
 			if (!name) headTextNames.set(text, (name = headTextName(text)));
 			held.set(name, text);
@@ -742,8 +747,7 @@ export function runFragmentNavigation(
 			target = new URL(url.href);
 			target.hash = '';
 			target.pathname = prefix + target.pathname;
-			const [headAttribute, headHeader] = config.heldHead;
-			const held = started ? undefined : headTexts();
+			const held = heldHead && !started ? headTexts() : undefined;
 			const response = await (started?.response ??
 				w.fetch(target.href, {
 					credentials: 'same-origin',
@@ -752,7 +756,7 @@ export function runFragmentNavigation(
 						[config.heldTexts[1]]: [...d.querySelectorAll(`script[${config.heldTexts[0]}]`)]
 							.map((script) => script.getAttribute(config.heldTexts[0]))
 							.join(' '),
-						...(held?.size && { [headHeader]: [...held.keys()].join() }),
+						...(held?.size && { [heldHead![1]]: [...held.keys()].join() }),
 					},
 					// The idle tier never competes with what the page itself still loads.
 					priority: speculative === 'idle' ? 'low' : speculative ? 'auto' : 'high',
@@ -775,15 +779,17 @@ export function runFragmentNavigation(
 				throw new Error('MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE: redirected');
 			finalUrl.pathname = finalUrl.pathname.slice(prefix.length);
 			finalUrl.hash = url.hash;
-			const left = response.headers.get(headHeader)?.split(',') ?? [];
+			const left = (heldHead && response.headers.get(heldHead[1])?.split(',')) || [];
 			// A shared cache answered with what another page's request left out.
-			if (left.some((name) => !held?.has(name)))
+			if (heldHead && left.some((name) => !held?.has(name)))
 				throw new Error('MARKLESS_ROUTER_FRAGMENT_UNAVAILABLE: texts not held');
-			const whole = (served: string) =>
-				left.reduce(
-					(page, name) => page.split(` ${headAttribute}="${name}">`).join(`>${held!.get(name)}`),
-					served,
-				);
+			const whole =
+				heldHead &&
+				((served: string) =>
+					left.reduce(
+						(page, name) => page.split(` ${heldHead[0]}="${name}">`).join(`>${held!.get(name)}`),
+						served,
+					));
 			// A guess stops past the budget in wire bytes: a declared length is that, an uncompressed body counts as it reads.
 			const declared = Number(response.headers.get('content-length') ?? 0);
 			// Too big by its own declaration: stopped before its body comes, so it counts only what it received.
@@ -804,7 +810,7 @@ export function runFragmentNavigation(
 				if (text.includes(config.regionEndMarker)) {
 					const arrived = fragmentOf(
 						finalUrl.href,
-						whole(text),
+						whole ? whole(text) : text,
 						speculative ? drain(reader, closed, (more) => (bytes += more)) : reader,
 						!speculative,
 					);
@@ -814,9 +820,10 @@ export function runFragmentNavigation(
 				const chunk = await reader.read();
 				if (chunk.done) {
 					closed();
+					text += decoder.decode();
 					const arrived = fragmentOf(
 						finalUrl.href,
-						whole(text + decoder.decode()),
+						whole ? whole(text) : text,
 						undefined,
 						!speculative,
 					);

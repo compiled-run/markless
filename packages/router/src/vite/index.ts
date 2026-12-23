@@ -71,7 +71,7 @@ import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
-import { documentHandlerError, documentNavigationFor } from './document-navigation.ts';
+import { documentHandlerError, documentHeadCarriesText, documentNavigationFor } from './document-navigation.ts';
 import {
 	STYLESHEET_KEY_ATTRIBUTE,
 	runFragmentNavigation,
@@ -1374,6 +1374,7 @@ function linkBridgeFilesPlugin(
 					);
 				const documentFile = join(root, 'document.tsrx');
 				const documentSource = await readFile(documentFile, 'utf8').catch(() => undefined);
+				const headTexts = documentHeadCarriesText(documentSource);
 				const built = routerLinkBridgeModules({
 					base,
 					navigationEntryPath: entryPath(navigationEntry, NAVIGATION_ENTRY_ID, root),
@@ -1381,7 +1382,8 @@ function linkBridgeFilesPlugin(
 					fragmentEntryImports: fragmentEntry.imports,
 					fragmentNavigationSource: minifiedFragmentNavigationSource(),
 					fragmentNavigationRunSource:
-						minifiedFragmentNavigationSource(runFragmentNavigation),
+						minifiedFragmentNavigationSource(runFragmentNavigation, headTexts),
+					headTexts,
 					fragmentNavigationViewportSource:
 						minifiedFragmentNavigationSource(watchViewport),
 					prefetch: options.prefetch,
@@ -1486,10 +1488,11 @@ function serverEntrySource(
 // The bridge carries this inline on every page, so it ships minified.
 function minifiedFragmentNavigationSource(
 	source: (...args: never[]) => unknown = startFragmentNavigation,
+	headTexts = true,
 ): string {
 	const result = minifySync(
 		'markless-fragment-navigation.js',
-		`export default (${source.toString()});`,
+		`const __MARKLESS_HEAD_TEXTS__ = ${headTexts}; export default (${source.toString()});`,
 		{ compress: true, mangle: true, module: true },
 	);
 	const prefix = 'export default';

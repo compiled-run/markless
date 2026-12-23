@@ -236,6 +236,8 @@ export type LinkBridgeOptions = Pick<
 	| 'fragmentNavigationViewportSource'
 	| 'routeFileIds'
 > & {
+	// Whether the document's head may carry a text a page fetch would name.
+	readonly headTexts?: boolean;
 	// The build computes the bridge outside the bundle, where markless()'s debug define does not reach.
 	readonly debug?: boolean;
 };
@@ -253,6 +255,7 @@ function fragmentBridgeFor(
 				viewportSource:
 					options.fragmentNavigationViewportSource ?? watchViewport.toString(),
 				prefetch: prefetchPolicy(options.prefetch),
+				headTexts: options.headTexts ?? true,
 				pages: manifest.routes.map((route) => route.pathname.replace(/:[^/]+/g, ':')),
 			}
 		: undefined;
@@ -1489,6 +1492,7 @@ interface FragmentBridge {
 	readonly viewportSource: string;
 	readonly entryImports: readonly string[];
 	readonly prefetch: PrefetchPolicy;
+	readonly headTexts: boolean;
 	readonly pages: readonly string[];
 }
 
@@ -1527,7 +1531,7 @@ function fragmentConfig(
 		entryImports: fragment.entryImports,
 		swapModulesAttribute: SWAP_MODULES_SCRIPT_ATTRIBUTE,
 		heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER],
-		heldHead: [HEAD_TEXT_ATTRIBUTE, HEAD_TEXTS_HEADER, HEAD_TEXT_CHARS],
+		...(fragment.headTexts && { heldHead: [HEAD_TEXT_ATTRIBUTE, HEAD_TEXTS_HEADER, HEAD_TEXT_CHARS] }),
 		heldReferences: HELD_REFERENCES,
 		linkAttribute: LINK_ATTRIBUTE,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,
