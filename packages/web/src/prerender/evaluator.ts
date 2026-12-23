@@ -700,6 +700,9 @@ async function evaluatePrerenderDataSurface(
 		(await import('./owner-rooted.ts')).ownerRootedRender(surface, fresh.owner, ownerModule, graph);
 	const sharedSeeds = marklessRosterPositionSeeds();
 	const mountedNow = new Set<string>();
+	const settling = fresh?.settling;
+	const firstSettle =
+		!!settling && !!graph && !fresh.keepsShown && settlesFirst(graph, (fresh.drawnAt ?? '') + settling);
 	const rendered = await evaluatePrerenderDataComponent({
 		surface,
 		componentName: rootName,
@@ -717,7 +720,7 @@ async function evaluatePrerenderDataSurface(
 			? { freshBranchSiteId: fresh.branchSiteId, placingBranchSiteId: fresh.branchSiteId }
 			: {}),
 		...(fresh ? { freshCellIds: fresh.cellIds, mountedInstances: mountedNow } : {}),
-		...(fresh?.settling && { settling: fresh.settling }),
+		...(settling && { settling, firstSettle }),
 		...(fresh?.shownAsyncArm && { shownAsyncArm: fresh.shownAsyncArm }),
 	});
 	if (fresh && graph) {
@@ -872,11 +875,22 @@ export function marklessNoteMintedRow(graph: RuntimeGraph, rowSegment: string): 
 	rows.add(rowSegment);
 }
 
+const onPage = (graph: RuntimeGraph, instancePrefix: string) =>
+	(graph as MarklessScopedGraph).marklessQualifyGraphNodeId?.(instancePrefix) ?? instancePrefix;
+
+// Per page, the instances an arm placed afresh, by page path, each with its @trys that have settled since: what one shows
+// the first time starts fresh, whatever the graph still holds from the last time the arm was open.
+const placedAfresh = new WeakMap<RuntimeGraph, Map<string, Set<string>>>();
+
+function settlesFirst(graph: RuntimeGraph, boundaryId: string): boolean {
+	const settled = placedAfresh.get(pageGraphOf(graph))?.get(onPage(graph, ''));
+	return !!settled && !settled.has(boundaryId) && !!settled.add(boundaryId);
+}
+
 function inMintedRow(graph: RuntimeGraph, instancePrefix: string): boolean {
 	const rows = mintedRows.get(pageGraphOf(graph));
 	if (!rows) return false;
-	const qualify = (graph as MarklessScopedGraph).marklessQualifyGraphNodeId;
-	const pagePrefix = qualify ? qualify(instancePrefix) : instancePrefix;
+	const pagePrefix = onPage(graph, instancePrefix);
 	for (const row of rows) if (pagePrefix.startsWith(row)) return true;
 	return false;
 }
@@ -1016,6 +1030,8 @@ export function evaluatePrerenderDataComponent(input: {
 	readonly freshCellIds?: Set<string>;
 	readonly mountedInstances?: Set<string>;
 	readonly settling?: string;
+	// The @try settling now has not shown anything since an arm placed its owner.
+	readonly firstSettle?: boolean;
 	// The branch site whose arm this render brings in, forwarded to the renderer
 	// so it can mark that arm's subtree.
 	readonly freshBranchSiteId?: string;
@@ -1038,6 +1054,11 @@ export function evaluatePrerenderDataComponent(input: {
 	const definition = input.surface.components[input.componentName];
 	if (!definition) {
 		throw new Error(`MARKLESS_PRERENDER_DATA_COMPONENT_MISSING: ${input.componentName}`);
+	}
+	if (input.freshInstance && input.placingBranchSiteId && input.graph) {
+		const page = pageGraphOf(input.graph);
+		if (!placedAfresh.has(page)) placedAfresh.set(page, new Map());
+		placedAfresh.get(page)!.set(onPage(input.graph, input.symbolPrefix), new Set());
 	}
 	const values = new Map<string, unknown>([['prop:props', input.props]]);
 	for (const initial of definition.initialValues ?? []) {
@@ -1649,12 +1670,13 @@ export function evaluatePrerenderDataComponent(input: {
 									),
 									...(input.freshInstance ||
 									context.freshInstances ||
-									(marklessChildNotYetLive(
-										input.freshCellIds && input.graph,
-										childSurface,
-										childSurface.components[edge.childComponentName],
-										input.symbolPrefix + symbolPrefix,
-									) &&
+									((input.firstSettle ||
+										marklessChildNotYetLive(
+											input.freshCellIds && input.graph,
+											childSurface,
+											childSurface.components[edge.childComponentName],
+											input.symbolPrefix + symbolPrefix,
+										)) &&
 										settlesInside(
 											input.settling,
 											edge,
@@ -1663,7 +1685,7 @@ export function evaluatePrerenderDataComponent(input: {
 										))
 										? { freshInstance: true as const }
 										: {}),
-									...(input.settling && { settling: input.settling }),
+									...(input.settling && { settling: input.settling, firstSettle: input.firstSettle }),
 									...(input.freshCellIds
 										? { freshCellIds: input.freshCellIds }
 										: {}),
