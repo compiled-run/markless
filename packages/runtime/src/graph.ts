@@ -1062,9 +1062,8 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return () => {
 				if (!held) return;
 				held = false;
-				flushHolds--;
 				flushReleased?.();
-				if (!flushHolds && (flushPhase === FLUSH_SCHEDULED || flushPhase === FLUSH_REARMED))
+				if (!--flushHolds && (flushPhase === FLUSH_SCHEDULED || flushPhase === FLUSH_REARMED))
 					queueMicrotask(runScheduledFlush);
 			};
 		},
