@@ -440,7 +440,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			return { page, errors, documents, away, awayAnswers, holdBack, run: run! };
 		};
 
-		test('Back to another document while the run half is still loading goes back, and never loads the clicked page', async () => {
+		test('leaving for another document while the run half is still loading leaves, and never loads the clicked page', async () => {
 			const { page, errors, documents, away, awayAnswers, holdBack, run } =
 				await clickBeforeRunHalf();
 			const landing = documents.length;
@@ -457,7 +457,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				(request) => request === run.request(),
 			);
 			holdBack();
-			await page.evaluate(() => history.back());
+			// One step back is the page shown; two leave it.
+			await page.evaluate(() => history.go(-2));
 			await expect.poll(() => awayAnswers.length, { timeout: 10_000 }).toBe(1);
 			// As WebKit does on leaving: the import in flight fails while the document is still shown.
 			void run.abort('aborted').catch(() => {});

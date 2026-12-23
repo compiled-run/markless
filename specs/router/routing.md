@@ -123,9 +123,11 @@ render of a `#/` route.
   scripts are always fresh nodes and run again, `<template>` elements are always
   replaced, a custom element is replaced unless it is unchanged, and a form
   control shows the value the server rendered for the next page.
-- The address and its history entry change when the navigation commits: in
-  the task that swaps the next page in, so the address bar never names a page
-  that is not on screen. A navigation updated in place (below) commits at the
+- The address changes when the navigation commits: in the task that swaps the
+  next page in, so the address bar never names a page that is not on screen.
+  Its history entry is added at the click, still naming the page shown (marked
+  `waiting` in the entry's state), and takes the new address in the swap. A
+  page already fetched takes its address at the click. A navigation updated in place (below) commits at the
   click: its page is already on screen. `replace` replaces the current
   entry at that moment instead of adding one. The leaving page stays on screen
   and interactive until the next page's response has ended or the navigation
@@ -133,10 +135,12 @@ render of a `#/` route.
   it the page swaps in showing its `@pending` arms.
 - Until the swap the navigation can be cancelled, and a cancelled page never
   shows. A newer navigation cancels it, so only the last one swaps in and adds
-  one entry. Back or Forward cancels it and moves from the page still shown, as
-  a browser does while a document is still loading: Back goes to the entry
-  before that page, which may be another document. A click on a link to the
-  page shown, or to a `#anchor` on it, cancels it and keeps the page.
+  one entry. Back cancels it and stays on the page shown, so Back pressed just
+  after a link never leaves the site, whether or not the router's code had
+  arrived. The cancelled entry stays ahead, still naming the page shown; the
+  next link takes its place. A click on a link to the page shown cancels it and
+  steps back off that entry; a click on a `#anchor` of the page cancels it and
+  adds the browser's own entry after it.
 - The next page's head changes in the swap as well: before it, only its
   stylesheets (not applied) and preloads are added, so a cancelled navigation
   leaves the head of the page shown.
@@ -453,6 +457,18 @@ it again with no request. A submitted form, or a `fetch` to the page's own
 site that is not a read (as it starts and as it ends), drops every kept page,
 so a page fetched before the visitor's own save is never shown after it. Apps
 that fetch nothing ahead build without this code.
+
+Back to the page the visit began on needs no request either. Its document held
+the only copy of it, so the first page navigated to fetches it first at idle,
+under the idle trigger's network rule and the page's budget, and it is kept for
+Back past the 30 s, until a write; the write's answer fetches it again. Shown by
+Back after that time, it loads its async values again quietly, as any page Back
+returns to does.
+
+A page that keeps state across a navigation lists the small modules its swap
+needs (`shared-swap`, `kept-swap`; the same files for every page). A guess
+fetches them too, once and at low priority, so a press on a page fetched ahead
+waits for nothing. A page without such state lists none and fetches none.
 
 Guessing (the viewport and idle triggers) has one state per tab: paused while
 a navigation is on its way, then for each page shown: shown, armed at the
