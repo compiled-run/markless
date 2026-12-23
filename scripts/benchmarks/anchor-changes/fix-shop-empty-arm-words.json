@@ -1,0 +1,166 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/composition"
+			],
+			"delta": 390,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 18,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -32,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -32,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": -32,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 5,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 5,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 390,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/ssr"
+			],
+			"delta": 121,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 390,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/ssr"
+			],
+			"delta": 121,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 1,
+			"reason": "a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words",
+			"date": "2026-12-23"
+		}
+	]
+}
