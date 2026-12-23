@@ -36,6 +36,8 @@ const packagesRoot = resolve(import.meta.dirname, '../../..');
 const SEED = Number(process.env.MARKLESS_OUTSIDE_SEED ?? 20261222);
 const GENERATED_PAGES = 10;
 const RANDOM_RUNS = 90;
+// A WebKit page holds about 300 MB on Linux.
+const PAGES_AT_ONCE: Readonly<Record<string, number>> = { chromium: 3, firefox: 2, webkit: 1 };
 const LOST = 'outside Markless';
 // The parts these take out or replace may stop; every other change must cost nothing at all.
 const COSTS_A_PART: ReadonlyArray<OutsideChange> = [
@@ -63,7 +65,6 @@ const EVERY_ENGINE: ReadonlyArray<OutsideChange> = [
 
 let root = '';
 let built: BuiltServer | undefined;
-let dev: FixtureDevServer | undefined;
 const browsers = new Map<string, Promise<Browser>>();
 const unchanged = new Map<string, Promise<OutsideRun>>();
 
@@ -84,17 +85,14 @@ beforeAll(async () => {
 		'dir',
 	);
 	await buildFixture({ root });
-	[built, dev] = await Promise.all([
-		startBuiltServer(join(root, '.output/server/index.mjs'), {
-			env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
-		}),
-		startFixtureDev(root),
-	]);
+	built = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
 }, 240_000);
 
 afterAll(async () => {
 	await Promise.all([...browsers.values()].map(async (browser) => (await browser).close()));
-	await Promise.all([built?.close(), dev?.close()]);
+	await built?.close();
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
@@ -140,7 +138,9 @@ async function broken(input: Case): Promise<unknown> {
 	const silent = !idle && wrong.length > 0 && !errors.some((error) => error.includes(LOST));
 	if (!beyond.length && !unclear.length && !silent) return;
 	const shown = beyond.map((part) =>
-		rounds.map((read, at) => `${part}: ${read[part]} (unchanged: ${expected.rounds[at]![part]})`),
+		rounds.map(
+			(read, at) => `${part}: ${read[part]} (unchanged: ${expected.rounds[at]![part]})`,
+		),
 	);
 	return { case: `${key} | ${change} | seed ${seed}`, shown, unclear, silent };
 }
@@ -149,7 +149,7 @@ async function brokenOf(cases: ReadonlyArray<Case>): Promise<unknown[]> {
 	const found: unknown[] = [];
 	const left = [...cases];
 	await Promise.all(
-		Array.from({ length: 4 }, async () => {
+		Array.from({ length: PAGES_AT_ONCE[cases[0]!.type.name()]! }, async () => {
 			for (let next = left.shift(); next; next = left.shift()) {
 				const fault = await broken(next);
 				if (fault) found.push(fault);
@@ -192,20 +192,6 @@ describe.each(['/', '/loaded', '/slow', '/words'])('page %s', (path) => {
 			).toEqual([]);
 		},
 	);
-});
-
-test('the dev server keeps the page the same way', async () => {
-	const url = `${dev!.origin}/loaded`;
-	expect(
-		await brokenOf(
-			EVERY_ENGINE.map((change) => ({
-				type: chromium,
-				url,
-				moment: 'before the wake',
-				change,
-			})),
-		),
-	).toEqual([]);
 });
 
 test('an unchanged page fetches nothing at a press no handler answers', async () => {
@@ -274,38 +260,6 @@ test('a streamed answer keeps its values when the scripts go before it is shown'
 	}
 });
 
-test('a page change that overtakes the repair leaves the arriving page counting each press once', async () => {
-	browsers.set('chromium', browsers.get('chromium') ?? launchBrowser(chromium));
-	const context = await (await browsers.get('chromium')!).newContext();
-	try {
-		const page = await context.newPage();
-		let held = 0;
-		let release = () => {};
-		const landed = new Promise<void>((resolve) => (release = resolve));
-		await page.route(/served-census-repair/, async (route) => {
-			held++;
-			await landed;
-			await route.continue();
-		});
-		await page.goto(`${dev!.origin}/loaded`, { waitUntil: 'load' });
-		await page.evaluate(applyOutsideChange, { change: 'node beside input' });
-		await page.evaluate(() => document.querySelector<HTMLElement>('[data-go]')!.click());
-		await page.waitForURL(`${dev!.origin}/`);
-		const count = page.locator('[data-part=first] p');
-		await expect(count).toHaveText('count is 0 so far');
-		expect(held).toBe(1);
-		const answered = page.waitForResponse(/served-census-repair/);
-		release();
-		await answered;
-		for (const presses of [1, 2]) {
-			await page.locator('[data-part=first] [data-press]').click();
-			await expect(count).toHaveText(`count is ${presses} so far`);
-		}
-	} finally {
-		await context.close();
-	}
-});
-
 test('changes made while the page still loads leave the rest of the page answering', async () => {
 	const changes: ReadonlyArray<OutsideChange> = [
 		'node at body start',
@@ -341,4 +295,58 @@ test(`random changes on generated pages cost at most their own part (seed ${SEED
 		seed: random(1000),
 	}));
 	expect(await brokenOf(cases)).toEqual([]);
+});
+
+describe('the dev server', () => {
+	let dev: FixtureDevServer | undefined;
+	beforeAll(async () => {
+		dev = await startFixtureDev(root);
+	}, 120_000);
+	afterAll(() => dev?.close());
+
+	test('keeps the page the same way', async () => {
+		const url = `${dev!.origin}/loaded`;
+		expect(
+			await brokenOf(
+				EVERY_ENGINE.map((change) => ({
+					type: chromium,
+					url,
+					moment: 'before the wake',
+					change,
+				})),
+			),
+		).toEqual([]);
+	});
+
+	test('a page change that overtakes the repair leaves the arriving page counting each press once', async () => {
+		browsers.set('chromium', browsers.get('chromium') ?? launchBrowser(chromium));
+		const context = await (await browsers.get('chromium')!).newContext();
+		try {
+			const page = await context.newPage();
+			let held = 0;
+			let release = () => {};
+			const landed = new Promise<void>((resolve) => (release = resolve));
+			await page.route(/served-census-repair/, async (route) => {
+				held++;
+				await landed;
+				await route.continue();
+			});
+			await page.goto(`${dev!.origin}/loaded`, { waitUntil: 'load' });
+			await page.evaluate(applyOutsideChange, { change: 'node beside input' });
+			await page.evaluate(() => document.querySelector<HTMLElement>('[data-go]')!.click());
+			await page.waitForURL(`${dev!.origin}/`);
+			const count = page.locator('[data-part=first] p');
+			await expect(count).toHaveText('count is 0 so far');
+			expect(held).toBe(1);
+			const answered = page.waitForResponse(/served-census-repair/);
+			release();
+			await answered;
+			for (const presses of [1, 2]) {
+				await page.locator('[data-part=first] [data-press]').click();
+				await expect(count).toHaveText(`count is ${presses} so far`);
+			}
+		} finally {
+			await context.close();
+		}
+	});
 });
