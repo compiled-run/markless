@@ -198,13 +198,14 @@ for (const [name, browserType] of [
 		});
 
 		test('a page comes without the head scripts and styles its document holds, and shows them as a full answer would', async () => {
-			const { page, errors, documents } = await open(browser, '/');
 			const answers: { left: string | undefined; text: string }[] = [];
-			await page.route(`${origin}/_markless/fragment/library`, async (route) => {
-				const response = await route.fetch();
-				answers.push({ left: response.headers()['x-markless-head-texts'], text: await response.text() });
-				await route.fulfill({ response });
-			});
+			const { page, errors, documents } = await open(browser, '/', (opened) =>
+				opened.route(`${origin}/_markless/fragment/library`, async (route) => {
+					const response = await route.fetch();
+					answers.push({ left: response.headers()['x-markless-head-texts'], text: await response.text() });
+					await route.fulfill({ response });
+				}),
+			);
 			const head = () =>
 				page.evaluate(() =>
 					[...document.head.querySelectorAll('script:not([src]),style')].map(({ outerHTML }) => outerHTML),
@@ -220,6 +221,7 @@ for (const [name, browserType] of [
 			expect(await head()).toEqual(expect.arrayContaining(site));
 			expect(await read(page, '__siteRuns')).toBe(1);
 			const lean = answers.filter(({ left }) => left);
+			expect(lean.length).toBeGreaterThan(0);
 			expect(lean.length).toBe(answers.length);
 			for (const { left, text } of lean) {
 				expect(left!.split(',').length).toBe(2);
@@ -232,11 +234,12 @@ for (const [name, browserType] of [
 		});
 
 		test('an answer that leaves out a text this document does not hold loads the page as a document', async () => {
-			const { page, errors, documents } = await open(browser, '/');
-			await page.route(`${origin}/_markless/fragment/library`, async (route) => {
-				const response = await route.fetch();
-				await route.fulfill({ response, headers: { ...response.headers(), 'x-markless-head-texts': 'another' } });
-			});
+			const { page, errors, documents } = await open(browser, '/', (opened) =>
+				opened.route(`${origin}/_markless/fragment/library`, async (route) => {
+					const response = await route.fetch();
+					await route.fulfill({ response, headers: { ...response.headers(), 'x-markless-head-texts': 'another' } });
+				}),
+			);
 			await page.locator('[data-go="library"]').click();
 			await landedOn(page, 'library');
 			await settled(page);
