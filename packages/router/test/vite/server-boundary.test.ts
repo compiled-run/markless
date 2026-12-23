@@ -322,6 +322,7 @@ const reloadApp = () =>
 		'child-read-whole-url',
 		'child-notes/[id]',
 		'child-read-loaded',
+		'child-read-behind-if',
 		'server-read-streaming',
 	).then(async (root) => {
 		await cp(
@@ -1344,6 +1345,18 @@ describe('a server read in a child whose props the server knows asks the page', 
 			await expect.poll(() => notes(page.tab, '[data-rows]')).toEqual([`t2: 1 saved (${size})`, `t1: 1 saved (${size})`]);
 			await page.tab.waitForLoadState('networkidle');
 			expect(new Set(asked(page))).toEqual(new Set(['/child-read-loaded']));
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a component inside one an @if shows reads server code: the app builds and a save shows its new answer', async () => {
+		const page = await openReloadApp('child-read-behind-if');
+		try {
+			await expect.poll(() => notes(page.tab)).toEqual([`first: 0 saved (${size})`]);
+			await page.tab.click('[data-save]');
+			await expect.poll(() => notes(page.tab)).toEqual([`first: 1 saved (${size})`]);
 			expect(page.errors).toEqual([]);
 		} finally {
 			await page.close();
