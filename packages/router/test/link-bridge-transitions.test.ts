@@ -94,6 +94,7 @@ function bridge() {
 			idleMeasuredBytes: 1,
 		}),
 		1000,
+		Infinity,
 		(from, to) => {
 			checkBridgeMove(from, to);
 			moves.push(`${named[from]} -> ${named[to]}`);

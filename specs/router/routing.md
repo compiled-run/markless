@@ -384,6 +384,12 @@ URL itself answers the whole document.
 
 ### Fetching ahead of a click
 
+The code that acts on links (the run half) loads when the page is idle, or on
+the first press or touch of a link. On a link whose own page came at
+`FRAGMENT_IDLE_BYTES_PER_SECOND` or faster it loads as soon as the listening
+half runs, and still runs only when idle or pressed. On a slower or unmeasured
+one it never shares the line with the page's own code.
+
 The router may fetch a linked page's fragment, and preload its code, before
 the click. `router({ prefetch })` sets when, as plain data (`RouterPrefetch` in
 `packages/router/src/vite/prefetch-policy.ts`). Each trigger runs on `'all'`
