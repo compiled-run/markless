@@ -1,24 +1,12 @@
-/**
- * Take the dev server's error overlay off the tester page.
- *
- * A row that pins a build refusal makes Vite paint `<vite-error-overlay>` over the
- * whole tester page. It is appended to the page that hosts the test iframe, not to
- * the iframe, so `cleanup()` never sees it and it outlives the file that provoked
- * it. While it is up, every real gesture in the lane lands on the overlay instead
- * of the page under it, and the iframe loses focus - measured as a `userEvent.click`
- * on a live, listening button producing no event of any kind inside the iframe.
- *
- * Returns how many overlays were taken down, so a row can pin the mechanism.
- */
-export function clearDevServerErrorOverlay(): number {
-	let removed = 0;
-	for (const doc of hostDocuments()) {
-		for (const overlay of Array.from(doc.querySelectorAll('vite-error-overlay'))) {
-			overlay.remove();
-			removed += 1;
-		}
-	}
-	return removed;
+import { expect } from 'vitest';
+
+/** The server refuses to build `page` (a 500, not a missing file), and no error screen covers the page that hosts every test's iframe. */
+export async function refusedWithoutErrorScreen(page: URL): Promise<void> {
+	expect((await fetch(page)).status).toBe(500);
+	// The error screen would arrive over the dev server's socket, after the response.
+	await new Promise((resolve) => setTimeout(resolve, 500));
+	const screens = hostDocuments().flatMap((doc) => Array.from(doc.querySelectorAll('vite-error-overlay')));
+	expect(screens).toEqual([]);
 }
 
 function hostDocuments(): Document[] {
