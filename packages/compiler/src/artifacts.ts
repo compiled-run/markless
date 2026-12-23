@@ -1255,9 +1255,10 @@ export type SemanticKeyedRepeat = {
 	// element that child wraps the hole in, not into the enclosing element of the
 	// markup that wrote it. Set when that retarget happened: the parent host above
 	// is the child's, in page space, and these are how many elements the child
-	// renders in front of the hole and which element the OWNER's own markup
-	// encloses the rows in.
+	// renders in front of the hole and behind it, and which element the OWNER's own
+	// markup encloses the rows in. Behind it is left out where only the render knows.
 	readonly projectedElementsBefore?: number;
+	readonly projectedElementsAfter?: number;
 	readonly ownerHostNodeId?: string;
 	// Present when the repeat renders inside an @try/@pending/@catch arm: the
 	// boundary owns the repeat's async collection read.

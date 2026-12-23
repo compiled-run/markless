@@ -87,8 +87,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		if (
 			repeat.collectionGraphNodeId &&
 			!repeat.enclosingRepeatId &&
-			repeat.projectedElementsBefore === undefined &&
-			repeatRowsUnplaceable(input.semanticGraph.markup.chunks, repeat.id)
+			repeatRowsUnplaceable(input.semanticGraph.markup.chunks, repeat)
 		)
 			diagnostics.push(
 				keyedRepeatRowsUnplacedDiagnostic({
