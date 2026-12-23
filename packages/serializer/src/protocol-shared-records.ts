@@ -174,7 +174,8 @@ export function shareStateRecords<T extends object>(state: T): T {
 			),
 		});
 	});
-	return rewritten.size > 0 ? { ...withEnvelopes(state, rewritten), sharedRecords } : state;
+	// First in the text, so what is shared stands within gzip's 32 KB of the page's markup.
+	return rewritten.size > 0 ? { sharedRecords, ...withEnvelopes(state, rewritten) } : state;
 }
 
 /** One record with what it reaches: equal names stand for equal subtrees. */

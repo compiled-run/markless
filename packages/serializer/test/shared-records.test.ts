@@ -60,6 +60,15 @@ function served(state: ProtocolStatePayload): ProtocolStatePayload {
 const decoded = (state: ProtocolStatePayload) =>
 	state.cells.map((cell) => deserializeGraphValue(cell.value as SerializedGraphPayload));
 
+test('what cells share stands before them, nearest the markup it repeats', () => {
+	const script = renderPayloadScripts(
+		{ state: createProtocolStatePayload({ cells: rowCells(tree(3)) }), view: viewPayload },
+		encodeProtocolPayloadLists,
+	).stateScript;
+	expect(script.indexOf('"sharedRecords"')).toBeGreaterThan(-1);
+	expect(script.indexOf('"sharedRecords"')).toBeLessThan(script.indexOf('"cells"'));
+});
+
 test('a subtree every level holds again is served once and decodes into every cell', () => {
 	const root = tree(6);
 	const state = createProtocolStatePayload({ cells: rowCells(root) });
