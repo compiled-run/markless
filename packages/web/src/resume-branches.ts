@@ -130,8 +130,6 @@ function createBranchRegistration(
 ) {
 	const { branchesById, currentArmByBranchId, armFlipReleasesByBoundary, wiredEscalationIds } =
 		state;
-	// Whether an @if goes with one around it in the pass that runs now.
-	const leaves = new WeakMap<ResumeBranchRecord, () => boolean>();
 	function wireBranchRecord(branch: RegisteredResumeBranch): void {
 		branchesById.set(branch.id, branch);
 		for (const armRecordSet of branch.armRecords ?? [])
@@ -235,15 +233,6 @@ function createBranchRegistration(
 			if (at) armFlipReleasesByBoundary.set(at, [...(armFlipReleasesByBoundary.get(at) ?? []), release]);
 			input.storeContainerSubscription(release);
 		};
-		const outer = branchesById.get(branch.armBoundaryId ?? '');
-		const outerArm = currentArmByBranchId.get(branch.armBoundaryId ?? '');
-		const leavesWithOuter = (): boolean =>
-			!!outer &&
-			(!!leaves.get(outer)?.() ||
-				(outer.testReads.length > 0 &&
-					readBranchArm(input.graph, outer) !== outerArm &&
-					!input.holdPendingFlip?.(outer.testReads[0]!.graphNodeId)));
-		leaves.set(branch, leavesWithOuter);
 		function wireRead(kind: 'test' | 'content', read: ResumeBranchRecord['testReads'][number]) {
 			const release = onceRelease(
 				input.graph.subscribe({
@@ -259,8 +248,6 @@ function createBranchRegistration(
 							? readBranchArm(input.graph, branch)
 							: currentArm;
 						if (kind === 'test' ? arm === currentArm : arm !== currentArm) return;
-						// The @if around this one flips in the same pass and replaces this range: its render need not hold this @if.
-						if (leavesWithOuter()) return;
 						return replaceArmRange(arm);
 					},
 				}),
