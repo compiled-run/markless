@@ -248,7 +248,7 @@ test("a page's own Cache-Control wins over the private default", async () => {
 	}
 });
 
-test('a read of middleware locals in an arm that settles after the headers went out still marks the page private', async () => {
+test('a middleware local shown in an arm that settles after the headers went out still marks the page private', async () => {
 	const response = await fetch(`${origin}/visitor/late`);
 	expect(response.headers.get('cache-control')).toBe('private');
 	expect(varies(response)).toContain('cookie');
