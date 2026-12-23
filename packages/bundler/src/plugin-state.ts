@@ -46,6 +46,7 @@ const CLAIM_ID_NAMING = {
 const RENDER_DATA_TYPES: ReadonlySet<string> = new Set([
 	'render-data',
 	'render-data-served',
+	'render-data-shared',
 	'render-data-records',
 ]);
 

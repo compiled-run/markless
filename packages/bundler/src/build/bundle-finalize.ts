@@ -263,7 +263,7 @@ if (options.routeModules && !options.dev)
 		type: 'asset',
 		fileName: MARKLESS_COMPILED_RECORDS,
 		source: JSON.stringify(
-			compiledRecordsAsset(context, input.virtualModules, options.routeModules, input.root),
+			compiledRecordsAsset(context, input.virtualModules),
 		),
 	});
 context.emitFile({

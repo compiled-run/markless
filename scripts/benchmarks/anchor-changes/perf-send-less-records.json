@@ -8,8 +8,8 @@
 				"bench /",
 				"jsGzipBytes"
 			],
-			"delta": 2127,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
+			"delta": 61,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
@@ -20,8 +20,8 @@
 				"bench /records",
 				"jsGzipBytes"
 			],
-			"delta": 2127,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
+			"delta": 61,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
@@ -32,8 +32,8 @@
 				"bench /settings",
 				"jsGzipBytes"
 			],
-			"delta": 2127,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
+			"delta": 61,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
@@ -44,8 +44,8 @@
 				"docs /",
 				"jsGzipBytes"
 			],
-			"delta": 1041,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
+			"delta": -3053,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
@@ -56,8 +56,8 @@
 				"docs /concepts/state",
 				"jsGzipBytes"
 			],
-			"delta": 2570,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
+			"delta": -369,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
@@ -68,8 +68,8 @@
 				"docs /ui/accordion",
 				"jsGzipBytes"
 			],
-			"delta": -3430,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
+			"delta": -4953,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
@@ -80,8 +80,8 @@
 				"docs / playground",
 				"jsGzipBytes"
 			],
-			"delta": -436,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
+			"delta": -210,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
@@ -92,28 +92,8 @@
 				"docs /concepts/state playground",
 				"jsGzipBytes"
 			],
-			"delta": -2782,
-			"reason": "A component's compiled records are a small file of their own, so a page moved to in place can name them instead of being sent them: up to 2.2 KB more on a first load once, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by 13 and 87 KB",
-			"date": "2026-12-23"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"runtimeModules",
-				"serializer/protocol-compiled-records"
-			],
-			"set": 4779,
-			"reason": "Writes out the records a page moved to in place names; loaded only with such a page, which saves 3 to 15 KB each",
-			"date": "2026-12-23"
-		},
-		{
-			"surface": "perf-guards",
-			"path": [
-				"runtimeModules",
-				"web/fns/compiled-records"
-			],
-			"set": 809,
-			"reason": "Writes out the records a page moved to in place names; loaded only with such a page, which saves 3 to 15 KB each",
+			"delta": -6900,
+			"reason": "Only a route whose pages name their compiled records has a file that holds them, so an app without such a route pays 61 B, for 3.3 KB less in every Epic note page and 5 to 15 KB less in the CRM port's pages; the two ports' first loads shrink by about 12 and 80 KB",
 			"date": "2026-12-23"
 		},
 		{
