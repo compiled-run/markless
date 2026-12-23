@@ -520,10 +520,10 @@ export function runFragmentNavigation(
 		}
 		if (low) pumpFiles();
 	};
-	// Files fetched ahead, low priority and never evaluated: a few at a time, and none started while a press is being answered.
+	// Files fetched ahead, low priority and never evaluated: as many at a time as a browser opens HTTP/1.1 connections, and none started while a press is being answered.
 	let filesAhead: [string, Exclude<FragmentPreload, string>][] = [];
 	let filesArriving = 0;
-	const FILES_AHEAD_AT_ONCE = 2;
+	const FILES_AHEAD_AT_ONCE = 6;
 	const pumpFiles = () => {
 		while (filesAhead.length && filesArriving < FILES_AHEAD_AT_ONCE && !yielding()) {
 			const [href, entry] = filesAhead.shift()!;
