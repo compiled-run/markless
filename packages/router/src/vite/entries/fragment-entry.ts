@@ -154,6 +154,8 @@ export type FragmentEntryModule = {
 		askedAt?: number,
 		written?: FragmentWritten,
 	) => Promise<void>;
+	/** Loads the async values of the page shown again, quietly, as Back to a page does. */
+	readonly reread: (d: Document) => void;
 };
 
 // The history entry a click wrote for a page already fetched, and the entry it left; the swap writes none.
@@ -1600,6 +1602,29 @@ export async function navigate(
 		},
 	);
 	await ran;
+}
+
+export function reread(d: Document): void {
+	const state = (d as FragmentHost).__marklessFragmentNav;
+	if (!state) return;
+	const { reaskProperty, sharedInstances, containerAttributes } = state.config;
+	const [, resumeAttribute] = sharedInstances;
+	for (const element of d.querySelectorAll(`[${containerAttributes[0]}]`)) {
+		const root = element as Element & Record<string, unknown>;
+		// A runtime that started after the save was sent never heard it.
+		const running = root[reaskProperty];
+		if (typeof running === 'function') {
+			running();
+			continue;
+		}
+		const url = root.querySelector(`[${resumeAttribute}]`)?.getAttribute(resumeAttribute);
+		if (!url) continue;
+		root[reaskProperty] = true;
+		root.__marklessDelegatedDispatch = true;
+		void import(/* @vite-ignore */ new URL(url, d.baseURI).href)
+			.then((module) => root.isConnected && module.resumeContainerEvent({ root, event: 0 }))
+			.catch(reportAsync);
+	}
 }
 
 // Tells screen readers which page a swap landed on, as Next.js's route announcer does.
