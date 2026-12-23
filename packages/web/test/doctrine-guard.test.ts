@@ -98,7 +98,7 @@ const RUNTIME_MOUNT_SCAN_ALLOWLIST: Readonly<Record<string, string>> = {
 		"An arm can commit before the boot ran, so the executor takes the same list of the parsed page's elements.",
 	"packages/web/src/render-to-stream.ts :: s.__marklessServed = tpl.content.querySelectorAll('*');":
 		"A streamed arm's locators count its own template's elements, listed before another script can reach them.",
-	'packages/web/src/render-to-stream.ts :: for (const x of d.querySelectorAll(\'script[type^="markless/"]\')) kept.add(x);':
+	'packages/web/src/render-to-stream.ts :: queue.push([id, deps || [], [...d.querySelectorAll(\'script[type^="markless/"]\')]]);':
 		'The records streamed with an arm are kept by reference, so the wake still reads them after another script took them out.',
 	'packages/web/src/fns/served-census-repair.ts :: const comments = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);':
 		"Only a page another script changed before the wake loads the repair: it tells the page's own elements from the ones added to it.",

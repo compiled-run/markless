@@ -39,10 +39,10 @@ async function reported(run: () => unknown): Promise<string[]> {
 }
 
 group('a press that reached no handler', () => {
-	const press = (host: Fake, options: { served?: Fake[]; taken?: Fake[] } = {}, target = host) =>
+	const press = (host: Fake, options: { served?: Fake[]; taken?: Fake[]; census?: Fake[] } = {}, target = host) =>
 		reported(() =>
 			reportCopiedHost({
-				root: { __marklessServed: options.served ?? [] },
+				root: { __marklessServed: options.served ?? [], __marklessCensus: options.census },
 				target,
 				eventName: 'click',
 				hosts: options.taken ?? [],
@@ -72,6 +72,13 @@ group('a press that reached no handler', () => {
 		['no handler at all', {}],
 	])('says nothing about %s', async (_name, attributes) => {
 		expect(await press(fake('a', attributes), { served: [fake('p', {})] })).toEqual([]);
+	});
+
+	test('says nothing about a host that left the page after the press, or one Markless drew', async () => {
+		const taken = { ...fake('nav', { class: 'open' }), isConnected: false };
+		expect(await press(taken, { taken: [taken] })).toEqual([]);
+		const drawn = fake('nav', { class: 'open' });
+		expect(await press(drawn, { taken: [taken], census: [drawn] })).toEqual([]);
 	});
 
 	test('says nothing about the element the server sent', async () => {

@@ -646,7 +646,12 @@ export function createEventWiring(input: {
 				dispatchModuleId: 'web:resume-events',
 			});
 			let at: ResumeDomElement | null | undefined = rowAnchor ? undefined : target;
-			while (at && at !== input.root && !hostTags.has(at.tagName)) at = at.parentElement;
+			// The page's own elements answer here, so an ordinary press on nothing loads no file.
+			const own = [input.root.__marklessCensus ?? [], input.root.__marklessServed ?? []];
+			const known = (element: ResumeDomElement) =>
+				own.some((list) => Array.prototype.includes.call(list, element));
+			while (at && at !== input.root && (!hostTags.has(at.tagName) || known(at)))
+				at = at.parentElement;
 			const copied =
 				at &&
 				at !== input.root &&

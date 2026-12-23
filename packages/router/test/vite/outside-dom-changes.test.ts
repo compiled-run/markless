@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
@@ -29,6 +30,8 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 
 vi.setConfig({ testTimeout: 120_000 });
 
+// CI installs no Firefox: it runs where the browser is.
+const OTHER_ENGINES = [...(existsSync(firefox.executablePath()) ? [firefox] : []), webkit];
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 const SEED = Number(process.env.MARKLESS_OUTSIDE_SEED ?? 20261222);
 const GENERATED_PAGES = 10;
@@ -173,7 +176,7 @@ describe.each(['/', '/loaded', '/slow', '/words'])('page %s', (path) => {
 		).toEqual([]);
 	});
 
-	test.each([firefox, webkit].map((type) => [type.name(), type] as const))(
+	test.each(OTHER_ENGINES.map((type) => [type.name(), type] as const))(
 		'%s: the changes real pages see cost at most their own part',
 		async (_name, type) => {
 			const url = built!.origin + path;
@@ -203,6 +206,33 @@ test('the dev server keeps the page the same way', async () => {
 			})),
 		),
 	).toEqual([]);
+});
+
+test('an unchanged page fetches nothing at a press no handler answers', async () => {
+	browsers.set('chromium', browsers.get('chromium') ?? launchBrowser(chromium));
+	const context = await (await browsers.get('chromium')!).newContext();
+	try {
+		const page = await context.newPage();
+		for (const path of ['/', '/loaded', '/words']) {
+			await page.goto(built!.origin + path, { waitUntil: 'networkidle' });
+			await page.locator('[data-part=first] [data-press]').click();
+			await expect(page.locator('[data-part=first] p')).toHaveText('count is 1 so far');
+			const fetched: string[] = [];
+			const listen = (request: { url(): string }) => fetched.push(request.url());
+			page.on('request', listen);
+			await page.evaluate(() => {
+				for (const element of document.body.querySelectorAll('[data-part] *'))
+					for (const type of ['input', 'submit', 'pointerover', 'focusin'])
+						element.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+				document.querySelector<HTMLElement>('[data-part=first] h2')!.click();
+			});
+			await page.waitForTimeout(300);
+			page.off('request', listen);
+			expect(fetched).toEqual([]);
+		}
+	} finally {
+		await context.close();
+	}
 });
 
 test('a part taken out before the first press is named once in the console', async () => {

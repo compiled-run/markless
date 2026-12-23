@@ -58,6 +58,8 @@ export type ResumeDomElement = ResumeDomNode & {
 	// Container-scoped element census in DOM order, shared by every wake.
 	__marklessCensus?: ResumeDomElement[];
 	__marklessComments?: ResumeDomComment[];
+	/** The elements the server sent, listed as the page was parsed. */
+	__marklessServed?: ArrayLike<unknown>;
 	// Set by the repair on an element whose children changed from outside: its nodes as served, those taken out included on request.
 	__marklessNodes?: (removed?: boolean) => ArrayLike<ResumeDomNode>;
 	/** Set by the census repair: an arm's located elements by served index, on a page changed from outside. */

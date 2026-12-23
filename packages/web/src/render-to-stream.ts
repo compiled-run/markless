@@ -734,10 +734,10 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 	// One executor serves every streamed page in the document, so a boot imports the arm's own root's module.
 	const wake = resumeModuleUrl
 		? `
-		const rec = [...kept].find((x) => x.type === '${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}' && x.dataset.boundary === id);
+		const rec = kept.find((x) => x.type === '${PROTOCOL_STREAMED_ARM_SCRIPT_TYPE}' && x.dataset.boundary === id);
 		const r = s.parentElement && s.parentElement.closest && s.parentElement.closest('[data-async-container]');
 		if (!rec || !r) return;
-			r.__marklessKept = kept;
+			(r.__marklessKept ||= []).push(...kept);
 			const records = (JSON.parse(rec.textContent || 'null') || [])[1] || {};
 			const names = new Set(records.eventNames || (records.events || []).map((x) => x.eventName));
 			const armEnd = e;
@@ -778,12 +778,11 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 	const source = `globalThis.__mArm ||= (() => {
 	const d = document;
 	const queue = [];
-	const kept = new Set();
 	const done = new Set();
 	let last = -1 / 0;
 	let scheduled = false;
 	const idle = [];
-	const commit = (id) => {
+	const commit = (id, kept) => {
 	const w = d.createTreeWalker(d.body, 128);
 	let s, e, n;
 	while ((n = w.nextNode())) {
@@ -821,11 +820,11 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 			moved = false;
 			for (let i = 0; i < queue.length; i++) {
 				if (queue[i][1].some((dep) => !done.has(dep))) continue;
-				const id = queue.splice(i--, 1)[0][0];
+				const [id, , kept] = queue.splice(i--, 1)[0];
 				done.add(id);
 				moved = true;
 				last = performance.now();
-				try { commit(id); } catch (error) { setTimeout(() => { throw error; }); }
+				try { commit(id, kept); } catch (error) { setTimeout(() => { throw error; }); }
 			}
 		}
 		for (const f of idle.splice(0)) f();
@@ -838,8 +837,7 @@ function armExecutorScript(resumeModuleUrl: string | undefined, nonce: string | 
 		setTimeout(flush, Math.max(paint.startTime + ${String(MARKLESS_PENDING_MIN_VISIBLE_MS)}, last + ${String(MARKLESS_REVEAL_TRAIN_CADENCE_MS)}) - performance.now());
 	};
 	const arm = (id, deps) => {
-		for (const x of d.querySelectorAll('script[type^="markless/"]')) kept.add(x);
-		queue.push([id, deps || []]);
+		queue.push([id, deps || [], [...d.querySelectorAll('script[type^="markless/"]')]]);
 		schedule();
 	};
 	arm.idle = (f) => (scheduled ? idle.push(f) : f());

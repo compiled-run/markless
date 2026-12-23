@@ -60,6 +60,9 @@ export function reportCopiedHost(input: {
 	readonly answers: (element: Element) => boolean;
 }): boolean {
 	const { root, eventName, answers } = input;
+	// What left the page after the press is no copy on it.
+	if (!(input.target as Element).isConnected) return false;
+	const census = (root as ServedRoot).__marklessCensus;
 	const taken = [...input.hosts].filter((host): host is Element => {
 		const element = host as Element;
 		return !element.isConnected && answers(element);
@@ -67,6 +70,7 @@ export function reportCopiedHost(input: {
 	const served = new Set(Array.from((root as ServedRoot).__marklessServed ?? []));
 	for (let at = input.target as Element | null; at && at !== root; at = at.parentElement) {
 		if (named.has(at)) return true;
+		if (census?.includes(at)) continue;
 		const element = at;
 		const copied =
 			(served.size > 0 && !served.has(element) && namesRecord(element, eventName)) ||

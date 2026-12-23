@@ -323,9 +323,11 @@ export async function runOutsideChange(
 		}
 		const want = expected?.[at];
 		// Unchanged page: every part with something to press has answered once its text moved.
+		// A lost part is named by a file fetched at the loss, so silence counts only once the wait is over.
+		const named = () => errors.some((error) => error.includes('outside Markless'));
 		const pending = (read: Record<string, string>) =>
 			want
-				? wrongParts(read, want).some((part) => lost || !touched.includes(part))
+				? wrongParts(read, want).some((part) => lost || !named() || !touched.includes(part))
 				: answering.some((part) => read[part] === before[part]);
 		const answering = want
 			? []
