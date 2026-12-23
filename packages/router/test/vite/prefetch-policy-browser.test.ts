@@ -65,6 +65,8 @@ type Setup = {
 	readonly heldChars?: number;
 	// The swap module arrives only once the test lets it: `window.__swapModule()`.
 	readonly swapModuleHeld?: boolean;
+	// The code files of these link indexes; the server holds every file's answer until `releaseFiles`.
+	readonly files?: Record<number, readonly string[]>;
 };
 
 type Fetch = { readonly path: string; readonly purpose?: string };
@@ -109,6 +111,7 @@ function config(setup: Setup): FragmentNavigationConfig {
 		prefetchTtlMs: 30_000,
 		heldChars: setup.heldChars ?? FRAGMENT_HELD_CHARS,
 		prefetchConnections: policy.concurrency,
+		pressHoldMs: 1000,
 		guessBudget: policy.budget,
 		prefetchMarks: PREFETCH_MARKS,
 		strictMoves: true,
@@ -131,7 +134,7 @@ function landing(setup: Setup): string {
 	).join('');
 	const routes = Object.fromEntries([
 		['/', []],
-		...Array.from({ length: LINKS }, (_, i) => [`/p/${i}`, []]),
+		...Array.from({ length: LINKS }, (_, i) => [`/p/${i}`, (setup.files?.[i] ?? []).map((href) => ({ href }))]),
 	]);
 	return `<!doctype html><html><head></head><body style="margin:0;height:${LINKS * 40 + 600}px">
 <a ${LINK} href="/" ${PREFETCH_ATTRIBUTE}="none" style="position:absolute;left:400px;top:5px">home</a>${links}<script>
@@ -198,6 +201,8 @@ async function open(setup: Setup) {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));
 	const answered: Fetch[] = [];
+	const askedFiles: string[] = [];
+	const heldFiles: ServerResponse[] = [];
 	const aborted: string[] = [];
 	let open = 0;
 	let mostOpen = 0;
@@ -205,6 +210,10 @@ async function open(setup: Setup) {
 	const server = createServer(async (request, response) => {
 		const url = new URL(request.url!, 'http://localhost');
 		const destination = fragmentPageUrl(url);
+		if (url.pathname.startsWith('/file-')) {
+			askedFiles.push(url.pathname);
+			return void heldFiles.push(response);
+		}
 		if (!destination) {
 			response.writeHead(200, {
 				'content-type': url.pathname === '/' ? 'text/html' : 'text/javascript',
@@ -254,6 +263,13 @@ async function open(setup: Setup) {
 		fetches,
 		paths,
 		mostOpen: () => mostOpen,
+		askedFiles,
+		releaseFiles: () => {
+			for (const response of heldFiles.splice(0)) {
+				response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'max-age=3600' });
+				response.end('');
+			}
+		},
 		// Answers every response held so far, as an instantly answering server would have.
 		release: () => {
 			for (const response of own.held.splice(0)) {
@@ -470,7 +486,8 @@ describe('viewport tier', () => {
 		}, LINK);
 		await s.page.click('button');
 		await expect.poll(s.idle).toBeGreaterThan(0);
-		await expect.poll(s.paths).toContain('/p/39');
+		// A second after the press, which has the line to itself until then.
+		await expect.poll(s.paths, { timeout: 5_000 }).toContain('/p/39');
 		await s.page.close();
 	});
 });
@@ -614,6 +631,75 @@ describe('a click', () => {
 		await s.page.click('a[href="/"]');
 		await s.armed();
 		await expect.poll(async () => (await s.paths()).slice(4).toSorted()).toEqual(others.toSorted());
+		await s.page.close();
+	});
+});
+
+describe('a press while files are fetched ahead', () => {
+	const files = { 0: [0, 1, 2, 3, 4, 5].map((at) => `/file-${at}.js`), 5: ['/file-own.js'] };
+	// The pages' own answers are in, so only files are still on their way.
+	const fetchingFiles = async () => {
+		const s = await open({ files });
+		await s.measured(true);
+		await expect.poll(s.idle).toBe(1);
+		await expect.poll(() => s.askedFiles.length).toBe(2);
+		await expect.poll(s.allArrived).toBe(true);
+		return s;
+	};
+	// Every load event of the files answered so far has run, so the next ones would have been asked for.
+	const filesLanded = async (s: Awaited<ReturnType<typeof open>>, count: number) => {
+		await expect
+			.poll(() => s.page.evaluate(() => performance.getEntriesByType('resource').filter((entry) => entry.name.includes('/file-')).length))
+			.toBe(count);
+		await afterFrames(s.page);
+	};
+
+	test('two files are fetched ahead at a time', async () => {
+		const s = await fetchingFiles();
+		s.releaseFiles();
+		await expect.poll(() => s.askedFiles.length).toBe(4);
+		await filesLanded(s, 2);
+		expect(s.askedFiles).toEqual(['/file-0.js', '/file-1.js', '/file-2.js', '/file-3.js']);
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	for (const [name, press] of [
+		['a press on the page', (page: Page) => page.mouse.click(600, 300)],
+		['a key', (page: Page) => page.keyboard.press('a')],
+	] as const)
+		test(`${name} has the line to itself: no further file starts until a second later`, async () => {
+			const s = await fetchingFiles();
+			await press(s.page);
+			const pressed = Date.now();
+			s.releaseFiles();
+			await expect.poll(() => s.askedFiles.length, { timeout: 5_000 }).toBe(4);
+			expect(Date.now() - pressed).toBeGreaterThan(900);
+			expect(s.errors).toEqual([]);
+			await s.page.close();
+		});
+
+	test('a page still arriving is dropped by the press and fetched again after it', async () => {
+		const s = await open({ holdMs: Infinity });
+		await s.measured(true);
+		await expect.poll(s.idle).toBe(1);
+		await expect.poll(() => s.answered.length).toBe(6);
+		await s.page.mouse.click(600, 300);
+		await expect.poll(() => s.aborted.length).toBe(6);
+		await expect.poll(() => s.answered.length, { timeout: 5_000 }).toBe(12);
+		expect(sorted(s.answered.slice(6).map((fetch) => fetch.path))).toEqual(sorted(s.answered.slice(0, 6).map((fetch) => fetch.path)));
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
+	test("a press on a link fetches that page's own file at once", async () => {
+		const s = await fetchingFiles();
+		const box = (await s.page.locator('a[href="/p/5"]').boundingBox())!;
+		await s.page.mouse.move(box.x + 5, box.y + 5);
+		await s.page.mouse.down();
+		await expect.poll(() => s.askedFiles).toContain('/file-own.js');
+		expect(s.askedFiles).toHaveLength(3);
+		expect(s.errors).toEqual([]);
 		await s.page.close();
 	});
 });

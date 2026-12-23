@@ -544,7 +544,8 @@ function componentPropBindings(
 			}
 			props.push({
 				name,
-				source,
+				// Later passes resolve this spelling again: as authored (`a?.b`), they would find no path in it.
+				source: readSource,
 				kind: 'graph-reference',
 				graphNodeId: graph.binding.id,
 				graphBindingKind: graph.binding.kind,

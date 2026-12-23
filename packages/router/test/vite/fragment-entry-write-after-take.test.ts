@@ -120,6 +120,7 @@ async function install(page: Page): Promise<void> {
 			hoverDwellMs: 20,
 			prefetchTtlMs: 30_000,
 			prefetchConnections: 2,
+			pressHoldMs: 1000,
 			endpointPrefixes: [],
 			idleFragments: 0,
 			idleFragmentBytes: 0,
