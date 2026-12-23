@@ -55,15 +55,10 @@ export function fileUrlModuleId(url: string | undefined): string | undefined {
 // Apps depend on @markless/core alone, so the render catalog generated code
 // imports is answered from the bundler's own dependency on @markless/web.
 export function marklessRuntimeSpecifierId(specifier: string): string | undefined {
-	if (specifier.startsWith('@markless/web/fns/')) {
-		return fileUrlModuleId(import.meta.resolve?.(specifier));
-	}
-	if (specifier.startsWith('@markless/web/inline/')) {
-		const root = fileUrlModuleId(import.meta.resolve?.('@markless/web'));
-		if (!root?.endsWith('/index.ts')) return undefined;
-		return `${root.slice(0, -'index.ts'.length)}${specifier.slice('@markless/web/'.length)}.ts`;
-	}
-	return undefined;
+	return specifier.startsWith('@markless/web/fns/') ||
+		specifier.startsWith('@markless/web/inline/')
+		? fileUrlModuleId(import.meta.resolve?.(specifier))
+		: undefined;
 }
 
 export function createBuildDelegateLoader(): BuildDelegateLoader {
