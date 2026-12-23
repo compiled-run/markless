@@ -1,4 +1,5 @@
 import { element } from '@markless/core';
+import ApprovalCard from './ApprovalCard.tsrx';
 import { agentChat } from '../lib/agent-chat.tsrx';
 import { afterThreadShown } from '../lib/t3-client.ts';
 
@@ -183,6 +184,9 @@ export default function Timeline() @{
 					}
 				}
 			</li>
+		}
+		@for (const approval of chat.approvals; key approval.id) {
+			<li data-kind="approval" class="list-none"><ApprovalCard id={approval.id} /></li>
 		}
 	</ol>
 	</div>

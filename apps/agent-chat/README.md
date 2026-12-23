@@ -4,7 +4,7 @@
 
 It is a Markless app that talks to a T3 Code server with T3 Code's own client packages, vendored unchanged:
 
-- `vendor/t3code/packages/{contracts,client-runtime,shared}`: whole, from [pingdotgg/t3code](https://github.com/pingdotgg/t3code) at `bc3d093280be6a2eb4d301d59f0541c23a052021`;
+- `vendor/t3code/packages/{contracts,client-runtime,shared}`: whole, from [pingdotgg/t3code](https://github.com/pingdotgg/t3code) at `7d83e0cad934e53da313b1e4e410695d9706669d`;
 - the files of other `@t3tools` packages those reach, found by module graph;
 - `vendor/t3code/SOURCE.json`: the commit, the files copied by module graph, and every manifest line changed.
 
@@ -27,7 +27,7 @@ T3 Code is MIT licensed: `vendor/t3code/LICENSE`. Notices for the npm packages t
 ## Run
 
 ```sh
-pnpm --dir apps/agent-chat run vendor        # re-copy from ~/src/t3code at the pinned commit, then pnpm install
+pnpm --dir apps/agent-chat run vendor        # re-copy from ~/src/t3code-v0.1.17 at the pinned commit, then pnpm install
 AGENT_CHAT_SERVER=http://127.0.0.1:3773 pnpm --dir apps/agent-chat dev
 node apps/agent-chat/journey/web.ts --runs 3
 ```

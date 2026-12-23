@@ -41,6 +41,7 @@
 	--font-mono: ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
 	--text-2xs: 0.6875rem;
 	--shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
+	--shadow-menu: 0 16px 40px -18px rgb(0 0 0 / 55%);
 }
 
 :root {
@@ -70,6 +71,10 @@
 	--sidebar-row-active: var(--color-white);
 	--sidebar-border: var(--border);
 	--diff-addition: var(--color-emerald-700);
+	--warning: var(--color-amber-500);
+	--warning-foreground: var(--color-amber-700);
+	--warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
+	--destructive: var(--color-red-500);
 	--diff-deletion: var(--color-red-700);
 	/* T3's phone app (apps/mobile generated-uniwind-themes.css), for the narrow layout. */
 	--phone-screen: #fcfcfc;
@@ -91,6 +96,7 @@
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
 	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
 	--color-muted: var(--muted);
 	--color-muted-foreground: var(--muted-foreground);
 	--color-secondary-label: var(--muted-foreground);
@@ -109,6 +115,10 @@
 	--color-sidebar-row-active: var(--sidebar-row-active);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-diff-addition: var(--diff-addition);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-warning-surface: var(--warning-surface);
+	--color-destructive: var(--destructive);
 	--color-diff-deletion: var(--diff-deletion);
 	--color-phone-screen: var(--phone-screen);
 	--color-phone-foreground: var(--phone-foreground);
@@ -235,4 +245,10 @@
 	.chat-markdown thead th {
 		font-weight: 600;
 	}
+}
+
+/* The composer sits at the bottom of the window, so its menu opens upwards. */
+.access-menu {
+	position-area: block-start span-inline-end;
+	margin-block-end: 0.25rem;
 }

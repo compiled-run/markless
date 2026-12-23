@@ -11,7 +11,7 @@ const run = promisify(execFile);
 export type T3Server = { readonly t3: string; readonly base: string; readonly home: string };
 
 export const T3_SERVER_DEFAULTS: T3Server = {
-	t3: join(process.env.HOME ?? '', 'src/t3code'),
+	t3: join(process.env.HOME ?? '', 'src/t3code-v0.1.17'),
 	base: '/tmp/agent-chat-t3-3773/base',
 	home: '/tmp/agent-chat-t3-3773/home',
 };

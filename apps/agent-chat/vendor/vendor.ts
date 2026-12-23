@@ -1,13 +1,13 @@
 // Copies T3 Code's shared client packages into vendor/t3code at one commit and records what changed.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 import ts from 'typescript';
 import { parse } from 'yaml';
 
-const COMMIT = 'bc3d093280be6a2eb4d301d59f0541c23a052021';
+const COMMIT = '7d83e0cad934e53da313b1e4e410695d9706669d';
 const UPSTREAM = 'https://github.com/pingdotgg/t3code';
 const WHOLE = ['contracts', 'client-runtime', 'shared'];
 // Every T3 entry the app imports; the graph from these decides which files of other packages come along.
@@ -21,18 +21,32 @@ export const ENTRIES = [
 	'@t3tools/client-runtime/platform',
 	'@t3tools/client-runtime/rpc',
 	'@t3tools/client-runtime/operations',
+	'@t3tools/client-runtime/state/client-state',
 	'@t3tools/client-runtime/state/connections',
 	'@t3tools/client-runtime/state/orchestration',
+	'@t3tools/client-runtime/state/pending-user-input',
 	'@t3tools/client-runtime/state/runtime',
 	'@t3tools/client-runtime/state/shell',
+	'@t3tools/client-runtime/state/session',
+	'@t3tools/client-runtime/state/thread-execution',
+	'@t3tools/client-runtime/state/thread-requests',
 	'@t3tools/client-runtime/state/threads',
 	'@t3tools/client-runtime/work-log/item-detail',
 	'@t3tools/client-runtime/work-log/thread-feed',
 ];
 
+// T3 type-checks with noUncheckedIndexedAccess; without it this inferred type leaves out the undefined assigned to it later.
+const SOURCE_EDITS = [
+	{
+		file: 'packages/client-runtime/src/state/threadShell.ts',
+		from: 'let held = previous.quiet[index];',
+		to: 'let held: Row | undefined = previous.quiet[index];',
+	},
+];
+
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, 't3code');
-const checkout = process.argv[2] ?? join(process.env.HOME ?? '', 'src/t3code');
+const checkout = process.argv[2] ?? join(process.env.HOME ?? '', 'src/t3code-v0.1.17');
 
 function git(args: string[]): Buffer {
 	return execFileSync('git', args, { cwd: checkout, maxBuffer: 1 << 30 });
@@ -234,6 +248,13 @@ for (const [pkg, files] of [...partialFiles].sort(([a], [b]) => a.localeCompare(
 	writeManifest(pkg, manifest);
 }
 
+for (const edit of SOURCE_EDITS) {
+	const target = join(out, edit.file);
+	const text = readFileSync(target, 'utf8');
+	if (text.split(edit.from).length !== 2) throw new Error(`${edit.file}: "${edit.from}" is not there once`);
+	writeFileSync(target, text.replace(edit.from, edit.to));
+}
+
 const source = {
 	upstream: UPSTREAM,
 	commit: COMMIT,
@@ -247,6 +268,7 @@ const source = {
 	upstreamPatchesNotApplied: Object.keys(parse(git(['show', `${COMMIT}:pnpm-workspace.yaml`]).toString()).patchedDependencies ?? {}).filter((key) =>
 		[...npmReached].some((name) => key.startsWith(`${name}@`)),
 	),
+	sourceEdits: SOURCE_EDITS,
 	manifestChanges: changes,
 };
 writeFileSync(join(out, 'SOURCE.json'), `${JSON.stringify(source, null, 2)}\n`);

@@ -14,6 +14,7 @@ import {
 } from '@t3tools/client-runtime/connection';
 import { fetchRemoteEnvironmentDescriptor } from '@t3tools/client-runtime/environment';
 import { layerRemoteHttpClient, makeEnvironmentHttpApiClient } from '@t3tools/client-runtime/rpc';
+import * as ClientState from '@t3tools/client-runtime/state/client-state';
 import { createEnvironmentCatalogAtoms, enabledEnvironmentIds } from '@t3tools/client-runtime/state/connections';
 import { turnItemDetailRevision, turnItemNeedsDetailFetch } from '@t3tools/client-runtime/work-log/item-detail';
 import {
@@ -23,8 +24,9 @@ import {
 	type ThreadFeedCache,
 } from '@t3tools/client-runtime/work-log/thread-feed';
 import { createOrchestrationEnvironmentAtoms } from '@t3tools/client-runtime/state/orchestration';
+import { createEnvironmentSessionAtoms } from '@t3tools/client-runtime/state/session';
 import { runAtomCommand, selectEnvironmentQueryData } from '@t3tools/client-runtime/state/runtime';
-import { createEnvironmentShellAtoms, ShellSnapshotLoader } from '@t3tools/client-runtime/state/shell';
+import { createEnvironmentShellAtoms, EnvironmentShells, ShellSnapshotLoader } from '@t3tools/client-runtime/state/shell';
 import {
 	BoundedThreadSnapshotLoader,
 	createEnvironmentThreadStateAtoms,
@@ -33,9 +35,9 @@ import {
 	ThreadHistoryController,
 } from '@t3tools/client-runtime/state/threads';
 import {
+	AuthSettingsWriteScope,
 	CommandId,
 	DEFAULT_PROVIDER_INTERACTION_MODE,
-	DEFAULT_RUNTIME_MODE,
 	type EnvironmentId,
 	MessageId,
 	type OrchestrationV2ThreadProjection,
@@ -43,6 +45,8 @@ import {
 	ProjectId,
 	ProviderInstanceId,
 	type RunId,
+	type RuntimeMode,
+	sessionGrantsScope,
 	ThreadId,
 } from '@t3tools/contracts';
 import { RelayWebClientId } from '@t3tools/contracts/relay';
@@ -57,7 +61,12 @@ import * as Stream from 'effect/Stream';
 import { FetchHttpClient } from 'effect/http';
 import { AtomRegistry, Atom } from 'effect/reactivity';
 import * as Socket from 'effect/socket/Socket';
+import { initializeGT } from 'gt-i18n';
 import { type MarkdownBlock, markdownBlocks } from './markdown.ts';
+import { pendingWork, type PendingWork } from './requests.ts';
+
+// T3's client writes its errors through this library and throws, unseen, before it is set up.
+void initializeGT({ defaultLocale: 'en', locales: ['en'] });
 
 /** A v4 UUID, as T3 Code's web app makes one: `crypto.randomUUID` exists only in a secure context, so not over plain HTTP on the LAN. */
 function randomUUID(): string {
@@ -101,7 +110,7 @@ export interface TimelineEntry {
 }
 
 export const DEV_REPLAY_INSTANCE = 'devReplay';
-export const DEV_REPLAY_MODELS = ['showcase', 'command-output'] as const;
+export const DEV_REPLAY_MODELS = ['showcase', 'command-output', 'approval', 'question', 'todo-list', 'multi-turn', 'bench-heavy', 'bench-stream'] as const;
 
 // T3's own feed rules (work-log/thread-feed, as its phone app uses them) fold a settled run's work under "Worked for".
 function timelineFrom(
@@ -263,6 +272,7 @@ function makeT3Client(origin: string) {
 				listDisabled: Effect.succeed([]),
 				listRemoved: Effect.succeed([]),
 				listPinned: Effect.succeed([]),
+				listLastConnectedRoutes: Effect.succeed(new Map()),
 			}),
 		),
 		Layer.succeed(
@@ -274,6 +284,7 @@ function makeT3Client(origin: string) {
 				setEnabled: () => Effect.void,
 				forgetRemoved: Effect.void,
 				setPinned: () => Effect.void,
+				setLastConnectedRoute: () => Effect.void,
 			}),
 		),
 		Layer.succeed(
@@ -305,7 +316,10 @@ function makeT3Client(origin: string) {
 			ProfileStore.ConnectionProfileStore,
 			ProfileStore.make({ get: () => Effect.succeedNone, put: () => Effect.void, remove: () => Effect.void }),
 		),
-		CredentialStore.layerMemory(),
+		Layer.succeed(
+			CredentialStore.ConnectionCredentialStore,
+			CredentialStore.make({ get: () => Effect.succeedNone, put: () => Effect.void, remove: () => Effect.void }),
+		),
 	);
 
 	const layerRelay = ManagedRelay.layer({ relayUrl: 'http://relay.invalid', clientId: RelayWebClientId }).pipe(
@@ -329,11 +343,8 @@ function makeT3Client(origin: string) {
 		Socket.layerWebSocketConstructorGlobal,
 	).pipe(Layer.provideMerge(Layer.mergeAll(layerHttp, layerCrypto)));
 
-	const layerConnection = Layer.mergeAll(
-		ShellSnapshotLoader.layer,
-		BoundedThreadSnapshotLoader.layer,
-		ThreadHistoryController.layer,
-	).pipe(
+	const layerConnection = ClientState.layer().pipe(
+		Layer.provideMerge(Layer.mergeAll(ShellSnapshotLoader.layer, BoundedThreadSnapshotLoader.layer, ThreadHistoryController.layer)),
 		Layer.provideMerge(Connection.layerWithOptions({ pingInterval: '10 seconds' })),
 		Layer.provideMerge(layerHost),
 	);
@@ -345,13 +356,9 @@ function makeT3Client(origin: string) {
 	const threadState = createEnvironmentThreadStateAtoms(runtime);
 	const families = createThreadFamilyAtoms(runtime, shell.stateAtom);
 	const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState: shell.stateValueAtom });
-	const commands = createThreadEnvironmentAtoms(
-		runtime,
-		families.snapshotAtom,
-		shell.statusAtom,
-		shell.commandHistoryAtom,
-	);
-	return { registry, catalog, shell, threadState, commands, orchestration };
+	const commands = createThreadEnvironmentAtoms(runtime, families.snapshotAtom, shell.commandHistoryAtom);
+	const session = createEnvironmentSessionAtoms(runtime);
+	return { registry, catalog, shell, threadState, commands, orchestration, session };
 }
 
 type T3Client = ReturnType<typeof makeT3Client>;
@@ -460,9 +467,16 @@ export function watchShell(origin: string, onShell: (view: ShellView) => void): 
 	const { registry, shell, catalog } = t3(origin);
 	environmentReady(origin, (environmentId) => {
 		registry.subscribe(
+			catalog.stateAtom(environmentId),
+			(result) => {
+				if (result._tag === 'Failure') onShell({ status: 'failed', error: 'The connection to the server could not start.', projects: [], threads: [] });
+			},
+			{ immediate: true },
+		);
+		registry.subscribe(
 			shell.stateValueAtom(environmentId),
 			(value) => {
-				const error = Option.getOrElse(value.error, () => '');
+				const error = Option.match(value.error, { onNone: () => '', onSome: (failure) => EnvironmentShells.shellErrorText(failure) });
 				const snapshot = Option.getOrUndefined(value.snapshot);
 				onShell({
 					status: error !== '' ? 'failed' : value.status === 'live' ? 'live' : 'connecting',
@@ -489,14 +503,16 @@ export function watchShell(origin: string, onShell: (view: ShellView) => void): 
 	});
 }
 
-export interface ThreadView {
+export interface ThreadView extends PendingWork {
 	readonly title: string;
 	readonly projectId: string;
+	readonly access: RuntimeMode;
 	readonly timeline: TimelineEntry[];
 }
 
 const expandedRuns = new Set<RunId>();
 let reemit: () => void = () => {};
+let closeOpenThread: () => void = () => {};
 
 /** Opens or closes a settled run's "Worked for" fold in the open thread. */
 export function toggleRun(runId: string): void {
@@ -514,9 +530,13 @@ export function afterThreadShown(listener: () => void): () => void {
 	return () => threadShown.delete(listener);
 }
 
+// One thread is open at a time: watching another ends the first.
 // The thread snapshot leaves settled tool bodies out; T3's own item-detail rules say which to fetch with getTurnItem.
 export function watchThread(origin: string, threadId: string, onThread: (view: ThreadView) => void): void {
-	const { registry, threadState, orchestration } = t3(origin);
+	closeOpenThread();
+	const { registry, threadState, orchestration, session } = t3(origin);
+	const stops: (() => void)[] = [];
+	let mayRemember = false;
 	const details = new Map<string, OrchestrationV2TurnItem>();
 	const requested = new Set<string>();
 	const cache = createThreadFeedCache();
@@ -526,14 +546,26 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 		onThread({
 			title: latest.thread.title,
 			projectId: latest.thread.projectId,
+			access: latest.thread.runtimeMode,
 			timeline: timelineFrom(latest, details, expandedRuns, cache),
+			...pendingWork(latest, mayRemember),
 		});
 		for (const listener of threadShown) listener();
 	};
 	expandedRuns.clear();
 	reemit = emit;
-	environmentReady(origin, (environmentId) => {
-		registry.subscribe(
+	const watch = (environmentId: EnvironmentId) => {
+		stops.push(registry.subscribe(
+			session.sessionStateAtom(environmentId),
+			(result) => {
+				const granted = result._tag === 'Success' && sessionGrantsScope(result.value, AuthSettingsWriteScope);
+				if (granted === mayRemember) return;
+				mayRemember = granted;
+				emit();
+			},
+			{ immediate: true },
+		));
+		stops.push(registry.subscribe(
 			threadState.stateAtom(environmentId, ThreadId.make(threadId)),
 			(result) => {
 				if (result._tag !== 'Success') return;
@@ -543,7 +575,7 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 				for (const { item } of projection.visibleTurnItems) {
 					if (!turnItemNeedsDetailFetch(item) || requested.has(item.id)) continue;
 					requested.add(item.id);
-					registry.subscribe(
+					stops.push(registry.subscribe(
 						orchestration.turnItem({ environmentId, input: { threadId: ThreadId.make(threadId), itemId: item.id, revision: turnItemDetailRevision(item) } }),
 						(answer) => {
 							const full = selectEnvironmentQueryData(answer)?.item;
@@ -552,24 +584,47 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 							emit();
 						},
 						{ immediate: true },
-					);
+					));
 				}
 				emit();
 			},
 			{ immediate: true },
-		);
-	});
+		));
+	};
+	stops.push(environmentReady(origin, watch));
+	closeOpenThread = () => {
+		for (const stop of stops) stop();
+	};
 }
 
-export async function sendToThread(origin: string, threadId: string, text: string): Promise<{ readonly error: string }> {
+/** The client's registry and commands once its environment is known. */
+export async function connectedClient(origin: string) {
 	const { registry, commands } = t3(origin);
 	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(origin, resolve));
+	return { registry, commands, environmentId };
+}
+
+export async function sendToThread(
+	origin: string,
+	threadId: string,
+	text: string,
+	access: { readonly from: RuntimeMode | ''; readonly to: RuntimeMode },
+): Promise<{ readonly error: string }> {
+	const { registry, commands, environmentId } = await connectedClient(origin);
+	// As T3 does, a mode picked for this thread is saved with the message that uses it.
+	if (access.to !== access.from) {
+		const saved = await runAtomCommand(registry, commands.setRuntimeMode, {
+			environmentId,
+			input: { threadId: ThreadId.make(threadId), runtimeMode: access.to },
+		});
+		if (saved._tag !== 'Success') return { error: 'The server did not change the permissions.' };
+	}
 	const sent = await runAtomCommand(registry, commands.startTurn, {
 		environmentId,
 		input: {
 			threadId: ThreadId.make(threadId),
 			message: { messageId: MessageId.make(randomUUID()), role: 'user', text, attachments: [] },
-			runtimeMode: DEFAULT_RUNTIME_MODE,
+			runtimeMode: access.to,
 			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
 		},
 	});
@@ -581,10 +636,10 @@ export async function startDevReplayThread(input: {
 	readonly projectId: string;
 	readonly model: string;
 	readonly text: string;
+	readonly access: RuntimeMode;
 }): Promise<{ readonly threadId: string; readonly error: string }> {
 	const origin = input.origin;
-	const { registry, commands } = t3(origin);
-	const environmentId = await new Promise<EnvironmentId>((resolve) => environmentReady(origin, resolve));
+	const { registry, commands, environmentId } = await connectedClient(origin);
 	const threadId = ThreadId.make(randomUUID());
 	const modelSelection = { instanceId: ProviderInstanceId.make(DEV_REPLAY_INSTANCE), model: input.model };
 	const created = await runAtomCommand(registry, commands.create, {
@@ -595,7 +650,7 @@ export async function startDevReplayThread(input: {
 			projectId: ProjectId.make(input.projectId),
 			title: input.text.split('\n')[0]?.slice(0, 80) || 'New thread',
 			modelSelection,
-			runtimeMode: DEFAULT_RUNTIME_MODE,
+			runtimeMode: input.access,
 			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
 			branch: null,
 			worktreePath: null,
@@ -608,7 +663,7 @@ export async function startDevReplayThread(input: {
 			threadId,
 			message: { messageId: MessageId.make(randomUUID()), role: 'user', text: input.text, attachments: [] },
 			modelSelection,
-			runtimeMode: DEFAULT_RUNTIME_MODE,
+			runtimeMode: input.access,
 			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
 		},
 	});

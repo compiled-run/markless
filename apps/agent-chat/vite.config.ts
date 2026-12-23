@@ -1,5 +1,6 @@
 import { markless } from '@markless/core/vite';
 import { router } from '@markless/router/vite';
+import { ui } from '@markless/ui/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite-plus';
 
@@ -7,7 +8,7 @@ import { defineConfig } from 'vite-plus';
 const server = process.env.AGENT_CHAT_SERVER ?? 'http://127.0.0.1:3773';
 
 export default defineConfig({
-	plugins: [markless(), router(), tailwindcss()],
+	plugins: [ui(), markless(), router(), tailwindcss()],
 	// T3's client loads at the first press; naming it here prepares its packages at start, or Vite reloads the page and drops that press.
 	optimizeDeps: {
 		entries: ['lib/*.ts'],

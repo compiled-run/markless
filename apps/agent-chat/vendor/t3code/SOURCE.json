@@ -1,6 +1,6 @@
 {
   "upstream": "https://github.com/pingdotgg/t3code",
-  "commit": "bc3d093280be6a2eb4d301d59f0541c23a052021",
+  "commit": "7d83e0cad934e53da313b1e4e410695d9706669d",
   "whole": [
     "packages/contracts",
     "packages/client-runtime",
@@ -17,10 +17,15 @@
       "@t3tools/client-runtime/platform",
       "@t3tools/client-runtime/rpc",
       "@t3tools/client-runtime/operations",
+      "@t3tools/client-runtime/state/client-state",
       "@t3tools/client-runtime/state/connections",
       "@t3tools/client-runtime/state/orchestration",
+      "@t3tools/client-runtime/state/pending-user-input",
       "@t3tools/client-runtime/state/runtime",
       "@t3tools/client-runtime/state/shell",
+      "@t3tools/client-runtime/state/session",
+      "@t3tools/client-runtime/state/thread-execution",
+      "@t3tools/client-runtime/state/thread-requests",
       "@t3tools/client-runtime/state/threads",
       "@t3tools/client-runtime/work-log/item-detail",
       "@t3tools/client-runtime/work-log/thread-feed"
@@ -108,6 +113,7 @@
     "@generaltranslation/format",
     "@generaltranslation/icu",
     "@noble/hashes",
+    "@types/hast",
     "@types/mdast",
     "@types/node",
     "@types/unist",
@@ -181,7 +187,16 @@
   "upstreamPatchesNotApplied": [
     "micromark-extension-gfm-table@2.1.1",
     "micromark@4.0.2",
+    "micromark-core-commonmark@2.0.3",
+    "micromark-extension-gfm-footnote@2.1.0",
     "effect@4.2.0"
+  ],
+  "sourceEdits": [
+    {
+      "file": "packages/client-runtime/src/state/threadShell.ts",
+      "from": "let held = previous.quiet[index];",
+      "to": "let held: Row | undefined = previous.quiet[index];"
+    }
   ],
   "manifestChanges": [
     {
@@ -203,13 +218,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/contracts",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -285,13 +293,6 @@
     {
       "package": "@t3tools/client-runtime",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/client-runtime",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run",
       "to": null
@@ -313,9 +314,30 @@
     {
       "package": "@t3tools/shared",
       "field": "dependencies",
+      "key": "culori",
+      "from": "catalog:",
+      "to": "^4.0.2"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
       "key": "effect",
       "from": "catalog:",
       "to": "4.2.0"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "jsonc-parser",
+      "from": "catalog:",
+      "to": "3.3.1"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "dependencies",
+      "key": "jszip",
+      "from": "catalog:",
+      "to": "3.10.1"
     },
     {
       "package": "@t3tools/shared",
@@ -432,6 +454,13 @@
     {
       "package": "@t3tools/shared",
       "field": "devDependencies",
+      "key": "@types/culori",
+      "from": "catalog:",
+      "to": "^4.0.1"
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
       "key": "@types/node",
       "from": "catalog:",
       "to": "24.12.4"
@@ -446,6 +475,13 @@
     {
       "package": "@t3tools/shared",
       "field": "devDependencies",
+      "key": "koffi",
+      "from": "3.3.6",
+      "to": null
+    },
+    {
+      "package": "@t3tools/shared",
+      "field": "devDependencies",
       "key": "micromark-util-types",
       "from": "catalog:",
       "to": null
@@ -455,13 +491,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/shared",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -504,6 +533,13 @@
       "field": "exports",
       "key": "./server",
       "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-acp-registry",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
       "to": null
     },
     {
@@ -572,13 +608,6 @@
     {
       "package": "@t3tools/provider-acp-registry",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-acp-registry",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -609,6 +638,13 @@
       "field": "exports",
       "key": "./server/attachmentPrompt",
       "from": "{\"types\":\"./src/server/attachmentPrompt.ts\",\"import\":\"./src/server/attachmentPrompt.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/promptSuggestion",
+      "from": "{\"types\":\"./src/server/promptSuggestion.ts\",\"import\":\"./src/server/promptSuggestion.ts\"}",
       "to": null
     },
     {
@@ -679,6 +715,13 @@
       "field": "exports",
       "key": "./server/instanceIdentity",
       "from": "{\"types\":\"./src/server/instanceIdentity.ts\",\"import\":\"./src/server/instanceIdentity.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-core",
+      "field": "exports",
+      "key": "./server/lazyAdapter",
+      "from": "{\"types\":\"./src/server/lazyAdapter.ts\",\"import\":\"./src/server/lazyAdapter.ts\"}",
       "to": null
     },
     {
@@ -943,13 +986,6 @@
     {
       "package": "@t3tools/provider-core",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-core",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -1090,13 +1126,6 @@
     {
       "package": "@t3tools/provider-cursor",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-cursor",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -1174,13 +1203,6 @@
     {
       "package": "@t3tools/provider-fx",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-fx",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -1251,13 +1273,6 @@
     {
       "package": "@t3tools/provider-kiro",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-kiro",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -1288,6 +1303,20 @@
       "field": "exports",
       "key": "./server",
       "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-muse",
+      "field": "exports",
+      "key": "./server/MuseUsageHome",
+      "from": "{\"types\":\"./src/server/MuseUsageHome.ts\",\"import\":\"./src/server/MuseUsageHome.ts\"}",
       "to": null
     },
     {
@@ -1337,13 +1366,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-muse",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -1400,6 +1422,13 @@
       "field": "exports",
       "key": "./server",
       "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-opencode",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
       "to": null
     },
     {
@@ -1489,13 +1518,6 @@
     {
       "package": "@t3tools/provider-opencode",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-opencode",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -1519,6 +1541,13 @@
       "field": "exports",
       "key": "./server",
       "from": "{\"types\":\"./src/server.ts\",\"import\":\"./src/server.ts\"}",
+      "to": null
+    },
+    {
+      "package": "@t3tools/provider-pi",
+      "field": "exports",
+      "key": "./server/driver",
+      "from": "{\"types\":\"./src/server/driver.ts\",\"import\":\"./src/server/driver.ts\"}",
       "to": null
     },
     {
@@ -1561,13 +1590,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/provider-pi",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -1636,13 +1658,6 @@
     {
       "package": "@t3tools/source-control-azure-devops",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-azure-devops",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -1701,13 +1716,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-bitbucket",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -1832,13 +1840,6 @@
     {
       "package": "@t3tools/source-control-core",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-core",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -1902,22 +1903,8 @@
     {
       "package": "@t3tools/source-control-cursor-origin",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-cursor-origin",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-definitions",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -1974,13 +1961,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-forgejo",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -2044,13 +2024,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-gitcafe",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {
@@ -2140,13 +2113,6 @@
     {
       "package": "@t3tools/source-control-github",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-github",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
       "to": null
@@ -2217,22 +2183,8 @@
     {
       "package": "@t3tools/source-control-gitlab",
       "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-gitlab",
-      "field": "scripts",
       "key": "test",
       "from": "vp test run --config ../../vite.config.ts --dir .",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-tanstack-source",
-      "field": "dependencies",
-      "key": "@t3tools/shared",
-      "from": "workspace:*",
       "to": null
     },
     {
@@ -2275,13 +2227,6 @@
       "field": "devDependencies",
       "key": "vite-plus",
       "from": "catalog:",
-      "to": null
-    },
-    {
-      "package": "@t3tools/source-control-tanstack-source",
-      "field": "scripts",
-      "key": "typecheck",
-      "from": "effect-tsgo tsrs --noEmit",
       "to": null
     },
     {

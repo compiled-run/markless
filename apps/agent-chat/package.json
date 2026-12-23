@@ -17,10 +17,12 @@
 	"dependencies": {
 		"@markless/core": "workspace:*",
 		"@markless/router": "workspace:*",
+		"@markless/ui": "workspace:*",
 		"@t3tools/client-runtime": "workspace:*",
 		"@t3tools/contracts": "workspace:*",
 		"@t3tools/shared": "workspace:*",
 		"effect": "4.2.0",
+		"gt-i18n": "12.0.0-samsara.21",
 		"remark-parse": "11.0.0",
 		"remark-rehype": "11.1.2",
 		"unified": "11.0.5"
