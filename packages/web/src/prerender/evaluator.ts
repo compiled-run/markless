@@ -413,13 +413,23 @@ function pagePrefix(pageId: string | undefined, localId: string): string {
 	return pageId?.endsWith(localId) ? pageId.slice(0, pageId.length - localId.length) : '';
 }
 
-// How many keyed rows of its owner's own template enclose a @try, read off the render data.
-function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string): number {
-	const parents = new Map<string, { readonly chunkId: string; readonly row: boolean }>();
+type ChunkHolder = {
+	readonly chunkId: string;
+	readonly row: boolean;
+	/** The @if or @switch that shows the chunk, and the arm it is. */
+	readonly branch?: { readonly id: string; readonly arm: number };
+};
+
+// Which chunk holds each nested one, and the chunk whose own slot matches.
+function chunkHolders(
+	chunks: PrerenderRenderData['chunks'],
+	matches: (slot: PrerenderRenderData['chunks'][number]['slots'][number]) => boolean,
+): { readonly holders: ReadonlyMap<string, ChunkHolder>; readonly holder: string | undefined } {
+	const holders = new Map<string, ChunkHolder>();
 	let holder: string | undefined;
 	for (const chunk of chunks)
 		for (const slot of chunk.slots) {
-			if (slot.kind === 'async' && slot.boundaryId === boundaryId) holder = chunk.id;
+			if (matches(slot)) holder = chunk.id;
 			const nested =
 				slot.kind === 'repeat'
 					? [slot.rowTemplateId, slot.emptyTemplateId]
@@ -432,20 +442,59 @@ function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string):
 								: slot.kind === 'child-component'
 									? [slot.projectionChunkId]
 									: [];
-			for (const id of nested)
-				if (id) parents.set(id, { chunkId: chunk.id, row: slot.kind === 'repeat' && id === slot.rowTemplateId });
+			nested.forEach((id, arm) => {
+				if (id)
+					holders.set(id, {
+						chunkId: chunk.id,
+						row: slot.kind === 'repeat' && id === slot.rowTemplateId,
+						...(slot.kind === 'branch' && { branch: { id: slot.branchSiteId, arm } }),
+					});
+			});
 		}
+	return { holders, holder };
+}
+
+// How many keyed rows of its owner's own template enclose a @try, read off the render data.
+function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string): number {
+	const { holders, holder } = chunkHolders(chunks, (slot) => slot.kind === 'async' && slot.boundaryId === boundaryId);
 	let depth = 0;
-	for (let at = holder && parents.get(holder); at; at = parents.get(at.chunkId)) if (at.row) depth++;
+	for (let at = holder && holders.get(holder); at; at = holders.get(at.chunkId)) if (at.row) depth++;
 	return depth;
 }
+
+// One write may close an @if and change the @if inside it: the outer one's new content replaces both, so the inner has nothing to draw.
+export function outerArmLeft(
+	chunks: PrerenderRenderData['chunks'],
+	anchors: ReadonlyArray<StructureAnchor>,
+	branchSiteId: string,
+	drawnAt: string,
+): boolean {
+	const { holders, holder } = chunkHolders(chunks, (slot) => slot.kind === 'branch' && slot.branchSiteId === branchSiteId);
+	for (let at = holder && holders.get(holder); at; at = holders.get(at.chunkId)) {
+		const { branch } = at;
+		const shown = branch && anchors.find((anchor) => anchor.id === drawnAt + branch.id)?.arm;
+		if (shown !== undefined && shown !== branch!.arm) return true;
+	}
+	return false;
+}
+
+type PrerenderedBranch = {
+	readonly html: string;
+	readonly armRecords: ResumeArmRecordSet;
+	readonly computed: ProtocolStatePayload['computed'];
+	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
+	// Bound symbol ids are spelled from the module root, which stands here on the page.
+	readonly moduleRootPath?: string;
+};
 
 /**
  * Re-render the page and hand back one branch's markup with arm-relative
  * records. The graph the flip already wrote decides the arm, so the render
  * takes the new arm and RUNS the component it holds under that component's own
  * instance identity — the identity a parent rebuilding markup could never
- * spell. `commitArm` registers what comes back against the fresh DOM.
+ * spell. `commitArm` registers what comes back against the fresh DOM. Without
+ * markup there is nothing to commit: an outer branch no longer shows this one.
  */
 export async function renderPrerenderBranch(
 	page: SsrRenderable | PrerenderDataSurface,
@@ -454,15 +503,7 @@ export async function renderPrerenderBranch(
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBranchId?: string,
 	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
-): Promise<{
-	readonly html: string;
-	readonly armRecords: ResumeArmRecordSet;
-	readonly computed: ProtocolStatePayload['computed'];
-	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
-	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
-	// Bound symbol ids are spelled from the module root, which stands here on the page.
-	readonly moduleRootPath?: string;
-}> {
+): Promise<PrerenderedBranch | { readonly [K in keyof PrerenderedBranch]?: undefined }> {
 	let output: SsrRenderOutput;
 	let owner: BranchOwnerPlacement | undefined;
 	const freshCellIds = new Set<string>();
@@ -487,6 +528,13 @@ export async function renderPrerenderBranch(
 	} else {
 		output = await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } });
 	}
+	const anchors = (output.structure as SsrDataStructure | undefined)?.anchors ?? [];
+	if (
+		isPrerenderDataSurface(page) &&
+		!anchors.some((anchor) => anchor.id === drawnAt + siteId) &&
+		outerArmLeft(page.renderData.chunks, anchors, siteId, drawnAt)
+	)
+		return {};
 	const records = await prepareSsrResumeRecords(output);
 	const inArm = armBranchRange(output, records.view, siteId, drawnAt);
 	// The widgets this render rooted, which a flip whose arm can root one files before its records register.
