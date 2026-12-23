@@ -355,8 +355,8 @@ export function wireKeyedRepeats(
 		};
 		// No gesture changes a fixed prop list, so none waits for its row code: it loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);
-		// An event inside a row's @if arm is wired by row code, so it cannot wait for the reader.
-		if (deferredStart && !repeat.rowEvents.some((each) => each.arm)) afterReaderInput(startLoading);
+		// Neither an event inside a row's @if arm, which row code wires, nor a list in a row the browser just built can wait for the reader.
+		if (deferredStart && !input.built && !repeat.rowEvents.some((each) => each.arm)) afterReaderInput(startLoading);
 		else if (propCollection) (globalThis.requestIdleCallback ?? setTimeout)(startLoading);
 		else startLoading();
 		if (repeat.rowTemplate?.branchSlots && loading) armsWired.push(loading.catch(() => undefined));
