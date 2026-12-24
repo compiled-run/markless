@@ -38,7 +38,8 @@ async function graph(
 	} as unknown as TransformPluginContext;
 	return {
 		root,
-		read: (name: string) => scriptRenderedExportsOf(context, join(root, name), new Map()),
+		context,
+		read: (name: string) => scriptRenderedExportsOf(context, join(root, name), { entries: [], imports: new Map() }),
 	};
 }
 
@@ -75,4 +76,35 @@ test('a re-export, a .tsrx importer and an import of another file name no render
 
 	expect(await read('page.tsrx')).toBeUndefined();
 	expect(await read('other.tsrx')).toEqual(['Other']);
+});
+
+test('counts the scripts an HTML entry names before the build has loaded them', async () => {
+	const script = (name: string) => ({
+		code: `import { render } from '@markless/core';\nimport { ${name} } from './parts.tsrx';\nrender(${name}, { target: document.body });\n`,
+	});
+	const { root, context } = await graph({
+		'index.html': { code: '' },
+		'first.ts': script('First'),
+		'boot.ts': { code: "import './second.ts';\n" },
+		'second.ts': script('Second'),
+		'parts.tsrx': { code: 'export function First() @{ <p /> }\nexport function Second() @{ <p /> }\n' },
+	});
+	const early = {
+		...context,
+		getModuleIds: () => [][Symbol.iterator](),
+		resolve: async (specifier: string) => ({
+			id: specifier.startsWith('./') ? join(root, specifier.slice(2)) : specifier,
+			external: false,
+		}),
+		load: async () => ({
+			importedIds: [join(root, 'first.ts'), join(root, 'boot.ts')],
+			dynamicallyImportedIds: [],
+		}),
+	} as unknown as TransformPluginContext;
+	expect(
+		await scriptRenderedExportsOf(early, join(root, 'parts.tsrx'), {
+			entries: [join(root, 'index.html')],
+			imports: new Map(),
+		}),
+	).toEqual(['First', 'Second']);
 });

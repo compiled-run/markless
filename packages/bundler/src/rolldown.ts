@@ -435,6 +435,8 @@ export function createMarklessRolldownPlugin(input: {
 				root = internalOptions.rootDir ?? input.cwd;
 			}
 			state.reset();
+			// A dev server starts from no files.
+			state.scripts.entries = Object.values(input.input ?? {});
 			dev.reset();
 			clearParsedChunkCode();
 

@@ -5,6 +5,55 @@ import { CALL_REACH_RESOLVE, moduleCallReachOf } from './call-reach.ts';
 
 export type ScriptRenderedExportsFor = typeof scriptRenderedExportsOf;
 
+export type ScriptGraph = {
+	/** What the build starts from: script files, or HTML files naming them. */
+	entries: readonly string[];
+	/** Plain script module -> the ids it imports. */
+	readonly imports: Map<string, ReadonlySet<string>>;
+	/** Set once the app's own scripts are being followed from the entries. */
+	reading?: Promise<void>;
+};
+
+const HTML_FILE = /\.html$/;
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
+
+// Follows the app's files from the entries on disk, so a script counts before the build has loaded it.
+async function readScripts(
+	context: TransformPluginContext,
+	{ entries, imports }: ScriptGraph,
+): Promise<void> {
+	const resolve = async (specifier: string, importer?: string) => {
+		const resolved = await context.resolve(specifier, importer, {
+			skipSelf: true,
+			custom: { [CALL_REACH_RESOLVE]: true },
+		});
+		return resolved && !resolved.external ? resolved.id : undefined;
+	};
+	const importsOf = async (id: string): Promise<readonly (string | undefined)[]> => {
+		const file = pathname(id);
+		if (!isAbsolute(file) || file.includes('/node_modules/')) return [];
+		// Only Vite reads a page's script tags; the page never waits for the modules they name.
+		if (HTML_FILE.test(file)) {
+			const page = await context.load({ id });
+			return [...page.importedIds, ...page.dynamicallyImportedIds];
+		}
+		const component = TSRX_SOURCE_FILE.test(file);
+		if (file !== id || (!component && !SCRIPT_FILE.test(file))) return [];
+		const found = await Promise.all(
+			(moduleCallReachOf(file)?.imports ?? []).map(({ specifier }) => resolve(specifier, file)),
+		);
+		if (!component) imports.set(id, new Set(found.filter((other) => other !== undefined)));
+		return found;
+	};
+	const seen = new Set<string>();
+	let wave = await Promise.all(entries.map((entry) => resolve(entry)));
+	while (wave.length > 0) {
+		const fresh = [...new Set(wave)].filter((id) => id !== undefined && !seen.has(id)) as string[];
+		for (const id of fresh) seen.add(id);
+		wave = (await Promise.all(fresh.map(importsOf))).flat();
+	}
+}
+
 /**
  * The exports of a `.tsrx` source that the plain script modules importing it use, read from their call-reach facts:
  * the components script code renders (`render(App, ...)`). A re-export renders nothing and is not counted.
@@ -13,14 +62,16 @@ export type ScriptRenderedExportsFor = typeof scriptRenderedExportsOf;
 export async function scriptRenderedExportsOf(
 	pluginContext: TransformPluginContext,
 	source: string,
-	scriptImports: Map<string, ReadonlySet<string>>,
+	graph: ScriptGraph,
 ): Promise<readonly string[] | undefined> {
 	if (
 		typeof pluginContext.getModuleIds !== 'function' ||
 		typeof pluginContext.getModuleInfo !== 'function'
 	)
 		return undefined;
-	// A module's importers are not listed until the graph settles; a script that imports `source` has resolved it already.
+	await (graph.reading ??= readScripts(pluginContext, graph));
+	const scriptImports = graph.imports;
+	// What no file names, as a module a plugin wrote: a script that imports `source` has resolved it already.
 	for (const id of pluginContext.getModuleIds()) {
 		if (
 			scriptImports.has(id) ||
