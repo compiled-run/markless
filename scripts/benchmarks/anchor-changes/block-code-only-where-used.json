@@ -431,6 +431,152 @@
 			"delta": 773,
 			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
 			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/arm-code-slot"
+			],
+			"set": 287,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/arm-code"
+			],
+			"set": 586,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -24,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime"
+			],
+			"delta": -371,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime-start"
+			],
+			"delta": -534,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 347,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 550,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 385,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 102,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 151,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
 		}
 	]
 }
