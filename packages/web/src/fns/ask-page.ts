@@ -107,7 +107,7 @@ async function askPage(
 	const moot = () =>
 		location.pathname !== pathname ||
 		(shown() !== own && shown() !== pageKey(url)) ||
-		!!(history.state as FragmentHistoryState)?.__marklessFragment?.waiting ||
+		(history.state as FragmentHistoryState)?.__marklessFragment?.waiting?.by === performance.timeOrigin ||
 		[...runs.values()].every((signal) => signal.aborted);
 	const asked = new Set<string>();
 	for (;;) {

@@ -802,6 +802,39 @@ describe('after a save, a server read reloads from the page, never running in th
 		}
 	});
 
+	// The entry a press writes says a page is on its way; a reload, or Forward to it after Back, finds it with none.
+	test.each([
+		['the tab is reloaded', async (tab: Page) => void (await tab.reload())],
+		[
+			'Back cancels it and Forward returns to its entry',
+			async (tab: Page) => {
+				const entry = () => tab.evaluate(() => (history.state as { __marklessFragment?: { waiting?: object } } | null)?.__marklessFragment?.waiting);
+				await tab.evaluate(() => history.back());
+				await expect.poll(entry).toBeUndefined();
+				await tab.evaluate(() => (addEventListener('popstate', () => document.body.setAttribute('data-moved', ''), { once: true }), history.forward()));
+				await tab.waitForSelector('[data-moved]');
+				await expect.poll(entry).toBeUndefined();
+			},
+		],
+	])('a redirect answered to a save is followed after a link was pressed and %s', async (_, drop) => {
+		const page = await openReloadApp('server-read-account');
+		try {
+			await page.tab.route(/\/_markless\/fragment\/server-read-address-search/, () => {});
+			await page.tab.evaluate(() => {
+				const link = document.body.appendChild(document.createElement('a'));
+				link.href = '/server-read-address-search?q=a';
+				link.click();
+			});
+			await drop(page.tab);
+			await cookie(page, 'signed-out', 'guard');
+			await page.tab.click('[data-save]');
+			await expect.poll(() => new URL(page.tab.url()).pathname).toBe('/server-read-sign-in');
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
 	test.each([
 		['the page itself', 'page', '/server-read-sign-in?from=account'],
 		['middleware', 'guard', '/server-read-sign-in?from=guard'],

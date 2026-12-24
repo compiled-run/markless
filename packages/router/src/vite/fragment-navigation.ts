@@ -272,11 +272,13 @@ export function startFragmentNavigation(
 		};
 		if (!stepOff(load, written)) load();
 	};
-	const traverse = () =>
+	const traverse = () => {
+		const entry = w.history.state;
 		void wake().then(
-			(api) => api.traverse(),
+			(api) => api.traverse(entry),
 			() => here(shown) || fall(() => w.location.reload()),
 		);
+	};
 	let rest = 0;
 	let at = '';
 	const listen = (event: Event) => {
@@ -352,7 +354,7 @@ export function startFragmentNavigation(
 			// Kept per entry: the one being left must not scroll by itself when Back returns to it.
 			w.history.scrollRestoration = 'manual';
 			w.history.pushState(
-				{ __marklessFragment: { id: Math.random().toString(36).slice(2), x: 0, y: 0, waiting: { from } } },
+				{ __marklessFragment: { id: Math.random().toString(36).slice(2), x: 0, y: 0, waiting: { from, by: performance.timeOrigin } } },
 				'',
 			);
 		}
@@ -428,7 +430,8 @@ export type FragmentEarly = {
 };
 
 export type FragmentNavigationApi = {
-	readonly traverse: () => void;
+	/** After Back or Forward, with the state of the entry it reached: a click may have written another one since. */
+	readonly traverse: (reached?: unknown) => void;
 	readonly replay: (event: Event | undefined) => void;
 	readonly go: (anchor: Element, askedAt?: number) => boolean;
 };
@@ -1494,7 +1497,7 @@ export function runFragmentNavigation(
 			history.scrollRestoration = 'manual';
 			const entry = { id: written.id, x: 0, y: 0 };
 			history[replace || waited?.waiting ? 'replaceState' : 'pushState'](
-				{ __marklessFragment: arrived ? entry : { ...entry, waiting: { from: written.from } } },
+				{ __marklessFragment: arrived ? entry : { ...entry, waiting: { from: written.from, by: w.performance.timeOrigin } } },
 				'',
 				arrived ? url.href : location.href,
 			);
@@ -1560,12 +1563,12 @@ export function runFragmentNavigation(
 	d.addEventListener('click', follow(true), true);
 	d.addEventListener('click', follow(false));
 	rescan();
-	const traverse = () => {
+	const traverse = (reached?: unknown) => {
 		state.stops = (state.stops ?? 0) + 1;
+		// Forward to the entry of a navigation that was cancelled: no page was ever shown there.
+		if ((reached as FragmentHistoryState)?.__marklessFragment?.waiting) return w.history.back();
 		const url = new URL(location.href);
 		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) return void resume();
-		// Forward to the entry of a navigation that was cancelled: no page was ever shown there.
-		if (waitingEntry()) return w.history.back();
 		settle(pageKey(url));
 		watchEdits();
 		const saved = (

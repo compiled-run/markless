@@ -251,14 +251,17 @@ test('a redirect answered to a superseded run, or after the visitor left the pag
 	expect(here.replace).not.toHaveBeenCalled();
 });
 
-test('a redirect answered while a pressed link is on its way takes the visitor nowhere', async () => {
+test.each([
+	['is on its way takes the visitor nowhere', performance.timeOrigin, false],
+	['was dropped by a reload of the tab is followed', performance.timeOrigin - 1000, true],
+])('a redirect answered while a pressed link %s', async (_, by, followed) => {
 	const here = at('/orders');
 	vi.stubGlobal('location', here);
 	// The router's entry for the press: it names the page shown until the next one swaps in.
-	vi.stubGlobal('history', { state: { __marklessFragment: { id: 'next', x: 0, y: 0, waiting: {} } } });
+	vi.stubGlobal('history', { state: { __marklessFragment: { id: 'next', x: 0, y: 0, waiting: { by } } } });
 	vi.stubGlobal('fetch', async () => pointing('https://login.example/start'));
 	expect(await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'))).toBe('still running');
-	expect(here.replace).not.toHaveBeenCalled();
+	expect(here.replace).toHaveBeenCalledTimes(followed ? 1 : 0);
 });
 
 test('an answer of a new build never takes the visitor back to a query they left', async () => {

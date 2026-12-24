@@ -190,8 +190,8 @@ export type FragmentHistoryState = {
 		readonly id?: string;
 		readonly x: number;
 		readonly y: number;
-		// Set while the entry waits for its page to arrive: it still names the page shown.
-		readonly waiting?: { readonly from?: string };
+		// Set while the entry waits for its page to arrive: it still names the page shown. `by` is the `timeOrigin` of the document asking for the page; one reloaded meanwhile asks no more.
+		readonly waiting?: { readonly from?: string; readonly by?: number };
 	};
 } | null;
 
