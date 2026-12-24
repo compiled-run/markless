@@ -865,6 +865,8 @@ export function resolveImportedChildComponent(
 			// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
 			certain:
 				moduleInterface.render.components.length > 0 &&
+				!moduleInterface.otherExports?.includes(exportPath[0]!) &&
+				!moduleInterface.exports.some((entry) => entry.exportName === exportPath[0]) &&
 				!moduleInterface.reexports?.some((entry) => ['*', exportPath[0]].includes(entry.exportName)),
 		},
 	};

@@ -224,3 +224,23 @@ export function Gallery() @{
 	);
 	expect(diagnostic?.why).toContain('Card');
 });
+
+test('a plain tag naming a component its module exports in a list or under another name still compiles', async () => {
+	const [, page] = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/words.tsrx',
+			source: `function Words() @{ <b>words</b> }
+function Panda() @{ <Words /> }
+export const Bear = Panda;
+export { Panda, Words as Listed };`,
+			importSource: './words.tsrx',
+		},
+		{
+			filename: 'src/Page.tsrx',
+			source: `import { Bear, Listed, Panda } from './words.tsrx';
+export default function Page() @{ <main><Bear /><Listed /><Panda /></main> }`,
+		},
+	]);
+
+	expect(page!.semanticGraph.diagnostics).toEqual([]);
+});
