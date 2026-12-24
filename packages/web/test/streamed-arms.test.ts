@@ -22,6 +22,7 @@ function streaming() {
 			boundary('two', 'gate', [user, { graphNodeId: 'stats', runnerSymbolId: 'run:stats' }]),
 			boundary('three', 'user', [{ ...user, runnerSymbolId: 'other:user' }]),
 		],
+		asyncRunners: { user: 'root:user' },
 	};
 	const root = {
 		ownerDocument: {
@@ -73,4 +74,11 @@ test('a value two components run under different names is answered by whichever 
 	land('one', { user: 'Ada' });
 	expect(await answer).toBe('Ada');
 	expect(await run('run:user')).toBe('asked again');
+});
+
+test("a widget value only its parts show is answered under its root's name for it", async () => {
+	const { run, land } = streaming();
+	const answer = run('root:user');
+	land('one', { user: 'Ada' });
+	expect(await answer).toBe('Ada');
 });

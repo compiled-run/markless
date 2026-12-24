@@ -112,7 +112,8 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 		};
 		state.resolve = resolve;
 		for (const [symbolId, graphNodeId] of runners) {
-			byRunner.set(symbolId, graphNodeId);
+			// The page runs a widget's value under its root's name for it, which no block has when only parts show it.
+			for (const name of [symbolId, view.asyncRunners?.[graphNodeId]]) if (name) byRunner.set(name, graphNodeId);
 			byValue.set(graphNodeId, (byValue.get(graphNodeId) ?? new Set()).add(state));
 		}
 		byUpdate.set(boundary.updateSymbolId, state);

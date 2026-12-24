@@ -217,6 +217,30 @@ test('two copies of a widget whose shared() holds only async values each show th
 	}
 });
 
+test('every part of a widget shows the one answer of that widget', async () => {
+	const { page, errors, asked, release } = await pressEarly('/parts');
+	const shown = async () =>
+		Object.fromEntries(
+			await Promise.all(
+				['[data-whole]', '[data-frame="outer"]', '[data-frame="inner"]'].map(
+					async (at) => [at, await page.locator(at).allTextContents()] as const,
+				),
+			),
+		);
+	try {
+		await release('parts');
+		await expect.poll(async () => Object.values(await shown()).flat()).not.toContain('wait');
+		const answers = Object.values(await shown());
+		expect(answers.map((parts) => parts.length)).toEqual([2, 2, 2]);
+		expect(answers.map((parts) => new Set(parts).size)).toEqual([1, 1, 1]);
+		expect(answers.map(([first]) => first).sort()).toEqual(['parts 1 server', 'parts 2 server', 'parts 3 server']);
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('parts');
+		await page.close();
+	}
+});
+
 async function openSettled(path: string) {
 	const page = await browser!.newPage();
 	const errors: string[] = [];

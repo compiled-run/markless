@@ -256,8 +256,9 @@ decide):
    a save behind it, so it runs for real.
 5. A `shared()` value is loaded once per request, however many components read
    it: every `@try` that shows it streams its own arm with that one answer. A
-   component's own values, and those of a `shared()` scoped to a widget
-   (`scope: 'subtree'`), are loaded per instance.
+   component's own values are loaded per instance. Those of a `shared()` scoped
+   to a widget (`scope: 'subtree'`) are loaded once per rendered widget, and its
+   root and every part show that one answer.
 
 ## D7. Navigation
 

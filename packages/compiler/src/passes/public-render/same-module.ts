@@ -7,6 +7,7 @@ import { renderBodyLines } from './render-body.ts';
 import {
 	carriedSharedSeedSources,
 	ssrAsyncRegistryLines,
+	widgetPlaceLines,
 	ssrSeedForwardBlockLines,
 	type SsrDataLines,
 } from './ssr-module.ts';
@@ -163,6 +164,7 @@ export function emitSameModuleSsrComponents(
 					'const marklessSsrChildren = [];',
 					'const marklessSsrBranches = [];',
 					'const marklessSsrAsyncSnapshots = [];',
+					...widgetPlaceLines(input, componentName),
 					...(settlesAsyncBoundary(input, componentName) ? ssrAsyncRegistryLines(input) : []),
 					...dataLines.render,
 				],

@@ -251,6 +251,8 @@ type SsrRenderContext = SsrRecord & {
 	readonly idPrefix?: string;
 	// The composed graph's name for this instance, which can differ from its host prefix.
 	readonly instancePath?: string;
+	// Per widget family, the instance path of the root this component stands in.
+	readonly widgetPlaces?: Readonly<Record<string, string>>;
 	readonly prerender?: boolean;
 	readonly prerenderSettle?: {
 		readonly graph?: {
@@ -620,7 +622,7 @@ export async function marklessSsrRunAsyncComputed(
 	const streaming = renderContext?.streaming;
 	const definitions: ReadonlyMap<string, SsrAsyncRunnerDefinition> =
 		runnerDefinitions ?? new Map([[graphNodeId, { run, dependencies: [] }]]);
-	const runs = requestRuns ?? marklessSsrRequestRuns(renderContext, []);
+	const runs = requestRuns ?? marklessSsrRequestRuns(renderContext, {});
 	const entry = marklessSsrEnsureAsyncComputedRun(
 		graphNodeId,
 		definitions,
@@ -711,18 +713,32 @@ export function marklessSsrChildInstancePath(
 	return (renderContext?.instancePath ?? '') + marklessComposedInstancePath(placed);
 }
 
+/** The context the parts of these widgets render in, outermost widget first: where each family's root stands. */
+export function marklessSsrWidgetPlaces(
+	renderContext: SsrRenderContext | undefined,
+	roots: ReadonlyArray<readonly [place: string, families: ReadonlyArray<string>]>,
+): SsrRenderContext {
+	const widgetPlaces = { ...renderContext?.widgetPlaces };
+	for (const [place, families] of roots) for (const family of families) widgetPlaces[family] = place;
+	return { ...renderContext, widgetPlaces };
+}
+
 /**
- * The runs of one component's values in the request's registry: its own live under its instance path, those of a
- * `shared()` the whole request has one of (`requestWide`) under their plain id, so every component waits on one run.
+ * The runs of one component's values in the request's registry. Its own live under its instance path. A `shared()`
+ * value (`families`) lives where its instance does, so every reader waits on one run: under its plain id for the
+ * whole request, under the widget root's place for a widget's.
  */
 export function marklessSsrRequestRuns(
 	renderContext: SsrRenderContext | undefined,
-	requestWide: ReadonlyArray<string>,
+	families: Readonly<Record<string, string>>,
 ): SsrAsyncRuns {
 	const runs = renderContext?.streaming?.runs;
 	const path = renderContext?.instancePath;
 	if (!runs || !path) return runs ?? new Map();
-	const filed = (graphNodeId: string) => (requestWide.includes(graphNodeId) ? graphNodeId : path + graphNodeId);
+	const filed = (graphNodeId: string) => {
+		const family = families[graphNodeId];
+		return (family === '' ? '' : ((family && renderContext.widgetPlaces?.[family]) ?? path)) + graphNodeId;
+	};
 	const scoped: SsrAsyncRuns = {
 		get: (graphNodeId) => runs.get(filed(graphNodeId)),
 		set: (graphNodeId, entry) => (runs.set(filed(graphNodeId), entry), scoped as never),

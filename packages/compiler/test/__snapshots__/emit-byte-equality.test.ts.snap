@@ -463,7 +463,7 @@ async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext
 	const marklessSsrChildren = [];
 	const marklessSsrBranches = [];
 	const marklessSsrAsyncSnapshots = [];
-	const marklessSsrAsyncRuns = marklessSsrRequestRuns(marklessSsrRenderContext, []);
+	const marklessSsrAsyncRuns = marklessSsrRequestRuns(marklessSsrRenderContext, {});
 	const marklessSsrAsyncRunnerDefinitions = new Map([["computed:details",{run:async () => ({ title: query }),key:({read})=>{const k=query;return Object(k)===k?[k]:k},dependencies:[],async:true}]]);
 	marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);
 	if(typeof query!=='undefined')marklessSsrRenderStateValues.set("state:query",query);
