@@ -410,8 +410,9 @@ function childComponentNames(
  * The claims a child could not bind itself because they route through its own
  * props: its composer binds them, the way it binds the child's own claims.
  *
- * A row with a slot naming the child's own symbols stays behind: those ids
- * resolve only in the child's module.
+ * A callback of the child's own goes along, named under the child's place. A row
+ * whose callback is placed by the child's own keyed rows stays behind: only the
+ * child's module knows those rows.
  */
 function republishedClaimInputs(
 	child: LinkedModuleChildResolution,
@@ -427,7 +428,11 @@ function republishedClaimInputs(
 					kind !== 'passthrough-route' &&
 					kind !== 'compiler-known-constant' &&
 					kind !== 'graph-reference' &&
+					kind !== 'callback-route' &&
 					kind !== 'row-local',
+			) ||
+			row.captureSlots.some(
+				(slot) => slot.route.kind === 'callback-route' && slot.route.callbackRowPieces !== undefined,
 			)
 		)
 			return [];
@@ -440,7 +445,11 @@ function republishedClaimInputs(
 				if (!bound.has(slot.id)) return [];
 				const routes = slot.routes
 					.filter(onRow)
-					.map((route) => (route.kind === 'graph-reference' ? (bound.get(slot.id) ?? route) : route));
+					.map((route) =>
+						route.kind === 'graph-reference' || route.kind === 'callback-route'
+							? (bound.get(slot.id) ?? route)
+							: route,
+					);
 				return routes.length ? [{ ...slot, routes }] : [];
 			});
 		// A render symbol's forwarded prop reads compose through the edge's graph props already.
