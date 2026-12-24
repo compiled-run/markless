@@ -5,6 +5,7 @@
 // loaded from here, and a child's kind is decided from its resolution and its
 // compiled artifact rather than from the name of its file.
 import type {
+	BoundSymbolResolverRow,
 	CaptureAnalysisArtifact,
 	CompilerDiagnostic,
 	ExtractedCaptureSymbol,
@@ -24,6 +25,7 @@ import type {
 	SemanticModuleImport,
 	SymbolResolverModuleInput,
 } from '../../artifacts.ts';
+import { protocolInstanceSegment } from '@markless/serializer';
 import { computeLinkedInterfaces } from './interface-link.ts';
 
 export const MODULE_LINK_PASS_ID = 'module-link';
@@ -440,7 +442,11 @@ function republishedClaimInputs(
 				if (!bound.has(slot.id)) return [];
 				const routes = slot.routes
 					.filter(onRow)
-					.map((route) => (route.kind === 'graph-reference' ? (bound.get(slot.id) ?? route) : route));
+					.map((route) =>
+						route.kind === 'graph-reference' || route.kind === 'row-local'
+							? (bound.get(slot.id) ?? route)
+							: route,
+					);
 				return routes.length ? [{ ...slot, routes }] : [];
 			});
 		// A render symbol's forwarded prop reads compose through the edge's graph props already.
@@ -467,7 +473,15 @@ function republishedClaimInputs(
 		const captureSymbol: ExtractedCaptureSymbol = {
 			...extracted,
 			symbolId: row.id,
-			...(row.instancePath ? { innerInstancePath: row.instancePath } : {}),
+			...(row.instancePath
+				? {
+						innerInstancePath: row.instancePath,
+						innerRowPieces: row.rowPieces ?? [
+							...rowFreePieces(row.componentEdgePath, captureMetadata),
+							...(extracted.innerRowPieces ?? []),
+						],
+					}
+				: {}),
 			captureSlots: rowSlots(extracted),
 		};
 		const claimKind = linkedImportedClaimKind(captureSymbol);
@@ -488,6 +502,19 @@ function republishedClaimInputs(
 				captureSymbol,
 			},
 		];
+	});
+}
+
+// The place each edge on a child's path takes, for a child that keeps it in no list of its own.
+function rowFreePieces(
+	componentEdgePath: ReadonlyArray<string>,
+	{ componentComposition, componentEdgeInstancePaths }: CaptureAnalysisArtifact,
+): NonNullable<BoundSymbolResolverRow['rowPieces']> {
+	const parents = componentComposition?.edgeParents ?? {};
+	return componentEdgePath.map((edgeId) => {
+		const siblings = Object.keys(parents).filter((id) => parents[id] === parents[edgeId]);
+		const placed = componentEdgeInstancePaths?.find((edge) => edge.componentEdgeId === edgeId);
+		return [protocolInstanceSegment(siblings.indexOf(edgeId)), placed?.instancePath ?? '', 0] as const;
 	});
 }
 
