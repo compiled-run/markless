@@ -3,9 +3,14 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'pathe';
 import { expect, test } from 'vitest';
-import { buildFixture } from '../../router/test/support/fixture-build.ts';
+import {
+	buildFixture,
+	waitForBuildSlotBeforeEachTest,
+} from '../../router/test/support/fixture-build.ts';
 
 const packagesRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+waitForBuildSlotBeforeEachTest();
 
 // A licence header such as TinyEXR's `// ////…` once made the build test each module for re-exports with a regular expression that backtracked for hours.
 test(

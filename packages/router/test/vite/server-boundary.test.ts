@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'pathe';
 import { chromium, type Page, type Request } from '@playwright/test';
-import { afterAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
@@ -159,6 +159,25 @@ const browserReadRefusal = () =>
 		return buildError(root, { alias: { '~': root }, tsconfigPaths: true });
 	}));
 
+let nodeExportBuild: Promise<string> | undefined;
+const nodeExportRefusal = () =>
+	(nodeExportBuild ??= app('plain-export-node').then((root) => buildError(root)));
+let openedBranchesBuild: Promise<string> | undefined;
+const openedBranchesRefusal = () =>
+	(openedBranchesBuild ??= app('server-read-opened-branches').then((root) => buildError(root)));
+
+// Built before the tests' clocks start, as each waits for a slot; in turn, as each sets the key in process.env.
+beforeAll(async () => {
+	for (const build of [
+		browserReadRefusal,
+		nodeExportRefusal,
+		openedBranchesRefusal,
+		counterApp,
+		reloadApp,
+	])
+		await build().catch(() => {});
+}, 600_000);
+
 // What that error says about one page: its import chain, the code that runs it, and the value it reads.
 async function refusalOf(page: string): Promise<string> {
 	const message = await browserReadRefusal();
@@ -204,7 +223,7 @@ describe('server-only code and server env values stay out of the browser', () =>
 	});
 
 	test('a plain export of a .tsrx file that reaches a Node built-in stops the build and names the export', async () => {
-		const message = await buildError(await app('plain-export-node'));
+		const message = await nodeExportRefusal();
 		expect(message).toContain('MARKLESS_NODE_IN_BROWSER');
 		expect(message).toContain('node:fs');
 		expect(message).toContain('its plain export `readNotes` imports it');
@@ -1259,7 +1278,7 @@ describe('a server read that follows the page address asks the page, never runni
 // The server answers a value only where a load of the page renders the @try that shows it.
 describe('a server read inside a branch', () => {
 	test('a read shown only in a branch the browser opens stops the build: in the page, in a child, and in a child only the branch renders', async () => {
-		const message = await buildError(await app('server-read-opened-branches'));
+		const message = await openedBranchesRefusal();
 		expect(message).toContain('MARKLESS_SERVER_READ_IN_BROWSER_BRANCH');
 		for (const [read, branch] of [
 			['total', '@if (open)'],

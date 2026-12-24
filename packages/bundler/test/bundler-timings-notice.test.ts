@@ -1,8 +1,12 @@
 import { join, resolve } from 'pathe';
 import { expect, test, vi } from 'vitest';
-import { buildFixtureOutput } from '../../router/test/support/fixture-build.ts';
+import {
+	buildFixtureOutput,
+	waitForBuildSlotBeforeEachTest,
+} from '../../router/test/support/fixture-build.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
+waitForBuildSlotBeforeEachTest();
 
 // The bundler prints its own notice only when plugins take enough of the build, which depends on the machine: the fixture prints the check it was given.
 const fixture = resolve(import.meta.dirname, '../fixtures/vite-plugin-timings');
