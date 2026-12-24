@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
+import AddedPage from './nested-row-components/added.tsrx';
 import BesidePage from './nested-row-components/beside-page.tsrx';
 import FamilyRowsPage from './nested-row-components/family-page.tsrx';
 import FlatPage from './nested-row-components/flat.tsrx';
@@ -130,4 +131,21 @@ test('CSR: a widget in an added row leaves the parts of a widget beside the list
 
 test('SSR: a widget in an added row leaves the parts of a widget beside the list with their own', async () => {
 	await addedWidgetsLeaveTheOthersAlone((await renderSSR(BesidePage)).container);
+});
+
+async function addedRowsStayApart(container: HTMLElement) {
+	container.querySelector<HTMLElement>('[data-add]')!.click();
+	await expect.poll(() => container.querySelectorAll('[data-press]').length).toBe(4);
+	await eachInstanceKeepsItsRows(container, 'data-press', 'press');
+	expect([...container.querySelectorAll('[data-seen]')].map((seen) => seen.textContent)).toEqual(
+		['a-x', 'a-y', 'b-x', 'b-y'].map((cell) => `press:${cell}`),
+	);
+}
+
+test('CSR: rows added later, each with its own list, keep their own state and props a component deeper', async () => {
+	await addedRowsStayApart((await render(AddedPage)).container);
+});
+
+test('SSR: rows added later, each with its own list, keep their own state and props a component deeper', async () => {
+	await addedRowsStayApart((await renderSSR(AddedPage)).container);
 });
