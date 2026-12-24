@@ -1169,6 +1169,10 @@ function composedBoundaryArmRecords(
 		...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
 		...ownSymbol(behavior),
 	});
+	const ownHandle = <T extends { readonly handleId: string }>(handle: T): T => ({
+		...handle,
+		handleId: marklessWidgetHandleId(handle.handleId, instancePath, registry),
+	});
 	const contentReadsOf = (branch: unknown): BranchContentReads | undefined => {
 		const reads = (branch as { readonly contentReads?: unknown }).contentReads;
 		return Array.isArray(reads) && reads.length > 0 ? (reads as BranchContentReads) : undefined;
@@ -1235,10 +1239,7 @@ function composedBoundaryArmRecords(
 			...ownSymbol(update),
 		})),
 		behaviors: set.behaviors.map((behavior) => qualifyBehavior(prefixHost(behavior))),
-		elementHandles: set.elementHandles.map((handle) => ({
-			...prefixHost(handle),
-			handleId: marklessWidgetHandleId(handle.handleId, instancePath, registry),
-		})),
+		elementHandles: set.elementHandles.map((handle) => ownHandle(prefixHost(handle))),
 		keyedRepeats: set.keyedRepeats?.map((repeat) => ({
 			...repeat,
 			...marklessPrefixedRepeatId(repeat, prefix),
@@ -1249,12 +1250,7 @@ function composedBoundaryArmRecords(
 					qualifyRead({ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath }),
 				)),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
-			...(repeat.rowElementHandles && {
-				rowElementHandles: repeat.rowElementHandles.map((handle) => ({
-					...handle,
-					handleId: marklessWidgetHandleId(handle.handleId, instancePath, registry),
-				})),
-			}),
+			rowElementHandles: repeat.rowElementHandles?.map(ownHandle),
 			...(routes.length > 0 && {
 				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
 			}),

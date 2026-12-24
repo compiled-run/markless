@@ -1013,15 +1013,32 @@ export function rootBindsInsideRegion(
 }
 
 /**
- * Source offset of the identifier a read starts with, or `null` when it starts
- * with something else - `this`, a parenthesis, a literal - and so has no
- * binding to resolve.
+ * Source offset of the value a read starts with, behind any parentheses and type
+ * assertions: `error` in `(error as Error).message`. A start that is no
+ * identifier has no binding to resolve.
  */
 export function rootIdentifierOffset(node: AnyNode, source: string): number | null {
-	if (typeof node.start !== 'number' || typeof node.end !== 'number') return null;
+	const root = readRoot(node);
+	if (typeof root.start !== 'number' || typeof root.end !== 'number') return null;
 
-	const raw = source.slice(node.start, node.end);
-	return node.start + (raw.length - raw.trimStart().length);
+	const raw = source.slice(root.start, root.end);
+	return root.start + (raw.length - raw.trimStart().length);
+}
+
+/** What a member path is read from: `a` for `(a as T).b?.c`. */
+export function readRoot(node: AnyNode): AnyNode {
+	let root = node;
+	while (true) {
+		const inner = (
+			root.type === 'MemberExpression'
+				? root.object
+				: root.type === 'ChainExpression'
+					? root.expression
+					: unwrapTypeAssertion(root)
+		) as AnyNode | undefined;
+		if (!inner || inner === root) return root;
+		root = inner;
+	}
 }
 
 /**

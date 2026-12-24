@@ -19,9 +19,10 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { isClassInstanceValue } from './collect-state.ts';
-import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
+import { collectExpressionReads, readRoot, resolvedSymbolAt } from './collect-expressions.ts';
 import {
 	isCompositeTemplateExpression,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	joinReadSources,
 	pureCompositeReadSources,
@@ -551,6 +552,10 @@ function readsGraphRoot(source: string, state: WalkState): boolean {
 	return Boolean(root && readsGraph(root, state));
 }
 
+// `(user as User).name`: the authored text names no path the graph has.
+const readsNameThroughAssertion = (expression: AnyNode) =>
+	readRoot(expression).type === 'Identifier' && memberReadPath(expression) === null;
+
 // A flipped arm rebuilds from graph reads alone, so a body const it shows rides a computed of its definition.
 /** The same lift for a value markup shows, which also takes a props-only composite: a flip rebuilds the arm from graph reads alone. */
 export const liftArmShownValue = (expression: AnyNode, state: WalkState) =>
@@ -574,7 +579,7 @@ export function liftArmRenderLocalValue(
 		inlined.definitions.length === 0 &&
 		(!propsOnly ||
 			expression.type === 'Identifier' ||
-			expression.type === 'MemberExpression' ||
+			(expression.type === 'MemberExpression' && !readsNameThroughAssertion(expression)) ||
 			collectGraphDependencies(expression, state).length === 0)
 	)
 		return null;

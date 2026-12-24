@@ -425,7 +425,7 @@ function memberReadSources(
 	if (object?.type === 'CallExpression' && options.arrowArguments === true)
 		return pureCompositeReadSources(object, state, options);
 	if (object?.type === 'CallExpression' || object?.type === 'NewExpression') return null;
-	// `a!.b` and `(a as T).b` read `a`, as `a?.b` does: the authored text names no path the graph has.
+	// `a!.b`, `(a).b` and `(a as T).b` read `a`, as `a?.b` does: the authored text names no path the graph has.
 	if (readsThroughAssertion(object, options)) return pureCompositeReadSources(object, state, options);
 	const source = expressionSource(node, state.source);
 	if (!source) return null;
@@ -437,11 +437,15 @@ function readsThroughAssertion(
 	options: CompositeReadOptions,
 ): boolean {
 	let cursor = node;
-	while (cursor?.type === 'MemberExpression' || cursor?.type === 'ParenthesizedExpression')
+	let grouped = false;
+	while (cursor?.type === 'MemberExpression' || cursor?.type === 'ParenthesizedExpression') {
+		grouped ||= cursor.type === 'ParenthesizedExpression';
 		cursor = (cursor.type === 'MemberExpression' ? cursor.object : cursor.expression) as
 			| AnyNode
 			| undefined;
-	return cursor !== undefined && unwrapAssertion(cursor, options) !== cursor;
+	}
+	if (cursor === undefined) return false;
+	return (grouped && cursor.type === 'Identifier') || unwrapAssertion(cursor, options) !== cursor;
 }
 
 // A module binding or a global is the same value for every render: the derive
