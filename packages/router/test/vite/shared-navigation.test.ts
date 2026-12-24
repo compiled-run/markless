@@ -294,9 +294,18 @@ describe.each([
 		const page = await engine!.newPage();
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
+		const held = Promise.withResolvers<void>();
+		await page.route('**/late-answer', async (route) => {
+			await held.promise;
+			await route.fulfill({ body: 'saved' });
+		});
 		await page.goto(`${origin()}/tally`);
 		await page.waitForLoadState('networkidle');
-		return { page, errors };
+		const land = async () => {
+			held.resolve();
+			await expect.poll(() => page.evaluate(() => document.documentElement.dataset.landed)).toBe('yes');
+		};
+		return { page, errors, land };
 	};
 	const count = (page: Page) =>
 		page.evaluate(() => document.querySelector('[data-count]')?.textContent);
@@ -306,10 +315,11 @@ describe.each([
 	};
 
 	test('the first write of the visit shows on the next page and on the way back', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-set-late]');
 		await go(page, '[data-go-other]', 'TallyNext');
 		expect(await count(page)).toBe('0');
+		await land();
 		await expect.poll(() => count(page)).toBe('5');
 		await go(page, '[data-go-other]', 'Tally');
 		expect(await count(page)).toBe('5');
@@ -318,13 +328,15 @@ describe.each([
 	});
 
 	test('it adds to what the next page wrote meanwhile, and the next page adds to it', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('1');
 		await page.click('[data-add-late]');
 		await go(page, '[data-go-other]', 'TallyNext');
+		await expect.poll(() => count(page)).toBe('1');
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('2');
+		await land();
 		await expect.poll(() => count(page)).toBe('3');
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('4');
@@ -333,23 +345,25 @@ describe.each([
 	});
 
 	test('it waits on a page that never reads it for the next page that does', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-set-late]');
 		await go(page, '[data-go-empty]', 'Empty');
-		await page.waitForTimeout(600);
+		await land();
 		await go(page, '[data-go-other]', 'TallyNext');
-		expect(await count(page)).toBe('5');
+		await expect.poll(() => count(page)).toBe('5');
 		expect(errors).toEqual([]);
 		await page.close();
 	});
 
 	test('two pages later it still shows', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('1');
 		await page.click('[data-add-late]');
 		await go(page, '[data-go-other]', 'TallyNext');
 		await go(page, '[data-go-other]', 'Tally');
+		await expect.poll(() => count(page)).toBe('1');
+		await land();
 		await expect.poll(() => count(page)).toBe('2');
 		expect(errors).toEqual([]);
 		await page.close();
