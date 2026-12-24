@@ -1068,7 +1068,7 @@ export type ModuleGraphInterfaceConstructReach =
  * Where a component's `{children}` hole sits among the elements around it, in
  * DOCUMENT-order element counts (each host counts its whole subtree), so an
  * importer can say — while compiling, never at render time — how many elements
- * a preorder walk meets before and after the children it passes.
+ * stand beside the children it passes, before and after, in the element that holds them.
  *
  * The counts are of ELEMENTS only: static text and a `{text}` slot render no
  * element, so they do not shift the projected children. Anything whose element count render time decides answers
@@ -1258,8 +1258,9 @@ export type SemanticKeyedRepeat = {
 	// markup that wrote it. Set when that retarget happened: the parent host above
 	// is the child's, in page space, and these are how many elements the child
 	// renders in front of the hole and behind it, and which element the OWNER's own
-	// markup encloses the rows in. Behind it is left out where only the render knows.
-	readonly projectedElementsBefore?: number;
+	// markup encloses the rows in. Where only the render knows a count, the one in
+	// front says so and the one behind is left out.
+	readonly projectedElementsBefore?: number | 'unknown';
 	readonly projectedElementsAfter?: number;
 	readonly ownerHostNodeId?: string;
 	// Present when the repeat renders inside an @try/@pending/@catch arm: the

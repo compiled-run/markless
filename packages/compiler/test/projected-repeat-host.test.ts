@@ -239,6 +239,24 @@ test('rows between two siblings only the render can count are refused by name, n
 	expect(consumer.publicRenderPlan.diagnostics.map((entry) => entry.code)).toContain('MARKLESS_KEYED_REPEAT_ROWS_UNPLACED');
 });
 
+const optionalHeading = (tail: string) => `export function Panel({ children, on }) @{
+	<section>@if (on) { <h2>heading</h2> }{children}${tail}</section>
+}`;
+
+test('rows behind something only the render can count in the child are placed in its element, from the end', async () => {
+	const consumer = await compileConsumer({ ...holes[0]!, child: optionalHeading('<p>foot</p>') }, 'identifier', constructs['@for']);
+	const repeat = consumer.protocolView.keyedRepeats?.at(-1);
+	expect(repeat?.parentHostNodeId).toBe('c0:h0');
+	expect(repeat?.rowEndOffset).toBe(1);
+	expect(consumer.publicRenderPlan.diagnostics).toEqual([]);
+});
+
+test('rows the child itself leaves uncounted on both sides are refused by name', async () => {
+	const child = optionalHeading('@if (on) { <p>foot</p> }');
+	const consumer = await compileConsumer({ ...holes[0]!, child }, 'identifier', constructs['@for']);
+	expect(consumer.publicRenderPlan.diagnostics.map((entry) => entry.code)).toEqual(['MARKLESS_KEYED_REPEAT_ROWS_UNPLACED']);
+});
+
 test('a plain element written before a projected repeat stands in front of the rows', async () => {
 	const consumer = await compileConsumer(
 		holes[0]!,

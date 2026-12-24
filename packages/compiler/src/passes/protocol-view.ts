@@ -847,7 +847,7 @@ function rowSuffixField(
 		!rowEvents.some((event) => event.syncPolicy || event.relayedProp)
 	)
 		return {};
-	const after = repeatRowSiblingElements(chunks, repeatId, 'after');
+	const after = repeatRowSiblingElements(chunks, { id: repeatId }, 'after');
 	return after === 'unknown' ? {} : { rowEndOffset: after };
 }
 

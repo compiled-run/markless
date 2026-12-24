@@ -84,9 +84,12 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		const repeat = pairedRepeat(node, input.semanticGraph, input.source, paired);
 		if (!repeat) return;
 		paired.add(repeat.id);
+		// A list nothing can change never builds or moves a row; one decided by props is checked against every caller.
+		const shapeDecidedBy = rowsDecidedBy(repeat, input.semanticGraph);
 		if (
 			repeat.collectionGraphNodeId &&
 			!repeat.enclosingRepeatId &&
+			!(shapeDecidedBy?.length === 0 && rowsStandAsServed(repeat, input)) &&
 			repeatRowsUnplaceable(input.semanticGraph.markup.chunks, repeat)
 		)
 			diagnostics.push(
@@ -96,8 +99,6 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 					filename: input.filename,
 				}),
 			);
-		// A list nothing can change never builds or moves a row; one decided by props is checked against every caller.
-		const shapeDecidedBy = rowsDecidedBy(repeat, input.semanticGraph);
 		const shapeChecked =
 			shapeDecidedBy === null
 				? {}
@@ -160,6 +161,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			});
 			return;
 		}
+		const record = input.records?.find((candidate) => candidate.id === repeat.id);
 		const unpainted = unpaintedRowValues(repeat, input.semanticGraph);
 		for (const { decidedByProps, ...value } of unpainted)
 			diagnostics.push({
@@ -171,7 +173,6 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 				}),
 				...(decidedByProps ? { decidedByProps } : {}),
 			});
-		const record = input.records?.find((candidate) => candidate.id === repeat.id);
 		const warnTextBesideNodes = () => {
 			for (const { decidedByProps, ...value } of textBesideNodes(repeat, input.semanticGraph, input.importedModuleInterfaces))
 				diagnostics.push({
@@ -284,6 +285,21 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 }
 
 type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
+
+// Rows of a fixed list that the browser never has to find: nothing in them is wired, picked or kept current.
+function rowsStandAsServed(
+	repeat: Repeat,
+	input: { readonly semanticGraph: SemanticGraphArtifact; readonly recordHostIds?: ReadonlySet<string> },
+): boolean {
+	const graph = input.semanticGraph;
+	const chunk = graph.markup.chunks.find((candidate) => candidate.id === `repeat:${repeat.id}:row`);
+	return (
+		!!chunk?.componentName &&
+		!chunk.hosts.some((host) => input.recordHostIds?.has(host.hostNodeId) ?? true) &&
+		chunk.slots.every((slot) => slot.kind === 'text' || slot.kind === 'attribute' || slot.kind === 'child-component') &&
+		livePageValues(chunk, graph, chunk.componentName, new Set(rowBoundNames(repeat))).length === 0
+	);
+}
 
 type UnpaintedRowValue = {
 	readonly source: string;
