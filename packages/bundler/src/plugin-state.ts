@@ -110,7 +110,7 @@ export function createPluginState() {
 	const transformedClientPrimarySources = new Set<string>();
 	// Source -> the exports script modules import from it, read once so every variant of the source roots alike.
 	const scriptRenderedExports = new Map<string, Promise<readonly string[] | undefined>>();
-	const scripts: ScriptGraph = { entries: [], imports: new Map() };
+	const scripts: ScriptGraph = { entries: [], imports: new Map(), componentPages: new Map() };
 	const packageVerdicts: PackageVerdicts = new Map();
 	const executionLogEstimatedSizes = new Map<string, number>();
 	// Every id this build injects a hook for, keyed to the module it was injected
@@ -169,6 +169,7 @@ export function createPluginState() {
 			transformedClientPrimarySources.clear();
 			scriptRenderedExports.clear();
 			scripts.imports.clear();
+			scripts.componentPages.clear();
 			scripts.reading = undefined;
 			packageVerdicts.clear();
 			virtualModules.clear();

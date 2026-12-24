@@ -44,6 +44,7 @@ import type {
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
+import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
 import { createPluginState } from './plugin-state.ts';
@@ -486,7 +487,10 @@ export function createMarklessRolldownPlugin(input: {
 			return handler?.call(this, defaults) ?? defaults;
 		},
 		async resolveId(source, importer) {
-			return await resolveIdHook(context, this, source, importer);
+			return (
+				(await resolvePageScript(this, source, importer, state.scripts)) ??
+				(await resolveIdHook(context, this, source, importer))
+			);
 		},
 		async load(id) {
 			return await loadHook(context, this, id);
