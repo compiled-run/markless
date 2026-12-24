@@ -338,7 +338,13 @@ for (const [name, browserType] of [
 			await page.locator('[data-to-recipe]').hover();
 			// The hover scrolls the other links into view, so the idle tier may fetch their pages too.
 			await expect.poll(() => fetched.filter((search) => search === '?u=2').length).toBe(1);
-			await page.waitForTimeout(200);
+			// The page itself is in, its slow value still on the way.
+			await page.evaluate(async () => {
+				const { prefetches } = (document as unknown as {
+					__marklessFragmentNav: { prefetches: Map<string, { result: Promise<unknown> }> };
+				}).__marklessFragmentNav;
+				await prefetches.get('/recipe?u=2')!.result;
+			});
 			await page.evaluate(
 				() =>
 					new Promise<void>((done) => {

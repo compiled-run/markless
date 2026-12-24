@@ -30,7 +30,7 @@ beforeAll(async () => {
 		join(root, 'node_modules/nitro'),
 		'dir',
 	);
-	await buildFixture({ root, router: { prefetch: { intent: 'all' } } });
+	await buildFixture({ root, router: { prefetch: { intent: 'all', idle: 'all' } } });
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
@@ -91,15 +91,35 @@ async function openA(holdFragments = false): Promise<Session> {
 	};
 }
 
-// The page /b has arrived and every module preload the page started has landed.
+type HeldPages = Document & {
+	__marklessFragmentNav?: {
+		readonly prefetches: Map<string, { readonly phase: number }>;
+		readonly routes: Record<string, readonly (string | { readonly href: string })[]>;
+	};
+};
+
+// The router holds the whole answer for `path`. A performance entry does not say so: a fetch a press cut short leaves one too.
+const kept = (page: Page, path: string) =>
+	page.waitForFunction(
+		(path) => (document as HeldPages).__marklessFragmentNav?.prefetches.get(path)?.phase === 2,
+		path,
+		{ timeout: 10_000 },
+	);
+
+// The page /b is kept, and its code and the swap modules leaving /a needs have landed.
 async function fetchedAhead(page: Page): Promise<void> {
+	await kept(page, '/b');
 	await page.waitForFunction(
-		(fragment) =>
-			performance.getEntriesByName(new URL(fragment, location.href).href).length > 0 &&
-			[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].every(
-				(link) => performance.getEntriesByName(link.href).length > 0,
-			),
-		`${FRAGMENT_PATH_PREFIX}/b`,
+		() => {
+			const code = (document as HeldPages).__marklessFragmentNav!.routes['/b']!;
+			const swap = JSON.parse(
+				document.querySelector('script[data-markless-swap-modules]')!.textContent!,
+			) as string[];
+			return [...code.map((file) => (typeof file === 'string' ? file : file.href)), ...swap].every(
+				(href) => performance.getEntriesByName(new URL(href, location.href).href).length > 0,
+			);
+		},
+		undefined,
 		{ timeout: 10_000 },
 	);
 }
@@ -158,6 +178,33 @@ describe('a click on a link whose page was fetched ahead (chromium)', () => {
 		await clickThenBack(session);
 	});
 
+	test('a press that cuts the fetch of the next page short costs one more request for it, and the click then asks for nothing', async () => {
+		const page = await browser.newPage();
+		const asked: string[] = [];
+		const cut: string[] = [];
+		page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+		page.on('requestfailed', (request) => cut.push(new URL(request.url()).pathname));
+		const next = `${FRAGMENT_PATH_PREFIX}/b`;
+		const toNext = (paths: readonly string[]) => paths.filter((path) => path === next);
+		let pressed = () => {};
+		const press = new Promise<void>((done) => (pressed = done));
+		await page.route(`**${next}`, async (route) => {
+			await press;
+			await route.continue().catch(() => {});
+		});
+		await page.goto(`${origin}/a`);
+		await expect.poll(() => toNext(asked), { timeout: 10_000 }).toEqual([next]);
+		await page.locator('[data-pick]').click();
+		await expect.poll(() => toNext(cut)).toEqual([next]);
+		pressed();
+		await fetchedAhead(page);
+		expect(toNext(asked)).toEqual([next, next]);
+		await page.locator('[data-to-b]').click();
+		await page.waitForFunction(() => document.querySelector('[data-page="b"]'));
+		expect(toNext(asked)).toEqual([next, next]);
+		await page.close();
+	});
+
 	test('the first Back, to the page the visit began on, asks the server for no page, and its values are the live ones', async () => {
 		const { page, errors } = await openA();
 		await fetchedAhead(page);
@@ -171,9 +218,7 @@ describe('a click on a link whose page was fetched ahead (chromium)', () => {
 		await page.locator('[data-to-b]').click();
 		await page.waitForFunction(() => document.querySelector('[data-page="b"]') && !document.querySelector('[data-to-a]'));
 		const landing = `${FRAGMENT_PATH_PREFIX}/a`;
-		await expect
-			.poll(() => page.evaluate((path) => performance.getEntriesByName(new URL(path, location.href).href).length, landing))
-			.toBe(1);
+		await kept(page, '/a');
 		const asked: string[] = [];
 		page.on('request', (request) => asked.push(new URL(request.url()).pathname));
 		await page.evaluate(() => history.back());

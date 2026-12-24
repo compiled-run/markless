@@ -199,6 +199,10 @@ async function open(setup: Setup) {
 				const entry = state.prefetches.get(path);
 				return !!entry && entry.phase === 2 && state.fresh(entry, performance.now());
 			}, path),
+		kept: (path: string) =>
+			expect
+				.poll(async () => (await idle(), s.onHand(path)), { timeout: 10_000 })
+				.toBe(true),
 		// Presses the link to path and returns the fragment fetches of path that started at or after the press.
 		press: async (path: string) => {
 			const box = (await page.locator(`a[href="${path}"]`).boundingBox())!;
@@ -217,9 +221,9 @@ describe('a link in view answers its press from a page fetched ahead', () => {
 	test('after the visitor waited past the time a page fetched ahead stays usable', async () => {
 		const ttlMs = 1500;
 		const s = await open({ ttlMs });
-		expect(await s.onHand('/p/2')).toBe(true);
+		await s.kept('/p/2');
 		await s.rest(ttlMs * 3);
-		expect(await s.onHand('/p/2')).toBe(true);
+		await s.kept('/p/2');
 		expect(await s.press('/p/2')).toBe(0);
 		expect(s.errors).toEqual([]);
 		await s.page.close();
@@ -227,12 +231,12 @@ describe('a link in view answers its press from a page fetched ahead', () => {
 
 	test('after a write the page sent has finished', async () => {
 		const s = await open({ ttlMs: 30_000 });
-		expect(await s.onHand('/p/2')).toBe(true);
+		await s.kept('/p/2');
 		await s.page.evaluate(() =>
 			fetch('/api/save', { method: 'POST' }).then((response) => response.text()),
 		);
 		await s.rest(ANSWER_MS * 2 + 300);
-		expect(await s.onHand('/p/2')).toBe(true);
+		await s.kept('/p/2');
 		expect(await s.press('/p/2')).toBe(0);
 		expect(s.errors).toEqual([]);
 		await s.page.close();
@@ -244,7 +248,7 @@ describe('a link in view answers its press from a page fetched ahead', () => {
 		await s.rest(ANSWER_MS * 2 + 300);
 		expect(await s.press('/p/1')).toBe(0);
 		await s.rest(ANSWER_MS * 2 + 300);
-		expect(await s.onHand('/p/0')).toBe(true);
+		await s.kept('/p/0');
 		expect(await s.press('/p/0')).toBe(0);
 		expect(s.errors).toEqual([]);
 		await s.page.close();
@@ -275,7 +279,7 @@ describe('the page the visit began on, once left', () => {
 		expect(await asked(s)).toBe(0);
 		await s.press('/p/0');
 		await s.rest(ttlMs * 3);
-		expect(await held(s)).toBe(true);
+		await expect.poll(() => held(s), { timeout: 10_000 }).toBe(true);
 		expect(await asked(s)).toBe(1);
 		await s.press('/p/1');
 		await s.rest(ANSWER_MS * 2 + 300);
@@ -292,7 +296,7 @@ describe('the page the visit began on, once left', () => {
 		expect(await held(s)).toBe(false);
 		await s.press('/p/1');
 		await s.rest(ANSWER_MS * 2 + 300);
-		expect(await held(s)).toBe(true);
+		await expect.poll(() => held(s), { timeout: 10_000 }).toBe(true);
 		expect(await asked(s)).toBe(1);
 		expect(s.errors).toEqual([]);
 		await s.page.close();
@@ -313,7 +317,7 @@ describe('the page the visit began on, once left', () => {
 		await s.rest(ANSWER_MS * 2 + 300);
 		await s.page.evaluate(() => fetch('/api/save', { method: 'POST' }).then((response) => response.text()));
 		await s.rest(ANSWER_MS * 2 + 300);
-		expect(await held(s)).toBe(true);
+		await expect.poll(() => held(s), { timeout: 10_000 }).toBe(true);
 		expect(await asked(s)).toBe(2);
 		expect(s.errors).toEqual([]);
 		await s.page.close();

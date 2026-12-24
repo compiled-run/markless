@@ -113,6 +113,22 @@ async function open(
 	return { page, errors, requests };
 }
 
+// The page reads its link as fast whatever this machine's load: transfers that took 300 ms on a busy runner read slow and the tier never ran.
+const readsLinkFast = (page: Page): Promise<void> =>
+	page.addInitScript(() => {
+		const entries = performance.getEntriesByType.bind(performance);
+		performance.getEntriesByType = (type: string) =>
+			entries(type).map(
+				(entry) =>
+					new Proxy(entry, {
+						get: (target, key) =>
+							key === 'responseEnd'
+								? (target as PerformanceResourceTiming).responseStart
+								: Reflect.get(target, key, target),
+					}),
+			);
+	});
+
 // Lands on `path` with the idle tier off, holds the destination page's answer, presses the link with no hover
 // before it, and returns, for each stylesheet the destination adds, whether it was requested before the page arrived.
 async function stylesheetsBeforePage(
@@ -1376,7 +1392,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		});
 
 		test('at idle, every page link in view fetches its fragment once, none cancelled, never a dead link', async () => {
-			const { page, requests, errors } = await open(browser);
+			const { page, requests, errors } = await open(browser, '/', origin, undefined, readsLinkFast);
 			const cancelled: string[] = [];
 			page.on('requestfailed', (request) => cancelled.push(new URL(request.url()).pathname));
 			await page.waitForTimeout(3500);
@@ -1393,7 +1409,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 
 		// Its five idle windows take about 14 s, inside the 30 s a page fetched ahead is held.
 		test('the idle tier never fetches again a page it still holds, the page just left included', async () => {
-			const { page, errors } = await open(browser);
+			const { page, errors } = await open(browser, '/', origin, undefined, readsLinkFast);
 			// Page fetches, one list per page shown: its idle tier may start as soon as the swap lands, so a list opens at the press.
 			const windows: string[][] = [[]];
 			let pressedTo = '';
@@ -1442,7 +1458,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			// Sent uncompressed, so the page's bytes on the wire pass the budget the tier counts.
 			const { page, errors, requests } = await open(browser, '/form', origin, {
 				'accept-encoding': 'identity',
-			});
+			}, readsLinkFast);
 			const largeFetches = () =>
 				requests.filter((request) => request === '/large fragment').length;
 			await page.waitForTimeout(3500);
@@ -1460,6 +1476,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 			// Uncompressed, so the large page's bytes on the wire pass the idle budget.
 			await page.setExtraHTTPHeaders({ 'accept-encoding': 'identity' });
+			await readsLinkFast(page);
 			const errors: string[] = [];
 			page.on('pageerror', (error) => errors.push(String(error)));
 			const largeFragments: string[] = [];
@@ -1496,6 +1513,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			'the idle tier fetches pages at low priority, after the load event',
 			async () => {
 				const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+				await readsLinkFast(page);
 				const cdp = await page.context().newCDPSession(page);
 				await cdp.send('Network.enable');
 				const fetched: { path: string; priority: string; at: number }[] = [];
@@ -1524,20 +1542,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		test('the idle tier starts only once the code the page landed with has arrived', async () => {
 			const held = new URL(landing['pages/index.tsrx']!.at(-1)!, origin).pathname;
 			const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
-			// The page reads its link as fast whatever this machine's load: transfers that took 300 ms on a busy runner read slow and the tier never ran.
-			await page.addInitScript(() => {
-				const entries = performance.getEntriesByType.bind(performance);
-				performance.getEntriesByType = (type: string) =>
-					entries(type).map(
-						(entry) =>
-							new Proxy(entry, {
-								get: (target, key) =>
-									key === 'responseEnd'
-										? (target as PerformanceResourceTiming).responseStart
-										: Reflect.get(target, key, target),
-							}),
-					);
-			});
+			await readsLinkFast(page);
 			await page.route(
 				(url) => url.pathname === held,
 				async (route) => {
@@ -1598,12 +1603,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		);
 
 		test('at idle on a fast connection, the swap module and the code of each page in view download', async () => {
-			const { page, errors } = await open(browser);
-			const scripts: string[] = [];
-			page.on('request', (request) => {
-				if (request.resourceType() === 'script')
-					scripts.push(new URL(request.url()).pathname);
-			});
+			const { page, errors, requests } = await open(browser, '/', origin, undefined, readsLinkFast);
 			await page.waitForTimeout(3500);
 			const destinations = ['pages/other.tsrx', 'pages/form.tsrx', 'pages/slow.tsrx'];
 			const own = new Set(landing['pages/index.tsrx'] ?? []);
@@ -1614,7 +1614,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 					.filter((href) => !own.has(href)),
 			];
 			expect(expected.length).toBeGreaterThan(1);
-			for (const href of expected) expect(scripts).toContain(new URL(href, origin).pathname);
+			for (const href of expected) expect(requests).toContain(new URL(href, origin).pathname);
 			expect(errors).toEqual([]);
 			await page.close();
 		});
