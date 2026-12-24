@@ -246,6 +246,25 @@ for (const [name, browserType] of [
 			await page.close();
 		});
 
+		test('Back while the page asked for is on its way settles the promise on the page shown, before and after the router code loads', async () => {
+			const { page, errors } = await open(browser);
+			const release = await holdArrival(page, '/recipe?u=2');
+			await start(page, '/recipe?u=2', 'early');
+			await page.evaluate(() => history.back());
+			await expect.poll(() => settled(page), { timeout: 2000 }).toEqual(['early drive']);
+			await runHalfLoaded(page);
+			await start(page, '/recipe?u=2', 'loaded');
+			await page.waitForTimeout(100);
+			expect(await settled(page)).toEqual(['early drive']);
+			await page.evaluate(() => history.back());
+			await expect
+				.poll(() => settled(page), { timeout: 2000 })
+				.toEqual(['early drive', 'loaded drive']);
+			release();
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
 		test('navigate() with replace while another page is on its way replaces the page left', async () => {
 			const { page, errors } = await open(browser);
 			await runHalfLoaded(page);
