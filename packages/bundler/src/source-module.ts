@@ -1130,7 +1130,7 @@ export function resumeModule(input: {
 	// The page's tree reaches a storage() cell, possibly in a child module whose cells this payload never holds.
 	readonly storageCells?: boolean;
 	readonly installResumeSummary?: boolean;
-	// Some async boundary authors an @pending arm, so a served page of this module can stream it.
+	/** This module or a component it renders has a `@pending` a served page can stream (the analyzer's `pendingArms`). */
 	readonly streamsArms?: boolean;
 	// The wake variant serves pages whose container carries no payload
 	// scripts; lean routes read the payload document and must never emit.
