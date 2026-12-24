@@ -192,6 +192,9 @@ test('the URL of a page written at build time is stored from its path on, and re
 	expect(stored(moved).records).toEqual([{ id: 0, type: 'url', value: 'http://example.com:4000/guide?a=1#top' }]);
 	expect(stored(otherHost).records).toEqual([{ id: 0, type: 'url', value: 'http://127.0.0.1:4000//example.com/guide' }]);
 
+	// The server that writes the page decodes its payload too, to check list keys.
+	expect((deserializeGraphValue(stored(built())) as URL).pathname).toBe('/guide');
+
 	vi.stubGlobal('location', new URL('https://visitor.example/now'));
 	try {
 		expect(String(deserializeGraphValue(stored(built())))).toBe('https://visitor.example/guide?a=1#top');

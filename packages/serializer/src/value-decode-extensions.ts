@@ -1,3 +1,4 @@
+import { urlFromPayload } from './page-relative-url.ts';
 import type { ValueDecodeExtensions } from './value-decode-client.ts';
 import type { SerializedRecord, SerializedSlot } from './value.ts';
 
@@ -10,7 +11,7 @@ type TypedArrayConstructor = new (
 export const valueDecodeExtensions: ValueDecodeExtensions = {
 	recordShell(record, shells) {
 		if (record.type === 'regexp') return new RegExp(record.source, record.flags);
-		if (record.type === 'url') return new URL(record.value, globalThis.location?.href);
+		if (record.type === 'url') return urlFromPayload(record.value);
 		if (record.type === 'array-buffer') return new Uint8Array(record.bytes).buffer;
 		if (record.type === 'typed-array') return createTypedArray(record, shells);
 		if (record.type === 'data-view') return createDataView(record, shells);
@@ -18,7 +19,7 @@ export const valueDecodeExtensions: ValueDecodeExtensions = {
 	slot(slot) {
 		if (typeof slot !== 'object' || slot === null || !('$type' in slot)) return undefined;
 		if (slot.$type === 'regexp') return new RegExp(slot.source, slot.flags);
-		if (slot.$type === 'url') return new URL(slot.value, globalThis.location?.href);
+		if (slot.$type === 'url') return urlFromPayload(slot.value);
 	},
 };
 
@@ -48,5 +49,5 @@ function decodeSlot(slot: SerializedSlot, shells: ReadonlyMap<number, unknown>):
 	if (typeof slot !== 'object' || slot === null) return slot;
 	if ('$ref' in slot) return shells.get(slot.$ref);
 	if (slot.$type === 'regexp') return new RegExp(slot.source, slot.flags);
-	if (slot.$type === 'url') return new URL(slot.value, globalThis.location?.href);
+	if (slot.$type === 'url') return urlFromPayload(slot.value);
 }
