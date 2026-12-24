@@ -1356,11 +1356,14 @@ type ComposedUpdate = {
 	readonly armRecords: ResumeArmRecordSet;
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true; readonly callback?: boolean }>;
 	readonly moduleRootPath?: string;
-	readonly computed?: ReadonlyArray<{
-		readonly graphNodeId: string;
-		readonly deriveSymbolId?: string | null;
-		readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>;
-	}>;
+	readonly computed?: ReadonlyArray<ComposedDerive>;
+	readonly sharedSeeds?: ReadonlyArray<ComposedDerive>;
+};
+type ComposedRead = { readonly graphNodeId: string; readonly path: ReadonlyArray<string>; readonly reads?: ComposedRead };
+type ComposedDerive = {
+	readonly graphNodeId: string;
+	readonly deriveSymbolId?: string | null;
+	readonly dependencies?: ReadonlyArray<ComposedRead>;
 };
 
 // An escalated @if render of a composed child: its records, the cells of what it created, and its computeds, in page space.
@@ -1409,14 +1412,22 @@ function composedUpdateNodes<U extends ComposedUpdate>(
 	const instancePath = marklessInstancePath(symbolPrefix);
 	const registry = marklessGraphWidgetRegistry(graph);
 	const node = (graphNodeId: string) => marklessComposedGraphNodeId(graphNodeId, instancePath, registry);
-	const read = <R extends { readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>(dependency: R): R => ({
+	const read = (dependency: ComposedRead): ComposedRead => ({
 		...dependency,
 		graphNodeId: node(dependency.graphNodeId),
 		...marklessPropRoute(owner.composedGraphProps, dependency.graphNodeId, dependency.path),
+		// The read the seed's own symbol makes stays in this instance, wherever its value comes from.
+		...(dependency.reads && { reads: { ...dependency.reads, graphNodeId: node(dependency.reads.graphNodeId) } }),
 	});
 	const symbol = (symbolId: string) =>
 		(update.moduleRootPath !== undefined && protocolBoundSymbolBase(symbolId) ? update.moduleRootPath : symbolPrefix) +
 		symbolId;
+	const derive = (record: ComposedDerive) => ({
+		...record,
+		graphNodeId: node(record.graphNodeId),
+		...(record.deriveSymbolId && { deriveSymbolId: symbol(record.deriveSymbolId) }),
+		...(record.dependencies && { dependencies: record.dependencies.map(read) }),
+	});
 	return {
 		...qualified,
 		...(update.cells && {
@@ -1427,16 +1438,8 @@ function composedUpdateNodes<U extends ComposedUpdate>(
 				...(cell.callback && { value: symbol(cell.value as string) }),
 			})),
 		}),
-		...(update.computed && {
-			computed: update.computed.map((computed) => ({
-				...computed,
-				graphNodeId: node(computed.graphNodeId),
-				...(computed.deriveSymbolId && {
-					deriveSymbolId: symbol(computed.deriveSymbolId),
-				}),
-				...(computed.dependencies && { dependencies: computed.dependencies.map(read) }),
-			})),
-		}),
+		...(update.computed && { computed: update.computed.map(derive) }),
+		...(update.sharedSeeds && { sharedSeeds: update.sharedSeeds.map(derive) }),
 	};
 }
 

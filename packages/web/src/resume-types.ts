@@ -241,6 +241,8 @@ export type ResumeBranchUpdate = {
 	// Present only from an escalation symbol: the re-rendered arm's own records.
 	readonly armRecords?: ResumeArmRecordSet;
 	readonly computed?: ProtocolStatePayload['computed'];
+	// What makes a widget of those components follow the props that seeded it.
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	// State cells of components the escalated render created.
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 };

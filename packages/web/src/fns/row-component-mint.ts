@@ -40,6 +40,8 @@ import {
 	servedEmptyArm,
 	shownRowGraph,
 	slotValue,
+	writeAttribute,
+	type AttributableNode,
 	type RowMintGraph,
 	type RowRangeWrap,
 } from './row-mint.ts';
@@ -203,8 +205,8 @@ export function marklessRowComponentMint(
 			resolve(committed);
 		};
 	};
-	// A kept row's new props are written from the commit, so they land with the flush's other writes.
-	let awaitingWrites: Array<() => void> = [];
+	// What brings each kept row to its new item, written from the commit so it lands with the flush's other writes; a later item takes the place of an earlier one's.
+	let keptRows = new Map<ResumeRowRoot, { readonly from?: RenderedFrom; readonly writes: ReadonlyArray<() => void> }>();
 	let surface: PrerenderDataSurface | undefined;
 	let surfacePromise: Promise<PrerenderDataSurface> | undefined;
 	const primeSurface = (): void => {
@@ -338,7 +340,7 @@ export function marklessRowComponentMint(
 												if (!liveRow) return wait({ row: placeMintedRow(rowInput, after) });
 												const earlier = waiting.get(live)?.get(rowKey);
 												const unregistered = !!earlier && (!earlier.place || earlier.unregistered);
-												const from = earlier?.place ? earlier.from : renderedFrom(rowKey);
+												const from = keptRows.get(liveRow)?.from ?? (earlier?.place ? earlier.from : renderedFrom(rowKey));
 												// A row that is one component and only moved changes only the props that read its index: a child with state follows them and keeps it.
 												const moved =
 													!unregistered &&
@@ -357,12 +359,15 @@ export function marklessRowComponentMint(
 															}),
 													(before) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
-														if (!unregistered && before && (moved || !rowIsStale(rowGraph, parent, repeat, before, after, liveRow))) {
+														const writes =
+															!unregistered && before && (moved ? [] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
+														if (writes) {
 															wait(undefined);
 															return marklessThen(followRowItem(rowInput, after, from?.[0]), (write) => {
-																if (write) awaitingWrites.push(write);
+																keptRows.set(liveRow, { from, writes: write ? [...writes, write] : writes });
 															});
 														}
+														keptRows.delete(liveRow);
 														// A wrapped child is built again inside the row it stands in, so the row's own elements and focus stay.
 														const swap =
 															before && repeat.rowComponent?.slotPath && liveRow.nodeType === 1
@@ -401,9 +406,11 @@ export function marklessRowComponentMint(
 						waiting = new Map();
 						releaseRegistering = undefined;
 						heldNodes = new Set();
+						const kept = keptRows;
+						keptRows = new Map();
 						let committed = false;
 						try {
-							for (const write of awaitingWrites.splice(0)) write();
+							for (const { writes } of kept.values()) for (const write of writes) write();
 							const placed = settling.filter(({ place }) => !place || place());
 							for (const { row } of placed) await row.commit();
 							committed = true;
@@ -824,16 +831,16 @@ function sameItem(left: unknown, right: unknown, depth: number): boolean {
 	);
 }
 
-// Where renders of the old and new item disagree, a live row keeps its elements if it already shows the new one or its child writes the site itself.
-function rowIsStale(
+// What brings a live row to its new item in place, or nothing when it has to be built again. Where the two renders disagree, a site needs no write if the row already shows the new one or its child writes it itself.
+function rowWrites(
 	graph: RuntimeGraph,
 	parent: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
 	live: ResumeRowRoot,
-): boolean {
-	if (before.rendered.html === after.rendered.html) return false;
+): Array<() => void> | undefined {
+	if (before.rendered.html === after.rendered.html) return [];
 	const parsed = (render: RenderedComponentRow) => {
 		const nodes = parseRowNodes(parent, repeat, render.rendered.html);
 		const elements = rowElements(nodes);
@@ -845,9 +852,12 @@ function rowIsStale(
 		};
 	};
 	const old = parsed(before),
-		next = parsed(after);
-	const cell = keepsState(after) && rowPropCell(graph, after);
-	const followed = followedSites(cell, next, after);
+		next = parsed(after),
+		writes: Array<() => void> = [];
+	const follows = keepsState(after);
+	const propCell = rowPropCell(graph, after);
+	const cell = follows && propCell;
+	const own = followedSites(propCell, next, after);
 	// An @if the child flips itself draws its new arm from the new item.
 	const flipped = new Set<ResumeDomNode>();
 	if (cell)
@@ -857,14 +867,33 @@ function rowIsStale(
 			for (const node of [...armNodes(was), ...armNodes(branch)]) flipped.add(node);
 		}
 	const around = (childNodes: ReadonlyArray<ResumeDomNode>) => ({ childNodes }) as ComparableElement;
-	return renderedSitesDiffer(
+	const rebuilds = renderedSitesDiffer(
 		around(old.nodes),
 		around(next.nodes),
 		around(liveChildNodes(parent, repeat, live, old.nodes.length)),
 		new Set([...old.repeatParents, ...next.repeatParents]),
-		followed,
+		follows ? own : new Map(),
 		flipped,
+		// A site the child's own live update writes too has two writers, which can disagree while a change is held.
+		(node, name) => !!own.get(node)?.size && (name === undefined || own.get(node)!.has(name)),
+		writes,
 	);
+	return rebuilds || (writes.length > 0 && !sameRecords(graph, before, after)) ? undefined : writes;
+}
+
+// Whether everything the row registers beside its markup is the same for both items, but for the prop cell a kept row follows.
+function sameRecords(
+	graph: RuntimeGraph,
+	before: RenderedComponentRow,
+	after: RenderedComponentRow,
+): boolean {
+	const followed = rowPropCell(graph, after)?.graphNodeId;
+	const records = ({ rendered: { state, view } }: RenderedComponentRow) => [
+		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed),
+		// Its locators name the hosts of the arm it shows, so two arms of one shape still differ.
+		view,
+	];
+	return sameItem(records(before), records(after), 0);
 }
 
 // The nodes a rendered @if shows, between its comments.
@@ -878,7 +907,7 @@ const WHOLE_TEXT = '#text';
 
 // The attributes and texts, by element, a row child writes itself once its prop cell holds the new item.
 function followedSites(
-	cell: ReturnType<typeof rowPropCell> | false,
+	cell: ReturnType<typeof rowPropCell>,
 	{ elements, branches }: {
 		readonly elements: ReadonlyArray<ComparableElement>;
 		readonly branches: ReadonlyArray<ResumeArmBranchRecord>;
@@ -1023,6 +1052,8 @@ function renderedSitesDiffer(
 	repeatParents: ReadonlySet<ResumeDomNode>,
 	followed: FollowedSites,
 	flipped: ReadonlySet<ResumeDomNode>,
+	ownSite: (node: ResumeDomNode, attribute?: string) => boolean,
+	writes: Array<() => void>,
 ): boolean {
 	if (!before || !after) return before !== after;
 	const written = followed.get(after);
@@ -1035,16 +1066,22 @@ function renderedSitesDiffer(
 	for (const name of names) {
 		const next = after.getAttribute?.(name) ?? null;
 		if ((before.getAttribute?.(name) ?? null) === next || written?.has(name)) continue;
-		if (live?.tagName !== after.tagName || (live.getAttribute?.(name) ?? null) !== next)
-			return true;
+		if (live?.tagName !== after.tagName) return true;
+		const shown = live.getAttribute?.(name) ?? null;
+		if (shown === next) continue;
+		// Something else wrote this attribute since the row was drawn, or will.
+		if (shown !== (before.getAttribute?.(name) ?? null) || ownSite(after, name)) return true;
+		writes.push(() => writeAttribute(live as AttributableNode & Record<string, unknown>, name, next, null));
 	}
 	const text = ownText(after, flipped);
 	if (
 		ownText(before, flipped) !== text &&
 		(!live || ownText(live) !== text) &&
 		!followsText(before, after, written)
-	)
-		return true;
+	) {
+		if (![before, after, live].every(holdsOnlyText) || ownText(live!) !== ownText(before) || ownSite(after)) return true;
+		writes.push(() => ((live!.childNodes![0] as { data?: string }).data = text));
+	}
 	if (repeatParents.has(before) || repeatParents.has(after)) return false;
 	const beforeChildren = childElements(before, flipped),
 		afterChildren = childElements(after, flipped),
@@ -1059,8 +1096,14 @@ function renderedSitesDiffer(
 			repeatParents,
 			followed,
 			flipped,
+			ownSite,
+			writes,
 		),
 	);
+}
+
+function holdsOnlyText(element: ComparableElement | undefined): boolean {
+	return element?.nodeType === 1 && element.childNodes?.length === 1 && element.childNodes[0]!.nodeType === 3;
 }
 
 function childElements(element: ComparableElement, without?: ReadonlySet<ResumeDomNode>): ComparableElement[] {

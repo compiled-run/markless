@@ -128,7 +128,13 @@ export function createResumeRuntime(
 				typeof record.deriveSymbolId === 'string' &&
 				!registeredComputedRefreshIds.has(record.graphNodeId),
 		);
-		if (fresh.length === 0 && !sharedSeeds?.length) return;
+		// An arm that opens again brings the records it brought before.
+		sharedSeeds = sharedSeeds?.filter(
+			(seed) =>
+				registeredComputedRefreshIds.size <
+				registeredComputedRefreshIds.add(seed.graphNodeId + seed.deriveSymbolId).size,
+		);
+		if (!fresh.length && !sharedSeeds?.length) return;
 		for (const record of fresh) {
 			registeredComputedRefreshIds.add(record.graphNodeId);
 			graphNodeIds?.add(record.graphNodeId);

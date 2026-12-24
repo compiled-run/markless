@@ -195,13 +195,16 @@ function createBranchRegistration(
 					html,
 				};
 				const commit = await input.prepareArmCommit(branch, armUpdate);
-				return () =>
-					commit().then(async () => {
+				// The @if around this one may have closed while this arm was drawn; a fragment is content still to join the page.
+				return async () => {
+					if (detached(input.root, branch.startAnchor) && (branch.startAnchor as unknown as Node).getRootNode().nodeType !== 11) return;
+					return commit().then(async () => {
 						// A @try arm's own markup records ride the branch, not the re-render.
 						if (branch.armBoundaryId)
 							for (const id of materializeBranchArmRecords(input, branch, update.arm)) await input.activateBehaviors(id);
 						return wireArmLists(input, branch, update.arm, armUpdate.armRecords?.keyedRepeats);
 					});
+				};
 			}
 			const fragment = input.renderBranchHtml
 				? input.renderBranchHtml(

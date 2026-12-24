@@ -117,7 +117,7 @@ function derive(
 	const shown = input.graph.asyncPlane?.()?.shownRead(input.computed.dependencies ?? []);
 	if (shown === false) return HELD;
 	const read = painted ? painted(shown || input.graph.read) : shown;
-	const graph = seedSourceGraph(read ? { ...input.graph, read } : input.graph, input.computed);
+	const graph = seedSourceGraph(read ? { ...input.graph, read } : input.graph, input.computed, input.graph);
 	return symbol({
 		graph,
 		read: graph.read,
@@ -203,7 +203,7 @@ export async function refreshSyncComputed(
 // reach the value the enclosing instance now holds rather than the props its
 // component was rendered with once. The symbol runs instance-scoped, so the ids
 // reaching here are already qualified and the record's read matches exactly.
-function seedSourceGraph(graph: RuntimeGraph, record: ResumeSyncComputedRecord): RuntimeGraph {
+function seedSourceGraph(graph: RuntimeGraph, record: ResumeSyncComputedRecord, page: RuntimeGraph): RuntimeGraph {
 	const routes = record.dependencies;
 	if (!routes?.some((route) => route.reads)) return graph;
 	const read: RuntimeGraph['read'] = (graphNodeId, path = []) => {
@@ -214,7 +214,8 @@ function seedSourceGraph(graph: RuntimeGraph, record: ResumeSyncComputedRecord):
 		);
 		return route ? graph.read(route.graphNodeId, route.path) : graph.read(graphNodeId, path);
 	};
-	return { ...graph, read };
+	// A copy names the graph that knows the widgets drawn since the page started (fns/instance-scope.ts).
+	return { marklessWidgetHostGraph: page, ...graph, read } as RuntimeGraph;
 }
 
 type OnReadRecord = ResumeSyncComputedRecord & {

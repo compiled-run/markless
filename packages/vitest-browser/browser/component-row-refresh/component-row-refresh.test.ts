@@ -2,6 +2,8 @@ import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import Board from './crr-board.tsrx';
+import Gates from './crr-gates.tsrx';
+import Notes from './crr-notes.tsrx';
 import Page from './crr-page.tsrx';
 import Projection from './crr-projection.tsrx';
 
@@ -143,4 +145,71 @@ test('CSR: elements a row projects into its component follow their own row', asy
 test('SSR: elements a row projects into its component follow their own row', async () => {
 	await renderSSR(Projection);
 	await pinProjectedElementsFollowTheirRow();
+});
+
+const parts = () => document.querySelector('[data-parts]')!.textContent;
+
+async function pinRowKeepsItsListsWhenOnlyItsOwnElementMoves() {
+	const row = document.querySelector('[data-note]')!;
+	const shown = [...document.querySelectorAll('[data-parts] strong, [data-parts] span')];
+	expect(parts()).toBe('Planwalkhome');
+	const watch = watchTaskEnds(() => (parts() === 'Planwalkhome' ? undefined : `parts=${parts()}`));
+
+	await userEvent.click(document.querySelector('[data-close]')!);
+	await expect.poll(() => document.querySelector('[data-note]')!.getAttribute('data-open')).toBe('no');
+	expect(document.querySelector('[data-label]')!.textContent).toBe('final');
+	watch.stop();
+	expect(watch.torn).toEqual([]);
+	expect(document.querySelector('[data-note]')).toBe(row);
+	expect([...document.querySelectorAll('[data-parts] strong, [data-parts] span')]).toEqual(shown);
+
+	await userEvent.click(document.querySelector('[data-grow]')!);
+	await expect.poll(parts).toBe('Planwalkhomeagain');
+	expect(document.querySelector('[data-note]')).toBe(row);
+	expect(row.getAttribute('data-open')).toBe('yes');
+}
+
+test('CSR: a row keeps its elements and inner lists when only its own attribute and text change', async () => {
+	await render(Notes);
+	await pinRowKeepsItsListsWhenOnlyItsOwnElementMoves();
+});
+
+test('SSR: a row keeps its elements and inner lists when only its own attribute and text change', async () => {
+	await renderSSR(Notes);
+	await pinRowKeepsItsListsWhenOnlyItsOwnElementMoves();
+});
+
+for (const [mode, mount] of [['CSR', () => render(Notes)], ['SSR', () => renderSSR(Notes)]] as const)
+	test(`${mode}: a row changed and changed back before the page is updated ends on the later value`, async () => {
+		await mount();
+		await userEvent.click(document.querySelector('[data-close]')!);
+		const look = () => [document.querySelector('[data-note]')!.getAttribute('data-open'), document.querySelector('[data-label]')!.textContent];
+		await expect.poll(look).toEqual(['no', 'final']);
+		await userEvent.click(document.querySelector('[data-grow]')!);
+		await expect.poll(look).toEqual(['yes', 'final']);
+		await userEvent.click(document.querySelector('[data-flash]')!);
+		await expect.poll(() => document.querySelector('[data-flashed]')!.textContent).toBe('1');
+		expect(look()).toEqual(['yes', 'final']);
+	});
+
+async function pinPressReadsTheNewProp() {
+	const last = () => document.querySelector('[data-last]')!.textContent;
+	const press = () => document.querySelector('[data-press="south"]')!;
+	await userEvent.click(press());
+	await expect.poll(last).toBe('south safe');
+	await userEvent.click(document.querySelector('[data-arm]')!);
+	await expect.poll(() => document.querySelector('[data-gate="south"]')!.getAttribute('data-armed')).toBe('yes');
+	expect(press().textContent).toBe('Fire');
+	await userEvent.click(press());
+	await expect.poll(last).toBe('south armed');
+}
+
+test('CSR: a press in a stateless row child reads the prop its row now shows', async () => {
+	await render(Gates);
+	await pinPressReadsTheNewProp();
+});
+
+test('SSR: a press in a stateless row child reads the prop its row now shows', async () => {
+	await renderSSR(Gates);
+	await pinPressReadsTheNewProp();
 });

@@ -225,8 +225,7 @@ test('a compound assignment calling a handler method that writes another field o
 	expect(result.shown).toEqual({ t: { n: 3, other: 9 } });
 });
 
-// The handler's value band matches a node to a state read by its text, so a callback parameter named like the state is lowered as a read of it.
-test.fails('a callback parameter named like the state it adds to is the parameter', async () => {
+test('a callback parameter named like the state it adds to is the parameter', async () => {
 	const source = await handlerSource('let n = state(0);', 'n = n + [2].reduce((sum, n) => sum + n, 0);');
 	const result = await run(source, { n: 1 });
 	expect(result.values).toEqual({ n: 3 });

@@ -365,6 +365,7 @@ export async function renderPrerenderBoundary(
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	readonly moduleRootPath?: string;
 }> {
@@ -487,6 +488,7 @@ type PrerenderedBranch = {
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
 	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
 	// Bound symbol ids are spelled from the module root, which stands here on the page.
 	readonly moduleRootPath?: string;
@@ -545,11 +547,11 @@ export async function renderPrerenderBranch(
 	const records = await prepareSsrResumeRecords(output);
 	const inArm = armBranchRange(output, records.view, siteId, drawnAt);
 	// The widgets this render rooted, which a flip whose arm can root one files before its records register.
-	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), sharedDefinitions: records.state.sharedDefinitions };
+	const { computed, sharedDefinitions, sharedSeeds } = records.state;
+	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), computed, sharedDefinitions, sharedSeeds };
 	if (inArm)
 		return {
 			...inArm,
-			computed: records.state.computed,
 			cells: freshArmCells(output, cellIds),
 			...placed,
 		};
@@ -588,7 +590,6 @@ export async function renderPrerenderBranch(
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
 		},
-		computed: records.state.computed,
 		cells: freshArmCells(output, cellIds),
 		...placed,
 	};
@@ -1923,6 +1924,7 @@ async function settledBoundaryResult(output: SsrRenderOutput, anchorId: string, 
 		html: anchor.html,
 		armRecords: nested.length > 0 ? { ...set, asyncBoundaries: nested } : set,
 		computed: records.state.computed,
+		sharedSeeds: records.state.sharedSeeds,
 	};
 }
 
