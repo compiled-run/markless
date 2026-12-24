@@ -2132,6 +2132,8 @@ export type SemanticElementRosterCount = {
 
 export type SemanticBehavior = {
 	readonly hostNodeId: string;
+	/** The component whose markup attaches it: its inputs are names of that component. */
+	readonly componentName?: string;
 	readonly source: string;
 	readonly functionSource: string;
 	readonly inputSources: ReadonlyArray<string>;

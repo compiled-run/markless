@@ -847,9 +847,12 @@ function lazySymbolReads(
 
 	if (symbol.kind === 'behavior') {
 		if (symbol.graphAccess && symbol.inputSources.length === 0) return symbol.graphAccess.reads;
+		const componentName = behaviorComponentName(symbol, input);
 		return symbol.inputSources.flatMap((source) => {
 			const read = input.semanticGraph.stateReads.find(
-				(candidate) => candidate.source === source,
+				(candidate) =>
+					candidate.source === source &&
+					(!componentName || candidate.componentName === componentName),
 			);
 			if (!read) return [];
 			const resolved = resolveGraphPath(
@@ -878,6 +881,14 @@ function lazySymbolReads(
 	}
 
 	return [];
+}
+
+function behaviorComponentName(
+	symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>,
+	input: CaptureAnalysisInput,
+): string | undefined {
+	return input.semanticGraph.behaviors.find((behavior) => behavior.hostNodeId === symbol.hostNodeId)
+		?.componentName;
 }
 
 function domUpdatePath(
@@ -993,6 +1004,10 @@ function semanticReadForSymbol(symbol: PlannedSymbol, source: string, input: Cap
 		);
 	}
 	const reads = input.semanticGraph.stateReads.filter((read) => read.source === source);
+	if (symbol.kind === 'behavior') {
+		const componentName = behaviorComponentName(symbol, input);
+		return (componentName && reads.find((read) => read.componentName === componentName)) || reads[0];
+	}
 	// A name several components declare resolves to the read inside the component that declared the computed.
 	const componentId =
 		symbol.kind === 'sync-computed-derive' || symbol.kind === 'async-computed-runner'
