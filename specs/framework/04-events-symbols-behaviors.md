@@ -795,6 +795,16 @@ same name, a component-local function, or any other expression keeps its own
 meaning. Validated by `packages/vitest-browser/browser/direct-callback.test.ts`
 (CSR and SSR resume) and `packages/compiler/test/direct-callback-prop.test.ts`.
 
+### What a callback prop is handed
+
+A call of a callback prop is an ordinary call, whichever files the caller and the
+callback are written in. It runs where it is called: a statement after the call
+reads the state it wrote. Its return value, or a promise of it from an `async`
+callback, is the value of the call, and an error it throws is thrown there. The
+code of the callbacks a handler may call loads before the handler starts.
+Validated by `packages/router/test/vite/found-defects/ordinary-code/callback-props.ts`
+and `packages/web/test/read-after-write.test.ts`.
+
 ### Callbacks a component hands on through its props
 
 A component's props reach a child through a spread in either signature form:
