@@ -1158,7 +1158,9 @@ describe('a server read that follows the page address asks the page, never runni
 			await page.tab.waitForLoadState('networkidle');
 			const values = page.requests.filter((request) => request.values !== undefined);
 			expect(values.map((request) => request.path)).toEqual(['/server-read-address-page?page=2']);
-			expect(page.requests.filter((request) => request.path.startsWith('/_markless/fragment/')).map((request) => request.values)).not.toContain(expect.anything());
+			const navigations = page.requests.filter((request) => request.path.startsWith('/_markless/fragment/'));
+			expect(navigations.length).toBeGreaterThan(0);
+			expect(navigations.filter((request) => request.values !== undefined)).toEqual([]);
 			expect(page.errors).toEqual([]);
 		} finally {
 			await page.close();
