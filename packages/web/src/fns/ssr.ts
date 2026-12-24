@@ -620,9 +620,7 @@ export async function marklessSsrRunAsyncComputed(
 	const streaming = renderContext?.streaming;
 	const definitions: ReadonlyMap<string, SsrAsyncRunnerDefinition> =
 		runnerDefinitions ?? new Map([[graphNodeId, { run, dependencies: [] }]]);
-	const runs: SsrAsyncRuns = streaming?.runs
-		? marklessSsrInstanceRuns(streaming.runs, renderContext?.instancePath ?? '')
-		: (requestRuns ?? new Map());
+	const runs = requestRuns ?? marklessSsrRequestRuns(renderContext, []);
 	const entry = marklessSsrEnsureAsyncComputedRun(
 		graphNodeId,
 		definitions,
@@ -713,12 +711,21 @@ export function marklessSsrChildInstancePath(
 	return (renderContext?.instancePath ?? '') + marklessComposedInstancePath(placed);
 }
 
-// The request registry is shared by every component instance, so a child's runs live under its instance path.
-function marklessSsrInstanceRuns(runs: SsrAsyncRuns, prefix: string): SsrAsyncRuns {
-	if (!prefix) return runs;
+/**
+ * The runs of one component's values in the request's registry: its own live under its instance path, those of a
+ * `shared()` the whole request has one of (`requestWide`) under their plain id, so every component waits on one run.
+ */
+export function marklessSsrRequestRuns(
+	renderContext: SsrRenderContext | undefined,
+	requestWide: ReadonlyArray<string>,
+): SsrAsyncRuns {
+	const runs = renderContext?.streaming?.runs;
+	const path = renderContext?.instancePath;
+	if (!runs || !path) return runs ?? new Map();
+	const filed = (graphNodeId: string) => (requestWide.includes(graphNodeId) ? graphNodeId : path + graphNodeId);
 	const scoped: SsrAsyncRuns = {
-		get: (graphNodeId) => runs.get(prefix + graphNodeId),
-		set: (graphNodeId, entry) => (runs.set(prefix + graphNodeId, entry), scoped as never),
+		get: (graphNodeId) => runs.get(filed(graphNodeId)),
+		set: (graphNodeId, entry) => (runs.set(filed(graphNodeId), entry), scoped as never),
 	};
 	return scoped;
 }

@@ -190,12 +190,16 @@ contains <Shell>". Every diagnostic fixture asserts its message text.
 
 The server flushes the document with each still-pending boundary showing its
 @pending arm between its existing comment anchors, and keeps the response
-open. When a boundary settles, the server appends to the same stream:
+open. When a boundary settles, the server appends to the same stream, always
+in this order:
 
     <template m:arm="boundary:N">settled arm html</template>
     <script type="markless/arm" data-boundary="boundary:N">arm records (arm-relative)</script>
     <script type="markless/state-patch" data-graph-node="...">incremental state patch</script>
     <script>__mArm("boundary:N", [boundaries it depends on])</script>
+
+Two boundaries that show one shared value name the same graph node, so a patch
+belongs to the arm records right before it, never to the node alone.
 
 The dependency list is present only when the boundary reads another
 boundary's async values; the executor uses it to order reveals (D8).
@@ -250,6 +254,10 @@ decide):
    answers from the stream, one per value it reads, and asks for none of them
    again, also when the `@pending` is in a component from another file. Only a value's first run may take it: a later run has a new input or
    a save behind it, so it runs for real.
+5. A `shared()` value is loaded once per request, however many components read
+   it: every `@try` that shows it streams its own arm with that one answer. A
+   component's own values, and those of a `shared()` scoped to a widget
+   (`scope: 'subtree'`), are loaded per instance.
 
 ## D7. Navigation
 

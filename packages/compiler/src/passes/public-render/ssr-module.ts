@@ -225,12 +225,25 @@ function branchArmHandleResolution(
 	return `,elementHandleIds:{${ids}},idrefSites:[${siteSources}]`;
 }
 
+// Values of a shared() that is one instance for the whole request, however many components read it.
+function requestWideGraphNodeIds(input: PublicRenderModuleInput, graphNodeIds: ReadonlyArray<string>): string[] {
+	const wide = new Set(
+		input.semanticGraph.sharedDefinitions.flatMap(({ id, scope }) => (scope === 'subtree' ? [] : [id])),
+	);
+	const definitionOf = new Map(
+		input.semanticGraph.graphBindings.map((binding) => [binding.id, binding.sharedDefinitionId]),
+	);
+	return graphNodeIds.filter((graphNodeId) => wide.has(definitionOf.get(graphNodeId) ?? ''));
+}
+
 // The runner registry a component's boundary cases read, declared inside each render function that has them.
 export function ssrAsyncRegistryLines(input: PublicRenderModuleInput): string[] {
 	const definitions = collectSsrAsyncRunnerDefinitions(input);
 	if (definitions.size === 0) return [];
 	return [
-		'const marklessSsrAsyncRuns = marklessSsrRenderContext?.streaming?.runs ?? new Map();',
+		`const marklessSsrAsyncRuns = marklessSsrRequestRuns(marklessSsrRenderContext, ${JSON.stringify(
+			requestWideGraphNodeIds(input, [...definitions.keys()]),
+		)});`,
 		`const marklessSsrAsyncRunnerDefinitions = new Map([${[...definitions]
 			.map(
 				([graphNodeId, definition]) =>
@@ -472,6 +485,7 @@ export function emitPublicSsrRenderModule(
 					'marklessAssertPresentationalRowChild',
 					'marklessSsrBranchArm',
 					'marklessSsrRunAsyncComputed',
+					'marklessSsrRequestRuns',
 					'marklessSsrSettledValues',
 					'marklessSsrAttachSnapshots',
 					'marklessSsrMergeBranches',
@@ -970,7 +984,7 @@ function emitSsrDataLines(
 			]
 				.map(
 					(graphNodeId) =>
-						`{const marklessSsrInput=marklessSsrAsyncRuns.get((marklessSsrRenderContext?.streaming?.runs?(marklessSsrRenderContext?.instancePath??''):'')+${JSON.stringify(graphNodeId)})?.settled;if(marklessSsrInput?.status==='fulfilled')marklessSsrRenderStateValues.set(${JSON.stringify(graphNodeId)},marklessSsrInput.value);}`,
+						`{const marklessSsrInput=marklessSsrAsyncRuns.get(${JSON.stringify(graphNodeId)})?.settled;if(marklessSsrInput?.status==='fulfilled')marklessSsrRenderStateValues.set(${JSON.stringify(graphNodeId)},marklessSsrInput.value);}`,
 				)
 				.join('')}`;
 			const showsError = boundary.errorGraphNodeId

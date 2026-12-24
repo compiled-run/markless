@@ -154,6 +154,55 @@ test('after an early press, each copy of an imported component shows its own val
 	}
 });
 
+for (const press of ['before', 'after'])
+	test(`a shared value several blocks show is loaded once and streams to each, pressed ${press} it lands`, async () => {
+		const page = await browser!.newPage();
+		const errors: string[] = [];
+		const asked: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('request', (request) => request.url().includes('/_markless/values/') && asked.push(request.url()));
+		const release = (name: string) => fetch(`${server!.origin}/api/release`, { method: 'POST', body: name });
+		const text = (at: string) => page.locator(at).textContent();
+		const tap = async () => {
+			await page.click('.tap');
+			await expect.poll(() => text('.tap')).toBe('1');
+		};
+		try {
+			await page.goto(`${server!.origin}/session`, { waitUntil: 'commit' });
+			if (press === 'before') await tap();
+			expect(await text('[data-header="top"]')).toBe('wait');
+			await release('user');
+			await expect.poll(() => text('[data-header="top"]')).toMatch(/^top: user \d+ server$/);
+			const user = (await text('[data-header="top"]'))!.slice('top: '.length);
+			await expect.poll(() => text('[data-header="foot"]')).toBe(`foot: ${user}`);
+			expect(await text('[data-body]')).toBe('wait');
+			if (press === 'after') await tap();
+			await release('stats');
+			await expect.poll(() => text('[data-body]')).toMatch(new RegExp(`^${user}, stats \\d+ server$`));
+			expect(await text('[data-header="top"]')).toBe(`top: ${user}`);
+			expect(await text('[data-header="foot"]')).toBe(`foot: ${user}`);
+			expect([asked, errors]).toEqual([[], []]);
+		} finally {
+			await release('user');
+			await release('stats');
+			await page.close();
+		}
+	});
+
+test('two copies of a widget each load the value of their own subtree shared()', async () => {
+	const { page, errors, asked, release } = await pressEarly('/panes');
+	const panes = () => page.locator('[data-pane]').allTextContents();
+	try {
+		expect(await panes()).toEqual(['wait', 'wait']);
+		await release('pane');
+		await expect.poll(async () => (await panes()).sort()).toEqual(['pane 1 server', 'pane 2 server']);
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('pane');
+		await page.close();
+	}
+});
+
 async function openSettled(path: string) {
 	const page = await browser!.newPage();
 	const errors: string[] = [];
