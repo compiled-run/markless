@@ -318,6 +318,8 @@ export function emitSourceModule(input: {
 	readonly hasBoundSymbols?: boolean;
 	readonly prerenderRecords?: boolean;
 	readonly directCsr?: boolean;
+	/** This module places a component that has an @if, @switch or @try (the analyzer's `placedBlocks`). */
+	readonly placedBlocks?: boolean;
 	/**
 	 * Set where a page resumes from served records: its client render path loads the full render
 	 * data from here on demand, so nothing that merely imports this module downloads it.
@@ -510,7 +512,7 @@ export function emitSourceModule(input: {
 					input.ownerFilePathSymbols,
 				)
 			: '',
-		routeSymbols && !symbolsOnly && input.directCsr === true
+		routeSymbols && !symbolsOnly && input.directCsr === true && input.placedBlocks === true
 			? emitComposedArmRecordsInstall()
 			: null,
 		symbolsOnly && routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
@@ -1114,6 +1116,8 @@ export function resumeModule(input: {
 	readonly installResumeSummary?: boolean;
 	/** This module or a component it renders has a `@pending` a served page can stream (the analyzer's `pendingArms`). */
 	readonly streamsArms?: boolean;
+	/** This module places a component that has an @if, @switch or @try (the analyzer's `placedBlocks`). */
+	readonly placedBlocks?: boolean;
 	// The wake variant serves pages whose container carries no payload
 	// scripts; lean routes read the payload document and must never emit.
 	readonly recordsOnly?: boolean;
@@ -1297,7 +1301,7 @@ export function resumeModule(input: {
 				)
 			: '',
 		routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
-		routeSymbols ? emitComposedArmRecordsInstall() : null,
+		routeSymbols && input.placedBlocks === true ? emitComposedArmRecordsInstall() : null,
 		fillsRecords
 			? `export const ${FILL_COMPILED_RECORDS_EXPORT} = async (root) => {
 	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes(${singleQuoted(COMPILED_RECORDS_MARK)}))) return;
@@ -1384,7 +1388,7 @@ export function emitQueuedResumeContainerEvent(
 	].join('\n');
 }
 
-// A page that composes children re-spells their arm records; explicit because `@markless/web` is `sideEffects: false`.
+// A page placing a component with an @if, @switch or @try re-spells that component's arm records; explicit because `@markless/web` is `sideEffects: false`.
 function emitComposedArmRecordsInstall(): string {
 	return [
 		"import { installMarklessComposedArmRecords } from '@markless/web/fns/instance-scope';",
