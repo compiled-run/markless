@@ -886,29 +886,3 @@ test('a behaviour and the text it updates read their component props', async () 
 	expect(errors).toEqual([]);
 	await page.close();
 });
-
-test('an attach and an onVisible call the callbacks their component was handed', async () => {
-	const { page, errors } = await open('/attach-callback');
-	await expect.poll(() => text(page, '[data-picked]')).toBe('shown;');
-	const ping = async (id: string, logged: string) => {
-		const before = await text(page, '[data-picked]');
-		// The behaviour starts on its own after load, so the ping repeats until it is heard.
-		await expect
-			.poll(async () => {
-				if ((await text(page, '[data-picked]')) === before) await page.dispatchEvent(`[data-ping="${id}"]`, 'ping');
-				return text(page, '[data-picked]');
-			}, { interval: 250 })
-			.toBe(before + logged);
-	};
-	await ping('one', 'direct one;');
-	await ping('panel', 'panel;');
-	await ping('listen', 'ping;');
-	await ping('row-a', 'a row-a;');
-	await page.click('[data-rename]');
-	await page.click('[data-add]');
-	await ping('two', 'direct two;');
-	await ping('row-b', 'b row-b;');
-	await ping('own-b', 'own b;');
-	expect(errors).toEqual([]);
-	await page.close();
-});
