@@ -307,6 +307,60 @@ test('a page reload runner asks the page for its own node and imports nothing of
 	expect(source).not.toContain('server');
 });
 
+test('a component that uses a shared() holding a server read asks the page after a save, as one with its own read does', async () => {
+	const read = `const total = computed(async () => totalFor(2));`;
+	const load = `import { totalFor } from '${SERVER}';`;
+	const compile = (filename: string, source: string, stores?: Awaited<ReturnType<typeof compileTsrxModule>>) =>
+		compileTsrxModule({
+			filename,
+			source,
+			symbols: [],
+			serverModuleImports: [SERVER],
+			...(stores && { importedModuleInterfaces: { './stores.tsrx': stores.moduleGraphInterface } }),
+		});
+	const page = (head: string, body: string, value: string) => `
+import { computed, shared, state } from '@markless/core';
+${head}
+export function Quiet() @{
+	<p>quiet</p>
+}
+export default function Report() @{
+	${body}
+	let sent = state(0);
+	<main>
+		@try { <p>{${value}}</p> } @pending { <p>Loading</p> }
+		<button onClick={() => sent++}>{sent}</button>
+	</main>
+}
+`;
+	const definitions = `
+export const direct = shared(() => { ${read} return { total }; });
+export const through = shared(() => { const inner = direct(); return { total: computed(() => inner.total) }; });
+export const plain = shared(() => { const total = state(1); return { total }; });`;
+	const stores = await compile(
+		'src/stores.tsrx',
+		`import { computed, shared, state } from '@markless/core';\n${load}${definitions}`,
+	);
+	const verdict = async (source: string) => {
+		const compiled = await compile('src/report.tsrx', source, stores);
+		return {
+			asks: compiled.moduleGraphInterface.render.components.flatMap((component) =>
+				component.asksPage ? [component.componentName] : [],
+			),
+			plans: compiled.runtimeDemandMaps['plain-ssr'].actions.map((action) => action.plan?.kind),
+		};
+	};
+	const own = await verdict(page(load, read, 'total'));
+	expect(own.asks).toEqual(['Report']);
+	for (const name of ['direct', 'through']) {
+		const imported = `import { ${name} } from './stores.tsrx';`;
+		expect(await verdict(page(imported, `const store = ${name}();`, 'store.total')), name).toEqual(own);
+	}
+	expect(await verdict(page(load + definitions, 'const store = direct();', 'store.total'))).toEqual(own);
+	const plain = await verdict(page(`import { plain } from './stores.tsrx';`, 'const store = plain();', 'store.total'));
+	expect(plain.asks).toEqual([]);
+});
+
 test('a module with no server module import gets the empty fact', async () => {
 	const { reach: result } = await reach(
 		`

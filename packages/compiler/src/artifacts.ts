@@ -641,6 +641,8 @@ export type SemanticGraphBinding = {
 	readonly functionSource?: string;
 	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
 	readonly writtenAt?: number;
+	/** Published shared() values only: the page asks its own address for this one after a save. */
+	readonly asksPage?: true;
 	// A synthetic computed spelling one run of text: inside @try it waits on its async inputs, not on itself.
 	readonly joinsText?: true;
 	// element() only: the declared type argument was written as an array, so this
