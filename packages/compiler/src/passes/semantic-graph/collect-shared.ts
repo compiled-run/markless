@@ -1106,8 +1106,9 @@ function publishedSharedDefinition(
 	);
 	return {
 		definition,
-		graphBindings: graph.graphBindings.filter(
-			(binding) => binding.sharedDefinitionId === definition.id,
+		// `writtenAt` counts from the start of this file, which no importer holds.
+		graphBindings: graph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId === definition.id ? [{ ...binding, writtenAt: undefined }] : [],
 		),
 		...(methodAliases.length > 0 ? { methodAliases } : {}),
 		...(methodStateReads.length > 0 ? { methodStateReads } : {}),

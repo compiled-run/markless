@@ -488,6 +488,7 @@ export function collectComputedBinding(input: {
 		dependencies,
 		functionSource:
 			inlined?.source ?? (body ? expressionSource(body, state.source) : undefined),
+		writtenAt: (declaredId ?? init).start as number,
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
 	state.graph.graphBindings.push(binding);

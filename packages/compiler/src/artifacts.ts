@@ -478,6 +478,8 @@ export type SemanticComponentPropBinding =
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
 			readonly fixedReads?: {
 				readonly functionSource: string;
+				/** An offset in the source whose scope its names resolve from. */
+				readonly writtenAt: number;
 				readonly dependencies: ReadonlyArray<SemanticGraphDependency>;
 			};
 			// A body local named as a handler whose function the browser cannot rebuild, and the rewrite that it can.
@@ -637,6 +639,8 @@ export type SemanticGraphBinding = {
 	/** What a computed's function can give (an async one: what it settles to), for native builds only. */
 	readonly nativeReturns?: SemanticValueSet;
 	readonly functionSource?: string;
+	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
+	readonly writtenAt?: number;
 	// A synthetic computed spelling one run of text: inside @try it waits on its async inputs, not on itself.
 	readonly joinsText?: true;
 	// element() only: the declared type argument was written as an array, so this

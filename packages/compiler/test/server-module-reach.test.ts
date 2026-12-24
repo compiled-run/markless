@@ -190,6 +190,45 @@ export default function Report() @{
 	expect(result.pageReloads.map((read) => read.graphNodeId)).toEqual(['computed:one', 'computed:two']);
 });
 
+test('a name another component uses for something else changes no verdict', async () => {
+	const page = (prop: string) => `
+import { computed, state } from '@markless/core';
+import { sizeOf } from '${SERVER}';
+function label(id: string) { return 'n' + id; }
+function Count({ ${prop} }: { ${prop}: unknown }) @{
+	<b>{${prop}}</b>
+}
+export function Card({ id }: { id: string }) @{
+	const key = computed(() => label(id));
+	const card = computed(async () => sizeOf(key));
+	<div>@try { <p>{card.name}</p> } @pending { <i>wait</i> }</div>
+}
+export default function Report() @{
+	const rows = computed(() => sizeOf());
+	let list = state(rows);
+	<main><Count ${prop}={list} /><Card id="a" /><button onClick={() => { list++; }}>{list}</button></main>
+}
+`;
+	const verdict = async (prop: string) => {
+		const { serverModuleReach } = await compileTsrxModule({
+			filename: 'pages/report.tsrx',
+			source: page(prop),
+			symbols: [],
+			serverModuleImports: [SERVER],
+			childServerReads: { refused: [] },
+		});
+		return serverModuleReach;
+	};
+	const apart = await verdict('n');
+	expect(apart.browserRunSites).toEqual([]);
+	expect(apart.pageReloads).toEqual([
+		expect.objectContaining({ needs: { componentName: 'Card', props: ['id'] } }),
+	]);
+	expect(await verdict('rows')).toEqual(apart);
+	expect(await verdict('label')).toEqual(apart);
+	expect(await verdict('sizeOf')).toEqual(apart);
+});
+
 test('the same server import read before the page is shown and in a handler names the handler only', async () => {
 	const { reach: result, beforeShownKinds } = await reach(`
 import { state } from '@markless/core';

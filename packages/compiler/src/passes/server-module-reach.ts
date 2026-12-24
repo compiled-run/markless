@@ -22,7 +22,7 @@ import {
 	valueModuleImports,
 } from './semantic-graph/imports.ts';
 import { moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-ast.ts';
-import { serverKnownValue, untracedRead } from './server-known-values.ts';
+import { scopeAt, serverKnownValue, untracedRead } from './server-known-values.ts';
 import { SERVER_ONLY_PROPS_PASS_ID } from './server-only-props.ts';
 
 export type ServerModuleReachInput = {
@@ -122,15 +122,17 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		].flatMap(([local, api]) => (api === 'state' ? [local] : [])),
 	);
 	// A sync computed's value is worked out where it is read, so any read but a state() initial value runs it again.
-	const readsOf = (name: string) =>
-		module.references.filter(
-			(reference) =>
-				reference.name === name &&
-				!reference.inTypePosition &&
-				reference.binding?.scope !== module.rootScope,
-		);
-	const onlyCopiedIntoState = (name: string) => {
-		const reads = readsOf(name);
+	const writtenAt = new Map(input.semanticGraph.graphBindings.map((binding) => [binding.id, binding.writtenAt] as const));
+	const readsOf = (graphNodeId: string) => {
+		const offset = writtenAt.get(graphNodeId);
+		const node = offset === undefined ? null : module.nodeAt(offset);
+		const binding = node && module.bindingOf(node);
+		return binding?.declarations.some((name) => name.start === offset)
+			? binding.references.filter((reference) => !reference.inTypePosition)
+			: [];
+	};
+	const onlyCopiedIntoState = (graphNodeId: string) => {
+		const reads = readsOf(graphNodeId);
 		// A computed the compiler made for markup (no authored name to read) is read wherever that markup redraws.
 		return (
 			reads.length > 0 &&
@@ -167,20 +169,32 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		}
 		return props.size > 0 ? { componentName, props: [...props] } : undefined;
 	};
+	const computedIds = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) => (binding.kind === 'computed' ? [binding.id] : [])),
+	);
 	const beforeShownSymbolIds: string[] = [];
 	const pageReloads: PageReload[] = [];
 	const browserRunSites: BrowserRunSite[] = [];
 	for (const symbol of input.symbolResolver.symbols) {
 		const source = 'source' in symbol ? symbol.source : undefined;
 		if (typeof source !== 'string' || !source) continue;
+		// Showing a prop or a state copies a stored value; only a computed has code behind it.
+		if (symbol.kind === 'dom-update' && !computedIds.has(symbol.graphNodeId)) continue;
+		const span = 'sourceSpan' in symbol ? symbol.sourceSpan : undefined;
+		const scope =
+			scopeAt(module, span?.start ?? ('graphNodeId' in symbol ? writtenAt.get(symbol.graphNodeId) : undefined)) ??
+			module.rootScope;
 		const importSources = serverSourcesOf(
-			[...semantics.read(source).freeNames].flatMap((name) => module.rootScope.find(name) ?? []),
+			[...semantics.read(source).freeNames].flatMap((name) => {
+				const binding = scope.lookup(name);
+				return binding?.scope === module.rootScope ? [binding] : [];
+			}),
 		);
 		if (importSources.size === 0) continue;
 		const runsWhen =
 			symbol.kind === 'sync-computed-derive' &&
 			!(symbol.dependencies?.length ?? 0) &&
-			!onlyCopiedIntoState(symbol.name)
+			!onlyCopiedIntoState(symbol.graphNodeId)
 				? 'the browser works out its value again wherever code that runs after the page wakes reads it (markup it redraws, a handler, another computed)'
 				: browserRunCause(
 						symbol,
@@ -199,7 +213,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 				symbolId: symbol.id,
 				kind: symbol.kind,
 				what:
-					symbol.kind === 'sync-computed-derive' && readsOf(symbol.name).length === 0
+					symbol.kind === 'sync-computed-derive' && readsOf(symbol.graphNodeId).length === 0
 						? `the markup value \`${shortSource(symbol.source)}\``
 						: describeSymbol(symbol),
 				runsWhen: refusal ? `${runsWhen}, and ${refusal}` : runsWhen,

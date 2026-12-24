@@ -637,6 +637,7 @@ export function mintTemplateExpressionComputed(
 		functionSource: guard
 			? `() => (${guard.source}) ? ${expression} : undefined`
 			: `() => ${node && opensWithObjectLiteral(node) ? `(${expression})` : expression}`,
+		...writtenAtField((node?.start as number | undefined) ?? state.currentComponentBodyStart),
 		dependencies: uniqueDependencies(guard ? [...dependencies, ...guard.reads] : dependencies),
 		...(nativeExpression ? { nativeExpression } : {}),
 		...(joinsText ? { joinsText: true as const } : {}),
@@ -649,6 +650,10 @@ export function mintTemplateExpressionComputed(
 		markArmGuardDependencies(graphNodeId, dependencies, guard.reads, state);
 	}
 	return { graphNodeId };
+}
+
+function writtenAtField(offset: number | null): { readonly writtenAt?: number } {
+	return offset === null ? {} : { writtenAt: offset };
 }
 
 function graphReadDependencies(

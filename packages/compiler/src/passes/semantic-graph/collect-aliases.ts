@@ -482,6 +482,7 @@ function recordDefaultedPropComputed(
 			...collectGraphDependencies(fallback, state),
 		],
 		functionSource: `() => ${target} === undefined ? (${defaultSource}) : ${target}`,
+		writtenAt: span.start,
 	});
 	state.graph.componentPropBindings.push({
 		componentId: owner.componentId,

@@ -11,6 +11,8 @@ import { moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-a
 export type ServerKnownComputed = {
 	readonly name: string;
 	readonly functionSource: string;
+	/** Where in the source the names in `functionSource` resolve from; absent when they belong to another file. */
+	readonly writtenAt?: number;
 	/** The local names its graph inputs start from. */
 	readonly inputNames: ReadonlyArray<string>;
 	readonly async?: true;
@@ -52,6 +54,7 @@ export function serverKnownValue(
 		computed.set(id, {
 			name: binding.name,
 			functionSource: binding.functionSource,
+			...(binding.writtenAt === undefined ? {} : { writtenAt: binding.writtenAt }),
 			inputNames: [...new Set((binding.dependencies ?? []).map((dependency) => dependency.local.name))],
 			...(binding.async ? { async: true as const } : {}),
 		});
@@ -72,6 +75,12 @@ function bindingName(
 	return shared ? `${shared.definitionName}.${binding.name}` : binding.name;
 }
 
+/** The scope the code at an offset resolves its names from. */
+export function scopeAt(module: ModuleSemantics, offset: number | undefined): ModuleSemantics['rootScope'] | null {
+	const node = offset === undefined ? null : module.nodeAt(offset);
+	return node && module.scopeOf(node);
+}
+
 /** The first name a computed's own code reads that its inputs, module code or the language do not account for. */
 export function untracedRead(
 	computed: ServerKnownComputed,
@@ -80,14 +89,13 @@ export function untracedRead(
 ): string | undefined {
 	const code = semantics.read(computed.functionSource);
 	if (code.analysisFailed) return computed.name;
+	const scope = scopeAt(module, computed.writtenAt);
 	for (const name of code.freeNames) {
 		if (computed.inputNames.includes(name)) continue;
-		const local = module.references.some(
-			(reference) => reference.name === name && reference.binding && reference.binding.scope !== module.rootScope,
-		);
-		if (local) return name;
-		const declared = module.rootScope.find(name);
+		if (!scope) return name;
+		const declared = scope.lookup(name);
 		if (declared) {
+			if (declared.scope !== module.rootScope) return name;
 			if (module.references.some((reference) => reference.binding === declared && reference.isWrite)) return name;
 			// What a call with no input returns is neither a constant nor something the page loaded.
 			if (declared.import && !computed.async && computed.inputNames.length === 0) return name;
