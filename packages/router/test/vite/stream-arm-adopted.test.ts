@@ -122,6 +122,38 @@ test('a streamed arm the woken runtime adopted before the stream commits it show
 	}
 });
 
+// A page still streaming, pressed once so its runtime is awake; its reads answer when `release` names them.
+async function pressEarly(path: string) {
+	const page = await browser!.newPage();
+	const errors: string[] = [];
+	const asked: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	page.on('request', (request) => request.url().includes('/_markless/values/') && asked.push(request.url()));
+	await page.goto(`${server!.origin}${path}`, { waitUntil: 'commit' });
+	await page.click('.tap');
+	await expect.poll(() => page.locator('.tap').textContent()).toBe('1');
+	const release = (name: string) => fetch(`${server!.origin}/api/release`, { method: 'POST', body: name });
+	return { page, errors, asked, release };
+}
+
+test('after an early press, each copy of an imported component shows its own value as it streams', async () => {
+	const { page, errors, asked, release } = await pressEarly('/cards');
+	const card = (name: string) => page.locator(`[data-card="${name}"]`).textContent();
+	try {
+		expect([await card('slow'), await card('fast')]).toEqual(['wait', 'wait']);
+		await release('fast');
+		await expect.poll(() => card('fast')).toBe('fast 1 server');
+		expect(await card('slow')).toBe('wait');
+		await release('slow');
+		await expect.poll(() => card('slow')).toBe('slow 1 server');
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('fast');
+		await release('slow');
+		await page.close();
+	}
+});
+
 async function openSettled(path: string) {
 	const page = await browser!.newPage();
 	const errors: string[] = [];

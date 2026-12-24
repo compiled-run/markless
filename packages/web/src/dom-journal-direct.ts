@@ -1,6 +1,6 @@
 import type { DomJournalEntry } from '@markless/runtime';
 import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.ts';
-import { marklessPaintProperty } from './control-edit-hold.ts';
+import { marklessControlWriteHeld } from './control-edit-hold.ts';
 
 type DirectJournalTarget = {
 	textContent?: string | null;
@@ -32,7 +32,9 @@ export function applyDirectJournalEntries(
 			if (node.textContent !== text) node.textContent = text;
 		} else if (entry.type === 'setAttr') {
 			marklessWriteAttribute(target, entry.name, marklessAttributeValue(entry.name, entry.value));
-		} else marklessPaintProperty(target, entry.name, entry.value, entry.graphNodeId);
+		} else if (!marklessControlWriteHeld(target, entry)) {
+			(target as Record<string, unknown>)[entry.name] = entry.value;
+		}
 	}
 	return deferred;
 }

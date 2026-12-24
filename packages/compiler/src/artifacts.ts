@@ -805,6 +805,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly idleRecords?: true;
 	/** A component of this module renders an `overlay` mark, itself or through a component it renders. */
 	readonly overlayRecords?: true;
+	/** A component of this module has a `@pending`, itself or through a component it renders. */
+	readonly pendingArms?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
 	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
@@ -851,6 +853,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly idleRecords?: true;
 			/** This component or one it renders carries an `overlay` mark. */
 			readonly overlayRecords?: true;
+			/** This component or one it renders has a `@pending`. */
+			readonly pendingArms?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
 			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
@@ -1422,6 +1426,8 @@ export type SemanticEvent = {
 	}>;
 	// An async handler's rejection renders in this boundary's `@catch`: the nearest one whose @try arm holds the element.
 	readonly handlerCatchBoundaryId?: string;
+	/** The handler is an `async` function written here. */
+	readonly handlerIsAsync?: true;
 	/** The handler can hand back a promise: it is async, or it returns a value that may be one. */
 	readonly handlerReturnsPromise?: true;
 	/** The handler's result is out of sight here (a received prop, an imported or computed function), so it may reject. */
@@ -1444,6 +1450,8 @@ export type SemanticEvent = {
 	readonly inPlaceSubmit?: 'reset' | 'keep' | 'navigate';
 	/** The properties of the event's form field this handler reads or writes. */
 	readonly fieldReads?: ReadonlyArray<FieldProperty>;
+	/** This handler may write a state that field shows after its own run or only at times, so whose write it paints has to be noted. */
+	readonly notesFieldWrites?: true;
 };
 
 export type SemanticGraphDiagnostic = CompilerDiagnostic & {
@@ -3003,6 +3011,8 @@ export type PlannedSymbol =
 			readonly catchRunnerGraphNodeId?: string;
 			/** The handler sees its event's form field as it was at the event. */
 			readonly seesFieldAtEvent?: true;
+			/** And notes its event on the states it writes. */
+			readonly notesFieldWrites?: true;
 	  }
 	| {
 			readonly id: string;
@@ -3029,6 +3039,8 @@ export type PlannedSymbol =
 			readonly catchRunnerGraphNodeId?: string;
 			/** The handler sees its event's form field as it was at the event. */
 			readonly seesFieldAtEvent?: true;
+			/** And notes its event on the states it writes. */
+			readonly notesFieldWrites?: true;
 	  }
 	| {
 			readonly id: string;

@@ -729,6 +729,16 @@ value painted again after a save the edit came after (spec 12). A write from
 anywhere else lands, whatever still runs: a Clear button, Escape, a timer. A
 handler that hands its event on, or that is not compiled to run with the note,
 cannot be told from another writer; the typed text stays while it runs.
+
+Whose write a paint answers is a build fact where it can be. When a handler
+always writes the state its field shows in its own synchronous run, a plain
+assignment that no `if`, `return` or `await` comes before, the paint answers the
+handler that ran last, and nothing is noted. Any other handler of a field that
+shows state notes its event on what it writes (`@markless/web/fns/field-writes`),
+and so does one whose field shows a prop, a shared or stored value or takes a
+spread, one an `async` handler of the same edit runs beside, and every callback
+prop. Only a page with such a handler loads that module.
+
 Choosing a radio button unchecks the one before it without an event, and that
 one's handler still finds it checked.
 

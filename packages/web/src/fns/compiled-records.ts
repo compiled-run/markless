@@ -1,4 +1,4 @@
-import { COMPILED_RECORDS_MARK } from '../../../serializer/src/protocol-compiled-mark.ts';
+import { COMPILED_RECORDS_MARK } from '../../../serializer/src/protocol-constants.ts';
 import { fillCompiledRecords, type RecordSet } from '@markless/serializer/compiled-records';
 
 type RenderData = {

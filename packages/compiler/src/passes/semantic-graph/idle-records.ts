@@ -120,6 +120,23 @@ export function componentsAskingPage(
 	);
 }
 
+/** Components with a `@pending` themselves, or that render a component with one. */
+export function componentsWithPendingArms(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.componentName && chunk.slots.some((slot) => slot.kind === 'async' && slot.armTemplateIds.pending !== undefined)
+				? [chunk.componentName]
+				: [],
+		),
+		importedModuleInterfaces,
+		(component) => component.pendingArms === true,
+	);
+}
+
 /** Components that carry an `overlay` mark themselves, or render a component that does. */
 export function componentsWithOverlays(
 	graph: Pick<SemanticGraphArtifact, 'overlays' | 'componentEdges'>,

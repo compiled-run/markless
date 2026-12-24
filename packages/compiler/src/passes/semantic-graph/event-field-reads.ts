@@ -134,7 +134,8 @@ export function eventFieldReads(
 	return [...reads].sort();
 }
 
-type Span = { readonly start: number; readonly end: number };
+/** `async` is set on a function another one names. */
+type Span = { readonly start: number; readonly end: number; readonly async?: boolean };
 
 function referencesWithin(semantic: ModuleSemantics, span: Span) {
 	return semantic.references.filter(
@@ -151,6 +152,26 @@ export function reachedFunctionSpans(semantic: ModuleSemantics, handler: Span): 
 			if (named && !spans.some((seen) => seen.start <= named.start && named.end <= seen.end)) spans.push(named);
 		}
 	return spans;
+}
+
+/** Whether a handler's own run always makes the assignment whose target starts at `target`. */
+export function writesEachRun(semantic: ModuleSemantics, handler: Span, target: number): boolean {
+	const parentOf = (node: unknown) => semantic.parentOf(node as never) as unknown as AnyNode | null;
+	let node = semantic.references.find((reference) => reference.node.start === target)?.node as unknown as AnyNode | undefined;
+	let parent = node && parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = parentOf(node);
+	}
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node) return false;
+	let run = usedAs(semantic, parent).parent;
+	if (run?.type === 'ExpressionStatement') run = parentOf(run);
+	if (
+		run?.type === 'BlockStatement' &&
+		asNodes(run.body).every(({ type }) => type === 'ExpressionStatement' || type === 'VariableDeclaration')
+	)
+		run = parentOf(run);
+	return !!run && isFunctionNode(run) && run.start === handler.start && run.end === handler.end && run.async !== true;
 }
 
 // The function a name stands for: declared once in this file and never given another value.

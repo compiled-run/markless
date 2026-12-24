@@ -6656,6 +6656,7 @@ export type EventHandlerEmissionInput = {
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
 
 const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
+const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6950,6 +6951,15 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(symbol.notesFieldWrites
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: NOTE_FIELD_WRITES_FN,
+							source: '@markless/web/fns/field-writes',
+						}),
+					]
+				: []),
 			exportNamedDeclarationNode(
 				fieldAtEventNode(symbol, eventHandlerFunctionNode(exportName, isAsync, [
 					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
@@ -7190,7 +7200,9 @@ function fieldAtEventNode(symbol: EventHandlerSymbol, handler: EmissionNode): Em
 			body: [
 				returnStatementNode(
 					callNode(identifierNode(FIELD_AT_EVENT_FN), [
-						identifierNode('context'),
+						symbol.notesFieldWrites
+							? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [identifierNode('context')])
+							: identifierNode('context'),
 						{
 							...handler,
 							type: 'ArrowFunctionExpression',
