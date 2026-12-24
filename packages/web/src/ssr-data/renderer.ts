@@ -207,13 +207,10 @@ export type SsrDataReadContext = {
 	readonly hostSegment?: string;
 	// Inside an arm this render is bringing into the DOM for the first time, so
 	// the components it holds are new instances rather than live ones.
-	readonly freshInstances?: true;
+	readonly freshInstances?: boolean;
 	// The @try blocks this context renders inside, outermost first.
 	readonly enclosingBoundaryIds?: ReadonlyArray<string>;
 };
-
-const freshInside = ({ freshInstances }: Pick<SsrDataReadContext, 'freshInstances'>) =>
-	freshInstances ? { freshInstances } : {};
 
 export type SsrDataStructure = {
 	readonly locators: ReadonlyArray<{
@@ -560,8 +557,8 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 			...(repeat.index !== undefined ? { repeatIndex: repeat.index } : {}),
 			repeatId: repeat.repeatId,
 			repeatOuter: repeat.repeatOuter,
-			...(repeat.key !== undefined ? { repeatKey: repeat.key } : {}),
-			...freshInside(repeat),
+			repeatKey: repeat.key,
+			freshInstances: repeat.freshInstances,
 			enclosingBoundaryIds: repeat.enclosingBoundaryIds,
 			hostSegment: repeat.hostSegment,
 			sharedSeeds: repeat.sharedSeeds,
@@ -704,7 +701,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 									repeatOuter: context.repeatOuter,
 									sharedSeeds: childSeeds,
 									enclosingBoundaryIds: context.enclosingBoundaryIds,
-									...freshInside(context),
+									freshInstances: context.freshInstances,
 									...input.projectionSegment?.(context),
 								})
 							: undefined,
@@ -841,10 +838,9 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 									item: context.repeatItem,
 									index: context.repeatIndex,
 									key: context.repeatKey,
-									...(context.freshInstances ||
-									slot.branchSiteId === input.freshBranchSiteId
-										? { freshInstances: true as const }
-										: {}),
+									freshInstances:
+										context.freshInstances ||
+										slot.branchSiteId === input.freshBranchSiteId,
 								})
 							: ({ html: '', tokens: [] } as RenderedPart),
 						(body): RenderedPart => {
@@ -908,7 +904,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 							return slot.emptyTemplateId
 								? renderChunk(slot.emptyTemplateId, {
 										enclosingBoundaryIds: context.enclosingBoundaryIds,
-										...freshInside(context),
+										freshInstances: context.freshInstances,
 									})
 								: { html: '', tokens: [] };
 						const keyPath = record?.keyPath;
@@ -926,7 +922,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 								// way branch and async keep it: a part's pre-row write rides here.
 								sharedSeeds: context.sharedSeeds,
 								enclosingBoundaryIds: context.enclosingBoundaryIds,
-								...freshInside(context),
+								freshInstances: context.freshInstances,
 								...(keyed
 									? { key: readValuePath(item, keyPath ?? []) }
 									: (typeof __MARKLESS_JOINED_KEYS__ === 'undefined' || __MARKLESS_JOINED_KEYS__) && record?.keyParts
