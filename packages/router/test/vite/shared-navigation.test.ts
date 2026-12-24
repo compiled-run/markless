@@ -35,19 +35,22 @@ async function serveApp(mode: 'region' | 'document'): Promise<BuiltServer> {
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
-	await buildFixture({
-		root,
-	});
+	// The region app builds as a deployed one does, the other under the test run's own NODE_ENV.
+	if (mode === 'region') vi.stubEnv('NODE_ENV', 'production');
+	try {
+		await buildFixture({ root });
+	} finally {
+		vi.unstubAllEnvs();
+	}
 	return startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 }
 
 beforeAll(async () => {
-	[servers.region, servers.document] = await Promise.all([
-		serveApp('region'),
-		serveApp('document'),
-	]);
+	// One after the other: the first sets NODE_ENV for its build.
+	servers.region = await serveApp('region');
+	servers.document = await serveApp('document');
 	browser = await launchBrowser(chromium);
 }, 240_000);
 
@@ -348,6 +351,45 @@ describe.each([
 		await go(page, '[data-go-other]', 'TallyNext');
 		await go(page, '[data-go-other]', 'Tally');
 		await expect.poll(() => count(page)).toBe('2');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+});
+
+describe('an app-scoped shared() whose factory calls an imported function on an imported const, used by its own module and by a page', () => {
+	const picks = (page: Page) =>
+		page.evaluate(() => [document.querySelector('[data-v]')?.textContent, document.querySelector('[data-page]')?.textContent]);
+
+	const openPicks = async (path: string) => {
+		const page = await browser!.newPage();
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(String(error)));
+		await page.goto(`${origin()}${path}`);
+		return { page, errors };
+	};
+
+	test('the server renders the factory value in both modules', async () => {
+		const response = await fetch(`${origin()}/picked`);
+		expect(response.status).toBe(200);
+		const html = await response.text();
+		expect(html).toMatch(/data-v[^>]*>50</);
+		expect(html).toMatch(/data-page[^>]*>50</);
+	});
+
+	test('the resumed page writes the shared state from either module', async () => {
+		const { page, errors } = await openPicks('/picked');
+		await page.click('[data-bump]');
+		await expect.poll(() => picks(page)).toEqual(['52', '52']);
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('a client navigation renders the page in the browser with the factory value', async () => {
+		const { page, errors } = await openPicks('/picked-other');
+		await page.click('[data-home]');
+		await expect.poll(() => picks(page)).toEqual(['50', '50']);
+		await page.click('[data-bump]');
+		await expect.poll(() => picks(page)).toEqual(['52', '52']);
 		expect(errors).toEqual([]);
 		await page.close();
 	});

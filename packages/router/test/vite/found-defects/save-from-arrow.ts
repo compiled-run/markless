@@ -1,9 +1,6 @@
-import { cp, rm } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { resolve } from 'pathe';
 import { expect, test } from 'vitest';
-import { startFixtureDev } from '../../support/fixture-dev.ts';
-import type { FoundDefects, SharedApp } from './shared-app.ts';
+import type { FoundDefects, SharedAppWithDev } from './shared-app.ts';
 
 const fixture = 'save-from-arrow-app';
 
@@ -20,7 +17,7 @@ const PRESSES = {
 	'/saves-from/framed': ['arrow', 'child'],
 };
 
-function tests({ origin, browser, writeApp }: SharedApp) {
+function tests({ origin, browser, devOrigin }: SharedAppWithDev) {
 	async function open(url: string) {
 		const page = await browser().newPage();
 		const errors: string[] = [];
@@ -60,19 +57,11 @@ function tests({ origin, browser, writeApp }: SharedApp) {
 	});
 
 	test('the development server shows the first and second save too', async () => {
-		const root = await writeApp({});
-		await cp(resolve(import.meta.dirname, '../../fixtures', fixture), root, { recursive: true });
-		const dev = await startFixtureDev(root);
-		try {
-			// The first load compiles the page, which can reload it.
-			await (await open(`${dev.origin}/saves-from/own`)).page.close();
-			for (const [path, names] of Object.entries({ '/saves-from/own': ['arrow', 'key'], '/saves-from/beside': ['child'] }))
-				for (const name of names) await twoSavesShow(dev.origin + path, name);
-		} finally {
-			await dev.close();
-			await rm(root, { recursive: true, force: true });
-		}
+		// The first load compiles the page, which can reload it.
+		await (await open(`${devOrigin()}/saves-from/own`)).page.close();
+		for (const [path, names] of Object.entries({ '/saves-from/own': ['arrow', 'key'], '/saves-from/beside': ['child'] }))
+			for (const name of names) await twoSavesShow(devOrigin() + path, name);
 	});
 }
 
-export const saveFromArrow: FoundDefects = { fixture, tests };
+export const saveFromArrow: FoundDefects<SharedAppWithDev> = { fixture, tests };

@@ -1,9 +1,6 @@
-import { cp, rm } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { resolve } from 'pathe';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { startFixtureDev, type FixtureDevServer } from '../../support/fixture-dev.ts';
-import type { FoundDefects, SharedApp } from './shared-app.ts';
+import { describe, expect, test } from 'vitest';
+import type { FoundDefects, SharedApp, SharedAppWithDev } from './shared-app.ts';
 
 // An @if a prop decides, whose content only running it can produce, opens and closes as its caller changes the prop.
 
@@ -12,23 +9,10 @@ const fixture = 'prop-decided-arm-app';
 const slow = { timeout: 45_000 };
 const testTimeout = { timeout: 90_000 };
 
-function tests({ origin, browser, writeApp }: SharedApp) {
+function tests({ origin, browser, devOrigin }: SharedAppWithDev) {
 	describe('built: an @if a prop decides', testTimeout, () => declare(origin, browser));
 
-	describe('dev: an @if a prop decides', testTimeout, () => {
-		let root = '';
-		let server: FixtureDevServer | undefined;
-		beforeAll(async () => {
-			root = await writeApp({});
-			await cp(resolve(import.meta.dirname, '../../fixtures', fixture), root, { recursive: true });
-			server = await startFixtureDev(root);
-		}, 240_000);
-		afterAll(async () => {
-			await server?.close();
-			if (root) await rm(root, { recursive: true, force: true });
-		}, 60_000);
-		declare(() => server!.origin, browser);
-	});
+	describe('dev: an @if a prop decides', testTimeout, () => declare(devOrigin, browser));
 }
 
 function declare(origin: () => string, browser: SharedApp['browser']) {
@@ -245,4 +229,4 @@ function declare(origin: () => string, browser: SharedApp['browser']) {
 	});
 }
 
-export const propDecidedArm: FoundDefects = { fixture, tests };
+export const propDecidedArm: FoundDefects<SharedAppWithDev> = { fixture, tests };
