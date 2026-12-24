@@ -1087,6 +1087,7 @@ function collectBodyFunctionDeclaration(node: AnyNode, state: WalkState): void {
 	if (!id || !name) return;
 	state.graph.localBindings.push({
 		name,
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		kind: 'function',
 		sourceSpan: sourceSpan(id, state.filename),
 	});

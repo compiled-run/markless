@@ -2194,6 +2194,8 @@ export type SemanticOverlay = {
 
 export type SemanticLocalBinding = {
 	readonly name: string;
+	/** The component whose body declares it; absent at module scope. */
+	readonly componentName?: string;
 	readonly kind: 'function' | 'class-instance' | 'dom-node' | 'non-serializable-constant';
 	readonly declarationKind?: SemanticGraphBinding['declarationKind'];
 	readonly sourceSpan?: SourceSpan;
