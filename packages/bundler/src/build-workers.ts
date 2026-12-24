@@ -79,10 +79,17 @@ type Lane = {
 	readonly queue: Job[];
 	/** What this build's jobs have cost so far, by kind of job. */
 	readonly costs: Map<string, Cost>;
+	/** Milliseconds this process's workers of the lane have spent on jobs. */
+	worked: number;
 	/** What the last worker to start took to load its code. */
 	startUp: number;
 	/** How long this thread sat idle while jobs waited, of the time they did lately, and in all since the last worker came. */
-	idle: { readonly ms: number; readonly of: number; readonly lost: number; readonly seen: EventLoopUtilization };
+	idle: {
+		readonly ms: number;
+		readonly of: number;
+		readonly lost: number;
+		readonly seen: EventLoopUtilization;
+	};
 	size: number;
 	unavailable: boolean;
 	readonly start: () => {
@@ -113,6 +120,7 @@ const compiles: Lane = {
 	workers: [],
 	queue: [],
 	costs: new Map(),
+	worked: 0,
 	startUp: 0,
 	idle: { ms: 0, of: 0, lost: 0, seen: performance.eventLoopUtilization() },
 	size: 0,
@@ -149,6 +157,7 @@ const chunkReads: Lane = {
 	workers: [],
 	queue: [],
 	costs: new Map(),
+	worked: 0,
 	startUp: 0,
 	idle: { ms: 0, of: 0, lost: 0, seen: performance.eventLoopUtilization() },
 	size: 0,
@@ -250,6 +259,7 @@ const jobSize = (job: Job): number =>
 	job.kind === 'chunk' ? job.code.length : job.input.source.length;
 
 function recordCost(lane: Lane, job: Job, ms: number): void {
+	lane.worked += ms;
 	for (const kind of [jobKind(job), '']) {
 		const past = lane.costs.get(kind) ?? { ms: 0, size: 0 };
 		lane.costs.set(kind, {
@@ -301,13 +311,28 @@ export function anotherWorkerPays(input: {
 	return input.idleLostMs + ahead > CLEARLY_MORE * input.startUpMs;
 }
 
+/** In a build whose work so far clearly exceeds the start-up of every worker allowed, each waiting job may add one. */
+export function everyWorkerPays(input: {
+	readonly workMs: number;
+	readonly startUpMs: number;
+	readonly size: number;
+}): boolean {
+	return input.workMs > CLEARLY_MORE * input.startUpMs * input.size;
+}
+
 function grow(lane: Lane): void {
-	const { workers, queue, startUp, size, idle } = lane;
+	const { workers, queue, startUp, size, idle, worked } = lane;
 	if (!queue.length || workers.length >= size || !workers.every((entry) => entry.online)) return;
 	const known = lane.costs.get('');
-	if (!known || !idle.of) return;
+	if (!known) return;
+	const waitingMs = waitingWork(lane, known);
+	if (everyWorkerPays({ workMs: worked + waitingMs, startUpMs: startUp, size })) {
+		addWorker(lane);
+		return;
+	}
+	if (!idle.of) return;
 	const pays = anotherWorkerPays({
-		waitingMs: waitingWork(lane, known),
+		waitingMs,
 		startUpMs: startUp,
 		workers: workers.length,
 		idleShare: idle.ms / idle.of,

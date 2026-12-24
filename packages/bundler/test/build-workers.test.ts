@@ -18,6 +18,7 @@ import {
 } from '../src/compile-store.ts';
 import {
 	anotherWorkerPays,
+	everyWorkerPays,
 	compileWorkerPids,
 	createCompileWorkerPool,
 	retireCompileWorkers,
@@ -344,6 +345,16 @@ test('another worker starts only when each worker has clearly more waiting than 
 		expect(pays(startUp / 2, workers, 0.2, startUp)).toBe(false);
 		expect(pays(startUp / 2, workers, 0.2, 2 * startUp)).toBe(true);
 		expect(endsAt(clearly + startUp, workers + 1)).toBeLessThan(endsAt(clearly, workers));
+	}
+});
+
+test('a build with far more work than all workers cost to start may start them all', () => {
+	const startUpMs = 180;
+	for (const size of [1, 3, 7]) {
+		const allStarted = startUpMs * size;
+		expect(everyWorkerPays({ workMs: allStarted, startUpMs, size })).toBe(false);
+		expect(everyWorkerPays({ workMs: 2 * allStarted, startUpMs, size })).toBe(false);
+		expect(everyWorkerPays({ workMs: 2 * allStarted + 1, startUpMs, size })).toBe(true);
 	}
 });
 
