@@ -376,16 +376,14 @@ export async function refreshWhenShown(
 				!nodes.has(record.graphNodeId) &&
 				(record.deriveOnRead || graph.read(record.graphNodeId, []) === undefined)
 			) {
-				const onRead = record as OnReadRecord;
-				fresh.push(onRead);
-				nodes.set(record.graphNodeId, { record: onRead, stale: false, version: 0 });
+				fresh.push(record as OnReadRecord);
+				nodes.set(record.graphNodeId, { record: record as OnReadRecord, stale: false, version: 0 });
 				for (const { graphNodeId } of record.dependencies ?? []) {
 					readers.set(
 						graphNodeId,
 						(readers.get(graphNodeId) ?? new Set()).add(record.graphNodeId),
 					);
-					// One kept current refreshes itself on every write, so its subscription counts as a reader.
-					if (record.deriveOnRead) own.set(graphNodeId, (own.get(graphNodeId) ?? 0) + 1);
+					own.set(graphNodeId, (own.get(graphNodeId) ?? 0) + 1);
 				}
 			}
 		}
@@ -393,9 +391,8 @@ export async function refreshWhenShown(
 	state.scanned = batches.length;
 	// No value is served for a computed only other computeds read: it derives at its first read.
 	for (const record of fresh.filter(
-		(candidate) =>
-			candidate.graphNodeId !== input.computed.graphNodeId &&
-			graph.read(candidate.graphNodeId, []) === undefined,
+		({ graphNodeId }) =>
+			graphNodeId !== input.computed.graphNodeId && graph.read(graphNodeId, []) === undefined,
 	))
 		markStale(record.graphNodeId);
 	markStale(input.computed.graphNodeId);
