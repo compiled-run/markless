@@ -221,7 +221,7 @@ export type DomJournalEntry =
 			readonly locator: string;
 			readonly name: string;
 			readonly value: unknown;
-			/** On a form control's own property: the value it paints. */
+			/** On a form control's own property: the value it paints, when that can be a loaded one. */
 			readonly graphNodeId?: string;
 	  }
 	| {

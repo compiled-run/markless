@@ -147,11 +147,14 @@ test('after a save, only a loaded value is kept off a field typed in meanwhile',
 	// An unrelated handler still waits, which says nothing about whose write this is.
 	const answer = gate();
 	void handle({ type: 'click', target: {} }, () => answer.opened, false);
-	const paint = (graphNodeId: string, value: string) =>
-		applyDirectJournalEntries([{ type: 'setProp', locator: 'field', name: 'value', value, graphNodeId }], () => field);
+	const paint = (graphNodeId: string | undefined, value: string) =>
+		applyDirectJournalEntries([{ type: 'setProp', locator: 'field', name: 'value', value, ...(graphNodeId && { graphNodeId }) }], () => field);
 	paint('computed:note', 'saved');
 	expect(field.live).toBe('typed');
-	paint('state:draft', '');
+	paint('prop:text', 'from a prop');
+	expect(field.live).toBe('from a prop');
+	// The build names no value that cannot be a loaded one.
+	paint(undefined, '');
 	expect(field.live).toBe('');
 	answer.open();
 	void typed;

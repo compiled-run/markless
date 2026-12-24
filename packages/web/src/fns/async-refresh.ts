@@ -57,10 +57,10 @@ function leaving(outgoing: Iterable<unknown>): ((incoming: Iterable<unknown>) =>
 /** What keeps the fields changed since a save while its reload paints; no reload runs before this module has loaded. */
 export const savedEditParts = {
 	leaving,
-	// What `state()` holds still shows, whoever wrote it; only the reload's own write is held.
+	// Only the reload's own write is held: the build names the value of every write that may be one.
 	hold(target, name, graphNodeId) {
 		const edited = savedEdits.fields as Set<unknown> | undefined;
-		if (!edited?.size || (graphNodeId !== undefined && !showsLoadedValue(graphNodeId))) return false;
+		if (!edited?.size || graphNodeId === undefined || !showsLoadedValue(graphNodeId)) return false;
 		if (name === 'selected') return edited.has((target as HTMLOptionElement).closest('select'));
 		if (name !== 'value' && name !== 'checked') return false;
 		if (edited.has(target)) return true;

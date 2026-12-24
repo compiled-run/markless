@@ -490,7 +490,10 @@ across all three cases:
   chose, with its cursor and selection, when the refresh would write its value
   or rebuild the block it is in; the save was sent without that change. Fields
   they did not touch since show the new value. Only a loaded value, or one
-  worked out from one, is kept off; what `state()` holds still shows. In a rebuilt block an edit moves to the field with the same `id`, or
+  worked out from one, is kept off; what `state()` holds still shows. The
+  compiler names the painted value on a bound `value`, `checked` or `selected`
+  only when it can be such a value: one from a prop or another file's helper
+  counts, as one file cannot tell. A write that names none lands. In a rebuilt block an edit moves to the field with the same `id`, or
   to the only one of the same kind, name and label; among repeated fields, to
   the only one served with the same value. When none is certain, the new field
   shows the new value. Validated by `packages/router/test/vite/typed-stays.test.ts`.

@@ -33,6 +33,7 @@ import {
 	type DomBindingEmissionInput,
 } from '../src/passes/symbol-modules.ts';
 import type { PlannedSymbol } from '../src/artifacts.ts';
+import { compileTsrxModule } from '../src/index.ts';
 
 type DomUpdateSymbol = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>;
 
@@ -218,7 +219,8 @@ function bothPaths(fixture: Fixture): Paths {
 	const spliced = artifact.modules.find((module) => module.kind === 'dom-update');
 	if (!spliced) throw new Error(`fixture ${fixture.name} produced no dom-update module`);
 
-	const input: DomBindingEmissionInput = { symbol, sourceFileName: SOURCE_FILE_NAME };
+	// Compiled with no graph, so nothing says the value is not a loaded one.
+	const input: DomBindingEmissionInput = { symbol, sourceFileName: SOURCE_FILE_NAME, mayBeLoaded: true };
 	const emitted = emitDomBindingModuleNodes(input);
 
 	return {
@@ -420,4 +422,52 @@ test('the marker comment survives a reparse of the printed leaf', () => {
 	// fixpoint check above would still pass on a module missing the marker the
 	// golden pins, so it is asserted separately.
 	expect(reprint(paths.printed)).toContain('/* text update leaf marker: type: "setText" */');
+});
+
+const boundField = async (declarations: string, attribute: string, parameters = '') => {
+	const { symbolModules } = await compileTsrxModule({
+		filename: SOURCE_FILE_NAME,
+		buildId: 'bound-field',
+		resolverId: 'bound-field',
+		symbols: [],
+		source: `import { computed, state } from '@markless/core';
+
+export default function Page(${parameters}) @{
+	let draft = state('');
+	${declarations}
+	<main>
+		<input ${attribute} onInput={(event) => (draft = event.currentTarget.value)} />
+	</main>
+}
+`,
+	});
+	const name = attribute.slice(0, attribute.indexOf('='));
+	return symbolModules.modules.flatMap((module) =>
+		module.kind === 'dom-update' && module.source.includes(`name: "${name}"`)
+			? [module.source.replaceAll(module.exportName, 'update')]
+			: [],
+	);
+};
+const unnamed = (name: string) => `export function update(context) {
+  return { type: "setProp", locator: context.domUpdate?.hostNodeId ?? "h1", name: "${name}", value: context.value };
+}`;
+const loaded = "const note = computed(async () => (await fetch('/note')).text());";
+
+test.each([
+	['state', '', 'value={draft}', 'value'],
+	['a computed over state', 'const loud = computed(() => draft.toUpperCase());', 'value={loud}', 'value'],
+	['an expression over state', '', "checked={draft === 'on'}", 'checked'],
+	['state, on a page that also loads a value', loaded, 'value={draft}', 'value'],
+])('a field that shows %s compiles as if no reload could write it', async (_, declarations, attribute, name) => {
+	const modules = await boundField(declarations, attribute);
+	expect(modules).toEqual([unnamed(name)]);
+});
+
+test.each([
+	['a loaded value', loaded, 'value={note.value}', ''],
+	['a computed over a loaded value', `${loaded}\n\tconst loud = computed(() => note.value.toUpperCase());`, 'value={loud}', ''],
+	['a prop, which another file may fill with one', '', 'value={text}', '{ text }: { readonly text: string }'],
+])('a field that shows %s names it', async (_, declarations, attribute, parameters) => {
+	const modules = await boundField(declarations, attribute, parameters);
+	expect(modules).toEqual([expect.stringContaining('graphNodeId: context.domUpdate?.graphNodeId')]);
 });
