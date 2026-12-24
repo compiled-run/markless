@@ -328,9 +328,14 @@ export async function refreshWhenShown(
 		const id = node.record.graphNodeId;
 		// A read while the derive settles still answers the held value; the next one derives.
 		if (node.pending) return graph.pullBeforeRead!(id, () => pull(node));
+		const waits = [prepare(node)];
+		// Reading a stale source starts its own derive, which this one waits for.
+		for (const { graphNodeId } of node.record.dependencies ?? []) {
+			const source = nodes.get(graphNodeId);
+			if (source?.stale) waits.push((graph.read(graphNodeId), source.pending));
+		}
 		// A derive the page already loaded answers this read.
-		if (!node.derive) void prepare(node);
-		const derived = node.derive && deriveSyncComputedNow(at(node.record), node.derive);
+		const derived = !waits.some(Boolean) && deriveSyncComputedNow(at(node.record), node.derive!);
 		if (derived === true) node.stale = false;
 		else if (derived) {
 			const version = node.version;
@@ -349,7 +354,7 @@ export async function refreshWhenShown(
 			graph.pullBeforeRead!(id, () => pull(node));
 			const cleared = () => void (node.pending = undefined);
 			// Held in pending, so a flip settling the write observers waits for this derive too.
-			node.pending = Promise.resolve(prepare(node))
+			node.pending = Promise.all(waits)
 				.then(() => (node.stale ? refresh(node) : undefined))
 				.then(cleared, cleared);
 		}
