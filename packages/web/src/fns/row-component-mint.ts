@@ -1561,6 +1561,8 @@ export async function commitMintedRow(
 type EnclosingWidgets = {
 	readonly instancePath: string;
 	readonly roots: ReadonlyMap<string, string>;
+	/** Live widgets exist, but nothing on the page says where this repeat stands among them. */
+	readonly unplaced?: boolean;
 };
 
 /**
@@ -1611,6 +1613,7 @@ export function enclosingWidgetsFor(
 		if (registry.rootPaths.size === 0) return { instancePath, roots: new Map() };
 		const roots = new Map(instanceScope.marklessEnclosingWidgetRoots(instancePath, registry));
 		const rowPath = rowEdgeInstancePath(surface, repeat);
+		const unplaced = rowPath === undefined && !hosts?.size;
 		for (const [definitionId, rootPath] of instanceScope.marklessWidgetRootsAroundPaths(
 			registry,
 			rowPath === undefined
@@ -1620,7 +1623,7 @@ export function enclosingWidgetsFor(
 			if (!roots.has(definitionId)) roots.set(definitionId, rootPath);
 		// A widget the page itself roots is spelled bare, which is already its live instance.
 		for (const [id, rootPath] of registry.rootPaths) if (rootPath === '' && !roots.has(id)) roots.set(id, '');
-		return { instancePath, roots };
+		return { instancePath, roots, ...(unplaced && { unplaced }) };
 	});
 }
 
@@ -1659,14 +1662,14 @@ function hostInstancePathsAround(
 	return paths;
 }
 
-// A subtree-scoped definition whose composed id still names no instance belongs
-// to neither a root the row is nor a live ancestor, so its nodes would be a
-// second instance nothing else reads.
+// A part outside every root of its family reads the page-space node, as the server draws it; only a row
+// whose place among the live widgets is unknown could be standing inside one it missed.
 export function assertRowWidgetsResolved(
 	repeat: ResumeKeyedRepeatRecord,
 	state: ProtocolStatePayload,
 	enclosing: EnclosingWidgets,
 ): void {
+	if (!enclosing.unplaced) return;
 	for (const definition of state.sharedDefinitions ?? []) {
 		if (definition.scope !== 'subtree') continue;
 		if (definition.id.startsWith('shared:') && enclosing.roots.get(definition.id) !== '')
@@ -1769,7 +1772,8 @@ async function mergeMintedWidgetRoots(
 			);
 		instanceScope.marklessNoteWidgetRoot(registry, id, rootPath);
 	};
-	for (const [id, rootPath] of composed?.rootPaths ?? []) note(id, rootPath);
+	// The composition also holds the shorter paths it passed through, which name nothing on the page.
+	for (const [id, rootPath] of composed?.rootPaths ?? []) if (id.startsWith(rowSegment)) note(id, rootPath);
 	// Composition answers for the roots it merged; a definition the row serves
 	// outright - a root the row IS - is filed the way the graph files its own.
 	for (const definition of definitions) {
