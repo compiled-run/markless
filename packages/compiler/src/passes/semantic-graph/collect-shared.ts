@@ -37,11 +37,23 @@ import {
 	sharedReferenceOutsideComponentDiagnostic,
 	sharedReferenceShadowedDiagnostic,
 	sharedSeedUnresolvedValueDiagnostic,
+	sharedSetterDiagnostic,
+	sharedReturnsTwiceDiagnostic,
 	unboundCallbackSlotDiagnostic,
 	unboundSharedCallDiagnostic,
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
-import { collectComputedBinding } from './collect-state.ts';
+import { collectGraphDependencies } from './collect-async.ts';
+import { collectComputedBinding, declareComputed } from './collect-state.ts';
+import {
+	factoryLocals,
+	isFixedValue,
+	isFunctionValue,
+	localsUsedBy,
+	methodSource,
+	moduleFunctionName,
+	type FactoryLocal,
+} from './shared-factory-locals.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedModuleAst } from './shared-ast.ts';
@@ -1163,7 +1175,9 @@ function methodSpanTest(
 	definition: SemanticSharedDefinition,
 ): (span: SourceSpan | undefined) => boolean {
 	const methodSpans = (definition.returnProperties ?? []).flatMap((property) =>
-		property.kind === 'method' && property.sourceSpan ? [property.sourceSpan] : [],
+		property.kind === 'method' && property.sourceSpan
+			? [property.sourceSpan, ...(property.usedSpans ?? [])]
+			: [],
 	);
 	return (span) =>
 		span !== undefined &&
@@ -1933,16 +1947,26 @@ function collectSharedReturnProperties(input: {
 }): SemanticSharedReturnProperty[] {
 	const returns = sharedReturnExpressions(input.factory);
 	if (returns.length === 0) return [];
+	if (returns.length > 1) {
+		const name = input.state.graph.sharedDefinitions.find(({ id }) => id === input.definitionId)?.name ?? '';
+		input.state.graph.diagnostics.push(
+			sharedReturnsTwiceDiagnostic(name, sourceSpan(returns[1]!, input.state.filename)),
+		);
+	}
 
 	const seeds = factorySeedObjects(input.factory, input.state);
+	const locals = factoryLocals(input.factory, input.state);
 	const properties: SemanticSharedReturnProperty[] = [];
-	for (const returned of returns) {
+	for (const argument of returns) {
+		const named = locals.get(getIdentifierName(argument) ?? '');
+		const returned = named?.kind === 'object' ? named.node : argument;
 		if (returned.type === 'ObjectExpression') {
 			properties.push(
 				...collectReturnedObjectProperties({
 					node: returned,
 					definitionId: input.definitionId,
 					seeds,
+					locals,
 					state: input.state,
 				}),
 			);
@@ -2174,6 +2198,7 @@ function collectReturnedObjectProperties(input: {
 	readonly node: AnyNode;
 	readonly definitionId: string;
 	readonly seeds: ReadonlyMap<string, AnyNode>;
+	readonly locals: ReadonlyMap<string, FactoryLocal>;
 	readonly state: WalkState;
 }): SemanticSharedReturnProperty[] {
 	const properties: SemanticSharedReturnProperty[] = [];
@@ -2199,25 +2224,68 @@ function collectReturnedObjectProperties(input: {
 		const name = objectPropertyKey(property.key as AnyNode | undefined);
 		if (!name) continue;
 
-		const value = property.value as AnyNode | undefined;
-		if (!value) continue;
+		const authored = property.value as AnyNode | undefined;
+		if (!authored) continue;
 
+		if (property.kind === 'set') {
+			input.state.graph.diagnostics.push(sharedSetterDiagnostic(name, property, input.state.filename));
+			continue;
+		}
+		if (property.kind === 'get') {
+			const returned = onlyReturn(authored);
+			const path = returned && resolveGraphPath(expressionSource(returned, input.state.source), bindings, aliases);
+			properties.push(
+				path
+					? {
+							kind: 'graph',
+							name,
+							source: expressionSource(returned, input.state.source),
+							graphNodeId: path.binding.id,
+							path: path.path,
+							sourceSpan: sourceSpan(returned, input.state.filename),
+						}
+					: derivedProperty(name, authored.body as AnyNode, input),
+			);
+			continue;
+		}
+
+		const named = input.locals.get(getIdentifierName(authored) ?? '');
+		const value = named?.kind === 'function' || named?.kind === 'value' ? named.node : authored;
 		const propertySource = expressionSource(property, input.state.source);
+		const outside = named ? undefined : moduleFunctionName(authored, input.state);
+		if (outside) {
+			properties.push({
+				kind: 'method',
+				name,
+				source: `${name}(...values) { return ${outside}(...values); }`,
+				sourceSpan: sourceSpan(property, input.state.filename),
+			});
+			continue;
+		}
 
 		if (property.method === true || isFunctionValue(value)) {
+			const used = localsUsedBy(value, input.locals, input.state);
+			const rewritten =
+				used.length > 0 || named !== undefined || (value.body as AnyNode | undefined)?.type !== 'BlockStatement';
 			// A method is inlined into every handler that calls it, so every read
 			// in its body must resolve to a graph node. The generic walk only
 			// records reads at assignment sites, which leaves a method local
 			// (`const next = s.checked !== true`) closing over the factory local.
-			collectExpressionReads(value.body as AnyNode | undefined, input.state);
+			for (const node of [value, ...used.map((entry) => entry.node)])
+				if (isFunctionValue(node) || node.type === 'FunctionDeclaration')
+					collectExpressionReads(node.body as AnyNode | undefined, input.state);
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
 			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value as never) : undefined;
-			const globalNames = unboundReferenceNames(input.state, value);
+			const globalNames = [
+				...new Set([value, ...used.map((entry) => entry.node)].flatMap((node) => unboundReferenceNames(input.state, node))),
+			].sort();
+			const usedSpans = used.flatMap((entry) => sourceSpan(entry.node, input.state.filename) ?? []);
 			properties.push({
 				kind: 'method',
 				name,
-				source: propertySource,
-				sourceSpan: sourceSpan(property, input.state.filename),
+				source: rewritten ? methodSource(name, value, used, input.state) : propertySource,
+				sourceSpan: sourceSpan(named ? value : property, input.state.filename),
+				...(usedSpans.length > 0 ? { usedSpans } : {}),
 				...(value.async === true ? { async: true as const } : {}),
 				...(globalNames.length > 0 ? { globalNames } : {}),
 				...(nativeStatements
@@ -2262,7 +2330,11 @@ function collectReturnedObjectProperties(input: {
 		}
 
 		const resolved = resolveGraphPath(valueSource, bindings, aliases);
-		if (!resolved) continue;
+		if (!resolved) {
+			if (isFixedValue(value) || collectGraphDependencies(value, input.state).length > 0)
+				properties.push(derivedProperty(name, value, input));
+			continue;
+		}
 
 		properties.push({
 			kind: 'graph',
@@ -2275,6 +2347,50 @@ function collectReturnedObjectProperties(input: {
 	}
 
 	return properties;
+}
+
+// `get total() { return count * 2; }` and `total: count * 2` follow the state they read, as a computed() does.
+function derivedProperty(
+	name: string,
+	value: AnyNode,
+	input: {
+		readonly locals: ReadonlyMap<string, FactoryLocal>;
+		readonly definitionId: string;
+		readonly state: WalkState;
+	},
+): SemanticSharedReturnProperty {
+	const { state } = input;
+	const taken = state.graph.graphBindings.some(
+		(binding) => binding.sharedDefinitionId === input.definitionId && binding.name === name,
+	);
+	const used = localsUsedBy(value, input.locals, state);
+	const text = expressionSource(value, state.source);
+	const helpers = used.map(({ source }) => source).join(' ');
+	const binding = declareComputed({
+		name: taken ? `${name}$returned` : name,
+		functionSource:
+			value.type === 'BlockStatement'
+				? `() => {${helpers} ${text.slice(1)}`
+				: helpers
+					? `() => {${helpers} return (${text}); }`
+					: `() => (${text})`,
+		declarationKind: 'const',
+		reads: [value, ...used.map((entry) => entry.node)],
+		state,
+	});
+	return {
+		kind: 'graph',
+		name,
+		source: text,
+		graphNodeId: binding.id,
+		path: [],
+		sourceSpan: sourceSpan(value, state.filename),
+	};
+}
+
+function onlyReturn(getter: AnyNode): AnyNode | undefined {
+	const [statement, more] = asNodes((getter.body as AnyNode | undefined)?.body);
+	return statement?.type === 'ReturnStatement' && !more ? (statement.argument as AnyNode) : undefined;
 }
 
 function spreadReturnProperties(input: {
@@ -2363,11 +2479,6 @@ function objectPropertyKey(node: AnyNode | undefined): string | null {
 	if (typeof node.name === 'string') return node.name;
 	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
 	return null;
-}
-
-function isFunctionValue(node: AnyNode | undefined): boolean {
-	if (!node) return false;
-	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
 }
 
 // `undefined as ((next: boolean) => void) | undefined` — the declaration form

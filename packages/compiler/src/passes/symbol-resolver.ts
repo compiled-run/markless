@@ -851,7 +851,7 @@ function inlineInstanceMethodCalls(
 			if (replaced === emitted) continue;
 			emitted = replaced;
 			if (dispatches) awaits = true;
-			if (property.sourceSpan) spans.push(property.sourceSpan);
+			spans.push(...(property.sourceSpan ? [property.sourceSpan] : []), ...(property.usedSpans ?? []));
 			// The definition file the body was adopted from. A body from THIS file
 			// is the supported same-module inline; a body from another file arrived
 			// with its own module scope, which this module does not have.

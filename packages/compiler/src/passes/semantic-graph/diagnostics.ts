@@ -2891,3 +2891,64 @@ export function catchErrorFieldLostDiagnostic(input: {
 		docsUrl: 'https://markless.dev/errors/MARKLESS_CATCH_ERROR_FIELD_LOST',
 	});
 }
+
+export function sharedSetterDiagnostic(name: string, node: AnyNode, filename: string): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_SETTER_UNSUPPORTED',
+		title: 'A shared() value cannot have a setter',
+		message: `This shared() returns \`set ${name}(…)\`, and assigning to it from a page would not run the setter.`,
+		why: 'A handler changes shared state through the state itself or through a method, which the build copies into the handler. An assignment has no call to copy.',
+		span: sourceSpan(node, filename),
+		suggestion: `Write a method instead, such as \`set${name[0]!.toUpperCase()}${name.slice(1)}(value) { … }\`, and call it. If the setter only assigns the state, return the state as \`${name}\` and assign that.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_SETTER_UNSUPPORTED',
+	});
+}
+
+export function sharedCallUnnamedDiagnostic(
+	name: string,
+	source: string,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_CALL_UNBOUND',
+		title: 'a shared() call must be bound to a name',
+		message: `\`${source}\` is used where it is called, but a shared() value is followed only through a name of its own.`,
+		why: 'Reads and writes of a shared instance resolve through the name the call was bound to. A call used in place names nothing, so its page would fail when it is asked for.',
+		span,
+		suggestion: `Bind the call at the top of the component, \`const ${name}Instance = ${source};\`, and use \`${name}Instance\` here.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_CALL_UNBOUND',
+	});
+}
+
+export function sharedMethodInMarkupDiagnostic(
+	instance: string,
+	method: string,
+	where: 'body' | 'markup',
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+		title: 'Markup cannot call a method of a shared() value',
+		message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}()\`, but a method of a shared() value runs only from a handler.`,
+		why: 'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
+		span,
+		suggestion: `Return it as a getter, \`get ${method}() { … }\`, and read \`${instance}.${method}\` without calling it.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
+	});
+}
+
+export function sharedReturnsTwiceDiagnostic(
+	name: string,
+	span: SourceSpan | undefined,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_RETURNS_TWICE',
+		title: 'A shared() function must return in one place',
+		message: `shared() definition "${name}" returns in more than one place, and the build cannot tell which one a page gets.`,
+		why: 'What a shared() function returns is read while the page is built, so pages can be wired to its state and methods before any of it runs.',
+		span,
+		suggestion:
+			'Return one object at the end, and put the condition inside its methods or getters, where it is asked each time.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_RETURNS_TWICE',
+	});
+}

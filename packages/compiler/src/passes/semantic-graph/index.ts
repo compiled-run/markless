@@ -133,6 +133,7 @@ import {
 	collectManagedAriaBusyDiagnostics,
 } from './async-refresh-facts.ts';
 import { collectSubmitHoldFacts } from './submit-hold-marks.ts';
+import { reportSharedCallSites } from './shared-call-sites.ts';
 import { collectInPlaceForms } from './in-place-forms.ts';
 import { buildResultImports, collectBuildResultCalls } from './build-results.ts';
 import { serverOnlyPropReads } from './server-only-prop-reads.ts';
@@ -291,6 +292,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 
 	graph.diagnostics.push(...collectRenderPropCallDiagnostics(state));
 	collectDirectSharedReferencesOutsideComponents(statements, state);
+	reportSharedCallSites(statements, state);
 	collectSharedCallbackBindings(state);
 	relayWidgetCallbackProps({
 		componentEdges: graph.componentEdges,

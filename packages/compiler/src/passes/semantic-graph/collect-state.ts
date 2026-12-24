@@ -504,6 +504,40 @@ export function collectComputedBinding(input: {
 	return binding;
 }
 
+/** A computed nothing declares with `computed()`: a getter, or an expression over state. */
+export function declareComputed(input: {
+	readonly name: string;
+	readonly functionSource: string;
+	readonly declarationKind: SemanticGraphBinding['declarationKind'];
+	readonly reads: ReadonlyArray<AnyNode>;
+	readonly state: WalkState;
+}): SemanticGraphBinding {
+	const { name, state, reads } = input;
+	const binding: SemanticGraphBinding = {
+		id: graphBindingId('computed', name, state),
+		name: graphBindingName(name, state),
+		kind: 'computed',
+		...declaringComponent(state),
+		...sharedScope(state),
+		declarationKind: input.declarationKind,
+		writable: false,
+		async: false,
+		asyncCapable: false,
+		dependencies: reads.flatMap((node) => collectGraphDependencies(node, state)),
+		functionSource: input.functionSource,
+	};
+	state.graph.graphBindings.push(binding);
+	for (const read of reads) {
+		state.pendingComputedDependencies.push({
+			graphNodeId: binding.id,
+			body: read,
+			sharedDefinitionId: state.currentSharedDefinitionId,
+		});
+		collectExpressionReads(read, state);
+	}
+	return binding;
+}
+
 // A body function the recipe calls is spliced in, unless it writes; that one stays a capture to refuse.
 function inlineRecipeLocals(body: AnyNode, state: WalkState) {
 	const spliced = inlineRenderLocals(body, state, {
