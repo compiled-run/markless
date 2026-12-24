@@ -1249,6 +1249,12 @@ function composedBoundaryArmRecords(
 					qualifyRead({ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath }),
 				)),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
+			...(repeat.rowElementHandles && {
+				rowElementHandles: repeat.rowElementHandles.map((handle) => ({
+					...handle,
+					handleId: marklessWidgetHandleId(handle.handleId, instancePath, registry),
+				})),
+			}),
 			...(routes.length > 0 && {
 				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
 			}),

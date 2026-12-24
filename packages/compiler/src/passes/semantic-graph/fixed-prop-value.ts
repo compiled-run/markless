@@ -4,7 +4,7 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../../artifact-helpers/graph-paths.ts';
-import type { SemanticGraphDependency } from '../../artifacts.ts';
+import type { SemanticComponentPropBinding } from '../../artifacts.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { expressionReadNames } from './collect-expressions.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
@@ -20,7 +20,7 @@ import type { WalkState } from './types.ts';
 export function fixedPropValue(
 	expression: AnyNode,
 	state: WalkState,
-): { readonly fixedReads?: { readonly functionSource: string; readonly dependencies: ReadonlyArray<SemanticGraphDependency> } } | null {
+): Pick<Extract<SemanticComponentPropBinding, { readonly fixedReads?: unknown }>, 'fixedReads'> | null {
 	const inlined = inlineRenderLocals(expression, state);
 	if (inlined.kind !== 'inlined') return null;
 	const pageProps =
@@ -37,7 +37,7 @@ export function fixedPropValue(
 	if (!fixed) return null;
 	const dependencies = nodes.flatMap((node) => collectGraphDependencies(node, state));
 	return dependencies.length > 0
-		? { fixedReads: { functionSource: `() => (${inlined.source})`, dependencies } }
+		? { fixedReads: { functionSource: `() => (${inlined.source})`, writtenAt: expression.start as number, dependencies } }
 		: {};
 }
 

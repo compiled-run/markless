@@ -96,16 +96,25 @@ export function componentsWithUpdateMoments(
 
 /** Components with an async value the page asks its own address for after a save, or that render a component with one. */
 export function componentsAskingPage(
-	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'componentEdges'>,
+	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'componentEdges' | 'sharedInstances' | 'composedSharedInstances'>,
 	pageReloads: ReadonlyArray<{ readonly graphNodeId: string }>,
 	importedModuleInterfaces: ImportedInterfaces,
 ): ReadonlySet<string> {
 	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	const asking = graph.graphBindings.filter((binding) => binding.asksPage || reloads.has(binding.id));
+	const definitions = new Set(asking.flatMap((binding) => binding.sharedDefinitionId ?? []));
+	// A definition whose factory resolves one of these asks through it.
+	for (const definitionId of definitions)
+		for (const instance of graph.composedSharedInstances ?? [])
+			if (instance.composedBy && instance.definitionId === definitionId) definitions.add(instance.composedBy);
 	return componentsRenderingAny(
 		graph,
-		graph.graphBindings.flatMap((binding) =>
-			binding.componentName && reloads.has(binding.id) ? [binding.componentName] : [],
-		),
+		[
+			...asking.flatMap((binding) => binding.componentName ?? []),
+			...graph.sharedInstances.flatMap((instance) =>
+				instance.componentName && definitions.has(instance.definitionId) ? [instance.componentName] : [],
+			),
+		],
 		importedModuleInterfaces,
 		(component) => component.asksPage === true,
 	);

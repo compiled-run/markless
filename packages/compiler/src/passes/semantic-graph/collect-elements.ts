@@ -53,7 +53,7 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectAttachDefaultStart, isProjectedChildren } from './attach-start.ts';
 import { collectComponentEdge, receivedHandlerRelay } from './collect-components.ts';
-import { namedHandler } from './named-handler.ts';
+import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import {
 	detachedContentMode,
 	isDeclarativeShadowRoot,
@@ -1592,6 +1592,10 @@ function collectAttribute(
 							}
 						: eventHandlerExpression(entry, state);
 			const factoryCall = named?.kind === 'factory' ? entry : undefined;
+			const moduleCall =
+				named?.kind === 'function' && named.moduleName
+					? moduleHandlerCall(named.moduleName, 1)
+					: undefined;
 			const syncPolicy = extractSyncPolicy(handler?.node, state);
 			const hasSyncPolicyCandidate = handler
 				? hasSyncEventPolicyCandidate(handler.node) ||
@@ -1638,11 +1642,11 @@ function collectAttribute(
 				: null;
 			const inlined = factoryCall
 				? factory
-				: handler && !relayed
+				: handler && !relayed && !moduleCall
 					? inlineHandlerRenderLocals(handler.node, state, attributeName)
 					: null;
 			// A handler named by a body function reads at its definition, which the attribute walk never visits.
-			if (handler && !relayed && !factoryCall && handler.node !== entry)
+			if (handler && !relayed && !factoryCall && !moduleCall && handler.node !== entry)
 				collectDefinitionReads(handler.node, state);
 			state.graph.events.push({
 				id: `event:${state.nextEventId++}`,
@@ -1651,7 +1655,7 @@ function collectAttribute(
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				...(handler
 					? {
-							handlerSource: relayed?.source ?? inlined?.source ?? handler.source,
+							handlerSource: moduleCall?.source ?? relayed?.source ?? inlined?.source ?? handler.source,
 							handlerSpan: handler.span,
 						}
 					: {}),
@@ -1685,8 +1689,8 @@ function collectAttribute(
 				...(relayed ? { relayedPropName: relayed.propName } : {}),
 				handlerParameters: relayed
 					? [relayed.parameter]
-					: factory
-						? factory.parameters
+					: (factory ?? moduleCall)
+						? (factory ?? moduleCall)!.parameters
 					: handler
 						? handlerParameterNames(handler.node)
 						: [],
@@ -1704,7 +1708,7 @@ function collectAttribute(
 		if (
 			state.currentComponentName &&
 			normalizeEventName(attributeName) === PROTOCOL_VISIBLE_EVENT_NAME &&
-			callsPropRead(expressionValue, state, readsBefore)
+			callsPropRead(expressionValue, state, readsBefore, true)
 		)
 			state.behaviorCallbackComponentNames.add(state.currentComponentName);
 		walk(expressionValue, state);
@@ -2787,6 +2791,8 @@ function callsPropRead(
 	expression: AnyNode | undefined,
 	state: WalkState,
 	readsFrom: number,
+	// A prop given by name is itself the handler, so it is called without a call written here.
+	givenByName = false,
 ): boolean {
 	if (!expression) return false;
 	const props = new Set(
@@ -2801,6 +2807,7 @@ function callsPropRead(
 	if (props.size === 0) return false;
 	let calls = false;
 	const isProp = (node: AnyNode) => props.has(expressionSource(node, state.source));
+	if (givenByName && isProp(expression)) return true;
 	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionLike))
 		walkNode(behavior, (node) => {
 			if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return;
@@ -2843,7 +2850,7 @@ function behaviorSourceParts(
 		? carriedBehaviorFunction(localFactory, state, false)
 		: null;
 
-	const inputs = asNodes(node.arguments);
+	const inputs = asNodes(node.arguments).map((argument) => unwrapTypeAssertion(argument) ?? argument);
 	const rowItemInputs = behaviorRowItemInputs(inputs, state);
 	const constantInputs = inputs.flatMap((argument, inputIndex) => {
 		const constant = constantPropValue(argument, state).value;
@@ -2856,7 +2863,8 @@ function behaviorSourceParts(
 		if (rowItemInputs.some((input) => input.inputIndex === inputIndex)) return [];
 		const lifted =
 			collectCompositeTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS) ??
-			collectLiteralTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS);
+			collectLiteralTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS) ??
+			liftBodyConstInput(argument, state);
 		return lifted ? [{ inputIndex, graphNodeId: lifted.graphNodeId }] : [];
 	});
 	const declaredFactory = carriedFactory?.source ?? localFunctionDeclarationSource(callee, state);
@@ -2873,6 +2881,31 @@ function behaviorSourceParts(
 		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
 		callsFactory: true,
 	};
+}
+
+// A behavior runs with no component body, so an argument naming a body const is worked out from that const's definition.
+function liftBodyConstInput(
+	argument: AnyNode,
+	state: WalkState,
+): { readonly graphNodeId: string } | null {
+	if (state.currentSharedDefinitionId) return null;
+	const inlined = inlineRenderLocals(argument, state);
+	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	const parts = [argument, ...inlined.definitions];
+	let holdsFunction = false;
+	for (const part of parts)
+		walkNode(part, (child) => {
+			holdsFunction ||= isFunctionNode(child);
+		});
+	if (holdsFunction) return null;
+	const reads = parts.flatMap((part) => collectGraphDependencies(part, state));
+	const elementIds = new Set(
+		state.graph.graphBindings.flatMap((binding) => (binding.kind === 'element' ? [binding.id] : [])),
+	);
+	if (reads.some((read) => elementIds.has(read.graphNodeId))) return null;
+	const lifted = mintTemplateExpressionComputed(`(${inlined.source})`, joinReadSources([reads])!, state, undefined, true);
+	if (lifted) for (const definition of new Set(inlined.definitions)) collectDefinitionReads(definition, state);
+	return lifted;
 }
 
 // An argument in a @for row is the innermost row's item or a field path in it, or reads no row at all; any other row read is refused.

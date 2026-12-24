@@ -82,3 +82,28 @@ test('a callback derives the computed its own element also passes, and only that
 		await derivesOf('<Child total={doubled} onAdd={() => { count++; box.w = 2; }} />', 'callback-prop'),
 	).toEqual(['computed:doubled']);
 });
+
+test('a derived input one use cannot route leaves the handler its callback in every use', async () => {
+	const { boundSymbolResolver, symbolResolver } = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { computed, state } from '@markless/core';
+const stamp = () => 'now';
+function Pick({ tag, onPick }) @{
+	let own = state(0);
+	const next = computed(() => tag + own);
+	<button onClick={() => { own++; onPick(next); }}>{next}</button>
+}
+export default function Page() @{
+	let hits = state(0);
+	const now = stamp();
+	<main><Pick tag={now} onPick={() => { hits++; }} /><Pick tag={hits} onPick={() => { hits++; }} /></main>
+}`,
+		symbols: [],
+	});
+	const handler = symbolResolver.symbols.find((symbol) => symbol.kind === 'event-handler')!;
+	const rows = boundSymbolResolver.rows.filter((row) => row.baseSymbolId === handler.id);
+	expect(rows.map((row) => row.captureSlots.map((slot) => slot.route.kind))).toEqual([
+		['graph-reference', 'callback-route'],
+		['graph-reference', 'callback-route'],
+	]);
+});

@@ -251,6 +251,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		});
 		const previousComponentName = state.currentComponentName;
 		const previousComponentId = state.currentComponentId;
+		const previousBodyStart = state.currentComponentBodyStart;
 		const previousStyleScopeClass = state.currentStyleScopeClass;
 		const componentSpan = sourceSpan(componentFunction.node, input.filename);
 		if (!componentSpan) {
@@ -260,6 +261,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		}
 		state.currentComponentName = componentFunction.name;
 		state.currentComponentId = `component:${componentSpan.start}:${componentSpan.end}`;
+		state.currentComponentBodyStart = (componentFunction.node.body as AnyNode).start as number;
 		state.currentStyleScopeClass = componentStyleScopeClass(
 			componentFunction.node,
 			input.filename,
@@ -281,6 +283,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		mergeComponentLocalDeclarations(state);
 		state.currentComponentName = previousComponentName;
 		state.currentComponentId = previousComponentId;
+		state.currentComponentBodyStart = previousBodyStart;
 		state.currentStyleScopeClass = previousStyleScopeClass;
 	}
 
@@ -328,7 +331,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectResponseStatements(graph, bodyStatementReads);
 	collectAsyncInputBesideValueDiagnostics(graph);
 	markControlWrittenInputs(graph, state.hostParents);
-	if (state.target === 'web') markBoundFieldWrites(graph, state.hostParents);
+	if (state.target === 'web') markBoundFieldWrites(graph, state.hostParents, state.semantic);
 	collectManagedAriaBusyDiagnostics(graph, state.authoredAriaBusy);
 	collectSubmitHoldFacts(graph, state.hostParents, {
 		ariaBusy: state.authoredAriaBusy,

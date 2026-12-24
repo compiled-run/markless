@@ -204,6 +204,8 @@ export type WalkState = {
 	readonly stateClassBindings: Map<number, string>;
 	currentComponentName: string | null;
 	currentComponentId: string | null;
+	/** Where the walked component's body starts: an offset its own names resolve from. */
+	currentComponentBodyStart: number | null;
 	/** The <style> scope class of the component being walked; every class this component writes carries it. */
 	currentStyleScopeClass: string | null;
 	currentBranchScopeIds: string[];
@@ -413,6 +415,7 @@ export function createWalkState(input: {
 		stateClassBindings: new Map(),
 		currentComponentName: null,
 		currentComponentId: null,
+		currentComponentBodyStart: null,
 		currentStyleScopeClass: null,
 		currentBranchScopeIds: [],
 		currentBranchSiteIds: [],

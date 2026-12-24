@@ -1935,7 +1935,7 @@ function* armSlots(
 }
 
 // The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
-function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
+export function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
 	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
 	if (slot.kind === 'branch') return slot.armTemplateIds;
 	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
@@ -4637,6 +4637,7 @@ function constantCaptureSlotNode(slot: CaptureSlot): EmissionNode | null {
 
 // Null for anything emission cannot spell exactly; the capture read stays.
 function constantValueNode(value: unknown): EmissionNode | null {
+	if (value === undefined) return identifierNode('undefined');
 	if (value === null) return literalNode(null);
 	if (typeof value === 'string' || typeof value === 'boolean') return literalNode(value);
 	if (typeof value === 'number') return Number.isFinite(value) ? literalNode(value) : null;

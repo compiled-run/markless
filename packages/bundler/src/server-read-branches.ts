@@ -222,11 +222,12 @@ function handedProp(graph: Graph, edge: SemanticComponentEdge, prop: SemanticCom
 	if (prop.kind !== 'opaque') return { kind: 'untraced', source: prop.source };
 	if (prop.buildTimeValue) return CONSTANT;
 	if (prop.fixedReads) {
-		const { dependencies, functionSource } = prop.fixedReads;
+		const { dependencies, functionSource, writtenAt } = prop.fixedReads;
 		const inputs = dependencies.map((read) => traced(read.graphNodeId, read.path));
 		return joinHanded(inputs, {
 			name: prop.name,
 			functionSource,
+			writtenAt,
 			inputNames: dependencies.map((read) => read.local.name),
 		});
 	}

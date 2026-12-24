@@ -7,7 +7,7 @@ import { compileTsrxModule } from '../src/index.ts';
 const compile = (list: string, page = '') =>
 	compileTsrxModule({
 		filename: 'src/Page.tsrx',
-		source: `import { state } from '@markless/core';
+		source: `import { computed, state } from '@markless/core';
 const word = 'module';
 const shout = (text) => text.toUpperCase();
 ${list}
@@ -75,4 +75,26 @@ test('the caller says which props never change', async () => {
 		'compiler-known-constant',
 		'opaque',
 	]);
+});
+
+test('a prop only a component in the row, or an @if in it, reads is kept for new rows', async () => {
+	expect(
+		await seeds(`function Name({ n }) @{ <i>{n}</i> }
+export function Names({ items, plain, mixed, behind }) @{
+	const loud = computed(() => behind + '!');
+	<ul>@for (const item of items; key item.id) { <li><Name n={plain} /><Name n={mixed + item.id} /><Name n={loud} /></li> }</ul>
+}`),
+	).toEqual([
+		{
+			graphNodeId: 'prop:props',
+			keys: [],
+			deriveKeys: ['plain', 'mixed', 'behind'],
+			staticRowKeys: ['items'],
+			staticRowDerives: { plain: ['items'], mixed: ['items'], behind: ['items'] },
+		},
+	]);
+	const [cell] = await seeds(`export function Names({ items, shown, most }) @{
+	<ul>@for (const item of items; key item.id) { <li>@if (item.n < most) { <s>{shown + item.name}</s> }</li> }</ul>
+}`);
+	expect(cell.rowKeys).toEqual(expect.arrayContaining(['shown', 'most', 'items']));
 });

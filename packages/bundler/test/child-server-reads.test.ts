@@ -108,6 +108,7 @@ test.each([
 	['a path param', page('<Reader item={params.id} />')],
 	['the whole address', page('<Reader item={url} />')],
 	['a computed over the address', page('<Reader item={tab} />', `const tab = computed(() => Number(url.searchParams.get('tab') ?? '1'));`)],
+	['the address through functions of the file', page('<Reader item={tab} />', `const tab = computed(() => tabOf(url));`, `import { Reader } from './reader.tsrx';\nconst FIRST = Math.max(1, 0);\nconst tabOf = (from) => Number(read(from) ?? FIRST);\nfunction read(from) { return from ? from.searchParams.get('tab') : read(null); }`)],
 	['text built from the address', page('<Reader item={`item-${params.id}`} />')],
 	['a number read from the address in the component body', page('<Reader item={id} />', 'const id = Number(params.id);')],
 	['every path param, spread', page('<Reader {...params} />')],
@@ -133,6 +134,8 @@ test.each([
 	['storage()', page('<Reader item={theme} />', `let theme = storage('theme', 'light');`), '`theme`', CHANGES],
 	['the result of a call', page('<Reader item={stockOf()} />'), '`stockOf()`', UNTRACED],
 	['a value read from the browser', page('<Reader item={width} />', 'const width = computed(() => (typeof window === "undefined" ? 0 : window.innerWidth));'), '`window`', UNTRACED],
+	['a random value from a function of the file', page('<Reader item={drawn} />', 'const drawn = computed(() => pick());', `import { Reader } from './reader.tsrx';\nfunction pick() { return roll() + 1; }\nfunction roll() { return Math.random(); }`), '`Math`', UNTRACED],
+	['a value a function of the file changes', page('<Reader item={next} />', 'const next = computed(() => count());', `import { Reader } from './reader.tsrx';\nlet calls = 0;\nfunction count() { calls += 1; return calls; }`), '`calls`', UNTRACED],
 	['another prop of the page', page('<Reader item={other} />'), '`other`', 'which is not the page address'],
 ])('a caller that passes %s: refused, naming the caller and what it passes', async (_, source, passed, why) => {
 	const reason = await verdict({ 'page.tsrx': source });

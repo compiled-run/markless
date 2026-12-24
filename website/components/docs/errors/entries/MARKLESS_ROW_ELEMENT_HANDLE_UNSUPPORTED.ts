@@ -10,15 +10,15 @@ export const entry: ErrorEntry = {
 	severity: 'error',
 	description: 'This is not a row-ownable element() handle: a Markless build error.',
 	printed: [
-		'MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED: Cannot bind el={<handleName>} inside <element>. A row host takes a declared element() handle, named directly (el={row}) or as one member off a shared() instance (el={select.optionEls}). markless debugging playbook: read agent/markless.md in the installed @markless/core package',
-		'The keyed row record owns one host slot per authored handle and repeat key. Forwarded props, deeper paths, and nested repeat scopes do not identify one compiler-proven row-owned slot.',
-		'Declare the handle with const row = element<HTMLElement[]>() in this component or in the shared() factory the row reads, then bind el={row} - or el={family.row} - directly on the keyed row host.',
+		"MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED: Cannot bind <handle> inside <block> in a @for row: <handleName> would never hold this element. Put <handle> on the row's own element, or on an element of the row around <block>.",
+		'The browser finds the elements of a row by their place in the row, and that place is only fixed for elements every row has. An element inside @if, @switch, @try or the children of a component has none.',
+		"Write <span <handle>> around <block> instead of inside it. To use only some of the rows, check the row's item in the handler.",
 		'https://markless.dev/errors/MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED',
 	],
 	structured: true,
-	why: 'The keyed row record owns one host slot per authored handle and repeat key. Forwarded props, deeper paths, and nested repeat scopes do not identify one compiler-proven row-owned slot.',
+	why: 'The browser finds the elements of a row by their place in the row, and that place is only fixed for elements every row has. An element inside @if, @switch, @try or the children of a component has none.',
 	suggestion:
-		'Declare the handle with const row = element<HTMLElement[]>() in this component or in the shared() factory the row reads, then bind el={row} - or el={family.row} - directly on the keyed row host.',
+		"Write <span <handle>> around <block> instead of inside it. To use only some of the rows, check the row's item in the handler.",
 	sources: [
 		{
 			id: 'f0',

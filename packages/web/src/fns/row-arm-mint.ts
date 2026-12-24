@@ -29,6 +29,8 @@ export type DrawnRowArms = {
 	/** The arms' markup chunks, in arm order. */
 	readonly drawnArms?: ReadonlyArray<string>;
 };
+/** The patch that draws arms, under its own name so a part that takes over `patchRow` still reaches it. */
+export type ArmPatch = { readonly patchArms?: RowComponentMintApi['patchRow'] };
 type Branch = NonNullable<
 	NonNullable<ResumeKeyedRepeatRecord['rowTemplate']>['branchSlots']
 >[number] &
@@ -45,7 +47,7 @@ export function marklessRowArmMint(
 	renderData: ResumeRenderDataThunk | undefined,
 	graph?: RuntimeGraph,
 	host?: RowComponentMintHost,
-): RowComponentMintApi {
+): RowComponentMintApi & ArmPatch {
 	const mint = marklessRowComponentMint(renderData, graph, host);
 	// The newest draw per row and branch; an older one that finishes later places nothing.
 	const drawing = new WeakMap<Row, Map<string, object>>();
@@ -123,39 +125,37 @@ export function marklessRowArmMint(
 		return committed;
 	};
 
-	return {
-		...mint,
-		patchRow(row: Row, repeat, before, after, rewire) {
-			const flat = flatCount(repeat.rowTemplate!),
-				seen = [...before],
-				running = drawing.get(row) ?? new Map<string, object>(),
-				flips: Array<readonly [Branch, number]> = [];
-			drawing.set(row, running);
-			const branches: ReadonlyArray<Branch> = repeat.rowTemplate!.branchSlots ?? [];
-			for (const [at, branch] of branches.entries()) {
-				const was = before[flat + at] as ReadonlyArray<unknown> | undefined,
-					now = after[flat + at] as ReadonlyArray<unknown>;
-				if (!branch.drawnArms || (was?.[0] === now[0] && !running.has(branch.branchId))) continue;
-				seen[flat + at] = now;
-				flips.push([branch, now[0] as number]);
-			}
-			if (!mint.patchRow(row, repeat, seen, after, rewire)) return false;
-			for (const [branch, arm] of flips) {
-				const own = {};
-				running.set(branch.branchId, own);
-				const landed = marklessThen(draw(row, repeat, branch, arm), (content) => {
-					if (running.get(branch.branchId) !== own) return;
-					running.delete(branch.branchId);
-					return place(row, repeat, branch, content, rewire);
-				});
-				void Promise.resolve(landed).catch((error: unknown) => {
-					if (running.get(branch.branchId) === own) running.delete(branch.branchId);
-					reportError(error);
-				});
-			}
-			return true;
-		},
+	const patchArms: RowComponentMintApi['patchRow'] = (row: Row, repeat, before, after, rewire) => {
+		const flat = flatCount(repeat.rowTemplate!),
+			seen = [...before],
+			running = drawing.get(row) ?? new Map<string, object>(),
+			flips: Array<readonly [Branch, number]> = [];
+		drawing.set(row, running);
+		const branches: ReadonlyArray<Branch> = repeat.rowTemplate!.branchSlots ?? [];
+		for (const [at, branch] of branches.entries()) {
+			const was = before[flat + at] as ReadonlyArray<unknown> | undefined,
+				now = after[flat + at] as ReadonlyArray<unknown>;
+			if (!branch.drawnArms || (was?.[0] === now[0] && !running.has(branch.branchId))) continue;
+			seen[flat + at] = now;
+			flips.push([branch, now[0] as number]);
+		}
+		if (!mint.patchRow(row, repeat, seen, after, rewire)) return false;
+		for (const [branch, arm] of flips) {
+			const own = {};
+			running.set(branch.branchId, own);
+			const landed = marklessThen(draw(row, repeat, branch, arm), (content) => {
+				if (running.get(branch.branchId) !== own) return;
+				running.delete(branch.branchId);
+				return place(row, repeat, branch, content, rewire);
+			});
+			void Promise.resolve(landed).catch((error: unknown) => {
+				if (running.get(branch.branchId) === own) running.delete(branch.branchId);
+				reportError(error);
+			});
+		}
+		return true;
 	};
+	return { ...mint, patchRow: patchArms, patchArms };
 }
 
 function armContent(

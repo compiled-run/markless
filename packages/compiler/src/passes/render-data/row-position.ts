@@ -3,22 +3,24 @@ import type { SemanticGraphArtifact } from '../../artifacts.ts';
 // Element children of the parent on one side of a repeat's rows, or 'unknown' when a sibling there renders a run-time count.
 export function repeatRowSiblingElements(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: Pick<
+		SemanticGraphArtifact['keyedRepeats'][number],
+		'id' | 'projectedElementsBefore' | 'projectedElementsAfter'
+	>,
 	side: 'before' | 'after',
-	projectedElementsAfter?: number,
 ): number | 'unknown' {
+	const repeatId = repeat.id;
 	const owner = chunks.find((chunk) =>
 		chunk.slots.some((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId),
 	);
 	const anchor = owner?.slots.find((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId);
 	if (!owner || anchor?.coordinate.kind !== 'comment-anchor') return 'unknown';
 	const elements = siblingElements(chunks, owner, anchor.coordinate.path, side);
-	// Rows at the top of a projection sit inside the child's element, which may render more after the hole.
-	if (side === 'before' || owner.kind !== 'component-projection' || anchor.coordinate.path.length > 1)
-		return elements;
-	return elements === 'unknown' || projectedElementsAfter === undefined
-		? 'unknown'
-		: elements + projectedElementsAfter;
+	// Rows at the top of a projection sit inside the child's element, which may render more on either side of the hole.
+	if (owner.kind !== 'component-projection' || anchor.coordinate.path.length > 1) return elements;
+	const around =
+		side === 'before' ? (repeat.projectedElementsBefore ?? 0) : (repeat.projectedElementsAfter ?? 'unknown');
+	return elements === 'unknown' || around === 'unknown' ? 'unknown' : elements + around;
 }
 
 type Chunk = SemanticGraphArtifact['markup']['chunks'][number];
@@ -92,7 +94,7 @@ export function repeatRowsUnplaceable(
 	const anchor = owner?.slots.find((slot) => slot.kind === 'repeat' && slot.repeatId === repeat.id);
 	return (
 		anchor?.coordinate.kind === 'comment-anchor' &&
-		repeatRowSiblingElements(chunks, repeat.id, 'before') === 'unknown' &&
-		repeatRowSiblingElements(chunks, repeat.id, 'after', repeat.projectedElementsAfter) === 'unknown'
+		repeatRowSiblingElements(chunks, repeat, 'before') === 'unknown' &&
+		repeatRowSiblingElements(chunks, repeat, 'after') === 'unknown'
 	);
 }

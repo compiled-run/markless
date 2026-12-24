@@ -24,6 +24,7 @@ import type {
 	ProtocolViewPayloadWithArmRecords,
 	RenderDataArtifact,
 	SemanticComponentEdge,
+	SemanticGraphArtifact,
 	SemanticKeyedRepeat,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
@@ -44,7 +45,8 @@ import {
 	mintableSlotValue,
 	payloadRecordHosts,
 	resolveRowComponentMint,
-	rowComponentReadsIndex,
+	rowPlaceNames,
+	rowReadsBesidePatches,
 	rowValueDecidedBy,
 	slotReadsRow,
 	stepsAfterNestedRows,
@@ -731,6 +733,10 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 		const indexName = input.semanticGraph?.keyedRepeats.find(
 			(candidate) => candidate.id === repeat.id,
 		)?.indexName;
+		const redrawnFor =
+			'rowComponent' in built && built.rowComponent
+				? componentRowRedrawnFor(input, render, built.rowComponent)
+				: new Set<string>();
 		const branchSlots = 'rowTemplate' in built ? (built.rowTemplate?.branchSlots ?? []) : [];
 		const armEvents = branchSlots.flatMap((branch, slot) => {
 			const site = renderDataOf(input).branches.find(
@@ -808,16 +814,10 @@ function keyedRepeatRecords(input: ProtocolViewPayloadInput) {
 				...(render.rowRange ? { rowRange: true as const } : {}),
 				...built,
 				...(indexName &&
-				(rowEvents.some((event) => handlersRead(input, event.symbolIds, indexName)) ||
-					('rowComponent' in built &&
-						built.rowComponent &&
-						rowComponentReadsIndex(
-							input.semanticGraph?.componentEdges ?? [],
-							built.rowComponent,
-							indexName,
-						)))
+				(rowEvents.some((event) => handlersRead(input, event.symbolIds, indexName)) || redrawnFor.has(indexName))
 					? { indexName }
 					: {}),
+				...([...redrawnFor].some((name) => name !== indexName) ? { readsOuterRow: true as const } : {}),
 				// Row code wires what an @if arm holds, so such a row cannot leave it unloaded.
 				...('rowTemplate' in served && ![...rowEvents, ...rowBehaviors].some((each) => 'arm' in each)
 					? { lazy: true as const }
@@ -847,7 +847,7 @@ function rowSuffixField(
 		!rowEvents.some((event) => event.syncPolicy || event.relayedProp)
 	)
 		return {};
-	const after = repeatRowSiblingElements(chunks, repeatId, 'after');
+	const after = repeatRowSiblingElements(chunks, { id: repeatId }, 'after');
 	return after === 'unknown' ? {} : { rowEndOffset: after };
 }
 
@@ -1601,6 +1601,32 @@ function rowComponentMint(
 	return plan && { componentName: plan.componentName, rowChunkId: plan.rowChunkId };
 }
 
+// The row names a component row shows where no patch reaches: a wrapper's own text and attributes are patched, a whole-chunk row's as its plan says.
+function componentRowRedrawnFor(
+	input: ProtocolViewPayloadInput,
+	render: RenderDataArtifact['repeats'][number],
+	rowComponent: RowComponentMint,
+): ReadonlySet<string> {
+	if (rowComponent.rowChunkId) return rowChunkPlan(input, render)?.redrawnFor ?? new Set();
+	const graph = input.semanticGraph;
+	const chunks = renderDataOf(input).chunks;
+	const chunk = chunks.find((candidate) => candidate.id === render.rowChunkId);
+	if (!graph || !chunk) return new Set();
+	return rowReadsBesidePatches(
+		{ chunks, semanticGraph: graph },
+		chunk.id,
+		changingPlaceNames(graph, render.repeatId),
+		new Set(chunk.slots.filter((slot) => slot.kind === 'text' || slot.kind === 'attribute')),
+	);
+}
+
+function changingPlaceNames(graph: SemanticGraphArtifact, repeatId: string): ReadonlySet<string> {
+	const repeat = graph.keyedRepeats.find((candidate) => candidate.id === repeatId);
+	if (!repeat || rowsDecidedBy(repeat, graph)?.length === 0) return new Set();
+	const { indexName, outer } = rowPlaceNames(graph, repeat);
+	return new Set([...(indexName ? [indexName] : []), ...outer]);
+}
+
 // Nothing adds a row to a constant list, but its rows may still show values the page changes.
 function servedRowTemplate(
 	input: ProtocolViewPayloadInput,
@@ -1633,6 +1659,7 @@ function rowChunkPlan(
 	const plan = planRowChunk({
 		...payloadRecordHosts(input.payloadArena.view),
 		propsDecideRows: rowsDeciding !== null,
+		placeNames: changingPlaceNames(graph, render.repeatId),
 		semanticGraph: graph,
 		chunks: renderDataOf(input).chunks,
 		branches,

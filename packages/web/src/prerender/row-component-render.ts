@@ -4,6 +4,7 @@ import {
 	withProjectionSpan,
 	type SsrDataReadContext,
 	type SsrDataResidue,
+	type SsrDataRow,
 	type SsrDataSlot,
 	type SsrDataStructure,
 } from '../ssr-data/renderer.ts';
@@ -106,6 +107,10 @@ export type RepeatRowComponentInput = {
 	readonly item: unknown;
 	readonly rowKey: unknown;
 	readonly rowIndex: number;
+	/** Set for a row of a nested list: its own repeat as the module spells it, and the row around it. */
+	readonly rowPlace?: Pick<SsrDataRow, 'repeatId' | 'repeatOuter'>;
+	/** The segments of the rows around a nested list's row, which lead its own as in the served page. */
+	readonly rowPath?: string;
 	readonly loadSymbol: PrerenderLoadSymbol;
 	readonly read: PrerenderRead;
 	readonly idPrefix?: string;
@@ -157,8 +162,12 @@ export function renderRepeatRowComponent(
 export function rowSegmentOf(input: {
 	readonly rowKey: unknown;
 	readonly enclosingInstancePath?: string;
+	readonly rowPath?: string;
 }): string {
-	return marklessRowSegment((input.enclosingInstancePath ?? '') + String(input.rowKey));
+	return (
+		(input.rowPath ?? '') +
+		marklessRowSegment((input.enclosingInstancePath ?? '') + String(input.rowKey))
+	);
 }
 
 function renderRowComponentEdge(
@@ -185,8 +194,8 @@ function renderRowComponentEdge(
 			{
 				repeatItem: context?.repeatItem ?? input.item,
 				repeatIndex: context?.repeatIndex ?? input.rowIndex,
-				repeatId: context?.repeatId,
-				repeatOuter: context?.repeatOuter,
+				repeatId: context ? context.repeatId : input.rowPlace?.repeatId,
+				repeatOuter: context ? context.repeatOuter : input.rowPlace?.repeatOuter,
 				read,
 				idPrefix: ownerIdPrefix,
 			},
@@ -420,6 +429,7 @@ function renderRowComponentEdge(
 							item: input.item,
 							index: input.rowIndex,
 							key: input.rowKey,
+							...input.rowPlace,
 							hostSegment: rowSegment,
 						},
 						read: readRow,
@@ -562,7 +572,7 @@ function renderRowChunk(
 			projectionSegment: definition.rowHosts?.segment,
 			rowSegment: () => scope.rowSegment,
 			attributeName: definition.attributeName,
-			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey },
+			rootContext: { item: input.item, index: input.rowIndex, key: input.rowKey, ...input.rowPlace },
 			read: scope.readRow,
 			seedChild: scope.seedPart,
 			renderChild: scope.renderPart,

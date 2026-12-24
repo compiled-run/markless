@@ -38,7 +38,7 @@ import { collectObjectPatternAliases } from './collect-aliases.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
-import { rowItemRead } from './row-item-read.ts';
+import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import { tagRenderedProp } from './prop-tag.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
@@ -67,7 +67,7 @@ import {
 import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { isIdrefAttribute } from './idref-attributes.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
-import { namedHandler } from './named-handler.ts';
+import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
@@ -414,12 +414,16 @@ function componentPropBindings(
 				? factoryHandlerSource(factoryCall, parameterNodes.length, state, name)
 				: null;
 			if (factoryCall && !factory) continue;
-			const inlined = factory ?? inlineHandlerRenderLocals(callback, state, name);
+			const moduleCall =
+				named?.kind === 'function' && 'moduleName' in named && named.moduleName
+					? moduleHandlerCall(named.moduleName, parameterNodes.length)
+					: undefined;
+			const inlined = factory ?? (moduleCall ? null : inlineHandlerRenderLocals(callback, state, name));
 			// A callback named by a body function reads at its definition, which the prop walk never visits.
-			if (callback !== expression && !factoryCall) collectDefinitionReads(callback, state);
+			if (callback !== expression && !factoryCall && !moduleCall) collectDefinitionReads(callback, state);
 			props.push({
 				name,
-				source: inlined?.source ?? expressionSource(callback, state.source),
+				source: moduleCall?.source ?? inlined?.source ?? expressionSource(callback, state.source),
 				kind: 'callback',
 				...(NATIVE_FACTS ? nativeStatementsOf(factoryCall ? undefined : callback, state) : {}),
 				...(NATIVE_FACTS && !factory
@@ -432,8 +436,8 @@ function componentPropBindings(
 				...(inlined?.definitionSpans.length
 					? { definitionSpans: inlined.definitionSpans }
 					: {}),
-				parameters: factory
-					? factory.parameters
+				parameters: (factory ?? moduleCall)
+					? (factory ?? moduleCall)!.parameters
 					: parameterNodes.map((parameter) => parameterBindingSource(parameter, state.source)),
 				sourceSpan: sourceSpan(factoryCall ?? callback, state.filename),
 				...(hasSyncPolicyCandidate ? { hasSyncPolicyCandidate } : {}),
@@ -657,6 +661,9 @@ function componentPropBindings(
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
+			...(!rowRead && expression && readsRowItem(expression, state)
+				? { readsRow: true as const }
+				: {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),

@@ -21,8 +21,8 @@ import {
 	frameworkApiSources,
 	valueModuleImports,
 } from './semantic-graph/imports.ts';
-import { moduleSemantics } from './semantic-graph/shared-ast.ts';
-import { serverKnownValue, untracedRead } from './server-known-values.ts';
+import { moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-ast.ts';
+import { scopeAt, serverKnownValue, untracedRead } from './server-known-values.ts';
 import { SERVER_ONLY_PROPS_PASS_ID } from './server-only-props.ts';
 
 export type ServerModuleReachInput = {
@@ -37,7 +37,9 @@ export type ServerModuleReachInput = {
 	readonly symbolResolver: SymbolResolverPlan;
 };
 
-type AsyncRunner = Extract<PlannedSymbol, { readonly kind: 'async-computed-runner' }>;
+type Binding = ModuleSemantics['bindings'][number];
+type Range = { readonly start: number; readonly end: number };
+type AsyncRunner =Extract<PlannedSymbol, { readonly kind: 'async-computed-runner' }>;
 
 const NONE: ServerModuleReachArtifact = {
 	passId: SERVER_ONLY_PROPS_PASS_ID,
@@ -52,8 +54,18 @@ const NONE: ServerModuleReachArtifact = {
  * what can run in the browser after the page wakes, from the analyzer's bindings and references.
  */
 export function planServerModuleReach(input: ServerModuleReachInput): ServerModuleReachArtifact {
+	// A shared() value of another file: that file's own compile saw which server module it reads.
+	const askedElsewhere = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) => (binding.asksPage ? [binding.id] : [])),
+	);
+	const importedReloads = input.symbolResolver.symbols.flatMap((symbol): PageReload[] =>
+		symbol.kind === 'async-computed-runner' && askedElsewhere.has(symbol.graphNodeId)
+			? [{ symbolId: symbol.id, graphNodeId: symbol.graphNodeId }]
+			: [],
+	);
+	const nothingHere = importedReloads.length > 0 ? { ...NONE, pageReloads: importedReloads } : NONE;
 	const serverSources = new Set(input.serverModuleImports ?? []);
-	if (serverSources.size === 0) return NONE;
+	if (serverSources.size === 0) return nothingHere;
 	const sourceOfLocal = new Map(
 		valueModuleImports(input.semanticGraph.moduleImports).flatMap((moduleImport) =>
 			serverSources.has(moduleImport.source)
@@ -61,48 +73,45 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 				: [],
 		),
 	);
-	if (sourceOfLocal.size === 0) return NONE;
+	if (sourceOfLocal.size === 0) return nothingHere;
 
 	const module = moduleSemantics(input.source, input.filename);
-	const statementOf = (start: number, end: number) =>
-		module.program.body.find((statement) => statement.start <= start && end <= statement.end);
-	// The server imports a module-scope name reaches through the module-scope code its declaration reads.
-	const reached = new Map<string, ReadonlySet<string>>();
-	const reachOf = (name: string, visiting = new Set<string>()): ReadonlySet<string> => {
-		const imported = sourceOfLocal.get(name);
-		if (imported !== undefined) return new Set([imported]);
-		const known = reached.get(name);
+	const moduleNamesIn = (range: Range): ReadonlyArray<Binding> =>
+		module.references.flatMap((reference) =>
+			reference.binding?.scope === module.rootScope &&
+			!reference.inTypePosition &&
+			reference.node.start >= range.start &&
+			reference.node.end <= range.end
+				? [reference.binding]
+				: [],
+		);
+	// The module-scope names the code behind one name reads: every statement declaring it and every value assigned to it.
+	const namesBehind = new Map<Binding, ReadonlyArray<Binding>>();
+	const readsOfBinding = (binding: Binding): ReadonlyArray<Binding> => {
+		const known = namesBehind.get(binding);
 		if (known) return known;
-		if (visiting.has(name)) return new Set();
-		visiting.add(name);
-		const declared = module.rootScope.find(name);
-		const sources = new Set<string>();
-		const declaration = declared?.declarations[0];
-		const statement = declaration && statementOf(declaration.start, declaration.end);
-		if (declared && declared.scope === module.rootScope && statement && !declared.import)
-			for (const source of readsWithin(statement, visiting)) sources.add(source);
-		reached.set(name, sources);
-		return sources;
+		const ranges = [
+			...module.program.body.filter((statement) =>
+				binding.declarations.some((name) => statement.start <= name.start && name.end <= statement.end),
+			),
+			...binding.references.flatMap((reference) => (reference.isWrite ? assignedValue(module, reference) : [])),
+		];
+		const names = [...new Set(ranges.flatMap(moduleNamesIn))];
+		namesBehind.set(binding, names);
+		return names;
 	};
-	const readsWithin = (
-		range: { readonly start: number; readonly end: number },
-		visiting = new Set<string>(),
-	): ReadonlySet<string> => {
+	// The server imports module-scope code reaches from these names, however its functions call each other.
+	const serverSourcesOf = (names: Iterable<Binding>): ReadonlySet<string> => {
 		const sources = new Set<string>();
-		for (const reference of module.references) {
-			const binding = reference.binding;
-			if (
-				!binding ||
-				binding.scope !== module.rootScope ||
-				reference.inTypePosition ||
-				reference.node.start < range.start ||
-				reference.node.end > range.end
-			)
-				continue;
-			for (const source of reachOf(binding.name, visiting)) sources.add(source);
+		const seen = new Set(names);
+		for (const binding of seen) {
+			const imported = binding.import && sourceOfLocal.get(binding.name);
+			if (imported) sources.add(imported);
+			else if (!binding.import) for (const next of readsOfBinding(binding)) seen.add(next);
 		}
 		return sources;
 	};
+	const readsWithin = (range: Range) => serverSourcesOf(moduleNamesIn(range));
 
 	const drawnInBrowser = !module.program.body.some(
 		(statement) =>
@@ -123,15 +132,17 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		].flatMap(([local, api]) => (api === 'state' ? [local] : [])),
 	);
 	// A sync computed's value is worked out where it is read, so any read but a state() initial value runs it again.
-	const readsOf = (name: string) =>
-		module.references.filter(
-			(reference) =>
-				reference.name === name &&
-				!reference.inTypePosition &&
-				reference.binding?.scope !== module.rootScope,
-		);
-	const onlyCopiedIntoState = (name: string) => {
-		const reads = readsOf(name);
+	const writtenAt = new Map(input.semanticGraph.graphBindings.map((binding) => [binding.id, binding.writtenAt] as const));
+	const readsOf = (graphNodeId: string) => {
+		const offset = writtenAt.get(graphNodeId);
+		const node = offset === undefined ? null : module.nodeAt(offset);
+		const binding = node && module.bindingOf(node);
+		return binding?.declarations.some((name) => name.start === offset)
+			? binding.references.filter((reference) => !reference.inTypePosition)
+			: [];
+	};
+	const onlyCopiedIntoState = (graphNodeId: string) => {
+		const reads = readsOf(graphNodeId);
 		// A computed the compiler made for markup (no authored name to read) is read wherever that markup redraws.
 		return (
 			reads.length > 0 &&
@@ -168,20 +179,33 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		}
 		return props.size > 0 ? { componentName, props: [...props] } : undefined;
 	};
+	const computedIds = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) => (binding.kind === 'computed' ? [binding.id] : [])),
+	);
 	const beforeShownSymbolIds: string[] = [];
-	const pageReloads: PageReload[] = [];
+	const pageReloads = [...importedReloads];
 	const browserRunSites: BrowserRunSite[] = [];
 	for (const symbol of input.symbolResolver.symbols) {
 		const source = 'source' in symbol ? symbol.source : undefined;
 		if (typeof source !== 'string' || !source) continue;
-		const importSources = new Set<string>();
-		for (const name of semantics.read(source).freeNames)
-			for (const reached of reachOf(name)) importSources.add(reached);
+		if (importedReloads.some((reload) => reload.symbolId === symbol.id)) continue;
+		// Showing a prop or a state copies a stored value; only a computed has code behind it.
+		if (symbol.kind === 'dom-update' && !computedIds.has(symbol.graphNodeId)) continue;
+		const span = 'sourceSpan' in symbol ? symbol.sourceSpan : undefined;
+		const scope =
+			scopeAt(module, span?.start ?? ('graphNodeId' in symbol ? writtenAt.get(symbol.graphNodeId) : undefined)) ??
+			module.rootScope;
+		const importSources = serverSourcesOf(
+			[...semantics.read(source).freeNames].flatMap((name) => {
+				const binding = scope.lookup(name);
+				return binding?.scope === module.rootScope ? [binding] : [];
+			}),
+		);
 		if (importSources.size === 0) continue;
 		const runsWhen =
 			symbol.kind === 'sync-computed-derive' &&
 			!(symbol.dependencies?.length ?? 0) &&
-			!onlyCopiedIntoState(symbol.name)
+			!onlyCopiedIntoState(symbol.graphNodeId)
 				? 'the browser works out its value again wherever code that runs after the page wakes reads it (markup it redraws, a handler, another computed)'
 				: browserRunCause(
 						symbol,
@@ -200,7 +224,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 				symbolId: symbol.id,
 				kind: symbol.kind,
 				what:
-					symbol.kind === 'sync-computed-derive' && readsOf(symbol.name).length === 0
+					symbol.kind === 'sync-computed-derive' && readsOf(symbol.graphNodeId).length === 0
 						? `the markup value \`${shortSource(symbol.source)}\``
 						: describeSymbol(symbol),
 				runsWhen: refusal ? `${runsWhen}, and ${refusal}` : runsWhen,
@@ -214,6 +238,15 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		pageReloads,
 		browserRunSites,
 	};
+}
+
+// The value one write gives its name; none for a write that only counts up or down.
+function assignedValue(module: ModuleSemantics, write: Binding['references'][number]): Range[] {
+	for (const ancestor of module.ancestors(write.node)) {
+		if (ancestor.type === 'AssignmentExpression' || ancestor.type === 'ForOfStatement' || ancestor.type === 'ForInStatement')
+			return [ancestor.right];
+	}
+	return [];
 }
 
 // What makes the symbol run in the browser after the page wakes; undefined when nothing can.

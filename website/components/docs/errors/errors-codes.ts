@@ -1978,17 +1978,6 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_PRERENDER_OWNER_UNPLACED.ts'),
 	},
-	MARKLESS_PRERENDER_PROJECTED_PROP_READ: {
-		description: 'A Markless runtime error from @markless/web.',
-		internal: true,
-		guide: false,
-		before: false,
-		example: false,
-		why: false,
-		suggestion: false,
-		allow: false,
-		load: () => import('./entries/MARKLESS_PRERENDER_PROJECTED_PROP_READ.ts'),
-	},
 	MARKLESS_PRERENDER_PROP_UNDERIVABLE: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

@@ -185,13 +185,19 @@ export type SsrRenderData = {
 	}>;
 };
 
+/** One `@for` row as the markup inside it reads it, and the row around it. */
+export type SsrDataRow = Pick<
+	SsrDataReadContext,
+	'repeatItem' | 'repeatIndex' | 'repeatId' | 'repeatKey' | 'repeatOuter'
+>;
+
 export type SsrDataReadContext = {
 	readonly chunkId: string;
 	readonly repeatItem?: unknown;
 	readonly repeatIndex?: number;
 	// The row this context renders, and the row enclosing it, so a nested row reads an enclosing item by its repeat.
 	readonly repeatId?: string;
-	readonly repeatOuter?: SsrDataReadContext;
+	readonly repeatOuter?: SsrDataRow;
 	// The row's authored key, so a child composed inside it takes its own identity.
 	readonly repeatKey?: unknown;
 	readonly asyncError?: unknown;
@@ -266,7 +272,7 @@ export type RenderSsrDataInput = {
 		readonly index?: number;
 		readonly key?: unknown;
 		readonly hostSegment?: string;
-	};
+	} & Pick<SsrDataReadContext, 'repeatId' | 'repeatOuter'>;
 	// The branch whose arm this render is bringing into the DOM: everything
 	// inside it is a new instance, so its own state starts from its declaration.
 	readonly freshBranchSiteId?: string;

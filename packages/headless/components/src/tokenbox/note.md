@@ -91,11 +91,13 @@ of a range spanning it yields.
 
 ## Reaching an element without an identity attribute
 
-The family binds two plural handles: `tokenEls` on every token run and `textEls`
-on every text run. A segment's index within its own kind IS its position in the
-matching roster (`rosterIndex`), because the surface renders in model order and a
-roster reads back in document order. That is how the caret reaches the run it
-belongs in after an insertion, with no run carrying an id to be found by.
+The family binds one plural handle, `segmentEls`, on the one `<span>` every row
+renders, whether it holds a token or text. A segment's index IS its position in
+that roster, because the surface renders in model order and a roster reads back
+in document order. That is how the caret reaches the run it belongs in after an
+insertion, with no run carrying an id to be found by. The row has no `@if` around
+its `<span>`: a handle bound inside a block of a row is refused by the build
+(`MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED`).
 
 Caret placement is always at a **node boundary** — `selectNodeContents` plus a
 collapse, or `setStartAfter` — never at a character offset, so nothing has to
@@ -211,7 +213,7 @@ type checker and all four shaped the design.
 
 1. **A handler may not name an `element()` handle inside a larger expression.**
    `MARKLESS_SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE`. Read it into a local on
-   its own line first (`const tokens = tokenEls;`) and build from the local. The
+   its own line first (`const runs = segmentEls;`) and build from the local. The
    local for a roster consulted after a write must still be read *after* that
    write, or it holds the pre-render array.
 2. **A roster may not be indexed by a computed expression.**
