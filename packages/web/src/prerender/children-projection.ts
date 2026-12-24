@@ -160,9 +160,13 @@ export function renderedWidgetRootsOf(
 	componentName: string,
 	placement?: WidgetPlacement,
 	importSource?: string,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): string[] {
-	const composed = childrenProjectionChain(surface, componentName, importSource).flatMap(
-		(link) => widgetRootsOf(link.surface, link.edge.childComponentName, undefined, link.edge.importSource),
+	const composed = childrenProjectionChain(surface, componentName, importSource, within).flatMap((link) =>
+		renderedWidgetRootsOf(link.surface, link.edge.childComponentName, undefined, link.edge.importSource, [
+			...within,
+			link.definition,
+		]),
 	);
 	return [
 		...new Set([...widgetRootsOf(surface, componentName, placement, importSource), ...composed]),
@@ -241,10 +245,12 @@ export function childrenProjectionChain(
 	surface: PrerenderDataSurface,
 	componentName: string,
 	importSource?: string,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): ChildrenProjectionLink[] {
 	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
-	if (!own || !definition) return [];
+	// How deep a component that places its children inside itself unrolls is a render-time answer.
+	if (!own || !definition || within.includes(definition)) return [];
 	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 	const edges = definition.edges ?? [];
@@ -264,7 +270,8 @@ export function childrenProjectionChain(
 				surface: own,
 				definition,
 				rootsWidget:
-					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0,
+					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0 ||
+					childrenProjectionChain(own, edge.childComponentName, edge.importSource, [...within, definition]).length > 0,
 			});
 			if (walk(slot.projectionChunkId)) {
 				const rooted = chain.map((link) => link.rootsWidget).lastIndexOf(true);
@@ -284,8 +291,16 @@ export function childrenWidgetRootPath(
 	surface: PrerenderDataSurface,
 	componentName: string,
 	importSource?: string,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): string {
-	return childrenProjectionChain(surface, componentName, importSource).at(-1)?.edge.symbolPrefix ?? '';
+	const root = childrenProjectionChain(surface, componentName, importSource, within).at(-1);
+	return root
+		? root.edge.symbolPrefix +
+				childrenWidgetRootPath(root.surface, root.edge.childComponentName, root.edge.importSource, [
+					...within,
+					root.definition,
+				])
+		: '';
 }
 
 // The one slot that renders the component's own `children` prop, raw.

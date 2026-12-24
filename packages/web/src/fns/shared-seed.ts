@@ -8,7 +8,6 @@ import {
 } from '../prerender/shared-seed-slot.ts';
 import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';
 import {
-	childrenProjectionChain,
 	childrenWidgetRootPath,
 	childSurfaceOf,
 	placedChildOf,
@@ -72,13 +71,11 @@ const seedProjectingChild: SharedSeedPass = (context, definition, slot, read, in
 	// one the SSR marker answers — payload ownership alone withholds the token from
 	// a composing child and leaves its parts resolving no instance at all.
 	const base = context.idPrefix + (context.rowSegment ?? '') + rootEdge.symbolPrefix;
-	const chain = childrenProjectionChain(
+	const composedRoot = childrenWidgetRootPath(
 		context.surface,
 		rootEdge.childComponentName,
 		rootEdge.importSource,
 	);
-	// A projected edge's prefix already spells the edges it is projected through.
-	const composedRoot = chain.at(-1)?.edge.symbolPrefix ?? '';
 	const inheritedSeeds = new Map(inherited ?? []);
 	// A carrier of an unseeded family roots it when the page gives it composition's
 	// standing, so the token has to be asked with WHERE this child stands, not just
@@ -161,15 +158,28 @@ function applyComposedChainSeeds(
 	symbolPrefix: string,
 	props: Record<string, unknown>,
 	seeded: Map<string, unknown>,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): Awaitable<void> {
 	const first = chain[0];
-	if (!first) return undefined;
+	// How deep a component that places its children inside itself unrolls is a render-time answer.
+	if (!first || within.includes(first.definition)) return undefined;
 	return marklessThen(
 		composedScopeRead(context, first.definition, rootEdge, symbolPrefix, props, seeded),
 		(read) =>
-			marklessWalk(chain.length, (index) =>
-				applySharedSeeds(context, chain[index]!.surface, symbolPrefix, chain[index]!.edge, read, seeded),
-			),
+			marklessWalk(chain.length, (index) => {
+				const { surface, edge, definition } = chain[index]!;
+				return marklessThen(applySharedSeeds(context, surface, symbolPrefix, edge, read, seeded), () =>
+					applyComposedChainSeeds(
+						context,
+						childrenForwardChain(surface, edge.childComponentName, edge.importSource),
+						edge,
+						symbolPrefix + edge.symbolPrefix,
+						edgeChildProps(context, surface, edge, read),
+						seeded,
+						[...within, definition],
+					),
+				);
+			}),
 	);
 }
 
@@ -214,7 +224,9 @@ function composedScopeRead(
 			if (symbolValue.kind !== 'symbol-function') return undefined;
 			return marklessThen(
 				context.loadSymbol(
-					edge.boundSymbols?.[symbolValue.symbolId] ?? symbolPrefix + symbolValue.symbolId,
+					// A bound id is spelled in the file that placed this component.
+					symbolPrefix.slice(0, symbolPrefix.length - edge.symbolPrefix.length) +
+						(edge.boundSymbols?.[symbolValue.symbolId] ?? edge.symbolPrefix + symbolValue.symbolId),
 				) as Awaitable<unknown>,
 				(loaded) => {
 					// A derive this build did not publish leaves the node unseeded rather than
@@ -598,8 +610,8 @@ function applySharedSeeds(
 		if (carriedValue?.kind !== 'symbol-function') return undefined;
 		return marklessThen(
 			context.loadSymbol(
-				edge.boundSymbols?.[carriedValue.symbolId] ??
-					symbolPrefix + edge.symbolPrefix + carriedValue.symbolId,
+				symbolPrefix +
+					(edge.boundSymbols?.[carriedValue.symbolId] ?? edge.symbolPrefix + carriedValue.symbolId),
 			) as Awaitable<unknown>,
 			(loaded) => {
 				// A carry this build did not publish leaves the folded base standing.
@@ -639,8 +651,8 @@ function applySharedSeeds(
 			// identity, never its symbol id, which routes match as a compile-time literal.
 			return marklessThen(
 				context.loadSymbol(
-					edge.boundSymbols?.[symbolValue.symbolId] ??
-						symbolPrefix + edge.symbolPrefix + symbolValue.symbolId,
+					symbolPrefix +
+						(edge.boundSymbols?.[symbolValue.symbolId] ?? edge.symbolPrefix + symbolValue.symbolId),
 				) as Awaitable<unknown>,
 				(loaded) => {
 					if (typeof loaded !== 'function')
