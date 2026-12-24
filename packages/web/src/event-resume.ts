@@ -12,9 +12,9 @@ import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.
 import { pageNodes } from './resume-anchor-census.ts';
 import {
 	marklessControlEditsRead,
+	marklessControlWriteHeld,
 	marklessNoteArrivingControlEdits,
 	marklessNoteControlEdits,
-	marklessPaintProperty,
 } from './control-edit-hold.ts';
 import { marklessRunAtCurrentTarget } from './event-current-target.ts';
 import type {
@@ -567,7 +567,10 @@ function applyDomJournalEntry(
 		marklessWriteAttribute(target, entry.name, marklessAttributeValue(entry.name, entry.value));
 		return;
 	}
-	if (entry.type === 'setProp') marklessPaintProperty(target, entry.name, entry.value, entry.graphNodeId);
+	if (entry.type === 'setProp') {
+		if (marklessControlWriteHeld(target, entry)) return;
+		(target as Record<string, unknown>)[entry.name] = entry.value;
+	}
 }
 
 function materializeDomLocators(

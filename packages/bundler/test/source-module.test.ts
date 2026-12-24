@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ASYNC_PROTOCOL_VERSION, STORAGE_PROTOCOL_VERSION } from '@markless/serializer';
-import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-compiled-mark.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
 import { marklessWriteScalar } from '../../web/src/fns/write-scalar.ts';
 import { marklessUpdateText } from '../../web/src/fns/update-text.ts';
 import { marklessWhenLoaded } from '../../web/src/fns/resident-load.ts';

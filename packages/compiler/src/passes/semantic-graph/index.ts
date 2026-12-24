@@ -128,6 +128,7 @@ import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './re
 import {
 	collectAsyncInputBesideValueDiagnostics,
 	markBoundFieldWrites,
+	markNotedFieldWrites,
 	markControlWrittenInputs,
 	collectManagedAriaBusyDiagnostics,
 } from './async-refresh-facts.ts';
@@ -369,6 +370,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			: {}),
 	});
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
+	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
 	// Needs the chunks, so it runs after them: a repeat inside a child's
 	// `{children}` renders into that child's markup, not the enclosing element of
 	// the tag that projected it.

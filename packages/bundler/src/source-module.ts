@@ -9,7 +9,7 @@ import type {
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
 import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
-import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-compiled-mark.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../serializer/src/page-url-follow.ts';
 import type {
 	PlainExportsArtifact,

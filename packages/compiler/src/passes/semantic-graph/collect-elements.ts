@@ -1673,6 +1673,9 @@ function collectAttribute(
 							})),
 						}
 					: {}),
+				...(handler && isFunctionNode(handler.node) && handler.node.async === true
+					? { handlerIsAsync: true as const }
+					: {}),
 				...(handler && !relayed && handlerMayReturnPromise(handler.node)
 					? {
 							handlerReturnsPromise: true as const,
