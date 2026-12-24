@@ -21,6 +21,16 @@ const fixtures: ReadonlyArray<Fixture> = [
 		source: `import { state } from '@markless/core'; export function App() @{ let entries = state([{ code: 'a', title: 'Alpha' }]); let chosen = state('a'); <main><section>@for (const entry of entries; key entry.code) { <article class={chosen === entry.code ? 'picked' : 'plain'}><h2>{entry.title}</h2><button onClick={() => chosen = entry.code}>Choose</button></article> }</section></main> }`,
 	},
 	{
+		name: 'template-rows',
+		filename: 'src/TemplateRows.tsrx',
+		source: `import { state } from '@markless/core'; export function App() @{ let groups = state([{ id: 'g', open: true, items: [{ id: 'i', label: 'I' }] }]); let picked = state(''); <section>@for (const group of groups; key group.id) { <div class={picked === group.id ? 'on' : 'off'}><button onClick={() => picked = group.id}>Pick</button>@if (group.open) { <b>{picked}</b> } @else { <i>shut</i> }<ol>@for (const entry of group.items; key entry.id) { <li>{entry.label}</li> }</ol></div> }</section> }`,
+	},
+	{
+		name: 'component-rows',
+		filename: 'src/ComponentRows.tsrx',
+		source: `import { state } from '@markless/core'; function Card({ title }) @{ let seen = state(0); <article onClick={() => seen++}>{title}{seen}</article> } export function App() @{ let cards = state([{ id: 'c', title: 'C' }]); let picked = state(''); <section>@for (const card of cards; key card.id) { <div data-picked={picked}><Card title={card.title} /></div> }</section> }`,
+	},
+	{
 		name: 'positional-keyed-repeat',
 		filename: 'src/PositionalRepeat.tsrx',
 		source: `import { state } from '@markless/core'; export function App() @{ let records = state([{ label: 'Zero' }]); <ol>@for (const record of records; index slot; key slot) { <li>{record.label}</li> }</ol> }`,
@@ -117,6 +127,8 @@ async function compileFixture(
 
 function emittedSnapshot(result: CompileTsrxModuleResult): Record<string, string> {
 	return {
+		// The bundler serializes render data itself, so the artifact is as shipped as the module.
+		renderData: stableJson(result.renderData),
 		renderDataModuleSource: result.publicRenderModule.renderDataModuleSource,
 		ssrModuleSource: result.publicRenderModule.ssrModuleSource,
 		symbolModules: result.symbolModules.modules

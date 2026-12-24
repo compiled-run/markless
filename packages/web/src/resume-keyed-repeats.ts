@@ -17,6 +17,8 @@ import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '../../serializer/src/protocol-prop-prefix.ts';
 import { elementsOf, marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_UNBUILT_ROWS__: boolean;
+declare const __MARKLESS_DEV_ENABLED__: boolean;
 
 // Nothing has moved yet, so deriving a computed collection reproduces the served rows.
 export async function primeKeyedRepeatCollections(input: {
@@ -191,8 +193,8 @@ export function wireKeyedRepeats(
 			!!each.collectionGraphNodeId &&
 			!isProp(each.collectionGraphNodeId),
 	);
-	// An onIdle or onVisible handler started this runtime and no reader has acted yet: building rows is not its code to run.
-	const deferredStart = typeof input.root?.__marklessDelegatedDispatch === 'string';
+	// An onIdle or onVisible handler started this runtime and no reader has acted yet: only a row it built needs its lists drawn.
+	const deferredStart = !input.built && typeof input.root?.__marklessDelegatedDispatch === 'string';
 	const nested = !onRow && (globalThis as ResumeNestedRepeatsHost).__marklessNestedRepeats;
 	if (nested) return nested({ ...input, pageRepeats, painted }, rowComponentHost);
 	if (!armRows && input.view.keyedRepeats?.some((repeat) => repeat.branchArm))
@@ -254,7 +256,7 @@ export function wireKeyedRepeats(
 		};
 		// A server-painted `@empty` arm is not this runtime's to remove.
 		const arm: MountedEmptyArm = { mounted: false, nodes: [] };
-		const builds = Boolean(repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent),
+		const builds = repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent,
 			cell = builds ? rowMintCell(input.graph) : undefined;
 		const stale = () => slotReadGroups(repeat).map((reads) => reads.some(painted.moved));
 		const adopt = (rows: ReadonlyArray<ResumeDomNode>, from: ReadonlyArray<unknown>): void => {
@@ -337,7 +339,7 @@ export function wireKeyedRepeats(
 			});
 		let loading: Promise<RowMint> | undefined;
 		const startLoading = (): void => {
-			if (!builds || loading) return;
+			if (!builds || repeat.lazy) return;
 			loading = readyMint();
 			// Rows adopted from these very items: a reconcile would only undo the browser's own edit, as in a contenteditable.
 			void loading
@@ -349,14 +351,13 @@ export function wireKeyedRepeats(
 							readKeyedRepeatCollection(input.graph, repeat) === items) ||
 						apply(mint),
 				)
-				.catch(() => undefined);
+				.catch(() => {});
 		};
-		// No gesture changes a fixed prop list, so none waits for its row code: it loads when idle.
+		// No gesture changes a fixed prop list, so its row code loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);
-		// An event inside a row's @if arm is wired by row code, so it cannot wait for the reader.
-		if (deferredStart && !repeat.rowEvents.some((each) => each.arm)) afterReaderInput(startLoading);
-		else if (propCollection) (globalThis.requestIdleCallback ?? setTimeout)(startLoading);
-		else startLoading();
+		// Row code wires the events inside a row's @if arm, so those wait for nothing.
+		if (repeat.rowEvents.some((each) => each.arm) || !(deferredStart || propCollection)) startLoading();
+		else (deferredStart ? afterReaderInput : (globalThis.requestIdleCallback ?? setTimeout))(startLoading);
 		if (repeat.rowTemplate?.branchSlots && loading) armsWired.push(loading.catch(() => undefined));
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
 		const settledMint = (): { readonly mint: RowMint | undefined } | undefined => {
@@ -475,7 +476,7 @@ function applyKeyedRepeatRowOrder(
 		const focus =
 			rowRoot &&
 			mint &&
-			(!repeat.rowComponent || repeat.rowComponent.slotPath) &&
+			(!repeat.rowComponent || repeat.rowTemplate) &&
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
 			(rowRoot.nodeType !== 1 ||
 				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
@@ -486,6 +487,14 @@ function applyKeyedRepeatRowOrder(
 				: undefined;
 		if (focus) rowRoot = undefined;
 		if (!rowRoot) {
+			if (
+				(typeof __MARKLESS_UNBUILT_ROWS__ === 'undefined' || __MARKLESS_UNBUILT_ROWS__) &&
+				!(repeat.rowTemplate ?? repeat.rowComponent)
+			) {
+				if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
+					void import('./fns/unbuilt-row.ts').then((m) => m.marklessReportUnbuiltRow(repeat, rowKey));
+				continue;
+			}
 			if (!(repeat.rowTemplate ?? repeat.rowComponent) || !mint || !values) return;
 			if (repeat.emptyArm && arm.mounted && arm.nodes.length === 0)
 				arm.nodes = mint.servedEmptyArm(parent, repeat, rangeEnd);
@@ -701,7 +710,7 @@ function servedSlotValues(
 	return values.map((value, at) => (moved[Math.min(at, moved.length - 1)] ? UNPAINTED : value));
 }
 // So a write in place still reads as a moved item.
-function itemCopy(item: unknown): unknown {
+export function itemCopy(item: unknown): unknown {
 	try {
 		return structuredClone(item);
 	} catch {

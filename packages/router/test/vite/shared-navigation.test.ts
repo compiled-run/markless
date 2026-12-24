@@ -1,8 +1,9 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
-import { chromium, type Browser, type Page } from '@playwright/test';
-import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -34,19 +35,22 @@ async function serveApp(mode: 'region' | 'document'): Promise<BuiltServer> {
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
-	await buildFixture({
-		root,
-	});
+	// The region app builds as a deployed one does, the other under the test run's own NODE_ENV.
+	if (mode === 'region') vi.stubEnv('NODE_ENV', 'production');
+	try {
+		await buildFixture({ root });
+	} finally {
+		vi.unstubAllEnvs();
+	}
 	return startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 }
 
 beforeAll(async () => {
-	[servers.region, servers.document] = await Promise.all([
-		serveApp('region'),
-		serveApp('document'),
-	]);
+	// One after the other: the first sets NODE_ENV for its build.
+	servers.region = await serveApp('region');
+	servers.document = await serveApp('document');
 	browser = await launchBrowser(chromium);
 }, 240_000);
 
@@ -177,6 +181,75 @@ test('a page that only reads the instance, and a widget seeded from it, show the
 	await page.close();
 });
 
+test('a press that changes a list and a text shows both, and the next page shows them with the @if they open', async () => {
+	const { page, errors } = await open('/notes');
+	const read = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll('[data-notes] :is(p, li)')].map((element) => element.textContent),
+		);
+	const loaded = ['two notes', 'some', 'first', 'second'];
+	expect(await read()).toEqual(['none']);
+	await page.click('[data-load]');
+	await expect.poll(read).toEqual(loaded);
+	await page.click('[data-go-pinned]');
+	await title(page, 'Pinned');
+	await expect.poll(read).toEqual(loaded);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('an @if after a list keeps its own place when the next page draws the kept rows as it wakes', async () => {
+	const { page, errors } = await open('/tasks');
+	const rows = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll('[data-tasks] li')].map((row) => row.textContent!.trim()),
+		);
+	const loaded = ['urgentfirst', 'second'];
+	await page.click('[data-load]');
+	await expect.poll(rows).toEqual(loaded);
+	for (const next of ['Next', 'Tasks', 'Next']) {
+		await page.click('[data-go]');
+		await title(page, next);
+		await page.click('[data-send]');
+		await page.click('[data-toggle]');
+		await expect.poll(() => page.textContent('[data-sent]')).toBe('1');
+		await expect.poll(() => page.textContent('[data-tasks] i')).toBe('closed');
+		expect(await rows()).toEqual(loaded);
+	}
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a list row whose component reads the store leaves the store as it is', async () => {
+	const { page, errors } = await open('/orders');
+	const cards = () =>
+		page.evaluate(() => [...document.querySelectorAll('[data-card]')].map((card) => card.textContent));
+	const status = () => page.textContent('[data-status]');
+	await page.click('[data-load]');
+	await expect.poll(status).toBe('live 0');
+	await page.click('[data-go]');
+	await title(page, 'List');
+	const painted = page.evaluate(
+		() =>
+			new Promise<string[]>((done) => {
+				const seen: string[] = [];
+				new MutationObserver((records) => {
+					for (const record of records)
+						for (const node of record.addedNodes)
+							seen.push(node.textContent!);
+					if (seen.includes('second')) done(seen);
+				}).observe(document.querySelector('ul')!, { childList: true, subtree: true });
+				setTimeout(() => done(seen), 5000);
+			}),
+	);
+	await page.click('[data-add]');
+	expect(await painted).toEqual(['second']);
+	await expect.poll(cards).toEqual(['first', 'second']);
+	await expect.poll(status).toBe('live 50');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('the next page writes the kept instance, and its handlers read the live value', async () => {
 	const { page, errors } = await open('/');
 	await page.click('[data-manual]');
@@ -271,4 +344,136 @@ test('an async computed that reads the instance re-derives from the live value a
 		.toBe('label auto');
 	expect(errors).toEqual([]);
 	await page.close();
+});
+
+describe.each([
+	['chromium', chromium],
+	...(existsSync(firefox.executablePath()) ? [['firefox', firefox] as const] : []),
+	['webkit', webkit],
+] as const)('a write that lands after the visitor moved on (%s)', (_name, type) => {
+	let engine: Browser | undefined;
+	beforeAll(async () => {
+		engine = await launchBrowser(type);
+	});
+	afterAll(async () => {
+		await engine?.close();
+	});
+
+	const openTally = async () => {
+		const page = await engine!.newPage();
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		const held = Promise.withResolvers<void>();
+		await page.route('**/late-answer', async (route) => {
+			await held.promise;
+			await route.fulfill({ body: 'saved' });
+		});
+		await page.goto(`${origin()}/tally`);
+		await page.waitForLoadState('networkidle');
+		const land = async () => {
+			held.resolve();
+			await expect.poll(() => page.evaluate(() => document.documentElement.dataset.landed)).toBe('yes');
+		};
+		return { page, errors, land };
+	};
+	const count = (page: Page) =>
+		page.evaluate(() => document.querySelector('[data-count]')?.textContent);
+	const go = async (page: Page, link: string, name: string) => {
+		await page.click(link);
+		await title(page, name);
+	};
+
+	test('the first write of the visit shows on the next page and on the way back', async () => {
+		const { page, errors, land } = await openTally();
+		await page.click('[data-set-late]');
+		await go(page, '[data-go-other]', 'TallyNext');
+		expect(await count(page)).toBe('0');
+		await land();
+		await expect.poll(() => count(page)).toBe('5');
+		await go(page, '[data-go-other]', 'Tally');
+		expect(await count(page)).toBe('5');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('it adds to what the next page wrote meanwhile, and the next page adds to it', async () => {
+		const { page, errors, land } = await openTally();
+		await page.click('[data-add]');
+		await expect.poll(() => count(page)).toBe('1');
+		await page.click('[data-add-late]');
+		await go(page, '[data-go-other]', 'TallyNext');
+		await expect.poll(() => count(page)).toBe('1');
+		await page.click('[data-add]');
+		await expect.poll(() => count(page)).toBe('2');
+		await land();
+		await expect.poll(() => count(page)).toBe('3');
+		await page.click('[data-add]');
+		await expect.poll(() => count(page)).toBe('4');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('it waits on a page that never reads it for the next page that does', async () => {
+		const { page, errors, land } = await openTally();
+		await page.click('[data-set-late]');
+		await go(page, '[data-go-empty]', 'Empty');
+		await land();
+		await go(page, '[data-go-other]', 'TallyNext');
+		await expect.poll(() => count(page)).toBe('5');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('two pages later it still shows', async () => {
+		const { page, errors, land } = await openTally();
+		await page.click('[data-add]');
+		await expect.poll(() => count(page)).toBe('1');
+		await page.click('[data-add-late]');
+		await go(page, '[data-go-other]', 'TallyNext');
+		await go(page, '[data-go-other]', 'Tally');
+		await expect.poll(() => count(page)).toBe('1');
+		await land();
+		await expect.poll(() => count(page)).toBe('2');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+});
+
+describe('an app-scoped shared() whose factory calls an imported function on an imported const, used by its own module and by a page', () => {
+	const picks = (page: Page) =>
+		page.evaluate(() => [document.querySelector('[data-v]')?.textContent, document.querySelector('[data-page]')?.textContent]);
+
+	const openPicks = async (path: string) => {
+		const page = await browser!.newPage();
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(String(error)));
+		await page.goto(`${origin()}${path}`);
+		return { page, errors };
+	};
+
+	test('the server renders the factory value in both modules', async () => {
+		const response = await fetch(`${origin()}/picked`);
+		expect(response.status).toBe(200);
+		const html = await response.text();
+		expect(html).toMatch(/data-v[^>]*>50</);
+		expect(html).toMatch(/data-page[^>]*>50</);
+	});
+
+	test('the resumed page writes the shared state from either module', async () => {
+		const { page, errors } = await openPicks('/picked');
+		await page.click('[data-bump]');
+		await expect.poll(() => picks(page)).toEqual(['52', '52']);
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('a client navigation renders the page in the browser with the factory value', async () => {
+		const { page, errors } = await openPicks('/picked-other');
+		await page.click('[data-home]');
+		await expect.poll(() => picks(page)).toEqual(['50', '50']);
+		await page.click('[data-bump]');
+		await expect.poll(() => picks(page)).toEqual(['52', '52']);
+		expect(errors).toEqual([]);
+		await page.close();
+	});
 });

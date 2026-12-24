@@ -70,7 +70,9 @@ export function emitSymbolResolverModule(input: SymbolResolverModuleInput): stri
 					'\t\tconst pendingCallbacks = [];',
 					'\t\tconst capture = createCaptureContext(context, bound);',
 					'\t\tconst result = await base({ ...context, graph: createBoundGraph(context, bound, capture, pendingCallbacks), capture });',
-					'\t\tawait Promise.all(pendingCallbacks);',
+					(input.boundSymbols ?? []).some((row) => row.behavior)
+						? '\t\tif (!bound.behavior) await Promise.all(pendingCallbacks);'
+						: '\t\tawait Promise.all(pendingCallbacks);',
 					'\t\treturn result;',
 					'\t};',
 				]
@@ -110,6 +112,7 @@ type BoundResolverShape = {
 	readonly keyedRowLocals: boolean;
 	readonly routesCallbackSlots: boolean;
 	readonly importedCaptureRows: boolean;
+	readonly scopesHostHandles: boolean;
 };
 
 function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShape | undefined {
@@ -152,6 +155,7 @@ function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShap
 		keyedRowLocals,
 		routesCallbackSlots,
 		importedCaptureRows: input.importedCaptureRows === true,
+		scopesHostHandles: (input.boundSymbols ?? []).some((row) => row.hostPath),
 	};
 }
 
@@ -200,9 +204,10 @@ function boundResolverHelperLines({
 	keyedRowLocals,
 	routesCallbackSlots,
 	importedCaptureRows,
+	scopesHostHandles,
 }: BoundResolverShape): string[] {
 	return [
-		...(scopesInstances ? instanceScopeLines(scopesWidgetGraphs, rowed) : []),
+		...(scopesInstances ? instanceScopeLines(scopesWidgetGraphs, rowed, scopesHostHandles) : []),
 		...(importedCaptureRows ? boundGraphLines() : []),
 		'function createCaptureContext(context, bound) {',
 		'	const slots = {};',
@@ -347,7 +352,7 @@ function boundGraphLines(): string[] {
 // instance path of the edges it was composed through, but its own symbol still
 // spells child-local ids. The parent's capture routes and the prop reads the
 // capture adapter intercepts stay in page space.
-function instanceScopeLines(widgetAware: boolean, rowed: boolean): string[] {
+function instanceScopeLines(widgetAware: boolean, rowed: boolean, hostScoped: boolean): string[] {
 	// Which registry answers "does a widget own this id" is a property of the graph
 	// being dispatched on, so the emitted closure hands its own graph over rather
 	// than letting the runtime fall back to the per-dispatch `active` pointer. That
@@ -416,10 +421,16 @@ function instanceScopeLines(widgetAware: boolean, rowed: boolean): string[] {
 		...(widgetAware
 			? [
 					'		...(typeof context.getElementHandle === "function"',
-					'			? { getElementHandle: (handleIdOrName) => context.getElementHandle(marklessWidgetHandleId(handleIdOrName, path, marklessGraphWidgetRegistry(context.graph))) }',
+					`			? { getElementHandle: (handleIdOrName) => context.getElementHandle(marklessWidgetHandleId(handleIdOrName, path, marklessGraphWidgetRegistry(context.graph))${hostScoped ? ', bound.hostPath' : ''}) }`,
 					'			: {}),',
 				]
-			: []),
+			: hostScoped
+				? [
+						'		...(typeof context.getElementHandle === "function"',
+						'			? { getElementHandle: (handleIdOrName, ownScope) => context.getElementHandle(handleIdOrName, ownScope ?? bound.hostPath) }',
+						'			: {}),',
+					]
+				: []),
 		'	});',
 		'}',
 		'',

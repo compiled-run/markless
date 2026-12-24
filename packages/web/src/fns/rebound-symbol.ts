@@ -3,7 +3,7 @@ import {
 	type MarklessRescopingSymbol,
 	type MarklessScopedGraph,
 } from './instance-scope.ts';
-import { protocolBoundSymbolPrefix } from '@markless/serializer';
+import { protocolBoundSymbolBase, protocolBoundSymbolPrefix } from '@markless/serializer';
 import { marklessThen } from '../ssr-data/awaitable.ts';
 import { MARKLESS_SYMBOL_UNKNOWN } from './symbol-unknown.ts';
 import type { ResumeSymbol, ResumeSymbolContext } from '../resume-types.ts';
@@ -52,11 +52,15 @@ export function marklessForwardedSymbol(
 	forwarded: string | Readonly<Record<string, string>>,
 	prefix: string,
 	loadLocal: (symbolId: string) => LoadedSymbol,
+	asked = '',
 ): LoadedSymbol {
 	return marklessThen(loaded, (symbol): LoadedSymbol => {
-		const { marklessBoundId: childId, marklessBoundOuter: childOuter } =
-			symbol as ReboundSymbol;
-		if (childId === undefined || !childOuter) return symbol;
+		// An arm the browser rendered asks for the child's row by its own id, spelled from the child's root.
+		const {
+			marklessBoundId: childId = protocolBoundSymbolBase(asked) ? asked : undefined,
+			marklessBoundOuter: childOuter = (instancePath: string) => instancePath,
+		} = symbol as ReboundSymbol;
+		if (childId === undefined) return symbol;
 		const boundId =
 			typeof forwarded === 'string'
 				? `${protocolBoundSymbolPrefix(childId)}:${forwarded}`
@@ -66,13 +70,10 @@ export function marklessForwardedSymbol(
 		if (boundId === undefined) return symbol;
 		const outer: OuterPath = (instancePath) => {
 			const above = childOuter(instancePath);
-			if (above === undefined) return undefined;
-			let path = above;
-			for (const segment of marklessInstanceSegments(above).reverse()) {
-				if (!segment.startsWith('r:') || !path.endsWith(segment)) break;
-				path = path.slice(0, path.length - segment.length);
-			}
-			return withoutSuffix(path, prefix);
+			const placed =
+				above === undefined ? undefined : withoutSuffix(withoutRows(above), prefix);
+			// The rows left are this module's own `@for`, which its row reads through locals, never graph scope.
+			return placed && withoutRows(placed);
 		};
 		return Promise.resolve(loadLocal(boundId)).then(
 			(bound) => reboundAt(bound, outer, () => symbol, boundId),
@@ -83,6 +84,15 @@ export function marklessForwardedSymbol(
 			},
 		);
 	});
+}
+
+function withoutRows(path: string): string {
+	let end = path.length;
+	for (const segment of marklessInstanceSegments(path).reverse()) {
+		if (!segment.startsWith('r:')) break;
+		end -= segment.length;
+	}
+	return path.slice(0, end);
 }
 
 function withoutSuffix(path: string, suffix: string): string | undefined {

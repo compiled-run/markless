@@ -1,0 +1,158 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 90,
+			"reason": "The swap takes over the page a click already asked for, and drops it when a newer click came",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"executedChars"
+			],
+			"delta": 579,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +13: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 488,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +55: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 588,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +13: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 488,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +55: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"executedChars"
+			],
+			"delta": 588,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +13: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 488,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +55: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 697,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +123: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 468,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +43: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 697,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +123: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 468,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +43: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 697,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +123: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 468,
+			"reason": "The code that takes clicks loads before the page is idle, for a round trip less on a first press (244 to 199 ms on a 4G-like line), and fetching ahead steps aside for a press, so what the press itself loads takes 104 to 145 ms instead of 208 to 281; of this, +43: a server that answers within 100 ms is asked for all code of guessed pages at once, so the second of two quick presses finds its page ready: 30 instead of 600 ms in the CRM port",
+			"date": "2026-12-23"
+		}
+	]
+}

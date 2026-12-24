@@ -317,6 +317,28 @@ export function collectDirectSharedReferences(component: AnyNode, state: WalkSta
 	});
 }
 
+/** `const { won } = trophies()` keeps no name for the instance, so it is read as `trophies.won` would be. */
+export function collectCalledSharedInstance(call: AnyNode, state: WalkState): string | null {
+	const localName = getIdentifierName(call.callee as AnyNode | undefined);
+	const componentName = state.currentComponentName;
+	const resolved = localName ? resolveSharedCall(call, state) : null;
+	if (!localName || !componentName || !resolved) return null;
+	const recorded = state.graph.sharedInstances.some(
+		(instance) => instance.localName === localName && instance.componentName === componentName,
+	);
+	if (recorded) return localName;
+	if (resolved.published) adoptSharedDefinition(resolved.published, state.graph);
+	state.graph.sharedInstances.push({
+		definitionId: resolved.definition.id,
+		definitionName: resolved.definition.name,
+		localName,
+		componentName,
+		source: localName,
+		sourceSpan: sourceSpan(call, state.filename),
+	});
+	return localName;
+}
+
 /**
  * A direct read of a shared() value outside every component body: module
  * scope, a plain function, or another definition's callback. Nothing resolves
@@ -1106,8 +1128,9 @@ function publishedSharedDefinition(
 	);
 	return {
 		definition,
-		graphBindings: graph.graphBindings.filter(
-			(binding) => binding.sharedDefinitionId === definition.id,
+		// `writtenAt` counts from the start of this file, which no importer holds.
+		graphBindings: graph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId === definition.id ? [{ ...binding, writtenAt: undefined }] : [],
 		),
 		...(methodAliases.length > 0 ? { methodAliases } : {}),
 		...(methodStateReads.length > 0 ? { methodStateReads } : {}),
@@ -1247,6 +1270,7 @@ export function collectSharedFactoryGraph(
 			state,
 		});
 		state.currentSharedDefinitionId = previousSharedDefinitionId;
+		giveWidgetIdentityCell(definition, state);
 		reportUnnamedSharedReturn({ factory: declaration.factory, definition, state });
 		reportUnresolvedSharedSeeds({ factory: declaration.factory, definition, state });
 		if (returnProperties.length === 0) continue;
@@ -1261,6 +1285,27 @@ export function collectSharedFactoryGraph(
 			...(instanceGraphNodeId ? { instanceGraphNodeId } : {}),
 		};
 	}
+}
+
+// A page tells one rendered widget from the next by the state cells its root holds, so a family that only computes gets one.
+function giveWidgetIdentityCell(definition: SemanticSharedDefinition, state: WalkState): void {
+	if (definition.scope !== 'subtree') return;
+	const kinds = new Set(
+		state.graph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId === definition.id ? [binding.kind] : [],
+		),
+	);
+	if (kinds.has('state') || !kinds.has('computed')) return;
+	state.graph.graphBindings.push({
+		id: `${definition.id}/state:marklessWidget`,
+		name: 'marklessWidget',
+		kind: 'state',
+		sharedDefinitionId: definition.id,
+		writable: false,
+		valueKind: 'scalar',
+		initialValue: 0,
+		initialValueKnown: true,
+	});
 }
 
 // `return box` and `return { ...box }`: every field of one state object, each under its own name.

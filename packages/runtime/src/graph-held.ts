@@ -217,7 +217,7 @@ export const createHeldInputsPlane: HeldInputsPlaneFactory = (context) => {
 			if (asyncInput) seed(asyncInput);
 		}
 		node.valueInputs = keyInputs(node.dependencies, peek);
-		if (node.snapshot.key == null) node.servedKey = { key: node.key(peek) };
+		node.servedKey = { key: node.key(peek) };
 	};
 
 	// `true` when two input lists share an input and agree on it, `false` when they differ, `undefined` when they share none.
@@ -265,7 +265,7 @@ export const createHeldInputsPlane: HeldInputsPlaneFactory = (context) => {
 			if (read === false) return false;
 			const key = node.key(read ?? readGraph);
 			if (keysEqual(key, (node.servedKey ?? kept).key)) return false;
-			if (node.waitingFor && keysEqual(key, node.waitingFor.key)) return true;
+			if (node.waitingFor && !node.controller?.signal.aborted && keysEqual(key, node.waitingFor.key)) return true;
 			context.start(node, key, read ?? readGraph, true);
 			node.waitingFor = { key };
 			return true;

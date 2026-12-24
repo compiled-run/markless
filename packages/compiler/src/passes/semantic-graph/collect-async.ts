@@ -29,6 +29,7 @@ import {
 	asyncBoundaryRequiredDiagnostic,
 	asyncPostAwaitDependentReadDiagnostic,
 	computedDependencyGraphCycleDiagnostic,
+	stateInitialAsyncValueDiagnostic,
 } from './diagnostics.ts';
 import type { MutableSemanticGraphArtifact, SemanticGraphWalk, WalkState } from './types.ts';
 
@@ -123,6 +124,57 @@ export function propagateAsyncComputedCapability(graph: MutableSemanticGraphArti
 			...binding,
 			asyncCapable: asyncCapableIds.has(binding.id),
 		};
+	});
+}
+
+// Runs after propagateAsyncComputedCapability: a state() whose initial value reads an async value is refused, and keeps no initializer to emit.
+export function refuseStatesStartingFromAsync(state: WalkState): void {
+	const graph = state.graph;
+	const bindingsById = new Map(graph.graphBindings.map((binding) => [binding.id, binding]));
+	const asyncRoot = (binding: SemanticGraphBinding): SemanticGraphBinding | undefined => {
+		const seen = new Set<string>();
+		const queue = [binding];
+		while (queue.length > 0) {
+			const next = queue.shift()!;
+			if (seen.has(next.id)) continue;
+			seen.add(next.id);
+			if (next.async === true) return next;
+			for (const dependency of next.dependencies ?? []) {
+				const read = bindingsById.get(dependency.graphNodeId);
+				if (read?.kind === 'computed' && read.asyncCapable === true) queue.push(read);
+			}
+		}
+		return undefined;
+	};
+	const refused = new Set<string>();
+
+	for (const record of state.stateInitializerReads) {
+		const stateBinding = bindingsById.get(record.graphNodeId);
+		if (!stateBinding) continue;
+		for (const dependency of record.reads) {
+			const read = bindingsById.get(dependency.graphNodeId);
+			if (read?.kind !== 'computed' || read.asyncCapable !== true) continue;
+			const root = asyncRoot(read) ?? read;
+			graph.diagnostics.push(
+				stateInitialAsyncValueDiagnostic({
+					stateName: stateBinding.name,
+					asyncName: root.name,
+					...(root.id === read.id ? {} : { viaName: read.name }),
+					source: expressionSource(record.initial, state.source),
+					sourceSpan: sourceSpan(record.initial, state.filename),
+				}),
+			);
+			refused.add(stateBinding.id);
+			break;
+		}
+	}
+	if (refused.size === 0) return;
+
+	graph.graphBindings = graph.graphBindings.map((binding) => {
+		if (!refused.has(binding.id)) return binding;
+		const { initializerSource: _source, initialValue: _value, nativeExpression: _tree, ...rest } =
+			binding;
+		return rest;
 	});
 }
 
@@ -261,15 +313,41 @@ export function collectAsyncBoundaryDiagnostics(
 		);
 	}
 
+	const asyncBehind = (
+		source: string,
+		computedGraphNodeId: string | undefined,
+		componentName: string | undefined,
+	) => {
+		const binding =
+			(
+				resolveGraphPath(source, bindings, aliases) ??
+				resolveSharedInstanceGraphPath(source, graph, componentName)
+			)?.binding ?? (computedGraphNodeId ? bindingsById.get(computedGraphNodeId) : undefined);
+		return binding?.kind === 'computed' && binding.asyncCapable === true ? binding : undefined;
+	};
 	for (const read of graph.templateReads) {
 		if (read.asyncBoundaryId) continue;
-
-		const resolved = resolveGraphPath(templateReadPath(read), bindings, aliases);
-		if (!resolved) continue;
-		if (resolved.binding.kind !== 'computed' || resolved.binding.asyncCapable !== true)
-			continue;
-
-		graph.diagnostics.push(asyncBoundaryRequiredDiagnostic(read, resolved.binding));
+		const binding = asyncBehind(
+			templateReadPath(read),
+			read.computedGraphNodeId,
+			read.componentName,
+		);
+		if (binding) graph.diagnostics.push(asyncBoundaryRequiredDiagnostic(read, binding));
+	}
+	for (const site of graph.branchSites) {
+		if (site.asyncBoundaryId || site.testReadsRowItem) continue;
+		const binding = asyncBehind(
+			site.testReadPath ?? site.testSource,
+			site.testComputedGraphNodeId,
+			site.componentName,
+		);
+		if (binding)
+			graph.diagnostics.push(
+				asyncBoundaryRequiredDiagnostic(
+					{ source: site.testSource, sourceSpan: site.keywordSpan },
+					binding,
+				),
+			);
 	}
 }
 

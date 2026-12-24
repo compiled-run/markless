@@ -1,0 +1,182 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 298,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 298,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 298,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 246,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 246,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 246,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 28,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 28,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 116,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"executedChars"
+			],
+			"delta": 104,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 104,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"executedChars"
+			],
+			"delta": 104,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 102,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 102,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 102,
+			"reason": "A link to the page shown reads it again in place, as a browser does, instead of doing nothing; the code that holds a press for a save on its way and steps off a cancelled page's entry runs with the link code",
+			"date": "2026-12-23"
+		}
+	]
+}

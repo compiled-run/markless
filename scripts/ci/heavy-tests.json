@@ -85,10 +85,12 @@
 		"packages/bundler/test/prerender-late-event-types.test.ts",
 		"packages/bundler/test/prerender-wake-try.test.ts",
 		"packages/bundler/test/projection-live-arm.test.ts",
+		"packages/bundler/test/prop-decided-arm-build.test.ts",
 		"packages/bundler/test/prop-decided-arm-callers.test.ts",
 		"packages/bundler/test/prop-decided-row-callers.test.ts",
 		"packages/bundler/test/render-data-capabilities.test.ts",
 		"packages/bundler/test/rolldown.test.ts",
+		"packages/bundler/test/same-file-widget-build.test.ts",
 		"packages/bundler/test/separate-client-build.test.ts",
 		"packages/bundler/test/server-chunk-order.test.ts",
 		"packages/bundler/test/server-chunk-size.test.ts",
@@ -123,6 +125,7 @@
 		"packages/mobile/test/harness-release-build.test.ts",
 		"packages/router/test/navigate-promise.test.ts",
 		"packages/router/test/vite/api-pages.test.ts",
+		"packages/router/test/vite/app-found-defects.test.ts",
 		"packages/router/test/vite/app-needs-no-nitro.test.ts",
 		"packages/router/test/vite/arm-close-async-run.test.ts",
 		"packages/router/test/vite/arm-flip-owner-renders.test.ts",
@@ -131,7 +134,6 @@
 		"packages/router/test/vite/attach-idle-start.test.ts",
 		"packages/router/test/vite/back-revalidate.test.ts",
 		"packages/router/test/vite/branch-rows-after-navigation.test.ts",
-		"packages/router/test/vite/browser-built-rows-read-computed.test.ts",
 		"packages/router/test/vite/build-results.test.ts",
 		"packages/router/test/vite/child-async-catch.test.ts",
 		"packages/router/test/vite/child-component-styles.test.ts",
@@ -139,12 +141,14 @@
 		"packages/router/test/vite/closed-arm-preload.test.ts",
 		"packages/router/test/vite/cloudflare-output.test.ts",
 		"packages/router/test/vite/compile-error-cascade.test.ts",
+		"packages/router/test/vite/compiled-records.test.ts",
 		"packages/router/test/vite/component-link-build.test.ts",
 		"packages/router/test/vite/compressed-assets.test.ts",
 		"packages/router/test/vite/css-pack-order.test.ts",
 		"packages/router/test/vite/css-repeats.test.ts",
 		"packages/router/test/vite/destructured-rows.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
+		"packages/router/test/vite/dev-worker-start.test.ts",
 		"packages/router/test/vite/document-components.test.ts",
 		"packages/router/test/vite/document-html-attributes.test.ts",
 		"packages/router/test/vite/document-html-element-build.test.ts",
@@ -152,7 +156,6 @@
 		"packages/router/test/vite/dynamic-import-preload.test.ts",
 		"packages/router/test/vite/empty-arm-components.test.ts",
 		"packages/router/test/vite/empty-arm-live-text.test.ts",
-		"packages/router/test/vite/empty-list-first-row.test.ts",
 		"packages/router/test/vite/features-after-navigation.test.ts",
 		"packages/router/test/vite/first-write-keyed-rows.test.ts",
 		"packages/router/test/vite/first-write-sync.test.ts",
@@ -170,6 +173,7 @@
 		"packages/router/test/vite/fragment-scripts.test.ts",
 		"packages/router/test/vite/get-form-in-place.test.ts",
 		"packages/router/test/vite/handler-inline-import.test.ts",
+		"packages/router/test/vite/handler-saves-and-prop-branches.test.ts",
 		"packages/router/test/vite/handles-after-navigation.test.ts",
 		"packages/router/test/vite/hash-route-settle.test.ts",
 		"packages/router/test/vite/idle-links-at-once-built.test.ts",
@@ -190,7 +194,6 @@
 		"packages/router/test/vite/mdx-row-arm-popover.test.ts",
 		"packages/router/test/vite/migration-defects.test.ts",
 		"packages/router/test/vite/migration-shapes.test.ts",
-		"packages/router/test/vite/modal-in-if-arm.test.ts",
 		"packages/router/test/vite/native-packing-build.test.ts",
 		"packages/router/test/vite/navigation-pending-deadline.test.ts",
 		"packages/router/test/vite/navigation-release.test.ts",
@@ -225,7 +228,10 @@
 		"packages/router/test/vite/route-css.test.ts",
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
+		"packages/router/test/vite/rows-rendered-in-browser.test.ts",
+		"packages/router/test/vite/same-address.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
+		"packages/router/test/vite/save-after-deploy.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
 		"packages/router/test/vite/served-answer-kept.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
@@ -240,7 +246,6 @@
 		"packages/router/test/vite/shared-async-method.test.ts",
 		"packages/router/test/vite/shared-child-reader.test.ts",
 		"packages/router/test/vite/shared-composition.test.ts",
-		"packages/router/test/vite/shared-import.test.ts",
 		"packages/router/test/vite/shared-layout-navigation.test.ts",
 		"packages/router/test/vite/shared-method-imports.test.ts",
 		"packages/router/test/vite/shared-navigation.test.ts",
@@ -264,6 +269,7 @@
 		"packages/router/test/vite/top-level-control-flow.test.ts",
 		"packages/router/test/vite/tracked-files.test.ts",
 		"packages/router/test/vite/tsrx-function-import.test.ts",
+		"packages/router/test/vite/typed-stays.test.ts",
 		"packages/router/test/vite/unminified-build.test.ts",
 		"packages/router/test/vite/vercel-isr-navigation.test.ts",
 		"packages/router/test/vite/vercel-output.test.ts",
@@ -288,7 +294,7 @@
 		},
 		{
 			"test": "packages/cli/test/starter-packed-install.test.ts",
-			"why": "runs `pnpm build`, packs every release package, installs each starter with pnpm 12 and runs its `vp build` through spawnSync"
+			"why": "runs `pnpm build`, packs every release package, creates each starter with npm, pnpm 12 and bun and runs its `vp build` in child processes"
 		},
 		{
 			"test": "packages/router/test/navigation-chunk.test.ts",
@@ -353,6 +359,10 @@
 			{
 				"test": "packages/bundler/test/projection-live-arm.test.ts",
 				"why": "builds one entry with marklessClient (write: false) for its compile diagnostic; buildFixture builds whole apps with markless() and router()"
+			},
+			{
+				"test": "packages/bundler/test/prop-decided-arm-build.test.ts",
+				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
 			{
 				"test": "packages/bundler/test/prop-decided-arm-callers.test.ts",
@@ -526,6 +536,12 @@
 				"peakMb": 1695,
 				"run": "44705540466",
 				"why": "runs `pnpm exec vp pack` on @markless/router through execFile, outside the build slot"
+			},
+			{
+				"test": "packages/router/test/vite/server-boundary.test.ts",
+				"peakMb": 1068,
+				"run": "50978844618",
+				"why": "keeps one dev server for the whole file, outside the build slot"
 			},
 			{
 				"test": "packages/vitest-browser/test/ssr-module-cache-rerun.test.ts",

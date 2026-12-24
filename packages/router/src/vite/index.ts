@@ -37,9 +37,12 @@ import {
 	plannedRevealFiles,
 	plannedStylesheetOrder,
 	plannedStylesheetRoutes,
+	isRecordsWriter,
+	recordsOwner,
 	resolverVirtualModuleSourceFile,
 	routeFilePreloads,
 	routeIdleFiles,
+	type CompiledRecordsAsset,
 	trackedFilesFromBundle,
 	warmEvaluatedImports,
 	symbolVirtualModuleSourceFile,
@@ -47,6 +50,8 @@ import {
 import {
 	MARKLESS_PUBLIC_BUILD_METADATA_FILES,
 	MARKLESS_BUILD_PREFIX,
+	MARKLESS_COMPILED_RECORDS,
+	marklessBuildManifestPath,
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
 } from '@markless/bundler/rolldown';
@@ -71,7 +76,7 @@ import { nitroOutsideVitest, outsideVitest } from './test-runs.ts';
 import { LINK_ATTRIBUTE, PREFETCH_ATTRIBUTE } from '../link-attributes.ts';
 import { NAVIGATION_POLYFILL_MODULE } from '../navigation-polyfill.ts';
 import { listenForLinkIntent } from './link-intent.ts';
-import { documentHandlerError, documentNavigationFor } from './document-navigation.ts';
+import { documentHandlerError, documentHeadCarriesText, documentNavigationFor } from './document-navigation.ts';
 import {
 	STYLESHEET_KEY_ATTRIBUTE,
 	runFragmentNavigation,
@@ -133,6 +138,7 @@ import {
 	type LinkBridgeModule,
 } from './runtime/create-server-entry.ts';
 import { LINK_BRIDGE_DIR } from './runtime/link-bridge-module.ts';
+import type { PageProps } from '../index.ts';
 import { PAGE_HTTP_PROP } from './runtime/page-http.ts';
 
 export {
@@ -158,6 +164,12 @@ const PAGE_SERVER_ONLY_PROPS = [
 	},
 ] as const;
 
+// The page props the router derives from the page address alone, so a load of that address gives the same values.
+const PAGE_ADDRESS_PROPS = [
+	{ exportName: 'default', propName: 'url' },
+	{ exportName: 'default', propName: 'params' },
+] as const satisfies ReadonlyArray<{ readonly exportName: string; readonly propName: keyof PageProps }>;
+
 const ROUTE_DISCOVERY_ID = 'virtual:markless-router/routes';
 const CLIENT_ENTRY_ID = 'virtual:markless-router/client-entry';
 const RESUME_ENTRY_ID = 'virtual:markless-router/resume-entry';
@@ -179,6 +191,7 @@ const FRAGMENT_ENTRY_PATH_ID = 'virtual:markless-router/fragment-entry-path';
 const SHARED_SWAP_MODULE = '@markless/web/shared-swap';
 const KEPT_SWAP_MODULE = '@markless/web/kept-swap';
 const ROUTE_PRELOADS_ID = 'virtual:markless-router/route-preloads';
+const COMPILED_RECORDS_ID = 'virtual:markless-router/compiled-records';
 const ROUTE_PRELOADS_PLACEHOLDER = '__MARKLESS_ROUTER_ROUTE_PRELOADS__';
 const DOCUMENT_STYLESHEETS_PLACEHOLDER = '__MARKLESS_ROUTER_DOCUMENT_STYLESHEETS__';
 const STYLESHEET_SOURCES_PLACEHOLDER = '__MARKLESS_ROUTER_STYLESHEET_SOURCES__';
@@ -189,7 +202,7 @@ const SERVER_ENTRY_ID = 'virtual:markless-router/server-entry';
 const ROUTE_HREF_ID = 'virtual:markless-router/route-href';
 const ROUTER_OPTIONS_ID = 'virtual:markless-router/options';
 const PUBLIC_VIRTUAL_MODULE_ID_RE =
-	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|server-entry|route-href|options)(?:\?.*)?$/;
+	/^virtual:markless-router\/(?:routes|client-entry|resume-entry|resume-entry-path|resume-modules|dev-resume-modules|prerender-wake-entry|prerender-wake-entry-path|navigation-entry|navigation-entry-path|fragment-entry|fragment-entry-path|route-preloads|compiled-records|server-entry|route-href|options)(?:\?.*)?$/;
 const VITE_PLUGIN_FILE = decodePath(parseURL(import.meta.url).pathname);
 // The app-context entry files ship as SOURCE at src/vite/entries (see the
 // `files` field): running from src, they sit next to this file; running from
@@ -288,7 +301,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			fragmentEntry,
 		),
 		pageStylesheetSourcesPlugin(routePreloads),
-		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, options),
+		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, routePreloads, options),
 		outsideVitest(devNitroClosePlugin(devNitro)),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
@@ -314,6 +327,9 @@ function pageServerOnlyPropsPlugin(): Plugin {
 									moduleId: string,
 								) => typeof PAGE_SERVER_ONLY_PROPS | undefined,
 							): void;
+							declarePageAddressProps?(
+								resolve: (moduleId: string) => typeof PAGE_ADDRESS_PROPS | undefined,
+							): void;
 							declareRouteModules?(isRoute: (moduleId: string) => boolean): void;
 							declareElementOnlyAttributes?(
 								attributes: ReadonlyArray<{
@@ -329,6 +345,9 @@ function pageServerOnlyPropsPlugin(): Plugin {
 				isPageModuleFile(normalizeRouteFileId(moduleId))
 					? PAGE_SERVER_ONLY_PROPS
 					: undefined,
+			);
+			markless?.api.declarePageAddressProps?.((moduleId) =>
+				isPageModuleFile(normalizeRouteFileId(moduleId)) ? PAGE_ADDRESS_PROPS : undefined,
 			);
 			markless?.api.declareRouteModules?.((moduleId) =>
 				isPageModuleFile(normalizeRouteFileId(moduleId)),
@@ -579,6 +598,7 @@ function routerConfigPlugin(
 				routePreloads.stylesheetSources = {};
 				routePreloads.persisted = false;
 				routePreloads.importMap = undefined;
+				routePreloads.compiledRecords = undefined;
 				await removeClientAssetsManifest(clientOutDir);
 				return;
 			}
@@ -607,6 +627,20 @@ function routerConfigPlugin(
 			);
 			routePreloads.persisted = true;
 			routePreloads.importMap = manifest.importMap;
+			routePreloads.compiledRecords = await readFile(
+				marklessBuildManifestPath(clientOutDir, MARKLESS_COMPILED_RECORDS),
+				'utf8',
+			).catch(() => undefined);
+			// Every component's module holds records; only these routes' pages name any.
+			const naming = routePreloads.compiledRecords
+				? (JSON.parse(routePreloads.compiledRecords) as CompiledRecordsAsset).routes
+				: {};
+			routePreloads.routes = {
+				...manifest.routes,
+				records: Object.fromEntries(
+					Object.entries(manifest.routes.records ?? {}).filter(([route]) => Object.hasOwn(naming, route)),
+				),
+			};
 		},
 		generateBundle: {
 			// Vite finalizes and propagates importedCss in vite:css-post.
@@ -1001,6 +1035,8 @@ interface RoutePreloadState {
 	root: string;
 	routes: RoutePreloadMaps;
 	resumeModules: RouteResumeModules;
+	/** The client build's MARKLESS_COMPILED_RECORDS file. */
+	compiledRecords?: string | undefined;
 	/** The text of each stylesheet a route links, so its document carries the CSS instead of a request for it. */
 	stylesheetSources: Record<string, string>;
 }
@@ -1099,6 +1135,7 @@ function virtualModulesPlugin(
 			return {
 				define: {
 					__MARKLESS_ROUTER_LINK_INTENT__: JSON.stringify(linkIntentEnabled(options)),
+					__MARKLESS_PAGE_SAVES__: 'true',
 				},
 			};
 		},
@@ -1126,6 +1163,7 @@ function virtualModulesPlugin(
 					baseId === NAVIGATION_ENTRY_PATH_ID ||
 					baseId === FRAGMENT_ENTRY_PATH_ID ||
 					baseId === ROUTE_PRELOADS_ID ||
+					baseId === COMPILED_RECORDS_ID ||
 					baseId === DEV_RESUME_MODULES_ID
 				) {
 					return `\0${baseId}${rootScopeQuery(root, id)}`;
@@ -1191,6 +1229,8 @@ function virtualModulesPlugin(
 						this?.environment?.config.consumer === 'client',
 					);
 				}
+				if (id.startsWith(`\0${COMPILED_RECORDS_ID}`))
+					return `export default ${routePreloads.compiledRecords ? `JSON.parse(${JSON.stringify(routePreloads.compiledRecords)})` : 'undefined'};`;
 				if (id.startsWith(`\0${ROUTER_OPTIONS_ID}`)) {
 					const documentFile = join(root, 'document.tsrx');
 					this?.addWatchFile?.(documentFile);
@@ -1326,6 +1366,7 @@ function entryPath(entry: ResumeEntryState, entryId: string, root: string): stri
 function linkBridgeFilesPlugin(
 	navigationEntry: ResumeEntryState,
 	fragmentEntry: ResumeEntryState,
+	routePreloads: RoutePreloadState,
 	options: MarklessRouterOptions,
 ): Plugin {
 	let root = '';
@@ -1361,6 +1402,8 @@ function linkBridgeFilesPlugin(
 					);
 				const documentFile = join(root, 'document.tsrx');
 				const documentSource = await readFile(documentFile, 'utf8').catch(() => undefined);
+				const headTexts = documentHeadCarriesText(documentSource);
+				const records = Object.keys(routePreloads.routes.records ?? {}).length > 0;
 				const built = routerLinkBridgeModules({
 					base,
 					navigationEntryPath: entryPath(navigationEntry, NAVIGATION_ENTRY_ID, root),
@@ -1368,7 +1411,9 @@ function linkBridgeFilesPlugin(
 					fragmentEntryImports: fragmentEntry.imports,
 					fragmentNavigationSource: minifiedFragmentNavigationSource(),
 					fragmentNavigationRunSource:
-						minifiedFragmentNavigationSource(runFragmentNavigation),
+						minifiedFragmentNavigationSource(runFragmentNavigation, headTexts, records),
+					headTexts,
+					records,
 					fragmentNavigationViewportSource:
 						minifiedFragmentNavigationSource(watchViewport),
 					prefetch: options.prefetch,
@@ -1422,7 +1467,7 @@ function serverEntrySource(
 		`import { prerenderWakeEntryPath } from ${JSON.stringify(`${PRERENDER_WAKE_ENTRY_PATH_ID}${query}`)};`,
 		`import { navigationEntryPath } from ${JSON.stringify(`${NAVIGATION_ENTRY_PATH_ID}${query}`)};`,
 		`import { fragmentEntryPath, fragmentSwapModules } from ${JSON.stringify(`${FRAGMENT_ENTRY_PATH_ID}${query}`)};`,
-		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
+		`import { documentStylesheets, routeModulePreloads, routeSsrModulePreloads, routeStylesheets, stylesheetSources, inlineStylesheets, documentImportMap, routeResumeModules, routeIdleModulePreloads, routeRecordsModulePreloads, routeFilePreloads, routeIdleFiles } from ${JSON.stringify(`${ROUTE_PRELOADS_ID}${query}`)};`,
 		`import { pageModuleLoaders, routeFileIds } from ${JSON.stringify(`${ROUTE_DISCOVERY_ID}${query}`)};`,
 		`import { documentNavigation } from ${JSON.stringify(`${ROUTER_OPTIONS_ID}${query}`)};`,
 		`const documentModuleLoaders = import.meta.glob(['/document.tsrx']);`,
@@ -1449,9 +1494,13 @@ function serverEntrySource(
 		`  routeModulePreloads,`,
 		`  routeSsrModulePreloads,`,
 		`  routeIdleModulePreloads,`,
+		`  routeRecordsModulePreloads,`,
 		`  routeFilePreloads,`,
 		`  routeIdleFiles,`,
 		`  routeResumeModules,`,
+		...(serving
+			? []
+			: [`  compiledRecords: () => import(${JSON.stringify(`${COMPILED_RECORDS_ID}${query}`)}).then((module) => module.default),`]),
 		`  routeStylesheets,`,
 		`  documentStylesheets,`,
 		`  stylesheetSources,`,
@@ -1473,10 +1522,12 @@ function serverEntrySource(
 // The bridge carries this inline on every page, so it ships minified.
 function minifiedFragmentNavigationSource(
 	source: (...args: never[]) => unknown = startFragmentNavigation,
+	headTexts = true,
+	records = true,
 ): string {
 	const result = minifySync(
 		'markless-fragment-navigation.js',
-		`export default (${source.toString()});`,
+		`const __MARKLESS_HEAD_TEXTS__ = ${headTexts}, __MARKLESS_RECORDS__ = ${records}; export default (${source.toString()});`,
 		{ compress: true, mangle: true, module: true },
 	);
 	const prefix = 'export default';
@@ -1528,6 +1579,7 @@ function routePreloadsSource(state: RoutePreloadState, client: boolean): string 
 				`export const documentImportMap = ${JSON.stringify(state.persisted && state.importMap ? importMapScript(state.importMap) : '')};`,
 				`export const routeResumeModules = ${JSON.stringify(state.persisted ? state.resumeModules : {})};`,
 				`export const routeIdleModulePreloads = routePreloadData.idle ?? {};`,
+				`export const routeRecordsModulePreloads = routePreloadData.records ?? {};`,
 				`export const routeFilePreloads = routePreloadData.files ?? {};`,
 				`export const routeIdleFiles = routePreloadData.idleFiles ?? {};`,
 			];
@@ -1782,6 +1834,15 @@ function routeModulePreloadsFromBundle(input: {
 	const ssr: Record<string, readonly string[]> = {};
 	const styles: Record<string, readonly string[]> = {};
 	const idle: Record<string, readonly string[]> = {};
+	const records: Record<string, readonly string[]> = {};
+	const recordsFiles = new Map<string, string>();
+	const recordsWriters = new Set<string>();
+	for (const chunk of allChunks)
+		for (const id of chunk.moduleIds ?? []) {
+			const owner = recordsOwner(id);
+			if (owner) recordsFiles.set(owner, chunk.fileName);
+			if (isRecordsWriter(id)) recordsWriters.add(chunk.fileName);
+		}
 	for (const [routeFile, routeFileChunks] of routeChunks) {
 		const currentRouteFiles = new Set(routeFileChunks.map((chunk) => chunk.fileName));
 		const chunksByFileName = new Map(
@@ -1934,6 +1995,15 @@ function routeModulePreloadsFromBundle(input: {
 					...[...firstEventPath].filter((fileName) => ssrFileNames.has(fileName)),
 					...[...ssrFileNames].filter((fileName) => !firstEventPath.has(fileName)),
 				].map((fileName) => joinURL(input.base, fileName));
+		const recordsFile = recordsFiles.get(routeFile);
+		if (recordsFile) {
+			const fillFileNames = new Set<string>();
+			for (const fileName of [recordsFile, ...recordsWriters])
+				includeChunk(fillFileNames, { chunks: everyChunk, everyChunk }, fileName);
+			records[routeFile] = [...fillFileNames]
+				.filter((fileName) => !ssrFileNames.has(fileName))
+				.map((fileName) => joinURL(input.base, fileName));
+		}
 		const reveal = resolvesNothing ? undefined : plannedReveal.get(routeFile);
 		if (reveal) {
 			const revealFileNames = new Set<string>();
@@ -1960,6 +2030,7 @@ function routeModulePreloadsFromBundle(input: {
 		ssr,
 		styles,
 		...(Object.keys(idle).length ? { idle } : {}),
+		...(Object.keys(records).length ? { records } : {}),
 		...(Object.keys(files).length ? { files } : {}),
 		...(Object.keys(idleFiles).length ? { idleFiles } : {}),
 	};

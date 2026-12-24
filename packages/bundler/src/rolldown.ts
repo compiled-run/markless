@@ -1,5 +1,6 @@
 import { DEVICE_TARGET_FACTS } from '@markless/compiler/native';
 import type { LiteralComponentInstance } from './prop-flow.ts';
+import { refusedChildReads, type ChildReadGraph } from './child-server-reads.ts';
 import type { InputOptions, Plugin } from 'rolldown';
 import {
 	DEBUGGING_PLAYBOOK_HINT,
@@ -43,6 +44,7 @@ import type {
 	MarklessHookContext,
 } from './hooks/hook-context.ts';
 import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
+import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
 import { createPluginState } from './plugin-state.ts';
@@ -168,6 +170,36 @@ export function createMarklessRolldownPlugin(input: {
 		return false;
 	}
 
+	// What the last client build wrote, so a build driven twice can remove what only the first pass wrote.
+	let writtenClientOutput: { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+
+	// Some arm of this build that the browser renders, or with `linksNext` will in the next pass, holds a component that seeds a shared() instance.
+	function freshSharedSeeds(linksNext = false) {
+		for (const manifest of state.moduleMetadata.symbolClaimManifests())
+			if (manifest.runtimeDemandMap?.freshSharedSeeds) return true;
+		return linksNext && state.moduleMetadata.propFlow.changingPropsBranches().some((branch) => branch.seedsShared);
+	}
+
+	// Some compiled module of this build has a @for that can change but ships no way to build a new row.
+	function unbuiltRows() {
+		for (const manifest of state.moduleMetadata.symbolClaimManifests())
+			if (manifest.runtimeDemandMap?.unbuiltRows) return true;
+		return false;
+	}
+
+	// Some @if of this build that the browser renders, or with `linksNext` will in the next pass, holds a component with shared() state in a component handed a value it follows.
+	function armWidgets(linksNext = false) {
+		const { propFlow } = state.moduleMetadata;
+		for (const { source, runtimeDemandMap } of state.moduleMetadata.symbolClaimManifests())
+			if (runtimeDemandMap?.armWidgets?.some((owner) => propFlow.handsFollowedProps(source.split('?')[0]!, owner))) return true;
+		return linksNext && propFlow.changingPropsBranches().some((branch) => branch.rootsWidgets);
+	}
+
+	// The props some caller of this build changes that decide an @if only the browser can render, by file.
+	function changingProps() {
+		return state.moduleMetadata.propFlow.changingProps();
+	}
+
 	// Every compiled module of this build mounts through the direct-DOM renderer.
 	function directCsrOnly() {
 		let compiled = false;
@@ -236,7 +268,13 @@ export function createMarklessRolldownPlugin(input: {
 			joinedRepeatKeys,
 			nestedRowCollections,
 			rowBehaviors,
+			freshSharedSeeds,
+			unbuiltRows,
+			armWidgets,
+			changingProps,
 			unreachableChildren,
+			refusedChildReads: (graph: ChildReadGraph) =>
+				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot()),
 			styleOrder: (source: string) => state.styleClosures.get(source),
 			recordLiteralComponentInstances: (
 				source: string,
@@ -254,6 +292,11 @@ export function createMarklessRolldownPlugin(input: {
 			) => {
 				internalOptions.serverOnlyProps = resolve;
 			},
+			declarePageAddressProps: (
+				resolve: InternalMarklessRolldownOptions['pageAddressProps'],
+			) => {
+				internalOptions.pageAddressProps = resolve;
+			},
 			declareElementOnlyAttributes: (
 				attributes: InternalMarklessRolldownOptions['elementOnlyAttributes'],
 			) => {
@@ -265,6 +308,7 @@ export function createMarklessRolldownPlugin(input: {
 			declarePackOwnership: (packs: PackOwnership) => {
 				declaredPacks = packs;
 			},
+			writtenClientOutput: () => writtenClientOutput,
 			clientBuildHandoff: () => ({
 				resumeModuleUrls: [...(internalOptions.productionResumeModuleUrls ?? [])],
 				prerenderWakeModuleUrls: [
@@ -273,6 +317,7 @@ export function createMarklessRolldownPlugin(input: {
 				settleModuleUrls: [...(internalOptions.productionSettleModuleUrls ?? [])],
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
+				changingProps: [...(internalOptions.changingProps ?? [])],
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
 				const fill = (
@@ -299,6 +344,9 @@ export function createMarklessRolldownPlugin(input: {
 					state.prerenderWakeCapabilities.set(source, capable);
 				for (const [source, ids] of handoff.styleClosures)
 					state.styleClosures.set(source, new Set(ids));
+				// The server's records must say which arms the client renders in the browser.
+				if (handoff.changingProps.length)
+					internalOptions.changingProps = new Map(handoff.changingProps);
 			},
 		},
 		name,
@@ -332,6 +380,21 @@ export function createMarklessRolldownPlugin(input: {
 							internalOptions.dev === true ||
 								getEnvironment(this) !== 'client' ||
 								internalOptions.rowBehaviors === true,
+						),
+						__MARKLESS_FRESH_SHARED_SEEDS__: String(
+							internalOptions.dev === true ||
+								getEnvironment(this) !== 'client' ||
+								internalOptions.freshSharedSeeds === true,
+						),
+						__MARKLESS_UNBUILT_ROWS__: String(
+							internalOptions.dev === true ||
+								getEnvironment(this) !== 'client' ||
+								internalOptions.unbuiltRows === true,
+						),
+						__MARKLESS_ARM_WIDGETS__: String(
+							internalOptions.dev === true ||
+								getEnvironment(this) !== 'client' ||
+								internalOptions.armWidgets === true,
 						),
 					},
 				},
@@ -373,6 +436,8 @@ export function createMarklessRolldownPlugin(input: {
 				root = internalOptions.rootDir ?? input.cwd;
 			}
 			state.reset();
+			// A dev server starts from no files.
+			state.scripts.entries = Object.values(input.input ?? {});
 			dev.reset();
 			clearParsedChunkCode();
 
@@ -422,7 +487,10 @@ export function createMarklessRolldownPlugin(input: {
 			return handler?.call(this, defaults) ?? defaults;
 		},
 		async resolveId(source, importer) {
-			return await resolveIdHook(context, this, source, importer);
+			return (
+				(await resolvePageScript(this, source, importer, state.scripts)) ??
+				(await resolveIdHook(context, this, source, importer))
+			);
 		},
 		async load(id) {
 			return await loadHook(context, this, id);
@@ -449,6 +517,8 @@ export function createMarklessRolldownPlugin(input: {
 		},
 		async writeBundle(output, bundle) {
 			if (getEnvironment(this) !== 'client') return;
+			if (output.dir) writtenClientOutput = { dir: output.dir, files: Object.keys(bundle) };
+			if (internalOptions.clientBuildRunsAgain?.()) return;
 			const root = getRoot();
 			const leaks = root
 				? machinePathLeaks(bundle, machinePathRoots(root), this.getModuleIds())
@@ -503,6 +573,7 @@ function pluginName(environment: Environment) {
 
 export {
 	MARKLESS_BUILD_METADATA_FILES,
+	MARKLESS_COMPILED_RECORDS,
 	MARKLESS_BUNDLE_GRAPH,
 	MARKLESS_BUILD_PREFIX,
 	MARKLESS_PUBLIC_BUILD_METADATA_FILES,

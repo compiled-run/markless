@@ -1,6 +1,7 @@
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer';
 import { afterEach, expect, test } from 'vitest';
 import { compileTsrxModule } from '../../compiler/src/index.ts';
+import { renderPageValues } from '../src/render-page-values.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
 
 // The server files each async run under the instance path composition names its graph node with,
@@ -24,16 +25,45 @@ type Output = {
 type Gate = { readonly label: string; readonly settle: (value: string | Error) => void };
 const gates: Gate[] = [];
 const gateHost = globalThis as { __streamGate?: (label: string) => Promise<string> };
-gateHost.__streamGate = (label) =>
-	new Promise((resolve, reject) =>
+const heldLoad = (label: string) =>
+	new Promise<string>((resolve, reject) =>
 		gates.push({ label, settle: (value) => (value instanceof Error ? reject(value) : resolve(value)) }),
 	);
-afterEach(() => void gates.splice(0));
+gateHost.__streamGate = heldLoad;
+afterEach(() => {
+	gates.splice(0);
+	gateHost.__streamGate = heldLoad;
+});
 
 function open(label: string, value: string | Error = `${label} ready`) {
 	const index = gates.findIndex((gate) => gate.label === label);
 	if (index < 0) throw new Error(`no load waiting for ${label}`);
 	gates.splice(index, 1)[0]!.settle(value);
+}
+
+async function compiledPage(source: string) {
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const errors = Object.values(compiled).flatMap((artifact) =>
+		((artifact as { diagnostics?: ReadonlyArray<{ severity: string; code: string }> })?.diagnostics ?? []).filter(
+			(diagnostic) => diagnostic.severity === 'error',
+		),
+	);
+	expect(errors).toEqual([]);
+	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
+		HELPERS,
+		(_match, helper: string) => `from '${new URL(`../src/fns/${helper}.ts`, import.meta.url).href}'`,
+	);
+	return (await import(
+		`data:text/javascript;charset=utf-8,${encodeURIComponent(
+			[
+				`const payloadState = ${JSON.stringify(compiled.protocolState)};`,
+				`const payloadView = ${JSON.stringify(compiled.protocolView)};`,
+				`const marklessRenderData = ${JSON.stringify(compiled.renderData)};`,
+				ssr,
+				'export { marklessRenderSsr };',
+			].join('\n'),
+		)}`
+	)) as { readonly marklessRenderSsr: (props: unknown, context: unknown) => Promise<Output> };
 }
 
 async function streamedPage(body: string) {
@@ -58,28 +88,7 @@ export function Page() @{
 	${body}
 }
 `;
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
-	const errors = Object.values(compiled).flatMap((artifact) =>
-		((artifact as { diagnostics?: ReadonlyArray<{ severity: string; code: string }> })?.diagnostics ?? []).filter(
-			(diagnostic) => diagnostic.severity === 'error',
-		),
-	);
-	expect(errors).toEqual([]);
-	const ssr = compiled.publicRenderModule.ssrModuleSource.replace(
-		HELPERS,
-		(_match, helper: string) => `from '${new URL(`../src/fns/${helper}.ts`, import.meta.url).href}'`,
-	);
-	const loaded = (await import(
-		`data:text/javascript;charset=utf-8,${encodeURIComponent(
-			[
-				`const payloadState = ${JSON.stringify(compiled.protocolState)};`,
-				`const payloadView = ${JSON.stringify(compiled.protocolView)};`,
-				`const marklessRenderData = ${JSON.stringify(compiled.renderData)};`,
-				ssr,
-				'export { marklessRenderSsr };',
-			].join('\n'),
-		)}`
-	)) as { readonly marklessRenderSsr: (props: unknown, context: unknown) => Promise<Output> };
+	const loaded = await compiledPage(source);
 	const outputs: Output[] = [];
 	const page = {
 		async renderSsr(props: unknown, context: unknown) {
@@ -150,4 +159,40 @@ test('a failed load in a layout child streams its @catch arm', async () => {
 	await revealsInAnswerOrder(page, [
 		{ label: 'ledger', arm: ASYNC_BOUNDARY_ARM.catch, value: new Error('ledger is down') },
 	]);
+});
+
+const showsStock = (name: string) => `
+function ${name}() @{
+	const held = store();
+	@try { <p>{held.stock}</p> } @pending { <p>Waiting</p> }
+}`;
+
+test.each([
+	['a child shows, beside a closed branch of the page', '', '<Shows /> @if (open) { @try { <p>{held.stock}</p> } @pending { <i>Waiting</i> } }'],
+	['only a child shows', '', '<Shows />'],
+	['a component two levels down shows', 'function Wrapper() @{ <section><Shows /></section> }', '<Wrapper />'],
+	['two children show', showsStock('Also'), '<Shows /> <Also />'],
+])('a shared() async value %s is on the page once with its answer, and in the answer to a page that asks for it', async (_, more, markup) => {
+	gateHost.__streamGate = async (label) => `${label} ready`;
+	const page = await compiledPage(`
+import { computed, shared, state } from '@markless/core';
+const store = shared(() => { const stock = computed(async () => globalThis.__streamGate('stock')); return { stock }; });
+${showsStock('Shows')}
+${more}
+export function Page() @{
+	const held = store();
+	let open = state(false);
+	<main><button onClick={() => (open = !open)}>Open</button> ${markup}</main>
+}
+`);
+	const outputs: Output[] = [];
+	const renderSsr = async (props: unknown, context: unknown) => {
+		const output = await page.marklessRenderSsr(props, context);
+		outputs.push(output);
+		return output;
+	};
+	const graphNodeId = 'shared:src/Page.tsrx#store/computed:stock';
+	const values = await renderPageValues({ renderSsr } as never, { graphNodeIds: new Set([graphNodeId]) });
+	expect(values).toEqual([{ graphNodeId, snapshot: expect.objectContaining({ status: 'fulfilled' }) }]);
+	expect(outputs.at(-1)!.state!.computed!.map((record) => [record.graphNodeId, record.snapshot?.status])).toEqual([[graphNodeId, 'fulfilled']]);
 });

@@ -1,0 +1,192 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"executedChars"
+			],
+			"delta": 287,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 564,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 287,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 564,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"executedChars"
+			],
+			"delta": 287,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 564,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 562,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 562,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 562,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 728,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 728,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 2063,
+			"reason": "The swap script puts back the boot script text a page names, and fetches the one file of those texts when the page shown holds other ones",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/held-script"
+			],
+			"set": 25575,
+			"reason": "The file of boot script texts itself, 25,575 B rendered: fetched only when the page shown does not hold a text the next page names",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 253,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first; measured on CI runs 51186460858 vs 51033001253, three equal runs each",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 253,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first; measured on CI runs 51186460858 vs 51033001253, three equal runs each",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 253,
+			"reason": "A page keeps its boot scripts' text so a page moved to can name it instead of being sent it again: 253 to 287 characters more at load and 562 B more gzip, for 2 to 3 KB less in every page fetched after the first; measured on CI runs 51186460858 vs 51033001253, three equal runs each",
+			"date": "2026-12-22"
+		}
+	]
+}

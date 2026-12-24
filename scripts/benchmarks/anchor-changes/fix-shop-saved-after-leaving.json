@@ -1,0 +1,98 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 824,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 168,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 168,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 168,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 267,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 267,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 267,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 178,
+			"reason": "a page moved to while a save from the page before was still running loads its async values again once the save lands, and a page left behind still publishes its late writes to shared() state",
+			"date": "2026-12-23"
+		}
+	]
+}

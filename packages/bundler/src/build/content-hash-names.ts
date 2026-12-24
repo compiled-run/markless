@@ -330,6 +330,11 @@ async function digest(text: string): Promise<Uint8Array> {
 	);
 }
 
+/** The base64url content hash a file emitted outside the chunk graph is named by. */
+export async function contentHash(text: string): Promise<string> {
+	return encodeHash(await digest(text), 'base64');
+}
+
 async function digestHex(text: string): Promise<string> {
 	return encodeHash(await digest(text), 'hex');
 }
@@ -576,7 +581,11 @@ function namedBySpecifier(
 			}
 		}
 	}
-	return (target) => owners.get(target)!.size === 0 || owners.get(target)!.has(SHARED);
+	return (target) => {
+		const ids = chunkModuleIds(target);
+		if (ids.length && ids.every((id) => options.packs?.pageOwn?.(id))) return false;
+		return owners.get(target)!.size === 0 || owners.get(target)!.has(SHARED);
+	};
 }
 
 // The quoted path must resolve to the target from the importing chunk, so strings that merely contain a name stay put.

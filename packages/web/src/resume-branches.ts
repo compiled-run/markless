@@ -13,6 +13,9 @@ import type {
 	ResumeViewRecord,
 } from './resume-types.ts';
 
+// False when no @if the browser renders in this app holds a component with shared() state, so the page link folds away.
+declare const __MARKLESS_ARM_WIDGETS__: boolean;
+
 type Hosted<T> = T & { readonly hostPath: ReadonlyArray<number> };
 type RegisteredResumeBranch = ResumeBranchRecord & {
 	readonly armBoundaryId?: string;
@@ -192,13 +195,16 @@ function createBranchRegistration(
 					html,
 				};
 				const commit = await input.prepareArmCommit(branch, armUpdate);
-				return () =>
-					commit().then(async () => {
+				// The @if around this one may have closed while this arm was drawn; a fragment is content still to join the page.
+				return async () => {
+					if (detached(input.root, branch.startAnchor) && (branch.startAnchor as unknown as Node).getRootNode().nodeType !== 11) return;
+					return commit().then(async () => {
 						// A @try arm's own markup records ride the branch, not the re-render.
 						if (branch.armBoundaryId)
 							for (const id of materializeBranchArmRecords(input, branch, update.arm)) await input.activateBehaviors(id);
 						return wireArmLists(input, branch, update.arm, armUpdate.armRecords?.keyedRepeats);
 					});
+				};
 			}
 			const fragment = input.renderBranchHtml
 				? input.renderBranchHtml(
@@ -321,6 +327,7 @@ function createBranchRegistration(
 }
 
 export type ComposedBranchGraph = RuntimeGraph & {
+	readonly marklessPageGraph?: RuntimeGraph;
 	readonly composedGraphProps?: ResumeBranchRecord['composedGraphProps'];
 };
 
@@ -331,6 +338,10 @@ export function composedBranchGraph(graph: RuntimeGraph, branch: ResumeBranchRec
 	const scope = branch.composedInstancePath ?? '';
 	return {
 		...graph,
+		// Widgets the arm roots are filed against the page's graph, where its handlers look them up.
+		...((typeof __MARKLESS_ARM_WIDGETS__ === 'undefined' || __MARKLESS_ARM_WIDGETS__) && {
+			marklessPageGraph: (graph as ComposedBranchGraph).marklessPageGraph ?? graph,
+		}),
 		composedGraphProps: routes,
 		read(id: string, path: ReadonlyArray<string> = []) {
 			// Resume scoped this symbol, so the id arrives carrying the instance

@@ -4,10 +4,14 @@ import { RolldownMagicString } from 'rolldown';
 import { isCSSRequest, type Plugin } from 'vite';
 import { basename, dirname, join, normalize, relative } from 'pathe';
 import { BindingFlags, parse, type Reference, type SourceFile as Module } from 'yuku';
-import { testProvesGlobalPresent, type PlainExportsArtifact } from '@markless/compiler';
+import {
+	testProvesGlobalPresent,
+	type BrowserRunSite,
+	type PlainExportsArtifact,
+} from '@markless/compiler';
 import { isAppModule } from '../build/byte-attribution.ts';
 import { CALL_REACH_RESOLVE } from '../hooks/call-reach.ts';
-import { PLAIN_EXPORT_IMPORTS_META } from '../source-module.ts';
+import { BROWSER_RUN_SITE_META, PLAIN_EXPORT_IMPORTS_META } from '../source-module.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
 
 type PlainExportImports = PlainExportsArtifact['importSources'];
@@ -425,6 +429,32 @@ export type PlainExportCarriers = (importer: string, imported: string) => readon
 
 const noCarriers: PlainExportCarriers = () => [];
 
+/** The browser-run code a chain module holds, when it is a symbol module that reaches a server module import. */
+export type BrowserRunSites = (id: string) => BrowserRunSite | undefined;
+
+const noSites: BrowserRunSites = () => undefined;
+
+const siteLine = (site: BrowserRunSite) => `      ${site.what} is browser code: ${site.runsWhen}`;
+
+const asksAgain = (sites: Set<BrowserRunSite>) =>
+	[...sites].some((site) => site.kind === 'async-computed-runner');
+
+const browserRunFix = (sites: Set<BrowserRunSite>) =>
+	sites.size === 0
+		? []
+		: [
+				...(asksAgain(sites)
+					? [
+							'When what the read depends on is a choice the visitor makes, such as an opened row or a tab, put it in the page address (`?open=5`) and read it from the page\'s `url`: the page then asks the server for the value. Or find it in data the page already loaded (`rows.find((row) => row.id === openId)`).',
+						]
+					: []),
+				`Fix for ${[...sites].map((site) => site.what).join(', ')}: code that runs in the browser after the page wakes cannot read a server module. Read it only in code that runs before the page is shown (the component body, or a computed no browser change re-runs), and hand the browser the result; or have the browser code fetch an API route that reads it.`,
+			];
+
+// The page code at fault, for a first line that names it.
+const browserRunCause = (named: ReadonlySet<BrowserRunSite>, needs: string) =>
+	[...named].map((site) => `${site.what} ${needs}, but ${site.runsWhen}`).join('; ');
+
 const carriedLine = (names: readonly string[], what = 'the next module') =>
 	`      its plain export${names.length > 1 ? 's' : ''} ${names.map((name) => `\`${name}\``).join(', ')} import${names.length > 1 ? '' : 's'} ${what}`;
 
@@ -434,13 +464,21 @@ function chainLines(
 	root: string,
 	carriers: PlainExportCarriers,
 	carried: Set<string>,
+	sites: BrowserRunSites = noSites,
+	named: Set<BrowserRunSite> = new Set(),
 ): string[] {
 	return chain.flatMap((link, index) => {
 		const arrow = index === 0 ? '  ' : link.dynamic ? '  → import() ' : '  → ';
 		const next = chain[index + 1];
 		const names = next ? carriers(link.id, next.id) : [];
 		for (const name of names) carried.add(name);
-		return [`${arrow}${displayId(link.id, root)}`, ...(names.length > 0 ? [carriedLine(names)] : [])];
+		const site = sites(link.id);
+		if (site) named.add(site);
+		return [
+			`${arrow}${displayId(link.id, root)}`,
+			...(names.length > 0 ? [carriedLine(names)] : []),
+			...(site ? [siteLine(site)] : []),
+		];
 	});
 }
 
@@ -458,6 +496,7 @@ export function nodeInBrowserMessage(
 	chainOf: (id: string) => readonly ChainLink[],
 	root: string,
 	carriers: PlainExportCarriers = noCarriers,
+	sites: BrowserRunSites = noSites,
 ): string {
 	const byImporter = new Map<string, NodeInBrowserViolation[]>();
 	for (const violation of violations) {
@@ -466,8 +505,12 @@ export function nodeInBrowserMessage(
 		byImporter.set(violation.importer, list);
 	}
 	const carried = new Set<string>();
+	const named = new Set<BrowserRunSite>();
+	let everyFindingNamed = true;
 	const sections = [...byImporter].map(([importer, findings]) => {
-		const lines = chainLines(chainOf(importer), root, carriers, carried);
+		const chain = chainOf(importer);
+		everyFindingNamed &&= chain.some((link) => sites(link.id));
+		const lines = chainLines(chain, root, carriers, carried, sites, named);
 		// Imports resolve concurrently, so findings are ordered by what they name, not by when they were recorded.
 		const described = [
 			...new Set(
@@ -484,12 +527,19 @@ export function nodeInBrowserMessage(
 		return [...lines, ...described].join('\n');
 	});
 	return [
-		`${NODE_IN_BROWSER_ERROR}: Node-only code is reachable from the browser build ("${environment}").`,
+		everyFindingNamed
+			? `${NODE_IN_BROWSER_ERROR}: ${browserRunCause(named, 'needs Node')}.`
+			: `${NODE_IN_BROWSER_ERROR}: Node-only code is reachable from the browser build ("${environment}").`,
 		'',
 		sections.join('\n\n'),
 		'',
 		'A browser cannot run Node code: Vite would ship an empty stand-in that breaks when it is used.',
-		'Fix: move what the browser side needs (a constant, a type, a pure function) into a module that imports nothing from Node, and import that module instead. Keep Node work in server-only files.',
+		...(everyFindingNamed
+			? []
+			: [
+					'Fix: move what the browser side needs (a constant, a type, a pure function) into a module that imports nothing from Node, and import that module instead. Keep Node work in server-only files.',
+				]),
+		...browserRunFix(named),
 		...plainExportFix(carried),
 	].join('\n');
 }
@@ -501,25 +551,52 @@ export function serverInBrowserMessage(
 	chainOf: (id: string) => readonly ChainLink[],
 	root: string,
 	carriers: PlainExportCarriers = noCarriers,
+	sites: BrowserRunSites = noSites,
 ): string {
 	const carried = new Set<string>();
+	const named = new Set<BrowserRunSite>();
+	let everyFindingNamed = true;
 	const sections = violations.map((violation) => {
-		const lines = chainLines(chainOf(violation.importer), root, carriers, carried);
+		const chain = chainOf(violation.importer);
+		everyFindingNamed &&= chain.some((link) => sites(link.id));
+		const lines = chainLines(chain, root, carriers, carried, sites, named);
 		return [...lines, `      ${describeServerFinding(violation)}`].join('\n');
 	});
 	return [
-		`${SERVER_IN_BROWSER_ERROR}: a server env value or env file is reachable from the browser build ("${environment}").`,
+		everyFindingNamed
+			? `${SERVER_IN_BROWSER_ERROR}: ${browserRunCause(named, 'reads a server env value or env file')}.`
+			: `${SERVER_IN_BROWSER_ERROR}: a server env value or env file is reachable from the browser build ("${environment}").`,
 		'',
 		sections.join('\n\n'),
 		'',
 		'A browser reads a server env value as undefined, and an env file it imports ships its text to every visitor.',
 		'Fix: inside `if (import.meta.env.SSR)`, load the code that reads it with `await import(...)`; in the browser half, fetch an API route that calls it.',
+		...browserRunFix(named),
 		...plainExportFix(carried),
 	].join('\n');
 }
 
-function isBrowserExternal(id: string) {
+/** A resolved id that stands in for a Node built-in, or for a file a package's "browser" field removes. */
+export function isBrowserExternal(id: string) {
 	return id === VITE_BROWSER_EXTERNAL || id.startsWith(`${VITE_BROWSER_EXTERNAL}:`);
+}
+
+/** Whether `id` is an env file Vite loads from `envDir` for the server: `.env` or `.env.<mode>[.local]`. */
+export function isEnvFileIn(envDir: string | undefined, id: string) {
+	if (envDir === undefined || id.startsWith('\0')) return false;
+	const file = id.split('?', 1)[0]!;
+	const name = basename(file);
+	return dirname(file) === envDir && (name === '.env' || name.startsWith('.env.'));
+}
+
+/** What in a module's own code a browser cannot run: a Node-only global, or (in app code) a server env read. */
+export function serverOnlyCodeIn(id: string, code: string, root: string | undefined): string | undefined {
+	const module = NODE_GLOBAL_WORD.test(code) ? parsed(code) : undefined;
+	if (!module) return undefined;
+	const global = globalUsesIn(module, code)[0];
+	if (global) return `uses \`${global.name}\`, a global only Node has`;
+	const read = isAppModule(id, root) ? envReadsIn(module)[0] : undefined;
+	return read ? `reads ${read.name === WHOLE_ENV ? WHOLE_ENV : `${WHOLE_ENV}.${read.name}`}` : undefined;
 }
 
 type GuardedEnvironment = {
@@ -531,7 +608,15 @@ type GuardedEnvironment = {
 	};
 	readonly depsOptimizer?: { isOptimizedDepFile(id: string): boolean };
 	readonly moduleGraph?: {
-		getModuleById(id: string): { readonly importers: ReadonlySet<{ readonly id: string | null }> } | undefined;
+		getModuleById(id: string):
+			| {
+					readonly url: string;
+					readonly importers: ReadonlySet<{
+						readonly id: string | null;
+						readonly staticImportedUrls?: ReadonlySet<string>;
+					}>;
+			  }
+			| undefined;
 	};
 };
 
@@ -563,12 +648,18 @@ function devChain(environment: GuardedEnvironment, id: string): ChainLink[] {
 	const graph = environment.moduleGraph;
 	return importChain(
 		{
-			importers: (current) => ({
-				static: [...(graph?.getModuleById(current)?.importers ?? [])]
-					.map((node) => node.id)
-					.filter((importer): importer is string => !!importer),
-				dynamic: [],
-			}),
+			importers: (current) => {
+				const module = graph?.getModuleById(current);
+				const importers = [...(module?.importers ?? [])];
+				// Vite also lists a module that only watches this file as an importer.
+				const written = importers.filter((node) => node.staticImportedUrls?.has(module!.url));
+				return {
+					static: (written.length ? written : importers)
+						.map((node) => node.id)
+						.filter((importer): importer is string => !!importer),
+					dynamic: [],
+				};
+			},
 			isEntry: () => false,
 		},
 		id,
@@ -629,15 +720,10 @@ const always = () => true;
  * Fails every browser build, worker bundle and dev request that reaches a Node built-in, a module
  * Vite would replace with an empty browser stand-in, or a global only Node has.
  */
-export function browserNodeGuard(): Plugin {
+export function browserNodeGuard(outputIsReplaced: () => boolean = () => false): Plugin {
 	let envDir: string | undefined;
 	// Vite loads `.env` and `.env.<mode>[.local]` from envDir for the server; importing one ships its text.
-	const isEnvFile = (id: string) => {
-		if (envDir === undefined || id.startsWith('\0')) return false;
-		const file = id.split('?', 1)[0]!;
-		const name = basename(file);
-		return dirname(file) === envDir && (name === '.env' || name.startsWith('.env.'));
-	};
+	const isEnvFile = (id: string) => isEnvFileIn(envDir, id);
 	const globalsByEnvironment = new Map<string, Finding<NodeInBrowserViolation>[]>();
 	// A resolve is a question any plugin may ask; it counts once the module graph holds the import it answered.
 	const resolvesByEnvironment = new Map<string, { violation: NodeInBrowserViolation; id: string }[]>();
@@ -874,12 +960,17 @@ export function browserNodeGuard(): Plugin {
 			});
 		},
 		generateBundle(_, bundle) {
+			if (outputIsReplaced()) return;
 			const environment = this.environment as unknown as GuardedEnvironment;
 			const kept = keptIn(bundle as unknown as OutputBundle);
 			const graph = importerGraph(this);
 			const chainOf = (id: string) => importChain(graph, id);
 			const findings = findingsByEnvironment.get(environment.name);
 			const carriers = findings?.carriers ?? noCarriers;
+			const sites: BrowserRunSites = (id) =>
+				(this.getModuleInfo(id)?.meta as { readonly [BROWSER_RUN_SITE_META]?: BrowserRunSite } | undefined)?.[
+					BROWSER_RUN_SITE_META
+				];
 			const server = (findings?.server ?? []).filter((finding) => finding.kept(kept));
 			if (server.length > 0)
 				this.error(
@@ -889,6 +980,7 @@ export function browserNodeGuard(): Plugin {
 						chainOf,
 						environment.config.root,
 						carriers,
+						sites,
 					),
 				);
 			const node = (findings?.node ?? []).filter((finding) => finding.kept(kept));
@@ -900,6 +992,7 @@ export function browserNodeGuard(): Plugin {
 						chainOf,
 						environment.config.root,
 						carriers,
+						sites,
 					),
 				);
 			const reads: ServerInBrowserViolation[] = [...keptValues(kept, SERVER_ENV_ID_PREFIX)].map(
@@ -907,7 +1000,7 @@ export function browserNodeGuard(): Plugin {
 			);
 			if (reads.length > 0)
 				this.error(
-					serverInBrowserMessage(environment.name, reads, chainOf, environment.config.root, carriers),
+					serverInBrowserMessage(environment.name, reads, chainOf, environment.config.root, carriers, sites),
 				);
 		},
 	};

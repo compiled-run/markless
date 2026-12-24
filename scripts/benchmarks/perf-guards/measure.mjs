@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzipSync } from 'node:zlib';
-import { decodeProtocolPayloadLists } from '../../../packages/serializer/src/protocol-record-templates.ts';
 import { cases as contractCases } from '../../../demos/interaction-benchmark/runner/cases.mjs';
 import {
 	firstUseSweep,
@@ -37,6 +36,7 @@ import { measureRouteTable } from './route-table.mjs';
 import { measureServerStylesheets } from './server-stylesheets.mjs';
 import { measureResumeRows } from './resume-rows.mjs';
 import { resumeDataBreakdown } from '../resume-data/breakdown.mjs';
+import { pageRecords } from '../resume-data/page-records.mjs';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../../../packages/compiler/src/lean-dispatch-modules.ts';
 import {
 	BENCH_APP_DIR,
@@ -236,9 +236,9 @@ function compileHints(publicDir, preloadedAnywhere) {
 	};
 }
 
-function viewPayload(html) {
+function viewPayload(html, publicDir) {
 	const body = /<script type="markless\/view">([\s\S]*?)<\/script>/.exec(html)?.[1];
-	return body ? decodeProtocolPayloadLists('markless/view', JSON.parse(body)) : null;
+	return body ? pageRecords(publicDir)('markless/view', body) : null;
 }
 
 export function actionPath(action) {
@@ -256,7 +256,7 @@ async function leanActions(publicDir, served, browser, origin) {
 			`/${id}`.endsWith(`/${source}?markless-resume`),
 		)?.[1];
 		if (!entry) throw new Error(`execution-demand.json has no resume entry for ${source}`);
-		const view = viewPayload(served[route].html);
+		const view = viewPayload(served[route].html, publicDir);
 		const names = await actionNames(browser, origin, route, view, entry.actions);
 		out[route] = Object.fromEntries(
 			entry.actions.map((action, i) => [names[i], actionPath(action)]),
@@ -640,7 +640,7 @@ export async function measure({ build = true, sites = ['bench', 'docs'], log = (
 				log(`${site} ${route}: load weight`);
 				routes[route].load = await loadWeight(browser, server.origin, route, read, playground);
 				routes[route].html = staticInfo.html;
-				routes[route].resumeData = resumeDataBreakdown(staticInfo.html).total;
+				routes[route].resumeData = resumeDataBreakdown(staticInfo.html, pageRecords(publicDir)).total;
 			}
 			const siteResult = { routes, chunkNameReferences: chunkNameReferences(publicDir) };
 			if (site === 'bench') {

@@ -1051,7 +1051,7 @@ test('linked boundary evaluation carries a composed child computed into settled 
 			path: [],
 		},
 	]) as any;
-	const child = surface.imports.StatusBadge;
+	const child = surface.imports['./status-badge.tsrx'];
 	const childDefinition = child.components.StatusBadge;
 	const childTemplate = child.renderData.chunks.find(
 		(chunk: { readonly id: string }) => chunk.id === 'template:StatusBadge',
@@ -1366,6 +1366,7 @@ function linkedBoundaryWithComposedBranch(
 					{
 						id: 'component-edge:0',
 						childComponentName: 'StatusBadge',
+						importSource: './status-badge.tsrx',
 						hostPrefix: 'c0:',
 						symbolPrefix: 'c0:',
 						asyncBoundaryId: 'boundary:0',
@@ -1375,7 +1376,7 @@ function linkedBoundaryWithComposedBranch(
 				propCellId: null,
 			},
 		},
-		imports: { StatusBadge: childSurface },
+		imports: { './status-badge.tsrx': childSurface },
 	};
 }
 

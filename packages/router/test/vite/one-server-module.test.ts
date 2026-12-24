@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { buildFixture } from '../support/fixture-build.ts';
+import { buildFixture, waitForBuildSlotBeforeEachTest } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
 
 // server/counter.ts keeps two counts in module variables: api/bump.post.ts raises one, middleware/pages.ts the other, and
@@ -57,6 +57,8 @@ async function expectOneCounter(origin: string, mode: 'dev' | 'prod'): Promise<v
 }
 
 describe('one server module instance per server', () => {
+	waitForBuildSlotBeforeEachTest();
+
 	test('production build: the page render sees what an api route wrote', async () => {
 		const root = await app();
 		await buildFixture({ root });
@@ -84,7 +86,9 @@ describe('one server module instance per server', () => {
 			`Markless Router: api/ledger/label.get.ts must default export a function, written in the file or imported from another module, but its default export is label in ${join(root, 'features/ledger/labels.ts')}, which is not a function.`,
 		);
 	});
+});
 
+describe('one server module instance per server', () => {
 	test('dev server: the page render sees what an api route wrote', async () => {
 		const root = await app();
 		const server = await startFixtureDev(root);

@@ -26,6 +26,7 @@ import {
 	type EnclosingWorkspace,
 } from './workspace.ts';
 import { pnpmWorkspaceYaml } from './pnpm-settings.ts';
+import { tsrxLinters, withTsrxLinters } from './tsrx-lint.ts';
 import { STARTER_DEV_PORTS } from './starter-ports.ts';
 
 export { STARTER_DEV_PORTS } from './starter-ports.ts';
@@ -811,12 +812,22 @@ async function writeStarter(
 ): Promise<void> {
 	const fs = runtime.fs;
 	const files = await starterFiles(options, fs);
-	if (
-		options.packageManager === 'pnpm' &&
-		standsAlone({ enclosing: options.enclosingWorkspace, workspace: options.workspace })
-	) {
-		files.push({ path: 'pnpm-workspace.yaml', contents: pnpmWorkspaceYaml(runtime.env) });
+	const manager = options.packageManager;
+	const alone = standsAlone({
+		enclosing: options.enclosingWorkspace,
+		workspace: options.workspace,
+	});
+	const manifest = files.find((file) => file.path === 'package.json')!;
+	if (manager === 'pnpm' && alone) {
+		files.push({
+			path: 'pnpm-workspace.yaml',
+			contents: pnpmWorkspaceYaml(runtime.env, tsrxLinters(manifest.contents)),
+		});
 	}
+	files[files.indexOf(manifest)] = {
+		...manifest,
+		contents: withTsrxLinters(manifest.contents, { manager, standsAlone: alone }),
+	};
 
 	await Promise.all(
 		files.map(async (file) => {

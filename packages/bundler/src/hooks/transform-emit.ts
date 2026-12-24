@@ -24,6 +24,7 @@ import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
 import {
 	clientRouteArtifactReference,
+	clientRouteLoadsFromServer,
 	isClientPrimarySourceRequest,
 	isBehaviorsSourceRequest,
 	isResumeSourceRequest,
@@ -54,7 +55,10 @@ export async function emitClientRouteArtifact(
 	}
 	registerClientRouteArtifactSource(ctx, source);
 	return {
-		code: clientRouteArtifactReference(source),
+		code:
+			transformed.drawnInBrowser === false
+				? clientRouteLoadsFromServer()
+				: clientRouteArtifactReference(source),
 		map: null,
 	};
 }
@@ -427,7 +431,8 @@ function renderDataNativeDependencies(
 				!module ||
 				(module.type !== 'symbol' &&
 					module.type !== 'symbol-bundle' &&
-					module.type !== 'render-data-served')
+					module.type !== 'render-data-served' &&
+					module.type !== 'render-data-shared')
 			)
 				continue;
 			selected.set(id, module);
@@ -487,6 +492,6 @@ function treeModuleSpecifiers(code: string): string[] {
 
 // Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
 function behaviorsLoaderModule(transformed: TransformTsrxModuleResult): string {
-	const rendersBehaviors = transformed.moduleGraphInterface.behaviorRecords === true;
-	return behaviorsLoader(transformed.manifest.runtimeDemandMap, rendersBehaviors) ?? 'export {};';
+	const { behaviorRecords, behaviorCallbacks } = transformed.moduleGraphInterface;
+	return behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks) ?? 'export {};';
 }

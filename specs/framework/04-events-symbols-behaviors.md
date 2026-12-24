@@ -243,7 +243,12 @@ type ElementBehavior<T extends Element> = (
 
 The behavior's inputs are the arguments of the outer call (`config` in
 `attach={chart(config)}`); they reach the behavior the first time through that
-call. What happens when an input changes depends on what the behavior returned:
+call. An argument may be state, a prop, a computed, or an expression or array
+or object literal over them (`label ?? ''`, `[points, max]`); the compiler
+derives such an expression as a computed, and the page carries each input's
+value, so a behavior that starts after resume receives what the server
+rendered. Validated by `packages/compiler/test/behavior-factory-inputs.test.ts`
+and `packages/router/test/vite/behaviour-factory-inputs.test.ts`. What happens when an input changes depends on what the behavior returned:
 
 - **An object with `update`:** the behavior is not torn down. Markless calls
   `update(...inputs)` with the new values in the same order as the outer call's
@@ -290,6 +295,19 @@ than running it once. Validated by
 `packages/vitest-browser/browser/attach-update/attach-update.test.ts`
 (server-rendered and client-rendered).
 
+An inline behavior may call a callback its component was handed, or hand it to a
+listener (`attach={(el) => el.addEventListener('ping', onPing)}`). It runs the
+callback the consumer of that instance passed, in that consumer's scope: a callback
+written in a keyed row reads that row's item as it is when the call happens. The
+behavior does not wait for the callback, since what a behavior returns is its
+cleanup, and a callback that throws is reported through `reportError`. An
+`onVisible` handler calls callbacks the same way. Only a page whose analysis finds
+such a call (`behaviorCallbacks` in the module graph interface) loads the behavior
+runtime that can run one. Validated by
+`packages/compiler/test/attach-callback.test.ts`,
+`packages/web/test/behavior-callbacks.test.ts` and
+`packages/router/test/vite/migration-defects.test.ts` (production build).
+
 `attach` is host-element-only. Components can expose higher-level wrappers, but
 `attach` passed directly to a component is a diagnostic unless that component's
 compiler output explicitly forwards it to a host element. Behavior inputs use
@@ -311,6 +329,14 @@ once and never reassigned; otherwise it is refused with
 behavior. Validated by `packages/compiler/test/attach-body-function.test.ts` and
 `packages/vitest-browser/browser/attach-body-function.test.ts` (CSR and SSR
 resume).
+
+A behavior or a factory named by a module-scope value of the same file
+(`const draw = listOf(render)` then `attach={draw(items)}` or `attach={draw}`),
+declared once and never reassigned, carries that declaration and what it names
+into its symbol, so the browser builds its own copy of the value. Validated by
+`packages/compiler/test/attach-module-scope-factory.test.ts`,
+`packages/vitest-browser/browser/attach-module-const-factory.test.ts` and
+`packages/router/test/vite/behaviour-module-factory.test.ts`.
 
 ### `onVisible` — visibility as an event, not a lifecycle
 
@@ -681,6 +707,64 @@ mistakes here, they are unrepresentable. (Prior art: Ryan Carniato's
 derived-first direction for Solid 2.0 — "you don't need effects; computed is
 your effect.")
 
+### What a handler sees of its form field
+
+A handler's code can arrive after the visitor has typed again. Until its first
+`await`, a handler still finds the field as it was at its own event: three
+`onInput` handlers for `x`, `y`, `z` read `x`, `xy`, `xyz`. After an `await` it
+finds the field as it stands, as any DOM handler does.
+
+What such a handler writes to its field, itself or by setting the state the
+field shows, lands under what was typed since: Escape that clears the field,
+followed by typing before its code arrived, clears the old text and keeps the
+new. That holds for later typing added at the end of a field with a caret. After
+any other later edit (in the middle of the text, in an `email` or `number`
+field, a checkbox, a select, a picked date) the visitor's version stays as it is
+and the write is dropped. A caret the handler places with `setSelectionRange` or
+`select` stays where later typing put it.
+
+Every write to a field lands unless it answers text changed since. Two do: one
+made by a handler of that field for an event before the later edit, and a loaded
+value painted again after a save the edit came after (spec 12). A write from
+anywhere else lands, whatever still runs: a Clear button, Escape, a timer. A
+handler that hands its event on, or that is not compiled to run with the note,
+cannot be told from another writer; the typed text stays while it runs.
+
+Whose write a paint answers is a build fact where it can be. When a handler
+always writes the state its field shows in its own synchronous run, a plain
+assignment that no `if`, `return` or `await` comes before, the paint answers the
+handler that ran last, and nothing is noted. Any other handler of a field that
+shows state notes its event on what it writes (`@markless/web/fns/field-writes`),
+and so does one whose field shows a prop, a shared or stored value or takes a
+spread, one an `async` handler of the same edit runs beside, and every callback
+prop. Only a page with such a handler loads that module.
+
+Choosing a radio button unchecks the one before it without an event, and that
+one's handler still finds it checked.
+
+The semantic graph pass records on each event record which properties its
+handlers read or write (`fieldReads`: `value`, `checked`, `selectedIndex`,
+`selectionStart`, `selectionEnd`, `valueAsDate`, `valueAsNumber`), through
+`event.target`, `event.currentTarget`, a local that holds one, an `element()`
+handle in a keyboard, paste or edit event, or state the field's `value` or
+`checked` shows. An `input` or `change` handler that passes the event on counts
+as reading `value` and `checked`. A page with such a record carries a small
+inline listener that notes those properties as each event fires, and only those
+handlers are compiled to run with the note; every other page is served
+unchanged. The packer keeps that runtime out of any file a page without such a
+handler loads, and a file holding only it is named by its path, so no other
+page's import map lists it.
+
+Not covered: the text of a `contenteditable` element, `selectedOptions`,
+another control's field read from a click, a keyboard handler or a component's
+callback that passes the event to a function, a handler passed through a
+component to an element that has its own handler for the same event, unless that
+one reads the field too, and `onDocument*` and `onWindow*` handlers. These read
+the field as it stands. Validated by `packages/compiler/test/event-field-reads.test.ts`,
+`packages/bundler/test/field-capture.test.ts`,
+`packages/web/test/field-writes.test.ts` and
+`packages/router/test/vite/palette-port.test.ts`.
+
 ### A received callback as the handler
 
 A component may hand a callback prop it received straight to an event prop, on
@@ -719,6 +803,9 @@ spreading `props`. Both carry every prop the consumer passed (the rest form less
 what the signature took out), so a consumer's `onClick` on `<Pad>` becomes an
 event record on the element `Pad` spreads onto, and a child component's handler
 that calls a prop it got through the spread runs the consumer's callback.
+A child component follows a value that came through the spread as it follows one
+written out on its tag, its `@if` blocks and lists included. Validated by
+`packages/vitest-browser/browser/spread-props-follow` (CSR and SSR resume).
 
 A widget root files the callback it is handed into a callback slot. When a
 component hands a root a callback it only received, by name
@@ -731,6 +818,12 @@ module knows to lower them. Each instance then runs the callback its own parent
 passed, and an instance whose parent passed none runs nothing. Validated by
 `packages/vitest-browser/browser/callback-spread.test.ts` (CSR and SSR resume) and
 `packages/compiler/test/callback-spread.test.ts`.
+
+A component that hands a received callback to a child (`<Choice onPick={onPick} />`)
+does so wherever it places that child, an `@if` arm the browser renders included.
+Each call runs the callback the consumer of that instance passed. Validated by
+`packages/router/test/vite/migration-defects.test.ts` (production build) and
+`packages/web/test/forwarded-rebound-symbol.test.ts`.
 
 ### Components in nested keyed rows
 

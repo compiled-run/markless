@@ -83,10 +83,40 @@ runs); the flip still replaces only the `@if`'s own range. The
 sharp edge (a toggle wiping sibling DOM state) may only exist where a
 diagnostic already said so. Silent failure is a defect class.
 
+An `@if` or `@switch` whose test reads only its component's props is the caller's
+to change, so what ships depends on the callers. Two reads of props do not count
+as that, so their `@if` escalates like one over `state()` whoever calls: an async
+computed, whose value a save or a retry reads again, and the query in a page's
+`url` when a navigation updates that page in place (routing, "A navigation
+updated in place"). Validated by
+`packages/compiler/test/page-query-branch-arms.test.ts` and
+`packages/router/test/vite/query-in-place.test.ts`.
+
+While every caller passes the deciding props values that never change, the
+component ships no flip and no warning. Once the build finds a caller that
+changes one, handed on through other components or not, content that cannot be
+rebuilt from compiled markup renders in the browser as it does under a test over
+state, with the same warning, for every instance of that component, in keyed rows
+too. The client builds a second time to learn this, because no module's own
+compile knows its callers; a dev server, which cannot know them either, always
+takes this path. A value a page derives from its own query and passes to a child
+counts as changing when a navigation can change that query in place. The build
+still refuses the caller (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`) when the
+content is one a test over state refuses. A value off the caller's own `@for` row
+item counts like any other: when the item changes under its key, a component that
+keeps state stays in its row and flips the arm there, with its elements, typed
+text and state (`packages/vitest-browser/browser/row-arm-keeps-state`); one that
+keeps no state is built again with the new item. Content that starts a `shared()` widget gives each instance
+its own. Validated by `packages/router/test/vite/prop-decided-arm.test.ts`.
+
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
 line above it applies, and the editor and `markless-tsc` report it for an
-`@if` in an `@try` from the same analysis the build uses. One case is
-quiet: a plain `@if` whose test only asks whether one local is null or
+`@if` in an `@try` from the same analysis the build uses. Two cases are
+quiet. The first is content that needs the browser render only for a nested
+`@if` or `@switch` and holds no component, `@try` block or dynamic tag at
+any depth: nothing in it keeps anything, so there is nothing to start fresh
+(`packages/compiler/test/arm-escalation-candidates.test.ts`). The second is a
+plain `@if` whose test only asks whether one local is null or
 undefined (`x === null`, `x != null`, `!x`, `x`), where the only content
 that runs components is the arm shown while the local holds a value and
 every one of those components takes a prop that reads it. Those
@@ -115,6 +145,44 @@ registers each `@try` block its component renders the same way a settled arm
 registers the blocks nested in it: the block's anchors index the row's own
 comments, and the block settles and re-settles on its own like a served one.
 
+A row the browser cannot finish from its markup or from one component (several
+components, a component beside a nested `@for`, an `@if` or `@switch` over the row
+item whose arm renders a component) is rendered whole, once, when its key first
+appears: that is new content, so running its components is allowed, and they
+start fresh. From then on it is an ordinary row. Page state it shows, and a plain
+`@if` over page state, change in place in served and added rows alike, and nested
+lists keep building their own rows. A row the browser could not keep current once
+drawn is refused with `MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED`; today that is
+an `@if` or `@switch` over page state whose arm renders a component beside a
+nested `@for` or `@try`, a nested
+`@for` with an `@empty` block beside a component, a `@try` showing an async value
+its component owns when that component is not the page itself, and a page value that shares its
+element with another node or follows a component whose element count is unknown.
+
+A list that can never change draws no row, but its served rows still follow the
+page state they show. It ships the row markup that patches them, without the row
+component, and warns with `MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED` when a value
+in the row cannot be reached.
+Its record is `lazy`: resume leaves the row code, and the
+page's render data with it, unloaded until the page writes a value the rows show.
+Rows whose `@if` arms hold an event or a behavior are not, because row code wires them.
+
+A row that wraps a component is never rebuilt for a value it shows, since that
+would reset the component. It is patched instead, one run of text at a time: all
+the text an element holds between two of its elements, or on its own, ships as one
+value. The wrapped component bounds a run when it renders exactly one element. A
+value beside anything else keeps its old text, because the browser cannot tell the
+row's text from its neighbour's, and the build warns with
+`MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED`.
+
+When page state picks an arm of a row's `@if` or `@switch` that renders a component
+(`@if (item.id === openId) { <Details /> }`), the browser draws that arm alone and
+puts it in place. The rest of the row, its elements and its components' state stay.
+The arm's own components start fresh each time it opens, as in any other `@if`.
+This holds for rows of a constant list too. When only props decide both the rows and
+the arm, the build checks each caller instead: fixed values ship no drawing code, and
+a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics
@@ -125,12 +193,16 @@ contains <Shell>". Every diagnostic fixture asserts its message text.
 
 The server flushes the document with each still-pending boundary showing its
 @pending arm between its existing comment anchors, and keeps the response
-open. When a boundary settles, the server appends to the same stream:
+open. When a boundary settles, the server appends to the same stream, always
+in this order:
 
     <template m:arm="boundary:N">settled arm html</template>
     <script type="markless/arm" data-boundary="boundary:N">arm records (arm-relative)</script>
     <script type="markless/state-patch" data-graph-node="...">incremental state patch</script>
     <script>__mArm("boundary:N", [boundaries it depends on])</script>
+
+Two boundaries that show one shared value name the same graph node, so a patch
+belongs to the arm records right before it, never to the node alone.
 
 The dependency list is present only when the boundary reads another
 boundary's async values; the executor uses it to order reveals (D8).
@@ -181,6 +253,15 @@ decide):
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.
+4. A page that wakes while a boundary still streams takes that boundary's
+   answers from the stream, one per value it reads, and asks for none of them
+   again, also when the `@pending` is in a component from another file. Only a value's first run may take it: a later run has a new input or
+   a save behind it, so it runs for real.
+5. A `shared()` value is loaded once per request, however many components read
+   it: every `@try` that shows it streams its own arm with that one answer. A
+   component's own values are loaded per instance. Those of a `shared()` scoped
+   to a widget (`scope: 'subtree'`) are loaded once per rendered widget, and its
+   root and every part show that one answer.
 
 ## D7. Navigation
 
@@ -370,6 +451,16 @@ across all three cases:
   dispatch ended (the draft-row recipe) marks and reloads nothing; and on a
   server-rendered page, a reader blocked behind an input a failed save
   marked asks its unchanged key once when the input is given back.
+  A value no `@try` on the page shows when the
+  writes settle, because the `@if` or `@switch` around it is closed, sends
+  nothing then: it runs again, on its current key, the next time something
+  shows it. The arm opens on `@pending` until that answer lands, never on the
+  answer from before the save. Only a value that outlives the arm can owe
+  this (one the component around the `@if` keeps, or a `shared()` one): a
+  component inside the arm starts fresh each time it opens. The compiler
+  knows those arms (`showsKeptAsync`), and only their flip code carries the
+  rule (`fns/ask-when-shown.ts`), so other pages pay nothing. A hidden run
+  already in flight when the writes settle starts over, as a shown one does.
   Inputs re-ask before
   their readers, so a value keyed by another async value waits for that
   input's answer and runs once. A value that started a run after the writes
@@ -407,6 +498,46 @@ across all three cases:
   `packages/vitest-browser/browser/mutations-refresh` and the docs recipe
   `async-recipes/mugs.tsrx`; the marks from the send by
   `packages/vitest-browser/browser/save-busy`.
+  A field the person changed after the save was sent keeps what they typed or
+  chose, with its cursor and selection, when the refresh would write its value
+  or rebuild the block it is in; the save was sent without that change. Fields
+  they did not touch since show the new value. Only a loaded value, or one
+  worked out from one, is kept off; what `state()` holds still shows. The
+  compiler names the painted value on a bound `value`, `checked` or `selected`
+  only when it can be such a value: one from a prop or another file's helper
+  counts, as one file cannot tell. A write that names none lands. In a rebuilt block an edit moves to the field with the same `id`, or
+  to the only one of the same kind, name and label; among repeated fields, to
+  the only one served with the same value. When none is certain, the new field
+  shows the new value. Validated by `packages/router/test/vite/typed-stays.test.ts`.
+  The save watch starts with the page's full runtime. A handler that a
+  compiled closure could run without that runtime therefore starts it anyway
+  when both hold: the page, or a component it renders, has an async value,
+  and the compiler cannot prove from call reach that the handler sends no
+  request. A `fetch`, an imported function, and a value whose functions the
+  module does not name all count as sending one. Every other handler keeps
+  the closure, and a page with no async value keeps it for all of them.
+  Validated by `packages/router/test/vite/save-from-arrow.test.ts`.
+- Server reads reload from the page (decided 2026-12-21;
+  `specs/framework/11-platform-organization.md`, "Server reads
+  before the page is shown"). An async value with no input the browser can
+  change, whose code reaches a server module, is never run in the browser.
+  Its re-ask (the refresh after a save, a page shown again, a `@catch`
+  reset) asks the page's own address instead: one `GET` under
+  `/_markless/values` naming the values and the current path and query,
+  shared by every such value whose re-ask starts in the same turn. The
+  answer holds only those values, in the form the page's payload carries
+  them; each settles its value through the same run the browser would have
+  made, so the marks, the holds and latest-wins above apply unchanged, and
+  an answer to a request sent before the latest save is dropped because
+  that save's refresh started a newer run. Nothing is redrawn but what
+  reads the values: typed text, open widgets and the scroll position stay.
+  An answer from any other address, or an error status, fails the value in
+  its `@catch`. When the page's address now redirects (the session ended),
+  the values keep what they show and the visitor goes where it points
+  (`specs/router/routing.md`, "Navigation"). The request is a read, so it
+  is never a save. Validated by
+  `packages/router/test/vite/server-boundary.test.ts` ("after a save, a
+  server read reloads from the page").
 - Matched values during a re-settle (2026-11-04, async-error-states): the
   held content keeps showing pairs that belong together. A binding in the
   arm that reads the refreshing value beside an input of its key shows that

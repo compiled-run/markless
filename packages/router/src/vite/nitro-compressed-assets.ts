@@ -22,7 +22,7 @@ type CompressedAssetsNitro = {
 		preset?: string;
 		dev?: boolean;
 		buildDir?: string;
-		handlers?: Array<{ route: string; middleware: boolean; handler: string }>;
+		plugins?: string[];
 		baseURL?: string;
 		serveStatic?: boolean | string;
 		output: { publicDir: string };
@@ -64,13 +64,12 @@ const compressed = (source, zip) =>
 			return source.cancel(reason);
 		},
 	});
-export default async function compressRendered(event, next) {
-	const response = await next();
-	if (!(response instanceof Response) || !response.body) return response;
+const compressRendered = (response, request) => {
+	if (!(response instanceof Response) || !response.body || response.status === 206) return response;
 	const headers = response.headers;
 	if (headers.has('content-encoding') || !/^text\\/html\\b/i.test(headers.get('content-type') ?? '')) return response;
 	if (/\\bno-transform\\b/i.test(headers.get('cache-control') ?? '')) return response;
-	const accepted = event.req.headers.get('accept-encoding') ?? '';
+	const accepted = request.headers.get('accept-encoding') ?? '';
 	const encoding = accepts(accepted, 'br') ? 'br' : accepts(accepted, 'gzip') ? 'gzip' : undefined;
 	const sent = new Headers(headers);
 	sent.append('vary', 'accept-encoding');
@@ -85,6 +84,11 @@ export default async function compressRendered(event, next) {
 				})
 			: createGzip({ flush: constants.Z_SYNC_FLUSH });
 	return new Response(compressed(response.body, zip), { status: response.status, statusText: response.statusText, headers: sent });
+};
+// Around the app, not in it: Nitro answers a page under a cache rule before any middleware of ours runs.
+export default function compressRenderedPages(nitroApp) {
+	const { fetch } = nitroApp;
+	nitroApp.fetch = async (request) => compressRendered(await fetch(request), request);
 }
 `;
 
@@ -156,12 +160,12 @@ export function compressedAssetsModule(
 				return;
 			}
 			if (!serveStatic || serveStatic === 'inline') return;
-			if (!nitro.options.dev && nitro.options.buildDir && nitro.options.handlers) {
+			if (!nitro.options.dev && nitro.options.buildDir && nitro.options.plugins) {
 				const dir = join(nitro.options.buildDir, 'markless-router');
-				const handler = join(dir, 'compress-rendered.mjs');
+				const plugin = join(dir, 'compress-rendered.mjs');
 				await mkdir(dir, { recursive: true });
-				await writeFile(handler, compressRenderedSource);
-				nitro.options.handlers.push({ route: '/**', middleware: true, handler });
+				await writeFile(plugin, compressRenderedSource);
+				nitro.options.plugins.push(plugin);
 			}
 			if (configured) return;
 			nitro.options.compressPublicAssets = { gzip: true };

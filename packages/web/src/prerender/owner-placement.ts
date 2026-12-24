@@ -28,11 +28,14 @@ export function branchOwnerPlacement(
 	surface: PlacementSurface,
 	ownerName: string | undefined,
 	graph: RuntimeGraph,
+	filePath?: string,
 ): BranchOwnerPlacement | undefined {
 	const pagePath = (graph as MarklessScopedGraph).marklessInstancePath;
 	if (!ownerName || !pagePath) return undefined;
 	const segments = marklessInstanceSegments(pagePath);
-	for (const chain of surface.components[ownerName]?.placements ?? []) {
+	for (const chain of filePath === ''
+		? []
+		: chainsAt(surface.components[ownerName]?.placements ?? [], filePath)) {
 		let at = segments.length;
 		// Each edge spells its own segments, after the rows of the @for it sits in.
 		for (let step = chain.length; step-- > 0 && at >= 0; ) {
@@ -49,4 +52,20 @@ export function branchOwnerPlacement(
 	}
 	// An owner no chain of its file spells was composed from another module, at that module's root.
 	return { moduleRootPath: pagePath, ownerPath: '' };
+}
+
+// A component both exported and placed in its file starts a chain anywhere along one, and a recursive one repeats its edges; the path its file's loader followed spells each edge taken.
+function chainsAt(
+	chains: ReadonlyArray<ReadonlyArray<OwnerPlacementStep>>,
+	filePath: string | undefined,
+): ReadonlyArray<ReadonlyArray<OwnerPlacementStep>> {
+	const steps = chains.flat().sort((left, right) => right.prefix.length - left.prefix.length);
+	const taken: OwnerPlacementStep[] = [];
+	for (let rest = filePath; rest; ) {
+		const step = steps.find(({ prefix }) => rest!.startsWith(prefix));
+		if (!step) return chains;
+		taken.push(step);
+		rest = rest.slice(step.prefix.length);
+	}
+	return taken.length > 0 ? [taken] : chains;
 }

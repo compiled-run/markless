@@ -19,6 +19,7 @@ import {
 	sharedDefinitionIdOf,
 	sharedInstanceVisibleFrom,
 } from '../semantic-graph/collect-shared.ts';
+import { patternIdentifiers } from '../semantic-graph/collect-aliases.ts';
 import { sharedInstanceValuesMapSource } from './shared-seed-pass.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { sharedInstancePreludeLines } from './residue-reader.ts';
@@ -548,15 +549,19 @@ export function isSharedInstancePathAliasDeclaration(
 	const declarators = asNodes(statement.declarations);
 	if (declarators.length === 0) return false;
 	return declarators.every((declarator) => {
-		const name = getIdentifierName(declarator.id as AnyNode | undefined);
-		if (!name) return false;
-		return aliases.some(
-			(alias) =>
-				alias.name === name &&
-				alias.sharedDefinitionId === undefined &&
-				alias.componentName !== undefined &&
-				alias.componentName === componentName &&
-				sharedInstanceNames.has(splitStaticGraphPath(alias.target)[0] ?? ''),
+		const names = patternIdentifiers(declarator.id as AnyNode).map((local) => local.name);
+		return (
+			names.length > 0 &&
+			names.every((name) =>
+				aliases.some(
+					(alias) =>
+						alias.name === name &&
+						alias.sharedDefinitionId === undefined &&
+						alias.componentName !== undefined &&
+						alias.componentName === componentName &&
+						sharedInstanceNames.has(splitStaticGraphPath(alias.target)[0] ?? ''),
+				),
+			)
 		);
 	});
 }

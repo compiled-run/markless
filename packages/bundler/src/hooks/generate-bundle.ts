@@ -9,7 +9,7 @@ import type { MarklessHookContext } from './hook-context.ts';
 
 export async function generateBundleHook(
 	ctx: MarklessHookContext,
-	pluginContext: FinalizeBundleContext,
+	pluginContext: FinalizeBundleContext & { readonly warn: (message: string) => void },
 	bundle: MarklessBuildMetadataBundle & Record<string, unknown>,
 	hashCharacters?: HashCharacters,
 	packs?: PackOwnership,
@@ -18,11 +18,20 @@ export async function generateBundleHook(
 	const { moduleMetadata, executionLogEmittedIds } = ctx.state;
 	throwLinkedModuleChildDiagnostics(moduleMetadata, [...linkedChildren.values()]);
 	if (ctx.getEnvironment(pluginContext) !== 'client') return;
-	const refusals = moduleMetadata.propFlow.refusals();
+	const refusals = internalOptions.clientBuildRunsAgain?.()
+		? []
+		: moduleMetadata.propFlow.refusals(internalOptions.joinedKeysRebuild === true && !internalOptions.changingProps);
 	if (refusals.length > 0) throw new Error(refusals.join('\n\n'));
+	const warned = (internalOptions.warnedPropFlow ??= new Set());
+	for (const warning of moduleMetadata.propFlow.warnings()) {
+		// A build driven twice reaches this once per pass.
+		if (!warned.has(warning)) pluginContext.warn(warning);
+		warned.add(warning);
+	}
 	await finalizeBundle(pluginContext, bundle, {
 		options: internalOptions,
 		moduleMetadata,
+		virtualModules: ctx.state.virtualModules,
 		root: ctx.getRoot(),
 		executionLogEmittedIds,
 		executionAttributionTables: ctx.attributionTables,

@@ -78,7 +78,10 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 	const view = JSON.parse(viewText) as ProtocolViewPayload;
 	const open = Reflect.get(document, PROTOCOL_STREAM_OPEN_PROPERTY) as Promise<void> | undefined;
 	const streaming = !!open || document.readyState === 'loading';
-	const byRunner = new Map<string, StreamedState>();
+	// Per async value, every boundary whose stream brings its answer; only its first run may take that answer.
+	const byValue = new Map<string, Set<StreamedState>>();
+	// Components that show one shared value name its runner each their own way.
+	const byRunner = new Map<string, string>();
 	const byUpdate = new Map<string, StreamedState>();
 	const byBoundary = new Map<string, StreamedState>();
 	for (const boundary of view.asyncBoundaries) {
@@ -87,11 +90,17 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 			boundary.asyncReads.find((read) => read.graphNodeId === runnerGraphNodeId)
 				?.runnerSymbolId ??
 			(runnerGraphNodeId ? view.asyncRunners?.[runnerGraphNodeId] : undefined);
+		// A boundary that joins several values waits on a gate with no runner: each value it reads has its own.
+		const runners = runnerSymbolId
+			? [[runnerSymbolId, runnerGraphNodeId!] as const]
+			: boundary.asyncReads.flatMap((read) =>
+					read.runnerSymbolId ? [[read.runnerSymbolId, read.graphNodeId] as const] : [],
+				);
 		if (
 			boundary.initiallyServedArm !== ASYNC_BOUNDARY_ARM.pending ||
 			!boundary.updateSymbolId ||
 			!runnerGraphNodeId ||
-			!runnerSymbolId ||
+			!runners.length ||
 			(!streaming && !template(boundary.id))
 		)
 			continue;
@@ -102,7 +111,11 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 			arrived: new Promise((done) => (resolve = done)),
 		};
 		state.resolve = resolve;
-		byRunner.set(runnerSymbolId, state);
+		for (const [symbolId, graphNodeId] of runners) {
+			// The page runs a widget's value under its root's name for it, which no block has when only parts show it.
+			for (const name of [symbolId, view.asyncRunners?.[graphNodeId]]) if (name) byRunner.set(name, graphNodeId);
+			byValue.set(graphNodeId, (byValue.get(graphNodeId) ?? new Set()).add(state));
+		}
 		byUpdate.set(boundary.updateSymbolId, state);
 		byBoundary.set(boundary.id, state);
 	}
@@ -131,13 +144,11 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 		const arm = template(state.boundaryId);
 		const records = query(ARM_RECORDS, 'data-boundary', state.boundaryId);
 		if (!arm || !records) return state.resolve?.(undefined);
-		const patch = query(STATE_PATCH, 'data-graph-node', state.runnerGraphNodeId);
-		const delta = patch
-			? decodeProtocolPayloadLists(
-					'markless/state',
-					JSON.parse(patch.textContent ?? 'null') as StateDelta | null,
-				)
-			: null;
+		// The server sends an arm's state patch right after its records: two boundaries can show one value.
+		const delta = decodeProtocolPayloadLists(
+			'markless/state',
+			JSON.parse(records.nextElementSibling?.textContent ?? 'null') as StateDelta | null,
+		);
 		learn(delta);
 		const armPatch = JSON.parse(records.textContent ?? 'null') as ProtocolStreamedArmPatch;
 		decodeProtocolPayloadLists('markless/view', armPatch[1]);
@@ -217,20 +228,25 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 		});
 
 	const wrapped = (symbolId: string) => {
-		const runner = byRunner.get(symbolId);
-		if (runner)
+		const graphNodeId = byRunner.get(symbolId);
+		if (graphNodeId !== undefined)
 			return async (context: unknown) => {
-				if (!runner.runnerAnswered) {
-					const snapshot = (await runner.arrived)?.state?.computed.find(
-						(computed) => computed.graphNodeId === runner.runnerGraphNodeId,
-					)?.snapshot;
+				// A later run has a new input or a save behind it, which the streamed answer predates.
+				const states = byValue.get(graphNodeId);
+				if (states) {
+					byValue.delete(graphNodeId);
+					const snapshot = await firstAnswer(graphNodeId, states);
+					const answer = (answered: NonNullable<StreamedState['runnerAnswered']>) => {
+						for (const state of states)
+							if (graphNodeId === state.runnerGraphNodeId) state.runnerAnswered = answered;
+					};
 					if (snapshot?.status === 'fulfilled') {
 						const value = await deserialize(snapshot.value as SerializedGraphPayload);
-						runner.runnerAnswered = { value };
+						answer({ value });
 						return value;
 					}
 					if (snapshot?.status === 'rejected') {
-						runner.runnerAnswered = { rejected: true };
+						answer({ rejected: true });
 						throw await deserialize(snapshot.error as SerializedGraphPayload);
 					}
 				}
@@ -281,6 +297,19 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 			refreshing = false;
 		},
 	};
+}
+
+// The value's snapshot from the first arm to bring one, or undefined once every arm came without it.
+async function firstAnswer(graphNodeId: string, states: Iterable<StreamedState>) {
+	const waiting = new Map(
+		[...states].map((state) => [state, state.arrived.then((arm) => ({ state, arm }))] as const),
+	);
+	while (waiting.size > 0) {
+		const { state, arm } = await Promise.race(waiting.values());
+		const snapshot = arm?.state?.computed.find((computed) => computed.graphNodeId === graphNodeId)?.snapshot;
+		if (snapshot?.status === 'fulfilled' || snapshot?.status === 'rejected') return snapshot;
+		waiting.delete(state);
+	}
 }
 
 async function deserialize(payload: SerializedGraphPayload): Promise<unknown> {

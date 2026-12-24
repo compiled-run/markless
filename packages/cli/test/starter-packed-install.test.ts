@@ -1,153 +1,172 @@
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { parse, stringify } from 'yaml';
 import { releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
+import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
 
-// Packs every release package, installs each starter from those tarballs with pnpm 12 and the registry, then runs the app's own scripts.
+// Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
 const enabled = process.env.MARKLESS_STARTER_INSTALL === '1';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const pnpm12 = join(repoRoot, 'scripts/pnpm-12/node_modules/.bin/pnpm');
 const STEP_TIMEOUT_MS = 300_000;
 
+type Manager = 'npm' | 'pnpm' | 'bun';
 type Run = { readonly status: number | null; readonly output: string };
 
-let root = '';
-let tarballs = new Map<string, string>();
+const ADD: Record<Manager, string> = { npm: 'install', pnpm: 'add', bun: 'add' };
 
-function run(command: string, args: readonly string[], cwd: string, inApp = true): Run {
-	const result: SpawnSyncReturns<string> = spawnSync(command, args, {
-		cwd,
-		encoding: 'utf8',
-		env: inApp
-			? {
-					...process.env,
-					// pnpm 12 first on PATH, so the app's scripts that call pnpm get the same one.
-					PATH: `${dirname(pnpm12)}${delimiter}${process.env.PATH ?? ''}`,
-					CI: '',
-					NO_COLOR: '1',
-					FORCE_COLOR: '0',
-				}
-			: process.env,
-		timeout: STEP_TIMEOUT_MS,
-	});
-	return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+let root = '';
+let version = '';
+let registry: Awaited<ReturnType<typeof servePackedRegistry>> | undefined;
+
+// A visitor's shell: none of the variables or binaries this test's own package manager and vitest add.
+function visitorEnv(): NodeJS.ProcessEnv {
+	const env = Object.fromEntries(
+		Object.entries(process.env).filter(
+			([name]) => !/^(npm_|pnpm_|bun_|vp_|vite|node_env$|node_path$|test$|path$)/i.test(name),
+		),
+	);
+	const path = (process.env.PATH ?? '')
+		.split(delimiter)
+		.filter((dir) => !resolve(dir).startsWith(`${repoRoot}/`));
+	return {
+		...env,
+		// pnpm 12 first on PATH, so the app's scripts that call pnpm get the same one.
+		PATH: [dirname(pnpm12), ...path].join(delimiter),
+		CI: '',
+		NO_COLOR: '1',
+		FORCE_COLOR: '0',
+		npm_config_registry: registry!.url,
+		pnpm_config_registry: registry!.url,
+		// npx and bun reuse a cached package by name and version, which would be the published one.
+		npm_config_cache: join(root, 'npm-cache'),
+		pnpm_config_cache_dir: join(root, 'pnpm-cache'),
+		BUN_INSTALL_CACHE_DIR: join(root, 'bun-cache'),
+	};
 }
 
-function expectSuccess(step: string, result: Run): void {
+function run(
+	command: string,
+	args: readonly string[],
+	cwd: string,
+	env: NodeJS.ProcessEnv = visitorEnv(),
+): Promise<Run> {
+	return new Promise((done, fail) => {
+		const child = spawn(command, args, {
+			cwd,
+			env,
+			stdio: ['ignore', 'pipe', 'pipe'],
+			// npm, pnpm and bun are .cmd files on Windows, which only a shell starts.
+			shell: process.platform === 'win32',
+			timeout: STEP_TIMEOUT_MS,
+		});
+		let output = '';
+		child.stdout.on('data', (chunk) => (output += chunk));
+		child.stderr.on('data', (chunk) => (output += chunk));
+		child.on('error', fail);
+		child.on('close', (status) => done({ status, output }));
+	});
+}
+
+async function succeed(step: string, running: Promise<Run>): Promise<Run> {
+	const result = await running;
 	expect(result.status, `${step}\n${result.output}`).toBe(0);
+	return result;
+}
+
+async function pack(destination: string): Promise<PackedPackage[]> {
+	const packed: PackedPackage[] = [];
+	for (const entry of releasePackages()) {
+		await succeed(
+			`pack ${entry.name}`,
+			run('pnpm', ['pack', '--pack-destination', destination], entry.packageDir, process.env),
+		);
+		const file = `${entry.name.replace('@', '').replace('/', '-')}-${entry.version}.tgz`;
+		const files = await readdir(destination);
+		if (!files.includes(file)) throw new Error(`no tarball for ${entry.name} in ${files}`);
+		const tarball = join(destination, file);
+		const { output } = await succeed(
+			`read ${file}`,
+			run('tar', ['-xOzf', tarball, 'package/package.json'], destination, process.env),
+		);
+		packed.push({
+			name: entry.name,
+			version: entry.version,
+			manifest: JSON.parse(output),
+			tarball,
+		});
+	}
+	return packed;
 }
 
 beforeAll(async () => {
 	if (!enabled) return;
 	root = await mkdtemp(join(await realpath(tmpdir()), 'markless-starter-packed-'));
-	expectSuccess('pnpm build', run('pnpm', ['build'], repoRoot, false));
-	const packed = join(root, 'packed');
-	await mkdir(packed);
-	for (const entry of releasePackages()) {
-		expectSuccess(
-			`pack ${entry.name}`,
-			run('pnpm', ['pack', '--pack-destination', packed], entry.packageDir, false),
-		);
-	}
-	const files = await readdir(packed);
-	tarballs = new Map(
-		releasePackages().map((entry) => {
-			const prefix = `${entry.name.replace('@', '').replace('/', '-')}-${entry.version}.tgz`;
-			const file = files.find((name) => name === prefix);
-			if (!file) throw new Error(`no tarball for ${entry.name} in ${files.join(', ')}`);
-			return [entry.name, join(packed, file)] as const;
-		}),
-	);
-
-	const tool = join(root, 'tool');
-	await mkdir(tool);
-	await writeFile(join(tool, 'package.json'), '{ "name": "tool", "private": true }\n');
-	await writeFile(join(tool, 'pnpm-workspace.yaml'), '');
-	expectSuccess(
-		'install create-markless',
-		run(pnpm12, ['add', `create-markless@file:${tarballs.get('create-markless')}`], tool),
-	);
+	await succeed('pnpm build', run('pnpm', ['build'], repoRoot, process.env));
+	const destination = join(root, 'packed');
+	await mkdir(destination);
+	const packed = await pack(destination);
+	version = packed.find((entry) => entry.name === 'create-markless')!.version;
+	registry = await servePackedRegistry(packed);
 }, 900_000);
 
 afterAll(async () => {
+	await registry?.close();
 	if (root) await rm(root, { force: true, recursive: true });
-});
+}, 300_000);
 
-type Manifest = {
-	readonly dependencies?: Record<string, string>;
-	readonly devDependencies?: Record<string, string>;
-};
-
-// Only the Markless packages the app reaches, because pnpm warns about an override that matches nothing.
-function marklessClosure(app: Manifest): Set<string> {
-	const manifests = new Map(
-		releasePackages().map((entry) => [entry.name, entry.manifest as Manifest]),
+// A visitor's own monorepo, whose root never gets the new app's overrides.
+async function hostWorkspace(manager: Manager): Promise<string> {
+	const home = join(root, 'hosts', manager, 'packages');
+	await mkdir(home, { recursive: true });
+	const workspaces = manager === 'pnpm' ? undefined : ['packages/*'];
+	await writeFile(
+		join(home, '../package.json'),
+		JSON.stringify({ name: 'host', private: true, workspaces }),
 	);
-	const reached = new Set<string>();
-	const visit = (manifest: Manifest) => {
-		for (const name of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
-			const next = manifests.get(name);
-			if (!next || reached.has(name)) continue;
-			reached.add(name);
-			visit({ dependencies: next.dependencies });
-		}
-	};
-	visit(app);
-	return reached;
+	if (manager === 'pnpm') {
+		await writeFile(join(home, '../pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+	}
+	return home;
 }
 
-async function createAndInstall(starter: Starter): Promise<{ app: string; install: Run }> {
-	const app = join(root, 'apps', starter);
-	await mkdir(dirname(app), { recursive: true });
-	expectSuccess(
-		`create ${starter}`,
+async function create(
+	manager: Manager,
+	starter: Starter,
+	home: string,
+): Promise<{ app: string; install: Run }> {
+	await mkdir(home, { recursive: true });
+	const format = manager === 'bun' ? 'bun' : 'node';
+	const options = ['--yes', '--starter', starter, '--format', format, '--editor', 'vscode'];
+	const install = await succeed(
+		`${manager} create ${starter}`,
 		run(
-			pnpm12,
+			manager,
 			[
-				'exec',
-				'create-markless',
-				app,
-				'--starter',
+				'create',
+				`markless@${version}`,
 				starter,
-				'--format',
-				'node',
-				'--editor',
-				'vscode',
+				...(manager === 'npm' ? ['--'] : []),
+				...options,
 				'--agents',
 				'none',
 				'--no-git',
-				'--no-install',
 			],
-			join(root, 'tool'),
+			home,
 		),
 	);
-	// The registry has not published this checkout, so every Markless package resolves to its tarball.
-	const settingsPath = join(app, 'pnpm-workspace.yaml');
-	const settings = parse(await readFile(settingsPath, 'utf8')) as {
-		overrides: Record<string, string>;
-	};
-	const manifest = JSON.parse(await readFile(join(app, 'package.json'), 'utf8')) as Manifest;
-	for (const name of marklessClosure(manifest)) {
-		settings.overrides[name] = `file:${tarballs.get(name)}`;
-	}
-	await writeFile(settingsPath, stringify(settings));
-	const install = run(pnpm12, ['install'], app);
-	expectSuccess(`install ${starter}`, install);
-	return { app, install };
+	return { app: join(home, starter), install };
 }
 
-async function expectCleanInstall(starter: Starter, app: string, install: Run): Promise<void> {
+async function expectCleanPnpmInstall(starter: Starter, app: string, install: Run): Promise<void> {
 	expect(install.output, `${starter} install`).not.toMatch(/\bWARN\b/);
-	// The app's `check` type-checks its .tsrx markup, whose types must come from a package the app lists.
-	expect(existsSync(join(app, 'node_modules/@markless/typescript-plugin')), starter).toBe(false);
 
-	const peers = run(pnpm12, ['peers', 'check', '--json'], app);
+	const peers = await run('pnpm', ['peers', 'check', '--json'], app);
 	const issues = Object.values(
 		JSON.parse(peers.output || '{}') as Record<
 			string,
@@ -160,7 +179,7 @@ async function expectCleanInstall(starter: Starter, app: string, install: Run): 
 	);
 	expect(issues, `${starter} unmet peers`).toEqual([]);
 
-	const deprecations = run(pnpm12, ['audit', 'deprecations', '--json'], app);
+	const deprecations = await run('pnpm', ['audit', 'deprecations', '--json'], app);
 	const deprecated = JSON.parse(deprecations.output || '[]') as Array<{
 		name: string;
 		via: string[];
@@ -172,31 +191,48 @@ async function expectCleanInstall(starter: Starter, app: string, install: Run): 
 	).toEqual([]);
 }
 
-test.skipIf(!enabled).each(STARTER_CHOICES.map((choice) => choice.value))(
-	'a fresh %s app installs without our warnings and passes its own check',
-	async (starter) => {
-		const { app, install } = await createAndInstall(starter);
-		await expectCleanInstall(starter, app, install);
-		expectSuccess(`${starter} check`, run(pnpm12, ['run', 'check'], app));
+async function expectLintReadsPages(manager: Manager, app: string): Promise<void> {
+	const probe = join(app, 'pages/probe.tsrx');
+	await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
+	const lint = await run(manager, ['run', 'lint'], app);
+	expect(lint.status, lint.output).not.toBe(0);
+	expect(lint.output).toContain('probe.tsrx');
+	expect(lint.output).toContain('no-debugger');
+	await rm(probe);
+}
+
+async function useApp(manager: Manager, app: string): Promise<void> {
+	await succeed('second install', run(manager, ['install'], app));
+	await succeed('add a package', run(manager, [ADD[manager], 'is-number@7.0.0'], app));
+	for (const script of ['typecheck', 'lint', 'check', 'test', 'build']) {
+		await succeed(script, run(manager, ['run', script], app));
+	}
+	// Both installs can put the plain oxlint back, which passes every page unread.
+	await expectLintReadsPages(manager, app);
+}
+
+const visits = (['npm', 'pnpm', 'bun'] as const).flatMap((manager) =>
+	STARTER_CHOICES.map((choice) => [manager, choice.value] as const),
+);
+
+test.skipIf(!enabled).concurrent.each(visits)(
+	'%s: a new %s app installs, installs again, takes another package and passes every script',
+	async (manager, starter) => {
+		const { app, install } = await create(manager, starter, join(root, 'apps', manager));
+		// The app's `check` type-checks its .tsrx markup, whose types must come from a package the app lists.
+		expect(existsSync(join(app, 'node_modules/@markless/typescript-plugin'))).toBe(false);
+		if (manager === 'pnpm') await expectCleanPnpmInstall(starter, app, install);
+
+		await useApp(manager, app);
 	},
 	STEP_TIMEOUT_MS * 3,
 );
 
-test.skipIf(!enabled)(
-	'a fresh full-stack app lints, type-checks, tests and builds, and lint reads its .tsrx pages',
-	async () => {
-		const app = join(root, 'apps', 'full-stack');
-		for (const script of ['typecheck', 'lint', 'check', 'test', 'build']) {
-			expectSuccess(`full-stack ${script}`, run(pnpm12, ['run', script], app));
-		}
-
-		const probe = join(app, 'pages/probe.tsrx');
-		await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
-		const lint = run(pnpm12, ['run', 'lint'], app);
-		expect(lint.status, lint.output).not.toBe(0);
-		expect(lint.output).toContain('probe.tsrx');
-		expect(lint.output).toContain('no-debugger');
-		await rm(probe);
+test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
+	'%s: a new app inside a workspace installs twice, takes another package and passes every script',
+	async (manager) => {
+		const { app } = await create(manager, 'minimal', await hostWorkspace(manager));
+		await useApp(manager, app);
 	},
-	STEP_TIMEOUT_MS * 5,
+	STEP_TIMEOUT_MS * 3,
 );

@@ -462,9 +462,16 @@ function payloadBehavior(
 		readSources: _readSources,
 		carriesBodyFunctions: _carriesBodyFunctions,
 		callsFactory: _callsFactory,
+		derivedInputs,
+		moduleScopeFactory: _moduleScopeFactory,
 		...record
 	} = behavior;
-	const inputGraphReads = behaviorInputGraphReads(behavior.inputSources, bindings, aliases);
+	const inputGraphReads = behaviorInputGraphReads(
+		behavior.inputSources,
+		bindings,
+		aliases,
+		derivedInputs,
+	);
 	const inputValues = behaviorInputValues(
 		behavior.inputSources,
 		bindings,
@@ -512,8 +519,11 @@ function behaviorInputGraphReads(
 	inputSources: ReadonlyArray<string>,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
 	aliases: ReturnType<typeof semanticAliasMap>,
+	derivedInputs: SemanticBehavior['derivedInputs'],
 ): PayloadBehavior['inputGraphReads'] | undefined {
 	const graphReads = inputSources.flatMap((inputSource, inputIndex) => {
+		const derived = derivedInputs?.find((input) => input.inputIndex === inputIndex);
+		if (derived) return [{ inputIndex, source: inputSource, graphNodeId: derived.graphNodeId, path: [] }];
 		const resolved = resolveGraphPath(inputSource, bindings, aliases);
 		if (!resolved) return [];
 		// Prop reads stay in the record so composition can remap them to the

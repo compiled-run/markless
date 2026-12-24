@@ -3,12 +3,13 @@ import {
 	decodePayloadScriptsWithVersion,
 	type EncodedPayloadScripts,
 } from '../../serializer/src/protocol-client.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
 import { setDataField } from '../../serializer/src/value-own-field.ts';
 import { marklessInstancePath } from './fns/instance-scope.ts';
 import { bindDefinitions, cloneValue, moduleHref, sameValue } from './fns/shared-instances.ts';
 import { readPayloadScriptsFromDocument } from './payload-document-common.ts';
 import { decodeServedComputedValues, decodeStateCells } from './payload-graph-construct.ts';
-import { paintValues } from './shared-swap.ts';
+import { paintValues, type FillsRecords } from './shared-swap.ts';
 import type { ResumeDomElement } from './resume-types.ts';
 
 type ResumeEntry = { readonly routeModule?: (root: object) => Promise<unknown> | undefined };
@@ -47,6 +48,9 @@ export async function carryKeptParts(input: {
 	if (!store()) return undefined;
 	const { pairs } = input;
 	if (pairs.length === 0) return undefined;
+	await Promise.all(
+		[input.outgoing, input.incoming].map((region) => fillRecords(region, input.resumeAttribute)),
+	);
 	const leaving = decodedRecords(input.outgoing);
 	const arriving = decodedRecords(input.incoming);
 	if (!leaving || !arriving) return undefined;
@@ -167,6 +171,18 @@ export async function carryKeptParts(input: {
 		},
 		restore,
 	};
+}
+
+/** Writes a region's payload scripts out in full through its own route module, when they refer to compiled records. */
+export async function fillRecords(region: Element, resumeAttribute: string): Promise<void> {
+	const refers = (type: string) =>
+		region.querySelector(`script[type="${type}"]`)?.textContent?.includes(COMPILED_RECORDS_MARK) === true;
+	if (!refers('markless/state') && !refers('markless/view')) return;
+	const url = region.querySelector(`[${resumeAttribute}]`)?.getAttribute(resumeAttribute);
+	const route = url
+		? await ((await import(/* @vite-ignore */ moduleHref(url))) as ResumeEntry).routeModule?.(region)
+		: undefined;
+	await (route as FillsRecords)?.marklessFillRecords?.(region);
 }
 
 // The leaving page's records are the ones the swap before decoded as arriving.

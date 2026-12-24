@@ -71,8 +71,9 @@ export function updateQueryInPlace(
 			: writer.then((ready) => ready?.(href));
 	};
 	const follow = (page: Shown, href: string) => {
-		const nav = (d as { __marklessFragmentNav?: { shown: string } }).__marklessFragmentNav;
-		if (nav) nav.shown = w.location.pathname + w.location.search;
+		// The navigation code may load later; it then starts from the address recorded here.
+		((d as { __marklessFragmentNav?: { shown?: string } }).__marklessFragmentNav ??= {}).shown =
+			w.location.pathname + w.location.search;
 		void write(page, href).finally(() => d.dispatchEvent(new CustomEvent(renderedEvent)));
 	};
 	// A link on the page shown that changes only its query: the press stays here.
@@ -116,7 +117,9 @@ export function updateQueryInPlace(
 		'popstate',
 		() => {
 			const page = shown();
-			if (page) follow(page, w.location.href);
+			// Back off the entry of a page still on its way changes nothing here.
+			const at = (d as { __marklessFragmentNav?: { shown?: string } }).__marklessFragmentNav?.shown;
+			if (page && at !== w.location.pathname + w.location.search) follow(page, w.location.href);
 		},
 		true,
 	);

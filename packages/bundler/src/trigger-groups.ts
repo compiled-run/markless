@@ -73,7 +73,7 @@ export function prerenderTriggerGroupResolverInput(input: {
 	return {
 		symbols: input.symbols.filter((symbol) => ids.has(symbol.id)),
 		boundSymbols: boundRows,
-		importedCaptureRows: boundRows.some((row) => row.loaderSymbolId !== undefined),
+		importedCaptureRows: boundRows.some((row) => row.loaderSymbolId !== undefined || row.behavior === true),
 		literalImports: input.literalImports,
 		bundlerVisibleImports: input.literalImports,
 	};
@@ -121,6 +121,7 @@ export function emitPrerenderTriggerGroupModule(input: {
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
 	readonly boundRows: ReadonlyArray<BoundSymbolResolverRow>;
 	readonly symbolRoutes?: ReadonlyArray<SourceLazySymbolRoute>;
+	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
 	readonly armRendererModuleId?: string;
 	readonly literalImports?: boolean;
 	readonly helpersModuleId?: string;
@@ -156,6 +157,7 @@ export function emitPrerenderTriggerGroupModule(input: {
 				fallbackName: 'marklessLoadLocalSymbol',
 				reboundName: 'marklessLoadSymbolRebound',
 				exported: true,
+				ownerFilePathSymbols: input.ownerFilePathSymbols,
 			});
 	}
 	return [

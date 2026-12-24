@@ -18,7 +18,12 @@ function readsPeerSelectors(env: ProgramRuntime['env']): boolean {
  * the app its own pnpm project, so an install never walks up into an enclosing workspace.
  * The `vite` package is Vite+'s core under that name, whose version satisfies no `vite` peer range.
  */
-export function pnpmWorkspaceYaml(env: ProgramRuntime['env']): string {
-	if (readsPeerSelectors(env)) return "overrides:\n  'vite:peer': '*'\n";
-	return 'peerDependencyRules:\n  allowAny:\n    - vite\n';
+export function pnpmWorkspaceYaml(
+	env: ProgramRuntime['env'],
+	overrides: Readonly<Record<string, string>>,
+): string {
+	const entries = Object.entries(overrides).map(([name, spec]) => `  ${name}: ${spec}\n`);
+	const block = `overrides:\n${entries.join('')}`;
+	if (readsPeerSelectors(env)) return `${block}  'vite:peer': '*'\n`;
+	return `${block}peerDependencyRules:\n  allowAny:\n    - vite\n`;
 }

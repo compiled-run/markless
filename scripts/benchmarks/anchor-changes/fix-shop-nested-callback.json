@@ -1,0 +1,232 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/prerender/evaluator"
+			],
+			"delta": 260,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/prerender/owner-rooted"
+			],
+			"delta": 709,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 77,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 22,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/prerender/evaluator"
+			],
+			"delta": 260,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/prerender/owner-rooted"
+			],
+			"delta": 709,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 77,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 1,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 26,
+			"reason": "a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/instance-scope"
+			],
+			"delta": 192,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/prerender/evaluator"
+			],
+			"delta": 260,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/prerender/owner-rooted"
+			],
+			"delta": 709,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 65,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 65,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 65,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 111,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 111,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 111,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 311,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 311,
+			"reason": "a block drawn again keeps its component's place, so a press two @ifs deep runs the callback it was given",
+			"date": "2026-12-23"
+		}
+	]
+}

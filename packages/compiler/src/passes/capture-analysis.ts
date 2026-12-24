@@ -43,6 +43,7 @@ import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.t
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
+import { unaskedAsyncValueDiagnostics } from './unasked-async-values.ts';
 
 // Capture analysis owns these diagnostic contract values. Tests and any other
 // reader import them from here rather than restating the strings, so the
@@ -89,7 +90,8 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		}),
 	);
 	const localSymbols = input.symbolResolver.symbols.map((symbol) => {
-		const captureSlots = symbolCaptureSlots(symbol, input, semantics);
+		// The flip of an @if a caller opens reads props by the routes its branch record carries, never through an edge's binding.
+		const captureSlots = input.callerOpened?.has(symbol.id) ? [] : symbolCaptureSlots(symbol, input, semantics);
 		const firstOwner = captureSlots[0]?.owner;
 		const start = handlerSourceStart(symbol, input);
 		return {
@@ -170,6 +172,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
+		...unaskedAsyncValueDiagnostics(input),
 	];
 
 	return {
@@ -261,7 +264,8 @@ function importedCaptureSymbols(
 		const edgePaths = componentEdgePathsEndingAt(edge, input.semanticGraph);
 		// An absent prop reads as undefined unless a handler calls it, or reads into it, with no guard.
 		const absentUse = (slot: CaptureSlot) =>
-			captureSymbol.kind !== 'event-handler' && captureSymbol.kind !== 'callback-prop'
+			slotKind(captureSymbol.kind, slot) !== 'event-handler' &&
+			slotKind(captureSymbol.kind, slot) !== 'callback-prop'
 				? null
 				: absentPropUse(semantics, captureSymbol.source, slot.source, slot.path, captureSymbol.sourceStart);
 		const absentPropIsUndefined = (slot: CaptureSlot) => absentUse(slot) === null;
@@ -323,7 +327,7 @@ function importedCaptureSymbols(
 							? keepConstantFields(
 									edgePaths.map((path) => {
 										const ownRead = captureSlotReadInContext(slot)
-											? ownPropRead(captureSymbol.kind, slot)
+											? ownPropRead(slotKind(captureSymbol.kind, slot), slot)
 											: undefined;
 										const route = withAbsentUse(
 											propCaptureRoute(
@@ -351,7 +355,9 @@ function importedCaptureSymbols(
 								)
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
 									route.kind === 'graph-reference' ||
-									(republished && route.kind === 'compiler-known-constant')
+									(republished &&
+										(route.kind === 'compiler-known-constant' ||
+											route.kind === 'row-local'))
 										? edgePaths.map((path) => ({
 												...route,
 												...(route.kind === 'graph-reference' && republished
@@ -370,23 +376,27 @@ function importedCaptureSymbols(
 			.filter((slot) => republished || !wasProjectedThroughComponentEdge(slot.propName, edge))
 			// An unrouted derive reads its own instance's props; a row's value rebuilds with the row, so only a callback needs it later.
 			.flatMap((slot) => {
-				if (
-					captureSymbol.kind === 'event-handler' ||
-					captureSymbol.kind === 'callback-prop'
-				)
-					return [slot];
+				const kind = slotKind(captureSymbol.kind, slot);
+				if (kind === 'event-handler' || kind === 'callback-prop') return [slot];
 				const routes = slot.routes.filter(
 					(route) =>
 						route.kind !== 'row-local' &&
 						(route.kind !== 'unsupported-opaque' ||
-							(captureSymbol.kind !== 'sync-computed-derive' &&
-								route.rowValue !== true &&
-								route.fixedValue !== true)),
+							(kind === 'behavior'
+								? behaviorCallsOpaque(kind, captureSymbol.source, slot, route, semantics)
+								: kind !== 'sync-computed-derive' &&
+									route.rowValue !== true &&
+									route.fixedValue !== true)),
 				);
 				return routes.length > 0 ? [{ ...slot, routes }] : [];
 			});
 		// A forwarded prop this module cannot route (a row's own value) leaves the claim to the child's binding, which reads it.
-		if (republished && captureSlots.length < captureSymbol.captureSlots.length) return [];
+		if (
+			republished &&
+			captureSymbol.kind !== 'behavior' &&
+			captureSlots.length < captureSymbol.captureSlots.length
+		)
+			return [];
 		return [
 			{
 				...symbol.captureSymbol,
@@ -399,6 +409,10 @@ function importedCaptureSymbols(
 		];
 	});
 }
+
+// What reads the slot: the symbol itself, or a computed's derive it runs.
+const slotKind = (kind: PlannedSymbol['kind'], slot: CaptureSlot): PlannedSymbol['kind'] =>
+	slot.deriveSymbolId ? 'sync-computed-derive' : kind;
 
 /** Whether a symbol's emitted body reads this slot through its capture context rather than straight from the graph. */
 export function captureSlotReadInContext(slot: CaptureSlot): boolean {
@@ -555,17 +569,70 @@ function symbolCaptureSlots(
 	const ordinals = new Map<string, number>();
 	const slots = reads.map((read) => captureSlot(read, symbol, input, semantics, ordinals));
 	if (symbol.kind === 'event-handler' || symbol.kind === 'callback-prop')
-		return [...slots, ...widgetCallbackSlots(symbol, input, semantics)];
+		return [
+			...deriveSlots(symbol, input, semantics),
+			...slots,
+			...widgetCallbackSlots(symbol, input, semantics),
+		];
 
 	// A non-callback lazy symbol does not need an opaque presentation value at
 	// resume time: it rendered once, and the value has no live graph route that
 	// could schedule it again. Keep callback captures fail-closed above, but drop
 	// opaque routes (and empty slots) for update-only symbols.
 	return slots.flatMap((slot) => {
-		const routes = slot.routes.filter(
-			(route) => route.kind !== 'unsupported-opaque' && route.kind !== 'row-local',
+		const routed = slot.routes.filter(
+			(route) =>
+				(route.kind !== 'unsupported-opaque' && route.kind !== 'row-local') ||
+				behaviorCallsOpaque(symbol.kind, symbolSource(symbol), slot, route, semantics),
 		);
-		return routes.length > 0 ? [{ ...slot, routes }] : [];
+		if (routed.length === 0) return [];
+		// One emitted body serves every use, so a use with no live route still answers the slot: from its own instance's props.
+		const ownRead = ownPropRead(symbol.kind, slot);
+		const routes = ownRead
+			? slot.routes.map((route) =>
+					routed.includes(route) || !route.componentEdgeId
+						? route
+						: ownInstancePropRoute(
+								route.componentEdgeId,
+								route.componentEdgePath ?? [route.componentEdgeId],
+								ownRead,
+							),
+				)
+			: routed;
+		return [{ ...slot, routes }];
+	});
+}
+
+// A behavior reads a value with no live route from its own instance's props; only one it calls cannot come from there.
+function behaviorCallsOpaque(
+	kind: PlannedSymbol['kind'],
+	source: string,
+	slot: CaptureSlot,
+	route: CaptureSlotRoute,
+	semantics: SymbolSourceSemanticsReader,
+): boolean {
+	return (
+		kind === 'behavior' &&
+		route.kind === 'unsupported-opaque' &&
+		semantics.read(source).invokes(slot.source)
+	);
+}
+
+// A computed the symbol derives after its writes reads its component's props through this symbol, as its own derive would.
+function deriveSlots(
+	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>,
+	input: CaptureAnalysisInput,
+	semantics: SymbolSourceSemanticsReader,
+): ReadonlyArray<CaptureSlot> {
+	return (symbol.readsAfterWrite ?? []).flatMap(({ deriveSymbolId }) => {
+		const derive = input.symbolResolver.symbols.find(({ id }) => id === deriveSymbolId);
+		return derive
+			? symbolCaptureSlots(derive, input, semantics).flatMap((slot) =>
+					slot.propName
+						? [{ ...slot, id: `${slot.id}@${deriveSymbolId}`, deriveSymbolId }]
+						: [],
+				)
+			: [];
 	});
 }
 
@@ -779,6 +846,7 @@ function lazySymbolReads(
 	}
 
 	if (symbol.kind === 'behavior') {
+		if (symbol.graphAccess && symbol.inputSources.length === 0) return symbol.graphAccess.reads;
 		return symbol.inputSources.flatMap((source) => {
 			const read = input.semanticGraph.stateReads.find(
 				(candidate) => candidate.source === source,
@@ -848,6 +916,15 @@ function propReadForLazySymbol(
 	const semanticRead = semanticReadForSymbol(symbol, read.source, input);
 	// Only state reads name the authored prop binding; template reads are host-scoped.
 	const stateRead = semanticRead && !isTemplateRead(semanticRead) ? semanticRead : undefined;
+	const defaulted = defaultedPropDeclaration(symbol, input);
+	if (defaulted)
+		return [
+			{
+				...read,
+				componentName: defaulted.componentName,
+				...(samePath(read.path, defaulted.propPath) ? { bindingId: defaulted.bindingId } : {}),
+			},
+		];
 	const declaration =
 		templateComputedPropDeclaration(symbol, read.source, input) ??
 		componentPropDeclarationForSymbol(
@@ -870,20 +947,31 @@ function propReadForLazySymbol(
 	];
 }
 
-// A computed minted for one markup expression or branch condition reads the props of the component that wrote it.
+// The computed that applies a destructured prop's default reads the props of the component that declared it.
+function defaultedPropDeclaration(
+	symbol: PlannedSymbol,
+	input: CaptureAnalysisInput,
+): SemanticComponentPropDeclaration | undefined {
+	if (symbol.kind !== 'sync-computed-derive') return undefined;
+	return input.semanticGraph.componentPropBindings.find(
+		(declaration) => declaration.defaultedGraphNodeId === symbol.graphNodeId,
+	);
+}
+
+function samePath(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
+	return left.length === right.length && left.every((part, index) => part === right[index]);
+}
+
+// A computed minted for one markup expression, component prop or branch condition reads the props of the component that wrote it.
 function templateComputedPropDeclaration(
 	symbol: PlannedSymbol,
 	source: string,
 	input: CaptureAnalysisInput,
 ): SemanticComponentPropDeclaration | undefined {
 	if (symbol.kind !== 'sync-computed-derive') return undefined;
-	const componentName =
-		input.semanticGraph.templateReads.find(
-			(read) => read.computedGraphNodeId === symbol.graphNodeId,
-		)?.componentName ??
-		input.semanticGraph.branchSites.find(
-			(site) => site.testComputedGraphNodeId === symbol.graphNodeId,
-		)?.componentName;
+	const componentName = input.semanticGraph.graphBindings.find(
+		(binding) => binding.id === symbol.graphNodeId,
+	)?.componentName;
 	const name = rootIdentifierName(source);
 	if (!componentName || !name) return undefined;
 	return input.semanticGraph.componentPropBindings.find(
@@ -1009,6 +1097,7 @@ function captureSlot(
 			: null;
 	const absentPropIsUndefined =
 		symbol.kind === 'sync-computed-derive' ||
+		symbol.kind === 'behavior' ||
 		(absentUse === null &&
 			(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'));
 	let routes = propName
@@ -1029,9 +1118,13 @@ function captureSlot(
 					path: read.path,
 				},
 			];
+	const { invokes, passesToCall } = semantics.read(symbolSource(symbol));
+	const behaviorMayCall =
+		symbol.kind === 'behavior' && (invokes(read.source) || passesToCall(read.source));
 	if (
 		routes.some((route) => route.kind === 'callback-route') &&
-		!semantics.read(symbolSource(symbol)).invokes(read.source)
+		!behaviorMayCall &&
+		!invokes(read.source)
 	) {
 		routes = routes.map((route) =>
 			route.kind === 'callback-route'
@@ -1065,6 +1158,12 @@ function captureSlot(
 			...(declaration?.sourceSpan ? { declarationSpan: declaration.sourceSpan } : {}),
 		},
 		...(propName ? { propName } : {}),
+		...(behaviorMayCall ? { mayCall: true as const } : {}),
+		...(propName &&
+		routes.some((route) => route.componentEdgeId !== undefined) &&
+		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.laterExportNames))
+			? { exportedOwner: true as const }
+			: {}),
 		path: routePath,
 		routes,
 		...(fieldPaths ? { fieldPaths } : {}),
@@ -1573,6 +1672,7 @@ function lazySymbolRole(kind: string | undefined): string {
 	if (kind === 'dom-update') return 'a DOM update';
 	if (kind === 'sync-computed-derive') return 'a computed';
 	if (kind === 'async-computed-runner') return 'an async computed';
+	if (kind === 'behavior') return 'an attach behavior';
 	return 'code';
 }
 

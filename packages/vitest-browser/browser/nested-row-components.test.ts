@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import FlatPage from './nested-row-components/flat.tsrx';
 import ImportedPage from './nested-row-components/imported.tsrx';
+import OuterReadsPage from './nested-row-components/outer-reads.tsrx';
 import RowedChainPage from './nested-row-components/rowed-chain.tsrx';
 import WrappedPage from './nested-row-components/wrapped.tsrx';
 
@@ -47,4 +48,40 @@ test('CSR: a callback two components deep inside a constant @for row keeps its c
 
 test('SSR: a callback two components deep inside a constant @for row keeps its captures', async () => {
 	await eachInstanceKeepsItsRows((await renderSSR(RowedChainPage)).container, 'data-press', 'leaf');
+});
+
+// A nested row built or changed in the browser shows the row around it as the server would.
+async function followsTheOuterRow({ container }: { readonly container: HTMLElement }) {
+	const press = (name: string) => container.querySelector<HTMLElement>(`[data-${name}]`)!.click();
+	const lists = () =>
+		Object.fromEntries(
+			Array.from(container.querySelectorAll<HTMLElement>('[data-list]'), (list) => [
+				list.dataset.list,
+				Array.from(list.querySelectorAll('[data-row]'), (row) => row.textContent),
+			]),
+		);
+	const shows = (twoParts: string[], ownText: string[], arm: string[]) =>
+		expect.poll(lists, { timeout: 2_000 }).toEqual({
+			'two parts': twoParts,
+			'one part': twoParts,
+			'own text': ownText,
+			'picked arm': arm,
+		});
+	await shows(['Ax'], ['A0x.'], ['?']);
+	press('more');
+	await shows(['Ax', 'Bx'], ['A0x.', 'B1x.'], ['?', '?']);
+	press('pick');
+	await shows(['Ax', 'Bx'], ['A0x.', 'B1x.'], ['A', 'B']);
+	press('sub');
+	await shows(['Ax', 'Ay', 'Bx'], ['A0x.', 'A0y.', 'B1x.'], ['A', 'A', 'B']);
+	press('name');
+	await shows(['Zx', 'Zy', 'Bx'], ['Z0x.', 'Z0y.', 'B1x.'], ['Z', 'Z', 'B']);
+}
+
+test('CSR: a component in a nested row shows the row around it', async () => {
+	await followsTheOuterRow(await render(OuterReadsPage));
+});
+
+test('SSR: a component in a nested row shows the row around it', async () => {
+	await followsTheOuterRow(await renderSSR(OuterReadsPage));
 });

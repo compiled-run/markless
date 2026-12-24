@@ -231,17 +231,17 @@ function branchUpdate(
  */
 function repeatRowStartOffset(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
 ): number | 'unknown' {
-	return repeatRowSiblingElements(chunks, repeatId, 'before');
+	return repeatRowSiblingElements(chunks, repeat, 'before');
 }
 
 // The same count for the siblings after the rows, so a list whose prefix is unknown can be placed from the parent's end.
 function repeatRowEndOffset(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
 ): number | 'unknown' {
-	return repeatRowSiblingElements(chunks, repeatId, 'after');
+	return repeatRowSiblingElements(chunks, repeat, 'after');
 }
 
 
@@ -303,15 +303,9 @@ function repeatRecord(
 				: [],
 		);
 	});
-	const ownOffset = repeatRowStartOffset(chunks, repeat.id);
-	// A projected repeat counts from inside the child's element, so the elements
-	// the child renders in front of the hole stand in front of the rows too.
-	const rowStartOffset =
-		ownOffset === 'unknown' ? ownOffset : ownOffset + (repeat.projectedElementsBefore ?? 0);
+	const rowStartOffset = repeatRowStartOffset(chunks, repeat);
 	const rowEndOffset =
-		rowStartOffset === 'unknown' && repeat.projectedElementsBefore === undefined
-			? repeatRowEndOffset(chunks, repeat.id)
-			: undefined;
+		rowStartOffset === 'unknown' ? repeatRowEndOffset(chunks, repeat) : undefined;
 	const rowRange =
 		repeat.rowRange &&
 		repeat.collectionGraphNodeId !== undefined &&

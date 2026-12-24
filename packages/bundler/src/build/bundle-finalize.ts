@@ -2,7 +2,12 @@
 // facade cleanup, build metadata.
 import { type MarklessBuildMetadataBundle, createBuildMetadata } from './build-metadata.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '@markless/compiler';
-import { MARKLESS_BUNDLE_GRAPH, MARKLESS_EXECUTION_DEMAND } from './chunking.ts';
+import {
+	MARKLESS_BUNDLE_GRAPH,
+	MARKLESS_COMPILED_RECORDS,
+	MARKLESS_EXECUTION_DEMAND,
+} from './chunking.ts';
+import { compiledRecordsAsset } from './compiled-records.ts';
 import { createExecutionSizesAsset } from './execution-sizes.ts';
 import { executionDemandAsset } from './execution-demand.ts';
 import { collectRenderedModules, createByteAttributionAsset } from './byte-attribution.ts';
@@ -38,7 +43,9 @@ import { rewriteGeneratedSymbolTableUrls, verifyGeneratedSymbolTableRoutes } fro
 import {
 	type ExecutionAttributionTables,
 	executionLogActivationInjection,
+	normalizeExecutionLogMode,
 } from '../execution-log.ts';
+import { heldScriptsFile } from '../shared-inline-sources.ts';
 import type { ModuleMetadataRegistry } from '../module-metadata-registry.ts';
 import { chunkImportMapEnabled, nativePackingEnabled } from '../packing-option.ts';
 import { appIdentity, rootRelativeId } from '../module-id.ts';
@@ -67,12 +74,13 @@ export type FinalizeBundleOptions = {
 	experimentalNativePacking?: boolean;
 	packing?: boolean;
 	dev?: boolean;
+	inlineResumerDebug?: boolean;
 	chunkImportMap?: boolean;
 	documentStylesheets?: boolean;
 	routeModules?: (moduleId: string) => boolean;
 };
 
-export type FinalizeBundleContext = {
+export type FinalizeBundleContext = Parameters<typeof compiledRecordsAsset>[0] & {
 	error(message: string): never;
 	emitFile(
 		file:
@@ -87,6 +95,7 @@ export async function finalizeBundle(
 	input: {
 		readonly options: FinalizeBundleOptions;
 		readonly moduleMetadata: ModuleMetadataRegistry;
+		readonly virtualModules: Parameters<typeof compiledRecordsAsset>[1];
 		readonly root: string | undefined;
 		readonly executionLogEmittedIds: ReadonlyMap<string, string>;
 		readonly executionAttributionTables: (
@@ -241,6 +250,22 @@ injectHeadLinks(
 	}),
 );
 
+const pageScripts =
+	options.routeModules && !options.dev
+		? await heldScriptsFile({
+				debug: options.inlineResumerDebug === true,
+				executionLog: normalizeExecutionLogMode(options.executionLog),
+			})
+		: undefined;
+if (pageScripts) context.emitFile({ type: 'asset', ...pageScripts });
+if (options.routeModules && !options.dev)
+	context.emitFile({
+		type: 'asset',
+		fileName: MARKLESS_COMPILED_RECORDS,
+		source: JSON.stringify(
+			compiledRecordsAsset(context, input.virtualModules, options.routeModules, input.root),
+		),
+	});
 context.emitFile({
 	type: 'asset',
 	fileName: MARKLESS_BUNDLE_GRAPH,
@@ -263,7 +288,13 @@ context.emitFile(
 	),
 );
 context.emitFile(
-	createByteAttributionAsset(manifestBundle, renderedModules, input.root, stripBuildPrefix),
+	createByteAttributionAsset(
+		manifestBundle,
+		renderedModules,
+		input.root,
+		stripBuildPrefix,
+		pageScripts && [pageScripts],
+	),
 );
 // The demand map lives in payload-module exports (tree-shaken from built
 // pages by design); ship it as a build asset so witness boxes and tooling

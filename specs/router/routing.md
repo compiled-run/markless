@@ -123,9 +123,18 @@ render of a `#/` route.
   scripts are always fresh nodes and run again, `<template>` elements are always
   replaced, a custom element is replaced unless it is unchanged, and a form
   control shows the value the server rendered for the next page.
-- The address and its history entry change when the navigation commits: in
-  the task that swaps the next page in, so the address bar never names a page
-  that is not on screen. A navigation updated in place (below) commits at the
+- A navigation that keeps the path leaves alone every field the person changed
+  after asking for it: its value or choice, cursor, selection and a word still
+  being composed. The request was sent without that change, so the answer knows
+  nothing of it. Fields they did not touch since show the server's value. A
+  field the swap or a streamed part replaces hands its value and selection to
+  the one in its place. A form sent in place counts from its own submit. A
+  navigation to another path starts every field fresh.
+- The address changes when the navigation commits: in the task that swaps the
+  next page in, so the address bar never names a page that is not on screen.
+  Its history entry is added at the click, still naming the page shown (marked
+  `waiting` in the entry's state), and takes the new address in the swap. A
+  page already fetched takes its address at the click. A navigation updated in place (below) commits at the
   click: its page is already on screen. `replace` replaces the current
   entry at that moment instead of adding one. The leaving page stays on screen
   and interactive until the next page's response has ended or the navigation
@@ -133,13 +142,42 @@ render of a `#/` route.
   it the page swaps in showing its `@pending` arms.
 - Until the swap the navigation can be cancelled, and a cancelled page never
   shows. A newer navigation cancels it, so only the last one swaps in and adds
-  one entry. Back or Forward cancels it and moves from the page still shown, as
-  a browser does while a document is still loading: Back goes to the entry
-  before that page, which may be another document. A click on a link to the
-  page shown, or to a `#anchor` on it, cancels it and keeps the page.
+  one entry. Back cancels it and stays on the page shown, so Back pressed just
+  after a link never leaves the site, whether or not the router's code had
+  arrived. The cancelled entry stays ahead, still naming the page shown; the
+  next link takes its place. A click on a link to the page shown cancels it,
+  steps back off that entry and shows this page again; a click on a `#anchor` of the page cancels it and
+  adds the browser's own entry after it.
+- A link, a GET form or `navigate()` to the address shown does what a browser
+  does with it on a plain page, in place (decided 2026-12-23; Chromium, Firefox
+  and WebKit agree). With no `#` in the link, the page is asked for again and
+  swapped in as any other: its values are read from the address again, its own
+  `state()`, fields and open details start afresh, and it is scrolled to the
+  top (`scroll: false` keeps the position). The history entry is replaced;
+  only when the address shown has a `#fragment` the link lacks is one added, as
+  in a browser. A link with a `#`, to this page, stays the browser's: it scrolls
+  and reads nothing, the same `#` again included.
+  - Kept, as in every in-place navigation and unlike a load: `shared()` values,
+    a layout part both renders share with what is typed in it, focus, and a
+    field changed after the press.
+  - The page shown stays until the whole answer has arrived, its `@try` blocks
+    included, however long that takes: its own values never give way to
+    `@pending`.
+  - No answer fetched before the press is used, nor one the browser kept under a
+    `max-age`: the request goes to the server. Of several presses the last
+    counts and drops the request of the one before it.
+  - A save already sent lands first: the page is asked for once every write to
+    this origin has been answered. A page with async values tracks its writes
+    from its start, any other page from when the router's click code has loaded.
+  - A page written at build time (`data-markless-built` on its link bridge
+    script) has nothing new to read: it starts afresh from the text this tab
+    holds, or from the browser's cached copy of its document.
 - The next page's head changes in the swap as well: before it, only its
   stylesheets (not applied) and preloads are added, so a cancelled navigation
   leaves the head of the page shown.
+- After a reload the document holds the page it was loaded with, and Back or
+  Forward from it shows the page of the entry it lands on, whether or not the
+  router's code had arrived when the visitor pressed it.
 - Back to a page restores the scroll offset it had when it was swapped out, not
   the one at the click. A navigation whose fetch or code fails to load loads the
   page as a document, adding its entry as a link would (`replace` replaces it),
@@ -295,8 +333,104 @@ URL itself answers the whole document.
   history entry is added, and scroll positions and page state stay; a
   navigation still waiting for its page is cancelled. A link to
   the same page with a `#anchor` is left to the browser, which scrolls to it.
+- A built app does not send its inline boot scripts again. The document a tab
+  landed on marks where each script text sits in its own scripts, and names one
+  immutable file that holds every text the build can serve
+  (`packages/web/src/held-script.ts`). A fragment refers to the texts; the swap
+  writes the scripts out before it adopts the page, marked the same way. Every
+  page fetch names the texts its document holds in `x-markless-texts`, and a
+  script that needs another one comes whole, as every script does for a fetch
+  that names none. So no page waits for the file and no visit downloads it ahead
+  of need. The answer varies on the header; behind a cache that ignores that,
+  the swap fetches the file for a text the tab lacks, and a script served as references
+  also fetches it by itself when run, as an older tab does after a deploy.
+- A fragment does not send the document's inline head scripts and styles again.
+  A page fetch names those its document holds, each by a hash of its text, in
+  `x-markless-head-texts`; the answer leaves those texts out, names what it left
+  out in the same header and varies on it. The text goes back in before anything
+  reads the answer, so the swap sees the page as it is served whole. An answer
+  that leaves out a text the document does not hold loads the page as a document.
+  An app whose `document.tsrx` writes no such text in its head ships none of the
+  code for this.
+- A fragment carries no early event capture: the document it lands in finished
+  loading.
 - A redirect off the fragment path answers with a whole document; the router
   then loads the destination as a document.
+- A page whose code before it is shown reads a server module is never drawn
+  in the browser (`specs/framework/11-platform-organization.md`, "Server reads
+  before the page is shown"). A navigation that would draw it there, such as a
+  `#/` route, replaces the history entry with the page's own address and loads
+  it from the server as a document; a `#/x` route loads `/x`.
+- A `GET` of `/_markless/values/<names>/<page path>` with the page's query and
+  the `x-markless-values` header (decided 2026-12-21) is a page asking for its
+  own loaded values that never run in the browser (`specs/framework/11-platform-organization.md`,
+  "Server reads before the page is shown"): `/docs?tab=a` asks for `computed:rows`
+  at `/_markless/values/computed~3Arows/docs?tab=a`. The names are one path
+  segment, separated by commas and percent-encoded with `~` in place of `%`,
+  which some proxies decode in a path (`pageValuesPath` in
+  `packages/web/src/fns/page-values-protocol.ts`). The router renders the page as
+  it renders that address for a whole-page load, with the same request and
+  middleware, and answers JSON holding only the named values that render
+  settled, as the page's payload carries them, with the path and query it
+  rendered: no HTML, no document, no stream. The answer has `cache-control:
+  no-store` and `Vary: x-markless-values`, set after every header a page,
+  middleware or route rule sets and with any CDN-only cache header removed,
+  so no shared cache keeps one visitor's values for another. A malformed name
+  is answered `400`. It is a read: it never drops pages fetched ahead, and the
+  router never fetches it ahead or serves it from pages fetched ahead.
+  - The address is not the page's, so a cache that keys on the address alone
+    never answers the page with its values or the values with the page. The
+    page's own address answers the page whatever headers it is sent.
+  - Without the header the request is a visit to that address, typed, shared
+    or crawled, and is answered `303` with the page's address. No link, form
+    or other site can send the header, so none can read the values either.
+  - Route rules, middleware and request files see the page path, as they do
+    for a fragment, and `http.request.url` keeps the values path. A route
+    rule that caches the page is skipped for the request: Nitro keys that
+    cache on the page path and would answer the cached page. The router's
+    Nitro plugin adds a `range` header, which that cache never holds.
+  - On Vercel, when any route rule caches, the router adds
+    `/_markless/values/**: { isr: false }`, so a `/**` ISR rule does not
+    answer for it without its cookies and header.
+  - A prerendered page has no server render to ask. Where a static file
+    answers its page path, as on the Node server, the value fails in its
+    `@catch`.
+- A page applies an answer to that request only when it came from the address
+  the page asked, which is the page's own `url`, not the address bar (after
+  Back, the bar already names the next page). Any other answer (an error
+  status such as `401`, `403`, `404` or `500`, a document from a
+  cache or a static file, JSON that names another address) fails the value in its
+  `@catch` with an error naming the address and what it answered.
+- When that address now redirects, because the page's render or a
+  `middleware/` file answers `301`, `302`, `303`, `307` or `308`, the visitor
+  ends up where a load of the address would take them, and no value of the
+  target is ever applied to the page that asked. The server answers with the
+  location in a header, no body, no values, and the redirect's other headers
+  (cookies included), so the target is not rendered for the request. The page
+  then goes there as a click on a link would, replacing its history entry, as
+  a load does; its values keep what they show until it is swapped out.
+  - Another query of the same page is asked for the values first. A page
+    updated in place ("A navigation updated in place") then takes that
+    address, stays, and shows that answer; any other page is swapped. Queries
+    that redirect to each other fail the value in its `@catch`.
+  - Another site is loaded as a document.
+  - A redirect the router does not answer itself, such as one from a route
+    rule or a proxy in front of the app, cannot be read by the page, so the
+    page's address is loaded as a document and the browser follows it.
+  - A redirect answered to a run that a newer one replaced, or after the
+    visitor started leaving the page, is dropped.
+- A value read from server code whose only inputs are the page's `url` or
+  `params` (decided 2026-12-21) asks the same request of
+  the address shown whenever that address changes in place: a query-only
+  link, `GET` form, `navigate()`, Back or Forward on a page updated in place
+  sends one values request for the new address and nothing else, and when
+  two changes come close together only the last answer shows. When the new
+  address redirects, the rules above apply and the entry the change added
+  takes the address the visitor lands on. A navigation
+  that fetches the next page brings its values with it and sends no values
+  request. The router declares `url` and `params` as the page props derived
+  from the address alone, beside the server-only `http`
+  (`PAGE_ADDRESS_PROPS` in `packages/router/src/vite/index.ts`).
 - The prefix is root-relative; apps served under a non-root base path are not
   covered yet.
 - A `shared()` instance outlives the swap: the next page is served with its
@@ -305,6 +439,12 @@ URL itself answers the whole document.
   `specs/framework/03-state-graph.md`.
 
 ### Fetching ahead of a click
+
+The code that acts on links (the run half) loads when the page is idle, or on
+the first press or touch of a link. On a link whose own page came at
+`FRAGMENT_IDLE_BYTES_PER_SECOND` or faster it loads as soon as the listening
+half runs, and still runs only when idle or pressed. On a slower or unmeasured
+one it never shares the line with the page's own code.
 
 The router may fetch a linked page's fragment, and preload its code, before
 the click. `router({ prefetch })` sets when, as plain data (`RouterPrefetch` in
@@ -360,15 +500,48 @@ scroll. A link marked
 `prefetch="intent"` is left out of the viewport and idle triggers; one marked
 `prefetch="viewport"` is fetched on screen even with the viewport trigger off
 (on fast links then). A click, Back or Forward cancels every early fetch still
-arriving except its own page's, and drops queued ones, so none competes with
-the navigation. A viewport or idle fetch stops once its page passes 256 KiB on
+arriving except its own page's and the page the visit began on (below), and
+drops queued ones, so none competes with the navigation. A viewport or idle fetch stops once its page passes 256 KiB on
 the wire (4 MiB decoded when a compressed answer declares no length), and that
 page is left for intent. The viewport trigger's code is a bridge file of its
 own, loaded only when the config or a link on the page asks for links in view.
 A page cancelled before it arrived may be fetched ahead again. Pages fetched
 ahead are kept as text (a guess's document is parsed only when a click or
 intent wants it) for 30 s, and up to 8 Mi characters of text in all, the
-oldest to arrive dropped first (`FRAGMENT_HELD_CHARS`).
+oldest to arrive dropped first (`FRAGMENT_HELD_CHARS`). Showing one does not
+use it up: once its page has finished arriving, it stays kept for the rest of
+the 30 s counted from its fetch, so a later link to it within that time shows
+it again with no request. A submitted form, or a `fetch` to the page's own
+site that is not a read (as it starts and as it ends), drops every kept page,
+so a page fetched before the visitor's own save is never shown after it. A save
+that succeeds once the visitor has moved to another page loads that page's async
+values again, quietly, as Back does: its HTML was rendered before the save. This
+covers a save sent once the navigation code runs, which is at idle or at the
+first press on a link. Apps that fetch nothing ahead build without this code.
+
+Back to the page the visit began on needs no request either. Its document held
+the only copy of it, so the first page navigated to fetches it first at idle,
+under the idle trigger's network rule and the page's budget. A click made while it
+is still arriving does not cancel it: it is low priority, and every page until then
+would ask for it again. A page whose own document was over the size a guess
+may read is not fetched, since it would only be thrown away. It is kept for
+Back past the 30 s, until a write; the write's answer fetches it again. Shown by
+Back after that time, it loads its async values again quietly, as any page Back
+returns to does.
+
+A page that keeps state across a navigation lists the small modules its swap
+needs (`shared-swap`, `kept-swap`; the same files for every page). A guess
+fetches them too, once and at low priority, so a press on a page fetched ahead
+waits for nothing. A page without such state lists none and fetches none.
+
+Fetching ahead never competes with a press. The code of pages guessed ahead
+is asked for at low priority: all at once when the server has started any answer
+of this page's within 100 ms, since the browser then empties its queue before
+most presses; else six files at a time, the connections a browser opens to one
+HTTP/1.1 server, so an early press finds few guesses ahead of it. A press, a touch or a key stops new guesses for
+`FRAGMENT_PRESS_HOLD_MS` (1 s), or until the page a link press asked for is on
+screen. Off a link it also drops the pages still arriving, which are guessed
+again afterwards. A pressed link's own page and code start at once.
 
 Guessing (the viewport and idle triggers) has one state per tab: paused while
 a navigation is on its way, then for each page shown: shown, armed at the
@@ -452,7 +625,7 @@ and the props the next page passes flow into it.
 code exactly as a click on `<Link href={href} replace scroll>` does: a page of
 the app swaps in place, and anything the router cannot take (a path that names
 no page, another origin, a call before the router has started) loads as a
-document. `replace` replaces the
+document. The address shown reads its page again. `replace` replaces the
 current history entry; `scroll: false` keeps the scroll position. It returns a
 promise that resolves once the new page is in place; a navigation that loads a
 new document leaves the page, so its promise never settles. It runs in the

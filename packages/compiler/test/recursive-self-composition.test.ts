@@ -88,7 +88,7 @@ export default function Page() @{
 	<main><Node depth={3} /></main>
 }
 
-export function Node({ depth }) @{
+function Node({ depth }) @{
 	<div data-node data-depth={depth}>
 		@if (depth > 1) {
 			<Leaf depth={depth - 1} />
@@ -248,6 +248,16 @@ test('one call site with no recursion still folds its constant', async () => {
 
 	expect(slot?.routes.map((route) => route.kind)).toEqual(['compiler-known-constant']);
 	expect(derive?.source).toContain('3 > 1');
+});
+
+test('an exported component folds no constant: another module may place it with its own value', async () => {
+	const compiled = await compile(foldableNoRecursion.replace('function Node', 'export function Node'), 'src/page.tsrx');
+	const derive = compiled.symbolModules.modules.find(
+		(candidate) => candidate.kind === 'sync-computed-derive',
+	);
+
+	expect(depthSlot(compiled, 'sync-computed-derive')?.exportedOwner).toBe(true);
+	expect(derive?.source).toContain('context.capture.read(');
 });
 
 test('the non-recursive derive keeps its folded bytes exactly', async () => {

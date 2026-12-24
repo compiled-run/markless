@@ -140,11 +140,12 @@ describe('a press on a link in view since the page was shown (chromium, 400 ms s
 		await press(session, '[data-to-b]', '/b');
 		await fetchedAhead(session, 2);
 		await press(session, '[data-to-a]', '/a');
-		await fetchedAhead(session, 3);
-		// /b was fetched ahead once already, and its press used that fetch.
+		await fetchedAhead(session, 2);
+		// /b's fetch from the first visit to /a is still within the time it is kept, so nothing fetches it again.
 		const { fetched, ms } = await press(session, '[data-to-b]', '/b');
 		expect(fetched).toBe(0);
 		expect(ms).toBeLessThan(SHOWN_WITHIN_MS);
+		expect(session.started).toEqual(['/b', '/a']);
 		expect(session.errors).toEqual([]);
 		await session.page.close();
 	});

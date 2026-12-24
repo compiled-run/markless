@@ -6,7 +6,7 @@ const UNPLACED = 'MARKLESS_KEYED_REPEAT_ROWS_UNPLACED';
 async function compileList(body: string) {
 	return compileTsrxModule({
 		filename: 'src/Lists.tsrx',
-		source: `import { state } from '@markless/core';
+		source: `import { computed, state } from '@markless/core';
 
 export function Lists() @{
 	let items = state([{ id: 'a', on: true }]);
@@ -40,6 +40,22 @@ test('rows after another list are counted from the parent end', async () => {
 		{ start: 0, end: 2 },
 	]);
 	expect(unplaced(compiled)).toEqual([]);
+});
+
+test('a list nothing can change needs no place, until the browser has to find one of its rows', async () => {
+	const fixed = async (row: string) => {
+		const compiled = await compileList(`const names = computed(() => [{ id: 'a' }, { id: 'b' }]);
+	<main>
+		@if (shown) { <h2>one</h2> }
+		@for (const name of names; key name.id) { ${row} }
+		@if (shown) { <h2>two</h2> }
+	</main>`);
+		return unplaced(compiled).length;
+	};
+	expect(await fixed('<p>{name.id}</p>')).toBe(0);
+	expect(await fixed('<p onClick={() => { shown = !shown; }}>{name.id}</p>')).toBe(1);
+	expect(await fixed(`<p>{shown ? name.id : ''}</p>`)).toBe(1);
+	expect(await fixed('<p>@if (shown) { <b>{name.id}</b> }</p>')).toBe(1);
 });
 
 test('rows after a branch and before nothing end the parent', async () => {

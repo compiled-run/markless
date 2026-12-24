@@ -1,6 +1,7 @@
 import { sharedDefinitionFilename } from './foreign-scope.ts';
 import { updateMomentWriteDiagnostics } from './update-moment-writes.ts';
 import type {
+	CaptureSlot,
 	SemanticSharedInstance,
 	BoundSymbolResolverArtifact,
 	BoundSymbolResolverInput,
@@ -55,6 +56,7 @@ import {
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
+import { withReadsAfterWrite } from './reads-after-write.ts';
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -173,6 +175,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 					}
 				: {}),
 			...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+			...(event.fieldReads && !event.relayedPropName
+				? { seesFieldAtEvent: true as const, ...(event.notesFieldWrites && { notesFieldWrites: true as const }) }
+				: {}),
 		});
 	}
 
@@ -239,6 +244,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 						}
 					: {}),
 				...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+				// The field a callback hears of is another file's, so what it shows is unknown.
+				...(prop.fieldReads ? { seesFieldAtEvent: true as const, notesFieldWrites: true as const } : {}),
 			});
 		}
 	}
@@ -283,6 +290,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			order,
 			...(authored?.carriesBodyFunctions ? { carriesBodyFunctions: true as const } : {}),
 			...(authored?.callsFactory ? { callsFactory: true as const } : {}),
+			...(authored?.moduleScopeFactory ? { moduleScopeFactory: true as const } : {}),
 			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets, handleReadsOf),
 		});
 	});
@@ -405,7 +413,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	return {
 		passId: 'symbol-resolver',
 		dynamicImportOwner: 'generated-symbol-resolver',
-		symbols,
+		symbols: withReadsAfterWrite(symbols, input, semanticsReader),
 		syncPolicies: input.semanticGraph.events
 			.filter((event) => event.hasSyncPolicyCandidate)
 			.map((event) => ({
@@ -430,7 +438,7 @@ export function branchSiteTestRead(
 	if (site.testReadsRowItem || site.armIndexSource !== undefined) return null;
 	// Resolve equal local names within the component that owns the branch.
 	const resolved = resolveBranchTestRead(
-		site.testSource,
+		site.testReadPath ?? site.testSource,
 		semanticGraph,
 		graphBindingMap(semanticGraph, undefined, site.componentName),
 		semanticAliasMap(semanticGraph, undefined, site.componentName),
@@ -469,10 +477,13 @@ function resolveBranchTestRead(
  * Whether every edge answers this slot with the SAME compile-time value. Such a
  * slot is emitted as that value, so it needs no bound row to read it from —
  * and one whose edges disagree does, or the instances would share one answer.
+ * So does one of an exported component: the one symbol serves edges of modules this compile does not see.
  */
 export function captureSlotFoldsToConstant(slot: {
+	readonly exportedOwner?: true;
 	readonly routes: ReadonlyArray<{ readonly kind: string; readonly value?: unknown }>;
 }): boolean {
+	if (slot.exportedOwner) return false;
 	const constants = slot.routes.flatMap((route) =>
 		route.kind === 'compiler-known-constant' ? [route.value] : [],
 	);
@@ -480,6 +491,16 @@ export function captureSlotFoldsToConstant(slot: {
 		constants.length > 0 &&
 		constants.length === slot.routes.length &&
 		new Set(constants.map((value) => JSON.stringify(value) ?? 'undefined')).size === 1
+	);
+}
+
+// Only a behavior that runs a callback on this path needs a row; its values are on its own instance.
+function slotMayRunCallback(slot: CaptureSlot, componentEdgePath: ReadonlyArray<string>): boolean {
+	return slot.routes.some(
+		(route) =>
+			(route.kind === 'callback-route' ||
+				(route.kind === 'passthrough-route' && slot.mayCall === true)) &&
+			route.componentEdgePath?.join('/') === componentEdgePath.join('/'),
 	);
 }
 
@@ -532,7 +553,9 @@ export function planBoundSymbolResolver(
 									slotId: slot.id,
 									path: slot.path,
 									route: qualifiedRoute(route, ownerPath, componentEdgePath),
-									...(slot.propName
+									// A forwarded prop no composer answers stays a read of the behavior's own instance.
+									...(slot.propName &&
+									!(symbol.kind === 'behavior' && route.kind === 'passthrough-route')
 										? {
 												legacyGraphRead: {
 													graphNodeId: 'prop:props',
@@ -544,7 +567,10 @@ export function planBoundSymbolResolver(
 							]
 						: [];
 				});
-				if (captureSlots.length !== edgeDependentSlots.length) continue;
+				if (symbol.kind === 'behavior') {
+					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+						continue;
+				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
 					symbol.kind !== 'event-handler' &&
 					symbol.kind !== 'callback-prop' &&
@@ -564,6 +590,10 @@ export function planBoundSymbolResolver(
 					componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 					(symbol.innerInstancePath ?? '');
 				const rowPieces = boundRowPieces(path, input.semanticGraph.componentEdges);
+				const hostPath =
+					instancePath && !rowPieces && symbol.innerInstancePath === undefined
+						? handleOwnerHostPath(path, input.semanticGraph)
+						: undefined;
 				rows.push({
 					id: boundSymbolId(symbol.symbolId, ancestry),
 					// Imported symbols keep the child-local ID in the bound record ID,
@@ -574,9 +604,11 @@ export function planBoundSymbolResolver(
 					...(symbol.loaderSymbolId ? { loaderSymbolId: symbol.loaderSymbolId } : {}),
 					...(instancePath ? { instancePath } : {}),
 					...(rowPieces ? { rowPieces } : {}),
+					...(hostPath ? { hostPath } : {}),
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
+					...(symbol.kind === 'behavior' ? { behavior: true as const } : {}),
 					componentEdgePath,
 					ancestry,
 					captureSlots,
@@ -652,6 +684,17 @@ function qualifiedRoute(
 		: rest;
 }
 
+
+// Only a component that binds an element() handle has handles a reader must find by host id.
+function handleOwnerHostPath(
+	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
+	semanticGraph: SymbolResolverInput['semanticGraph'],
+): string | undefined {
+	const owner = path.at(-1)?.childComponentName;
+	if (!semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner))
+		return undefined;
+	return path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)).join('');
+}
 
 // A row inside a keyed repeat is one instance per rendered row, and only the dispatching record's host id names the row.
 function boundRowPieces(
@@ -1320,7 +1363,7 @@ function handlerBoundName(
 	return (name) => name !== '' && !semantics.freeNames.has(name);
 }
 
-function rootIdentifierName(source: string): string {
+export function rootIdentifierName(source: string): string {
 	return /^[$A-Z_a-z][$0-9A-Z_a-z]*/.exec(source)?.[0] ?? '';
 }
 

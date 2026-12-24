@@ -82,6 +82,33 @@ function dropHover() {
 		addEventListener(type, (event) => event.stopImmediatePropagation(), { capture: true });
 }
 
+// Counts the idle periods the page asks for, and keeps the browser's own function for the runner's, which must not count.
+function countIdleAsks() {
+	const request = globalThis.requestIdleCallback.bind(globalThis);
+	const idle = (globalThis.__marklessIdle = { asked: 0, request });
+	globalThis.requestIdleCallback = (callback, options) => {
+		idle.asked++;
+		return request(callback, options);
+	};
+}
+
+// Playwright runs every evaluate as a user gesture. The router would take one made while it starts for a visitor's press and hold back its fetching ahead, so only real input activates the page.
+function onlyInputActivates() {
+	let input = false;
+	for (const type of ['keydown', 'mousedown', 'pointerdown', 'pointerup', 'touchend'])
+		addEventListener(type, (event) => (input ||= event.isTrusted), { capture: true, passive: true });
+	for (const name of ['isActive', 'hasBeenActive']) {
+		const { get } = Object.getOwnPropertyDescriptor(UserActivation.prototype, name);
+		Object.defineProperty(UserActivation.prototype, name, {
+			configurable: true,
+			enumerable: true,
+			get() {
+				return input && get.call(this);
+			},
+		});
+	}
+}
+
 // Runs before the page's own load listeners: the head modulepreloads with no resource entry yet when load fires.
 function countLatePreloads() {
 	addEventListener(
@@ -104,6 +131,8 @@ function countLatePreloads() {
 export async function openPage(browser, { coverage = false, untouched = false, cpuSlowdown = 1 } = {}) {
 	const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block' });
 	await context.addInitScript(pageAgent);
+	await context.addInitScript(countIdleAsks);
+	await context.addInitScript(onlyInputActivates);
 	if (untouched) {
 		await context.addInitScript(dropHover);
 		await context.addInitScript(countLatePreloads);
@@ -172,15 +201,17 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 			await page.waitForFunction(() => document.readyState === 'complete');
 			state.documents = 0;
 		},
-		// Idle-time work (link and block prefetches) can chain idle periods; settled is a round that starts no request.
-		async idle(rounds = 6) {
+		// Idle-time work (link and block prefetches) can chain idle periods, some without a request; settled is a round of at least 300 ms that starts no request and asks for no further idle period.
+		async idle(rounds = 20) {
+			const asked = () => page.evaluate(() => globalThis.__marklessIdle.asked).catch(() => 0);
 			for (let round = 0; round < rounds; round++) {
 				const before = network.started;
+				const askedBefore = await asked();
 				await page
 					.evaluate(
 						() =>
 							new Promise((resolve) =>
-								requestIdleCallback(
+								globalThis.__marklessIdle.request(
 									() =>
 										globalThis.scheduler?.postTask
 											? globalThis.scheduler.postTask(resolve, { priority: 'background' })
@@ -190,8 +221,9 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 							),
 					)
 					.catch(() => {});
+				await sleep(300);
 				await quiet();
-				if (network.started === before) return;
+				if (network.started === before && (await asked()) === askedBefore) return;
 			}
 		},
 		async settle(ms = 300) {

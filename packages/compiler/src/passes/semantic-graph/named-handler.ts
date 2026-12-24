@@ -11,14 +11,24 @@ import type { WalkState } from './types.ts';
 /** Why a handler named by a body local has no browser route, and the rewrite that has one. */
 export type UnroutableHandler = { readonly why: string; readonly rewrite: string };
 
-/** What a body-local handler name holds through `const` aliases or a factory's returned function; null for a non-local or non-function. */
+/** What a handler's name holds: a function of the component body or of the module, through `const` aliases, or a factory's returned function; null for any other name. */
 export type NamedHandler =
-	| { readonly kind: 'function'; readonly node: AnyNode }
+	/** `moduleName` for a function of the module, whose body reads the module's names: the handler calls it, never copies it. */
+	| { readonly kind: 'function'; readonly node: AnyNode; readonly moduleName?: string }
 	| { readonly kind: 'factory'; readonly returned: AnyNode }
 	| ({ readonly kind: 'unroutable' } & UnroutableHandler);
 
 export function namedHandler(node: AnyNode, state: WalkState, label: string): NamedHandler | null {
 	return resolveNamed(node, state, label, new Set());
+}
+
+/** The handler that calls a function of the module, handing on what it is given. */
+export function moduleHandlerCall(
+	moduleName: string,
+	handed: number,
+): { readonly source: string; readonly parameters: string[] } {
+	const parameters = Array.from({ length: handed }, (_, at) => `marklessArg${at}`);
+	return { source: `(${parameters.join(', ')}) => ${moduleName}(${parameters.join(', ')})`, parameters };
 }
 
 function resolveNamed(
@@ -28,8 +38,13 @@ function resolveNamed(
 	seen: Set<number>,
 ): NamedHandler | null {
 	const name = node.type === 'Identifier' ? getIdentifierName(node) : null;
-	const local = name ? bodyLocal(node, state) : null;
-	if (!name || !local || seen.has(local.start)) return null;
+	if (!name) return null;
+	const local = bodyLocal(node, state);
+	if (!local) {
+		const declared = moduleFunction(node, state);
+		return declared && { kind: 'function', node: declared, moduleName: name };
+	}
+	if (seen.has(local.start)) return null;
 	seen.add(local.start);
 	if (local.writes > 1 && (!local.init || isFunctionNode(local.init)))
 		return {
@@ -84,16 +99,24 @@ function bodyLocal(node: AnyNode, state: WalkState): BodyLocal | null {
 
 // The function a call names: a body local through its aliases, or a function declared at module scope in this file.
 function calledFunction(callee: AnyNode, state: WalkState): AnyNode | null {
-	const local = resolveNamed(callee, state, '', new Set());
-	if (local?.kind === 'function') return local.node;
-	if (local || callee.type !== 'Identifier' || typeof callee.start !== 'number') return null;
+	const named = resolveNamed(callee, state, '', new Set());
+	return named?.kind === 'function' ? named.node : null;
+}
+
+// The function a name of this file's module holds, through `const` aliases: one that is assigned again has no single definition.
+function moduleFunction(node: AnyNode, state: WalkState, seen = new Set<number>()): AnyNode | null {
+	if (node.type !== 'Identifier' || typeof node.start !== 'number') return null;
 	const semantic = state.semantic();
-	const symbolId = resolvedSymbolAt(semantic, callee.start);
+	const symbolId = resolvedSymbolAt(semantic, node.start);
 	const binding = symbolId === null ? null : semantic.bindings[symbolId];
 	if (!binding || binding.scope.kind !== 'module' || binding.declarations.length !== 1)
 		return null;
-	const init = declaredFunctionOrInit(binding.declarations[0]!.start, state, true);
-	return init && isFunctionNode(init) ? init : null;
+	const { start } = binding.declarations[0]!;
+	if (seen.has(start)) return null;
+	seen.add(start);
+	const init = declaredFunctionOrInit(start, state, true);
+	if (!init) return null;
+	return isFunctionNode(init) ? init : moduleFunction(init, state, seen);
 }
 
 function declaredFunctionOrInit(

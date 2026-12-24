@@ -41,6 +41,12 @@ export function Counter() @{
   async graph nodes with pending/error/value state, cancellation, and dependency
   keys. Computeds are not writable (no optimistic-write semantics in v1; revisit
   if real apps demand it).
+  A read after a write sees the write, in the same handler and in whatever that
+  handler calls: `count++; send(doubled)` sends the new value, through objects,
+  arrays, `shared()`, a computed over a computed, a prop, a loop, or after an
+  `await`. The compiler names, per handler, the sync computeds its writes reach
+  that something may read afterwards; only those handlers carry the derives.
+  Values paired with a refreshing async value keep the pairing rule below.
 
 ```tsrx
 import { state } from '@markless/core';
@@ -272,8 +278,11 @@ const item = computed(() => items[picked.id]);
   - An async value whose own key moved while an async input refreshes (an
     input that the refreshing value's key does not read) runs at once on the
     held inputs, publishes its answer while still pending, and runs again for
-    the new inputs when its async input lands. If its key did not move, it
-    waits as before.
+    the new inputs when its async input lands, in whichever order the two
+    land. If its key did not move, it waits as before; a served value's key
+    is compared over the page's own objects, not the copy in the payload.
+    When the async input's refresh fails instead, the value settles on its
+    last answer and runs again once that input answers.
   - An event handler reads the inputs it pairs with an async-backed value the
     same way, except an input the handler writes: that stays live, so two
     clicks count as two. This pairing is separate from a save's hold, below.
@@ -308,6 +317,12 @@ const item = computed(() => items[picked.id]);
   computeds; readers of the sync computed gate on its complete async ancestor
   closure and must still be dominated by an async boundary when an ancestor can
   be pending or rejected.
+  The server renders before an async value settles, so the page carries no
+  value for a sync computed over one that no markup shows. When something
+  reads that computed in its own turn (a handler, a behavior, a child's prop),
+  it derives as the page resumes, before the first handler runs, once its
+  async ancestors have settled. One that throws there is reported and the page
+  keeps working.
 - Async chains have the same graph semantics during blocking SSR, streaming
   SSR, browser resume, and CSR. Demand and settlement are independent of
   boundary document order. Each async computed runs at most once during a
@@ -324,6 +339,21 @@ const item = computed(() => items[picked.id]);
   Missing boundaries are compile-time diagnostics in v1. A future router may
   provide route-level implicit boundaries, but the v1 compiler should keep the
   rule explicit.
+- A `state()` whose initial value reads an async computed (`state(rows)`,
+  `state([...rows])`, `state(rows.length)`), directly or through a sync
+  computed over one, fails the compile with
+  `MARKLESS_STATE_INITIAL_ASYNC_VALUE`, naming the state and the async value.
+  The initial value runs once when the component is created, outside any
+  `@try`, and v1 does not define what the state holds before the value
+  arrives (open: start pending, or take the value when it lands). Derive with
+  `computed()` and read it inside the `@try`, or keep only the user's edits in
+  state and show `computed(() => edited ?? rows)`.
+- An async computed that no `@try` in its file shows, directly or through
+  another computed, never runs. Handing it to a child component outside
+  `@try`, or reading it in an event handler, is therefore the same
+  compile-time error (`MARKLESS_ASYNC_BOUNDARY_REQUIRED`). A `@try` inside
+  the child does not wait for a value it is handed. Values from `shared()`
+  are left out, because another file may show them.
 - Initial render streams boundaries with authored `@pending` arms by default;
   blocking render is an explicit opt-out. Boundary flushing and deadline rules
   are owned by [12-arm-rendering.md](./12-arm-rendering.md); they do not change
@@ -899,6 +929,13 @@ Markless versions, share state.
   async `computed()` values are brought up to date by starting the page's
   runtime as soon as the swap lands, the way a write would: an async value
   re-runs with the live key and shows its pending state meanwhile.
+- **A page left behind still saves to the instance.** A handler that writes after
+  an `await` may finish once the visitor is on another page. Its write to a state
+  cell still reaches the instance, and through it the page now shown. The page
+  left behind hears no more writes, so its late code reads the live value first,
+  the next time it reads or writes a shared state cell, and never writes back an
+  old one. Values derived from the state are not published by a page left behind:
+  the page shown derives its own.
 - **A field a component body seeds keeps its seed.** A cell the next page seeds
   (`s.disabled = props.disabled`) takes that page's seed, not the live value;
   the next write publishes it to the instance as usual.

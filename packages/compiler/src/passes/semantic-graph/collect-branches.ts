@@ -10,13 +10,14 @@ import {
 	type CompositeReadOptions,
 	collectCompositeTemplateExpression,
 	freeReadSources,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	pureCompositeReadSources,
 	type GraphReadSource,
 } from './composite-reads.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { ifChainOf, isElseIfLink } from './if-chain.ts';
-import { propTestOf } from './prop-test.ts';
+import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
 	templateExpressionUnsupportedDiagnostic,
@@ -41,6 +42,7 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * an object or array prop (`opened.includes(post.id)`) too.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
+	throughTypeAssertions: true,
 	unaryOperators: true,
 	methodCalls: true,
 	readsIntoProps: true,
@@ -64,6 +66,7 @@ function branchTest(
 ): {
 	readonly testSource: string;
 	readonly testComputedGraphNodeId?: string;
+	readonly testReadPath?: string;
 	readonly testReadsRowItem?: true;
 } {
 	if (!test) return { testSource: '' };
@@ -76,7 +79,8 @@ function branchTest(
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
 	refuseUnreadableFunctionCondition([test], state);
-	return { testSource };
+	const testReadPath = memberReadPath(test, BRANCH_CONDITION_READ_OPTIONS);
+	return testReadPath && testReadPath !== testSource ? { testSource, testReadPath } : { testSource };
 }
 
 function presenceTestOf(
@@ -207,6 +211,7 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 				? { testExpression: nativeCollectors(state.nativeFacts).expression(test as never) }
 				: {}),
 			...(ifPropTest ? { propTest: ifPropTest } : {}),
+			...(NATIVE_FACTS ? startTestOf(ifTest.testReadsRowItem ? undefined : test, state) : {}),
 			...(presenceTest ? { presenceTest } : {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
@@ -238,6 +243,9 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 			armCount: asNodes(node.cases).length,
 			...switchTest,
 			...(switchPropTest ? { propTest: switchPropTest } : {}),
+			...(NATIVE_FACTS
+				? startTestOf(switchTest.testReadsRowItem || !literalArmTests ? undefined : discriminant, state)
+				: {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			armTests: literalArmTests ?? asNodes(node.cases).map((_, index) => index),

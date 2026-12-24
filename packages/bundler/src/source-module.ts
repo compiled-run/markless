@@ -9,6 +9,7 @@ import type {
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
 import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../serializer/src/page-url-follow.ts';
 import type {
 	PlainExportsArtifact,
@@ -18,10 +19,18 @@ import type {
 import { emitScalarPlanLoader } from './scalar-plan-loader.ts';
 import { scalarPlanSourceReference } from './scalar-plan-source.ts';
 import { RESIDENT_LOAD_MODULE, emitSymbolRouteTable } from './rebound-symbol-route.ts';
+import { MARKLESS_VIRTUAL_PREFIX, symbolVirtualModuleId } from './symbol-module-id.ts';
 
-export const MARKLESS_VIRTUAL_PREFIX = 'virtual:markless:';
+export {
+	MARKLESS_VIRTUAL_PREFIX,
+	symbolVirtualModuleId,
+	symbolVirtualModuleSourceFile,
+} from './symbol-module-id.ts';
 
 export const PLAIN_EXPORT_IMPORTS_META = 'marklessPlainExportImports';
+
+/** On a symbol module that runs in the browser and reaches a server module import: what it is and what runs it. */
+export const BROWSER_RUN_SITE_META = 'marklessBrowserRunSite';
 
 // At or below this count the loader spells one literal `import()` per symbol, so
 // those symbol modules are dynamic-import roots and cannot be coalesced.
@@ -38,6 +47,7 @@ export type SourceSymbolRoute = {
 	readonly importSource: string;
 	readonly boundSymbols?: Readonly<Record<string, string>>;
 	readonly forwardedSymbols?: Readonly<Record<string, string>>;
+	readonly selfRecursive?: true;
 };
 
 // A child declared in the SAME module carries an instance path like any other
@@ -78,12 +88,6 @@ export const MARKLESS_BOUND_SYMBOLS_EXPORT = 'marklessBoundSymbols';
 export const RESUME_ENTRY_SPECIFIER = '@markless/core/web/resume';
 export const STORAGE_FREE_RESUME_ENTRY_SPECIFIER = '@markless/core/web/resume-storage-free';
 
-const SYMBOL_VIRTUAL_PREFIX = `${MARKLESS_VIRTUAL_PREFIX}symbol:`;
-
-export function symbolVirtualModuleId(filename: string, symbolId: string) {
-	return `${SYMBOL_VIRTUAL_PREFIX}${encodeURIComponent(filename)}:${encodeURIComponent(symbolId)}`;
-}
-
 /** One module holding several of a source's symbols; it reads back as a symbol module of that source. */
 export function symbolGroupVirtualModuleId(filename: string, groupId: string) {
 	return symbolVirtualModuleId(filename, groupId);
@@ -91,27 +95,6 @@ export function symbolGroupVirtualModuleId(filename: string, groupId: string) {
 
 export function encodedSymbolSource(filename: string): string {
 	return encodeURIComponent(filename);
-}
-
-// Single source of truth for reading a symbol virtual module id back. Build
-// tooling (the bundler's resolve hooks, the router's route preload planning)
-// recovers the source file a symbol module serves from the id; symbol chunks
-// are otherwise invisible in the bundle graph because the symbol resolver
-// demands them through a computed import table, not literal import edges.
-// Returns the decoded source filename, or null when the id is not a symbol
-// virtual module id. Accepts rolldown-resolved ids (leading `\0`).
-export function symbolVirtualModuleSourceFile(moduleId: string): string | null {
-	const bare = moduleId.startsWith('\0') ? moduleId.slice(1) : moduleId;
-	if (!bare.startsWith(SYMBOL_VIRTUAL_PREFIX)) return null;
-	const encoded = bare.slice(SYMBOL_VIRTUAL_PREFIX.length);
-	const separator = encoded.indexOf(':');
-	if (separator <= 0 || separator === encoded.length - 1) return null;
-	if (encoded.includes(':', separator + 1)) return null;
-	try {
-		return decodeURIComponent(encoded.slice(0, separator));
-	} catch {
-		return null;
-	}
 }
 
 export function resumeVirtualModuleId(filename: string) {
@@ -307,13 +290,17 @@ export function emitSourceModule(input: {
 	readonly renderDataId?: string;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
+	readonly behaviorCallbacks?: boolean;
 	// An imported component fills rows through its render-data reader.
 	readonly linkedRowSlotReaders?: boolean;
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly canonicalRenderData?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
@@ -327,6 +314,7 @@ export function emitSourceModule(input: {
 	readonly sharedDefinitionExports?: ReadonlyArray<string>;
 	readonly plainExports?: PlainExportsArtifact;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
+	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
 	readonly hasBoundSymbols?: boolean;
 	readonly prerenderRecords?: boolean;
 	readonly directCsr?: boolean;
@@ -346,6 +334,8 @@ export function emitSourceModule(input: {
 	readonly hasIdleEvents?: boolean;
 	/** The document and window record names this module's own elements own (`document.keydown`). */
 	readonly globalEventNames?: ReadonlyArray<string>;
+	/** The events whose handlers read their form field, and the properties they read. */
+	readonly fieldReads?: { readonly eventNames: ReadonlyArray<string>; readonly properties: ReadonlyArray<string> };
 	readonly runtimeDemandMap?: unknown;
 	readonly scalarActions?: RuntimeDemandMapArtifact['actions'];
 	// Plain-SSR actions whose closure plans a composing page may route to.
@@ -451,6 +441,7 @@ export function emitSourceModule(input: {
 		input.environment === 'client' && (input.globalEventNames?.length ?? 0) > 0
 			? emitGlobalEventRelayInstall(input.globalEventNames!)
 			: null,
+		input.environment === 'client' && input.fieldReads ? emitFieldCaptureInstall(input.fieldReads) : null,
 		// And the same split again for the row mints. A CSR mount reaches
 		// the resume runtime through THIS module and never evaluates a resume
 		// module, so without the loader here its rows silently never build in
@@ -516,6 +507,7 @@ export function emitSourceModule(input: {
 					'marklessSsrLoadSymbolRoute',
 					'marklessLoadLocalSymbol',
 					input.scalarActions !== undefined,
+					input.ownerFilePathSymbols,
 				)
 			: '',
 		routeSymbols && !symbolsOnly && input.directCsr === true
@@ -682,6 +674,17 @@ export function emitIdleTriggerInstall(): string {
 	].join('\n');
 }
 
+/** A page rendered in the browser has no served capture; one that was served already hears these events. */
+export function emitFieldCaptureInstall(reads: {
+	readonly eventNames: ReadonlyArray<string>;
+	readonly properties: ReadonlyArray<string>;
+}): string {
+	return [
+		"import { captureEventFields } from '@markless/web/fns/field-capture';",
+		`captureEventFields(${JSON.stringify(reads.eventNames)}, ${JSON.stringify(reads.properties)});`,
+	].join('\n');
+}
+
 /** Only a module that owns a document or window record names the relay, so no other app ships it. */
 export function emitGlobalEventRelayInstall(names: ReadonlyArray<string>): string {
 	return `void import('@markless/web/fns/global-relay').then((m) => m.marklessRelayGlobalEvents(${JSON.stringify(names)}));`;
@@ -758,12 +761,22 @@ function nestedRepeatsLoader(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedCollections = false,
+	linkedPartRows = false,
 ): string | null {
 	if (!linked && !demandsKeyedRepeatModule(runtimeDemandMap, NESTED_REPEATS_RUNTIME_MODULE_ID))
 		return null;
 	return [
-		'globalThis.__marklessNestedRepeats ??= (...input) =>',
-		"\timport('@markless/web/fns/nested-repeats').then((nested) => nested.wireNestedRepeats(...input));",
+		// This wiring covers every nested list the plain one does, so it takes the place of one an earlier page installed.
+		...(linkedPartRows ||
+		demandsKeyedRepeatModule(runtimeDemandMap, NESTED_PART_ROWS_RUNTIME_MODULE_ID)
+			? [
+					'globalThis.__marklessNestedRepeats = (...input) =>',
+					"\timport('@markless/web/fns/nested-part-rows').then((nested) => nested.wireNestedPartRows(...input));",
+				]
+			: [
+					'globalThis.__marklessNestedRepeats ??= (...input) =>',
+					"\timport('@markless/web/fns/nested-repeats').then((nested) => nested.wireNestedRepeats(...input));",
+				]),
 		// A nested list worked out from an expression per enclosing row loads its own module, so other nested lists do not.
 		...(linkedCollections ||
 		demandsKeyedRepeatModule(runtimeDemandMap, NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID)
@@ -778,9 +791,16 @@ function nestedRepeatsLoader(
 const BEHAVIORS_RUNTIME_MODULE_ID = 'web/resume-behaviors';
 
 /** The same one line for attach and onVisible: only a module whose analysis found one, itself or in a component it renders, names the behavior runtime. */
-export function behaviorsLoader(runtimeDemandMap: unknown, rendersBehaviors: boolean | undefined): string | null {
+export function behaviorsLoader(
+	runtimeDemandMap: unknown,
+	rendersBehaviors: boolean | undefined,
+	behaviorCallbacks: boolean | undefined,
+): string | null {
 	if (rendersBehaviors !== true && !demandsCapability(runtimeDemandMap, BEHAVIORS_RUNTIME_MODULE_ID))
 		return null;
+	// Assigned, not defaulted: another module on the page may have named the runtime that runs no callbacks.
+	if (behaviorCallbacks)
+		return "globalThis.__marklessBehaviors = () => import('@markless/web/fns/behavior-callbacks');";
 	return "globalThis.__marklessBehaviors ??= () => import('@markless/web/fns/behaviors');";
 }
 
@@ -790,10 +810,14 @@ function demandsCapability(runtimeDemandMap: unknown, moduleId: string): boolean
 }
 
 /** The same one line for row attach: only a page whose analysis found attach in a `@for` row names the module. */
-function rowBehaviorsLoader(runtimeDemandMap: unknown): string | null {
-	return (runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors
-		? "globalThis.__marklessRowBehaviors ??= () => import('@markless/web/fns/row-behaviors');"
-		: null;
+function rowBehaviorsLoader(
+	runtimeDemandMap: unknown,
+	behaviorCallbacks: boolean | undefined,
+): string | null {
+	if (!(runtimeDemandMap as { readonly rowBehaviors?: true } | undefined)?.rowBehaviors) return null;
+	return behaviorCallbacks
+		? "globalThis.__marklessRowBehaviors = () => import('@markless/web/fns/row-behavior-callbacks');"
+		: "globalThis.__marklessRowBehaviors ??= () => import('@markless/web/fns/row-behaviors');";
 }
 
 /**
@@ -831,7 +855,21 @@ function demandsRowMint(runtimeDemandMap: unknown): boolean {
  * whichever is evaluated last. The surface travels on the runtime input instead
  * and arrives as the loader's first argument.
  */
-function emitRowComponentMintLoaderInstall(): string {
+function emitRowComponentMintLoaderInstall(input: {
+	readonly runtimeDemandMap?: unknown;
+	readonly linkedRowArms?: boolean;
+}): string {
+	// This mint builds every row the others do, so the install of a page swapped in later leaves it in place.
+	if (
+		input.linkedRowArms ||
+		demandsKeyedRepeatModule(input.runtimeDemandMap, ROW_ARM_MINT_RUNTIME_MODULE_ID)
+	)
+		return [
+			'((mint) => Object.defineProperty(globalThis, "__marklessRowMint", { configurable: true, get: () => mint, set() {} }))(Object.assign(',
+			"\t(...input) => import('@markless/web/fns/row-arm-mint').then((mint) => mint.marklessRowArmMint(...input)),",
+			'\t{ components: true },',
+			'));',
+		].join('\n');
 	return [
 		'globalThis.__marklessRowMint = Object.assign(',
 		"\t(...input) => import('@markless/web/fns/row-component-mint').then((mint) => mint.marklessRowComponentMint(...input)),",
@@ -849,8 +887,11 @@ function componentRowLoader(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 }): string | undefined {
 	if (!input.renderDataId) return undefined;
@@ -859,24 +900,28 @@ function componentRowLoader(input: {
 		input.linkedRowComponents ||
 		demandsKeyedRepeatModule(input.runtimeDemandMap, ROW_COMPONENT_MINT_RUNTIME_MODULE_ID)
 	)
-		return emitRowComponentMintLoaderInstall();
+		return emitRowComponentMintLoaderInstall(input);
 	return input.linkedRowSlotReaders ||
 		demandsKeyedRepeatModule(input.runtimeDemandMap, ROW_SLOT_MINT_RUNTIME_MODULE_ID)
 		? emitRowSlotMintLoaderInstall()
 		: undefined;
 }
 
-// The parts the repeat runtime spreads over the mint it loads: a row's own @if, and an @empty arm's live values, each only where a page has one.
+// The parts the repeat runtime spreads over the mint it loads: a row's own @if, its text beside other nodes, and an @empty arm's live values, each only where a page has one.
 // Registered by name, not claimed with one shared loader, so a page the router swaps in adds its parts to those an earlier page installed.
 function rowBranchesLoader(
 	runtimeDemandMap: unknown,
 	linked = false,
 	linkedEmptyArms = false,
 	moments = demandsUpdateMoments(runtimeDemandMap),
+	linkedTextRuns = false,
 ): string | null {
 	const lines = [
 		linked || demandsKeyedRepeatModule(runtimeDemandMap, ROW_BRANCH_MINT_RUNTIME_MODULE_ID)
 			? "(globalThis.__marklessRowParts ??= {}).branches ??= () => import('@markless/web/fns/row-branch-mint').then((branches) => branches.marklessRowBranches());"
+			: null,
+		linkedTextRuns || demandsKeyedRepeatModule(runtimeDemandMap, ROW_TEXT_RUNS_RUNTIME_MODULE_ID)
+			? "(globalThis.__marklessRowParts ??= {}).textRuns ??= () => import('@markless/web/fns/row-text-runs').then((runs) => runs.marklessRowTextRuns());"
 			: null,
 		linkedEmptyArms || demandsKeyedRepeatModule(runtimeDemandMap, EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID)
 			? "(globalThis.__marklessRowParts ??= {}).emptyArms ??= () => import('@markless/web/fns/empty-arm-slots').then((arms) => arms.marklessEmptyArmSlots());"
@@ -897,13 +942,17 @@ function clientRowMintLoader(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	readonly rendersBehaviors?: boolean;
+	readonly behaviorCallbacks?: boolean;
 }): string | null {
 	const mint = demandsRowComponentMint(input.runtimeDemandMap)
-		? emitRowComponentMintLoaderInstall()
+		? emitRowComponentMintLoaderInstall(input)
 		: (componentRowLoader(input) ??
 			(input.linkedRowTemplates || demandsRowMint(input.runtimeDemandMap)
 				? emitRowMintLoaderInstall()
@@ -915,10 +964,11 @@ function clientRowMintLoader(input: {
 			input.runtimeDemandMap,
 			input.linkedNestedRepeats,
 			input.linkedNestedRowCollections,
+			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots),
-		rowBehaviorsLoader(input.runtimeDemandMap),
-		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, undefined, input.linkedRowTextRuns),
+		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
+		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 	].filter((line): line is string => line !== null);
 	return lines.length > 0 ? lines.join('\n') : null;
 }
@@ -960,11 +1010,14 @@ function demandsKeyedRepeatModule(runtimeDemandMap: unknown, moduleId: string): 
 
 const ROW_MINT_RUNTIME_MODULE_ID = 'web/fns/row-mint';
 const NESTED_REPEATS_RUNTIME_MODULE_ID = 'web/fns/nested-repeats';
+const NESTED_PART_ROWS_RUNTIME_MODULE_ID = 'web/fns/nested-part-rows';
 const NESTED_ROW_COLLECTION_RUNTIME_MODULE_ID = 'web/fns/nested-row-collection';
 const UPDATE_MOMENTS_RUNTIME_MODULE_ID = 'web/fns/update-moments';
 const ROW_COMPONENT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-component-mint';
 const ROW_SLOT_MINT_RUNTIME_MODULE_ID = 'web/fns/row-slot-mint';
+const ROW_ARM_MINT_RUNTIME_MODULE_ID = 'web/fns/row-arm-mint';
 const ROW_BRANCH_MINT_RUNTIME_MODULE_ID = 'web/fns/row-branch-mint';
+const ROW_TEXT_RUNS_RUNTIME_MODULE_ID = 'web/fns/row-text-runs';
 const EMPTY_ARM_SLOTS_RUNTIME_MODULE_ID = 'web/fns/empty-arm-slots';
 
 /** True when a handler of this module itself is an update moment. */
@@ -995,7 +1048,13 @@ export function demandsOverlay(runtimeDemandMap: unknown): boolean {
 	return Array.isArray(records) && records.some((record) => record.kind === 'overlay');
 }
 
-export function emitResumeModule(input: {
+/** On a resume module whose pages refer to compiled records: writes a page's payload scripts out in full. */
+export const FILL_COMPILED_RECORDS_EXPORT = 'marklessFillRecords';
+
+export const emitResumeModule = (input: Parameters<typeof resumeModule>[0]): string => resumeModule(input).source;
+
+/** The resume module's source, and whether it loads the render data the served page was made from. */
+export function resumeModule(input: {
 	readonly payloadId: string;
 	readonly resolverId: string;
 	readonly payloadState?: unknown;
@@ -1012,10 +1071,12 @@ export function emitResumeModule(input: {
 	readonly rendersOverlay?: boolean;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
+	readonly behaviorCallbacks?: boolean;
 	/** This module or a component it renders has update moments (the analyzer's `updateMoments`). */
 	readonly updateMoments?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
+	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
 	readonly closurePlanRoutes?: ReadonlyArray<SourceLazySymbolRoute>;
 	readonly executionLog?: MarklessExecutionLogMode;
 	readonly hasBoundSymbols?: boolean;
@@ -1028,6 +1089,8 @@ export function emitResumeModule(input: {
 	readonly lazyRenderDataId?: string;
 	// The same for the served render data, which a page resumed from its served records loads instead.
 	readonly servedRenderDataId?: string;
+	/** The compiled records a page moved to in place names, where this module can fill them in. */
+	readonly compiledRecordsId?: string;
 	// The page's canonical render-data module, for the component-row mint alone.
 	// `prerenderDataId` is gated on prerendered records, so a plain resumed page
 	// has none - and a component row still has to reach the surface.
@@ -1036,8 +1099,11 @@ export function emitResumeModule(input: {
 	readonly linkedRowComponents?: boolean;
 	readonly linkedRowTemplates?: boolean;
 	readonly linkedNestedRepeats?: boolean;
+	readonly linkedNestedPartRows?: boolean;
+	readonly linkedRowArms?: boolean;
 	readonly linkedNestedRowCollections?: boolean;
 	readonly linkedRowBranches?: boolean;
+	readonly linkedRowTextRuns?: boolean;
 	readonly linkedEmptyArmSlots?: boolean;
 	// The page's component tree derives from an element() roster, possibly through a child module whose computeds this payload never holds.
 	readonly rosterDerivation?: boolean;
@@ -1046,7 +1112,7 @@ export function emitResumeModule(input: {
 	// The page's tree reaches a storage() cell, possibly in a child module whose cells this payload never holds.
 	readonly storageCells?: boolean;
 	readonly installResumeSummary?: boolean;
-	// Some async boundary authors an @pending arm, so a served page of this module can stream it.
+	/** This module or a component it renders has a `@pending` a served page can stream (the analyzer's `pendingArms`). */
 	readonly streamsArms?: boolean;
 	// The wake variant serves pages whose container carries no payload
 	// scripts; lean routes read the payload document and must never emit.
@@ -1062,7 +1128,7 @@ export function emitResumeModule(input: {
 		readonly hostPath?: ReadonlyArray<number>;
 		readonly moduleId: string;
 	}>;
-}) {
+}): { readonly source: string; readonly loadsServedRenderData: boolean } {
 	const routeSymbols = input.symbolRoutes.length > 0;
 	const resumeSymbolLoader = routeSymbols ? 'marklessSsrLoadSymbolRoute' : 'loadSymbol';
 	// Served-only plans answer only where the container serves its view, so they never reach the static dispatcher.
@@ -1073,6 +1139,7 @@ export function emitResumeModule(input: {
 		servedPlansOnly ? { ...input, runtimeDemandMap: input.servedScalarPlans } : input,
 	);
 	const stagedPrerender = (input.prerenderTriggerGroups?.length ?? 0) > 0;
+	const loadsRowRenderData = componentRowLoader(input) !== undefined;
 	// Every resume module owns dispatch through the same queue. Staged modules
 	// may replace the active handler, while ordinary modules remain the fallback
 	// authority for interactions outside the staged closure. The queue is not a
@@ -1097,7 +1164,7 @@ export function emitResumeModule(input: {
 			input.executionLog !== 'never',
 			input.prerenderDataId,
 			stagedPrerender,
-			componentRowLoader(input)
+			loadsRowRenderData
 				? (input.servedRenderDataId ?? input.lazyRenderDataId ?? input.renderDataId)
 				: undefined,
 			input.symbolRoutes.length > 0 || servedPlansOnly,
@@ -1107,8 +1174,10 @@ export function emitResumeModule(input: {
 				!input.prerenderDataId,
 			input.streamsArms === true,
 			input.updateMoments === true,
+			!!input.compiledRecordsId,
 		),
 	);
+	const fillsRecords = resumeContainerEvent.includes(`${FILL_COMPILED_RECORDS_EXPORT}(`);
 	const closureImports = [
 		'marklessClosureRouted',
 		'marklessPrimeClosure',
@@ -1116,7 +1185,7 @@ export function emitResumeModule(input: {
 		'marklessRunClosureAction',
 		'marklessRunRoutedClosure',
 	].filter((name) => resumeContainerEvent.includes(name));
-	return [
+	const source = [
 		input.boundSymbolDescriptors
 			? `export const ${MARKLESS_BOUND_SYMBOLS_EXPORT} = ${emitBoundSymbolDescriptors(input.boundSymbolDescriptors)};`
 			: null,
@@ -1184,10 +1253,11 @@ export function emitResumeModule(input: {
 			input.runtimeDemandMap,
 			input.linkedNestedRepeats,
 			input.linkedNestedRowCollections,
+			input.linkedNestedPartRows,
 		),
-		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true),
-		rowBehaviorsLoader(input.runtimeDemandMap),
-		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors),
+		rowBranchesLoader(input.runtimeDemandMap, input.linkedRowBranches, input.linkedEmptyArmSlots, input.updateMoments === true, input.linkedRowTextRuns),
+		rowBehaviorsLoader(input.runtimeDemandMap, input.behaviorCallbacks),
+		behaviorsLoader(input.runtimeDemandMap, input.rendersBehaviors, input.behaviorCallbacks),
 		scalarSpecializations.length > 0
 			? [
 					"import { marklessDecodeScalarCell, marklessReadScalarCell, marklessScalarSpecializedError } from '@markless/web/fns/scalar-specialized';",
@@ -1222,10 +1292,20 @@ export function emitResumeModule(input: {
 					input.symbolRoutes,
 					'marklessSsrLoadSymbolRoute',
 					'marklessLoadLocalSymbol',
+					false,
+					input.ownerFilePathSymbols,
 				)
 			: '',
 		routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
 		routeSymbols ? emitComposedArmRecordsInstall() : null,
+		fillsRecords
+			? `export const ${FILL_COMPILED_RECORDS_EXPORT} = async (root) => {
+	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes(${singleQuoted(COMPILED_RECORDS_MARK)}))) return;
+	const life = root.__mL;
+	const [{ marklessWriteRecords }, { marklessRecords }] = await Promise.all([import('@markless/web/fns/compiled-records'), import(${singleQuoted(input.compiledRecordsId!)})]);
+	if (root.__mL === life) marklessWriteRecords(root, marklessRecords);
+};`
+			: null,
 		stagedPrerender ? emitPrerenderTriggerGroupLoader(input.prerenderTriggerGroups ?? []) : '',
 		resumeContainerEvent.includes('marklessClosurePlanRoute')
 			? emitClosurePlanRoute(input.closurePlanRoutes ?? [], 'marklessClosurePlanRoute', [])
@@ -1235,6 +1315,7 @@ export function emitResumeModule(input: {
 	]
 		.filter((line): line is string => line !== null)
 		.join('\n');
+	return { source, loadsServedRenderData: input.servedRenderDataId !== undefined && (loadsRowRenderData || fillsRecords) };
 }
 
 // Key order is the compiler's boundary order, not object-literal chance, so the
@@ -1316,6 +1397,7 @@ function emitLazySymbolRouteFunction(
 	functionName: string,
 	fallbackName = 'loadSymbol',
 	includeScalarActionPlans = false,
+	ownerFilePathSymbols?: ReadonlyArray<string>,
 ): string {
 	if (routes.length === 0) return '';
 	// A projected child's path nests under the component it was projected into,
@@ -1336,6 +1418,7 @@ function emitLazySymbolRouteFunction(
 		functionName,
 		fallbackName,
 		reboundName: `${functionName}Rebound`,
+		ownerFilePathSymbols,
 	});
 }
 
@@ -1681,6 +1764,7 @@ function emitResumeContainerEvent(
 	routedClosures = false,
 	streamsArms = false,
 	moments = false,
+	refersToRecords = false,
 ): string {
 	// An in-place navigation that swapped the page while a wake awaited code gave the container a new lifetime: the wake stops before reading the next page's DOM.
 	const lifeOpen = (indent: string) => `${indent}const marklessLife = handoff.root.__mL;`;
@@ -1706,6 +1790,14 @@ function emitResumeContainerEvent(
 	// Lazy: a page that never mints never fetches the render-data chunk.
 	const renderDataEntry = (indent: string, expression: string): ReadonlyArray<string> =>
 		componentRowRenderDataId ? [`${indent}renderData: () => ${expression},`] : [];
+	// Lean dispatch reads the served scripts itself, so only a page the full runtime always starts for has records to fill in.
+	const actionScopedLean =
+		leanMode === 'scalar' && scalarSpecializations.length > 0 && !prerenderDataId;
+	const fillsRecords =
+		refersToRecords &&
+		!!componentRowRenderDataId &&
+		!prerenderDataId &&
+		(needsFullResume ? !actionScopedLean : leanMode === 'none');
 	const fullResumeHandoff =
 		stagedPrerender && prerenderDataId
 			? [
@@ -1784,6 +1876,7 @@ function emitResumeContainerEvent(
 						'async function marklessFullResumeHandoff(handoff) {',
 						lifeOpen('\t'),
 						'	handoff.root.__asyncResumeRuntimeStarted = true;',
+						...(fillsRecords ? [`\tawait ${FILL_COMPILED_RECORDS_EXPORT}(handoff.root);`, lifeCheck('\t')] : []),
 						...armsOpen('\t'),
 						`	const { resumeFromPayloadDocument } = await import(${singleQuoted(resumeEntry)});`,
 						lifeCheck('\t'),
@@ -1817,10 +1910,6 @@ function emitResumeContainerEvent(
 					!scalarOnlySpecialized && routedClosures,
 				)
 			: emitSpecializedScalarDispatcher([], loadSymbolName, 'full', 'static');
-	// Per-action lean: a page whose other records need the full runtime still
-	// runs its scalar-planned actions lean and hands everything else to full resume.
-	const actionScopedLean =
-		leanMode === 'scalar' && scalarSpecializations.length > 0 && !prerenderDataId;
 
 	// The execution log forwards an event no record names only to record it; it never starts the runtime.
 	const logOnlyReturn = executionLogEnabled

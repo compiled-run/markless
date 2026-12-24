@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { buildFixture } from '../support/fixture-build.ts';
+import { buildFixture, waitForBuildSlotBeforeEachTest } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
 
 // plugins/pool.ts is the app's start and stop code; server/pool.ts is a stand-in pool whose open timer keeps the
@@ -69,11 +69,15 @@ async function stopBuiltServer(): Promise<{ used: number; log: string[] }> {
 }
 
 describe('app start and stop code', () => {
+	waitForBuildSlotBeforeEachTest();
+
 	test('built server: SIGTERM runs the stop code once, on the pool api routes use, and the process exits', async () => {
 		const { used, log } = await stopBuiltServer();
 		expect(log).toEqual(['start', 'stop', `closed pool ${used}`, 'exit']);
 	});
+});
 
+describe('app start and stop code', () => {
 	test('dev server: closing it runs the stop code once, on the pool api routes use', async () => {
 		const root = await app();
 		const log = join(root, 'lifecycle.log');

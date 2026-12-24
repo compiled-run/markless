@@ -4,7 +4,7 @@ import {
 	parseJavaScriptModule,
 	type ImportedOrFreeNameCall,
 	type JavaScriptAstNode,
-} from '@markless/compiler';
+} from '@markless/compiler/module-code';
 import { calleeOffsets, parseChunkCode, spansAnyOffset } from './chunk-ast.ts';
 import { PACK_LOADER_PREFIX } from './pack-loader-names.ts';
 

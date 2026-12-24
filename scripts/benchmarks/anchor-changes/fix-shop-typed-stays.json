@@ -1,0 +1,411 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/carry-edits"
+			],
+			"set": 1745,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/inline/in-place-navigation"
+			],
+			"set": 153,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/control-edit-hold"
+			],
+			"delta": 86,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/form-send"
+			],
+			"delta": 606,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 160,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-return-reask"
+			],
+			"delta": 1064,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -64,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/carry-edits"
+			],
+			"set": 1745,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/inline/in-place-navigation"
+			],
+			"set": 153,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/control-edit-hold"
+			],
+			"delta": 86,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/form-send"
+			],
+			"delta": 606,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 160,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-return-reask"
+			],
+			"delta": 1064,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -479,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -65,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/fragment-entry"
+			],
+			"delta": 2122,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/carry-edits"
+			],
+			"set": 1745,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/form-send"
+			],
+			"delta": 606,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/inline/in-place-navigation"
+			],
+			"set": 153,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-commit-arm"
+			],
+			"delta": 160,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-return-reask"
+			],
+			"delta": 1064,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"executedChars"
+			],
+			"delta": 34,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 931,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"executedChars"
+			],
+			"delta": 34,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 931,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"executedChars"
+			],
+			"delta": 34,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 931,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"executedChars"
+			],
+			"delta": 32,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 850,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"executedChars"
+			],
+			"delta": 32,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 850,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"executedChars"
+			],
+			"delta": 32,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 850,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 3192,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 992,
+			"reason": "a field changed while a page or a save is on its way keeps the change, its cursor and its selection",
+			"date": "2026-12-23"
+		},
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": 1,
+			"reason": "every routed app now carries the small inline script that keeps letters typed while the next page is on its way",
+			"date": "2026-12-23"
+		}
+	]
+}

@@ -13,7 +13,15 @@ interface NitroDevEnvironment {
 		off(event: string, listener: () => void): void;
 		send(event: string): void;
 	};
+	readonly devServer: {
+		readonly ready: boolean;
+		waitForReady(timeout: number): Promise<void>;
+	};
+	dispatchFetch(request: Request): Promise<Response>;
 }
+
+// How long a request waits for a dev worker that is starting; one that never starts is answered with Nitro's own 503.
+const WORKER_START_TIMEOUT = 30_000;
 
 export const DEV_APP_CLOSE_ID = 'virtual:markless-router/dev-app-close';
 const RESOLVED_DEV_APP_CLOSE_ID = `\0${DEV_APP_CLOSE_ID}`;
@@ -119,12 +127,23 @@ function closeDevServer(state: DevNitroState): Promise<void> {
 	return closed;
 }
 
+// Nitro answers 503 when its worker takes over three seconds to start, and at once between one that stopped and its replacement.
+function holdRequestsUntilWorkerRuns(environment: NitroDevEnvironment): void {
+	const dispatch = environment.dispatchFetch.bind(environment);
+	environment.dispatchFetch = async (request) => {
+		if (!environment.devServer.ready)
+			await environment.devServer.waitForReady(WORKER_START_TIMEOUT).catch(() => undefined);
+		return dispatch(request);
+	};
+}
+
 export function devNitroClosePlugin(state: DevNitroState): Plugin {
 	return {
 		name: 'markless-router:dev-nitro-close',
 		apply: 'serve',
 		configureServer(server) {
-			const environment = server.environments.nitro as NitroDevEnvironment | undefined;
+			const environment = server.environments.nitro as unknown as NitroDevEnvironment | undefined;
+			if (environment) holdRequestsUntilWorkerRuns(environment);
 			environment?.hot.on(APP_STARTED, () => {
 				if (state.app.phase === 'not-started' || state.app.phase === 'running')
 					transitionDevApp(state, { phase: 'running', environment });

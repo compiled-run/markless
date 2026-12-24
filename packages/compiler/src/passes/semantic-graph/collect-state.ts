@@ -299,6 +299,12 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 			};
 			state.graph.graphBindings.push(binding);
 			rememberStateClassBinding(id, binding, state);
+			if (initial && binding.initializerSource !== undefined)
+				state.stateInitializerReads.push({
+					graphNodeId: binding.id,
+					initial,
+					reads: collectGraphDependencies(initial, state),
+				});
 		}
 
 		// The render lowering already treats an in-body storage() declaration as a state initializer.
@@ -482,6 +488,7 @@ export function collectComputedBinding(input: {
 		dependencies,
 		functionSource:
 			inlined?.source ?? (body ? expressionSource(body, state.source) : undefined),
+		writtenAt: (declaredId ?? init).start as number,
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
 	state.graph.graphBindings.push(binding);
@@ -592,7 +599,7 @@ function collectModuleReexports(
 	return reexports;
 }
 
-function exportSpecifierName(node: AnyNode | undefined): string | null {
+export function exportSpecifierName(node: AnyNode | undefined): string | null {
 	if (!node) return null;
 	return typeof node.value === 'string'
 		? node.value
@@ -779,7 +786,7 @@ function collectUnsupportedHelperReturnShape(
 ): boolean {
 	if (id.type !== 'ObjectPattern' && id.type !== 'ArrayPattern') return false;
 	const helperName = getCallName(init);
-	if (!helperName) return false;
+	if (!helperName || resolveSharedCall(init, state)) return false;
 	if (!crossModuleHelperSource(helperName, state) && !sameModuleStateHelper(helperName, state)) {
 		return false;
 	}

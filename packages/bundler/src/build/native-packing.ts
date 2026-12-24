@@ -1,10 +1,13 @@
 import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
-import { isStartupPack, planRoutePackGroups } from './route-pack-groups.ts';
+import { isRecordsWriter, recordsOwner } from './compiled-records.ts';
+import { isStartupPack, MARKLESS_RECORDS_PACK, planRoutePackGroups } from './route-pack-groups.ts';
 import { isAppModule } from './byte-attribution.ts';
 import { entryReachableModuleIds } from './bundle-graph.ts';
 import { lazyModuleFacadesPlugin } from './lazy-module-facades.ts';
+import { isPageOwnRuntime } from './page-own-runtime.ts';
+import { withoutMachinePaths } from './machine-paths.ts';
 import { shortExportNamesPlugin } from './short-export-names.ts';
 import { packTopLevelPlugin } from './pack-top-level.ts';
 import { dynamicImportersOf, isPlannedCoLocation } from './planned-co-location.ts';
@@ -63,6 +66,8 @@ type NativePackingPlugin = Pick<
 export type PackOwnership = {
 	readonly packOf: (moduleId: string) => string | undefined;
 	readonly packRoutes: (pack: string) => ReadonlyArray<string> | undefined;
+	/** A module no page but its own loaders may pay for: a chunk of only these stays out of every page's import map. */
+	readonly pageOwn?: (moduleId: string) => boolean;
 };
 
 export function nativePackingPlugins(
@@ -102,7 +107,11 @@ export function nativePackingPlugins(
 	return [
 		{
 			name: 'markless:route-packs',
-			api: { packOf: (id) => groups.get(id), packRoutes: (pack) => routeSets.get(pack) },
+			api: {
+				packOf: (id) => groups.get(id),
+				packRoutes: (pack) => routeSets.get(pack),
+				pageOwn: isPageOwnRuntime,
+			},
 			options(input) {
 				return { ...input, preserveEntrySignatures: 'allow-extension' };
 			},
@@ -133,13 +142,20 @@ export function nativePackingPlugins(
 						app?: boolean;
 						stylesheet?: boolean;
 						reExportsOnly?: boolean;
+						pageOwn?: boolean;
 					}
 				>();
 				const routes = new Map<string, string[]>();
 				const routeSources = new Set<string>();
 				const entrySources = new Set<string>();
 				const entryIds = new Set<string>();
-				for (const id of entryReachableModuleIds(this)) {
+				// Weighed without the checkout's path and in one order, so neither the app's folder nor which file loads first decides how it splits.
+				const weighed = new Map<string, string>();
+				// Two files can sit at one path below different roots, so the id decides between equal spellings.
+				const reachable = entryReachableModuleIds(this).map(
+					(id) => [withoutMachinePaths(id, root()), id] as const,
+				);
+				for (const [, id] of reachable.sort(([a, idA], [b, idB]) => (a === b ? (idA < idB ? -1 : 1) : a < b ? -1 : 1))) {
 					const info = this.getModuleInfo(id);
 					if (!info || ('isExternal' in info && info.isExternal)) continue;
 					const file = fileModuleOf?.(info.meta);
@@ -159,6 +175,7 @@ export function nativePackingPlugins(
 					// Full render data only a client render imports is no sibling of its source: a page that runs the source's handlers never loads it.
 					const clientRenderOnly =
 						isRenderDataSourceRequest(id) && !isServedRenderDataRequest(id);
+					weighed.set(id, withoutMachinePaths(info.code ?? '', root()));
 					modules.set(id, {
 						firstEvent:
 							!!eventSource ||
@@ -174,10 +191,11 @@ export function nativePackingPlugins(
 								? (source ?? marklessVirtualModuleSourceFile(id, root()) ?? undefined)
 								: undefined,
 						reachedFrom: renderDataReachedFromQuery(id),
-						size: info.code?.length ?? 0,
+						size: weighed.get(id)!.length,
 						app: isAppModule(id, root()),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
+						pageOwn: isPageOwnRuntime(id),
 					});
 					if (!source) continue;
 					if (MARKLESS_ROUTE_SOURCE_QUERY_RE.test(id)) routeSources.add(source);
@@ -230,11 +248,10 @@ export function nativePackingPlugins(
 				});
 				// Entry-rooted builds resolve symbols through their source's symbol chunk, so their first use counts as unknown.
 				partitioned = routeSources.size > 0;
-				const moduleCode = (id: string) => this.getModuleInfo(id)?.code ?? '';
 				groups = planRoutePackGroups({
 					modules,
 					routes,
-					compressedBytes: (ids) => gzipSync(ids.map(moduleCode).join('\n')).length,
+					compressedBytes: (ids) => gzipSync(ids.map((id) => weighed.get(id) ?? '').join('\n')).length,
 					routeSets,
 					eagerLazyRoutes,
 					moduleRoutes,
@@ -255,6 +272,11 @@ export function nativePackingPlugins(
 						]),
 					),
 				});
+				for (const id of modules.keys()) {
+					const route = recordsOwner(id);
+					if (route) groups.set(id, `${MARKLESS_RECORDS_PACK}-${route}`);
+					else if (isRecordsWriter(id)) groups.set(id, MARKLESS_RECORDS_PACK);
+				}
 				dynamicImporters = dynamicImportersOf(modules);
 			},
 			onLog(_level, log) {

@@ -1,8 +1,9 @@
 import type { AsyncComputedPlane, PaintHoldInternals, PaintHoldPlane, RuntimeGraph } from '@markless/runtime';
 import { setDataField } from '../../serializer/src/value-own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
+import { savedEdits } from './control-edit-hold.ts';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';
-import { IN_PLACE_REQUEST_HEADER } from './fns/in-place-headers.ts';
+import { IN_PLACE_REQUEST_HEADER, PAGE_SAVES } from './fns/in-place-headers.ts';
 
 // Re-asks the async values a container shows: on a back-forward cache restore, and after a handler's save succeeds.
 
@@ -47,6 +48,8 @@ export function reaskOnReturn(root: object, graph: Graph, boundaries: Boundaries
 }
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
+// True in an app with the router, whose links read it.
+declare const __MARKLESS_PAGE_SAVES__: boolean;
 
 // The paint hold the write watch installs, here so a page that cannot save never downloads it.
 /** `value` with fresh containers along `path` (and the value at `path` when `leaf`), so writing through them leaves `value` as it was. */
@@ -235,7 +238,7 @@ export function assertWriteMove(from: WritePhase, to: WritePhase): void {
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const containers = new Set<Container>();
 // Values whose latest run sent a write itself: a refresh would send it again.
-const writerRuns = new WeakSet<RuntimeAsyncComputedNode>();
+export const writerRuns = new WeakSet<RuntimeAsyncComputedNode>();
 // Development only: per container, the runs the last refresh started and their versions.
 const refreshed = new Map<Container, Map<RuntimeAsyncComputedNode, number>>();
 let state: WriteState = { phase: WRITE_IDLE };
@@ -355,6 +358,7 @@ function settleReload(reload: Reload, landed?: Promise<void>): void {
 	reloads.delete(reload);
 	for (const stop of reload.stops.splice(0)) stop?.();
 	roundDone(reload.senders, false, landed);
+	releaseEdits(landed);
 }
 
 // `wentOn` is a sender that went on past its save, so the reload need not wait for it to return.
@@ -405,6 +409,7 @@ function begin(open: ReadonlySet<DispatchSpan>): DispatchSpan | undefined {
 			if (span.control) holdBusy(span.control, span, true);
 		}
 	}
+	savedEdits.start?.();
 	const now: WriteState = state;
 	const held: Held = now.phase === WRITE_IDLE ? new Map() : now.held;
 	for (const container of containers)
@@ -421,6 +426,10 @@ function begin(open: ReadonlySet<DispatchSpan>): DispatchSpan | undefined {
 	}
 	return senders[0];
 }
+
+// The reload's writes land with the pass `landed` names; until then the fields changed since the oldest save was sent are kept.
+const releaseEdits = (landed?: Promise<void>) =>
+	savedEdits.release?.(landed, () => state.phase === WRITE_IDLE && reloads.size === 0);
 
 // The sender's own part: holding once all its saves answered and one succeeded, ended at once when every one failed.
 function senderEnded(sender: DispatchSpan | undefined, saved: boolean): void {
@@ -446,6 +455,7 @@ export function end(outcome: WriteOutcome, sender?: DispatchSpan): void {
 	if (outcome === 'left') {
 		move({ phase: WRITE_IDLE });
 		endHolds(held, 'left');
+		releaseEdits();
 		return roundDone(rounds.keys(), true);
 	}
 	const phase = outcome === 'saved' ? WRITE_WRITING_SUCCEEDED : state.phase;
@@ -454,6 +464,7 @@ export function end(outcome: WriteOutcome, sender?: DispatchSpan): void {
 	if (phase === WRITE_WRITING) {
 		move({ phase: WRITE_IDLE });
 		endHolds(held, 'failed');
+		releaseEdits();
 		return roundDone(senders);
 	}
 	const due = new Map<Container, Versions>();
@@ -505,6 +516,10 @@ function patchFetch(): void {
 		const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
 		const url = request?.url ?? String(input);
 		if (READS.has(method) || !sameOrigin(url)) return response;
+		if (typeof __MARKLESS_PAGE_SAVES__ !== 'undefined' && __MARKLESS_PAGE_SAVES__) {
+			const page = document as unknown as Record<string, Promise<unknown>>;
+			page[PAGE_SAVES] = Promise.allSettled([page[PAGE_SAVES], response]).then(() => {});
+		}
 		if (recipe) writerRuns.add(recipe);
 		const open = dispatchSpans();
 		const current = currentDispatch();
@@ -538,6 +553,12 @@ export function runRecipe<T>(node: RuntimeAsyncComputedNode | undefined, run: ()
 	} finally {
 		recipe = outer;
 	}
+}
+
+/** Whether a value is a loaded one, or worked out from one. */
+export function showsLoadedValue(graphNodeId: string): boolean {
+	for (const [graph] of containers) if (graph.asyncPlane?.()?.withInputs([graphNodeId]).length) return true;
+	return false;
 }
 
 /** Registers a wired container; the call it returns forgets it. */

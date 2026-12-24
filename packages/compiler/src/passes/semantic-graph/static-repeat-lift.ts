@@ -18,7 +18,7 @@ import {
 	type GraphReadSource,
 } from './composite-reads.ts';
 import { collectGraphDependencies } from './collect-async.ts';
-import { inlineRenderLocals } from './render-local-inline.ts';
+import { inlineRenderLocals, readsServerOnlyProp } from './render-local-inline.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { rowChildHandlerName } from './handler-props.ts';
 import type { SemanticKeyedRepeat } from '../../artifacts.ts';
@@ -119,10 +119,14 @@ export function liftStaticCollection(
 					? { kind: 'nested', enclosingItemName: inlined.name }
 					: { kind: 'render-local', name: inlined.name },
 		};
+	// Rows of a server-only prop behind a cast stay with the server, as its text does.
+	const throughTypeAssertions = !collectGraphDependencies(collection, state).some((dependency) =>
+		readsServerOnlyProp(dependency, state),
+	);
 	// A collection spelled with body locals reads what their definitions read.
 	const readSources =
 		inlined.definitions.length === 0
-			? (pureCompositeReadSources(collection, state, { methodCalls: true }) ??
+			? (pureCompositeReadSources(collection, state, { methodCalls: true, throughTypeAssertions }) ??
 				dependencySources([collection], state))
 			: dependencySources([collection, ...inlined.definitions], state);
 	const lifted = mintTemplateExpressionComputed(

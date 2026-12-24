@@ -5,6 +5,7 @@ import {
 } from '../../artifact-helpers/addressed-hosts.ts';
 import type { PublicRenderModuleInput, ServedRenderDataArtifact } from '../../artifacts.ts';
 import { browserChunk, servedChunk } from '../browser-markup.ts';
+import { rowRenderChunkIds } from '../row-chunk-plan.ts';
 import type { AnyNode } from '../../ast/nodes.ts';
 import {
 	componentAstsForResidueReaders,
@@ -57,7 +58,7 @@ export function browserRenderedParts(input: PublicRenderModuleInput): BrowserRen
 			case 'repeat': {
 				const rows =
 					rendered || repeats.get(slot.repeatId)?.collectionGraphNodeId !== undefined;
-				visit(slot.rowTemplateId, rows);
+				for (const chunkId of rowRenderChunkIds(slot.rowTemplateId)) visit(chunkId, rows);
 				visit(slot.emptyTemplateId, rows);
 				return;
 			}

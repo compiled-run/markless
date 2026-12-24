@@ -1,0 +1,40 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 120,
+			"reason": "the mobile menu on every docs page is a constant list showing the current page, so its row now carries the markup that keeps the highlight current",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 120,
+			"reason": "the mobile menu on every docs page is a constant list showing the current page, so its row now carries the markup that keeps the highlight current",
+			"date": "2026-12-22"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 120,
+			"reason": "the mobile menu on every docs page is a constant list showing the current page, so its row now carries the markup that keeps the highlight current",
+			"date": "2026-12-22"
+		}
+	]
+}

@@ -3,17 +3,24 @@ import type { SemanticGraphArtifact } from '../../artifacts.ts';
 // Element children of the parent on one side of a repeat's rows, or 'unknown' when a sibling there renders a run-time count.
 export function repeatRowSiblingElements(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: Pick<
+		SemanticGraphArtifact['keyedRepeats'][number],
+		'id' | 'projectedElementsBefore' | 'projectedElementsAfter'
+	>,
 	side: 'before' | 'after',
 ): number | 'unknown' {
+	const repeatId = repeat.id;
 	const owner = chunks.find((chunk) =>
 		chunk.slots.some((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId),
 	);
 	const anchor = owner?.slots.find((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId);
 	if (!owner || anchor?.coordinate.kind !== 'comment-anchor') return 'unknown';
-	// Projected rows sit inside the child's element, which may render more after the hole.
-	if (side === 'after' && owner.kind === 'component-projection') return 'unknown';
-	return siblingElements(chunks, owner, anchor.coordinate.path, side);
+	const elements = siblingElements(chunks, owner, anchor.coordinate.path, side);
+	// Rows at the top of a projection sit inside the child's element, which may render more on either side of the hole.
+	if (owner.kind !== 'component-projection' || anchor.coordinate.path.length > 1) return elements;
+	const around =
+		side === 'before' ? (repeat.projectedElementsBefore ?? 0) : (repeat.projectedElementsAfter ?? 'unknown');
+	return elements === 'unknown' || around === 'unknown' ? 'unknown' : elements + around;
 }
 
 type Chunk = SemanticGraphArtifact['markup']['chunks'][number];
@@ -79,16 +86,15 @@ function armHolder(
 // Rows a reconcile can find by neither end: a run-time count of elements stands on both sides.
 export function repeatRowsUnplaceable(
 	chunks: SemanticGraphArtifact['markup']['chunks'],
-	repeatId: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
 ): boolean {
 	const owner = chunks.find((chunk) =>
-		chunk.slots.some((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId),
+		chunk.slots.some((slot) => slot.kind === 'repeat' && slot.repeatId === repeat.id),
 	);
-	const anchor = owner?.slots.find((slot) => slot.kind === 'repeat' && slot.repeatId === repeatId);
+	const anchor = owner?.slots.find((slot) => slot.kind === 'repeat' && slot.repeatId === repeat.id);
 	return (
-		owner?.kind !== 'component-projection' &&
 		anchor?.coordinate.kind === 'comment-anchor' &&
-		repeatRowSiblingElements(chunks, repeatId, 'before') === 'unknown' &&
-		repeatRowSiblingElements(chunks, repeatId, 'after') === 'unknown'
+		repeatRowSiblingElements(chunks, repeat, 'before') === 'unknown' &&
+		repeatRowSiblingElements(chunks, repeat, 'after') === 'unknown'
 	);
 }
