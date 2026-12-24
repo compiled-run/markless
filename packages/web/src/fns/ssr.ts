@@ -1779,14 +1779,15 @@ export function marklessSsrAppendChildView(context: {
 			keepsCells,
 		);
 		if (!mapped) continue;
-		context.domUpdates.push({
-			...update,
-			...mapped,
-			hostNodeId: context.child.hostPrefix + update.hostNodeId,
-			...(update.symbolId
-				? { symbolId: marklessDomUpdateSymbolId(context.child, update.symbolId) }
-				: {}),
-		});
+		for (const read of [mapped].flat())
+			context.domUpdates.push({
+				...update,
+				...read,
+				hostNodeId: context.child.hostPrefix + update.hostNodeId,
+				...(update.symbolId
+					? { symbolId: marklessDomUpdateSymbolId(context.child, update.symbolId) }
+					: {}),
+			});
 	}
 	for (const repeat of childView.keyedRepeats ?? []) {
 		const mapped = marklessCsrRemapChildKeyedRepeat(
@@ -2048,16 +2049,14 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							hostNodeId: child.hostPrefix + update.hostNodeId,
-							...(update.symbolId
-								? { symbolId: marklessBoundSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? [mapped].flat().map((read) => ({
+						...update,
+						...read,
+						hostNodeId: child.hostPrefix + update.hostNodeId,
+						...(update.symbolId
+							? { symbolId: marklessBoundSymbolId(child, update.symbolId) }
+							: {}),
+					}))
 				: [];
 		}),
 		behaviors: (set.behaviors ?? []).map((behavior) => ({
@@ -2252,15 +2251,13 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							...(update.symbolId
-								? { symbolId: marklessDomUpdateSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? [mapped].flat().map((read) => ({
+						...update,
+						...read,
+						...(update.symbolId
+							? { symbolId: marklessDomUpdateSymbolId(child, update.symbolId) }
+							: {}),
+					}))
 				: [];
 		}),
 		...(arm.behaviors && {

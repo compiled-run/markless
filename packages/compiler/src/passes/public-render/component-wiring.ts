@@ -224,26 +224,22 @@ export function rowItemProp(prop: ComponentEdge['props'][number]): boolean {
 	return prop.kind === 'opaque' && (!!prop.rowRead || !!prop.readsRow) && !prop.fixedValue;
 }
 
-// Text-only children are one text node the child follows like any prop; text opening or closing mixed children rides the projection.
+// Text-only children are one text node the child follows like any prop; marked texts of mixed children ride the projection.
 function childrenRoute(edge: ComponentEdge | undefined) {
 	const text = edge?.children.text;
-	const end = edge?.children.endText;
+	const marked = edge?.children.markedTexts;
 	return text
 		? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
 		: {
 				name: 'children',
 				kind: 'projection',
-				...(end ? { text: endTextRoute(end) } : {}),
+				...(marked ? { texts: marked.map(markedTextRoute) } : {}),
 			};
 }
 
-// The value and the one text node the child's `{children}` write keeps to.
-export function endTextRoute(end: NonNullable<ComponentEdge['children']['endText']>) {
-	return {
-		graphNodeId: end.graphNodeId,
-		path: end.path,
-		target: { kind: 'text', textNode: end.at === 'start' ? 0 : -1 },
-	};
+// The value and the comment that finds the one text node the child's `{children}` write keeps to.
+export function markedTextRoute(text: NonNullable<ComponentEdge['children']['markedTexts']>[number]) {
+	return { graphNodeId: text.graphNodeId, path: text.path, target: { kind: 'text', mark: text.mark } };
 }
 
 function hasChildrenProjection(node: AnyNode): boolean {

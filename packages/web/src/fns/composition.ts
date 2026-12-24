@@ -1040,7 +1040,7 @@ export function marklessCsrRemapChildDomUpdate(
 	hostPrefix = '',
 	instancePath = '',
 	keepsCells = false,
-): ComposeGraphRead | null {
+): ComposeGraphRead | ReadonlyArray<ComposeGraphRead> | null {
 	const propName = marklessCompositionPropName(update.graphNodeId, update.path);
 	if (propName === null)
 		return instancePath
@@ -1059,12 +1059,9 @@ export function marklessCsrRemapChildDomUpdate(
 	)
 		return { ...update, graphNodeId: marklessComposedGraphNodeId(update.graphNodeId, instancePath) };
 	if (binding === null) {
-		// Text opening or closing mixed children: the child's whole-element `{children}` write keeps to that one text node.
-		const text = graphProps!.find((prop) => prop.name === propName)!.text as ComposeGraphRead | undefined;
-		return text &&
-			JSON.stringify(update.target) === '{"kind":"text"}' &&
-			update.path.length === +(update.graphNodeId === 'prop:props')
-			? text
+		// The child's `{children}` write follows each text of mixed children, and keeps to its text node.
+		return update.path.length === +(update.graphNodeId === 'prop:props')
+			? ((graphProps!.find((prop) => prop.name === propName)!.texts as ComposeGraphRead[] | undefined) ?? null)
 			: null;
 	}
 	// The route table lists every prop written at the invocation site, so a name

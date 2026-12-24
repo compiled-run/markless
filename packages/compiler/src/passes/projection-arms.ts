@@ -290,8 +290,7 @@ function edgeProps(
 		if (deciding) for (const name of deciding) props.add(name);
 		else live(`it hands <${edge!.childComponentName}> \`${prop.source}\`, which changes`);
 	}
-	const text = edge?.children.text ?? edge?.children.endText;
-	if (text) {
+	for (const text of edge?.children.text ? [edge.children.text] : (edge?.children.markedTexts ?? [])) {
 		const deciding = propsDeciding(text.graphNodeId, text.path, graph);
 		if (deciding) for (const name of deciding) props.add(name);
 		else live(`it shows \`${text.source}\`, which changes`);

@@ -1,3 +1,4 @@
+import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
 import { sharedDefinitionFilename } from './foreign-scope.ts';
 import { updateMomentWriteDiagnostics } from './update-moment-writes.ts';
 import type {
@@ -264,6 +265,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			source: domUpdate.source,
 			graphNodeId: domUpdate.graphNodeId,
 			target: domUpdate.target,
+			...(readsProjectedChildren(domUpdate)
+				? { projected: true as const }
+				: {}),
 		});
 	}
 
@@ -1671,4 +1675,10 @@ function asNodeArray(value: unknown): AnyNode[] {
 					typeof (item as AnyNode).end === 'number',
 			)
 		: [];
+}
+
+function readsProjectedChildren(read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> }): boolean {
+	return read.graphNodeId === 'prop:props'
+		? read.path.length === 1 && read.path[0] === PROJECTION_PROP_NAME
+		: read.graphNodeId === `prop:${PROJECTION_PROP_NAME}` && read.path.length === 0;
 }

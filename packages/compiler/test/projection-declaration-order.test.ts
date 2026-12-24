@@ -64,6 +64,8 @@ function normalise(text: string, componentName: string, edgeBase: number): strin
 		.replace(/(branch-site)(:|%3A)\d+/g, '$1$2#')
 		.replace(/\b(symbol|boundary):\d+/g, '$1:#')
 		.replace(/([cp])\d+:/g, '$1#:')
+		.replace(/<!--t:[0-9a-z]+-->/g, '<!--t:#-->')
+		.replace(/"mark":"t:[0-9a-z]+"/g, '"mark":"t:#"')
 		.replace(/"(index|anchorOrder)":\d+/g, '"$1":#');
 }
 

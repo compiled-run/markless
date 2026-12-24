@@ -34,7 +34,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, endTextRoute, neverMoves, rowItemProp } from './component-wiring.ts';
+import { collectSsrPropEvents, markedTextRoute, neverMoves, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
@@ -103,12 +103,12 @@ export function collectPublicRenderComponentDefinitions(
 			const text = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
 				? undefined
 				: edge.children.text;
-			const endText = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
+			const markedTexts = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
 				? undefined
-				: edge.children.endText;
+				: edge.children.markedTexts;
 			const passedInputs = new Set([
 				...edge.props.map((prop) => prop.name),
-				...(text || endText ? [PROJECTION_PROP_NAME] : []),
+				...(text || markedTexts ? [PROJECTION_PROP_NAME] : []),
 			]);
 			return {
 				...projectionProp(
@@ -167,12 +167,12 @@ export function collectPublicRenderComponentDefinitions(
 									projected: true,
 								},
 							]
-						: endText
+						: markedTexts
 							? [
 									{
 										name: PROJECTION_PROP_NAME,
 										kind: 'projection',
-										text: endTextRoute(endText),
+										texts: markedTexts.map(markedTextRoute),
 									},
 								]
 							: []),

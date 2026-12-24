@@ -2869,22 +2869,19 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 		symbolId: input.symbol.id,
 	};
 
-	const body = isPlainTextUpdateLeaf(input.symbol.target)
-		? domTextLeafBody(exportName, input.symbol.hostNodeId)
+	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target) : null;
+	const projected = input.symbol.projected === true;
+	// The page that wrote the content may keep a `{children}` write to one text of it, whatever stands beside `{children}` here.
+	const body = projected || isPlainTextUpdateLeaf(input.symbol.target)
+		? domTextLeafBody(
+				exportName,
+				input.symbol.hostNodeId,
+				projected ? 'marklessUpdateChildText' : 'marklessUpdateText',
+				projected ? '@markless/web/fns/update-child-text' : '@markless/web/fns/update-text',
+			)
 		: [
-				...(input.symbol.target.kind === 'text' &&
-				(input.symbol.target.textNode !== undefined || input.symbol.target.sibling !== undefined)
-					? [
-							moduleImportNode({
-								kind: 'named',
-								...(input.symbol.target.textNode !== undefined
-									? { localName: 'marklessTextNode', source: '@markless/web/fns/text-node' }
-									: {
-											localName: 'marklessSiblingText',
-											source: '@markless/web/fns/sibling-text',
-										}),
-							}),
-						]
+				...(finder
+					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
 					: []),
 				exportNamedDeclarationNode(
 					functionDeclarationNode(
@@ -2924,18 +2921,46 @@ function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 		target.suffix === undefined &&
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
-		target.textNode === undefined &&
-		target.sibling === undefined
+		textNodeFinder(target) === null
 	);
 }
 
-function domTextLeafBody(exportName: string, hostNodeId: string): EmissionNode[] {
+/** The runtime helper that finds the one text node a write owns; absent when it owns its element's whole text. */
+function textNodeFinder(
+	target: DomTextTarget,
+): { readonly localName: string; readonly source: string; readonly argument: EmissionNode } | null {
+	if (target.textNode !== undefined)
+		return {
+			localName: 'marklessTextNode',
+			source: '@markless/web/fns/text-node',
+			argument:
+				target.textNode < 0
+					? unaryNode('-', literalNode(-target.textNode))
+					: literalNode(target.textNode),
+		};
+	if (target.sibling !== undefined)
+		return {
+			localName: 'marklessSiblingText',
+			source: '@markless/web/fns/sibling-text',
+			argument: literalNode(target.sibling),
+		};
+	if (target.mark !== undefined)
+		return {
+			localName: 'marklessMarkedText',
+			source: '@markless/web/fns/marked-text',
+			argument: literalNode(target.mark),
+		};
+	return null;
+}
+
+function domTextLeafBody(
+	exportName: string,
+	hostNodeId: string,
+	localName: string,
+	source: string,
+): EmissionNode[] {
 	return [
-		moduleImportNode({
-			kind: 'named',
-			localName: 'marklessUpdateText',
-			source: '@markless/web/fns/update-text',
-		}),
+		moduleImportNode({ kind: 'named', localName, source }),
 		withLeadingBlockComment(
 			exportNamedDeclarationNode(
 				functionDeclarationNode(
@@ -2943,7 +2968,7 @@ function domTextLeafBody(exportName: string, hostNodeId: string): EmissionNode[]
 					['context'],
 					[
 						returnStatementNode(
-							callNode(identifierNode('marklessUpdateText'), [
+							callNode(identifierNode(localName), [
 								identifierNode('context'),
 								literalNode(hostNodeId),
 							]),
@@ -2968,15 +2993,22 @@ function domJournalEntryNode(
 	const target = symbol.target;
 
 	if (target.kind === 'text') {
+		const finder = textNodeFinder(target);
 		return objectNode([
 			propertyNode('type', literalNode('setText')),
 			propertyNode('locator', locator),
 			propertyNode('value', textDomUpdateValueNode(target)),
-			...(target.textNode !== undefined
-				? [propertyNode('node', textNodeLocatorNode(target.textNode))]
-				: target.sibling !== undefined
-					? [propertyNode('node', siblingTextLocatorNode(target.sibling))]
-					: []),
+			...(finder
+				? [
+						propertyNode(
+							'node',
+							arrowFunctionNode(
+								['host'],
+								callNode(identifierNode(finder.localName), [identifierNode('host'), finder.argument]),
+							),
+						),
+					]
+				: []),
 		]);
 	}
 
@@ -3007,23 +3039,6 @@ function domJournalEntryNode(
 		propertyNode('name', literalNode(target.kind === 'style' ? 'style' : target.name)),
 		propertyNode('value', domUpdateValueNode()),
 	]);
-}
-
-/** `(host) => marklessTextNode(host, <textNode>)`. */
-function textNodeLocatorNode(textNode: number): EmissionNode {
-	const at = textNode < 0 ? unaryNode('-', literalNode(-textNode)) : literalNode(textNode);
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessTextNode'), [identifierNode('host'), at]),
-	);
-}
-
-/** `(host) => marklessSiblingText(host, <side>)`. */
-function siblingTextLocatorNode(side: 'previous' | 'next'): EmissionNode {
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessSiblingText'), [identifierNode('host'), literalNode(side)]),
-	);
 }
 
 /** `context.domUpdate?.hostNodeId ?? "<hostNodeId>"`. */
