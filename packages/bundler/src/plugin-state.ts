@@ -20,6 +20,7 @@ import { hasExecutionLogModuleHook, requalifyExecutionLogModuleHook } from './ex
 import { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import { RunningSourceCompiles } from './source-compiles.ts';
 import { symbolExecutionLogId } from './module-id.ts';
+import type { PackageVerdicts } from './hooks/server-module-imports.ts';
 import type {
 	MarklessEnvironment,
 	MarklessModuleLinkArtifact,
@@ -110,6 +111,7 @@ export function createPluginState() {
 	const scriptRenderedExports = new Map<string, Promise<readonly string[] | undefined>>();
 	// Plain script module -> the ids it imports, once its imports have resolved.
 	const scriptImports = new Map<string, ReadonlySet<string>>();
+	const packageVerdicts: PackageVerdicts = new Map();
 	const executionLogEstimatedSizes = new Map<string, number>();
 	// Every id this build injects a hook for, keyed to the module it was injected
 	// into: the size map owes an entry to each one the bundle actually carries.
@@ -150,6 +152,7 @@ export function createPluginState() {
 		transformedClientPrimarySources,
 		scriptRenderedExports,
 		scriptImports,
+		packageVerdicts,
 		executionLogEstimatedSizes,
 		executionLogEmittedIds,
 		regeneratingVirtualModules,
@@ -166,6 +169,7 @@ export function createPluginState() {
 			transformedClientPrimarySources.clear();
 			scriptRenderedExports.clear();
 			scriptImports.clear();
+			packageVerdicts.clear();
 			virtualModules.clear();
 			moduleMetadata.clear();
 			moduleLinkArtifactsByEnvironment.clear();

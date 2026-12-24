@@ -54,7 +54,7 @@ test('an import reaches server code through app modules, never through a dynamic
 			{ localName: 'Shape', source: '../lib/env.ts', kind: 'named', typeOnly: true },
 			{ localName: 'Child', source: './Child.tsrx', kind: 'default' },
 		],
-		{ root, envDir: root },
+		{ root, envDir: root, packages: new Map() },
 	);
 	expect(found.toSorted()).toEqual(['../.env', '../lib/node.ts', '../lib/through.ts']);
 });
@@ -81,7 +81,50 @@ test('a package that needs Node in the browser makes the module importing it ser
 			{ localName: 'wait', source: '../lib/later.ts', kind: 'named' },
 			{ localName: 'ask', source: 'host', kind: 'named' },
 		],
-		{ root, envDir: root },
+		{ root, envDir: root, packages: new Map() },
 	);
 	expect(found.toSorted()).toEqual(['../server/who.ts', 'host']);
+});
+
+test('a package is read once for a whole build, and again only when a workspace file of it changes', async () => {
+	const root = await project({
+		'app/lib/a.ts': "import { ask } from 'linked';\nexport const a = () => ask();\n",
+		'app/lib/b.ts': "import { ask } from 'linked';\nexport const b = () => ask();\n",
+		'packages/linked/index.js': "export { ask } from './inner.js';\n",
+		'packages/linked/inner.js': 'export const ask = () => 1;\n',
+	});
+	const app = join(root, 'app');
+	const packages = new Map();
+	const ask = async (source: string) => {
+		const resolved: string[] = [];
+		const watched: string[] = [];
+		const found = await serverModuleImports(
+			{
+				addWatchFile: (file: string) => void watched.push(file.slice(root.length + 1)),
+				resolve: async (specifier: string, importer?: string) => {
+					resolved.push(specifier);
+					return {
+						id: specifier.startsWith('.')
+							? resolve(dirname(importer!), specifier)
+							: join(root, 'packages', specifier, 'index.js'),
+					};
+				},
+			},
+			join(app, 'pages/index.tsrx'),
+			[{ localName: 'x', source, kind: 'named' }],
+			{ root: app, envDir: app, packages },
+		);
+		return { found, resolved, watched };
+	};
+	expect(await ask('../lib/a.ts')).toEqual({
+		found: [],
+		resolved: ['../lib/a.ts', 'linked', './inner.js'],
+		watched: ['app/lib/a.ts', 'packages/linked/index.js', 'packages/linked/inner.js'],
+	});
+	expect((await ask('../lib/b.ts')).resolved).toEqual(['../lib/b.ts', 'linked']);
+	await writeFile(
+		join(root, 'packages/linked/inner.js'),
+		"import { AsyncLocalStorage } from 'node:async_hooks';\nexport const ask = () => new AsyncLocalStorage();\n",
+	);
+	expect((await ask('../lib/b.ts')).found).toEqual(['../lib/b.ts']);
 });

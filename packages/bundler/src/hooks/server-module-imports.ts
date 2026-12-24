@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute } from 'pathe';
-import type { SemanticModuleImport } from '@markless/compiler';
+import type { ModuleCallReach, SemanticModuleImport } from '@markless/compiler';
 import { isAppModule } from '../build/byte-attribution.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import {
@@ -17,6 +17,16 @@ const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 export type ServerModuleWalk = {
 	readonly root: string | undefined;
 	readonly envDir: string | undefined;
+	/** What this build found about each package, by the file an import of it leads to. */
+	readonly packages: PackageVerdicts;
+};
+
+export type PackageVerdicts = Map<string, Promise<PackageVerdict>>;
+
+type PackageVerdict = {
+	readonly needsNode: boolean;
+	// The files read that a person may edit, as a workspace package's are, with the facts the verdict rests on.
+	readonly editable: ReadonlyMap<string, ModuleCallReach | undefined>;
 };
 
 const ownCodeByFile = new Map<
@@ -79,7 +89,7 @@ async function reachesServerCode(
 	)
 		return false;
 	visited.add(file);
-	if (!isAppModule(file, walk.root)) return packageNeedsNode(context, file);
+	if (!isAppModule(file, walk.root)) return packageNeedsNode(context, file, walk.packages);
 	context.addWatchFile?.(file);
 	if (ownCodeIsServerOnly(file, walk.root)) return true;
 	for (const entry of moduleCallReachOf(file)?.imports ?? []) {
@@ -89,27 +99,39 @@ async function reachesServerCode(
 	return false;
 }
 
-const needsNodeByEntry = new WeakMap<LinkResolveContext, Map<string, Promise<boolean>>>();
-
-function packageNeedsNode(context: LinkResolveContext, entry: string): Promise<boolean> {
-	let byEntry = needsNodeByEntry.get(context);
-	if (!byEntry) needsNodeByEntry.set(context, (byEntry = new Map()));
-	let needs = byEntry.get(entry);
-	if (!needs) byEntry.set(entry, (needs = importsNode(context, entry)));
-	return needs;
+async function packageNeedsNode(
+	context: LinkResolveContext,
+	entry: string,
+	packages: PackageVerdicts,
+): Promise<boolean> {
+	const read = () => {
+		const reading = importsNode(context, entry);
+		packages.set(entry, reading);
+		reading.catch(() => packages.delete(entry));
+		return reading;
+	};
+	let verdict = await (packages.get(entry) ?? read());
+	if ([...verdict.editable].some(([file, facts]) => moduleCallReachOf(file) !== facts))
+		verdict = await read();
+	for (const file of verdict.editable.keys()) context.addWatchFile?.(file);
+	return verdict.needsNode;
 }
 
 // A bare `buffer` or `events` can be an installed polyfill, so inside a package only what the import resolves to counts.
-async function importsNode(context: LinkResolveContext, entry: string): Promise<boolean> {
+async function importsNode(context: LinkResolveContext, entry: string): Promise<PackageVerdict> {
+	const editable = new Map<string, ModuleCallReach | undefined>();
 	const seen = new Set([entry]);
 	let wave = [entry];
 	while (wave.length > 0) {
-		const imports = wave.flatMap((file) =>
-			(moduleCallReachOf(file)?.imports ?? []).flatMap((entry) =>
+		const imports = wave.flatMap((file) => {
+			const facts = moduleCallReachOf(file);
+			if (!file.includes('/node_modules/')) editable.set(file, facts);
+			return (facts?.imports ?? []).flatMap((entry) =>
 				entry.dynamic ? [] : [{ file, specifier: entry.specifier }],
-			),
-		);
-		if (imports.some(({ specifier }) => specifier.startsWith('node:'))) return true;
+			);
+		});
+		if (imports.some(({ specifier }) => specifier.startsWith('node:')))
+			return { needsNode: true, editable };
 		const ids = await Promise.all(
 			imports.map(async ({ file, specifier }) => {
 				const resolved = await context.resolve(specifier, file, {
@@ -122,13 +144,13 @@ async function importsNode(context: LinkResolveContext, entry: string): Promise<
 		wave = [];
 		for (const id of ids) {
 			if (id === undefined) continue;
-			if (isBrowserExternal(id)) return true;
+			if (isBrowserExternal(id)) return { needsNode: true, editable };
 			if (seen.has(id) || pathname(id) !== id || !isAbsolute(id) || !SCRIPT_FILE.test(id)) continue;
 			seen.add(id);
 			wave.push(id);
 		}
 	}
-	return false;
+	return { needsNode: false, editable };
 }
 
 function ownCodeIsServerOnly(file: string, root: string | undefined): boolean {
