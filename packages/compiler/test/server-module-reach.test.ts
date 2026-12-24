@@ -170,6 +170,65 @@ export default function Report() @{
 	]);
 });
 
+test.each([
+	['a function with overloads', 'function rowsOf(id: string): number;\nfunction rowsOf(id: number): number;\nfunction rowsOf(id: any) { return sizeOf(id); }', 'rowsOf(3)', 'rowsOf(4)'],
+	['functions that call each other', 'function even(n) { return n ? odd(n - 1) : sizeOf(); }\nfunction odd(n) { return even(n - 1); }', 'even(3)', 'odd(3)'],
+	['functions that call each other, asked the other way round', 'function odd(n) { return even(n - 1); }\nfunction even(n) { return n ? odd(n - 1) : sizeOf(); }', 'odd(3)', 'even(3)'],
+	['a variable given its value later', 'let db;\ndb = sizeOf();', 'db.first()', 'db.second()'],
+	['a variable a function fills', 'let db;\nfunction open() { ({ db } = sizeOf()); }', 'db.first()', 'db.second()'],
+])('a server read is found through %s', async (_name, helpers, first, second) => {
+	const { reach: result } = await reach(`
+import { computed } from '@markless/core';
+import { sizeOf } from '${SERVER}';
+${helpers}
+export default function Report() @{
+	const one = computed(async () => ${first});
+	const two = computed(async () => ${second});
+	<main>@try { <p>{one}{two}</p> } @pending { <p>Loading</p> }</main>
+}
+`);
+	expect(result.pageReloads.map((read) => read.graphNodeId)).toEqual(['computed:one', 'computed:two']);
+});
+
+test('a name another component uses for something else changes no verdict', async () => {
+	const page = (prop: string) => `
+import { computed, state } from '@markless/core';
+import { sizeOf } from '${SERVER}';
+function label(id: string) { return 'n' + id; }
+function Count({ ${prop} }: { ${prop}: unknown }) @{
+	<b>{${prop}}</b>
+}
+export function Card({ id }: { id: string }) @{
+	const key = computed(() => label(id));
+	const card = computed(async () => sizeOf(key));
+	<div>@try { <p>{card.name}</p> } @pending { <i>wait</i> }</div>
+}
+export default function Report() @{
+	const rows = computed(() => sizeOf());
+	let list = state(rows);
+	<main><Count ${prop}={list} /><Card id="a" /><button onClick={() => { list++; }}>{list}</button></main>
+}
+`;
+	const verdict = async (prop: string) => {
+		const { serverModuleReach } = await compileTsrxModule({
+			filename: 'pages/report.tsrx',
+			source: page(prop),
+			symbols: [],
+			serverModuleImports: [SERVER],
+			childServerReads: { refused: [] },
+		});
+		return serverModuleReach;
+	};
+	const apart = await verdict('n');
+	expect(apart.browserRunSites).toEqual([]);
+	expect(apart.pageReloads).toEqual([
+		expect.objectContaining({ needs: { componentName: 'Card', props: ['id'] } }),
+	]);
+	expect(await verdict('rows')).toEqual(apart);
+	expect(await verdict('label')).toEqual(apart);
+	expect(await verdict('sizeOf')).toEqual(apart);
+});
+
 test('the same server import read before the page is shown and in a handler names the handler only', async () => {
 	const { reach: result, beforeShownKinds } = await reach(`
 import { state } from '@markless/core';
@@ -246,6 +305,62 @@ test('a page reload runner asks the page for its own node and imports nothing of
 	expect(source).toContain('marklessAskPage(context, "computed:total")');
 	expect(source).toContain('from "@markless/web/fns/ask-page"');
 	expect(source).not.toContain('server');
+});
+
+test('a component that uses a shared() holding a server read asks the page after a save, as one with its own read does', async () => {
+	const read = `const total = computed(async () => totalFor(2));`;
+	const load = `import { totalFor } from '${SERVER}';`;
+	const compile = (filename: string, source: string, stores?: Awaited<ReturnType<typeof compileTsrxModule>>) =>
+		compileTsrxModule({
+			filename,
+			source,
+			symbols: [],
+			serverModuleImports: [SERVER],
+			...(stores && { importedModuleInterfaces: { './stores.tsrx': stores.moduleGraphInterface } }),
+		});
+	const page = (head: string, body: string, value: string) => `
+import { computed, shared, state } from '@markless/core';
+${head}
+export function Quiet() @{
+	<p>quiet</p>
+}
+export default function Report() @{
+	${body}
+	let sent = state(0);
+	<main>
+		@try { <p>{${value}}</p> } @pending { <p>Loading</p> }
+		<button onClick={() => sent++}>{sent}</button>
+	</main>
+}
+`;
+	const definitions = `
+export const direct = shared(() => { ${read} return { total }; });
+export const through = shared(() => { const inner = direct(); return { total: computed(() => inner.total) }; });
+export const plain = shared(() => { const total = state(1); return { total }; });`;
+	const stores = await compile(
+		'src/stores.tsrx',
+		`import { computed, shared, state } from '@markless/core';\n${load}${definitions}`,
+	);
+	const verdict = async (source: string) => {
+		const compiled = await compile('src/report.tsrx', source, stores);
+		return {
+			asks: compiled.moduleGraphInterface.render.components.flatMap((component) =>
+				component.asksPage ? [component.componentName] : [],
+			),
+			plans: compiled.runtimeDemandMaps['plain-ssr'].actions.map((action) => action.plan?.kind),
+			reloads: compiled.serverModuleReach.pageReloads.length,
+		};
+	};
+	const own = await verdict(page(load, read, 'total'));
+	expect(own.asks).toEqual(['Report']);
+	expect(own.reloads).toBe(1);
+	for (const name of ['direct', 'through']) {
+		const imported = `import { ${name} } from './stores.tsrx';`;
+		expect(await verdict(page(imported, `const store = ${name}();`, 'store.total')), name).toEqual(own);
+	}
+	expect(await verdict(page(load + definitions, 'const store = direct();', 'store.total'))).toEqual(own);
+	const plain = await verdict(page(`import { plain } from './stores.tsrx';`, 'const store = plain();', 'store.total'));
+	expect([plain.asks, plain.reloads]).toEqual([[], 0]);
 });
 
 test('a module with no server module import gets the empty fact', async () => {

@@ -6,13 +6,15 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { propDecidedArm } from './found-defects/prop-decided-arm.ts';
 import { saveFromArrow } from './found-defects/save-from-arrow.ts';
+import { widgetPerArm } from './found-defects/widget-per-arm.ts';
 import { buildProduction, visitPage, writeApp, writeSharedApp } from './found-defects/write-shared-app.ts';
 
-// One build serves both sets. They stay out of app-found-defects, whose build is already the largest of its shard.
+// One build serves these sets. They stay out of app-found-defects, whose build is already the largest of its shard and
+// must not need the runtime for shared() state in an @if, which these switch on.
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const sets = [saveFromArrow, propDecidedArm];
+const sets = [saveFromArrow, propDecidedArm, widgetPerArm];
 let root: string;
 let browser: Browser;
 let app: BuiltServer;

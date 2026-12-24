@@ -168,6 +168,12 @@ function bridgeBeforeRunHalf(loads: ('fails' | 'loads')[]) {
 			pushState(state: unknown) {
 				this.state = state;
 			},
+			back() {
+				queueMicrotask(() => {
+					this.state = null;
+					dispatch('popstate', { composedPath: () => [], stopImmediatePropagation: () => {} });
+				});
+			},
 		},
 		navigator: {},
 		performance: { now: () => ++now, getEntriesByName: () => [], getEntriesByType: () => [] },
@@ -296,6 +302,7 @@ describe('router link bridge after a failed run-half load', () => {
 		bridge.dispatch('click');
 		await bridge.settled();
 		bridge.deadline();
+		await bridge.settled();
 		expect(bridge.left).toEqual(['http://router.test/about']);
 	});
 

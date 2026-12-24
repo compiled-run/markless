@@ -37,10 +37,14 @@ ${page}`);
 	expect(result.moduleGraphInterface.behaviorCallbacks).toBeUndefined();
 });
 
-test('an onVisible that calls a callback prop asks for the callback runtime', async () => {
+test.each([
+	['calls a callback prop', '{ id, onSeen }', '() => onSeen(id)'],
+	['is a callback prop', '{ id, onSeen }', 'onSeen'],
+	['is a callback prop read off the props', 'props', 'props.onSeen'],
+])('an onVisible that %s asks for the callback runtime', async (_name, props, handler) => {
 	const result = await compile(`
 import { state } from '@markless/core';
-function Watch({ id, onSeen }) @{ <i onVisible={() => onSeen(id)}>{id}</i> }
+function Watch(${props}) @{ <i onVisible={${handler}}>seen</i> }
 ${page}`);
 	expect(result.moduleGraphInterface.behaviorCallbacks).toBe(true);
 });

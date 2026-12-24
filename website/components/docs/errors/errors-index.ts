@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 370,
+	total: 369,
 	guided: 68,
 	groups: [
 		{
@@ -1738,14 +1738,6 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a behavior’s element is missing markless_csr_behavior_host_missing a markless runtime error from @markless/web.',
-				},
-				{
-					code: 'MARKLESS_PRERENDER_PROJECTED_PROP_READ',
-					title: 'A browser-built row reads its owner’s prop',
-					chip: 'error',
-					kind: 'runtime error',
-					guided: false,
-					words: 'a browser-built row reads its owner’s prop markless_prerender_projected_prop_read a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_PRERENDER_OWNER_UNPLACED',

@@ -3,6 +3,7 @@ import { marklessElementAt } from '../resume-anchor-census.ts';
 import { protocolRowSegment } from '../../../serializer/src/protocol-instance-path.ts';
 import {
 	findRepeatItemByKey,
+	itemCopy,
 	readKeyedRepeatCollection,
 	type RowScopedRepeat,
 	wireKeyedRepeats,
@@ -12,23 +13,20 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRepeatRowHook,
 } from '../resume-types.ts';
+import type { SsrDataRow } from '../ssr-data/renderer.ts';
 
 // `rowCollection` reads a nested list written as an expression, once its module and reader have loaded.
 type WireInput = Parameters<typeof wireKeyedRepeats>[0] & {
 	readonly rowCollection?: Awaited<ReturnType<RowCollections>>;
 };
 // `locals` answers the items of the rows enclosing an instance, for its row handlers;
-// `rowOuter` the enclosing row, by its authored repeat id, for its row slots.
-type NestedRecord = RowScopedRepeat & {
+// `rowOuter` the enclosing row, by its authored repeat id, for what its rows show;
+// `servedOuter` that row as the instance's first rows show it.
+export type NestedRecord = RowScopedRepeat & {
 	readonly locals?: () => object;
 	readonly authoredId?: string;
-	readonly rowOuter?: () => RowOuter;
-};
-type RowOuter = {
-	readonly repeatId: string;
-	readonly repeatItem: unknown;
-	readonly repeatIndex: number;
-	readonly repeatOuter: RowOuter | undefined;
+	readonly rowOuter?: () => SsrDataRow;
+	readonly servedOuter?: unknown;
 };
 type Scoped = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
 type RowCollections = typeof import('./nested-row-collection.ts').nestedRowCollections;
@@ -168,17 +166,20 @@ function nestedInstance(
 	const { enclosingRow, ...own } = record;
 	const enclosingId = enclosingRow?.repeatId ?? enclosing.id,
 		prefix = enclosingRow?.prefix ?? '';
+	const rowOuter = (): SsrDataRow => ({
+		repeatId: enclosingId,
+		repeatKey: rowKey,
+		repeatItem: item(),
+		repeatIndex: readKeyedRepeatCollection(graph, enclosing).indexOf(item()),
+		repeatOuter: enclosing.rowOuter?.(),
+	});
 	const instance: NestedRecord = {
 		...own,
 		rowPath: (enclosing.rowPath ?? '') + protocolRowSegment(rowKey),
 		locals: () => ({ ...enclosing.locals?.(), [enclosing.itemName]: item() }),
 		authoredId: record.id.slice(prefix.length),
-		rowOuter: () => ({
-			repeatId: enclosingId,
-			repeatItem: item(),
-			repeatIndex: readKeyedRepeatCollection(graph, enclosing).indexOf(item()),
-			repeatOuter: enclosing.rowOuter?.(),
-		}),
+		rowOuter,
+		...(record.readsOuterRow && { servedOuter: itemCopy(rowOuter()) }),
 	};
 	const itemPath = enclosingRow?.itemPath;
 	if (!itemPath) return instance;

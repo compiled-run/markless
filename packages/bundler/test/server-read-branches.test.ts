@@ -47,7 +47,7 @@ export const panel = shared(() => {
 `;
 
 // Each file compiled as the client build does, with the interfaces and child files the files before it published.
-async function registryOf(files: Readonly<Record<string, string>>): Promise<PropFlowRegistry> {
+async function registryOf(files: Readonly<Record<string, string>>, pages = ['page.tsrx'], notYetRecorded?: string): Promise<PropFlowRegistry> {
 	const registry = new PropFlowRegistry();
 	const interfaces: Record<string, never> = {};
 	for (const [name, source] of Object.entries(files)) {
@@ -57,13 +57,14 @@ async function registryOf(files: Readonly<Record<string, string>>): Promise<Prop
 			source,
 			environment: 'client',
 			symbols: [],
-			routeRoot: name === 'page.tsrx',
+			routeRoot: pages.includes(name),
+			...(pages.includes(name) && { pageAddressProps: [{ exportName: 'default', propName: 'url' }] }),
 			serverModuleImports: [SERVER],
 			serverReadFacts: moduleServerReads,
 			importedModuleInterfaces: interfaces,
 		} as never);
 		interfaces[`./${name}`] = transformed.moduleGraphInterface as never;
-		registry.record(
+		if (name !== notYetRecorded) registry.record(
 			`/app/${name}`,
 			transformed.propFlow!,
 			new Map(
@@ -76,8 +77,8 @@ async function registryOf(files: Readonly<Record<string, string>>): Promise<Prop
 	return registry;
 }
 
-const messages = async (files: Readonly<Record<string, string>>) =>
-	(await registryOf(files)).serverReadRefusals().map((refusal) => refusal.message);
+const messages = async (files: Readonly<Record<string, string>>, pages?: string[], notYetRecorded?: string) =>
+	(await registryOf(files, pages, notYetRecorded)).serverReadRefusals().map((refusal) => refusal.message);
 
 const toggle = '<button onClick={() => (open = !open)}>Toggle</button>';
 const OPEN = `${READ}\n\tlet open = state(false);`;
@@ -192,4 +193,102 @@ test('a component that reads server code, rendered in two closed branches, is re
 	expect(found).toHaveLength(1);
 	expect(found[0]).toContain('@if (open)');
 	expect(found[0]).toContain('@if (wide)');
+});
+
+const STORE = `const store = shared(() => { ${READ} return { stock }; });`;
+const OUTER = 'const outer = shared(() => { const inner = store(); return { stock: computed(() => inner.stock) }; });';
+const HELD = '@try { <p>{held.stock}</p> } @catch { <p>Unavailable</p> }';
+const HOLDS = 'const held = store();';
+const sharedPage = (markup: string, body = HOLDS, more = '') => `
+import { computed, shared, state } from '@markless/core';
+import { countStock } from '${SERVER}';
+${STORE}
+${OUTER}
+function Shows() @{
+	${HOLDS}
+	${HELD}
+}
+${more}
+export default function Page() @{
+	${body}
+	let open = state(false);
+	<main>${toggle} ${markup}</main>
+}
+`;
+const wrapper = 'function Wrapper() @{ <section><Shows /></section> }';
+
+test.each([
+	['its own page only in a branch the browser opens', sharedPage(`@if (open) { ${HELD} }`), ['its @try is only inside @if (open)']],
+	['a component only a closed branch renders', sharedPage('@if (open) { <Shows /> }', ''), ['<Page> renders <Shows> only inside @if (open)']],
+	['a component two levels below that branch', sharedPage('@if (open) { <Wrapper /> }', '', wrapper), ['<Page> renders <Wrapper> only inside @if (open)']],
+	['two closed places', sharedPage(`@if (open) { ${HELD} } @if (open) { <Shows /> }`), ['its @try is only inside', '<Page> renders <Shows> only inside', 'Fix one of them']],
+])('a shared() server read shown by %s is refused once, naming the definition', async (_, source, told) => {
+	const found = await messages({ 'page.tsrx': source });
+	expect(found).toHaveLength(1);
+	expect(found[0]).toContain('the async computed "stock" of shared() `store`, used in /app/page.tsrx, reads server code');
+	for (const text of told) expect(found[0]).toContain(text);
+});
+
+test('a shared() server read reached through another definition is refused too', async () => {
+	expect(await messages({ 'page.tsrx': sharedPage(`@if (open) { ${HELD} }`, 'const held = outer();') })).toHaveLength(1);
+});
+
+test.each([
+	['the page shows it outside the branch', sharedPage(`${HELD} @if (open) { ${HELD} }`)],
+	['the page shows it and a closed branch renders a component that does', sharedPage(`${HELD} @if (open) { <Shows /> }`)],
+	['another component shows it', sharedPage(`<Shows /> @if (open) { ${HELD} }`)],
+	['a component further down shows it', sharedPage(`<Wrapper /> @if (open) { ${HELD} }`, HOLDS, wrapper)],
+	['nothing shows it', sharedPage('<p>Quiet</p>')],
+])('a shared() server read behind a closed branch builds when %s', async (_, source) => {
+	expect(await messages({ 'page.tsrx': source })).toEqual([]);
+});
+
+const TAKEN = '@try { <p>{stock}</p> } @catch { <p>Unavailable</p> }';
+
+test.each([
+	['out of the call', 'const { stock } = store();', TAKEN],
+	['out of the held value', `${HOLDS} const { stock } = held;`, TAKEN],
+	['by a member', `${HOLDS} const stock = held.stock;`, TAKEN],
+	['out of the call, under another name', 'const { stock: left } = store();', TAKEN.replace('{stock}', '{left}')],
+])('a shared() server read taken %s is judged as the value itself, in one file and across two', async (_, taken, markup) => {
+	const closed = sharedPage(`@if (open) { ${markup} }`, taken);
+	const shown = sharedPage(`<Shows /> @if (open) { ${HELD} }`).replace(`${HOLDS}\n\t${HELD}`, `${taken}\n\t${markup}`);
+	expect(shown).toContain(`${taken}\n\t${markup}`);
+	for (const split of [false, true]) {
+		const files = (page: string): Record<string, string> =>
+			split
+				? {
+						'stores.tsrx': `import { computed, shared } from '@markless/core';\nimport { countStock } from '${SERVER}';\nexport ${STORE}\n`,
+						'page.tsrx': page.replace(STORE, "import { store as shop } from './stores.tsrx';").replaceAll('store()', 'shop()'),
+					}
+				: { 'page.tsrx': page };
+		expect(await messages(files(closed))).toEqual([expect.stringContaining('the async computed "stock" of shared() `store`')]);
+		expect(await messages(files(shown))).toEqual([]);
+	}
+});
+
+test('one page showing a shared() server read does not load it for another page', async () => {
+	const stores = `import { computed, shared } from '@markless/core';\nimport { countStock } from '${SERVER}';\nexport ${STORE}\n`;
+	const using = (markup: string) => `
+import { state } from '@markless/core';
+import { store } from './stores.tsrx';
+export default function Page() @{
+	${HOLDS}
+	let open = state(false);
+	<main>${toggle} ${markup}</main>
+}
+`;
+	const pages = ['page.tsrx', 'other.page.tsrx'];
+	const closed = using(`@if (open) { ${HELD} }`);
+	const found = await messages({ 'stores.tsrx': stores, 'page.tsrx': closed, 'other.page.tsrx': using(HELD) }, pages);
+	expect(found).toEqual([expect.stringContaining('/app/page.tsrx:')]);
+	// A top component that is no page, as a layout, may be on screen with the page.
+	expect(await messages({ 'stores.tsrx': stores, 'page.tsrx': closed, 'layout.tsrx': using(HELD) }, pages)).toEqual([]);
+});
+
+test('in dev, a shared() server read is not refused while a component of the page is not compiled yet', async () => {
+	const source = sharedPage(`<Later /> @if (open) { ${HELD} }`).replace(STORE, `import { Later } from './later.tsrx';\n${STORE}`);
+	const files = { 'later.tsrx': 'export function Later() @{ <p>Later</p> }\n', 'page.tsrx': source };
+	expect(await messages(files, undefined, 'later.tsrx')).toEqual([]);
+	expect(await messages(files)).toHaveLength(1);
 });

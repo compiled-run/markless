@@ -326,6 +326,7 @@ const reloadApp = () =>
 		'child-read-loaded',
 		'child-read-behind-if',
 		'child-read-beside-count',
+		'child-read-shared',
 		'server-read-streaming',
 		'server-read-node-package',
 	).then(async (root) => {
@@ -1158,7 +1159,9 @@ describe('a server read that follows the page address asks the page, never runni
 			await page.tab.waitForLoadState('networkidle');
 			const values = page.requests.filter((request) => request.values !== undefined);
 			expect(values.map((request) => request.path)).toEqual(['/server-read-address-page?page=2']);
-			expect(page.requests.filter((request) => request.path.startsWith('/_markless/fragment/')).map((request) => request.values)).not.toContain(expect.anything());
+			const navigations = page.requests.filter((request) => request.path.startsWith('/_markless/fragment/'));
+			expect(navigations.length).toBeGreaterThan(0);
+			expect(navigations.filter((request) => request.values !== undefined)).toEqual([]);
 			expect(page.errors).toEqual([]);
 		} finally {
 			await page.close();
@@ -1366,6 +1369,25 @@ describe('a server read in a child whose props the server knows asks the page', 
 			await expect.poll(() => notes(page.tab)).toEqual([`first: 0 saved (${size})`]);
 			await page.tab.click('[data-save]');
 			await expect.poll(() => notes(page.tab)).toEqual([`first: 1 saved (${size})`]);
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
+	test('a shared() read a child shows: a branch of the page that opens shows it without asking, and a save changes both', async () => {
+		const page = await openReloadApp('child-read-shared');
+		const shown = () => page.tab.locator('[data-summary], [data-details]').allTextContents();
+		try {
+			await page.tab.click('[data-open]');
+			await expect.poll(shown).toEqual(['total: 0 saved', 'total: 0 saved']);
+			expect(page.requests).toEqual([]);
+			await page.tab.click('[data-save]');
+			await expect.poll(shown).toEqual(['total: 1 saved', 'total: 1 saved']);
+			expect(page.requests.map(({ method, path }) => [method, path])).toEqual([
+				['POST', '/api/rows'],
+				['GET', '/child-read-shared'],
+			]);
 			expect(page.errors).toEqual([]);
 		} finally {
 			await page.close();

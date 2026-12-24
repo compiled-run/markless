@@ -52,6 +52,14 @@ export type ModuleServerReads = {
 		readonly needs?: PageReload['needs'];
 		readonly shownIn: ReadonlyArray<ReadonlyArray<BranchGate>>;
 	}>;
+	/** The same for values of a shared() definition, one entry per component that shows one: together they decide whether a page loads it. */
+	readonly sharedReads: ReadonlyArray<{
+		readonly componentName: string;
+		readonly name: string;
+		readonly definitionName: string;
+		readonly graphNodeId: string;
+		readonly shownIn: ReadonlyArray<ReadonlyArray<BranchGate>>;
+	}>;
 	/** The component the host renders as a page, and the props it derives from the page address alone. */
 	readonly page?: { readonly componentName: string; readonly addressProps: ReadonlyArray<string> };
 	/** Per component edge, every prop it passes that is not a constant; `*` stands for a spread. */
@@ -96,6 +104,8 @@ export function moduleServerReads(
 	const chunks = new Map(graph.markup.chunks.map((chunk) => [chunk.id, chunk]));
 	const branches = new Map(compiled.renderData.branches.map((branch) => [branch.branchSiteId, branch]));
 	const boundaryGates = new Map<string, ReadonlyArray<BranchGate>>();
+	const boundaryComponents = new Map<string, string>();
+	let visited = '';
 	const edgeGates: Record<string, ReadonlyArray<BranchGate>> = {};
 
 	const branchGate = (siteId: string, arm: number): BranchGate => {
@@ -137,6 +147,7 @@ export function moduleServerReads(
 			}
 			case 'async':
 				boundaryGates.set(slot.boundaryId, gates);
+				boundaryComponents.set(slot.boundaryId, visited);
 				visit(slot.armTemplateIds.try, gates);
 				for (const [armId, construct] of [
 					[slot.armTemplateIds.pending, '@pending'],
@@ -154,7 +165,10 @@ export function moduleServerReads(
 			default:
 		}
 	};
-	for (const component of graph.components) visit(`template:${component.name}`, []);
+	for (const component of graph.components) {
+		visited = component.name;
+		visit(`template:${component.name}`, []);
+	}
 
 	const waitsOn = (graphNodeId: string, wanted: string, seen = new Set<string>()): boolean => {
 		if (graphNodeId === wanted) return true;
@@ -171,15 +185,35 @@ export function moduleServerReads(
 			exportName === pageComponent.exportName ? [propName] : [],
 		),
 	};
+	const { pageReloads } = compiled.serverModuleReach;
+	const shownIn = (graphNodeId: string, componentName?: string) =>
+		compiled.payloadArena.view.asyncBoundaries.flatMap((boundary) => {
+			const gates = boundaryGates.get(boundary.id);
+			return gates &&
+				(componentName === undefined || boundaryComponents.get(boundary.id) === componentName) &&
+				boundary.asyncReads.some((read) => waitsOn(read.graphNodeId, graphNodeId))
+				? [gates]
+				: [];
+		});
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	const definitionNames = new Map(
+		[...(graph.composedSharedInstances ?? []), ...graph.sharedInstances].map((instance) => [instance.definitionId, instance.definitionName]),
+	);
 	return {
-		reads: compiled.serverModuleReach.pageReloads.flatMap(({ graphNodeId, needs }) => {
+		reads: pageReloads.flatMap(({ graphNodeId, needs }) => {
 			const binding = bindings.get(graphNodeId);
 			if (!binding?.componentName) return [];
-			const shownIn = compiled.payloadArena.view.asyncBoundaries.flatMap((boundary) => {
-				const gates = boundaryGates.get(boundary.id);
-				return gates && boundary.asyncReads.some((read) => waitsOn(read.graphNodeId, graphNodeId)) ? [gates] : [];
+			return [{ componentName: binding.componentName, name: binding.name, graphNodeId, ...(needs && { needs }), shownIn: shownIn(graphNodeId) }];
+		}),
+		sharedReads: graph.graphBindings.flatMap((binding) => {
+			const { id, name, sharedDefinitionId } = binding;
+			if (!sharedDefinitionId || !(binding.asksPage || reloads.has(id))) return [];
+			return graph.components.flatMap((component) => {
+				const places = shownIn(id, component.name);
+				return places.length > 0
+					? [{ componentName: component.name, name, definitionName: definitionNames.get(sharedDefinitionId) ?? sharedDefinitionId, graphNodeId: id, shownIn: places }]
+					: [];
 			});
-			return [{ componentName: binding.componentName, name: binding.name, graphNodeId, ...(needs && { needs }), shownIn }];
 		}),
 		...(page && { page }),
 		handed: Object.fromEntries(
@@ -222,11 +256,12 @@ function handedProp(graph: Graph, edge: SemanticComponentEdge, prop: SemanticCom
 	if (prop.kind !== 'opaque') return { kind: 'untraced', source: prop.source };
 	if (prop.buildTimeValue) return CONSTANT;
 	if (prop.fixedReads) {
-		const { dependencies, functionSource } = prop.fixedReads;
+		const { dependencies, functionSource, writtenAt } = prop.fixedReads;
 		const inputs = dependencies.map((read) => traced(read.graphNodeId, read.path));
 		return joinHanded(inputs, {
 			name: prop.name,
 			functionSource,
+			writtenAt,
 			inputNames: dependencies.map((read) => read.local.name),
 		});
 	}
@@ -369,9 +404,12 @@ export type GateFound = OpenedGate & {
 export function serverReadBranchMessage(input: {
 	readonly source: string;
 	readonly componentName: string;
+	/** The shared() definition that holds the value: one place that shows it with the page gives it to every other. */
+	readonly definitionName?: string;
 	readonly name: string;
 	readonly places: ReadonlyArray<GateFound>;
 }): string {
+	const owner = input.definitionName ? `shared() \`${input.definitionName}\`, used in ${input.source},` : `<${input.componentName}> in ${input.source}`;
 	const told = input.places.map(({ gate, changes, gateSource, gateComponent, renders }) => {
 		const at = gate.position ? `${gateSource}:${gate.position.line}:${gate.position.column}` : gateSource;
 		const keyword = gate.construct.split(' ', 1)[0]!;
@@ -385,7 +423,7 @@ export function serverReadBranchMessage(input: {
 	});
 	const [{ at, shows, changes, fix }] = told as [(typeof told)[number]];
 	if (told.length === 1)
-		return `${SERVER_READ_IN_BROWSER_BRANCH}: ${at}: the async computed "${input.name}" of <${input.componentName}> in ${input.source} reads server code, and ${shows}, which shows it only after ${changes}. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. ${fix}. If not every visitor may see the value, check that in the code that reads it.`;
+		return `${SERVER_READ_IN_BROWSER_BRANCH}: ${at}: the async computed "${input.name}" of ${owner} reads server code, and ${shows}, which shows it only after ${changes}. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. ${fix}. If not every visitor may see the value, check that in the code that reads it.`;
 	const places = told.map((each) => `\n  - ${each.at}: ${each.shows}, which shows it only after ${each.changes}. ${each.fix}.`).join('');
-	return `${SERVER_READ_IN_BROWSER_BRANCH}: ${at}: the async computed "${input.name}" of <${input.componentName}> in ${input.source} reads server code, and it is behind ${told.length} branches that only the browser opens. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. Fix every one:${places}\nIf not every visitor may see the value, check that in the code that reads it.`;
+	return `${SERVER_READ_IN_BROWSER_BRANCH}: ${at}: the async computed "${input.name}" of ${owner} reads server code, and it is behind ${told.length} branches that only the browser opens. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. ${input.definitionName ? 'Fix one of them' : 'Fix every one'}:${places}\nIf not every visitor may see the value, check that in the code that reads it.`;
 }

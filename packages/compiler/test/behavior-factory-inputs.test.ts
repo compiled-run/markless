@@ -69,3 +69,32 @@ export default function Plain() @{
 	]);
 	expect(behavior?.inputValues).toEqual([4, 'teal']);
 });
+
+test.each<[string, unknown, string?]>([
+	['{ max }', { max: 9 }],
+	["{ max: max, label: 'a' }", { max: 9, label: 'a' }],
+	['{ max } as const', { max: 9 }],
+	['({ max } satisfies object)', { max: 9 }],
+	['[max] as const', [9]],
+	['opts', { max: 9 }, 'const opts = { max };'],
+	['opts.max', 9, 'const opts = { max };'],
+	['{ ...opts, label }', { max: 9, label: 'a' }, "const label = 'a'; const opts = { max };"],
+])('an argument %s derives its value', async (argument, expected, body = '') => {
+	const { result } = await compile(
+		'src/literal.tsrx',
+		`import { state } from '@markless/core';
+import { mark } from './behave.ts';
+
+export default function Literal() @{
+	let max = state(9);
+	${body}
+	<main><i attach={mark(${argument})}>x</i><button onClick={() => { max++; }}>+</button></main>
+}`,
+	);
+	expect(Object.values(result).flatMap((artifact) => artifact?.diagnostics ?? [])).toEqual([]);
+	const derive = result.symbolResolver.symbols.find((symbol) => symbol.kind === 'sync-computed-derive')!;
+	const source = result.symbolModules.modules.find((module) => module.symbolId === derive.id)!.source;
+	const run = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as Record<string, (context: unknown) => unknown>;
+	const symbol = Object.values(run).find((value) => typeof value === 'function')!;
+	expect(symbol({ graph: { read: () => 9 } })).toEqual(expected);
+});

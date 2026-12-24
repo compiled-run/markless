@@ -3,6 +3,7 @@ import type {
 	CompileTsrxModuleInput,
 	CompileTsrxModuleResult,
 	ModuleGraphInterfaceArtifact,
+	ModuleGraphInterfaceSharedDefinition,
 	PayloadArenaArtifact,
 	PublicRenderModuleArtifact,
 	PublicRenderPlanArtifact,
@@ -228,14 +229,22 @@ function withPageAsks(
 	input: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces'>,
 ): ModuleGraphInterfaceArtifact {
 	const { moduleGraphInterface } = artifacts.semanticGraph;
-	const asking = componentsAskingPage(
-		artifacts.semanticGraph,
-		artifacts.serverModuleReach.pageReloads,
-		input.importedModuleInterfaces,
-	);
-	if (asking.size === 0) return moduleGraphInterface;
+	const { pageReloads } = artifacts.serverModuleReach;
+	const asking = componentsAskingPage(artifacts.semanticGraph, pageReloads, input.importedModuleInterfaces);
+	if (asking.size === 0 && pageReloads.length === 0) return moduleGraphInterface;
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	const marked = (published: ModuleGraphInterfaceSharedDefinition): ModuleGraphInterfaceSharedDefinition => ({
+		...published,
+		graphBindings: published.graphBindings.map((binding) =>
+			reloads.has(binding.id) ? { ...binding, asksPage: true } : binding,
+		),
+		...(published.composedDefinitions && { composedDefinitions: published.composedDefinitions.map(marked) }),
+	});
 	return {
 		...moduleGraphInterface,
+		...(moduleGraphInterface.sharedDefinitions && {
+			sharedDefinitions: moduleGraphInterface.sharedDefinitions.map(marked),
+		}),
 		render: {
 			...moduleGraphInterface.render,
 			components: moduleGraphInterface.render.components.map((component) =>

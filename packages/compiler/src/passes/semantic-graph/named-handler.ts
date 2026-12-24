@@ -13,12 +13,22 @@ export type UnroutableHandler = { readonly why: string; readonly rewrite: string
 
 /** What a handler's name holds: a function of the component body or of the module, through `const` aliases, or a factory's returned function; null for any other name. */
 export type NamedHandler =
-	| { readonly kind: 'function'; readonly node: AnyNode }
+	/** `moduleName` for a function of the module, whose body reads the module's names: the handler calls it, never copies it. */
+	| { readonly kind: 'function'; readonly node: AnyNode; readonly moduleName?: string }
 	| { readonly kind: 'factory'; readonly returned: AnyNode }
 	| ({ readonly kind: 'unroutable' } & UnroutableHandler);
 
 export function namedHandler(node: AnyNode, state: WalkState, label: string): NamedHandler | null {
 	return resolveNamed(node, state, label, new Set());
+}
+
+/** The handler that calls a function of the module, handing on what it is given. */
+export function moduleHandlerCall(
+	moduleName: string,
+	handed: number,
+): { readonly source: string; readonly parameters: string[] } {
+	const parameters = Array.from({ length: handed }, (_, at) => `marklessArg${at}`);
+	return { source: `(${parameters.join(', ')}) => ${moduleName}(${parameters.join(', ')})`, parameters };
 }
 
 function resolveNamed(
@@ -32,7 +42,7 @@ function resolveNamed(
 	const local = bodyLocal(node, state);
 	if (!local) {
 		const declared = moduleFunction(node, state);
-		return declared && { kind: 'function', node: declared };
+		return declared && { kind: 'function', node: declared, moduleName: name };
 	}
 	if (seen.has(local.start)) return null;
 	seen.add(local.start);

@@ -8,6 +8,7 @@ import {
 	marklessInstanceScopedGraph,
 	marklessMarkComposedSymbol,
 	marklessNoteWidgetRoot,
+	marklessWidgetHandleId,
 	marklessWidgetScope,
 } from './instance-scope.ts';
 import type { MarklessRowTemplate, MarklessWidgetRegistry } from './instance-scope.ts';
@@ -48,6 +49,7 @@ export type ComposeKeyedRepeat = {
 	readonly collectionPath: ReadonlyArray<string>;
 	readonly rowTemplate?: ComposeRowTemplate;
 	readonly emptyArm?: ComposeEmptyArm;
+	readonly rowElementHandles?: ResumeKeyedRepeatRecord['rowElementHandles'];
 	readonly instancePath?: string;
 	readonly [key: string]: unknown;
 };
@@ -57,6 +59,7 @@ type ComposeEmptyArm = NonNullable<ResumeKeyedRepeatRecord['emptyArm']>;
 export type ComposeMappedKeyedRepeat = ComposeGraphRead & {
 	readonly rowTemplate?: ComposeRowTemplate;
 	readonly emptyArm?: ComposeEmptyArm;
+	readonly rowElementHandles?: ResumeKeyedRepeatRecord['rowElementHandles'];
 	readonly instancePath?: string;
 	readonly propRoutes?: ReadonlyArray<ComposePropRoute>;
 };
@@ -926,6 +929,12 @@ export function marklessCsrRemapChildKeyedRepeat(
 	const withPath = {
 		...mapped,
 		...(composedInstancePath && { instancePath: composedInstancePath }),
+		...(repeat.rowElementHandles && {
+			rowElementHandles: repeat.rowElementHandles.map((handle) => ({
+				...handle,
+				handleId: marklessWidgetHandleId(handle.handleId, instancePath),
+			})),
+		}),
 		// Its slots read only state of the component that holds the list, never a prop, so none is ever dropped.
 		...(repeat.emptyArm && {
 			emptyArm: composedRowTemplate(repeat.emptyArm as ComposeRowTemplate, graphProps, '', instancePath) as ComposeEmptyArm,

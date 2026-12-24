@@ -70,6 +70,24 @@ test('a row value between two nested lists in one element that reads state is an
 	expect(errors[0]![1]).toContain('between two nested @for lists');
 });
 
+test('a page value between two components is no error, because the row is drawn with it in place', async () => {
+	const { compiled, errors } = await compile(`import { state } from '@markless/core';
+function Label({ text }: { readonly text: string }) @{ <i>{text}</i> }
+export default function Page() @{
+	let items = state([{ id: 'a' }]);
+	let picked = state('a');
+	<ul>
+		<button onClick={() => { picked = 'b'; items = [...items, { id: 'b' }]; }}>add</button>
+		@for (const item of items; key item.id) {
+			<li><Label text={item.id} /><p title={picked}>{picked}</p><Label text={item.id} /></li>
+		}
+	</ul>
+}`);
+	expect(errors).toEqual([]);
+	const drawn = compiled.protocolView.keyedRepeats?.[0]?.rowComponent;
+	expect(drawn?.rowChunkId).toBeDefined();
+});
+
 test('a row value between two nested lists that reads only the row item is no error', async () => {
 	const { errors } = await compile(between(`<b class={row.id}>x</b>`));
 	expect(errors).toEqual([]);

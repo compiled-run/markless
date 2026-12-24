@@ -892,6 +892,7 @@ export function componentOwnedStateNodes(
 		cellIndexes,
 		computedIndexes: input.protocolState.computed.flatMap((computed, index) =>
 			owner.computed[index] === componentName ||
+			(computed.async === true && readsPageNode(computed.graphNodeId)) ||
 			rendersAdoptedComputed(computed.graphNodeId, index)
 				? [index]
 				: [],

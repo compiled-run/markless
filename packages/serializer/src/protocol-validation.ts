@@ -597,6 +597,11 @@ function assertOptionalKeyedRepeats(record: Record<string, unknown>): void {
 				'markless/view',
 				`Invalid ${context}: expected lazy true when present.`,
 			);
+		if (repeat.readsOuterRow !== undefined && repeat.readsOuterRow !== true)
+			throw invalidPayloadShapeError(
+				'markless/view',
+				`Invalid ${context}: expected readsOuterRow true when present.`,
+			);
 		assertRowEvents(repeat.rowEvents, `${context}.rowEvents`);
 		assertOptionalStringField(repeat, 'indexName', context);
 		assertOptionalRowElementHandles(repeat, `${context}.rowElementHandles`);

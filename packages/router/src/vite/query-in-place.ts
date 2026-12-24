@@ -117,7 +117,9 @@ export function updateQueryInPlace(
 		'popstate',
 		() => {
 			const page = shown();
-			if (page) follow(page, w.location.href);
+			// Back off the entry of a page still on its way changes nothing here.
+			const at = (d as { __marklessFragmentNav?: { shown?: string } }).__marklessFragmentNav?.shown;
+			if (page && at !== w.location.pathname + w.location.search) follow(page, w.location.href);
 		},
 		true,
 	);

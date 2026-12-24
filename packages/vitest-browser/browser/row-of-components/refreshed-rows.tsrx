@@ -15,7 +15,7 @@ export default function RefreshedRows() @{
 		@try {
 			<ol>
 				@for (const row of rows; key row.sku) {
-					<li><Amount row={row} /><Unit unit={unit} /></li>
+					<li><Amount row={row} /><b title={unit}>{unit}</b><Unit unit={unit} /></li>
 				}
 			</ol>
 		} @pending {

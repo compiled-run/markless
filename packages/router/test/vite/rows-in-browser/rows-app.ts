@@ -4,11 +4,12 @@ import { expect } from 'vitest';
 export type BrowserName = 'chromium' | 'webkit';
 export type Mode = 'build' | 'dev';
 
-// A press on a dev page first fetches the code it runs, about 120 modules one after another; a built page has it preloaded.
+// A press on a dev page first fetches the code it runs, about 120 modules one after another: 1.2 s at most on a Mac's
+// efficiency cores, 0.5 s on its fast ones. A built page has it preloaded.
 export const pollIn =
 	(mode: Mode) =>
 	<T>(read: () => T | Promise<T>) =>
-		expect.poll(read, { timeout: mode === 'dev' ? 20_000 : 1_000 });
+		expect.poll(read, { timeout: mode === 'dev' ? 5_000 : 1_000 });
 
 /** The app `rows-rendered-in-browser.test.ts` serves built and in dev, opened by one browser from one of the two. */
 export type RowsApp = {

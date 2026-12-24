@@ -21,6 +21,7 @@ import {
 	emptyPlan,
 } from './validation.ts';
 import { collectKeyedRepeatRowMintDiagnostics } from './row-mint-diagnostics.ts';
+import { collectRowHandlePlaceDiagnostics } from './row-handle-places.ts';
 import { payloadRecordHosts } from '../row-mint.ts';
 import { selectPublicRenderRoot } from './template.ts';
 import { sharedDefinitionId } from '../semantic-graph/collect-shared.ts';
@@ -140,6 +141,7 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 			...collectChildrenOpacityDiagnostics(ast, input.source.filename),
 			...boundaryRunnerDiagnostics,
 			...rowMintDiagnostics,
+			...collectRowHandlePlaceDiagnostics(input.semanticGraph),
 		],
 	};
 }

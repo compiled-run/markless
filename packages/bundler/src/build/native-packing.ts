@@ -151,11 +151,11 @@ export function nativePackingPlugins(
 				const entryIds = new Set<string>();
 				// Weighed without the checkout's path and in one order, so neither the app's folder nor which file loads first decides how it splits.
 				const weighed = new Map<string, string>();
-				const reachable = new Map(
-					entryReachableModuleIds(this).map((id) => [withoutMachinePaths(id, root()), id]),
+				// Two files can sit at one path below different roots, so the id decides between equal spellings.
+				const reachable = entryReachableModuleIds(this).map(
+					(id) => [withoutMachinePaths(id, root()), id] as const,
 				);
-				for (const spelled of [...reachable.keys()].sort()) {
-					const id = reachable.get(spelled)!;
+				for (const [, id] of reachable.sort(([a, idA], [b, idB]) => (a === b ? (idA < idB ? -1 : 1) : a < b ? -1 : 1))) {
 					const info = this.getModuleInfo(id);
 					if (!info || ('isExternal' in info && info.isExternal)) continue;
 					const file = fileModuleOf?.(info.meta);

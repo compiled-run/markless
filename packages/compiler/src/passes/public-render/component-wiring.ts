@@ -216,9 +216,9 @@ export function neverMoves(prop: ComponentEdge['props'][number]): boolean {
 	);
 }
 
-/** A row's item under its key: it can change, and the child's own prop cell follows it there. */
+/** A row's item or index under its key, or a value worked out from one: it can change, and the child's own prop cell follows it there. */
 export function rowItemProp(prop: ComponentEdge['props'][number]): boolean {
-	return prop.kind === 'opaque' && !!prop.rowRead && !prop.rowRead.index && !prop.fixedValue;
+	return prop.kind === 'opaque' && (!!prop.rowRead || !!prop.readsRow) && !prop.fixedValue;
 }
 
 // Text-only children are one text node the child follows like any prop; text opening or closing mixed children rides the projection.

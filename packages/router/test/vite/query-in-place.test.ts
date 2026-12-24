@@ -4,6 +4,8 @@ import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../../serializer/src/page-url-follow.ts';
+import { LINK_ATTRIBUTE, REPLACE_ATTRIBUTE } from '../../src/link-attributes.ts';
+import { MARKLESS_ROUTER_RENDERED_EVENT } from '../../src/route-state.ts';
 import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
 import { isLinkBridgeModulePath } from '../../src/vite/runtime/link-bridge-module.ts';
 import { buildFixture } from '../support/fixture-build.ts';
@@ -180,6 +182,42 @@ test('Back and Forward between query-only entries update the page in place, and 
 	expect(await page.locator('[data-presses]').textContent()).toBe('pressed 1');
 	await page.waitForLoadState('networkidle');
 	expect(later.slice(settled)).toEqual([]);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a replacing link pressed while another page is on its way announces no page shown until its own is', async () => {
+	const { page, errors } = await open('/jobs');
+	await page.route(
+		(url) => fragmentPageUrl(url)?.search === '?held',
+		() => {},
+	);
+	await page.getByRole('link', { name: 'Plumbing', exact: true }).hover();
+	await warmed(page);
+	const told = await page.evaluate(
+		async ([rendered, link, replace]) => {
+			const told: string[] = [];
+			const shown = new Promise<void>((done) =>
+				document.addEventListener(rendered, () => {
+					told.push(location.pathname);
+					if (location.pathname === '/plain') done();
+				}),
+			);
+			const press = (href: string, ...attributes: string[]) => {
+				const anchor = document.body.appendChild(document.createElement('a'));
+				anchor.href = href;
+				for (const name of attributes) anchor.setAttribute(name, '');
+				anchor.click();
+			};
+			press('/plain?held', link);
+			await new Promise((done) => setTimeout(done, 100));
+			press('/plain', link, replace);
+			await shown;
+			return told;
+		},
+		[MARKLESS_ROUTER_RENDERED_EVENT, LINK_ATTRIBUTE, REPLACE_ATTRIBUTE] as const,
+	);
+	expect(told).toEqual(['/plain']);
 	expect(errors).toEqual([]);
 	await page.close();
 });

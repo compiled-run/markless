@@ -1,7 +1,16 @@
-import { getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { getIdentifierName, walkNode, type AnyNode } from '../../ast/nodes.ts';
 import type { SemanticComponentRowRead } from '../../artifacts.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import type { WalkState } from './types.ts';
+
+/** Whether an expression reads an enclosing `@for` row's item or index anywhere in it. */
+export function readsRowItem(expression: AnyNode, state: WalkState): boolean {
+	let reads = rowItemRead(expression, state) !== null;
+	walkNode(expression, (child) => {
+		if (!reads && child.type === 'Identifier' && rowItemRead(child, state)) reads = true;
+	});
+	return reads;
+}
 
 /** The enclosing `@for` row an expression reads as a plain member path (`row`, `row.id`, `row?.owner.name`), or null. */
 export function rowItemRead(expression: AnyNode, state: WalkState): SemanticComponentRowRead | null {

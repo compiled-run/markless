@@ -67,3 +67,50 @@ test('the computed applying a default in a list row component reads the prop thr
 		expect.objectContaining({ kind: 'graph-reference', graphNodeId: 'state:chosen' }),
 	]);
 });
+
+// One emitted body serves every use, so each use has to answer the read, or none may.
+async function usesOf(signature: string, uses: string, read = 'tag') {
+	const result = await compileTsrxModule({
+		filename: 'src/uses.tsrx',
+		source: `import { computed, state } from '@markless/core';
+const stamp = () => 'now';
+function Tagged(${signature}) @{
+	let own = state(0);
+	const next = computed(() => ${read} + own);
+	<button onClick={() => { own++; }}>{next}</button>
+}
+export default function Page() @{
+	let live = state('l');
+	const now = stamp();
+	<main><button onClick={() => { live += 'l'; }}>+</button>${uses}</main>
+}`,
+		symbols: [],
+	});
+	const reader = result.captureAnalysis.extractedSymbols.find((symbol) =>
+		symbol.captureSlots.some((slot) => slot.id === 'capture-slot:prop:Tagged:tag#0'),
+	);
+	const rows = result.boundSymbolResolver.rows.filter((row) => row.baseSymbolId === reader?.symbolId);
+	return {
+		source: result.symbolModules.modules.find((module) => module.symbolId === reader?.symbolId)?.source,
+		routes: rows.map((row) => row.captureSlots.map((slot) => slot.route)),
+	};
+}
+
+test('a default no caller overrides is folded, since no edge is bound to answer it', async () => {
+	const { source, routes } = await usesOf("{ tag = 'x' }", '<Tagged /><Tagged />');
+	expect(source).toContain("undefined === undefined ? 'x' : undefined");
+	expect(source).not.toContain('capture.read');
+	expect(routes).toEqual([]);
+});
+
+for (const signature of ['{ tag }', "{ tag = 'x' }"])
+	test(`${signature}: a use whose value has no live route reads its own instance beside a constant and a live one`, async () => {
+		const { source, routes } = await usesOf(signature, '<Tagged tag={now} /><Tagged tag="All" /><Tagged tag={live} />');
+		expect(source).toContain('context.capture.read("capture-slot:prop:Tagged:tag#0")');
+		expect(source).not.toContain('"All"');
+		expect(routes).toEqual([
+			[expect.objectContaining({ kind: 'graph-reference', graphNodeId: 'c0:prop:props', path: ['tag'] })],
+			[expect.objectContaining({ kind: 'compiler-known-constant', value: 'All' })],
+			[expect.objectContaining({ kind: 'graph-reference', graphNodeId: 'state:live' })],
+		]);
+	});

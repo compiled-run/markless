@@ -1,5 +1,4 @@
 import type {
-	SemanticEvent,
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticGraphDiagnostic,
@@ -16,7 +15,8 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
-import { FIELD_TAGS, FOCUSED_FIELD_EVENTS } from './event-field-reads.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans } from './event-field-reads.ts';
+import type { ModuleSemantics } from './shared-ast.ts';
 import type { AuthoredAriaBusy, MutableSemanticGraphArtifact } from './types.ts';
 
 type RefreshGraph = Pick<
@@ -334,16 +334,19 @@ function boundaryReads(
 // The graph nodes the element's own event handlers write.
 function hostWrites(graph: RefreshGraph, hostNodeId: string): ReadonlySet<string> {
 	return new Set(
-		graph.events.flatMap((event) => (event.hostNodeId === hostNodeId ? eventWrites(graph, event) : [])),
+		graph.events.flatMap((event) =>
+			event.hostNodeId === hostNodeId && event.handlerSpan ? writesWithin(graph, [event.handlerSpan]) : [],
+		),
 	);
 }
 
-function eventWrites(graph: RefreshGraph, event: SemanticEvent): ReadonlyArray<string> {
-	const span = event.handlerSpan;
-	if (!span) return [];
+function writesWithin(
+	graph: RefreshGraph,
+	spans: ReadonlyArray<{ readonly start: number; readonly end: number }>,
+): ReadonlyArray<string> {
 	return graph.stateWrites.flatMap((write) => {
 		const at = write.targetSpan?.start;
-		if (at === undefined || at < span.start || at > span.end) return [];
+		if (at === undefined || !spans.some((span) => at >= span.start && at <= span.end)) return [];
 		const [root] = splitStaticGraphPath(write.target);
 		const binding = root ? graphBindingMap(graph, null, write.componentName).get(root) : undefined;
 		return binding ? [binding.id] : [];
@@ -354,8 +357,9 @@ function eventWrites(graph: RefreshGraph, event: SemanticEvent): ReadonlyArray<s
 export function markBoundFieldWrites(
 	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
 	hostParents: ReadonlyMap<string, string>,
+	semantic: () => ModuleSemantics,
 ): void {
-	const shown = graph.templateReads.filter(
+	const shown =graph.templateReads.filter(
 		(read) => read.target.kind === 'property' && (read.target.name === 'value' || read.target.name === 'checked'),
 	);
 	if (shown.length === 0) return;
@@ -370,8 +374,8 @@ export function markBoundFieldWrites(
 	graph.events = graph.events.map((event) => {
 		if (!FOCUSED_FIELD_EVENTS.has(event.eventName)) return event;
 		const near = fields.filter((field) => field.around.has(event.hostNodeId));
-		if (near.length === 0) return event;
-		const writes = eventWrites(graph, event);
+		if (near.length === 0 || !event.handlerSpan) return event;
+		const writes = writesWithin(graph, reachedFunctionSpans(semantic(), event.handlerSpan));
 		const written = near.flatMap((field) => (writes.some((node) => field.nodes.has(node)) ? [field.property] : []));
 		return written.length === 0
 			? event

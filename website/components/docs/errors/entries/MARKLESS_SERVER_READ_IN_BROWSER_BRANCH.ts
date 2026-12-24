@@ -10,7 +10,7 @@ export const entry: ErrorEntry = {
 	severity: 'error',
 	description: 'A Markless build tooling error from @markless/bundler.',
 	printed: [
-		'MARKLESS_SERVER_READ_IN_BROWSER_BRANCH: <at>: the async computed "<name>" of <<componentName>> in <source> reads server code, and <shows>, which shows it only after <changes>. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. <fix>. If not every visitor may see the value, check that in the code that reads it.',
+		'MARKLESS_SERVER_READ_IN_BROWSER_BRANCH: <at>: the async computed "<name>" of <owner> reads server code, and <shows>, which shows it only after <changes>. The page asks the server for this value, and the server answers only what a load of the page shows, so here it would always fail. <fix>. If not every visitor may see the value, check that in the code that reads it.',
 		'https://markless.dev/errors/MARKLESS_SERVER_READ_IN_BROWSER_BRANCH',
 	],
 	structured: true,

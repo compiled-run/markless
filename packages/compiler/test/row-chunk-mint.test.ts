@@ -419,3 +419,32 @@ export function Board() @{
 			.map((diagnostic) => diagnostic.message),
 	).toEqual([expect.stringContaining(reason)]);
 });
+
+test.each([
+	['its own text', '<li><Icon /><Icon /><b>{i}</b></li>', {}],
+	['text beside a component', '<li>{i}.<Icon /><Icon /></li>', { indexName: 'i' }],
+	['a prop', '<li><Icon name={i} /><Icon /></li>', { indexName: 'i' }],
+	['an arm page state picks', '<li>@if (mark) { <Icon name={i} /> } @else { <b>n</b> }</li>', { indexName: 'i' }],
+	['projected text', '<li><Box>{i}</Box></li>', { indexName: 'i' }],
+	['nothing', '<li><Icon /><Icon /></li>', {}],
+	['an outer prop', '<li>@for (const tag of item.tags; key tag) { <p><Icon name={item.id} /><Icon /></p> }</li>', { readsOuterRow: true }],
+	['its own outer text', '<li>@for (const tag of item.tags; key tag) { <p><b>{item.id}</b><Icon /><Icon /></p> }</li>', {}],
+])('a component row records its place only when it shows it where no patch reaches: %s', async (_name, row, expected) => {
+	const { protocolView } = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { state } from '@markless/core';
+function Icon({ name }) @{ <i>{name}</i> }
+function Box({ children }) @{ <em>{children}</em> }
+export function Board() @{
+	let items = state([{ id: 'a', tags: ['x'] }]);
+	let mark = state(false);
+	<ul onClick={() => { items = [...items].reverse(); mark = true; }}>
+		@for (const item of items; index i; key item.id) { ${row} }
+	</ul>
+}
+`,
+		symbols: [],
+	});
+	const { indexName, readsOuterRow } = protocolView.keyedRepeats!.at(-1)!;
+	expect({ ...(indexName && { indexName }), ...(readsOuterRow && { readsOuterRow }) }).toEqual(expected);
+});

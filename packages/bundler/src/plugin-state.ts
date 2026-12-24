@@ -20,6 +20,8 @@ import { hasExecutionLogModuleHook, requalifyExecutionLogModuleHook } from './ex
 import { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import { RunningSourceCompiles } from './source-compiles.ts';
 import { symbolExecutionLogId } from './module-id.ts';
+import type { ScriptGraph } from './hooks/script-rendered-exports.ts';
+import type { PackageVerdicts } from './hooks/server-module-imports.ts';
 import type {
 	MarklessEnvironment,
 	MarklessModuleLinkArtifact,
@@ -108,8 +110,8 @@ export function createPluginState() {
 	const transformedClientPrimarySources = new Set<string>();
 	// Source -> the exports script modules import from it, read once so every variant of the source roots alike.
 	const scriptRenderedExports = new Map<string, Promise<readonly string[] | undefined>>();
-	// Plain script module -> the ids it imports, once its imports have resolved.
-	const scriptImports = new Map<string, ReadonlySet<string>>();
+	const scripts: ScriptGraph = { entries: [], imports: new Map(), componentPages: new Map() };
+	const packageVerdicts: PackageVerdicts = new Map();
 	const executionLogEstimatedSizes = new Map<string, number>();
 	// Every id this build injects a hook for, keyed to the module it was injected
 	// into: the size map owes an entry to each one the bundle actually carries.
@@ -149,7 +151,8 @@ export function createPluginState() {
 		clientRouteArtifactMaterializations,
 		transformedClientPrimarySources,
 		scriptRenderedExports,
-		scriptImports,
+		scripts,
+		packageVerdicts,
 		executionLogEstimatedSizes,
 		executionLogEmittedIds,
 		regeneratingVirtualModules,
@@ -165,7 +168,10 @@ export function createPluginState() {
 			clientRouteArtifactMaterializations.clear();
 			transformedClientPrimarySources.clear();
 			scriptRenderedExports.clear();
-			scriptImports.clear();
+			scripts.imports.clear();
+			scripts.componentPages.clear();
+			scripts.reading = undefined;
+			packageVerdicts.clear();
 			virtualModules.clear();
 			moduleMetadata.clear();
 			moduleLinkArtifactsByEnvironment.clear();

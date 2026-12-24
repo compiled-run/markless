@@ -295,7 +295,25 @@ export function marklessSsrComposeState<T extends ComposeStateDraft>(
 				(cell) => marklessRoutedPropCells.get(cell)?.(child.graphProps) ?? [cell],
 			);
 	}
-	return marklessComposeState(state, children);
+	const composed = marklessComposeState(state, children);
+	return marklessCarryWidgetRegistry(composed, { ...composed, computed: marklessMergedAsyncRecords(composed.computed ?? []) });
+}
+
+// Every component showing a shared() async value carries its record; the one that ran it holds the answer.
+function marklessMergedAsyncRecords(
+	computed: NonNullable<ComposeStateDraft['computed']>,
+): NonNullable<ComposeStateDraft['computed']> {
+	const answers = new Map(
+		computed.flatMap((record) => (record.async === true && record.snapshot ? [[record.graphNodeId, record.snapshot] as const] : [])),
+	);
+	const placed = new Set<string>();
+	return computed.flatMap((record) => {
+		if (record.async !== true) return [record];
+		if (placed.has(record.graphNodeId)) return [];
+		placed.add(record.graphNodeId);
+		const snapshot = answers.get(record.graphNodeId);
+		return [snapshot ? { ...record, snapshot } : record];
+	});
 }
 export const marklessSsrRemapChildGraph = marklessCsrRemapChildGraph;
 // A prop with no live route was seeded into this instance's own prop cell, so the read follows the instance.

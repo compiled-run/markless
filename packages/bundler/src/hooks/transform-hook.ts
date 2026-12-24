@@ -71,7 +71,7 @@ function scriptRenderedExportsFor(
 	if (!read) return undefined;
 	const known = ctx.state.scriptRenderedExports.get(source);
 	if (known) return known;
-	const reading = read(pluginContext, source, ctx.state.scriptImports);
+	const reading = read(pluginContext, source, ctx.state.scripts);
 	ctx.state.scriptRenderedExports.set(source, reading);
 	return reading;
 }
@@ -433,7 +433,9 @@ function serverImportsOf(
 	const root = ctx.getRoot();
 	const envDir = config?.envDir === false ? undefined : normalize(config?.envDir ?? root ?? '');
 	const walk = ctx.internalOptions.serverModuleImports;
-	return walk ? walk(pluginContext, source, moduleImports, { root, envDir }) : Promise.resolve([]);
+	return walk
+		? walk(pluginContext, source, moduleImports, { root, envDir, packages: ctx.state.packageVerdicts })
+		: Promise.resolve([]);
 }
 
 // A constant module edited under an unchanged importer changes what its props send.

@@ -245,6 +245,7 @@ describe.each([
 	test('a refused save changes no field, in its own part or beside it', async () => {
 		const { page, errors } = await open('/note');
 		const answers = await hold(page, (url) => url.pathname === '/api/note');
+		const remark = await page.inputValue('[data-remark]');
 		await page.fill('[data-title]', 'refused');
 		await page.click('[data-save]');
 		await answers.asked();
@@ -252,6 +253,8 @@ describe.each([
 		await answers.release();
 		await page.waitForSelector('[data-error]');
 		await page.waitForTimeout(100);
+		expect(await page.inputValue('[data-title]')).toBe('refused');
+		expect(await page.inputValue('[data-remark]')).toBe(remark);
 		expect(await page.inputValue('[data-beside]')).toBe('typed meanwhile');
 		expect(errors).toEqual([]);
 		await page.close();

@@ -31,6 +31,49 @@ test('@try needs @pending or @catch after it, and either one alone is enough', a
 	).toEqual([]);
 });
 
+test('a shared async value shown outside @try stops the build, read directly or through a computed', async () => {
+	const codes = async (markup: string, more = '') => {
+		const { semanticGraph } = await compileTsrxModule({
+			filename: 'src/Page.tsrx',
+			source: `import { computed, shared } from '@markless/core';
+import { load } from './load.ts';
+const session = shared(() => {
+	const user = computed(async () => load());
+	const hi = computed(() => 'hi ' + user.name);
+	const fixed = computed(() => 'fixed');
+	return { user, hi, fixed };
+});
+export default function Page() @{
+	const here = session();
+	${more}
+	<main>${markup}</main>
+}
+`,
+			symbols: [],
+		});
+		return semanticGraph.diagnostics.map((diagnostic) => diagnostic.code);
+	};
+	const REFUSED = ['MARKLESS_ASYNC_BOUNDARY_REQUIRED'];
+	expect(await codes('<p>{here.hi}</p>')).toEqual(REFUSED);
+	expect(await codes('<p>{here.user.name}</p>')).toEqual(REFUSED);
+	expect(await codes('<p title={here.hi}>x</p>')).toEqual(REFUSED);
+	expect(await codes('<p>{hi}</p>', 'const hi = here.hi;')).toEqual(REFUSED);
+	expect(await codes("<p>{here.hi + '?'}</p>")).toEqual(REFUSED);
+	expect(await codes('@if (here.hi) { <p>x</p> }')).toEqual(REFUSED);
+	expect(await codes('<p>{here.fixed}</p>')).toEqual([]);
+	expect(await codes('@try { <p>{here.hi}</p> } @pending { <i>wait</i> }')).toEqual([]);
+	for (const taken of ['const { hi } = here;', 'const { hi } = session();', 'const { hi: hi } = session();']) {
+		expect(await codes('<p>{hi}</p>', taken)).toEqual(REFUSED);
+		expect(await codes("<p title={hi + '?'}>x</p>", taken)).toEqual(REFUSED);
+		expect(await codes('@try { <p>{hi}</p> } @pending { <i>wait</i> }', taken)).toEqual([]);
+	}
+	expect(await codes('<p>{name}</p>', 'const { user: { name } } = session();')).toEqual(REFUSED);
+	expect(await codes('<p>{fixed}</p>', 'const { fixed } = session();')).toEqual([]);
+	expect(await codes('<p>{fixed}</p>', "const { fixed = 'x' } = session();")).toEqual([
+		'MARKLESS_STATE_DESTRUCTURE_DEFAULT_UNSUPPORTED',
+	]);
+});
+
 test.each([
 	['two nodes in @try', '@try { <h2>a</h2>\n<p>{report.total}</p> } @pending { <p>…</p> }', 'MARKLESS_BLOCK_SIBLING_NODES'],
 	['a read outside @try', '<p>{report.total}</p>', 'MARKLESS_ASYNC_BOUNDARY_REQUIRED'],

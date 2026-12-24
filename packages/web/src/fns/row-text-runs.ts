@@ -1,5 +1,6 @@
 import { markupNodes, type MarkupParent } from '../markup-nodes.ts';
 import type { ResumeDomElement, ResumeDomNode, ResumeKeyedRepeatRecord } from '../resume-types.ts';
+import type { ArmPatch } from './row-arm-mint.ts';
 import { nodeAtPath, patchRow } from './row-mint.ts';
 
 /** What a row with text beside other nodes adds to the mint. Only a page with such a row loads it. */
@@ -18,7 +19,10 @@ function childElements(node: ResumeDomNode | undefined): ResumeDomNode[] {
 	return Array.from(node?.childNodes ?? []).filter((child) => child.nodeType === 1);
 }
 
-const patchTextRuns: typeof patchRow = (row, repeat, before, after, rewire) => {
+const patchTextRuns = function (
+	this: ArmPatch | void,
+	...[row, repeat, before, after, rewire]: Parameters<typeof patchRow>
+): ReturnType<typeof patchRow> {
 	const slots: ReadonlyArray<TextSlot> = repeat.rowTemplate!.textSlots ?? [];
 	const besideNodes = (at: number) => slots[at]?.fromEnd?.includes(slots[at]!.path.length - 1);
 	const writes: Array<() => void> = [];
@@ -29,7 +33,7 @@ const patchTextRuns: typeof patchRow = (row, repeat, before, after, rewire) => {
 		writes.push(() => writeText(...place, String(value ?? '')));
 	}
 	const others = before.map((value, at) => (besideNodes(at) ? after[at] : value));
-	if (!patchRow(row, repeat, others, after, rewire)) return false;
+	if (!(this?.patchArms ?? patchRow)(row, repeat, others, after, rewire)) return false;
 	for (const write of writes) write();
 	return true;
 };

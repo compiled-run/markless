@@ -11,6 +11,8 @@ import { moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-a
 export type ServerKnownComputed = {
 	readonly name: string;
 	readonly functionSource: string;
+	/** Where in the source the names in `functionSource` resolve from; absent when they belong to another file. */
+	readonly writtenAt?: number;
 	/** The local names its graph inputs start from. */
 	readonly inputNames: ReadonlyArray<string>;
 	readonly async?: true;
@@ -52,6 +54,7 @@ export function serverKnownValue(
 		computed.set(id, {
 			name: binding.name,
 			functionSource: binding.functionSource,
+			...(binding.writtenAt === undefined ? {} : { writtenAt: binding.writtenAt }),
 			inputNames: [...new Set((binding.dependencies ?? []).map((dependency) => dependency.local.name))],
 			...(binding.async ? { async: true as const } : {}),
 		});
@@ -72,6 +75,12 @@ function bindingName(
 	return shared ? `${shared.definitionName}.${binding.name}` : binding.name;
 }
 
+/** The scope the code at an offset resolves its names from. */
+export function scopeAt(module: ModuleSemantics, offset: number | undefined): ModuleSemantics['rootScope'] | null {
+	const node = offset === undefined ? null : module.nodeAt(offset);
+	return node && module.scopeOf(node);
+}
+
 /** The first name a computed's own code reads that its inputs, module code or the language do not account for. */
 export function untracedRead(
 	computed: ServerKnownComputed,
@@ -80,22 +89,55 @@ export function untracedRead(
 ): string | undefined {
 	const code = semantics.read(computed.functionSource);
 	if (code.analysisFailed) return computed.name;
+	const scope = scopeAt(module, computed.writtenAt);
+	const moduleNames = new Set<Binding>();
 	for (const name of code.freeNames) {
 		if (computed.inputNames.includes(name)) continue;
-		const local = module.references.some(
-			(reference) => reference.name === name && reference.binding && reference.binding.scope !== module.rootScope,
-		);
-		if (local) return name;
-		const declared = module.rootScope.find(name);
-		if (declared) {
-			if (module.references.some((reference) => reference.binding === declared && reference.isWrite)) return name;
+		if (!scope) return name;
+		const declared = scope.lookup(name);
+		if (!declared) {
+			if (readsHost(name, code.staticMemberKeys(name), computed.async === true)) return name;
+		} else if (declared.scope !== module.rootScope) return name;
+		else moduleNames.add(declared);
+	}
+	// The set grows while it is walked, so a name read by one helper of another is reached too.
+	for (const binding of moduleNames) {
+		if (binding.references.some((reference) => reference.isWrite)) return binding.name;
+		if (binding.import) {
 			// What a call with no input returns is neither a constant nor something the page loaded.
-			if (declared.import && !computed.async && computed.inputNames.length === 0) return name;
+			if (!computed.async && computed.inputNames.length === 0) return binding.name;
 			continue;
 		}
-		if (readsHost(name, code.staticMemberKeys(name), computed.async === true)) return name;
+		for (const reference of referencesDeclaring(module, binding)) {
+			if (!reference.binding) {
+				const member = memberRead(module, reference.node);
+				if (readsHost(reference.name, member === null ? null : new Set([member]), computed.async === true))
+					return reference.name;
+			} else if (reference.binding.scope === module.rootScope) moduleNames.add(reference.binding);
+		}
 	}
 	return undefined;
+}
+
+type Binding = ModuleSemantics['bindings'][number];
+
+// The names read by the module statements that declare one of its names.
+function referencesDeclaring(module: ModuleSemantics, binding: Binding) {
+	const statements = module.program.body.filter((statement) =>
+		binding.declarations.some((name) => statement.start <= name.start && name.end <= statement.end),
+	);
+	return module.references.filter(
+		({ node, inTypePosition }) =>
+			!inTypePosition && statements.some((statement) => statement.start <= node.start && node.end <= statement.end),
+	);
+}
+
+// The member read on a name: `random` of `Math.random()`.
+function memberRead(module: ModuleSemantics, node: ModuleSemantics['references'][number]['node']): string | null {
+	const parent = module.parentOf(node);
+	if (parent?.type !== 'MemberExpression' || parent.object !== node) return null;
+	if (!parent.computed) return parent.property.type === 'Identifier' ? parent.property.name : null;
+	return parent.property.type === 'Literal' && typeof parent.property.value === 'string' ? parent.property.value : null;
 }
 
 // An async value may reach the network and the clock as any load does; page state in the browser is the browser's.

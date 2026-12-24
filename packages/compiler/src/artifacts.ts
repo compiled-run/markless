@@ -384,8 +384,8 @@ export type SemanticComponent = {
 	readonly name: string;
 	/** How this module exports the component: `default`, the export name, or absent. */
 	readonly exportName?: string;
-	/** Exported apart from its declaration (`export { Name }`, `export default Name`). */
-	readonly exportedLater?: true;
+	/** The names it is exported under apart from its declaration (`export { Name as Other }`, `export default Name`). */
+	readonly laterExportNames?: ReadonlyArray<string>;
 	/** Native builds only (`nativeFacts`). */
 	readonly native?: SemanticComponentNativeFacts;
 };
@@ -473,11 +473,15 @@ export type SemanticComponentPropBinding =
 			readonly buildTimeValue?: { readonly value: unknown };
 			// The value is a plain member read of an enclosing `@for` row's item.
 			readonly rowRead?: SemanticComponentRowRead;
+			// The value is worked out from an enclosing `@for` row's item or index (`at={i + 1}`).
+			readonly readsRow?: true;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
 			readonly fixedReads?: {
 				readonly functionSource: string;
+				/** An offset in the source whose scope its names resolve from. */
+				readonly writtenAt: number;
 				readonly dependencies: ReadonlyArray<SemanticGraphDependency>;
 			};
 			// A body local named as a handler whose function the browser cannot rebuild, and the rewrite that it can.
@@ -637,6 +641,10 @@ export type SemanticGraphBinding = {
 	/** What a computed's function can give (an async one: what it settles to), for native builds only. */
 	readonly nativeReturns?: SemanticValueSet;
 	readonly functionSource?: string;
+	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
+	readonly writtenAt?: number;
+	/** Published shared() values only: the page asks its own address for this one after a save. */
+	readonly asksPage?: true;
 	// A synthetic computed spelling one run of text: inside @try it waits on its async inputs, not on itself.
 	readonly joinsText?: true;
 	// element() only: the declared type argument was written as an array, so this
@@ -1068,7 +1076,7 @@ export type ModuleGraphInterfaceConstructReach =
  * Where a component's `{children}` hole sits among the elements around it, in
  * DOCUMENT-order element counts (each host counts its whole subtree), so an
  * importer can say — while compiling, never at render time — how many elements
- * a preorder walk meets before and after the children it passes.
+ * stand beside the children it passes, before and after, in the element that holds them.
  *
  * The counts are of ELEMENTS only: static text and a `{text}` slot render no
  * element, so they do not shift the projected children. Anything whose element count render time decides answers
@@ -1258,8 +1266,9 @@ export type SemanticKeyedRepeat = {
 	// markup that wrote it. Set when that retarget happened: the parent host above
 	// is the child's, in page space, and these are how many elements the child
 	// renders in front of the hole and behind it, and which element the OWNER's own
-	// markup encloses the rows in. Behind it is left out where only the render knows.
-	readonly projectedElementsBefore?: number;
+	// markup encloses the rows in. Where only the render knows a count, the one in
+	// front says so and the one behind is left out.
+	readonly projectedElementsBefore?: number | 'unknown';
 	readonly projectedElementsAfter?: number;
 	readonly ownerHostNodeId?: string;
 	// Present when the repeat renders inside an @try/@pending/@catch arm: the

@@ -488,6 +488,7 @@ export function collectComputedBinding(input: {
 		dependencies,
 		functionSource:
 			inlined?.source ?? (body ? expressionSource(body, state.source) : undefined),
+		writtenAt: (declaredId ?? init).start as number,
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
 	state.graph.graphBindings.push(binding);
@@ -598,7 +599,7 @@ function collectModuleReexports(
 	return reexports;
 }
 
-function exportSpecifierName(node: AnyNode | undefined): string | null {
+export function exportSpecifierName(node: AnyNode | undefined): string | null {
 	if (!node) return null;
 	return typeof node.value === 'string'
 		? node.value

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import type { TransformPluginContext } from 'rolldown';
 import { afterEach, expect, test } from 'vitest';
-import { scriptRenderedExportsOf } from '../src/hooks/script-rendered-exports.ts';
+import { resolvePageScript, scriptRenderedExportsOf } from '../src/hooks/script-rendered-exports.ts';
 
 const roots: string[] = [];
 afterEach(() =>
@@ -38,7 +38,8 @@ async function graph(
 	} as unknown as TransformPluginContext;
 	return {
 		root,
-		read: (name: string) => scriptRenderedExportsOf(context, join(root, name), new Map()),
+		context,
+		read: (name: string) => scriptRenderedExportsOf(context, join(root, name), { entries: [], imports: new Map(), componentPages: new Map() }),
 	};
 }
 
@@ -75,4 +76,49 @@ test('a re-export, a .tsrx importer and an import of another file name no render
 
 	expect(await read('page.tsrx')).toBeUndefined();
 	expect(await read('other.tsrx')).toEqual(['Other']);
+});
+
+test('counts the scripts an HTML entry names before the build has loaded them', async () => {
+	const script = (name: string) => ({
+		code: `import { render } from '@markless/core';\nimport { ${name} } from './parts.tsrx';\nrender(${name}, { target: document.body });\n`,
+	});
+	const { root, context } = await graph({
+		'index.html': { code: '' },
+		'first.ts': script('First'),
+		'boot.ts': { code: "import './second.ts';\n" },
+		'second.ts': script('Second'),
+		'parts.tsrx': { code: 'export function First() @{ <p /> }\nexport function Second() @{ <p /> }\n' },
+	});
+	const early = {
+		...context,
+		getModuleIds: () => [][Symbol.iterator](),
+		resolve: async (specifier: string) => ({
+			id: specifier.startsWith('./') ? join(root, specifier.slice(2)) : specifier,
+			external: false,
+		}),
+		load: async () => ({
+			importedIds: [join(root, 'first.ts'), join(root, 'boot.ts')],
+			dynamicallyImportedIds: [],
+		}),
+	} as unknown as TransformPluginContext;
+	expect(
+		await scriptRenderedExportsOf(early, join(root, 'parts.tsrx'), {
+			entries: [join(root, 'index.html')],
+			imports: new Map(),
+			componentPages: new Map(),
+		}),
+	).toEqual(['First', 'Second']);
+});
+
+test('a page that names a component in a script tag is not waited for, since the page waits for that component', async () => {
+	const { root, context } = await graph({
+		'index.html': { code: '' },
+		'page.tsrx': { code: 'export function Page() @{ <p /> }\n' },
+	});
+	const page = join(root, 'index.html');
+	const scripts = { entries: ['./index.html'], imports: new Map(), componentPages: new Map() };
+	const waiting = { ...context, load: () => new Promise(() => {}) } as unknown as TransformPluginContext;
+	const read = scriptRenderedExportsOf(waiting, join(root, 'page.tsrx'), scripts);
+	await resolvePageScript(waiting, './page.tsrx', page, scripts);
+	expect(await read).toBeUndefined();
 });

@@ -60,6 +60,19 @@ function bridge(options: BridgeOptions = {}) {
 			pushState(state: unknown) {
 				this.state = state;
 			},
+			// As a browser does: the entry changes, and popstate follows in a later task.
+			back() {
+				log.push('back');
+				queueMicrotask(() => {
+					this.state = null;
+					for (const listener of listeners.get('popstate') ?? [])
+						listener({
+							type: 'popstate',
+							composedPath: () => [],
+							stopImmediatePropagation: () => {},
+						});
+				});
+			},
 		},
 		navigator: options.connection ? { connection: options.connection } : {},
 		performance: {
@@ -479,7 +492,7 @@ describe('link bridge before the run half loads', () => {
 		b.click(b.anchor('/about'));
 		b.loads[0]!.resolve();
 		await b.settled();
-		expect(b.log).toContain(`replace ${ABOUT}`);
+		expect(b.log.slice(-2)).toEqual(['back', `assign ${ABOUT}`]);
 	});
 
 	test('a click on the page shown is held for the run half like any other, and adds no history entry', async () => {
@@ -598,7 +611,8 @@ describe('link bridge after a failed run-half load', () => {
 		await b.settled();
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`replace ${ABOUT}`]);
+		await b.settled();
+		expect(b.log).toEqual(['back', `assign ${ABOUT}`]);
 	});
 
 	test('pagehide cancels that document load', async () => {
@@ -623,7 +637,8 @@ describe('link bridge after a failed run-half load', () => {
 		await b.settled();
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`replace ${OTHER}`]);
+		await b.settled();
+		expect(b.log).toEqual(['back', `assign ${OTHER}`]);
 	});
 
 	test('Back pressed while the run half loads cancels the click: nothing is followed and no page loads', async () => {
@@ -671,7 +686,8 @@ describe('link bridge after a failed run-half load', () => {
 		expect(b.loads).toHaveLength(2);
 		expect(b.pending()).toEqual([LEAVE_MS]);
 		b.elapse(LEAVE_MS);
-		expect(b.log).toEqual([`replace ${ABOUT}`]);
+		await b.settled();
+		expect(b.log).toEqual(['back', `assign ${ABOUT}`]);
 	});
 
 	test('a click whose retried load succeeds swaps, and the failed click before it never loads its page', async () => {

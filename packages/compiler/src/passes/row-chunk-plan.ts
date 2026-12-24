@@ -14,6 +14,8 @@ import {
 	mintableSlotValue,
 	rowArmIsMintable,
 	rowOnlyContentIsMintable,
+	rowReadsBesidePatches,
+	sourceReads,
 	type RowMintInput,
 } from './row-mint.ts';
 import { elementAddress } from './semantic-graph/projection-placement.ts';
@@ -30,9 +32,13 @@ export type RowChunkPlan = {
 	readonly rowChunkId: string;
 	/** Absent when nothing outside the row item changes what the row's own markup shows. */
 	readonly rowTemplate?: RowTemplate;
+	/** The `placeNames` the row shows where no patch reaches, so a row they change for is drawn again. */
+	readonly redrawnFor: ReadonlySet<string>;
 };
 
 export type RowChunkPlanInput = RowMintInput & {
+	/** The row's index and the enclosing rows' names, which change under a live row whose own item stays. */
+	readonly placeNames: ReadonlySet<string>;
 	readonly semanticGraph: SemanticGraphArtifact;
 	readonly branches: RenderDataArtifact['branches'];
 	readonly rowChunkId: string;
@@ -76,14 +82,15 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 		)
 	)
 		return null;
-	const row = liveContent(input, chunk);
+	const patched = new Set<SemanticMarkupSlot>();
+	const row = liveContent(input, chunk, patched);
 	if (!row) return null;
 	const branchSlots: BranchSlot[] = [];
 	let live = row.live;
 	let flips = false;
 	for (const slot of chunk.slots) {
 		if (slot.kind !== 'branch') continue;
-		const branch = rowBranch(input, chunk, slot, row.markup);
+		const branch = rowBranch(input, chunk, slot, row.markup, patched);
 		if (!branch) return null;
 		flips ||= branch.live;
 		branchSlots.push(branch.slot);
@@ -93,6 +100,7 @@ export function planRowChunk(input: RowChunkPlanInput): RowChunkPlan | null {
 	return {
 		componentName: chunk.componentName,
 		rowChunkId: holdsList(input.chunks, chunk) ? chunk.id + LISTLESS : chunk.id,
+		redrawnFor: rowReadsBesidePatches(input, chunk.id, input.placeNames, patched),
 		...(live
 			? {
 					rowTemplate: {
@@ -131,8 +139,10 @@ function rowBranch(
 	rowChunk: SemanticMarkupChunk,
 	slot: RowBranch,
 	markup: CountedMarkup,
+	patched: Set<SemanticMarkupSlot>,
 ): { readonly slot: BranchSlot; readonly live: boolean } | null {
 	const parent = addressOf(input, rowChunk.id, slot.coordinate.path);
+	const addressed = parent?.every((step) => step >= 0) === true;
 	const place = { path: markup.at(slot.coordinate.path) };
 	const plain = input.plainBranch(slot);
 	const armIsWired = slot.armTemplateIds.some((id) =>
@@ -140,13 +150,15 @@ function rowBranch(
 			.find((candidate) => candidate.id === id)
 			?.hosts.some((host) => input.wiredHostIds?.has(host.hostNodeId)),
 	);
-	if (
-		plain &&
-		(readsPage(input, rowChunk, plain) || armIsWired || armHoldsLive(input, rowChunk, plain))
-	)
-		return parent && parent.every((step) => step >= 0)
-			? { slot: { ...plain, ...place }, live: true }
-			: null;
+	const plainFollowsPage =
+		plain && (readsPage(input, rowChunk, plain) || armIsWired || armHoldsLive(input, rowChunk, plain));
+	if (plain && (plainFollowsPage || (addressed && readsPlace(input, plain, plain.arms)))) {
+		if (!addressed) return null;
+		patched.add(slot);
+		for (const id of slot.armTemplateIds)
+			for (const held of input.chunks.find((candidate) => candidate.id === id)?.slots ?? []) patched.add(held);
+		return { slot: { ...plain, ...place }, live: true };
+	}
 	// An arm that renders a component is drawn with its row, and again by itself when page state picks it.
 	const site = input.branches.find((candidate) => candidate.branchSiteId === slot.branchSiteId);
 	const test = input.branchTest(slot);
@@ -159,27 +171,33 @@ function rowBranch(
 		pageReads(test).every((read) => propsDeciding(read.graphNodeId, read.path, input.semanticGraph))
 	)
 		return null;
+	const armChunks = slot.armTemplateIds.map((id) => input.chunks.find((candidate) => candidate.id === id));
+	const armsHoldPart = armChunks.some((arm) =>
+		arm?.slots.some((held) => held.kind === 'repeat' || held.kind === 'async'),
+	);
+	if (pagePicks && armsHoldPart) return null;
+	const flips = pagePicks || (addressed && !armsHoldPart && readsPlace(input, test));
+	const armInput = addressed ? input : { ...input, placeNames: new Set<string>() };
 	const arms: Array<BranchSlot['arms'][number]> = [];
-	let live = pagePicks;
-	for (const armChunkId of slot.armTemplateIds) {
-		const arm = input.chunks.find((candidate) => candidate.id === armChunkId);
+	let live = flips;
+	for (const [at, arm] of armChunks.entries()) {
 		if (!arm || arm.hosts.some((host) => input.unregistrableHostIds?.has(host.hostNodeId)))
 			return null;
-		if (pagePicks && arm.slots.some((held) => held.kind === 'repeat' || held.kind === 'async'))
-			return null;
-		const content = liveContent(input, arm, armChunkId);
+		// An arm drawn by itself is drawn from its chunk, which reads every name at that moment.
+		const content = liveContent(armInput, arm, flips ? undefined : patched, slot.armTemplateIds[at]);
 		if (!content) return null;
 		live ||= content.live;
 		arms.push({ html: content.markup.html, ...content.slots });
 	}
-	if (live && !parent?.every((step) => step >= 0)) return null;
+	if (live && !addressed) return null;
+	if (flips) patched.add(slot);
 	return {
 		slot: {
 			...place,
 			branchId: slot.branchSiteId,
 			...(site.armTests ? { armTests: site.armTests } : {}),
 			arms,
-			...(pagePicks ? { drawnArms: slot.armTemplateIds } : {}),
+			...(flips ? { drawnArms: slot.armTemplateIds } : {}),
 			...test,
 		},
 		live,
@@ -197,6 +215,7 @@ type CountedMarkup = {
 function liveContent(
 	input: RowChunkPlanInput,
 	chunk: SemanticMarkupChunk,
+	patched?: Set<SemanticMarkupSlot>,
 	armChunkId?: string,
 ): { readonly markup: CountedMarkup; readonly slots: LiveSlots; readonly live: boolean } | null {
 	const wired = chunk.hosts.filter((host) => input.wiredHostIds?.has(host.hostNodeId) ?? true);
@@ -217,8 +236,13 @@ function liveContent(
 					new Set(input.rowNames),
 				);
 			if (!value) return null;
-			if (!readsPage(input, chunk, value)) continue;
-			if (unplacedCause(input, chunk, slot)) return null;
+			const followsPage = readsPage(input, chunk, value);
+			if (!followsPage && !readsPlace(input, value)) continue;
+			if (unplacedCause(input, chunk, slot)) {
+				if (followsPage) return null;
+				continue;
+			}
+			patched?.add(slot);
 			const path = markup.at(slot.coordinate.path);
 			if (slot.kind === 'text') textSlots.push({ path, ...value });
 			else attributeSlots.push({ path, name: slot.name, ...value });
@@ -266,6 +290,18 @@ function liveContent(
 			// The row's own events count from its root; an arm's need the arm the row shows.
 			(armChunkId !== undefined && (wired.length > 0 || holdsNestedList)),
 	};
+}
+
+// Whether a value, or one an arm of its branch shows, reads a name that changes under a row whose own item stays.
+function readsPlace(
+	input: RowChunkPlanInput,
+	value: ProtocolRowTemplateSlotValue,
+	arms: BranchSlot['arms'] = [],
+): boolean {
+	return [
+		value,
+		...arms.flatMap((arm) => [...(arm.textSlots ?? []), ...(arm.attributeSlots ?? [])]),
+	].some((read) => 'source' in read && sourceReads(read.source, input.placeNames));
 }
 
 /** The chunk's markup with an inert element for each step a part takes, so elements count as they do in a live row. */

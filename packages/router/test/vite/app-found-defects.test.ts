@@ -14,8 +14,7 @@ import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
 import { port } from './found-defects/port.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
-import { buildProduction, visitPage, writeApp, writeSharedApp } from './found-defects/write-shared-app.ts';
-import { widgetPerArm } from './found-defects/widget-per-arm.ts';
+import { buildProduction, runtimeSwitches, visitPage, writeApp, writeSharedApp } from './found-defects/write-shared-app.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
 // still reproduces; its fix turns the test red until `.fails` is removed. One build serves these pages and those of the
@@ -30,7 +29,6 @@ const alsoFound: readonly FoundDefects[] = [
 	modalInIfArm,
 	port,
 	saveReload,
-	widgetPerArm,
 ];
 
 let root: string;
@@ -907,6 +905,11 @@ test('a streamed answer keyed on url.searchParams follows the query in place as 
 			expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true);
 		});
 	expect(unrelatedAsks.searched).toBe(unrelatedAsks['searched-plain']);
+});
+
+// The modals' own state must work without it, so nothing here may switch it on.
+test('no page here needs the runtime that gives each component an @if opens its own shared() state', async () => {
+	expect((await runtimeSwitches(root)).__MARKLESS_ARM_WIDGETS__).toBe('false');
 });
 
 for (const found of alsoFound) found.tests({ origin: () => app.origin, browser: () => browser, writeApp, visit });

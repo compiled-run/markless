@@ -52,6 +52,15 @@ for (const [condition, graphNodeId] of Object.entries(PATHS)) {
 	});
 }
 
+test.each([
+	['picked!.tags[0]', ['tags', '0']],
+	['picked!.tags![0]', ['tags', '0']],
+	["picked!['aria-label']", ['aria-label']],
+])('@if (%s) reads the member its index names', async (condition, path) => {
+	const { branch } = await branchOf(condition);
+	expect(branch?.testReads).toEqual([{ graphNodeId: 'state:picked', path }]);
+});
+
 for (const condition of ['!page.note!.status', '!page.note?.status', "page.note!.status === 'hot'", 'page.open && picked!.status', '!(page.note as Note).status'])
 	test(`@if (${condition}) reads through one computed`, async () => {
 		const { branch } = await branchOf(condition);

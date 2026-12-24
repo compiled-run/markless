@@ -710,7 +710,7 @@ function servedSlotValues(
 	return values.map((value, at) => (moved[Math.min(at, moved.length - 1)] ? UNPAINTED : value));
 }
 // So a write in place still reads as a moved item.
-function itemCopy(item: unknown): unknown {
+export function itemCopy(item: unknown): unknown {
 	try {
 		return structuredClone(item);
 	} catch {

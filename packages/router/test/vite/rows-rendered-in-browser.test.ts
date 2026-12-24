@@ -590,7 +590,8 @@ afterAll(async () => {
 	if (buildRoot) await rm(buildRoot, { recursive: true, force: true });
 }, 60_000);
 
-describe.each(['build', 'dev'] as const)('%s', (mode) => {
+// A whole dev test took up to 5.8 s on a Mac's efficiency cores.
+for (const mode of ['build', 'dev'] as const) describe(mode, { timeout: mode === 'dev' ? 20_000 : 5_000 }, () => {
 	if (mode === 'dev') serveDev();
 
 	describe.each(['chromium', 'webkit'] as const)('%s', (browserName) => {

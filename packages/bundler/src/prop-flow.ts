@@ -1,6 +1,6 @@
 // A warning that holds only while some props never change is safe only if no caller this build compiled can change them.
 import { MarklessCompileError } from './dev-error/index.ts';
-import { derivesFromPageQuery, PROJECTION_LIVE_IN_BRANCH_CODE, propDecidedArm, propsDeciding, rowsDecidedBy, type KnownPropValue } from '@markless/compiler';
+import { componentExportPath, derivesFromPageQuery, PROJECTION_LIVE_IN_BRANCH_CODE, propDecidedArm, propsDeciding, rowsDecidedBy, type KnownPropValue } from '@markless/compiler';
 import type {
 	CompileTsrxModuleResult,
 	CompilerDiagnostic,
@@ -9,6 +9,7 @@ import type {
 	SemanticBranchArm,
 	SemanticBranchSite,
 	SemanticComponentPropBinding,
+	SemanticModuleImport,
 	ServerKnownComputed,
 } from '@markless/compiler';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '@markless/serializer';
@@ -34,7 +35,7 @@ type PassedProp =
 	| { readonly kind: 'unknown'; readonly source: string };
 
 export type ModulePropFlow = {
-	readonly components: ReadonlyArray<{ readonly name: string; readonly exportName?: string }>;
+	readonly components: ReadonlyArray<{ readonly name: string; readonly exportNames?: ReadonlyArray<string> }>;
 	readonly decided: ReadonlyArray<{
 		readonly code: string;
 		readonly componentName: string;
@@ -58,6 +59,7 @@ export type ModulePropFlow = {
 		readonly childComponentName: string;
 		readonly importSource?: string;
 		readonly importedName?: string;
+		readonly importKind?: SemanticModuleImport['kind'];
 		readonly props: Readonly<Record<string, PassedProp>>;
 		readonly spread?: PassedProp;
 		/** Some prop, or text-only children, names a graph value the child's own @if blocks read through the caller. */
@@ -114,10 +116,10 @@ export function modulePropFlow(
 		...(compiled.projectionArms?.components.length
 			? { liveComponents: compiled.projectionArms.components }
 			: {}),
-		components: (graph.components ?? []).map((component) => ({
-			name: component.name,
-			...(component.exportName ? { exportName: component.exportName } : {}),
-		})),
+		components: (graph.components ?? []).map(({ name, exportName, laterExportNames = [] }) => {
+			const exportNames = [...(exportName ? [exportName] : []), ...laterExportNames];
+			return { name, ...(exportNames.length ? { exportNames } : {}) };
+		}),
 		decided: diagnostics.flatMap((diagnostic) => {
 			const branch = typeof diagnostic.symbolId === 'string' ? branches.get(diagnostic.symbolId) : undefined;
 			return diagnostic.decidedByProps && !diagnostic.decidedByProps.readsGlobals && diagnostic.suppressed !== true
@@ -150,6 +152,7 @@ export function modulePropFlow(
 				childComponentName: edge.childComponentName,
 				...(edge.importSource ? { importSource: edge.importSource } : {}),
 				...(edge.importedName ? { importedName: edge.importedName } : {}),
+				...(edge.importKind ? { importKind: edge.importKind } : {}),
 				props: Object.fromEntries(
 					edge.props.flatMap((prop) =>
 						prop.kind === 'spread' ? [] : [[prop.name, passedProp(prop, graph, edge.parentComponentName, edge.keyedRepeatScopeIds)]],
@@ -299,6 +302,27 @@ type Recorded = {
 	// A component edge's id to the file its child component lives in.
 	readonly childSources: ReadonlyMap<string, string>;
 };
+
+type RootShowing = {
+	readonly source: string;
+	readonly componentName: string;
+	readonly page: boolean;
+	readonly shown: boolean;
+	readonly found: ReadonlyArray<GateFound>;
+};
+
+function mergedRoots(all: ReadonlyArray<ReadonlyMap<string, RootShowing>>): Map<string, RootShowing> {
+	const merged = new Map<string, RootShowing>();
+	for (const [key, root] of all.flatMap((roots) => [...roots])) {
+		const known = merged.get(key);
+		merged.set(key, known ? { ...known, shown: known.shown || root.shown, found: [...known.found, ...root.found] } : root);
+	}
+	return merged;
+}
+
+const distinctGates = (found: ReadonlyArray<GateFound>) => [
+	...new Map(found.map((each) => [JSON.stringify([each.gateSource, each.gate.position, each.gate.construct, each.renders]), each])).values(),
+];
 
 export class PropFlowRegistry {
 	readonly #modules = new Map<string, Recorded>();
@@ -545,7 +569,7 @@ export class PropFlowRegistry {
 						);
 				const found = [...inside, ...this.#rendersBehindBranches(source, read.componentName, new Set(), sources)];
 				if (found.length === 0) continue;
-				const places = [...new Map(found.map((each) => [JSON.stringify([each.gateSource, each.gate.position, each.gate.construct, each.renders]), each])).values()];
+				const places = distinctGates(found);
 				const [{ gate, gateSource }] = places as [GateFound];
 				refusals.push({
 					code: SERVER_READ_IN_BROWSER_BRANCH,
@@ -556,7 +580,103 @@ export class PropFlowRegistry {
 					sources,
 				});
 			}
-		return refusals;
+		return [...refusals, ...this.#sharedReadRefusals()];
+	}
+
+	// Every use of a shared() value on a page holds the same one, so it loads when any of them shows it with the page.
+	#sharedReadRefusals(): ServerReadRefusal[] {
+		type Use = { readonly source: string; readonly read: ModuleServerReads['sharedReads'][number] };
+		const values = new Map<string, Use[]>();
+		for (const [source, { flow }] of this.#modules)
+			for (const read of flow.serverReads?.sharedReads ?? [])
+				values.set(read.graphNodeId, [...(values.get(read.graphNodeId) ?? []), { source, read }]);
+		return [...values.values()].flatMap((uses) => {
+			const sources = new Set(uses.map(({ source }) => source));
+			const roots = mergedRoots(
+				uses.flatMap(({ source, read }) =>
+					read.shownIn.map((gates) => this.#rootsShowing(source, read.componentName, gates, sources)),
+				),
+			);
+			// What is not a page, as a layout, may be on screen with any page.
+			if ([...roots.values()].some((root) => root.shown && !root.page)) return [];
+			const anyShown = [...roots.values()].some((root) => root.shown);
+			const places = distinctGates(
+				[...roots.values()].flatMap((root) =>
+					root.shown || (!root.page && anyShown) || this.#rendersUnrecorded(root.source, root.componentName) ? [] : root.found,
+				),
+			);
+			if (places.length === 0) return [];
+			const [{ gate, gateSource }] = places as [GateFound];
+			const [{ source, read }] = uses as [Use];
+			return [
+				{
+					code: SERVER_READ_IN_BROWSER_BRANCH,
+					docsUrl: `https://markless.dev/errors/${SERVER_READ_IN_BROWSER_BRANCH}`,
+					source: gateSource,
+					...(gate.position ? { position: gate.position } : {}),
+					message: serverReadBranchMessage({
+						source,
+						componentName: read.componentName,
+						definitionName: read.definitionName,
+						name: read.name,
+						places,
+					}),
+					sources,
+				},
+			];
+		});
+	}
+
+	// For each page or other top component above a place behind `gates`: whether it loads with the place shown, and the branches only the browser opens.
+	#rootsShowing(
+		source: string,
+		componentName: string,
+		gates: ReadonlyArray<BranchGate>,
+		sources: Set<string>,
+		renders?: string,
+		above: ReadonlySet<string> = new Set(),
+	): Map<string, RootShowing> {
+		const key = `${source}\0${componentName}`;
+		if (above.has(key)) return new Map();
+		sources.add(source);
+		const here = this.#gates(source, componentName, gates, sources);
+		const found = here.opened.map((opened): GateFound => ({ ...opened, gateSource: source, gateComponent: componentName, ...(renders && { renders }) }));
+		const callers = this.#callerSites(source, componentName);
+		const page = this.isPage(source, componentName);
+		const roots = callers.map((caller) =>
+			this.#rootsShowing(
+				caller.source,
+				caller.edge.parentComponentName,
+				this.#modules.get(caller.source)?.flow.serverReads?.edgeGates[caller.edge.id] ?? [],
+				sources,
+				componentName,
+				new Set([...above, key]),
+			),
+		);
+		// Nothing outside the file can render a component it does not export.
+		const exported = this.#modules.get(source)?.flow.components.some(({ name, exportNames }) => name === componentName && exportNames);
+		if (page || (callers.length === 0 && exported)) roots.push(new Map([[key, { source, componentName, page, shown: true, found: [] }]]));
+		return new Map(
+			[...mergedRoots(roots)].map(([id, root]) => [
+				id,
+				{ ...root, shown: root.shown && here.verdict === 'starts-open', found: [...found, ...root.found] },
+			]),
+		);
+	}
+
+	// Whether a component below this one is in a file not compiled yet, as in dev, so what it shows is not known.
+	#rendersUnrecorded(source: string, componentName: string, seen = new Set<string>()): boolean {
+		const key = `${source}\0${componentName}`;
+		if (seen.has(key)) return false;
+		seen.add(key);
+		const recorded = this.#modules.get(source);
+		return (recorded?.flow.edges ?? []).some((edge) => {
+			if (edge.parentComponentName !== componentName) return false;
+			const child = recorded!.childSources.get(edge.id);
+			if (child && !this.#modules.has(child)) return true;
+			const target = this.#resolve(source, edge);
+			return !!target && this.#rendersUnrecorded(target.source, target.componentName, seen);
+		});
 	}
 
 	// Every branch above a component, up to the page, that only the browser opens.
@@ -837,11 +957,7 @@ export class PropFlowRegistry {
 		const recorded = this.#modules.get(source);
 		const child = recorded?.childSources.get(edge.id);
 		const target = child ? this.#modules.get(child) : undefined;
-		const exportName = edge.importedName ?? 'default';
-		const component = target?.flow.components.find(
-			(candidate) =>
-				candidate.exportName === exportName || (exportName !== 'default' && candidate.name === exportName),
-		);
+		const component = target && importedComponent(edge, target.flow);
 		return child && component ? { source: child, componentName: component.name } : undefined;
 	}
 
@@ -918,16 +1034,27 @@ export class PropFlowRegistry {
 			return callerSource === source && edge.childComponentName === componentName;
 		if (childSources.get(edge.id) !== source) return false;
 		const target = this.#modules.get(source);
-		const exportName = edge.importedName ?? 'default';
-		return (
-			target?.flow.components.some(
-				(component) =>
-					component.name === componentName &&
-					(component.exportName === exportName ||
-						(exportName !== 'default' && component.name === exportName)),
-			) ?? false
-		);
+		return !!target && importedComponent(edge, target.flow)?.name === componentName;
 	}
+}
+
+// The component of `target` an edge's import names: by any name it is exported under, else by its own.
+function importedComponent(
+	edge: ModulePropFlow['edges'][number],
+	target: ModulePropFlow,
+): ModulePropFlow['components'][number] | undefined {
+	const { importKind, importedName } = edge;
+	const path = importKind
+		? componentExportPath(edge.childComponentName, { importKind, importedName })
+		: [importedName ?? 'default'];
+	const exported = path.length === 1 ? path[0]! : undefined;
+	// A linked namespace edge already names the component it resolved to.
+	const name = exported ?? edge.childComponentName;
+	return (
+		target.components.find(
+			({ exportNames }) => exported !== undefined && exportNames?.includes(exported),
+		) ?? target.components.find((component) => name !== 'default' && component.name === name)
+	);
 }
 
 // What one caller passes at a prop path; a spread or a prop without a build-time value is unknown.
