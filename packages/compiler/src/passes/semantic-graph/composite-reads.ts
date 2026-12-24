@@ -79,8 +79,8 @@ export type CompositeReadOptions = {
 	readonly readsIntoProps?: boolean;
 	/** A call may take an expression-bodied arrow, `opened.some((id) => id === post.id)`; names it binds are not reads. */
 	readonly arrowArguments?: boolean;
-	/** A branch condition says yes: `(a as T).b` reads `a`. Elsewhere such a read stays with the server, which text such as
-	 * `{(http.locals as Locals).id}` depends on. */
+	/** A branch condition and a recombined expression say yes: `(a as T).b` reads `a.b`. Alone in a text such a read stays with
+	 * the server, which `{(http.locals as Locals).id}` depends on. */
 	readonly throughTypeAssertions?: boolean;
 };
 
@@ -170,12 +170,8 @@ export function memberReadPath(
 export function readLocal(node: AnyNode | undefined): SemanticGraphReadLocal | null {
 	const members: string[] = [];
 	let cursor = node;
-	while (cursor) {
-		if (
-			cursor.type === 'ChainExpression' ||
-			cursor.type === 'TSNonNullExpression' ||
-			cursor.type === 'ParenthesizedExpression'
-		) {
+	while ((cursor = unwrapTypeAssertion(cursor))) {
+		if (cursor.type === 'ChainExpression' || cursor.type === 'ParenthesizedExpression') {
 			cursor = cursor.expression as AnyNode | undefined;
 			continue;
 		}
@@ -192,7 +188,7 @@ export function readLocal(node: AnyNode | undefined): SemanticGraphReadLocal | n
 	return null;
 }
 
-function staticMemberName(node: AnyNode): string | null {
+export function staticMemberName(node: AnyNode): string | null {
 	const property = node.property as AnyNode | undefined;
 	if (node.computed !== true)
 		return property?.type === 'Identifier' ? getIdentifierName(property) : null;
@@ -425,8 +421,12 @@ function memberReadSources(
 	if (object?.type === 'CallExpression' && options.arrowArguments === true)
 		return pureCompositeReadSources(object, state, options);
 	if (object?.type === 'CallExpression' || object?.type === 'NewExpression') return null;
-	// `a!.b`, `(a).b` and `(a as T).b` read `a`, as `a?.b` does: the authored text names no path the graph has.
-	if (readsThroughAssertion(object, options)) return pureCompositeReadSources(object, state, options);
+	// The authored text of `a!.b`, `(a).b` and `(a as T).b` names no path the graph has.
+	if (readsThroughAssertion(object, options)) {
+		const path = memberReadPath(node, options);
+		if (!path) return pureCompositeReadSources(object, state, options);
+		return readsModuleValue(node, path, state) ? [] : [graphReadSource(node, path)];
+	}
 	const source = expressionSource(node, state.source);
 	if (!source) return null;
 	return readsModuleValue(node, source, state) ? [] : [graphReadSource(node, source)];

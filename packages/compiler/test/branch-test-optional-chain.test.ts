@@ -89,17 +89,23 @@ export default function Page() @{
 			...compiled.symbolModules.diagnostics,
 		]).toEqual([]);
 		const derive = compiled.symbolModules.modules.find((module) => /derive/.test(module.kind));
-		expect(derive?.source).toContain('context.graph.read("computed:page", ["value", "note"])');
+		expect(derive?.source).toContain('context.graph.read("computed:page", ["value", "note", "status"])');
 	});
 
-test('text that reads a server-only prop through a cast stays with the server', async () => {
+test.each([
+	'(http.locals as { id: string }).id',
+	'`Hi ${(http.locals as { id: string }).id}`',
+	"(http.locals as { id: string }).id + '!'",
+	'(http.locals as { id: string }).id.trim()',
+])('text that reads a server-only prop through a cast stays with the server: %s', async (read) => {
 	const compiled = await compileTsrxModule({
 		filename: 'pages/visitor.tsrx',
+		routeRoot: true,
 		source: `import { computed } from '@markless/core';
 
 export default function Visitor({ http }: { http: { locals: object } }) @{
 	const data = computed(async () => ({ ready: 'yes' }));
-	@try { <div><p>{(http.locals as { id: string }).id}</p><p>{data.ready}</p></div> } @pending { <p>waiting</p> }
+	@try { <div><p>{${read}}</p><p>{data.ready}</p></div> } @pending { <p>waiting</p> }
 }`,
 		symbols: [],
 		serverOnlyProps: [{ exportName: 'default', propName: 'http', description: 'the request' }],

@@ -520,6 +520,7 @@ function componentPropBindings(
 							node: expression!,
 							reads: [{ graphNodeId: graph.binding.id, path: graph.path }],
 							instanceofs: caught.instanceofs,
+							fields: caught.fields,
 						},
 					],
 					childComponentName,
@@ -570,6 +571,7 @@ function componentPropBindings(
 					scope: propScope,
 					methodCalls: true,
 					unaryOperators: true,
+					throughTypeAssertions: true,
 					// A scoped class joins its value with the scope, so an array or object there stays opaque.
 					literalBranches: !(name === 'class' && state.currentStyleScopeClass),
 				})
@@ -583,6 +585,7 @@ function componentPropBindings(
 							node: expression!,
 							reads: computedReads(composite.graphNodeId, state),
 							instanceofs: caught.instanceofs,
+							fields: caught.fields,
 						},
 					],
 					childComponentName,

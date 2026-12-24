@@ -99,7 +99,37 @@ test.each([
 	);
 	expect(rest).toEqual([]);
 	const read = result.semanticGraph.graphBindings.find((binding) => binding.id === shown?.computedGraphNodeId);
-	expect(read?.dependencies?.map((dependency) => dependency.graphNodeId)).toEqual(expect.arrayContaining(states));
+	const followed = read?.dependencies?.map((dependency) => [dependency.graphNodeId, ...dependency.path].join('.'));
+	expect(followed).toEqual(expect.arrayContaining(states.map((state) => `${state}.length`)));
+});
+
+const caught = (markup: string) => `@try { <p>{names}</p> } @pending { <i>w</i> } @catch (error) { ${markup} }`;
+
+test.each([
+	['text beside a state', 'names.length', (read: string) => `<b>{${read}} {count}</b>`],
+	['a sum', 'names.length', (read: string) => `<b>{${read} + count}</b>`],
+	['an attribute', 'names.length', (read: string) => `<b title={\`\${${read}} \${count}\`}>x</b>`],
+	['a child prop', 'names.length', (read: string) => `<Badge label={${read} + count} />`],
+	['a list', 'names.length', (read: string) => `<ul>@for (const at of [${read}, count]; key at) { <li>{at}</li> }</ul>`],
+	['a filtered list', 'names.length', (read: string) => `<ul>@for (const at of ${read}.toString().slice(count); key at) { <li>{at}</li> }</ul>`],
+	['a caught error beside a state', 'error.message', (read: string) => caught(`<b>{${read}} (try {count})</b>`)],
+	['a caught error added to a state', 'error.message', (read: string) => caught(`<b>{${read} + count}</b>`)],
+	['a caught error in a child prop', 'error.message', (read: string) => caught(`<Badge label={\`Failed: \${${read}}\`} />`)],
+	['a field the browser never gets', 'error.code', (read: string) => caught(`<b>{${read}} {count}</b>`)],
+])('%s follows the same values whether its name is wrapped or not', async (_name, read, write) => {
+	const facts = async (written: string) => {
+		const { semanticGraph, symbolModules } = await compile(`<main onClick={() => count++}>${write(written)}</main>`);
+		return {
+			codes: [...semanticGraph.diagnostics, ...symbolModules.diagnostics].map((diagnostic) => diagnostic.code),
+			follows: semanticGraph.graphBindings
+				.filter((binding) => binding.kind === 'computed')
+				.map((binding) => binding.dependencies?.map((dependency) => dependency.graphNodeId)),
+		};
+	};
+	const [name, member] = read.split('.');
+	const plain = await facts(read);
+	expect(await facts(`(${name}).${member}`)).toEqual(plain);
+	expect(await facts(`(${name} as any).${member}`)).toEqual(plain);
 });
 
 test('text with two grouped names updates as one', async () => {

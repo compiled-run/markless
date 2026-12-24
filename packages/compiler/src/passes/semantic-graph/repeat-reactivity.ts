@@ -19,7 +19,7 @@ export type ReactiveRowRead = {
 // The read set is the one `mintTemplateExpressionComputed` decomposes, so a row
 // counts as reactive exactly when the compiler would have minted a reactive
 // route for the same expression somewhere the graph can reach it.
-const ROW_READ_OPTIONS = { methodCalls: true, unaryOperators: true } as const;
+const ROW_READ_OPTIONS = { methodCalls: true, unaryOperators: true, throughTypeAssertions: true } as const;
 
 /**
  * The first read inside a `@for` row that a later write can move: a state cell,
