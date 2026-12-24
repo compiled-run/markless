@@ -1708,7 +1708,7 @@ function collectAttribute(
 		if (
 			state.currentComponentName &&
 			normalizeEventName(attributeName) === PROTOCOL_VISIBLE_EVENT_NAME &&
-			callsPropRead(expressionValue, state, readsBefore)
+			callsPropRead(expressionValue, state, readsBefore, true)
 		)
 			state.behaviorCallbackComponentNames.add(state.currentComponentName);
 		walk(expressionValue, state);
@@ -2791,6 +2791,8 @@ function callsPropRead(
 	expression: AnyNode | undefined,
 	state: WalkState,
 	readsFrom: number,
+	// A prop given by name is itself the handler, so it is called without a call written here.
+	givenByName = false,
 ): boolean {
 	if (!expression) return false;
 	const props = new Set(
@@ -2805,6 +2807,7 @@ function callsPropRead(
 	if (props.size === 0) return false;
 	let calls = false;
 	const isProp = (node: AnyNode) => props.has(expressionSource(node, state.source));
+	if (givenByName && isProp(expression)) return true;
 	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionLike))
 		walkNode(behavior, (node) => {
 			if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return;
