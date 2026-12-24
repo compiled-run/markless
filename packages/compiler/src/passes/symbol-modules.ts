@@ -73,6 +73,7 @@ import {
 	type ForeignScopeRefusal,
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
+import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
@@ -4590,7 +4591,10 @@ function matchingDependency(
 	const text = nodeText(node, wrappedSource);
 	if (text === null) return null;
 
-	return dependencies.find((dependency) => dependency.source === text) ?? null;
+	const written = dependencies.find((dependency) => dependency.source === text);
+	if (written || node.type === 'Identifier') return written ?? null;
+	const path = memberReadPath(node, { throughTypeAssertions: true });
+	return dependencies.find((dependency) => dependency.source === path) ?? null;
 }
 
 function nodeText(node: AnyNode, wrappedSource: string): string | null {

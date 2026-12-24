@@ -22,6 +22,7 @@ export function Page() @{
 		} @catch (error, reset) {
 			<>
 				<p data-error>{error.message} (attempt {attempt})</p>
+				<p data-cast-error>{(error as Error).message} (attempt {attempt})</p>
 				<button type="button" data-reset onClick={reset}>Retry</button>
 			</>
 		}

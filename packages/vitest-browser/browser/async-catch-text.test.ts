@@ -35,7 +35,8 @@ async function updatesInPlace(selector: string, button: string, expected: string
 async function firstFailure() {
 	await expect.poll(() => textOf('[data-error]'), WAIT).toBe('Service down. (attempt 1)');
 	await updatesInPlace('[data-error]', '[data-next]', 'Service down. (attempt 2)');
-	await updatesInPlace('[data-error]', '[data-next]', 'Service down. (attempt 3)');
+	await updatesInPlace('[data-cast-error]', '[data-next]', 'Service down. (attempt 3)');
+	expect(textOf('[data-error]')).toBe('Service down. (attempt 3)');
 }
 
 async function retryPendingKeepsTheShownError() {

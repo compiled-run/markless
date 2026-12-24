@@ -84,7 +84,7 @@ import {
 	resolvedSymbolAt,
 } from './collect-expressions.ts';
 import { collectRowLocalReads } from './row-local-reads.ts';
-import { catchErrorScope, computedReads } from './catch-error-cell.ts';
+import { catchErrorScope, computedReads, type CaughtErrorPart } from './catch-error-cell.ts';
 import { takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import {
 	extractSyncPolicy,
@@ -176,7 +176,11 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * A newly reactive call costs about 1.4 kB raw and 100 B gzip, pinned in
  * test/emit-byte-equality/template-method-call-bytes.test.ts.
  */
-const TEMPLATE_READ_OPTIONS: CompositeReadOptions = { methodCalls: true, unaryOperators: true };
+const TEMPLATE_READ_OPTIONS: CompositeReadOptions = {
+	methodCalls: true,
+	unaryOperators: true,
+	throughTypeAssertions: true,
+};
 const BEHAVIOR_INPUT_READ_OPTIONS: CompositeReadOptions = {
 	...TEMPLATE_READ_OPTIONS,
 	literalBranches: true,
@@ -597,7 +601,7 @@ function joinTextParts(
 	const shared = Boolean(state.currentSharedDefinitionId);
 	const inlined = new Map<
 		AnyNode,
-		{ readonly source: string; readonly definitions: AnyNode[]; readonly instanceofs: ReadonlyArray<AnyNode> }
+		{ readonly source: string; readonly definitions: AnyNode[] } & Pick<CaughtErrorPart, 'instanceofs' | 'fields'>
 	>();
 	const catchErrors = new Map<string, string>();
 	for (const value of values as AnyNode[]) {
@@ -608,6 +612,7 @@ function joinTextParts(
 					definitions: [],
 					catchErrors: new Map<string, string>(),
 					catchErrorInstanceofs: [],
+					catchErrorFields: new Map<string, Array<string | null>>(),
 				}
 			: inlineRenderLocals(value, state, { catchErrors: true });
 		if (entry.kind !== 'inlined') return null;
@@ -619,6 +624,7 @@ function joinTextParts(
 			source: entry.source ?? '',
 			definitions: [...entry.definitions],
 			instanceofs: entry.catchErrorInstanceofs,
+			fields: entry.catchErrorFields,
 		});
 	}
 	const baseScope = {
@@ -632,10 +638,7 @@ function joinTextParts(
 	const valueSources = new Map<AnyNode, ReadonlySet<string>>();
 	const readSources = joinReadSources([
 		...values.map((value) => {
-			const sources = pureCompositeReadSources(value, state, {
-				...TEMPLATE_READ_OPTIONS,
-				throughTypeAssertions: armRebuildsFromGraph(state),
-			});
+			const sources = pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
 			valueSources.set(value as AnyNode, new Set(sources?.map((read) => read.source)));
 			return shared
 				? sources
@@ -673,6 +676,7 @@ function joinTextParts(
 				node: value,
 				reads: compositeReads.filter((read) => valueSources.get(value)!.has(read.source)),
 				instanceofs: inlined.get(value)!.instanceofs,
+				fields: inlined.get(value)!.fields,
 			})),
 		)
 	)
