@@ -14,10 +14,7 @@ import {
 import type { MarklessRowTemplate, MarklessWidgetRegistry } from './instance-scope.ts';
 import type { ResumeKeyedRepeatRecord, ResumeSymbol, ResumeSymbolContext } from '../resume-types.ts';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import {
-	PROTOCOL_PROPS_GRAPH_NODE_ID,
-	protocolStateVersion,
-} from '../../../serializer/src/protocol-constants.ts';
+import { protocolStateVersion } from '../../../serializer/src/protocol-constants.ts';
 
 // Composition works on the DRAFT payload the compiled render modules build:
 // mutable, partially populated, and carrying producer fields composition itself
@@ -903,12 +900,10 @@ function marklessCompositionGraphProp(graphProps: ComposeGraphProps, propName: s
 
 export function marklessCsrRemapChildKeyedRepeat(
 	repeat: ComposeKeyedRepeat,
-	callerProps: ComposeGraphProps,
+	graphProps: ComposeGraphProps,
 	hostPrefix = '',
 	instancePath = '',
-	keepsCells = false,
 ): ComposeMappedKeyedRepeat | null {
-	const graphProps = keepsCells ? marklessOwnRowItemProps(callerProps, instancePath) : callerProps;
 	const graphNodeId = repeat.collectionGraphNodeId;
 	if (!graphNodeId) return null;
 	const propName = marklessCompositionPropName(graphNodeId, repeat.collectionPath);
@@ -974,20 +969,6 @@ export function marklessCsrRemapChildKeyedRepeat(
 		// An inner route that ends at a constant is replaced by none: the caller spreads this over the child's record.
 		...(rowTemplate && (inner || propRoutes.length > 0) && { propRoutes }),
 	};
-}
-
-// A row's item has no route up; the kept row writes it into the child's own prop cell.
-function marklessOwnRowItemProps(graphProps: ComposeGraphProps, instancePath: string): ComposeGraphProps {
-	return graphProps?.map((prop) =>
-		prop.kind === 'opaque' && prop.rowItem
-			? {
-					name: prop.name,
-					kind: 'graph-reference',
-					graphNodeId: marklessComposedGraphNodeId(PROTOCOL_PROPS_GRAPH_NODE_ID, instancePath),
-					path: [prop.name],
-				}
-			: prop,
-	);
 }
 
 // One unqualifiable slot drops the WHOLE template: a slot cannot be dropped

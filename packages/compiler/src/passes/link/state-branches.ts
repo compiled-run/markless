@@ -29,6 +29,9 @@ function stateBranchComponents(input: StateBranchInput): ReadonlySet<string> {
 		)
 			holding.add(site.componentName);
 	}
+	// Its lists stay with it too, and read the row's values where the @if does.
+	for (const { componentName, slots } of renderData.chunks)
+		if (slots.some((slot) => slot.kind === 'repeat') && keepsState(componentName)) holding.add(componentName);
 	return withComposingComponents(
 		holding,
 		{
@@ -40,7 +43,7 @@ function stateBranchComponents(input: StateBranchInput): ReadonlySet<string> {
 	);
 }
 
-/** Answers, per placed child, whether its tree holds an @if that can flip while its row stays; a child nothing is known of may. */
+/** Answers, per placed child, whether its tree holds an @if or a list that can change while its row stays; a child nothing is known of may. */
 export function stateBranchChildren(
 	input: StateBranchInput,
 ): (edge: SemanticComponentEdge) => boolean {

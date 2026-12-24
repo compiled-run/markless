@@ -3,7 +3,7 @@ import { stateBranchChildren } from '../link/state-branches.ts';
 import { rowItemProp } from './component-wiring.ts';
 import { componentEdgesFor } from './shared.ts';
 
-/** Whether a component hands a keyed row's own values to a child whose tree holds an @if and keeps state. */
+/** Whether a component hands a keyed row's own values to a child whose tree holds an @if or a list and keeps state. */
 export function passesRowValues(input: PublicRenderModuleInput, componentName: string): boolean {
 	return componentEdgesFor(input, componentName)
 		.filter((edge) => edge.props.some(rowItemProp))

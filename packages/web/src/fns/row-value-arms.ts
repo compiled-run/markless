@@ -9,7 +9,7 @@ import {
 
 /**
  * A row's values have no route up to the page: a kept row child's own prop cell
- * holds them and takes the new item, so what its @if blocks read is read there.
+ * holds them and takes the new item, so what its @if blocks and lists read is read there.
  */
 export function marklessSsrFollowRowValues<C extends MarklessSsrComposedChild>(
 	children: ReadonlyArray<C>,
@@ -23,7 +23,7 @@ export function marklessSsrFollowRowValues<C extends MarklessSsrComposedChild>(
 		const graphNodeId = marklessComposedGraphNodeId(PROPS, instancePath);
 		return {
 			...child,
-			branchProps: child.graphProps?.map((prop) =>
+			rowCellProps: child.graphProps?.map((prop) =>
 				prop.kind === 'opaque' ? { name: prop.name, kind: 'graph-reference', graphNodeId, path: [prop.name] } : prop,
 			),
 		};
