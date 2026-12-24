@@ -1,3 +1,4 @@
+import { payloadUrl } from './page-relative-url.ts';
 import { GRAPH_VALUE_PROTOCOL_VERSION } from './value-constants.ts';
 
 export type SerializedPrimitive =
@@ -213,7 +214,7 @@ function encodeSlot(
 
 		const id = records.length;
 		seen.set(value, id);
-		records.push({ id, type: 'url', value: value.toString() });
+		records.push({ id, type: 'url', value: payloadUrl(value) });
 		return { $ref: id };
 	}
 

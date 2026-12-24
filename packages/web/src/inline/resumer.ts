@@ -1179,7 +1179,7 @@ function runInlineResumer(
 					);
 				if (record.type === 'date') return new Date(record.value!);
 				if (record.type === 'regexp') return new RegExp(record.source!, record.flags);
-				if (record.type === 'url') return new URL(record.value!);
+				if (record.type === 'url') return new URL(record.value!, location.href);
 				if (record.type === 'array-buffer')
 					return new Uint8Array(record.bytes ?? []).buffer;
 				if (record.type === 'typed-array') {
@@ -1212,7 +1212,7 @@ function runInlineResumer(
 				const regexp = slot as { readonly source: string; readonly flags?: string };
 				return new RegExp(regexp.source, regexp.flags);
 			}
-			if (tagged.$type === 'url') return new URL(tagged.value!);
+			if (tagged.$type === 'url') return new URL(tagged.value!, location.href);
 			return (slot as { readonly value?: unknown }).value;
 		};
 		shared.graph ||= (container) => {

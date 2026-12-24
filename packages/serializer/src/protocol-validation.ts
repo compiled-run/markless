@@ -1632,7 +1632,7 @@ function assertIsoDateString(value: unknown, context: string): void {
 function assertUrlString(value: unknown, context: string): void {
 	if (typeof value === 'string') {
 		try {
-			new URL(value);
+			new URL(value, /^\/(?!\/)/.test(value) ? 'http://page' : undefined);
 			return;
 		} catch {
 			// Report as a payload diagnostic below.

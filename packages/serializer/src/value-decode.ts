@@ -14,7 +14,7 @@ export function deserializeGraphValue(payload: SerializedGraphPayload): unknown 
 		if (record.type === 'date') shells.set(record.id, new Date(record.value));
 		if (record.type === 'regexp')
 			shells.set(record.id, new RegExp(record.source, record.flags));
-		if (record.type === 'url') shells.set(record.id, new URL(record.value));
+		if (record.type === 'url') shells.set(record.id, new URL(record.value, globalThis.location?.href));
 		if (record.type === 'array-buffer')
 			shells.set(record.id, new Uint8Array(record.bytes).buffer);
 	}
@@ -77,7 +77,7 @@ function decodeSlot(slot: SerializedSlot, shells: ReadonlyMap<number, unknown>):
 	if (slot.$type === 'number') return Number(slot.value);
 	if (slot.$type === 'date') return new Date(slot.value);
 	if (slot.$type === 'regexp') return new RegExp(slot.source, slot.flags);
-	if (slot.$type === 'url') return new URL(slot.value);
+	if (slot.$type === 'url') return new URL(slot.value, globalThis.location?.href);
 
 	return undefined;
 }
