@@ -28,6 +28,7 @@ import {
 } from './public-render/residue-dependencies.ts';
 import { childRootIsOneElement } from './row-range.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
+import { slotChunkIds } from './symbol-modules.ts';
 
 export type RowComponentMint = {
 	/** Absent when `rowChunkId` names the row's own markup instead of one edge. */
@@ -125,18 +126,65 @@ export function resolveRowComponentMint(
 	};
 }
 
-/** A component row's props read the loop index: a moved row renders differently, and a callback is handed the index. */
-export function rowComponentReadsIndex(
-	componentEdges: ReadonlyArray<SemanticComponentEdge>,
-	rowComponent: RowComponentMint,
-	indexName: string,
-): boolean {
-	const edge = componentEdges.find((candidate) => candidate.id === rowComponent.componentEdgeId);
-	return (edge?.props ?? []).some(
-		(prop) =>
-			prop.source !== undefined &&
-			residueReferences(readResidueNames(prop.source, 'expression'), indexName),
-	);
+/** Whether an authored expression reads one of these row names. */
+export function sourceReads(source: string, names: ReadonlySet<string>): boolean {
+	if (names.size === 0) return false;
+	const read = readResidueNames(source, 'expression');
+	return [...names].some((name) => residueReferences(read, name));
+}
+
+/** The names a live row can see change without its own item changing: its index, and what the rows around it bind. */
+export function rowPlaceNames(
+	graph: SemanticGraphArtifact,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
+): { readonly indexName?: string; readonly outer: ReadonlySet<string> } {
+	const own = new Set(rowBoundNames(repeat));
+	const outer = new Set<string>();
+	const enclosing = (at: typeof repeat) =>
+		graph.keyedRepeats.find((candidate) => candidate.id === at.enclosingRepeatId);
+	for (let at = enclosing(repeat); at; at = enclosing(at))
+		for (const name of rowBoundNames(at)) if (!own.has(name)) outer.add(name);
+	return { ...(repeat.indexName ? { indexName: repeat.indexName } : {}), outer };
+}
+
+/** Which of `names` a drawn row shows somewhere no slot of `patched` rewrites, so only drawing it again brings them up to date. */
+export function rowReadsBesidePatches(
+	input: {
+		readonly chunks: ReadonlyArray<SemanticMarkupChunk>;
+		readonly semanticGraph: SemanticGraphArtifact;
+	},
+	rowChunkId: string,
+	names: ReadonlySet<string>,
+	patched: ReadonlySet<SemanticMarkupSlot>,
+): ReadonlySet<string> {
+	const graph = input.semanticGraph;
+	const found = new Set<string>();
+	const visit = (chunkId: string, visible: ReadonlySet<string>): void => {
+		if (visible.size === 0) return;
+		const read = (source: string | undefined) => {
+			if (source === undefined) return;
+			for (const name of visible) if (sourceReads(source, new Set([name]))) found.add(name);
+		};
+		for (const slot of input.chunks.find((candidate) => candidate.id === chunkId)?.slots ?? []) {
+			let inside = visible;
+			if (slot.kind === 'child-component') {
+				const edge = graph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+				for (const prop of edge?.props ?? []) read(prop.source);
+			} else if (slot.kind === 'branch') {
+				const site = graph.branchSites.find((candidate) => candidate.id === slot.branchSiteId);
+				if (!patched.has(slot)) read(site?.armIndexSource ?? site?.testSource);
+			} else if (slot.kind === 'repeat') {
+				const nested = graph.keyedRepeats.find((candidate) => candidate.id === slot.repeatId);
+				read(nested?.collectionSource);
+				const own = rowBoundNames(nested);
+				inside = new Set([...visible].filter((name) => !own.includes(name)));
+			} else if ('residue' in slot && slot.residue.kind === 'authored-expression' && !patched.has(slot))
+				read(slot.residue.source);
+			for (const id of slotChunkIds(slot)) visit(id, inside);
+		}
+	};
+	visit(rowChunkId, names);
+	return found;
 }
 
 /** A text or attribute slot reads the row it renders in, its item or a name bound beside it. */

@@ -664,11 +664,16 @@ export type ProtocolViewPayload = {
 		readonly itemName: string;
 		/**
 		 * The `index` name of the `@for`. A row handler reading it is handed it
-		 * beside the item, and a component row whose props read it is built again
-		 * when its row moves. Pay-per-use: present only when a row handler or a row
-		 * component's props read it.
+		 * beside the item, and a component row that shows it where no slot of its
+		 * template does is drawn again when it moves. Pay-per-use: present only for
+		 * those two.
 		 */
 		readonly indexName?: string;
+		/**
+		 * A component row of a nested `@for` shows something of the row around it
+		 * where no slot of its template does, so it is drawn again when that changes.
+		 */
+		readonly readsOuterRow?: true;
 		readonly rowElementCount: number;
 		/**
 		 * Element children of the parent that stand before the rows. Rows occupy

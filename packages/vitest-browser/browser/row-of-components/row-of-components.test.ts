@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
+import IndexPage from './index-page.tsrx';
 import RefreshedRows from './refreshed-rows.tsrx';
 import TreePage from './tree-page.tsrx';
 
@@ -28,6 +29,46 @@ test('CSR', async () => {
 test('SSR', async () => {
 	await renderSSR(RefreshedRows);
 	await growsAndUpdates();
+});
+
+// Whatever a row shows its index in, a moved row shows where it stands now, and what it holds keeps its state.
+const lists = () =>
+	Object.fromEntries(
+		Array.from(document.querySelectorAll<HTMLElement>('[data-list]'), (list) => [
+			list.dataset.list,
+			Array.from(list.children, (row) => row.textContent),
+		]),
+	);
+
+async function indexFollowsTheRow() {
+	click('[data-count]');
+	const shows = (ids: string, marked: boolean, counts: string) =>
+		expect.poll(lists, LOADS).toEqual({
+			'own text': [...ids].map((id, at) => `${id}-${at}`),
+			'text beside a part': [...ids].map((id, at) => `${at}.${id}-`),
+			'a part': [...ids].map((id, at) => id + at),
+			'an arm page state picks': [...ids].map((id, at) => id + (marked ? at : '?')),
+			'an arm the index picks': [...ids].map((id, at) => id + (at === 0 ? 'first' : at)),
+			'projected text': [...ids].map((id, at) => id + at),
+			'beside state': [...ids].map((id, at) => `${id}${counts[at]}-${at}`),
+		});
+	await shows('ab', false, '10');
+	click('[data-mark]');
+	await shows('ab', true, '10');
+	click('[data-flip]');
+	await shows('ba', true, '01');
+	click('[data-more]');
+	await shows('bac', true, '010');
+}
+
+test('index: CSR', async () => {
+	await render(IndexPage);
+	await indexFollowsTheRow();
+});
+
+test('index: SSR', async () => {
+	await renderSSR(IndexPage);
+	await indexFollowsTheRow();
 });
 
 // Each row holds a component and the recursive list itself, both from another file.
