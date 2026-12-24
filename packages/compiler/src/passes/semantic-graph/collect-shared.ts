@@ -1270,6 +1270,7 @@ export function collectSharedFactoryGraph(
 			state,
 		});
 		state.currentSharedDefinitionId = previousSharedDefinitionId;
+		giveWidgetIdentityCell(definition, state);
 		reportUnnamedSharedReturn({ factory: declaration.factory, definition, state });
 		reportUnresolvedSharedSeeds({ factory: declaration.factory, definition, state });
 		if (returnProperties.length === 0) continue;
@@ -1284,6 +1285,27 @@ export function collectSharedFactoryGraph(
 			...(instanceGraphNodeId ? { instanceGraphNodeId } : {}),
 		};
 	}
+}
+
+// A page tells one rendered widget from the next by the state cells its root holds, so a family that only computes gets one.
+function giveWidgetIdentityCell(definition: SemanticSharedDefinition, state: WalkState): void {
+	if (definition.scope !== 'subtree') return;
+	const kinds = new Set(
+		state.graph.graphBindings.flatMap((binding) =>
+			binding.sharedDefinitionId === definition.id ? [binding.kind] : [],
+		),
+	);
+	if (kinds.has('state') || !kinds.has('computed')) return;
+	state.graph.graphBindings.push({
+		id: `${definition.id}/state:marklessWidget`,
+		name: 'marklessWidget',
+		kind: 'state',
+		sharedDefinitionId: definition.id,
+		writable: false,
+		valueKind: 'scalar',
+		initialValue: 0,
+		initialValueKnown: true,
+	});
 }
 
 // `return box` and `return { ...box }`: every field of one state object, each under its own name.

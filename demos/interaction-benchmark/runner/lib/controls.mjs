@@ -92,6 +92,23 @@ function countIdleAsks() {
 	};
 }
 
+// Playwright runs every evaluate as a user gesture. The router would take one made while it starts for a visitor's press and hold back its fetching ahead, so only real input activates the page.
+function onlyInputActivates() {
+	let input = false;
+	for (const type of ['keydown', 'mousedown', 'pointerdown', 'pointerup', 'touchend'])
+		addEventListener(type, (event) => (input ||= event.isTrusted), { capture: true, passive: true });
+	for (const name of ['isActive', 'hasBeenActive']) {
+		const { get } = Object.getOwnPropertyDescriptor(UserActivation.prototype, name);
+		Object.defineProperty(UserActivation.prototype, name, {
+			configurable: true,
+			enumerable: true,
+			get() {
+				return input && get.call(this);
+			},
+		});
+	}
+}
+
 // Runs before the page's own load listeners: the head modulepreloads with no resource entry yet when load fires.
 function countLatePreloads() {
 	addEventListener(
@@ -115,6 +132,7 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 	const context = await browser.newContext({ viewport: VIEWPORT, serviceWorkers: 'block' });
 	await context.addInitScript(pageAgent);
 	await context.addInitScript(countIdleAsks);
+	await context.addInitScript(onlyInputActivates);
 	if (untouched) {
 		await context.addInitScript(dropHover);
 		await context.addInitScript(countLatePreloads);

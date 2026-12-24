@@ -20,7 +20,9 @@ function streaming() {
 		asyncBoundaries: [
 			boundary('one', 'user', [user]),
 			boundary('two', 'gate', [user, { graphNodeId: 'stats', runnerSymbolId: 'run:stats' }]),
+			boundary('three', 'user', [{ ...user, runnerSymbolId: 'other:user' }]),
 		],
+		asyncRunners: { user: 'root:user' },
 	};
 	const root = {
 		ownerDocument: {
@@ -33,18 +35,16 @@ function streaming() {
 			selector.includes('markless/view') ? { textContent: JSON.stringify(view) } : null,
 	} as unknown as Parameters<typeof marklessStreamedArms>[0];
 	const { loadSymbol } = marklessStreamedArms(root, () => () => 'asked again');
-	const land = (id: string, patchNode: string, values: Record<string, string>) => {
+	const land = (id: string, values: Record<string, string>) => {
 		nodes[`template[m\\:arm="${id}"]`] = { innerHTML: '' };
-		nodes[`script[type="markless/arm"][data-boundary="${id}"]`] = {
-			textContent: JSON.stringify([ASYNC_BOUNDARY_ARM.try, { locators: [], events: [] }]),
-		};
 		const computed = Object.entries(values).map(([graphNodeId, text]) => {
 			const value = serializeGraphValue(text);
 			if (!value.ok) throw new Error('not serializable');
 			return { graphNodeId, async: true, snapshot: { status: 'fulfilled', value: value.payload } };
 		});
-		nodes[`script[type="markless/state-patch"][data-graph-node="${patchNode}"]`] = {
-			textContent: JSON.stringify({ cells: [], computed }),
+		nodes[`script[type="markless/arm"][data-boundary="${id}"]`] = {
+			textContent: JSON.stringify([ASYNC_BOUNDARY_ARM.try, { locators: [], events: [] }]),
+			nextElementSibling: { textContent: JSON.stringify({ cells: [], computed }) },
 		};
 		expect(root.__mArmLive!(id)).toBe(true);
 	};
@@ -55,15 +55,30 @@ function streaming() {
 test('a value two @try blocks show is answered by the first of them to stream', async () => {
 	const { run, land } = streaming();
 	const answer = run('run:user');
-	land('one', 'user', { user: 'Ada' });
+	land('one', { user: 'Ada' });
 	expect(await answer).toBe('Ada');
 });
 
 test('an arm that lands without the value leaves the answer to the next one', async () => {
 	const { run, land } = streaming();
 	const answer = run('run:user');
-	land('one', 'user', {});
-	land('two', 'gate', { user: 'Ada', stats: '3' });
+	land('one', {});
+	land('two', { user: 'Ada', stats: '3' });
 	expect(await answer).toBe('Ada');
 	expect(await run('run:user')).toBe('asked again');
+});
+
+test('a value two components run under different names is answered by whichever arm streams first', async () => {
+	const { run, land } = streaming();
+	const answer = run('other:user');
+	land('one', { user: 'Ada' });
+	expect(await answer).toBe('Ada');
+	expect(await run('run:user')).toBe('asked again');
+});
+
+test("a widget value only its parts show is answered under its root's name for it", async () => {
+	const { run, land } = streaming();
+	const answer = run('root:user');
+	land('one', { user: 'Ada' });
+	expect(await answer).toBe('Ada');
 });

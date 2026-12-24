@@ -892,7 +892,10 @@ export function componentOwnedStateNodes(
 		cellIndexes,
 		computedIndexes: input.protocolState.computed.flatMap((computed, index) =>
 			owner.computed[index] === componentName ||
-			(computed.async === true && readsPageNode(computed.graphNodeId)) ||
+			// Its reader is where an async value's answer is known, a widget's too: a computed record roots nothing.
+			(computed.async === true &&
+				isPageSpaceGraphNodeId(computed.graphNodeId) &&
+				readGraphNodeIds.has(computed.graphNodeId)) ||
 			rendersAdoptedComputed(computed.graphNodeId, index)
 				? [index]
 				: [],

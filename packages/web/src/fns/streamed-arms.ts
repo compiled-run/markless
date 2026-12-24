@@ -78,8 +78,10 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 	const view = JSON.parse(viewText) as ProtocolViewPayload;
 	const open = Reflect.get(document, PROTOCOL_STREAM_OPEN_PROPERTY) as Promise<void> | undefined;
 	const streaming = !!open || document.readyState === 'loading';
-	// Per async value's runner, every boundary whose stream brings its answer; only its first run may take that answer.
-	const byRunner = new Map<string, { readonly graphNodeId: string; readonly states: Set<StreamedState> }>();
+	// Per async value, every boundary whose stream brings its answer; only its first run may take that answer.
+	const byValue = new Map<string, Set<StreamedState>>();
+	// Components that show one shared value name its runner each their own way.
+	const byRunner = new Map<string, string>();
 	const byUpdate = new Map<string, StreamedState>();
 	const byBoundary = new Map<string, StreamedState>();
 	for (const boundary of view.asyncBoundaries) {
@@ -110,8 +112,9 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 		};
 		state.resolve = resolve;
 		for (const [symbolId, graphNodeId] of runners) {
-			if (!byRunner.has(symbolId)) byRunner.set(symbolId, { graphNodeId, states: new Set() });
-			byRunner.get(symbolId)!.states.add(state);
+			// The page runs a widget's value under its root's name for it, which no block has when only parts show it.
+			for (const name of [symbolId, view.asyncRunners?.[graphNodeId]]) if (name) byRunner.set(name, graphNodeId);
+			byValue.set(graphNodeId, (byValue.get(graphNodeId) ?? new Set()).add(state));
 		}
 		byUpdate.set(boundary.updateSymbolId, state);
 		byBoundary.set(boundary.id, state);
@@ -141,13 +144,11 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 		const arm = template(state.boundaryId);
 		const records = query(ARM_RECORDS, 'data-boundary', state.boundaryId);
 		if (!arm || !records) return state.resolve?.(undefined);
-		const patch = query(STATE_PATCH, 'data-graph-node', state.runnerGraphNodeId);
-		const delta = patch
-			? decodeProtocolPayloadLists(
-					'markless/state',
-					JSON.parse(patch.textContent ?? 'null') as StateDelta | null,
-				)
-			: null;
+		// The server sends an arm's state patch right after its records: two boundaries can show one value.
+		const delta = decodeProtocolPayloadLists(
+			'markless/state',
+			JSON.parse(records.nextElementSibling?.textContent ?? 'null') as StateDelta | null,
+		);
 		learn(delta);
 		const armPatch = JSON.parse(records.textContent ?? 'null') as ProtocolStreamedArmPatch;
 		decodeProtocolPayloadLists('markless/view', armPatch[1]);
@@ -227,12 +228,13 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 		});
 
 	const wrapped = (symbolId: string) => {
-		const runner = byRunner.get(symbolId);
-		if (runner)
+		const graphNodeId = byRunner.get(symbolId);
+		if (graphNodeId !== undefined)
 			return async (context: unknown) => {
 				// A later run has a new input or a save behind it, which the streamed answer predates.
-				if (byRunner.delete(symbolId)) {
-					const { graphNodeId, states } = runner;
+				const states = byValue.get(graphNodeId);
+				if (states) {
+					byValue.delete(graphNodeId);
 					const snapshot = await firstAnswer(graphNodeId, states);
 					const answer = (answered: NonNullable<StreamedState['runnerAnswered']>) => {
 						for (const state of states)

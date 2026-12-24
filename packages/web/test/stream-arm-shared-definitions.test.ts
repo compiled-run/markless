@@ -35,10 +35,14 @@ function adopt(
 			})),
 		},
 	};
-	const scripts = patches.map((patch) => ({
-		textContent: JSON.stringify({ cells: [], computed: [], ...patch.state }),
-		getAttribute: (name: string) => (name === 'data-graph-node' ? patch.runner : null),
-	}));
+	const script = (attribute: string, value: string, content: unknown) => ({
+		textContent: JSON.stringify(content),
+		getAttribute: (name: string) => (name === attribute ? value : null),
+	});
+	const scripts = patches.flatMap((patch, index) => [
+		script('data-boundary', `b:${index}`, [0, { locators: [], events: [] }]),
+		script('data-graph-node', patch.runner, { cells: [], computed: [], ...patch.state }),
+	]);
 	const root = {
 		ownerDocument: {
 			querySelectorAll: (selector: string) =>
@@ -92,4 +96,12 @@ test('two streamed arms that both first used a family and seeded nodes add each 
 		'r:a:tally/state:value',
 		'r:b:tally/state:value',
 	]);
+});
+
+test('two streamed arms that show one value each bring their own shared families', () => {
+	const state = adopt({}, [
+		{ runner: 'computed:user', state: { sharedDefinitions: [definition('shared:menu')] } },
+		{ runner: 'computed:user', state: { sharedDefinitions: [definition('shared:listbox')] } },
+	]);
+	expect(state.sharedDefinitions?.map(({ id }) => id)).toEqual(['shared:menu', 'shared:listbox']);
 });
