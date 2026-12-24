@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
+import AddedPage from './nested-row-components/added.tsrx';
 import FlatPage from './nested-row-components/flat.tsrx';
 import ImportedPage from './nested-row-components/imported.tsrx';
 import OuterReadsPage from './nested-row-components/outer-reads.tsrx';
@@ -84,4 +85,21 @@ test('CSR: a component in a nested row shows the row around it', async () => {
 
 test('SSR: a component in a nested row shows the row around it', async () => {
 	await followsTheOuterRow(await renderSSR(OuterReadsPage));
+});
+
+async function addedRowsStayApart(container: HTMLElement) {
+	container.querySelector<HTMLElement>('[data-add]')!.click();
+	await expect.poll(() => container.querySelectorAll('[data-press]').length).toBe(4);
+	await eachInstanceKeepsItsRows(container, 'data-press', 'press');
+	expect([...container.querySelectorAll('[data-seen]')].map((seen) => seen.textContent)).toEqual(
+		['a-x', 'a-y', 'b-x', 'b-y'].map((cell) => `press:${cell}`),
+	);
+}
+
+test('CSR: rows added later, each with its own list, keep their own state and props a component deeper', async () => {
+	await addedRowsStayApart((await render(AddedPage)).container);
+});
+
+test('SSR: rows added later, each with its own list, keep their own state and props a component deeper', async () => {
+	await addedRowsStayApart((await renderSSR(AddedPage)).container);
 });
