@@ -1165,6 +1165,12 @@ function ownerProjectionView(
 	};
 }
 
+type OwnerRecords = Pick<ProtocolViewPayload, 'events' | 'behaviors' | 'elementHandles' | 'keyedRepeats' | 'branches'> & {
+	readonly locators: ReadonlyArray<{ readonly hostNodeId: string; readonly index: number; readonly tagName: string }>;
+	readonly domUpdates?: ProtocolViewPayload['domUpdates'];
+	readonly asyncBoundaries?: ReadonlyArray<Omit<ProtocolViewPayload['asyncBoundaries'][number], 'armRecords'>>;
+};
+
 // A minted row has no render above it to qualify ids spelled in its owner's module, so they take its prefix here.
 function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayload; readonly view: ProtocolViewPayload }>(
 	rendered: R,
@@ -1217,22 +1223,14 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 		const from = propOrigin(read);
 		return 'graphNodeId' in from ? { ...read, ...from } : { ...read, graphNodeId: ownerSymbolPrefix + read.graphNodeId };
 	};
-	return {
-		...rendered,
-		state: {
-			...state,
-			computed: state.computed.map((computed) => ({
-				...computed,
-				...(computed.dependencies && { dependencies: computed.dependencies.map(route) }),
-				...(computed.deriveSymbolId && { deriveSymbolId: symbol(computed.deriveSymbolId) }),
-			})),
-		},
-		view: {
-			...view,
-			locators: view.locators.map(host),
-			elementHandles: view.elementHandles.map(host),
-			events: view.events.map((event) => ({ ...host(event), symbolIds: event.symbolIds.map(symbol) })),
-			domUpdates: view.domUpdates.flatMap((update) =>
+	// The arm an @if in the row drew ships its records as the row's view does, so both are spelled here.
+	const ownRecords = <S extends OwnerRecords>(set: S): S => ({
+		...set,
+		locators: set.locators.map(host),
+		elementHandles: set.elementHandles.map(host),
+		events: set.events.map((event) => ({ ...host(event), symbolIds: event.symbolIds.map(symbol) })),
+		...(set.domUpdates && {
+			domUpdates: set.domUpdates.flatMap((update) =>
 				readsWrittenOutProp(update)
 					? []
 					: [
@@ -1242,17 +1240,19 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 							},
 						],
 			),
-			behaviors: view.behaviors.map((behavior) => ({
-				...host(behavior),
-				...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
-				...(behavior.inputGraphReads
-					? {
-							inputGraphReads: behavior.inputGraphReads.map(route),
-						}
-					: {}),
-			})),
-			// The settle path qualifies a boundary's arm records from its id, so the id names the owner too.
-			asyncBoundaries: view.asyncBoundaries.map((boundary) => {
+		}),
+		behaviors: set.behaviors.map((behavior) => ({
+			...host(behavior),
+			...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
+			...(behavior.inputGraphReads
+				? {
+						inputGraphReads: behavior.inputGraphReads.map(route),
+					}
+				: {}),
+		})),
+		// The settle path qualifies a boundary's arm records from its id, so the id names the owner too.
+		...(set.asyncBoundaries && {
+			asyncBoundaries: set.asyncBoundaries.map((boundary) => {
 				const id = ownerHostPrefix + boundary.id;
 				const symbols = instanceScope.marklessInstancePath(boundary.updateSymbolId);
 				const { composedGraphProps } = boundary;
@@ -1266,52 +1266,65 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 					...(symbols && symbols !== instanceScope.marklessInstancePath(id) && { composedSymbolPrefix: symbols }),
 				};
 			}),
-			...(view.keyedRepeats
-				? {
-						keyedRepeats: view.keyedRepeats.map((repeat) => ({
-							...repeat,
-							...instanceScope.marklessPrefixedRepeatId(repeat, ownerHostPrefix),
-							parentHostNodeId: ownerHostPrefix + repeat.parentHostNodeId,
-							rowEvents: repeat.rowEvents.map((event) => ({
-								...event,
-								symbolIds: event.symbolIds.map(symbol),
+		}),
+		...(set.keyedRepeats
+			? {
+					keyedRepeats: set.keyedRepeats.map((repeat) => ({
+						...repeat,
+						...instanceScope.marklessPrefixedRepeatId(repeat, ownerHostPrefix),
+						parentHostNodeId: ownerHostPrefix + repeat.parentHostNodeId,
+						rowEvents: repeat.rowEvents.map((event) => ({
+							...event,
+							symbolIds: event.symbolIds.map(symbol),
+						})),
+					})),
+				}
+			: {}),
+		...(set.branches && {
+			branches: set.branches.map((branch) => ({
+				...branch,
+				id: ownerHostPrefix + branch.id,
+				...(branch.symbolId && { symbolId: symbol(branch.symbolId) }),
+				testReads: branch.testReads?.map(route),
+				...(branch.contentReads && { contentReads: branch.contentReads.map(route) }),
+				...(branch.composedGraphProps && { composedGraphProps: branch.composedGraphProps.map(route) }),
+				...(branch.servedArmRecords && { servedArmRecords: ownRecords(branch.servedArmRecords as OwnerRecords) as typeof branch.servedArmRecords }),
+				...(branch.armRecords && {
+					armRecords: branch.armRecords.map((arm) => ({
+						...arm,
+						...instanceScope.marklessPrefixedRepeatParents(arm, ownerHostPrefix),
+						...(arm.events && {
+							events: arm.events.map((event) => ({ ...event, symbolIds: (event.symbolIds ?? []).map(symbol) })),
+						}),
+						...(arm.domUpdates && {
+							domUpdates: arm.domUpdates.map((update) => ({
+								...(update.graphNodeId ? route(update as { readonly graphNodeId: string }) : update),
+								...(update.symbolId ? { symbolId: updateSymbol(String(update.symbolId)) } : {}),
 							})),
-						})),
-					}
-				: {}),
-			...(view.branches && {
-				branches: view.branches.map((branch) => ({
-					...branch,
-					id: ownerHostPrefix + branch.id,
-					...(branch.symbolId && { symbolId: symbol(branch.symbolId) }),
-					testReads: branch.testReads?.map(route),
-					...(branch.contentReads && { contentReads: branch.contentReads.map(route) }),
-					...(branch.composedGraphProps && { composedGraphProps: branch.composedGraphProps.map(route) }),
-					...(branch.armRecords && {
-						armRecords: branch.armRecords.map((arm) => ({
-							...arm,
-							...instanceScope.marklessPrefixedRepeatParents(arm, ownerHostPrefix),
-							...(arm.events && {
-								events: arm.events.map((event) => ({ ...event, symbolIds: (event.symbolIds ?? []).map(symbol) })),
-							}),
-							...(arm.domUpdates && {
-								domUpdates: arm.domUpdates.map((update) => ({
-									...(update.graphNodeId ? route(update as { readonly graphNodeId: string }) : update),
-									...(update.symbolId ? { symbolId: updateSymbol(String(update.symbolId)) } : {}),
-								})),
-							}),
-							...(arm.behaviors && {
-								behaviors: arm.behaviors.map((behavior) => ({
-									...behavior,
-									...(behavior.symbolId ? { symbolId: symbol(String(behavior.symbolId)) } : {}),
-									...(behavior.inputGraphReads ? { inputGraphReads: (behavior.inputGraphReads as { readonly graphNodeId: string }[]).map(route) } : {}),
-								})),
-							}),
-						})),
-					}),
-				})),
-			}),
+						}),
+						...(arm.behaviors && {
+							behaviors: arm.behaviors.map((behavior) => ({
+								...behavior,
+								...(behavior.symbolId ? { symbolId: symbol(String(behavior.symbolId)) } : {}),
+								...(behavior.inputGraphReads ? { inputGraphReads: (behavior.inputGraphReads as { readonly graphNodeId: string }[]).map(route) } : {}),
+							})),
+						}),
+					})),
+				}),
+			})),
+		}),
+	});
+	return {
+		...rendered,
+		state: {
+			...state,
+			computed: state.computed.map((computed) => ({
+				...computed,
+				...(computed.dependencies && { dependencies: computed.dependencies.map(route) }),
+				...(computed.deriveSymbolId && { deriveSymbolId: symbol(computed.deriveSymbolId) }),
+			})),
 		},
+		view: { ...view, ...ownRecords(view) },
 	};
 }
 
