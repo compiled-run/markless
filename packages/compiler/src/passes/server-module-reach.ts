@@ -21,7 +21,7 @@ import {
 	frameworkApiSources,
 	valueModuleImports,
 } from './semantic-graph/imports.ts';
-import { moduleSemantics } from './semantic-graph/shared-ast.ts';
+import { moduleSemantics, type ModuleSemantics } from './semantic-graph/shared-ast.ts';
 import { serverKnownValue, untracedRead } from './server-known-values.ts';
 import { SERVER_ONLY_PROPS_PASS_ID } from './server-only-props.ts';
 
@@ -37,7 +37,9 @@ export type ServerModuleReachInput = {
 	readonly symbolResolver: SymbolResolverPlan;
 };
 
-type AsyncRunner = Extract<PlannedSymbol, { readonly kind: 'async-computed-runner' }>;
+type Binding = ModuleSemantics['bindings'][number];
+type Range = { readonly start: number; readonly end: number };
+type AsyncRunner =Extract<PlannedSymbol, { readonly kind: 'async-computed-runner' }>;
 
 const NONE: ServerModuleReachArtifact = {
 	passId: SERVER_ONLY_PROPS_PASS_ID,
@@ -64,45 +66,42 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 	if (sourceOfLocal.size === 0) return NONE;
 
 	const module = moduleSemantics(input.source, input.filename);
-	const statementOf = (start: number, end: number) =>
-		module.program.body.find((statement) => statement.start <= start && end <= statement.end);
-	// The server imports a module-scope name reaches through the module-scope code its declaration reads.
-	const reached = new Map<string, ReadonlySet<string>>();
-	const reachOf = (name: string, visiting = new Set<string>()): ReadonlySet<string> => {
-		const imported = sourceOfLocal.get(name);
-		if (imported !== undefined) return new Set([imported]);
-		const known = reached.get(name);
+	const moduleNamesIn = (range: Range): ReadonlyArray<Binding> =>
+		module.references.flatMap((reference) =>
+			reference.binding?.scope === module.rootScope &&
+			!reference.inTypePosition &&
+			reference.node.start >= range.start &&
+			reference.node.end <= range.end
+				? [reference.binding]
+				: [],
+		);
+	// The module-scope names the code behind one name reads: every statement declaring it and every value assigned to it.
+	const namesBehind = new Map<Binding, ReadonlyArray<Binding>>();
+	const readsOfBinding = (binding: Binding): ReadonlyArray<Binding> => {
+		const known = namesBehind.get(binding);
 		if (known) return known;
-		if (visiting.has(name)) return new Set();
-		visiting.add(name);
-		const declared = module.rootScope.find(name);
-		const sources = new Set<string>();
-		const declaration = declared?.declarations[0];
-		const statement = declaration && statementOf(declaration.start, declaration.end);
-		if (declared && declared.scope === module.rootScope && statement && !declared.import)
-			for (const source of readsWithin(statement, visiting)) sources.add(source);
-		reached.set(name, sources);
-		return sources;
+		const ranges = [
+			...module.program.body.filter((statement) =>
+				binding.declarations.some((name) => statement.start <= name.start && name.end <= statement.end),
+			),
+			...binding.references.flatMap((reference) => (reference.isWrite ? assignedValue(module, reference) : [])),
+		];
+		const names = [...new Set(ranges.flatMap(moduleNamesIn))];
+		namesBehind.set(binding, names);
+		return names;
 	};
-	const readsWithin = (
-		range: { readonly start: number; readonly end: number },
-		visiting = new Set<string>(),
-	): ReadonlySet<string> => {
+	// The server imports module-scope code reaches from these names, however its functions call each other.
+	const serverSourcesOf = (names: Iterable<Binding>): ReadonlySet<string> => {
 		const sources = new Set<string>();
-		for (const reference of module.references) {
-			const binding = reference.binding;
-			if (
-				!binding ||
-				binding.scope !== module.rootScope ||
-				reference.inTypePosition ||
-				reference.node.start < range.start ||
-				reference.node.end > range.end
-			)
-				continue;
-			for (const source of reachOf(binding.name, visiting)) sources.add(source);
+		const seen = new Set(names);
+		for (const binding of seen) {
+			const imported = binding.import && sourceOfLocal.get(binding.name);
+			if (imported) sources.add(imported);
+			else if (!binding.import) for (const next of readsOfBinding(binding)) seen.add(next);
 		}
 		return sources;
 	};
+	const readsWithin = (range: Range) => serverSourcesOf(moduleNamesIn(range));
 
 	const drawnInBrowser = !module.program.body.some(
 		(statement) =>
@@ -174,9 +173,9 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 	for (const symbol of input.symbolResolver.symbols) {
 		const source = 'source' in symbol ? symbol.source : undefined;
 		if (typeof source !== 'string' || !source) continue;
-		const importSources = new Set<string>();
-		for (const name of semantics.read(source).freeNames)
-			for (const reached of reachOf(name)) importSources.add(reached);
+		const importSources = serverSourcesOf(
+			[...semantics.read(source).freeNames].flatMap((name) => module.rootScope.find(name) ?? []),
+		);
 		if (importSources.size === 0) continue;
 		const runsWhen =
 			symbol.kind === 'sync-computed-derive' &&
@@ -214,6 +213,15 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		pageReloads,
 		browserRunSites,
 	};
+}
+
+// The value one write gives its name; none for a write that only counts up or down.
+function assignedValue(module: ModuleSemantics, write: Binding['references'][number]): Range[] {
+	for (const ancestor of module.ancestors(write.node)) {
+		if (ancestor.type === 'AssignmentExpression' || ancestor.type === 'ForOfStatement' || ancestor.type === 'ForInStatement')
+			return [ancestor.right];
+	}
+	return [];
 }
 
 // What makes the symbol run in the browser after the page wakes; undefined when nothing can.

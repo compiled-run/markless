@@ -170,6 +170,26 @@ export default function Report() @{
 	]);
 });
 
+test.each([
+	['a function with overloads', 'function rowsOf(id: string): number;\nfunction rowsOf(id: number): number;\nfunction rowsOf(id: any) { return sizeOf(id); }', 'rowsOf(3)', 'rowsOf(4)'],
+	['functions that call each other', 'function even(n) { return n ? odd(n - 1) : sizeOf(); }\nfunction odd(n) { return even(n - 1); }', 'even(3)', 'odd(3)'],
+	['functions that call each other, asked the other way round', 'function odd(n) { return even(n - 1); }\nfunction even(n) { return n ? odd(n - 1) : sizeOf(); }', 'odd(3)', 'even(3)'],
+	['a variable given its value later', 'let db;\ndb = sizeOf();', 'db.first()', 'db.second()'],
+	['a variable a function fills', 'let db;\nfunction open() { ({ db } = sizeOf()); }', 'db.first()', 'db.second()'],
+])('a server read is found through %s', async (_name, helpers, first, second) => {
+	const { reach: result } = await reach(`
+import { computed } from '@markless/core';
+import { sizeOf } from '${SERVER}';
+${helpers}
+export default function Report() @{
+	const one = computed(async () => ${first});
+	const two = computed(async () => ${second});
+	<main>@try { <p>{one}{two}</p> } @pending { <p>Loading</p> }</main>
+}
+`);
+	expect(result.pageReloads.map((read) => read.graphNodeId)).toEqual(['computed:one', 'computed:two']);
+});
+
 test('the same server import read before the page is shown and in a handler names the handler only', async () => {
 	const { reach: result, beforeShownKinds } = await reach(`
 import { state } from '@markless/core';
