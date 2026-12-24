@@ -4,6 +4,7 @@ import { join } from 'pathe';
 import { afterAll, beforeAll, vi } from 'vitest';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
+import { attachCallback } from './found-defects/attach-callback.ts';
 import { propDecidedArm } from './found-defects/prop-decided-arm.ts';
 import { saveFromArrow } from './found-defects/save-from-arrow.ts';
 import { widgetPerArm } from './found-defects/widget-per-arm.ts';
@@ -14,7 +15,7 @@ import { buildProduction, visitPage, writeApp, writeSharedApp } from './found-de
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const sets = [saveFromArrow, propDecidedArm, widgetPerArm];
+const sets = [saveFromArrow, propDecidedArm, widgetPerArm, attachCallback];
 let root: string;
 let browser: Browser;
 let app: BuiltServer;

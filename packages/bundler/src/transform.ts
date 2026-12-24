@@ -702,7 +702,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
 		behaviorCallbacks: compiled.moduleGraphInterface.behaviorCallbacks === true,
 		updateMoments: compiled.moduleGraphInterface.updateMoments === true,
-		streamsArms: authorsPendingArm(compiled.semanticGraph.markup),
+		streamsArms: compiled.moduleGraphInterface.pendingArms === true,
 		runtimeDemandMap: compiled.runtimeDemandMap,
 		servedScalarPlans,
 		executionLog: input.executionLog,
@@ -2256,20 +2256,6 @@ function moduleHasIdleEvents(graph: {
 	readonly events: ReadonlyArray<{ readonly eventName: string }>;
 }): boolean {
 	return graph.events.some((event) => event.eventName === PROTOCOL_IDLE_EVENT_NAME);
-}
-
-function authorsPendingArm(markup: {
-	readonly chunks: ReadonlyArray<{
-		readonly slots: ReadonlyArray<{ readonly kind: string; readonly armTemplateIds?: unknown }>;
-	}>;
-}): boolean {
-	return markup.chunks.some((chunk) =>
-		chunk.slots.some(
-			(slot) =>
-				slot.kind === 'async' &&
-				(slot.armTemplateIds as { readonly pending?: string }).pending !== undefined,
-		),
-	);
 }
 
 async function resolvedStylesheetImports(

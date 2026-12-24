@@ -774,9 +774,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 		flush() {
 			return flush();
 		},
-		isQuiet() {
-			return quietDepth > 0;
-		},
+		isQuiet: () => quietDepth > 0,
 		hasPendingFlush() {
 			return hasPendingFlush();
 		},
@@ -992,18 +990,14 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return outcome.result;
 		},
 		changed: ({ graphNodeId, path }) => markDirtyPath(graphNodeId, path),
-		asyncPlane() {
-			return asyncPlane;
-		},
+		asyncPlane: () => asyncPlane,
 		markQuietStart() {
 			quietDepth++;
 		},
 		markQuietEnd() {
 			quietDepth = Math.max(0, quietDepth - 1);
 		},
-		isQuiet() {
-			return quietDepth > 0;
-		},
+		isQuiet: () => quietDepth > 0,
 		defineAsyncComputed(asyncComputed, factory, held) {
 			const id = asyncComputed.graphNodeId;
 			if (asyncPlane?.nodes.has(id) || cells.has(id)) return false;
@@ -1025,7 +1019,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 				held = undefined;
 			};
 		},
-		holds: (graphNodeId) => cells.has(graphNodeId),
+		holds: (id) => cells.has(id),
 		subscriptionCount: (graphNodeId) => subscriptionsByNode.get(graphNodeId)?.length ?? 0,
 		pullBeforeRead(graphNodeId, pull) {
 			// The pull writes the node itself, so the initializer answers what it held before.

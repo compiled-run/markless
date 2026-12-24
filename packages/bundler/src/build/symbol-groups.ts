@@ -3,7 +3,7 @@
 // page-wide planner would treat differently is caught there and loads on first use, never earlier.
 import { parseSync } from 'rolldown/experimental';
 import type { RuntimeDemandMapArtifact } from '@markless/compiler';
-import { FIELD_AT_EVENT_SPECIFIER } from './page-own-runtime.ts';
+import { FIELD_SPECIFIERS } from './page-own-runtime.ts';
 
 /** Symbols a module imports statically (render data imports derives and initializers) keep their own module. */
 const UNGROUPED_KINDS: ReadonlySet<string> = new Set(['sync-computed-derive', 'state-initializer']);
@@ -68,14 +68,14 @@ export function planSymbolGroups(
 	});
 	const readers = new Set(
 		keyed.flatMap(({ member, imports }) =>
-			imports.includes(FIELD_AT_EVENT_SPECIFIER) ? [member.component] : [],
+			imports.some((from) => FIELD_SPECIFIERS.includes(from)) ? [member.component] : [],
 		),
 	);
 	const byKey = new Map<string, SymbolGroupMember[]>();
 	for (const { member, key, imports } of keyed) {
 		const reads = member.component !== undefined && readers.has(member.component);
 		const compared = reads
-			? [...imports.filter((from) => from !== FIELD_AT_EVENT_SPECIFIER), `component ${member.component}`]
+			? [...imports.filter((from) => !FIELD_SPECIFIERS.includes(from)), `component ${member.component}`]
 			: imports;
 		const bucket = `${key}\n${compared.join('\n')}`;
 		const list = byKey.get(bucket);

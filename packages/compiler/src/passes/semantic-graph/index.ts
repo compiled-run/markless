@@ -40,6 +40,7 @@ import {
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithOverlays,
+	componentsWithPendingArms,
 	componentsWithUpdateMoments,
 	componentsSeedingShared,
 	componentsWithWidgets,
@@ -127,6 +128,7 @@ import { componentsWithRejectingHandlers, keepRejectingChildCatches } from './re
 import {
 	collectAsyncInputBesideValueDiagnostics,
 	markBoundFieldWrites,
+	markNotedFieldWrites,
 	markControlWrittenInputs,
 	collectManagedAriaBusyDiagnostics,
 } from './async-refresh-facts.ts';
@@ -368,6 +370,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			: {}),
 	});
 	collectMaybeAbsentElementHandles(graph, elementHandleFacts, childrenAlways);
+	if (state.target === 'web') markNotedFieldWrites(graph, state.hostParents, state.semantic);
 	// Needs the chunks, so it runs after them: a repeat inside a child's
 	// `{children}` renders into that child's markup, not the enclosing element of
 	// the tag that projected it.
@@ -410,6 +413,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces);
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
+	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
 		graph,
@@ -440,6 +444,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(planes ? { asyncPlanes: planes } : {}),
 		...(idleComponents.size > 0 ? { idleRecords: true as const } : {}),
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
+		...(pendingArmComponents.size > 0 ? { pendingArms: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
@@ -508,6 +513,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(rejectingHandlers.has(component.name) ? { rejectingHandlers: true as const } : {}),
 						...(idleComponents.has(component.name) ? { idleRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
+						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),

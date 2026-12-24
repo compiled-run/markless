@@ -1,7 +1,7 @@
 import type { DomJournalEntry } from '@markless/runtime';
 import type { ResumeDomComment, ResumeDomElement, ResumeDomNode } from './resume-types.ts';
 import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.ts';
-import { marklessPaintProperty } from './control-edit-hold.ts';
+import { marklessControlWriteHeld } from './control-edit-hold.ts';
 import { spliceCensus } from './resume-census.ts';
 
 type InsertRangeEntry = Extract<DomJournalEntry, { readonly type: 'insertRange' }>;
@@ -117,7 +117,7 @@ export function applyDomJournalEntries(
 		}
 
 		if (entry.type === 'setProp') {
-			marklessPaintProperty(target, entry.name, entry.value, entry.graphNodeId);
+			if (!marklessControlWriteHeld(target, entry)) (target as unknown as Record<string, unknown>)[entry.name] = entry.value;
 			continue;
 		}
 

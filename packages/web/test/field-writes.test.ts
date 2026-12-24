@@ -5,6 +5,7 @@ import { applyDirectJournalEntries } from '../src/dom-journal-direct.ts';
 import { runAsDispatchOwn } from '../src/event-current-target.ts';
 import { savedEditParts } from '../src/fns/async-refresh.ts';
 import { marklessFieldAtEvent } from '../src/fns/field-at-event.ts';
+import { marklessNoteFieldWrites } from '../src/fns/field-writes.ts';
 import { registerWriteRefresh } from '../src/resume-return-reask.ts';
 
 // A write to a field lands, unless it answers text the person has changed since; then their text stays.
@@ -55,7 +56,7 @@ function page(start = '') {
 		const release = marklessNoteControlEdits(field, event);
 		const context = { event, graph } as never;
 		const result = runAsDispatchOwn({ open: true }, () =>
-			compiled ? marklessFieldAtEvent(context, run as never) : run(context),
+			compiled ? marklessFieldAtEvent(marklessNoteFieldWrites(context), run as never) : run(context),
 		);
 		const done = Promise.resolve(result).then(() => graph.pendingFlush?.()).then(release);
 		return done;
