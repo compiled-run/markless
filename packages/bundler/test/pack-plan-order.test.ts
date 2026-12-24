@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'pathe';
 import { rolldown } from 'rolldown';
 import { afterEach, expect, test, vi } from 'vitest';
 import { nativePackingPlugins } from '../src/build/native-packing.ts';
@@ -45,4 +48,34 @@ test('the pack planner sees the same modules in the same order and weight, which
 	expect(first.ids).toHaveLength(6);
 	expect(await plannedModules('/app', true)).toEqual(first);
 	expect(await plannedModules('/another-longer-folder/7f3kQz/app', true)).toEqual(first);
+});
+
+test('the pack planner sees a workspace file and an app file that sit at one path below their own roots', async () => {
+	const repo = await realpath(await mkdtemp(join(tmpdir(), 'markless-one-path-')));
+	const root = `${repo}/apps/web`;
+	const page = `${root}/pages/index.tsrx?markless-route`;
+	const shared = [`${repo}/node_modules/dep/index.js`, `${root}/node_modules/dep/index.js`];
+	const sources: Record<string, string> = {
+		[`${root}/entry.js`]: `export const page=()=>import(${JSON.stringify(page)});`,
+		[page]: shared.map((id, at) => `export {version as v${at}} from ${JSON.stringify(id)};`).join(''),
+		[shared[0]!]: "export const version='1';",
+		[shared[1]!]: "export const version='2';",
+	};
+	try {
+		await mkdir(root, { recursive: true });
+		await writeFile(`${repo}/pnpm-workspace.yaml`, '');
+		const build = await rolldown({
+			input: `${root}/entry.js`,
+			plugins: [
+				{ name: 'memory', resolveId: (id) => (id in sources ? id : null), load: (id) => sources[id] },
+				...nativePackingPlugins(() => root),
+			],
+		});
+		await build.generate({ format: 'es' });
+		await build.close();
+	} finally {
+		await rm(repo, { recursive: true, force: true });
+	}
+	const { modules } = vi.mocked(planner.planRoutePackGroups).mock.calls.at(-1)![0];
+	expect([...modules.keys()]).toEqual(expect.arrayContaining(shared));
 });
