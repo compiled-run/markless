@@ -66,17 +66,7 @@ export function emitSymbolResolverModule(input: SymbolResolverModuleInput): stri
 			: '	const base = await loadSymbol(bound.baseSymbolId);',
 		...(shape.callsBack
 			? [
-					'	const run = (outer) => {',
-					'		const pending = [];',
-					'		const context = withReadyCallbacks(outer);',
-					'		const capture = createCaptureContext(context, bound, pending);',
-					'		const waits = capture.prepare();',
-					'		if (outer.preparing) return waits;',
-					`		const go = () => settleCallbacks(base({ ...context, ${shape.importedCaptureRows ? 'graph: createBoundGraph(context, bound, capture), ' : ''}capture }), ${(input.boundSymbols ?? []).some((row) => row.behavior) ? 'bound.behavior ? [] : ' : ''}pending);`,
-					'		return waits ? waits.then(go) : go();',
-					'	};',
-					'	run.marklessCalls = loadCallbacks;',
-					'	return run;',
+					`	return marklessCallsBack(bound, (context, pending) => createCaptureContext(context, bound, pending), (context, capture) => base({ ...context, ${shape.importedCaptureRows ? 'graph: createBoundGraph(context, bound, capture), ' : ''}capture }));`,
 				]
 			: shape.importedCaptureRows
 			? [
@@ -179,7 +169,7 @@ function boundResolverHelperNames(shape: BoundResolverShape): string[] {
 		'decodeBoundRow',
 		...(shape.scopesInstances ? ['instanceScopedBase'] : []),
 		...(shape.importedCaptureRows ? ['createBoundGraph'] : []),
-		...(shape.callsBack ? ['withReadyCallbacks', 'loadCallbacks', 'settleCallbacks'] : []),
+		...(shape.callsBack ? ['marklessCallsBack'] : []),
 		'createCaptureContext',
 		'runGeneratedSymbolChunkInitializers',
 		'createUnknownSymbolError',
@@ -192,6 +182,7 @@ function boundResolverImports({
 	rowed,
 	keyedRowLocals,
 	keyedCallbackRows,
+	callsBack,
 }: BoundResolverShape): string[] {
 	return [
 		...(scopesWidgetGraphs
@@ -199,6 +190,9 @@ function boundResolverImports({
 					`import { marklessComposedGraphNodeId, marklessGraphWidgetRegistry, marklessWidgetHandleId } from '@markless/web/fns/instance-scope';`,
 					'',
 				]
+			: []),
+		...(callsBack
+			? [`import { marklessCallsBack, marklessTrackCallback } from '@markless/web/fns/callback-calls';`, '']
 			: []),
 		...(routesCallbackSlots
 			? [`import { marklessCallbackSlotTarget, marklessInvokeCallbackSlot } from '@markless/web/fns/callback-slot';`, '']
@@ -226,7 +220,6 @@ function boundResolverHelperLines({
 	return [
 		...(scopesInstances ? instanceScopeLines(scopesWidgetGraphs, rowed, scopesHostHandles) : []),
 		...(importedCaptureRows ? boundGraphLines() : []),
-		...(callsBack ? callbackLines() : []),
 		`function createCaptureContext(context, bound${callsBack ? ', pending' : ''}) {`,
 		'	const slots = {};',
 		'	for (const slot of bound.captureSlots) slots[slot.slotId] = slot;',
@@ -267,17 +260,7 @@ function boundResolverHelperLines({
 		'			if (route.kind === callbackRoute || route.kind === "callback-slot-route") return (...args) => capture.invoke(slotId, args);',
 		'			throw new Error(`Capture slot ${slotId} is a callback route`);',
 		'		},',
-		...(callsBack
-			? [
-					'		prepare() {',
-					'			const waits = bound.captureSlots.flatMap(({ route }) => {',
-					'				const to = (route.kind === callbackRoute || route.kind === "callback-slot-route") && context.readyCallbacks && target(route);',
-					'				return (to && prepareCallback(context, to)) || [];',
-					'			});',
-					'			return waits.length > 0 ? Promise.all(waits) : undefined;',
-					'		},',
-				]
-			: []),
+		...(callsBack ? ['		target,'] : []),
 		'		invoke(slotId, args) {',
 		'			const route = requiredCaptureSlot(slots, slotId).route;',
 		// Two different things reach this fold, and only one of them is legitimate.
@@ -297,7 +280,7 @@ function boundResolverHelperLines({
 		// handler spells the node module-level, and the node is on its instance.
 		...(routesCallbackSlots
 			? [
-					'			if (route.kind === "callback-slot-route") return track(pending, marklessInvokeCallbackSlot(context, route.graphNodeId, args, bound.instancePath));',
+					'			if (route.kind === "callback-slot-route") return marklessTrackCallback(pending, marklessInvokeCallbackSlot(context, route.graphNodeId, args, bound.instancePath));',
 				]
 			: []),
 		'			if (route.kind !== callbackRoute) throw new Error(`Capture slot ${slotId} is not a callback route`);',
@@ -305,7 +288,7 @@ function boundResolverHelperLines({
 			? [
 					'			if (typeof context.invokeSymbol !== "function") throw new Error("Bound callback invocation is unavailable");',
 					'			const [id, to] = target(route);',
-					'			return track(pending, context.invokeSymbol(id, { ...to, args }));',
+					'			return marklessTrackCallback(pending, context.invokeSymbol(id, { ...to, args }));',
 				]
 			: []),
 		'		},',
@@ -357,79 +340,6 @@ function boundResolverHelperLines({
 		'		symbolId: String(id),',
 		`		docsUrl: "https://markless.dev/errors/${MARKLESS_SYMBOL_UNKNOWN}",`,
 		'	});',
-		'}',
-		'',
-	];
-}
-
-// A callback runs where it is called and answers its value, so its code, and the code of any callback it calls in turn,
-// has arrived before the handler starts. Only an async one answers a promise, and the dispatch waits for that.
-function callbackLines(): string[] {
-	return [
-		'function withReadyCallbacks(context) {',
-		'	if (context.callsReady || !context.callSymbol) return context;',
-		'	const readyCallbacks = context.readyCallbacks ?? new Map();',
-		'	return {',
-		'		...context,',
-		'		readyCallbacks,',
-		'		callsReady: true,',
-		'		invokeSymbol(id, to) {',
-		'			const symbol = readyCallbacks.get(id);',
-		'			return symbol ? callHere(context, symbol, id, to) : context.invokeSymbol(id, to);',
-		'		},',
-		'	};',
-		'}',
-		'',
-		'async function loadCallbacks(symbol, id, context) {',
-		'	if (context.readyCallbacks) return context;',
-		'	const ready = { ...context, readyCallbacks: new Map() };',
-		'	await context.callSymbol(symbol, id, { ...ready, preparing: true });',
-		'	return ready;',
-		'}',
-		'',
-		// A callee has a user action of its own, open only when its caller's was, and stays quiet until it settles.
-		'function callHere(context, symbol, id, to) {',
-		'	const { graph } = to;',
-		'	const token = to.userActionToken?.open ? { open: true } : undefined;',
-		'	const quiet = graph?.isQuiet?.() === true;',
-		'	if (quiet) graph.markQuietStart?.();',
-		'	const end = () => {',
-		'		if (quiet) graph.markQuietEnd?.();',
-		'		if (token) token.open = false;',
-		'	};',
-		'	let settles = false;',
-		'	try {',
-		'		const result = context.callSymbol(symbol, id, { ...to, userActionToken: token });',
-		'		settles = typeof result?.then === "function";',
-		'		return settles ? result.finally(end) : result;',
-		'	} finally {',
-		'		if (!settles) end();',
-		'	}',
-		'}',
-		'',
-		'function prepareCallback(context, [id, to]) {',
-		'	if (context.readyCallbacks.has(id)) return undefined;',
-		'	context.readyCallbacks.set(id, undefined);',
-		'	const ready = (symbol) => {',
-		'		context.readyCallbacks.set(id, symbol);',
-		'		return symbol.marklessCalls ? context.callSymbol(symbol, id, { ...to, preparing: true }) : undefined;',
-		'	};',
-		'	const loaded = context.loadSymbol(id);',
-		// A callback whose code cannot load is loaded again, and reported, when it is called.
-		'	return typeof loaded?.then === "function" ? loaded.then(ready).catch(() => {}) : ready(loaded);',
-		'}',
-		'',
-		'function track(pending, result) {',
-		'	if (typeof result?.then !== "function") return result;',
-		'	pending.push(result.then(() => {}, () => {}));',
-		// The caller's own promise, so a rejection it does not handle is reported by the browser.
-		'	return result.then((value) => value);',
-		'}',
-		'',
-		'function settleCallbacks(result, pending) {',
-		'	const settle = () => pending.length > 0 ? Promise.all(pending.splice(0)).then(settle) : undefined;',
-		'	if (typeof result?.then === "function") return result.then(async (value) => { await settle(); return value; });',
-		'	return pending.length > 0 ? settle().then(() => result) : result;',
 		'}',
 		'',
 	];

@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 import { emitSymbolResolverModule } from '../src/passes/symbol-resolver-module.ts';
+import { withCallbackCalls } from './support/callback-calls-url.ts';
 
-const asModule = (code: string) => `data:text/javascript,${encodeURIComponent(code)}`;
+const asModule = (code: string) => `data:text/javascript,${encodeURIComponent(withCallbackCalls(code))}`;
 
 // A part composed under an instance path invokes its composer's callback by a page-space id;
 // running that callback on the part's scoped graph would apply the path a second time.

@@ -85,10 +85,11 @@ export default function Page() @{
 		},
 		page: `import { state } from '@markless/core';
 import { Child } from './child.tsrx';
+const refuse = (reason: string) => { throw new Error(reason); };
 
 export default function Page() @{
 	let word = state('bad');
-	<main><Child check={() => { throw new Error(word); }} /><b>{word}</b></main>
+	<main><Child check={() => { refuse(word); }} /><b>{word}</b></main>
 }
 `,
 		shows: '- bad',

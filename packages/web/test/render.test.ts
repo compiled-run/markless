@@ -14,6 +14,7 @@ import { transformTsrxModule } from '../../bundler/src/transform.ts';
 import { emitQueuedResumeContainerEvent } from '../../bundler/src/source-module.ts';
 import { sharedInlineSourcesModuleSource } from '../../bundler/src/shared-inline-sources.ts';
 import { compileTsrxModule } from '../../compiler/src/index.ts';
+import { withCallbackCalls } from '../../compiler/test/support/callback-calls-url.ts';
 import { render, renderToString } from '../src/index.ts';
 import { marklessBoundSymbolId } from '../src/fns/bound-symbol.ts';
 import { renderCsrRuntime } from '../src/render-csr.ts';
@@ -389,7 +390,7 @@ function cloneCaptureDispatchNode(node: FakeElement): FakeElement {
 }
 
 function javascriptModuleUrl(source: string): string {
-	return `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`;
+	return `data:text/javascript;charset=utf-8,${encodeURIComponent(withCallbackCalls(source))}`;
 }
 
 function localWebFunctionImports(source: string): string {

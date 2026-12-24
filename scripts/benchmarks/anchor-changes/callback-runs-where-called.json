@@ -1,0 +1,84 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/instance-scope"
+			],
+			"delta": 39,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-events"
+			],
+			"delta": 231,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 50,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/instance-scope"
+			],
+			"delta": 39,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-events"
+			],
+			"delta": 231,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 43,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 36,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		}
+	]
+}
