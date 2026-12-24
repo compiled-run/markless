@@ -4,7 +4,7 @@ import IndexPage from './index-page.tsrx';
 import RefreshedRows from './refreshed-rows.tsrx';
 import TreePage from './tree-page.tsrx';
 
-// A row holding two components from another file, one reading page state, grows and updates in place.
+// A row holding two components from another file, with page state in one and between them, grows and updates in place.
 afterEach(cleanup);
 
 const LOADS = { timeout: 3_000 };
@@ -12,13 +12,14 @@ const rows = () => [...document.querySelectorAll('ol li')].map((row) => row.text
 const click = (selector: string) => (document.querySelector(selector) as HTMLElement).click();
 
 async function growsAndUpdates() {
-	await expect.poll(rows, LOADS).toEqual(['1a']);
+	await expect.poll(rows, LOADS).toEqual(['1aa']);
 	click('[data-more]');
-	await expect.poll(rows, LOADS).toEqual(['1a', '2a']);
+	await expect.poll(rows, LOADS).toEqual(['1aa', '2aa']);
 	click('[data-unit]');
-	await expect.poll(rows, LOADS).toEqual(['10b', '20b']);
+	await expect.poll(rows, LOADS).toEqual(['10bb', '20bb']);
 	click('[data-more]');
-	await expect.poll(rows, LOADS).toEqual(['10b', '20b', '30b']);
+	await expect.poll(rows, LOADS).toEqual(['10bb', '20bb', '30bb']);
+	expect([...document.querySelectorAll('ol b')].map((between) => between.getAttribute('title'))).toEqual(['b', 'b', 'b']);
 }
 
 test('CSR', async () => {

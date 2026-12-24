@@ -162,7 +162,8 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 			return;
 		}
 		const record = input.records?.find((candidate) => candidate.id === repeat.id);
-		const unpainted = unpaintedRowValues(repeat, input.semanticGraph);
+		// A row drawn whole from its markup patches every page value in it, or it would not have been planned.
+		const unpainted = record?.rowComponent?.rowChunkId ? [] : unpaintedRowValues(repeat, input.semanticGraph);
 		for (const { decidedByProps, ...value } of unpainted)
 			diagnostics.push({
 				...keyedRepeatRowValueUnpaintedDiagnostic({
