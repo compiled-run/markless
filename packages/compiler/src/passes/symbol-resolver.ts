@@ -594,7 +594,11 @@ export function planBoundSymbolResolver(
 				const instancePath =
 					componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 					(symbol.innerInstancePath ?? '');
-				const rowPieces = boundRowPieces(path, input.semanticGraph.componentEdges);
+				const rowPieces = boundRowPieces(
+					path,
+					input.semanticGraph.componentEdges,
+					symbol.innerRowPieces,
+				);
 				const hostPath =
 					instancePath && !rowPieces && symbol.innerInstancePath === undefined
 						? handleOwnerHostPath(path, input.semanticGraph)
@@ -705,16 +709,24 @@ function handleOwnerHostPath(
 function boundRowPieces(
 	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
 	edges: SymbolResolverInput['semanticGraph']['componentEdges'],
+	inner: BoundSymbolResolverRow['rowPieces'] = [],
 ): BoundSymbolResolverRow['rowPieces'] {
-	if (!path.some((edge) => edge.keyedRepeatScopeIds.length > 0)) return undefined;
-	return path.map(
-		(edge) =>
-			[
-				componentEdgeHostSegment(edge, edges),
-				componentEdgeInstanceSegment(edge, edges),
-				edge.keyedRepeatScopeIds.length,
-			] as const,
-	);
+	if (
+		!path.some((edge) => edge.keyedRepeatScopeIds.length > 0) &&
+		!inner.some(([, , rows]) => rows > 0)
+	)
+		return undefined;
+	return [
+		...path.map(
+			(edge) =>
+				[
+					componentEdgeHostSegment(edge, edges),
+					componentEdgeInstanceSegment(edge, edges),
+					edge.keyedRepeatScopeIds.length,
+				] as const,
+		),
+		...inner,
+	];
 }
 
 export function boundSymbolIdPrefix(baseSymbolId: string): string {
