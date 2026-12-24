@@ -10,7 +10,7 @@ import {
 } from '../../../serializer/src/protocol-shared-instances.ts';
 import type { RuntimePayloadType } from '../../../serializer/src/protocol-client.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './container-region.ts';
-import { decodeServedComputedValues, decodeStateCells } from '../payload-graph-construct.ts';
+import { decodeStateCells } from '../payload-graph-construct.ts';
 
 
 type Definition = NonNullable<ProtocolStatePayload['sharedDefinitions']>[number];
@@ -28,8 +28,6 @@ type Bound = {
 	readonly instance: ProtocolSharedInstance;
 	readonly definition: Definition;
 	readonly cellIds: ReadonlyArray<string>;
-	/** The cells a write sets; the rest are derived from them. */
-	readonly stateIds: ReadonlySet<string>;
 };
 
 type Listener = ProtocolSharedInstance['listeners'][number];
@@ -87,15 +85,10 @@ export async function bindRunningGraph(
 	written: ReadonlySet<string>,
 	life = (root as Host).__mL,
 ): Promise<void> {
-	const served = [
-		...(await decodeStateCells(state)),
-		...(await decodeServedComputedValues(state)),
-	];
+	const served = await decodeStateCells(state);
 	const base = new Map(served.map((cell) => [cell.graphNodeId, cell.value]));
 	const { bound } = bindDefinitions(placesOf(root), state, served, root, true);
 	const seeded = new Set((state.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
-	// A computed follows the cells this loop reconciles; writing its served value back would pin a stale derive.
-	const derived = new Set(state.computed.map((computed) => computed.graphNodeId));
 	// A page already left takes the live values when its late code next reaches them.
 	const left = (root as Host).__mL !== life;
 	const agreed = new Map<string, unknown>();
@@ -104,7 +97,9 @@ export async function bindRunningGraph(
 		for (const id of binding.cellIds) {
 			const now = graph.read(id, []);
 			agreed.set(id, now);
-			if (written.has(id) && !(left && derived.has(id))) {
+			const follows = seeded.has(id);
+			// A write still on its way to `written` already stands in the graph, so a value unlike the served one was written here.
+			if (written.has(id) || (!follows && !sameValue(base.get(id), now))) {
 				// Another container may have written other fields while this one's binding loaded.
 				const merged = mergeWrite(base.get(id), binding.instance.cells[id], now);
 				if (!sameValue(merged, now))
@@ -112,7 +107,7 @@ export async function bindRunningGraph(
 				agreed.set(id, merged);
 				binding.instance.cells[id] = cloneValue(merged);
 				published.push([binding, id]);
-			} else if (!left && !seeded.has(id) && !derived.has(id) && !sameValue(binding.instance.cells[id], now)) {
+			} else if (!left && !follows && !sameValue(binding.instance.cells[id], now)) {
 				agreed.set(id, binding.instance.cells[id]);
 				graph.write({ graphNodeId: id, value: cloneValue(binding.instance.cells[id]) });
 			}
@@ -134,11 +129,14 @@ function mergeWrite(base: unknown, theirs: unknown, ours: unknown): unknown {
 	return merged;
 }
 
-// Called once the runtime's bindings exist: the reads land the live values through them.
+// Called once the runtime's bindings exist: the reads land the live values through them, announced again for what start-up read early.
 export function reconcileSharedCells(graph: RuntimeGraph): boolean {
 	const reads = reconcileReads.get(graph);
 	reconcileReads.delete(graph);
-	for (const id of reads ?? []) graph.read(id, []);
+	for (const id of reads ?? []) {
+		graph.read(id, []);
+		graph.changed({ graphNodeId: id, path: [] });
+	}
 	return !!reads?.length;
 }
 
@@ -186,11 +184,12 @@ export function bindDefinitions(
 ): { readonly bound: Bound[]; readonly differing: Set<string> } {
 	const served = new Map(cells.map((cell) => [cell.graphNodeId, cell.value]));
 	const seeded = new Set((state.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
+	// Only a page that reads a computed is served its value; each container derives it from the shared cells.
 	const derived = new Set(state.computed.map((computed) => computed.graphNodeId));
 	const bound: Bound[] = [];
 	const differing = new Set<string>();
 	for (const definition of liveDefinitions(state)) {
-		const cellIds = definition.graphNodeIds.filter((id) => served.has(id));
+		const cellIds = definition.graphNodeIds.filter((id) => served.has(id) && !derived.has(id));
 		if (cellIds.length === 0) continue;
 		const shape = cellIds
 			.slice()
@@ -211,12 +210,7 @@ export function bindDefinitions(
 			reportShapeMismatch(reportOn, definition, instance.shape, shape);
 			continue;
 		}
-		bound.push({
-			instance,
-			definition,
-			cellIds,
-			stateIds: new Set(cellIds.filter((id) => !derived.has(id))),
-		});
+		bound.push({ instance, definition, cellIds });
 		for (const id of cellIds)
 			if (!seeded.has(id) && Object.hasOwn(instance.cells, id) && !sameValue(instance.cells[id], served.get(id)))
 				differing.add(id);
@@ -246,8 +240,8 @@ function connectGraph(
 	};
 	// A page left behind hears no more writes; its own late code takes the live value when it next reads the state.
 	const leave = () => {
-		for (const { instance, stateIds } of bound)
-			for (const id of stateIds) {
+		for (const { instance, cellIds } of bound)
+			for (const id of cellIds) {
 				const pull = () => {
 					if (!sameValue(instance.cells[id], synced.get(id))) take(id, cloneValue(instance.cells[id]));
 					graph.pullBeforeRead?.(id, pull);
@@ -255,7 +249,7 @@ function connectGraph(
 				graph.pullBeforeRead?.(id, pull);
 			}
 	};
-	for (const { instance, definition, cellIds, stateIds } of bound) {
+	for (const { instance, definition, cellIds } of bound) {
 		const store = instancesAt(placesOf(root), definition);
 		for (const id of cellIds) synced.set(id, cloneValue(agreed.get(id)));
 		if (alive()) {
@@ -289,7 +283,6 @@ function connectGraph(
 					received.delete(graphNodeId);
 					synced.set(graphNodeId, cloneValue(value));
 					if (delivered || sameValue(instance.cells[graphNodeId], value)) return;
-					if (!alive() && !stateIds.has(graphNodeId)) return;
 					instance.cells[graphNodeId] = cloneValue(value);
 					publish(root, instance, definition, graphNodeId, own);
 				},

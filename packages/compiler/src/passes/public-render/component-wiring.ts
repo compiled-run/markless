@@ -203,6 +203,9 @@ export function componentEdgeGraphRoutes(
 					// A child that hands this prop to an event as is cancels with it during the dispatch.
 					...(prop.kind === 'callback' && prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
 					...(rowItemProp(prop) ? { rowItem: true as const } : {}),
+					...(prop.kind === 'spread'
+						? { graphNodeId: prop.graphNodeId, path: prop.path, excludeNames: prop.excludeNames }
+						: {}),
 				},
 	);
 	if (!hasProjection || routes.some((route) => route.name === 'children')) return routes;

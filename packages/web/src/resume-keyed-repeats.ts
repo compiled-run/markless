@@ -193,8 +193,8 @@ export function wireKeyedRepeats(
 			!!each.collectionGraphNodeId &&
 			!isProp(each.collectionGraphNodeId),
 	);
-	// An onIdle or onVisible handler started this runtime and no reader has acted yet: building rows is not its code to run.
-	const deferredStart = typeof input.root?.__marklessDelegatedDispatch === 'string';
+	// An onIdle or onVisible handler started this runtime and no reader has acted yet: only a row it built needs its lists drawn.
+	const deferredStart = !input.built && typeof input.root?.__marklessDelegatedDispatch === 'string';
 	const nested = !onRow && (globalThis as ResumeNestedRepeatsHost).__marklessNestedRepeats;
 	if (nested) return nested({ ...input, pageRepeats, painted }, rowComponentHost);
 	if (!armRows && input.view.keyedRepeats?.some((repeat) => repeat.branchArm))

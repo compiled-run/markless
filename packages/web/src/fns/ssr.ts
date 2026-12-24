@@ -191,6 +191,7 @@ export type SsrAsyncArmPlacement =
 export type MarklessSsrComposedChild = ComposeChild & SsrAsyncArmPlacement & {
 	readonly callbackProps?: Readonly<Record<string, string>>;
 	readonly output?: SsrChildOutput;
+	readonly rowCellProps?: ComposeGraphProps;
 };
 type SsrComposedChild = MarklessSsrComposedChild;
 // The composed child once its rendered view is known: composition also carries
@@ -207,6 +208,8 @@ type SsrPrefixChild = {
 	readonly boundSymbols?: Readonly<Record<string, string>>;
 	readonly boundSymbolPrefix?: string;
 	readonly graphProps?: ComposeGraphProps;
+	/** The routes its @if blocks and lists read by, where a row's values are read from the child's own prop cell. */
+	readonly rowCellProps?: ComposeGraphProps;
 	readonly externalSymbolIds?: ReadonlySet<string>;
 };
 type SsrBranchArmSelection = {
@@ -1788,7 +1791,7 @@ export function marklessSsrAppendChildView(context: {
 	for (const repeat of childView.keyedRepeats ?? []) {
 		const mapped = marklessCsrRemapChildKeyedRepeat(
 			repeat,
-			context.child.graphProps,
+			context.child.rowCellProps ?? context.child.graphProps,
 			context.child.hostPrefix,
 			childInstancePath,
 		);
@@ -1925,9 +1928,10 @@ export function marklessSsrAppendChildView(context: {
 // One branch record lifted one composition level, for the page's own branches and a boundary arm's alike.
 function marklessSsrLiftBranch(
 	branch: SsrBranchRecord,
-	child: SsrPrefixChild,
+	owner: SsrPrefixChild,
 	instancePath: string,
 ): SsrBranchRecord | undefined {
+	const child = owner.rowCellProps ? { ...owner, graphProps: owner.rowCellProps } : owner;
 	const liveTestReads = (branch.testReads ?? []).filter(
 		(read) => !marklessCsrChildReadIsStatic(read, child.graphProps),
 	);
@@ -1983,7 +1987,9 @@ function marklessSsrLiftBranch(
 				graphNodeId: marklessComposedGraphNodeId(seed.graphNodeId, instancePath),
 			})),
 		}),
-		...(keepSymbol && marklessSsrComposedRoutes(branch, child, instancePath)),
+		// A row child's own @if reads the row's values from its own prop cell already; a table would only hand its arm another graph.
+		...(keepSymbol &&
+			marklessSsrComposedRoutes(branch, branch.composedInstancePath === undefined ? owner : child, instancePath)),
 		// The served arm keeps its arm-relative coordinates; only ids and symbols take the prefixes.
 		...(servedArmRecords && {
 			servedArmRecords: marklessSsrPrefixBoundaryArmRecords(servedArmRecords, child),

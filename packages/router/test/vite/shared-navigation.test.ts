@@ -181,6 +181,75 @@ test('a page that only reads the instance, and a widget seeded from it, show the
 	await page.close();
 });
 
+test('a press that changes a list and a text shows both, and the next page shows them with the @if they open', async () => {
+	const { page, errors } = await open('/notes');
+	const read = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll('[data-notes] :is(p, li)')].map((element) => element.textContent),
+		);
+	const loaded = ['two notes', 'some', 'first', 'second'];
+	expect(await read()).toEqual(['none']);
+	await page.click('[data-load]');
+	await expect.poll(read).toEqual(loaded);
+	await page.click('[data-go-pinned]');
+	await title(page, 'Pinned');
+	await expect.poll(read).toEqual(loaded);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('an @if after a list keeps its own place when the next page draws the kept rows as it wakes', async () => {
+	const { page, errors } = await open('/tasks');
+	const rows = () =>
+		page.evaluate(() =>
+			[...document.querySelectorAll('[data-tasks] li')].map((row) => row.textContent!.trim()),
+		);
+	const loaded = ['urgentfirst', 'second'];
+	await page.click('[data-load]');
+	await expect.poll(rows).toEqual(loaded);
+	for (const next of ['Next', 'Tasks', 'Next']) {
+		await page.click('[data-go]');
+		await title(page, next);
+		await page.click('[data-send]');
+		await page.click('[data-toggle]');
+		await expect.poll(() => page.textContent('[data-sent]')).toBe('1');
+		await expect.poll(() => page.textContent('[data-tasks] i')).toBe('closed');
+		expect(await rows()).toEqual(loaded);
+	}
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a list row whose component reads the store leaves the store as it is', async () => {
+	const { page, errors } = await open('/orders');
+	const cards = () =>
+		page.evaluate(() => [...document.querySelectorAll('[data-card]')].map((card) => card.textContent));
+	const status = () => page.textContent('[data-status]');
+	await page.click('[data-load]');
+	await expect.poll(status).toBe('live 0');
+	await page.click('[data-go]');
+	await title(page, 'List');
+	const painted = page.evaluate(
+		() =>
+			new Promise<string[]>((done) => {
+				const seen: string[] = [];
+				new MutationObserver((records) => {
+					for (const record of records)
+						for (const node of record.addedNodes)
+							seen.push(node.textContent!);
+					if (seen.includes('second')) done(seen);
+				}).observe(document.querySelector('ul')!, { childList: true, subtree: true });
+				setTimeout(() => done(seen), 5000);
+			}),
+	);
+	await page.click('[data-add]');
+	expect(await painted).toEqual(['second']);
+	await expect.poll(cards).toEqual(['first', 'second']);
+	await expect.poll(status).toBe('live 50');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('the next page writes the kept instance, and its handlers read the live value', async () => {
 	const { page, errors } = await open('/');
 	await page.click('[data-manual]');
@@ -294,9 +363,18 @@ describe.each([
 		const page = await engine!.newPage();
 		const errors: string[] = [];
 		page.on('pageerror', (error) => errors.push(error.message));
+		const held = Promise.withResolvers<void>();
+		await page.route('**/late-answer', async (route) => {
+			await held.promise;
+			await route.fulfill({ body: 'saved' });
+		});
 		await page.goto(`${origin()}/tally`);
 		await page.waitForLoadState('networkidle');
-		return { page, errors };
+		const land = async () => {
+			held.resolve();
+			await expect.poll(() => page.evaluate(() => document.documentElement.dataset.landed)).toBe('yes');
+		};
+		return { page, errors, land };
 	};
 	const count = (page: Page) =>
 		page.evaluate(() => document.querySelector('[data-count]')?.textContent);
@@ -306,10 +384,11 @@ describe.each([
 	};
 
 	test('the first write of the visit shows on the next page and on the way back', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-set-late]');
 		await go(page, '[data-go-other]', 'TallyNext');
 		expect(await count(page)).toBe('0');
+		await land();
 		await expect.poll(() => count(page)).toBe('5');
 		await go(page, '[data-go-other]', 'Tally');
 		expect(await count(page)).toBe('5');
@@ -318,13 +397,15 @@ describe.each([
 	});
 
 	test('it adds to what the next page wrote meanwhile, and the next page adds to it', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('1');
 		await page.click('[data-add-late]');
 		await go(page, '[data-go-other]', 'TallyNext');
+		await expect.poll(() => count(page)).toBe('1');
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('2');
+		await land();
 		await expect.poll(() => count(page)).toBe('3');
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('4');
@@ -333,23 +414,25 @@ describe.each([
 	});
 
 	test('it waits on a page that never reads it for the next page that does', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-set-late]');
 		await go(page, '[data-go-empty]', 'Empty');
-		await page.waitForTimeout(600);
+		await land();
 		await go(page, '[data-go-other]', 'TallyNext');
-		expect(await count(page)).toBe('5');
+		await expect.poll(() => count(page)).toBe('5');
 		expect(errors).toEqual([]);
 		await page.close();
 	});
 
 	test('two pages later it still shows', async () => {
-		const { page, errors } = await openTally();
+		const { page, errors, land } = await openTally();
 		await page.click('[data-add]');
 		await expect.poll(() => count(page)).toBe('1');
 		await page.click('[data-add-late]');
 		await go(page, '[data-go-other]', 'TallyNext');
 		await go(page, '[data-go-other]', 'Tally');
+		await expect.poll(() => count(page)).toBe('1');
+		await land();
 		await expect.poll(() => count(page)).toBe('2');
 		expect(errors).toEqual([]);
 		await page.close();

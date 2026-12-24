@@ -739,8 +739,10 @@ function foreignComputedBodies(input: PublicRenderModuleInput): ReadonlyArray<Fo
 		input.renderData.chunks.map((chunk) => chunk.componentName),
 	)) {
 		const reachable = componentDeriveGraphNodeIds(input, componentName);
+		// The server render also derives what only a handler reads, to put it in the payload.
+		const served = payloadServedComputedGraphNodeIds(input, componentName);
 		for (const graphNodeId of factoryComputedIds)
-			if (reachable.has(graphNodeId)) reached.add(graphNodeId);
+			if (reachable.has(graphNodeId) || served.has(graphNodeId)) reached.add(graphNodeId);
 	}
 	return [...reached].flatMap((graphNodeId) => {
 		const source = sharedSources.get(graphNodeId);

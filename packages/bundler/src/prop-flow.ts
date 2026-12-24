@@ -27,11 +27,11 @@ import {
 } from './server-read-branches.ts';
 
 type PassedProp =
-	// `value` is set when the build knows what the caller passes; `row` when it reads the item of the @for row the caller is in;
+	// `value` is set when the build knows what the caller passes;
 	// `pageQuery` when it reads the query of a page that follows a query-only navigation in place.
 	| { readonly kind: 'fixed'; readonly value?: { readonly value: unknown } }
-	| { readonly kind: 'changing'; readonly source: string; readonly row?: true }
-	| { readonly kind: 'forwarded'; readonly props: ReadonlyArray<string>; readonly source: string; readonly row?: true; readonly pageQuery?: true }
+	| { readonly kind: 'changing'; readonly source: string }
+	| { readonly kind: 'forwarded'; readonly props: ReadonlyArray<string>; readonly source: string; readonly pageQuery?: true }
 	| { readonly kind: 'unknown'; readonly source: string };
 
 export type ModulePropFlow = {
@@ -159,7 +159,7 @@ export function modulePropFlow(
 					),
 				),
 				...(spread ? { spread: passedProp(spread, graph, edge.parentComponentName, edge.keyedRepeatScopeIds) } : {}),
-				...(edge.children.text || edge.props.some((prop) => prop.kind === 'graph-reference')
+				...(edge.children.text || edge.props.some((prop) => prop.kind === 'graph-reference' || prop.kind === 'spread')
 					? { handsFollowed: true as const }
 					: {}),
 				childCount: edge.children.childCount,
@@ -193,10 +193,10 @@ function passedProp(
 	const row = rowValue(prop, graph, repeatIds);
 	if (row !== undefined)
 		return !row
-			? { kind: 'changing', source: prop.source, row: true }
+			? { kind: 'changing', source: prop.source }
 			: row.length === 0
 				? { kind: 'fixed' }
-				: { kind: 'forwarded', props: row, source: prop.source, row: true };
+				: { kind: 'forwarded', props: row, source: prop.source };
 	switch (prop.kind) {
 		case 'serializable':
 			return 'value' in prop ? { kind: 'fixed', value: { value: prop.value } } : { kind: 'fixed' };
@@ -253,8 +253,8 @@ function rowValue(
 
 type FlowEdge = ModulePropFlow['edges'][number];
 
-/** Which changes count: `rowsOnly` those of a @for row's item, `flips` a page's query too, which only an @if that ships no flip breaks on. */
-type Counting = { readonly rowsOnly?: boolean; readonly flips?: boolean };
+/** Which changes count: `flips` a page's query too, which only an @if that ships no flip breaks on. */
+type Counting = { readonly flips?: boolean };
 
 /** The changed props of one file's components, by component name. */
 export type ChangingProps = Readonly<Record<string, ReadonlyArray<string>>>;
@@ -796,12 +796,10 @@ export class PropFlowRegistry {
 		for (const [source, { flow }] of this.#modules)
 			for (const decided of flow.decided) {
 				if ((decided.warnsWith !== undefined) !== warns) continue;
-				// A changed row item builds its row again instead of flipping the @if inside it.
-				const rowsOnly = decided.browserRender === 'linked' || (linksNext && decided.browserRender === 'available');
+				if (decided.browserRender === 'linked' || (linksNext && decided.browserRender === 'available')) continue;
 				for (const prop of decided.props) {
 					const sources = new Set([source]);
 					const reason = this.#changes(source, decided.componentName, prop, new Set(), sources, {
-						rowsOnly,
 						flips: decided.shipsNoFlip,
 					});
 					if (reason)
@@ -978,7 +976,7 @@ export class PropFlowRegistry {
 		sources?: Set<string>,
 		counting: Counting = {},
 	): string | undefined {
-		const key = `${source}\0${componentName}\0${prop}\0${counting.rowsOnly === true}`;
+		const key = `${source}\0${componentName}\0${prop}`;
 		if (seen.has(key)) return undefined;
 		seen.add(key);
 		for (const [callerSource, { flow, childSources }] of this.#modules)
@@ -1000,20 +998,15 @@ export class PropFlowRegistry {
 	): string | undefined {
 		const passed = edge.props[prop] ?? edge.spread;
 		if (!passed || passed.kind === 'fixed') return undefined;
-		const elsewhere = counting.rowsOnly === true && !('row' in passed && passed.row);
-		if (elsewhere && passed.kind !== 'forwarded') return undefined;
 		const where = `<${edge.parentComponentName}> in ${callerSource}`;
 		const reason = (): string | undefined => {
 			if (passed.kind === 'changing') return `${where} passes it \`${passed.source}\`, which changes.`;
 			if (passed.kind === 'unknown')
 				return `${where} passes it \`${passed.source}\`, which the build cannot prove never changes.`;
-			if (passed.pageQuery && counting.flips && !elsewhere)
+			if (passed.pageQuery && counting.flips)
 				return `${where} passes it \`${passed.source}\`, which changes when a navigation changes only the page's query.`;
 			for (const forwarded of passed.props.length > 0 ? passed.props : [prop]) {
-				const deeper = this.#changes(callerSource, edge.parentComponentName, forwarded, seen, sources, {
-					...counting,
-					rowsOnly: elsewhere,
-				});
+				const deeper = this.#changes(callerSource, edge.parentComponentName, forwarded, seen, sources, counting);
 				if (deeper) return `${where} hands it its own prop \`${forwarded}\`; ${deeper}`;
 			}
 			return undefined;

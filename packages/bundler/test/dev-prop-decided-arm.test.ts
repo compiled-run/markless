@@ -39,6 +39,25 @@ export function NoteBlock({ open }: { readonly open: boolean }) @{
 }
 `;
 
+// Children projected into a component of the same file, which no flip can draw again.
+const projecting = `
+import type { Children } from '@markless/core';
+
+function Frame({ children }: { readonly children?: Children }) @{
+	<b>{children}</b>
+}
+
+export function NoteBlock({ open }: { readonly open: boolean }) @{
+	<p>
+		@if (open) {
+			<Frame><span data-note>Note</span></Frame>
+		} @else {
+			<span data-closed>closed</span>
+		}
+	</p>
+}
+`;
+
 // `open` is what a component in a row passes, `item` what a @for row passes.
 const page = (open: string, item = 'true') => `
 import { state } from '@markless/core';
@@ -69,13 +88,13 @@ export function App() @{
 }
 `;
 
-async function startFixture(open: string, item?: string) {
+async function startFixture(open: string, item?: string, source = block) {
 	const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'markless-dev-prop-decided-')));
 	cleanupRoots.push(fixtureRoot);
 	const src = join(fixtureRoot, 'src');
 	await mkdir(src, { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
-	await writeFile(join(src, 'block.tsrx'), block);
+	await writeFile(join(src, 'block.tsrx'), source);
 	const entry = join(src, 'root.tsrx');
 	await writeFile(entry, page(open, item));
 	vi.stubEnv('MARKLESS_PRERENDER', '1');
@@ -106,7 +125,7 @@ function devErrors(send: ReturnType<typeof vi.spyOn>) {
 }
 
 const refusal =
-	/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*block\.tsrx: <NoteBlock>: this @if \(open\) cannot be rebuilt when open changes because it holds a branch binding\. Its test reads the prop `open`, and <App> in .*root\.tsrx passes it `item\.open`, which changes\./;
+	/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*block\.tsrx:\d+:\d+: <NoteBlock>: this @if \(open\) cannot be rebuilt when open changes because <Frame> has to run to produce its content\. Its test reads the prop `open`, and <App> in .*root\.tsrx passes it `item\.open`, which changes\./;
 
 test('a caller that passes state renders in dev, served and in the client', async () => {
 	const { send, render, server } = await startFixture('note');
@@ -116,8 +135,16 @@ test('a caller that passes state renders in dev, served and in the client', asyn
 	await expect(server.environments.client.transformRequest('/src/root.tsrx')).resolves.toBeTruthy();
 });
 
-test('the dev server refuses an @if decided by a value off its own row item, served and in the client, with the build message', async () => {
-	const { send, render, server } = await startFixture('true', 'item.open');
+test('a caller that passes its own row item renders in dev, served and in the client', async () => {
+	const { send, render, server } = await startFixture('note', 'item.open');
+
+	expect(await render()).toContain('data-note');
+	expect(devErrors(send)).toEqual([]);
+	await expect(server.environments.client.transformRequest('/src/root.tsrx')).resolves.toBeTruthy();
+});
+
+test('the dev server refuses an @if no flip can draw once a caller changes it, served and in the client, with the build message', async () => {
+	const { send, render, server } = await startFixture('true', 'item.open', projecting);
 
 	const html = await render();
 	expect(html).toContain('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: ');
@@ -139,8 +166,8 @@ test('a caller that passes only a fixed value renders in dev', async () => {
 	await expect(server.environments.client.transformRequest('/src/root.tsrx')).resolves.toBeTruthy();
 });
 
-test('an edit that makes the caller pass its row item is refused on the next render, and its revert renders', async () => {
-	const { entry, server, send, render } = await startFixture('true');
+test('an edit that makes the caller pass a value that changes is refused on the next render, and its revert renders', async () => {
+	const { entry, server, send, render } = await startFixture('true', 'true', projecting);
 	expect(await render()).toContain('data-note');
 
 	const edit = async (item: string) => {

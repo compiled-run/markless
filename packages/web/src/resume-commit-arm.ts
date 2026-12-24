@@ -41,6 +41,7 @@ export type ArmCommitUpdate = {
 	readonly elementsByHostId?: ReadonlyMap<string, ResumeDomElement>;
 	readonly eventElementsByHostId?: ReadonlyMap<string, ReadonlyArray<ResumeDomElement>>;
 	readonly computed?: ProtocolStatePayload['computed'];
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	// Cells of components this render created: nothing in the live graph answers
 	// for them until the commit writes them in.
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
@@ -123,7 +124,7 @@ export function createArmCommitter(
 		readonly graphNodeIds?: ReadonlySet<string> & { readonly add?: (id: string) => unknown };
 		readonly registerComputedRefreshes?: (
 			records: ProtocolStatePayload['computed'],
-			sharedSeeds?: undefined,
+			sharedSeeds?: ProtocolStatePayload['sharedSeeds'],
 			built?: true,
 		) => Promise<void> | void;
 		readonly loadSymbol?: (symbolId: string) => unknown | Promise<unknown>;
@@ -197,7 +198,7 @@ export async function registerArmRecordSet(
 	deps: ArmRegistrationDeps,
 	installEventType: (eventType: string) => void,
 	boundary: ResumeArmRange,
-	update: Pick<ArmCommitUpdate, 'armRecords' | 'elementsByHostId' | 'computed' | 'cells' | 'painted'> & {
+	update: Pick<ArmCommitUpdate, 'armRecords' | 'elementsByHostId' | 'computed' | 'sharedSeeds' | 'cells' | 'painted'> & {
 		// A minted row has no anchors around it, so it hands over the comments its @try records count in.
 		readonly comments?: ReadonlyArray<ResumeDomComment>;
 	},
@@ -218,11 +219,11 @@ export async function registerArmRecordSet(
 	const computedRefreshes = (update.computed ?? []).filter(
 		(computed) => computed.async === false && typeof computed.deriveSymbolId === 'string',
 	);
-	if (computedRefreshes.length) {
+	if (computedRefreshes.length || update.sharedSeeds?.length) {
 		if (!deps.registerComputedRefreshes)
 			throw new Error('Markless async arm computed-refresh registration is unavailable.');
 		// The async records ride along: a derive over an unsettled async value waits for it instead of running.
-		await deps.registerComputedRefreshes(update.computed!, undefined, true);
+		await deps.registerComputedRefreshes(update.computed ?? [], update.sharedSeeds, true);
 	}
 	if (deferred.repeats.length)
 		await deps.registerKeyedRepeats?.(deferred.repeats, update.painted, update.computed);

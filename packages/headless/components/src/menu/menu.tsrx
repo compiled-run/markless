@@ -183,18 +183,7 @@ export function MenuRoot({
 	>
 		<style>
 			@layer markless {
-				/* Root and contextarea are not separable by structure, and neither is harmed by the other's declaration. */
-				div:not([role]) {
-					anchor-scope: --ui-menu;
-					-webkit-touch-callout: none;
-				}
-				/* One anchor name for both surfaces. An item re-scopes it to its own
-				   subtree, so `--ui-menu` is the trigger for `menu.content` and the
-				   item itself for the `menu.itemcontent` written inside it. */
-				div[role^="menuitem"] {
-					anchor-name: --ui-menu;
-					anchor-scope: --ui-menu;
-				}
+				div { anchor-scope: --ui-menu; }
 			}
 		</style>
 		{children}
@@ -367,7 +356,14 @@ export function MenuContextarea({
 			menu.pressTimer = 0;
 			onPointerup?.(event);
 		}}
-	>{children}</div>
+	>
+		<style>
+			@layer markless {
+				div { -webkit-touch-callout: none; }
+			}
+		</style>
+		{children}
+	</div>
 }
 
 // Closed hides the surface, never detaches it: an enlisted element removed from the document leaves the overlay stack's marks behind.
@@ -548,6 +544,9 @@ export function MenuItem({
 			const surfaces = surfacesOf(menu.contentEl, menu.itemContentEls);
 			const isSelection = menu.radio === true || item.checkable === true;
 			if (item.submenu === true) {
+				window.clearTimeout(item.openTimer);
+				item.openTimer = 0;
+				item.restingUntil = 0;
 				const wasOpen = item.expanded === true;
 				item.expanded = wasOpen !== true;
 				item.byHover = false;
@@ -578,6 +577,10 @@ export function MenuItem({
 			const mine = item.itemEl;
 			const went = event.relatedTarget as Node | null;
 			if (mine !== undefined && (went === null || mine.contains(went) !== true)) {
+				// A rest still being timed would open the submenu inside a closed menu, and the next press on the trigger would go to that.
+				window.clearTimeout(item.openTimer);
+				item.openTimer = 0;
+				item.restingUntil = 0;
 				item.expanded = false;
 				item.byHover = false;
 			}
@@ -612,6 +615,9 @@ export function MenuItem({
 
 			if (item.submenu === true) {
 				if (isOpenKey && item.disabled !== true && menu.disabled !== true) {
+					window.clearTimeout(item.openTimer);
+					item.openTimer = 0;
+					item.restingUntil = 0;
 					item.expanded = true;
 					item.byHover = false;
 					focusEdge(ownItems(surfaces, menu.itemEls, panel), false);
@@ -735,7 +741,18 @@ export function MenuItem({
 			}
 			onPointerout?.(event);
 		}}
-	>{children}</div>
+	>
+		<style>
+			@layer markless {
+				/* Re-scoped to the item, so the submenu inside it anchors here and not to the trigger. */
+				div {
+					anchor-name: --ui-menu;
+					anchor-scope: --ui-menu;
+				}
+			}
+		</style>
+		{children}
+	</div>
 }
 
 // The submenu one item holds: the same surface part one level down, named by the item that opens it and anchored to it.
@@ -833,9 +850,8 @@ export function MenuItemContent({
 					position-anchor: --ui-menu;
 					left: var(--x);
 					top: var(--y);
-					position-area: block-end span-inline-end;
+					position-area: inline-end span-block-end;
 				}
-				[role^="menuitem"] [role="menu"] { position-area: inline-end span-block-end; }
 			}
 		</style>
 		{children}

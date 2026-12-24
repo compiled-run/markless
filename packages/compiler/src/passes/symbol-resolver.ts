@@ -1363,7 +1363,7 @@ function handlerBoundName(
 	return (name) => name !== '' && !semantics.freeNames.has(name);
 }
 
-function rootIdentifierName(source: string): string {
+export function rootIdentifierName(source: string): string {
 	return /^[$A-Z_a-z][$0-9A-Z_a-z]*/.exec(source)?.[0] ?? '';
 }
 

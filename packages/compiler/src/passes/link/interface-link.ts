@@ -8,6 +8,7 @@ import { compileTsrxModule } from '../../compile-module.ts';
 import { prerenderInterfacesComplete } from './interfaces-complete.ts';
 import {
 	componentEdgeSymbolRoutes,
+	entersPlacementPartway,
 	type ComponentEdgeSymbolRoute,
 } from '../../component-edge-instance.ts';
 import type {
@@ -201,9 +202,11 @@ function linkedBoundaryUpdateSymbols(
 		const virtualModuleId = input.symbolModuleId(symbolId);
 		const exportName = input.boundaryExportName(index);
 		const row = { id: symbolId, chunk: virtualModuleId, exportName };
+		const takesOwnerFilePath = ownerEntersPartway(input.compiled, 'boundaries', boundary.id);
 		return [
 			{
 				row,
+				...(takesOwnerFilePath && { takesOwnerFilePath }),
 				manifest: {
 					symbolId,
 					kind: 'async-boundary-update' as const,
@@ -221,12 +224,31 @@ function linkedBoundaryUpdateSymbols(
 						renderDataId: input.renderDataId,
 						...(input.servedRenderDataId && { servedRenderDataId: input.servedRenderDataId }),
 						resolverId: input.resolverId,
+						takesOwnerFilePath,
 						routes,
 					}),
 				},
 			},
 		];
 	});
+}
+
+function ownerEntersPartway(
+	{ publicRenderModule, semanticGraph }: LinkedBoundarySymbolsInput['compiled'],
+	kind: 'boundaries' | 'branches',
+	id: string,
+): boolean {
+	const definitions = publicRenderModule.componentDefinitions as ReadonlyArray<{
+		readonly name: string;
+		readonly boundaries?: ReadonlyArray<{ readonly boundaryId?: string }>;
+		readonly branches?: ReadonlyArray<{ readonly branchSiteId?: string }>;
+	}>;
+	const owner = definitions.find((definition) =>
+		kind === 'boundaries'
+			? definition.boundaries?.some((boundary) => boundary.boundaryId === id)
+			: definition.branches?.some((branch) => branch.branchSiteId === id),
+	);
+	return owner !== undefined && entersPlacementPartway(owner.name, semanticGraph);
 }
 
 /**
@@ -249,8 +271,10 @@ function linkedBranchEscalationSymbols(
 			if (emittedSymbolIds.has(candidate.symbolId)) return [];
 			const virtualModuleId = input.symbolModuleId(candidate.symbolId);
 			const exportName = branchExportName(index);
+			const takesOwnerFilePath = ownerEntersPartway(input.compiled, 'branches', candidate.branchSiteId);
 			return [
 				{
+					...(takesOwnerFilePath && { takesOwnerFilePath }),
 					row: { id: candidate.symbolId, chunk: virtualModuleId, exportName },
 					branchSiteId: candidate.branchSiteId,
 					manifest: {
@@ -271,6 +295,7 @@ function linkedBranchEscalationSymbols(
 							emptyArms: candidate.emptyArms ?? [],
 							decidedByProps: candidate.decidedByProps === true,
 							forwarded: candidate.decidedByProps ? forwardingHandlers(input) : {},
+							takesOwnerFilePath,
 							exportName,
 							renderDataId: input.renderDataId,
 							resolverId: input.resolverId,
@@ -289,6 +314,7 @@ function linkedRenderDataBoundarySymbolSource(input: {
 	readonly renderDataId: string;
 	readonly servedRenderDataId?: string;
 	readonly resolverId: string;
+	readonly takesOwnerFilePath: boolean;
 	readonly routes: ReadonlyArray<ComponentEdgeSymbolRoute>;
 }): string {
 	const served = input.servedRenderDataId;
@@ -304,11 +330,14 @@ function linkedRenderDataBoundarySymbolSource(input: {
 				]
 			: []),
 		`export async function ${input.exportName}(context) {`,
-		`\tconst rendered = await renderPrerenderBoundary(marklessPrerenderData, ${JSON.stringify(input.boundaryId)}, context.status, context.graph, marklessLoadLinkedSymbol, context.asyncBoundary?.id, ${served ? 'marklessWholePrerenderData' : 'undefined'}, context.element);`,
+		`\tconst rendered = await renderPrerenderBoundary(marklessPrerenderData, ${JSON.stringify(input.boundaryId)}, context.status, context.graph, marklessLoadLinkedSymbol, context.asyncBoundary?.id, ${served ? 'marklessWholePrerenderData' : 'undefined'}, context.element${ownerFilePathArgument(input)});`,
 		'\treturn { ...rendered, arm: context.status === "rejected" ? 2 : 0 };',
 		'}',
 	].join('\n');
 }
+
+const ownerFilePathArgument = (input: { readonly takesOwnerFilePath: boolean }) =>
+	input.takesOwnerFilePath ? ', context.ownerFilePath' : '';
 
 // Files the widgets an arm rooted in page space; emitted only where one can be, since a runtime module would ride page loads.
 const branchWidgetFiling = [
@@ -341,6 +370,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 	readonly emptyArms: ReadonlyArray<number>;
 	readonly decidedByProps: boolean;
 	readonly forwarded: ForwardingHandlers;
+	readonly takesOwnerFilePath: boolean;
 	readonly exportName: string;
 	readonly renderDataId: string;
 	readonly resolverId: string;
@@ -365,7 +395,7 @@ function linkedRenderDataBranchSymbolSource(input: {
 					`\tif (${JSON.stringify(input.emptyArms)}.includes(context.arm)) return { arm: context.arm, html: '', resolved: true };`,
 				]
 			: []),
-		`\t${input.decidedByProps ? 'let' : 'const'} rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element);`,
+		`\t${input.decidedByProps ? 'let' : 'const'} rendered = await renderPrerenderBranch(marklessPrerenderData, ${JSON.stringify(input.branchSiteId)}, context.graph, marklessLoadLinkedSymbol, context.composedBranchId, context.element${ownerFilePathArgument(input)});`,
 		...(input.decidedByProps ? [`\trendered = marklessPlacedBranchArm(rendered, context.graph, ${JSON.stringify(input.forwarded)});`] : []),
 		...(input.rootsWidgets ? branchWidgetFiling : []),
 		// `resolved` marks the render authoritative: an arm that legitimately shows

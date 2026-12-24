@@ -138,7 +138,7 @@ import {
 	moduleScopeLines,
 	SSR_CALLBACKS_PROP_NAME,
 } from './public-render/shared.ts';
-import { captureSlotFoldsToConstant } from './symbol-resolver.ts';
+import { captureSlotFoldsToConstant, rootIdentifierName } from './symbol-resolver.ts';
 import {
 	armsNeedTheTestedValue,
 	boundaryArmRendersInBrowserDiagnostic,
@@ -7680,9 +7680,13 @@ function scopedEventHandlerRewrite(
 	isHandler = false,
 ): EventHandlerRewrite {
 	const localNames = localNamesVisibleIn(fn, rewrite.localNames);
-	const boundHandleNames = new Set(rewrite.boundHandleNames);
-	for (const parameter of asNodes(fn.params)) collectPatternNames(parameter, boundHandleNames);
-	if (isNode(fn.body)) collectOwnScopeBindingNames(fn.body, boundHandleNames);
+	const ownNames = new Set<string>();
+	for (const parameter of asNodes(fn.params)) collectPatternNames(parameter, ownNames);
+	if (isNode(fn.body)) collectOwnScopeBindingNames(fn.body, ownNames);
+	const boundHandleNames = new Set([...rewrite.boundHandleNames, ...ownNames]);
+	// Reads are matched by their text, and a copied shared() method may name a parameter like a value of the component.
+	const readsOutside = (read: LoweredStateRead) => isHandler || !ownNames.has(rootIdentifierName(read.source));
+	const reads = rewrite.reads.filter(readsOutside);
 	// A nested function's own binding shadows the handler's parameter; the emitted module still declares that parameter, so a kept name stays correct.
 	const shadowed = isHandler ? new Set<string>() : boundHandleNames;
 	const eventParameters = rewrite.eventParameters.filter((name) => !shadowed.has(name));
@@ -7692,6 +7696,7 @@ function scopedEventHandlerRewrite(
 	if (
 		localNames === rewrite.localNames &&
 		boundHandleNames.size === rewrite.boundHandleNames.size &&
+		reads.length === rewrite.reads.length &&
 		eventParameters.length === rewrite.eventParameters.length &&
 		writeEventParameters.length === rewrite.writeValueInput.eventParameters.length
 	)
@@ -7699,11 +7704,13 @@ function scopedEventHandlerRewrite(
 
 	return {
 		...rewrite,
+		reads,
 		localNames,
 		boundHandleNames,
 		eventParameters,
 		writeValueInput: {
 			...rewrite.writeValueInput,
+			graphReads: rewrite.writeValueInput.graphReads.filter(readsOutside),
 			localNames,
 			eventParameters: writeEventParameters,
 		},
@@ -9168,8 +9175,17 @@ function eventWriteValueNode(node: AnyNode, rewrite: EventHandlerRewrite): Emiss
 
 	return (
 		valueExpressionNode(node, rewrite.source, rewrite.writeValueInput) ??
-		rewriteGraphReadsAndLocals(node, rewrite.source, rewrite.writeValueInput)
+		releasingAwaits(rewriteGraphReadsAndLocals(node, rewrite.source, rewrite.writeValueInput))
 	);
+}
+
+function releasingAwaits(node: EmissionNode): EmissionNode {
+	const rewritten = rewriteEventHandlerChildren(node as unknown as AnyNode, (child) =>
+		releasingAwaits(child as unknown as EmissionNode),
+	);
+	return rewritten.type === 'AwaitExpression'
+		? { ...rewritten, argument: releasingDispatchNode(rewritten.argument as EmissionNode) }
+		: rewritten;
 }
 
 function containsWriteExpression(node: AnyNode): boolean {

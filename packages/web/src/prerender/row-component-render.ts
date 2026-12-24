@@ -32,7 +32,7 @@ import {
 	evaluatePrerenderDataComponent,
 	marklessBoundGraphValues,
 	readPath,
-	runtimeEdgeProps,
+	edgeRoutes,
 	type PrerenderBoundComposer,
 	type PrerenderDataDefinition,
 	type PrerenderDataSurface,
@@ -283,7 +283,7 @@ function renderRowComponentEdge(
 				boundSymbols: projectedEdge.boundSymbols,
 				composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
 				...(partSurface === input.surface && { module: input.composer?.module }),
-				graphProps: runtimeEdgeProps(projectedEdge.props, definition.state.computed),
+				graphProps: edgeRoutes(definition, projectedEdge, read),
 				loadSymbol: input.loadSymbol,
 				graph: undefined,
 				requireHtml: true,
@@ -301,7 +301,7 @@ function renderRowComponentEdge(
 					output: partOutput as SsrComposableChildOutput,
 					hostPrefix: rowSegment + projectedEdge.hostPrefix,
 					symbolPrefix: ownerSymbolPrefix + rowSegment + projectedEdge.symbolPrefix,
-					graphProps: runtimeEdgeProps(projectedEdge.props, definition.state.computed),
+					graphProps: edgeRoutes(definition, projectedEdge, read),
 					boundSymbols: projectedEdge.boundSymbols ?? {},
 					callbackProps: part.callbacks,
 					childrenWidgetRoot: sharedSeedPass()?.childrenWidgetRoot?.(
@@ -448,7 +448,7 @@ function renderRowComponentEdge(
 					boundSymbols: edge.boundSymbols,
 					composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
 					...(childSurface === input.surface && { module: input.composer?.module }),
-					graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+					graphProps: edgeRoutes(definition, edge, read),
 					loadSymbol: input.loadSymbol,
 					graph: undefined,
 					requireHtml: true,
@@ -482,7 +482,7 @@ function renderRowComponentEdge(
 						// Host ids take the owner's prefix through composition's own
 						// argument; symbol ids have no such channel and take it here.
 						symbolPrefix: ownerSymbolPrefix + symbolPrefix,
-						graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+						graphProps: edgeRoutes(definition, edge, read),
 						boundSymbols: edge.boundSymbols ?? {},
 						callbackProps: callbacks,
 						childrenWidgetRoot: sharedSeedPass()?.childrenWidgetRoot?.(
@@ -506,7 +506,7 @@ function renderRowComponentEdge(
 					);
 					// The row chunk is nothing but this edge, so the child's own structure IS the
 					// row's: view composition first, then state, the order composition requires.
-					const placed = marklessSsrComposeView(
+					const composition = marklessSsrComposeView(
 						output.structure!,
 						((projectionChunkId &&
 							input.projectedView?.(
@@ -517,11 +517,10 @@ function renderRowComponentEdge(
 								ownerIdPrefix,
 							)) ??
 							emptyRowView()) as SsrComposableView,
-						children,
+						definition.rowHosts?.follow?.(children) ?? children,
 						asyncSnapshots,
 						ownerIdPrefix,
 					);
-					const composition = definition.rowHosts?.follow?.(placed, children) ?? placed;
 					const state = marklessSsrAttachSnapshots(
 						marklessComposeState(emptyRowState(), children),
 						asyncSnapshots,
@@ -600,17 +599,16 @@ function renderRowChunk(
 				),
 			);
 			// The owner's @try records, named by the row each one renders in.
-			const placed = marklessSsrComposeView(
+			const composition = marklessSsrComposeView(
 				rendered.structure,
 				{
 					...emptyRowView(),
 					asyncBoundaries: definition.view.asyncBoundaries,
 				} as unknown as SsrComposableView,
-				scope.projected,
+				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,
 				asyncSnapshots,
 				scope.ownerIdPrefix,
 			);
-			const composition = definition.rowHosts?.follow?.(placed, scope.projected) ?? placed;
 			return {
 				html: rendered.html,
 				state: marklessSsrAttachSnapshots(

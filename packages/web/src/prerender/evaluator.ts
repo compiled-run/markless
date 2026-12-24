@@ -162,6 +162,8 @@ export type PrerenderDataDefinition = {
 		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
 		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
 	};
+	// Attached only to a component that spreads props on another one.
+	readonly spreadRoutes?: typeof import('../fns/spread-routes.ts').marklessSpreadRoutes;
 	// Compiled by the same producer as the server module's reader; the browser
 	// never parses or evaluates authored source itself.
 	readonly readResidue?: (
@@ -358,10 +360,12 @@ export async function renderPrerenderBoundary(
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBoundaryId?: string,
 	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
+	ownerFilePath?: string,
 ): Promise<{
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	readonly moduleRootPath?: string;
 }> {
@@ -376,7 +380,7 @@ export async function renderPrerenderBoundary(
 		const prefix = marklessInstanceSegments(pagePrefix(pageBoundaryId, boundaryId));
 		const rows = prefix.slice(prefix.length - ownRowDepth(page.renderData.chunks, boundaryId)).join('');
 		const drawnAt = pagePrefix(pageBoundaryId, rows + boundaryId);
-		const owner = branchOwnerPlacement(page, ownerName, graph);
+		const owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBoundaryId ?? boundaryId);
 		const settled = pageBoundaryId && status !== 'rejected';
 		const arm = armRender(page, graph, owner, {
@@ -484,6 +488,7 @@ type PrerenderedBranch = {
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
 	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
 	// Bound symbol ids are spelled from the module root, which stands here on the page.
 	readonly moduleRootPath?: string;
@@ -504,6 +509,7 @@ export async function renderPrerenderBranch(
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBranchId?: string,
 	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
+	ownerFilePath?: string,
 ): Promise<PrerenderedBranch | { readonly [K in keyof PrerenderedBranch]?: undefined }> {
 	let output: SsrRenderOutput;
 	let owner: BranchOwnerPlacement | undefined;
@@ -516,7 +522,7 @@ export async function renderPrerenderBranch(
 			throw new TypeError('Prerender render data requires a symbol loader.');
 		}
 		const ownerName = branchOwnerName(page, branchSiteId);
-		owner = branchOwnerPlacement(page, ownerName, graph);
+		owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
 		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm });
 		cellIds = arm.cellIds;
@@ -541,11 +547,11 @@ export async function renderPrerenderBranch(
 	const records = await prepareSsrResumeRecords(output);
 	const inArm = armBranchRange(output, records.view, siteId, drawnAt);
 	// The widgets this render rooted, which a flip whose arm can root one files before its records register.
-	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), sharedDefinitions: records.state.sharedDefinitions };
+	const { computed, sharedDefinitions, sharedSeeds } = records.state;
+	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), computed, sharedDefinitions, sharedSeeds };
 	if (inArm)
 		return {
 			...inArm,
-			computed: records.state.computed,
 			cells: freshArmCells(output, cellIds),
 			...placed,
 		};
@@ -584,7 +590,6 @@ export async function renderPrerenderBranch(
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
 		},
-		computed: records.state.computed,
 		cells: freshArmCells(output, cellIds),
 		...placed,
 	};
@@ -695,20 +700,21 @@ const caughtErrors = new WeakMap<ReadonlySet<string>, Map<string, unknown>>();
 function freshArmCells(
 	output: SsrRenderOutput,
 	freshCellIds: ReadonlySet<string>,
-): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }> {
+): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true; readonly callback?: boolean }> {
 	const derived = (output.state?.computed ?? []).flatMap((computed) =>
 		freshCellIds.has(computed.graphNodeId) && 'directValue' in computed
 			? [{ graphNodeId: computed.graphNodeId, value: computed.directValue, derived: true as const }]
 			: [],
 	);
-	const cells = (output.state?.cells ?? []).flatMap((cell) =>
-		freshCellIds.has(cell.graphNodeId)
+	const own: ReadonlyArray<{ readonly graphNodeId: string; readonly directValue?: unknown }> =
+		output.state?.cells ?? [];
+	const cells = own.flatMap(({ graphNodeId, directValue }) =>
+		freshCellIds.has(graphNodeId)
 			? [
 					{
-						graphNodeId: cell.graphNodeId,
-						value:
-							caughtErrors.get(freshCellIds)?.get(cell.graphNodeId) ??
-							(cell as { readonly directValue?: unknown }).directValue,
+						graphNodeId,
+						value: caughtErrors.get(freshCellIds)?.get(graphNodeId) ?? directValue,
+						callback: freshCellIds.has(directValue as string),
 					},
 				]
 			: [],
@@ -727,6 +733,15 @@ export function runtimeEdgeProps<P extends { readonly kind?: string; readonly gr
 			? { ...prop, path: ['value', ...(prop.path ?? [])] }
 			: prop,
 	);
+}
+
+/** The routes a placed child's composition reads its props by. */
+export function edgeRoutes(
+	definition: PrerenderDataDefinition,
+	edge: NonNullable<PrerenderDataDefinition['edges']>[number],
+	read: PrerenderRead,
+) {
+	return runtimeEdgeProps(definition.spreadRoutes?.(edge.props, read) ?? edge.props, definition.state.computed);
 }
 
 function isPrerenderDataSurface(value: unknown): value is PrerenderDataSurface {
@@ -1282,8 +1297,7 @@ export function evaluatePrerenderDataComponent(input: {
 	const rosterPositionContext = marklessRosterRenderContext(positions, input.sharedSeeds);
 	const initials = definition.initialValues ?? [];
 	const derived = marklessWalk(initials.length, (index) => {
-		const initial = initials[index]!;
-		const symbolValue = initial.value;
+		const { graphNodeId, value: symbolValue } = initials[index]!;
 		if (symbolValue.kind !== 'symbol-function') return undefined;
 		// A constant initial value is seed data every same-module component may
 		// read, so the producer hands the whole list to each of them. Running a
@@ -1291,17 +1305,20 @@ export function evaluatePrerenderDataComponent(input: {
 		// declared it, and only that component's evaluation carries the edge
 		// binding the symbol was compiled against. A page that runs its child's
 		// derive reaches it unbound and dies on the capture context it never got.
-		if (!marklessOwnsDerivedNode(input.surface, input.componentName, initial.graphNodeId))
+		if (!marklessOwnsDerivedNode(input.surface, input.componentName, graphNodeId))
 			return undefined;
 		// Component-body code: a live cell's initializer never runs again.
-		if (liveCellIds?.has(initial.graphNodeId)) return undefined;
-		if (asyncPlanes.awaits?.(definition.state, initial.graphNodeId, symbolRead))
+		if (
+			liveCellIds?.has(graphNodeId) ||
+			(pageCellIds.has(graphNodeId) && input.sharedSeeds?.has(graphNodeId)) ||
+			asyncPlanes.awaits?.(definition.state, graphNodeId, symbolRead)
+		)
 			return undefined;
 		const symbolId = symbolValue.symbolId;
 		const initializer = definition.initializerResidues?.[symbolId];
 		if (initializer && definition.readResidue) {
 			values.set(
-				initial.graphNodeId,
+				graphNodeId,
 				definition.readResidue(
 					{ kind: 'authored-expression', source: initializer },
 					{ read },
@@ -1391,7 +1408,7 @@ export function evaluatePrerenderDataComponent(input: {
 							})
 						: loaded()) as Awaitable<unknown>,
 					(value) => {
-						values.set(initial.graphNodeId, value);
+						values.set(graphNodeId, value);
 					},
 				);
 			},
@@ -1663,7 +1680,7 @@ export function evaluatePrerenderDataComponent(input: {
 									output: materialized as SsrComposableChildOutput,
 									hostPrefix,
 									symbolPrefix,
-									graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+									graphProps: edgeRoutes(definition, edge, read),
 									...asyncArmPlacement(edge),
 									boundSymbols: boundSymbols ?? {},
 									callbackProps: {},
@@ -1717,8 +1734,11 @@ export function evaluatePrerenderDataComponent(input: {
 								} else if (prop.kind === 'callback') {
 									const symbolId =
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
-									if (symbolId)
+									if (symbolId) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
+										// Spelled from this render's root, so the slot that holds it is placed with the arm.
+										if (input.symbolPrefix) input.arm?.cellIds.add(callbacks[prop.name]!);
+									}
 								} else if (prop.source !== undefined && definition.readResidue) {
 									childProps[prop.name] = readDecision(prop.source, context);
 								} else {
@@ -1761,7 +1781,7 @@ export function evaluatePrerenderDataComponent(input: {
 									...(childSurface === input.surface
 										? { module: ownModule }
 										: {}),
-									graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+									graphProps: edgeRoutes(definition, edge, read),
 									loadSymbol: input.loadSymbol,
 									graph: input.graph,
 									requireHtml: input.requireHtml,
@@ -1790,7 +1810,7 @@ export function evaluatePrerenderDataComponent(input: {
 										output: output as SsrComposableChildOutput,
 										hostPrefix,
 										symbolPrefix,
-										graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+										graphProps: edgeRoutes(definition, edge, read),
 										...asyncArmPlacement(edge),
 										boundSymbols: boundSymbols ?? {},
 										callbackProps: callbacks,
@@ -1904,6 +1924,7 @@ async function settledBoundaryResult(output: SsrRenderOutput, anchorId: string, 
 		html: anchor.html,
 		armRecords: nested.length > 0 ? { ...set, asyncBoundaries: nested } : set,
 		computed: records.state.computed,
+		sharedSeeds: records.state.sharedSeeds,
 	};
 }
 

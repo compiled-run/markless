@@ -1,8 +1,8 @@
-import { shared, state } from '@markless/core';
+import { computed, shared, state } from '@markless/core';
 
 export const foldState = shared(
 	() => {
-		const fold = state({ open: false });
+		const fold = state({ open: false, marks: ['kept'] as string[] });
 
 		return {
 			...fold,
@@ -34,4 +34,11 @@ export function FoldContent({ children }) @{
 	const fold = foldState();
 
 	<div data-fold-content hidden={fold.open !== true}>{children}</div>
+}
+
+export function FoldMark() @{
+	const fold = foldState();
+	const mark = computed(() => `${fold.marks.includes('kept') ? 'kept' : 'lost'} ${fold.open ? 'open' : 'shut'}`);
+
+	<output data-fold-mark>{mark}</output>
 }

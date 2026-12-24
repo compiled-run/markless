@@ -86,7 +86,7 @@ import {
 	spreadsAttributes,
 } from './shared.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
-import { rowValuesComposition } from './row-values.ts';
+import { rowValueChildren } from './row-values.ts';
 import { staticPropsField, staticRowsComposition } from './static-rows.ts';
 import {
 	armBoundHandleReadSource,
@@ -417,7 +417,7 @@ export function emitPublicSsrRenderModule(
 		),
 		...rootDataLines.serveComputed,
 		'	const marklessSsrHtml = marklessSsrRendered.html;',
-		`	const marklessSsrComposition = ${staticRowsComposition(input, rootInfo.componentName, rowValuesComposition(input, rootInfo.componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, rootInfo.componentName)}, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`))};`,
+		`	const marklessSsrComposition = ${staticRowsComposition(input, rootInfo.componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, rootInfo.componentName)}, ${rowValueChildren(input, rootInfo.componentName)}, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`)};`,
 		`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, rootInfo.componentName)};`,
 		'	return {',
 		'		html: marklessSsrHtml,',
@@ -490,6 +490,7 @@ export function emitPublicSsrRenderModule(
 				names: ['marklessSsrRowQualifiedView', 'marklessRowProjectionSegment'],
 			},
 			{ module: 'row-value-arms', names: ['marklessSsrFollowRowValues'] },
+			{ module: 'spread-routes', names: ['marklessSpreadRoutes'] },
 			{
 				module: 'ssr-static-rows',
 				names: ['marklessSsrStaticProps', 'marklessSsrStaticRows', 'marklessSsrStaticRowCells'],
@@ -1323,12 +1324,24 @@ function emitSsrDataLines(
 		// The composed child declares where ITS composition puts the children written
 		// into it, so composition registers the same widget for the projection site
 		// the CSR seed pass registers it for. Both sides read the same declaration.
+		const placedFields = [
+			...(edge.props.some((prop) => prop.kind === 'spread')
+				? [
+						`graphProps:marklessSpreadRoutes(${JSON.stringify(child.graphProps)},(id,path)=>marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(id),path))`,
+					]
+				: []),
+			...(projectionChunkId === undefined
+				? []
+				: [
+						`childrenWidgetRoot:marklessSsrChildrenWidgetRoot(${
+							childSurfaceArgsByEdgeId.get(edge.id) ?? `${component},undefined`
+						})`,
+					]),
+		];
 		const childLiteral =
-			projectionChunkId === undefined
+			placedFields.length === 0
 				? JSON.stringify(child)
-				: `{...${JSON.stringify(child)},childrenWidgetRoot:marklessSsrChildrenWidgetRoot(${
-						childSurfaceArgsByEdgeId.get(edge.id) ?? `${component},undefined`
-					})}`;
+				: `{...${JSON.stringify(child)},${placedFields.join(',')}}`;
 		// A row-scoped edge takes its row's runtime segment ahead of its own
 		// prefixes, so each row composes an instance of its own. An UNKEYED row has
 		// no identity to carry, so its interactive output still refuses.

@@ -13,6 +13,7 @@ function follow(
 	row: string,
 	branch: Record<string, unknown>,
 	prop: Record<string, unknown> = { name: 'item', kind: 'opaque' },
+	cells: ReadonlyArray<{ readonly graphNodeId: string }> = [{ graphNodeId: 'prop:props' }, { graphNodeId: 'state:open' }],
 ) {
 	const id = `${row}c0:branch-site:0`;
 	const records = { locators: [], events: [], domUpdates: [], behaviors: [], elementHandles: [] };
@@ -22,6 +23,7 @@ function follow(
 			symbolPrefix: `${row}c0:`,
 			graphProps: [prop],
 			output: {
+				state: { cells, computed: [] },
 				view: {
 					...records,
 					locators: [{ hostNodeId: 'h0', index: 0, tagName: 'li' }],
@@ -45,10 +47,10 @@ function follow(
 			anchors: [{ kind: 'branch', id, arm: 0, startIndex: 0, endIndex: 1, elementStart: 1, elementEnd: 1 }],
 		} as never,
 		{ ...records, branches: [], asyncBoundaries: [] } as never,
-		children,
+		marklessSsrFollowRowValues(children),
 		[],
 	);
-	return marklessSsrFollowRowValues(composed, children).view.branches?.[0] as
+	return composed.view.branches?.[0] as unknown as
 		| {
 				testReads: ReadonlyArray<unknown>;
 				contentReads?: ReadonlyArray<unknown>;
@@ -75,8 +77,10 @@ test('a test and a fragment that read the row value follow it too', () => {
 	expect(branch?.contentReads).toEqual([read]);
 });
 
-test('an @if only the row value decides stays as composed: its row is built again', () => {
-	expect(follow('r:1:', { testReads: [itemRead], armRecords: arms, takenArm: 1 })?.armRecords).toBeUndefined();
+test('an @if only the row value decides follows it in a child that keeps state, and stays as composed in one that keeps none', () => {
+	const branch = { testReads: [itemRead], armRecords: arms, takenArm: 1 };
+	expect(follow('r:1:', branch)?.testReads).toEqual([{ graphNodeId: cell('r:1:'), path: ['item', 'name'] }]);
+	expect(follow('r:1:', branch, undefined, [{ graphNodeId: 'prop:props' }])).toBeUndefined();
 });
 
 test('a value that never changes, and a child outside any row, gain no reads', () => {
