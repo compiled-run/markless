@@ -101,6 +101,11 @@ export function eventFieldReads(
 			return member(memberKey(parent), parent);
 		if (parent?.type === 'VariableDeclarator' && parent.init === value)
 			return taken(parent.id as AnyNode, destructured, use);
+		if (parent?.type === 'CallExpression') {
+			const called = functionNamed(semantic, parent.callee as AnyNode);
+			const given = called && asNodes(called.params)[asNodes(parent.arguments).indexOf(value)];
+			if (given && given.type !== 'RestElement') return taken(given, destructured, use);
+		}
 		if (parent && !KEEPS_VALUE.has(parent.type)) handOn();
 	};
 
@@ -116,14 +121,10 @@ export function eventFieldReads(
 
 	const event = asNodes(handler.params)[0];
 	if (event) taken(event, eventTaken, eventUse);
-	if (FOCUSED_FIELD_EVENTS.has(eventName))
-		for (const reference of semantic.references) {
+	const spans = FOCUSED_FIELD_EVENTS.has(eventName) ? reachedFunctionSpans(semantic, handler as Span) : [];
+	for (const span of spans)
+		for (const reference of referencesWithin(semantic, span)) {
 			const node = reference.node as unknown as AnyNode;
-			if (
-				(node.start as number) < (handler.start as number) ||
-				(node.end as number) > (handler.end as number)
-			)
-				continue;
 			if (reference.binding && holdsElementHandle(semantic, reference.binding)) {
 				const { value, parent } = usedAs(semantic, node);
 				if (parent?.type === 'MemberExpression' && parent.object === value)
@@ -131,6 +132,37 @@ export function eventFieldReads(
 			}
 		}
 	return [...reads].sort();
+}
+
+type Span = { readonly start: number; readonly end: number };
+
+function referencesWithin(semantic: ModuleSemantics, span: Span) {
+	return semantic.references.filter(
+		({ node }) => node.start >= span.start && node.end <= span.end,
+	);
+}
+
+/** A handler's own code and that of each function of this file it names, directly or through another. */
+export function reachedFunctionSpans(semantic: ModuleSemantics, handler: Span): ReadonlyArray<Span> {
+	const spans: Span[] = [handler];
+	for (const span of spans)
+		for (const { node } of referencesWithin(semantic, span)) {
+			const named = functionNamed(semantic, node as unknown as AnyNode) as Span | null;
+			if (named && !spans.some((seen) => seen.start <= named.start && named.end <= seen.end)) spans.push(named);
+		}
+	return spans;
+}
+
+// The function a name stands for: declared once in this file and never given another value.
+function functionNamed(semantic: ModuleSemantics, name: AnyNode): AnyNode | null {
+	if (name.type !== 'Identifier') return null;
+	const binding = semantic.referenceOf(name as never)?.binding;
+	const [declared, ...others] = binding?.declarations ?? [];
+	if (!binding || !declared || others.length > 0 || binding.references.some((reference) => reference.isWrite))
+		return null;
+	const parent = semantic.parentOf(declared) as unknown as AnyNode | null;
+	const held = parent?.type === 'VariableDeclarator' ? unwrapTypeAssertion(parent.init as AnyNode | undefined) : parent;
+	return held && isFunctionNode(held) && (held === parent ? held.id === (declared as unknown) : true) ? held : null;
 }
 
 function bindingDeclaredAt(semantic: ModuleSemantics, start: number): Binding | undefined {

@@ -78,6 +78,19 @@ test.each([
 });
 
 test.each([
+	['clears the state the field shows', `const send = () => { const sent = text; text = ''; log(sent); };`, 'send()', ['value']],
+	['clears it through another function', `function send() { clear(); }\nfunction clear() { text = ''; }`, 'send()', ['value']],
+	['clears the field by its element() handle', `const send = () => { field.value = ''; };`, 'send()', ['value']],
+	['reads the event it is given', `const send = (from) => log(from.currentTarget.value);`, 'send(event)', ['value']],
+	['reads the field it is given', `const send = (now, { value }) => log(value);`, 'send(1, event.currentTarget)', ['value']],
+	['calls itself', `const send = () => { if (last) send(); text = ''; };`, 'send()', ['value']],
+	['touches no field', `const send = (from) => { last = from.key; };`, 'send(event)', []],
+])('Enter calling a function that %s', async (_, setup, call, expected) => {
+	const markup = `<input el={field} value={text} onKeyDown={(event) => { if (event.key === 'Enter') ${call}; }} />`;
+	expect(await reads(markup, setup)).toEqual([expected]);
+});
+
+test.each([
 	[
 		'a form submitted',
 		`<form onSubmit={(event) => log(event.target.value)}><button>go</button></form>`,

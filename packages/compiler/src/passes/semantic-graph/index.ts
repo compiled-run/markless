@@ -325,7 +325,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectResponseStatements(graph, bodyStatementReads);
 	collectAsyncInputBesideValueDiagnostics(graph);
 	markControlWrittenInputs(graph, state.hostParents);
-	if (state.target === 'web') markBoundFieldWrites(graph, state.hostParents);
+	if (state.target === 'web') markBoundFieldWrites(graph, state.hostParents, state.semantic);
 	collectManagedAriaBusyDiagnostics(graph, state.authoredAriaBusy);
 	collectSubmitHoldFacts(graph, state.hostParents, {
 		ariaBusy: state.authoredAriaBusy,
