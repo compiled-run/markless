@@ -43,7 +43,7 @@ test.each([
 	];
 	const before = shown()[1] === 'ink' ? 'ink' : 'paper';
 	const after = before === 'ink' ? 'paper' : 'ink';
-	const line = (name: string, loud: string) => `${name} ${loud} ${name}?${loud} ${name}${loud}`;
+	const line = (name: string, loud: string) => `${name} ${loud} ${name}?${loud} ${name}${loud} ${name} ${loud}`;
 	expect(shown()).toEqual([line(before, before.toUpperCase()), before]);
 	click(container, '[data-flip]');
 	await expect.poll(shown).toEqual([line(after, after.toUpperCase()), after]);

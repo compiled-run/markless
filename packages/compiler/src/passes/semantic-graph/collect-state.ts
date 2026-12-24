@@ -786,7 +786,7 @@ function collectUnsupportedHelperReturnShape(
 ): boolean {
 	if (id.type !== 'ObjectPattern' && id.type !== 'ArrayPattern') return false;
 	const helperName = getCallName(init);
-	if (!helperName) return false;
+	if (!helperName || resolveSharedCall(init, state)) return false;
 	if (!crossModuleHelperSource(helperName, state) && !sameModuleStateHelper(helperName, state)) {
 		return false;
 	}

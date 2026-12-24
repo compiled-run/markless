@@ -1,5 +1,5 @@
 import { computed, state } from '@markless/core';
-import { desk } from './theme.tsrx';
+import { desk, theme, theme as tint } from './theme.tsrx';
 import { look } from './index.ts';
 
 export function Reader() @{
@@ -12,8 +12,10 @@ export function PartsReader() @{
 	const { name: again } = whole;
 	const heard = whole.loud;
 	const both = computed(() => again + heard);
+	const { name: direct } = theme();
+	const { loud: renamed } = tint();
 
-	<p data-parts-reader title={name}>{name} {shout} {again + '?' + heard} {both}</p>
+	<p data-parts-reader title={name}>{name} {shout} {again + '?' + heard} {both} {direct} {renamed}</p>
 }
 
 export function LoudReader() @{
