@@ -54,8 +54,18 @@ const NONE: ServerModuleReachArtifact = {
  * what can run in the browser after the page wakes, from the analyzer's bindings and references.
  */
 export function planServerModuleReach(input: ServerModuleReachInput): ServerModuleReachArtifact {
+	// A shared() value of another file: that file's own compile saw which server module it reads.
+	const askedElsewhere = new Set(
+		input.semanticGraph.graphBindings.flatMap((binding) => (binding.asksPage ? [binding.id] : [])),
+	);
+	const importedReloads = input.symbolResolver.symbols.flatMap((symbol): PageReload[] =>
+		symbol.kind === 'async-computed-runner' && askedElsewhere.has(symbol.graphNodeId)
+			? [{ symbolId: symbol.id, graphNodeId: symbol.graphNodeId }]
+			: [],
+	);
+	const nothingHere = importedReloads.length > 0 ? { ...NONE, pageReloads: importedReloads } : NONE;
 	const serverSources = new Set(input.serverModuleImports ?? []);
-	if (serverSources.size === 0) return NONE;
+	if (serverSources.size === 0) return nothingHere;
 	const sourceOfLocal = new Map(
 		valueModuleImports(input.semanticGraph.moduleImports).flatMap((moduleImport) =>
 			serverSources.has(moduleImport.source)
@@ -63,7 +73,7 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 				: [],
 		),
 	);
-	if (sourceOfLocal.size === 0) return NONE;
+	if (sourceOfLocal.size === 0) return nothingHere;
 
 	const module = moduleSemantics(input.source, input.filename);
 	const moduleNamesIn = (range: Range): ReadonlyArray<Binding> =>
@@ -173,11 +183,12 @@ export function planServerModuleReach(input: ServerModuleReachInput): ServerModu
 		input.semanticGraph.graphBindings.flatMap((binding) => (binding.kind === 'computed' ? [binding.id] : [])),
 	);
 	const beforeShownSymbolIds: string[] = [];
-	const pageReloads: PageReload[] = [];
+	const pageReloads = [...importedReloads];
 	const browserRunSites: BrowserRunSite[] = [];
 	for (const symbol of input.symbolResolver.symbols) {
 		const source = 'source' in symbol ? symbol.source : undefined;
 		if (typeof source !== 'string' || !source) continue;
+		if (importedReloads.some((reload) => reload.symbolId === symbol.id)) continue;
 		// Showing a prop or a state copies a stored value; only a computed has code behind it.
 		if (symbol.kind === 'dom-update' && !computedIds.has(symbol.graphNodeId)) continue;
 		const span = 'sourceSpan' in symbol ? symbol.sourceSpan : undefined;

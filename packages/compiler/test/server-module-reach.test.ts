@@ -348,17 +348,19 @@ export const plain = shared(() => { const total = state(1); return { total }; })
 				component.asksPage ? [component.componentName] : [],
 			),
 			plans: compiled.runtimeDemandMaps['plain-ssr'].actions.map((action) => action.plan?.kind),
+			reloads: compiled.serverModuleReach.pageReloads.length,
 		};
 	};
 	const own = await verdict(page(load, read, 'total'));
 	expect(own.asks).toEqual(['Report']);
+	expect(own.reloads).toBe(1);
 	for (const name of ['direct', 'through']) {
 		const imported = `import { ${name} } from './stores.tsrx';`;
 		expect(await verdict(page(imported, `const store = ${name}();`, 'store.total')), name).toEqual(own);
 	}
 	expect(await verdict(page(load + definitions, 'const store = direct();', 'store.total'))).toEqual(own);
 	const plain = await verdict(page(`import { plain } from './stores.tsrx';`, 'const store = plain();', 'store.total'));
-	expect(plain.asks).toEqual([]);
+	expect([plain.asks, plain.reloads]).toEqual([[], 0]);
 });
 
 test('a module with no server module import gets the empty fact', async () => {
