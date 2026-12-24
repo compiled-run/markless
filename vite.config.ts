@@ -168,6 +168,7 @@ const buildOrder: PackUserConfig[] = [
 		entry: {
 			index: './src/index.ts',
 			native: './src/native.ts',
+			'module-code': './src/module-code.ts',
 			'type-service': './src/type-service.ts',
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
