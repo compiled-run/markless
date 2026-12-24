@@ -48,6 +48,28 @@ test.each([
 	expect(await pressed(declaration, 'say')).toEqual(['pressed click']);
 });
 
+test('its body reads the names of the module, whatever the component calls its own', async () => {
+	expect(await pressed('let shown = 1;\nfunction say() { shown = shown + 1; heard(shown); }', 'say')).toEqual([2]);
+});
+
+test('a component given one through a name of its own body calls it', async () => {
+	const { semanticGraph } = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { state } from '@markless/core';
+let open = 0;
+function say(event: Event) { open += 1; }
+function Press({ onClick }) @{ <button onClick={onClick}>press</button> }
+export default function Page() @{
+	let open = state(false);
+	const mine = say;
+	<main><Press onClick={mine} />{String(open)}</main>
+}`,
+		symbols: [],
+	});
+	const [prop] = semanticGraph.componentEdges[0]!.props;
+	expect(prop).toMatchObject({ kind: 'callback', source: '(marklessArg0) => say(marklessArg0)' });
+});
+
 test('in a list row too', async () => {
 	const row = (on: string) => `@for (const item of [{ id: 1 }, { id: 2 }]; key item.id) { <button onClick={${on}}>{String(item.id)}</button> }`;
 	expect(await pressed('const say = (event: Event) => heard(PREFIX + event.type);', 'say', row)).toEqual(['pressed click']);

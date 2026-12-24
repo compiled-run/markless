@@ -119,7 +119,7 @@ test('a component-local handler shadows a module-level function of the same name
 	expect(graph.events.map((event) => event.handlerParameters)).toEqual([['event']]);
 });
 
-test('a module-level handler is the function its name holds', async () => {
+test('a module-level handler calls the function its name holds', async () => {
 	const graph = await graphFor('src/HandlerModuleScope.tsrx', [
 		'const handler = () => { console.log("module"); };',
 		'',
@@ -129,7 +129,7 @@ test('a module-level handler is the function its name holds', async () => {
 	]);
 
 	expect(graph.events.map((event) => event.handlerSource)).toEqual([
-		'() => { console.log("module"); }',
+		'(marklessArg0) => handler(marklessArg0)',
 	]);
 });
 

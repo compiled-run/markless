@@ -53,7 +53,7 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectAttachDefaultStart, isProjectedChildren } from './attach-start.ts';
 import { collectComponentEdge, receivedHandlerRelay } from './collect-components.ts';
-import { namedHandler } from './named-handler.ts';
+import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import {
 	detachedContentMode,
 	isDeclarativeShadowRoot,
@@ -1592,6 +1592,10 @@ function collectAttribute(
 							}
 						: eventHandlerExpression(entry, state);
 			const factoryCall = named?.kind === 'factory' ? entry : undefined;
+			const moduleCall =
+				named?.kind === 'function' && named.moduleName
+					? moduleHandlerCall(named.moduleName, 1)
+					: undefined;
 			const syncPolicy = extractSyncPolicy(handler?.node, state);
 			const hasSyncPolicyCandidate = handler
 				? hasSyncEventPolicyCandidate(handler.node) ||
@@ -1638,11 +1642,11 @@ function collectAttribute(
 				: null;
 			const inlined = factoryCall
 				? factory
-				: handler && !relayed
+				: handler && !relayed && !moduleCall
 					? inlineHandlerRenderLocals(handler.node, state, attributeName)
 					: null;
 			// A handler named by a body function reads at its definition, which the attribute walk never visits.
-			if (handler && !relayed && !factoryCall && handler.node !== entry)
+			if (handler && !relayed && !factoryCall && !moduleCall && handler.node !== entry)
 				collectDefinitionReads(handler.node, state);
 			state.graph.events.push({
 				id: `event:${state.nextEventId++}`,
@@ -1651,7 +1655,7 @@ function collectAttribute(
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				...(handler
 					? {
-							handlerSource: relayed?.source ?? inlined?.source ?? handler.source,
+							handlerSource: moduleCall?.source ?? relayed?.source ?? inlined?.source ?? handler.source,
 							handlerSpan: handler.span,
 						}
 					: {}),
@@ -1685,8 +1689,8 @@ function collectAttribute(
 				...(relayed ? { relayedPropName: relayed.propName } : {}),
 				handlerParameters: relayed
 					? [relayed.parameter]
-					: factory
-						? factory.parameters
+					: (factory ?? moduleCall)
+						? (factory ?? moduleCall)!.parameters
 					: handler
 						? handlerParameterNames(handler.node)
 						: [],
