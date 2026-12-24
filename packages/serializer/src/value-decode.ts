@@ -1,5 +1,5 @@
-import { urlFromPayload } from './page-relative-url.ts';
 import type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';
+import { urlFromPayload } from './value-decode-extensions.ts';
 import { setDataField } from './value-own-field.ts';
 
 export type { SerializedGraphPayload, SerializedRecord, SerializedSlot } from './value.ts';

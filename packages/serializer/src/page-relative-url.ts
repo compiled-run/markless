@@ -12,8 +12,3 @@ export function payloadUrl(url: URL & { readonly [BUILD_ORIGIN]?: string }): str
 		? url.pathname + url.search + url.hash
 		: url.href;
 }
-
-/** Reads a URL a payload spells: in the browser at the page's own address. A server, which only checks what it wrote, has none. */
-export function urlFromPayload(value: string): URL {
-	return new URL(value, globalThis.location?.href ?? 'http://page');
-}

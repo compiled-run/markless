@@ -1,4 +1,3 @@
-import { urlFromPayload } from './page-relative-url.ts';
 import type { ValueDecodeExtensions } from './value-decode-client.ts';
 import type { SerializedRecord, SerializedSlot } from './value.ts';
 
@@ -50,4 +49,9 @@ function decodeSlot(slot: SerializedSlot, shells: ReadonlyMap<number, unknown>):
 	if ('$ref' in slot) return shells.get(slot.$ref);
 	if (slot.$type === 'regexp') return new RegExp(slot.source, slot.flags);
 	if (slot.$type === 'url') return urlFromPayload(slot.value);
+}
+
+/** Reads a URL a payload spells: in the browser at the page's own address. A server, which only checks what it wrote, has none. */
+export function urlFromPayload(value: string): URL {
+	return new URL(value, globalThis.location?.href ?? 'http://page');
 }
