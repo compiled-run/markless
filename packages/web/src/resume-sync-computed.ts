@@ -137,7 +137,7 @@ function writeDerived(
 ): void | Promise<void> {
 	const { graph, computed } = input;
 	const hold = graph.paintHold?.();
-	if (!hold) return void graph.write({ graphNodeId: computed.graphNodeId, value });
+	if (!hold) return void graph.write({ graphNodeId: computed.graphNodeId, value, derived: true });
 	return hold.derived(graph, computed.graphNodeId, value, (painted) => derive(input, symbol, roster, painted), HELD);
 }
 
