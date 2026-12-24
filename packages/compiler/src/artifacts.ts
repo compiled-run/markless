@@ -3416,6 +3416,8 @@ export type ExtractedCaptureSymbol = {
 	readonly touchesPageSpaceGraph?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
 	readonly innerInstancePath?: string;
+	/** The same place as a bound row's pieces, for a composer whose edge sits in a keyed repeat. */
+	readonly innerRowPieces?: BoundSymbolResolverRow['rowPieces'];
 	/** A claim the child passed on from one of its own children: its id is that grandchild's, not one the child declared. */
 	readonly forwarded?: true;
 	readonly captureSlots: ReadonlyArray<CaptureSlot>;
