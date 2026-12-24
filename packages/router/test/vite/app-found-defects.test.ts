@@ -9,10 +9,10 @@ import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundl
 import { type FixtureBuildError } from '../support/fixture-build.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
-import { sameNameBehaviourInput } from './found-defects/same-name-behaviour-input.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
 import { port } from './found-defects/port.ts';
+import { sameNameBehaviourInput } from './found-defects/same-name-behaviour-input.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
 import { buildProduction, runtimeSwitches, visitPage, writeApp, writeSharedApp } from './found-defects/write-shared-app.ts';
@@ -26,10 +26,10 @@ vi.setConfig({ testTimeout: 60_000 });
 const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
 	behaviourInModuleConst,
-	sameNameBehaviourInput,
 	layoutChildren,
 	modalInIfArm,
 	port,
+	sameNameBehaviourInput,
 	saveReload,
 ];
 
