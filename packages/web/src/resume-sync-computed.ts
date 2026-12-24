@@ -309,6 +309,16 @@ export async function refreshWhenShown(
 		const roster = pendingRosterResume(node.record);
 		return roster && track(node, roster);
 	};
+	// A value derives from the values it reads, so their code loads with its own.
+	const prepareWithSources = (node: OnReadNode, seen = new Set<OnReadNode>()): Promise<unknown> | undefined => {
+		seen.add(node);
+		const waits = [prepare(node)] as (Promise<unknown> | undefined)[];
+		for (const { graphNodeId } of node.record.dependencies ?? []) {
+			const source = nodes.get(graphNodeId);
+			if (source?.stale && !seen.has(source)) waits.push(prepareWithSources(source, seen));
+		}
+		return waits.some(Boolean) ? Promise.all(waits) : undefined;
+	};
 	const shown = (graphNodeId: string, seen = new Set<string>()): boolean => {
 		if (seen.has(graphNodeId)) return false;
 		seen.add(graphNodeId);
@@ -328,9 +338,9 @@ export async function refreshWhenShown(
 		const id = node.record.graphNodeId;
 		// A read while the derive settles still answers the held value; the next one derives.
 		if (node.pending) return graph.pullBeforeRead!(id, () => pull(node));
+		const loading = prepareWithSources(node);
 		// A derive the page already loaded answers this read.
-		if (!node.derive) void prepare(node);
-		const derived = node.derive && deriveSyncComputedNow(at(node.record), node.derive);
+		const derived = !loading && deriveSyncComputedNow(at(node.record), node.derive!);
 		if (derived === true) node.stale = false;
 		else if (derived) {
 			const version = node.version;
@@ -349,7 +359,7 @@ export async function refreshWhenShown(
 			graph.pullBeforeRead!(id, () => pull(node));
 			const cleared = () => void (node.pending = undefined);
 			// Held in pending, so a flip settling the write observers waits for this derive too.
-			node.pending = Promise.resolve(prepare(node))
+			node.pending = Promise.resolve(loading)
 				.then(() => (node.stale ? refresh(node) : undefined))
 				.then(cleared, cleared);
 		}
