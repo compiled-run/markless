@@ -94,10 +94,10 @@ export async function runtimeSwitches(root: string): Promise<Readonly<Record<str
 /** Writes one app holding every set's pages, plus `files`, and returns its root for the caller to remove. */
 export async function writeSharedApp(
 	prefix: string,
-	sets: readonly FoundDefects[],
+	sets: readonly Pick<FoundDefects, 'files' | 'fixture'>[],
 	files: Readonly<Record<string, string>> = {},
 ): Promise<string> {
-	const root = await mkdtemp(join(tmpdir(), prefix));
+	const root = await realpath(await mkdtemp(join(tmpdir(), prefix)));
 	for (const { fixture } of sets)
 		if (fixture)
 			await cp(resolve(import.meta.dirname, '../../fixtures', fixture), root, { recursive: true });

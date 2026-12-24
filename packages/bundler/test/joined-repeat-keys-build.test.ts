@@ -199,7 +199,7 @@ const withoutRowSkip = (cuts: string[]): Plugin => ({
 	},
 });
 
-async function writeApp(source: string): Promise<string> {
+async function writeApp(...sources: readonly string[]): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-joined-keys-')));
 	roots.push(root);
 	await mkdir(join(root, 'src'), { recursive: true });
@@ -209,9 +209,11 @@ async function writeApp(source: string): Promise<string> {
 	);
 	await writeFile(
 		join(root, 'src/main.ts'),
-		"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nawait render(App, { target: document.querySelector('#app')! });\n",
+		`import { render } from '@markless/core';\n${sources
+			.map((_, app) => `import { App as App${app} } from './root${app || ''}.tsrx';\nawait render(App${app}, { target: document.querySelector('#app')! });\n`)
+			.join('')}`,
 	);
-	await writeFile(join(root, 'src/root.tsrx'), source);
+	await Promise.all(sources.map((source, app) => writeFile(join(root, `src/root${app || ''}.tsrx`), source)));
 	await writeFile(join(root, 'src/picks.tsrx'), picksFamily);
 	return root;
 }
@@ -224,10 +226,10 @@ type Flag =
 	| '__MARKLESS_ARM_WIDGETS__';
 
 async function build(
-	source: string,
+	source: string | readonly string[],
 	{ root, plugins = [], write = false, oneBuild = false }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean } = {},
 ) {
-	root ??= await writeApp(source);
+	root ??= await writeApp(...[source].flat());
 	const defines: (Record<string, string> | undefined)[] = [];
 	const shipped = new Map<string, string>();
 	const watch: Plugin = {
@@ -288,6 +290,17 @@ let joined: Built | undefined;
 const joinedKeysApp = () => (joined ??= build(page('`${seat.row}${seat.n}`'), { write: true }));
 let seeded: Built | undefined;
 const seededApp = () => (seeded ??= build(picks('<PicksRoot chosen={[]}><PicksItem value="one" /></PicksRoot>'), { write: true }));
+// A flag any one of these apps needed would be 'true' for all of them.
+let once: Built | undefined;
+const onceApps = () =>
+	(once ??= build([
+		picks('<Note />'),
+		notedPanel('Plain', 'open'),
+		panel('Plain'),
+		panel('Tally'),
+		notedPanel('Tally', "'fixed'"),
+		passedPanel('true'),
+	]));
 
 test('an app whose @for keys are paths on the item builds its client once, without the key-joining runtime', async () => {
 	expect((await plainApp()).defined('__MARKLESS_JOINED_KEYS__')).toEqual(['false']);
@@ -310,7 +323,7 @@ test('an app whose arm holds a component that seeds shared() state builds its cl
 });
 
 test('an app with a shared() seed beside an arm holding another component builds its client once', async () => {
-	expect((await build(picks('<Note />'))).defined('__MARKLESS_FRESH_SHARED_SEEDS__')).toEqual(['false']);
+	expect((await onceApps()).defined('__MARKLESS_FRESH_SHARED_SEEDS__')).toEqual(['false']);
 });
 
 test('a client built twice writes only the scripts the final build lists', async () => {
@@ -351,8 +364,7 @@ test('a build that cannot run its client again warns about such a list and still
 });
 
 test('an app whose @if holds a component with no shared() state builds its client once, even beside one that has some', async () => {
-	expect((await build(notedPanel('Plain', 'open'))).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
-	expect((await build(panel('Plain'))).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
+	expect((await onceApps()).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
 });
 
 test('an app whose @if holds a component with shared() state, in a component whose caller hands it a value it follows, builds its client again with that state kept per instance', async () => {
@@ -360,19 +372,17 @@ test('an app whose @if holds a component with shared() state, in a component who
 });
 
 test('an app whose @if holds a component with shared() state builds its client once when no caller hands its owner such a value', async () => {
-	expect((await build(panel('Tally'))).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
-	expect((await build(notedPanel('Tally', "'fixed'"))).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
+	expect((await onceApps()).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
 });
 
 test('a single client build refuses such an @if, and takes any other', async () => {
 	await expect(build(notedPanel('Tally', 'open'), { oneBuild: true })).rejects.toThrow('MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE');
-	expect((await build(notedPanel('Plain', 'open'), { oneBuild: true })).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
-	expect((await build(panel('Tally'), { oneBuild: true })).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
+	expect((await build([notedPanel('Plain', 'open'), panel('Tally')], { oneBuild: true })).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
 });
 
 test('an @if a prop decides does the same once a caller changes the prop, and builds once when none does', async () => {
 	const flag = '__MARKLESS_ARM_WIDGETS__';
 	expect((await build(passedPanel('open'))).defined(flag)).toEqual(['false', 'true']);
-	expect((await build(passedPanel('true'))).defined(flag)).toEqual(['false']);
+	expect((await onceApps()).defined(flag)).toEqual(['false']);
 	await expect(build(passedPanel('open'), { oneBuild: true })).rejects.toThrow('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
 });

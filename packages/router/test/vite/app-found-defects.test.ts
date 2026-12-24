@@ -912,7 +912,7 @@ test('no page here needs the runtime that gives each component an @if opens its 
 	expect((await runtimeSwitches(root)).__MARKLESS_ARM_WIDGETS__).toBe('false');
 });
 
-for (const found of alsoFound) found.tests({ origin: () => app.origin, browser: () => browser, writeApp, visit });
+for (const found of alsoFound) found.tests({ origin: () => app.origin, browser: () => browser, visit });
 
 // The specs do not say what such a state holds before the value arrives, so the build refuses it by name.
 test.each([
