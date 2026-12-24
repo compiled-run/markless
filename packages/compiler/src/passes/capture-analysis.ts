@@ -363,7 +363,9 @@ function importedCaptureSymbols(
 									slot.fieldPaths ?? [slot.path],
 								)
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
-									route.kind === 'graph-reference' ||
+									republished && route.kind === 'callback-route'
+										? edgePaths.map((path) => republishedCallbackRoute(route, edge.id, path, input))
+										: route.kind === 'graph-reference' ||
 									(republished &&
 										(route.kind === 'compiler-known-constant' ||
 											route.kind === 'row-local'))
@@ -477,6 +479,24 @@ function republishedGraphNodeId(
 					graphNodeId,
 			}
 		: {};
+}
+
+// The callback stays the child module's symbol, asked for by its place under this module's edges.
+function republishedCallbackRoute(
+	route: Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>,
+	componentEdgeId: string,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): CaptureSlotRoute {
+	return {
+		kind: 'callback-route',
+		componentEdgeId,
+		componentEdgePath: path.map((step) => step.id),
+		callbackSymbolId:
+			componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
+			(route.composerPath ?? '') +
+			route.callbackSymbolId,
+	};
 }
 
 // A child counts a row's pieces from its own root, which sits below this path.
