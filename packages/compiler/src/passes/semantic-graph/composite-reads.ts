@@ -544,6 +544,14 @@ export function collectLiteralTemplateExpression(
 	);
 }
 
+// An arrow body that opens with `{` is a block, not a value.
+function opensWithObjectLiteral(node: AnyNode): boolean {
+	let first: AnyNode | undefined = node;
+	while (first && first.type !== 'ObjectExpression')
+		first = childNodes(first).find((child) => child.start === first!.start);
+	return first !== undefined;
+}
+
 function armRebuildsFromGraph(state: WalkState): boolean {
 	return !!state.currentArmScope && state.currentKeyedRepeatScopeIds.length === 0;
 }
@@ -628,7 +636,7 @@ export function mintTemplateExpressionComputed(
 		asyncCapable: false,
 		functionSource: guard
 			? `() => (${guard.source}) ? ${expression} : undefined`
-			: `() => ${expression}`,
+			: `() => ${node && opensWithObjectLiteral(node) ? `(${expression})` : expression}`,
 		dependencies: uniqueDependencies(guard ? [...dependencies, ...guard.reads] : dependencies),
 		...(nativeExpression ? { nativeExpression } : {}),
 		...(joinsText ? { joinsText: true as const } : {}),

@@ -69,3 +69,25 @@ export default function Plain() @{
 	]);
 	expect(behavior?.inputValues).toEqual([4, 'teal']);
 });
+
+test.each([
+	['{ max }', { max: 9 }],
+	["{ max: max, label: 'a' }", { max: 9, label: 'a' }],
+])('an object literal argument %s derives its value', async (argument, expected) => {
+	const { result } = await compile(
+		'src/literal.tsrx',
+		`import { state } from '@markless/core';
+import { mark } from './behave.ts';
+
+export default function Literal() @{
+	let max = state(9);
+	<main><i attach={mark(${argument})}>x</i><button onClick={() => { max++; }}>+</button></main>
+}`,
+	);
+	expect(Object.values(result).flatMap((artifact) => artifact?.diagnostics ?? [])).toEqual([]);
+	const derive = result.symbolResolver.symbols.find((symbol) => symbol.kind === 'sync-computed-derive')!;
+	const source = result.symbolModules.modules.find((module) => module.symbolId === derive.id)!.source;
+	const run = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as Record<string, (context: unknown) => unknown>;
+	const symbol = Object.values(run).find((value) => typeof value === 'function')!;
+	expect(symbol({ graph: { read: () => 9 } })).toEqual(expected);
+});
