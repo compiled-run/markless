@@ -1,6 +1,6 @@
 // A warning that holds only while some props never change is safe only if no caller this build compiled can change them.
 import { MarklessCompileError } from './dev-error/index.ts';
-import { derivesFromPageQuery, PROJECTION_LIVE_IN_BRANCH_CODE, propDecidedArm, propsDeciding, rowsDecidedBy, type KnownPropValue } from '@markless/compiler';
+import { componentExportPath, derivesFromPageQuery, PROJECTION_LIVE_IN_BRANCH_CODE, propDecidedArm, propsDeciding, rowsDecidedBy, type KnownPropValue } from '@markless/compiler';
 import type {
 	CompileTsrxModuleResult,
 	CompilerDiagnostic,
@@ -9,6 +9,7 @@ import type {
 	SemanticBranchArm,
 	SemanticBranchSite,
 	SemanticComponentPropBinding,
+	SemanticModuleImport,
 	ServerKnownComputed,
 } from '@markless/compiler';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '@markless/serializer';
@@ -34,7 +35,7 @@ type PassedProp =
 	| { readonly kind: 'unknown'; readonly source: string };
 
 export type ModulePropFlow = {
-	readonly components: ReadonlyArray<{ readonly name: string; readonly exportName?: string }>;
+	readonly components: ReadonlyArray<{ readonly name: string; readonly exportNames?: ReadonlyArray<string> }>;
 	readonly decided: ReadonlyArray<{
 		readonly code: string;
 		readonly componentName: string;
@@ -58,6 +59,7 @@ export type ModulePropFlow = {
 		readonly childComponentName: string;
 		readonly importSource?: string;
 		readonly importedName?: string;
+		readonly importKind?: SemanticModuleImport['kind'];
 		readonly props: Readonly<Record<string, PassedProp>>;
 		readonly spread?: PassedProp;
 		/** Some prop, or text-only children, names a graph value the child's own @if blocks read through the caller. */
@@ -114,10 +116,10 @@ export function modulePropFlow(
 		...(compiled.projectionArms?.components.length
 			? { liveComponents: compiled.projectionArms.components }
 			: {}),
-		components: (graph.components ?? []).map((component) => ({
-			name: component.name,
-			...(component.exportName ? { exportName: component.exportName } : {}),
-		})),
+		components: (graph.components ?? []).map(({ name, exportName, laterExportNames = [] }) => {
+			const exportNames = [...(exportName ? [exportName] : []), ...laterExportNames];
+			return { name, ...(exportNames.length ? { exportNames } : {}) };
+		}),
 		decided: diagnostics.flatMap((diagnostic) => {
 			const branch = typeof diagnostic.symbolId === 'string' ? branches.get(diagnostic.symbolId) : undefined;
 			return diagnostic.decidedByProps && !diagnostic.decidedByProps.readsGlobals && diagnostic.suppressed !== true
@@ -150,6 +152,7 @@ export function modulePropFlow(
 				childComponentName: edge.childComponentName,
 				...(edge.importSource ? { importSource: edge.importSource } : {}),
 				...(edge.importedName ? { importedName: edge.importedName } : {}),
+				...(edge.importKind ? { importKind: edge.importKind } : {}),
 				props: Object.fromEntries(
 					edge.props.flatMap((prop) =>
 						prop.kind === 'spread' ? [] : [[prop.name, passedProp(prop, graph, edge.parentComponentName, edge.keyedRepeatScopeIds)]],
@@ -837,11 +840,7 @@ export class PropFlowRegistry {
 		const recorded = this.#modules.get(source);
 		const child = recorded?.childSources.get(edge.id);
 		const target = child ? this.#modules.get(child) : undefined;
-		const exportName = edge.importedName ?? 'default';
-		const component = target?.flow.components.find(
-			(candidate) =>
-				candidate.exportName === exportName || (exportName !== 'default' && candidate.name === exportName),
-		);
+		const component = target && importedComponent(edge, target.flow);
 		return child && component ? { source: child, componentName: component.name } : undefined;
 	}
 
@@ -918,16 +917,27 @@ export class PropFlowRegistry {
 			return callerSource === source && edge.childComponentName === componentName;
 		if (childSources.get(edge.id) !== source) return false;
 		const target = this.#modules.get(source);
-		const exportName = edge.importedName ?? 'default';
-		return (
-			target?.flow.components.some(
-				(component) =>
-					component.name === componentName &&
-					(component.exportName === exportName ||
-						(exportName !== 'default' && component.name === exportName)),
-			) ?? false
-		);
+		return !!target && importedComponent(edge, target.flow)?.name === componentName;
 	}
+}
+
+// The component of `target` an edge's import names: by any name it is exported under, else by its own.
+function importedComponent(
+	edge: ModulePropFlow['edges'][number],
+	target: ModulePropFlow,
+): ModulePropFlow['components'][number] | undefined {
+	const { importKind, importedName } = edge;
+	const path = importKind
+		? componentExportPath(edge.childComponentName, { importKind, importedName })
+		: [importedName ?? 'default'];
+	const exported = path.length === 1 ? path[0]! : undefined;
+	// A linked namespace edge already names the component it resolved to.
+	const name = exported ?? edge.childComponentName;
+	return (
+		target.components.find(
+			({ exportNames }) => exported !== undefined && exportNames?.includes(exported),
+		) ?? target.components.find((component) => name !== 'default' && component.name === name)
+	);
 }
 
 // What one caller passes at a prop path; a spread or a prop without a build-time value is unknown.

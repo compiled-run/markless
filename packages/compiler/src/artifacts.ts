@@ -384,8 +384,8 @@ export type SemanticComponent = {
 	readonly name: string;
 	/** How this module exports the component: `default`, the export name, or absent. */
 	readonly exportName?: string;
-	/** Exported apart from its declaration (`export { Name }`, `export default Name`). */
-	readonly exportedLater?: true;
+	/** The names it is exported under apart from its declaration (`export { Name as Other }`, `export default Name`). */
+	readonly laterExportNames?: ReadonlyArray<string>;
 	/** Native builds only (`nativeFacts`). */
 	readonly native?: SemanticComponentNativeFacts;
 };

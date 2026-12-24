@@ -103,7 +103,11 @@ import { retargetProjectedRepeatHosts } from './projected-repeat-host.ts';
 import { childContainerRepeatDiagnostics, containerRepeatComponents } from './container-repeat.ts';
 import { collectBranchSite } from './collect-branches.ts';
 import { armStatements, ifChainOf } from './if-chain.ts';
-import { collectModuleGraphInterface, collectVariableDeclaration } from './collect-state.ts';
+import {
+	collectModuleGraphInterface,
+	collectVariableDeclaration,
+	exportSpecifierName,
+} from './collect-state.ts';
 import { moduleHandlerProps } from './handler-props.ts';
 import {
 	createMutableSemanticGraphArtifact,
@@ -222,7 +226,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const absentComponents =
 		state.deviceTarget?.componentsAbsentOnTarget(statements as never, state as never) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
-	const exportedLater = namesExportedLater(statements);
+	const laterExportNames = namesExportedLater(statements);
 	for (const statement of statements) {
 		const componentFunction = getComponentFunction(statement);
 		if (!componentFunction || absentComponents.has(componentFunction.name)) continue;
@@ -231,7 +235,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		graph.components.push({
 			name: componentFunction.name,
 			...(exportName ? { exportName } : {}),
-			...(!exportName && exportedLater.has(componentFunction.name) ? { exportedLater: true as const } : {}),
+			...(laterExportNames.has(componentFunction.name)
+				? { laterExportNames: laterExportNames.get(componentFunction.name) }
+				: {}),
 			...(NATIVE_FACTS && state.nativeFacts
 				? {
 						native: nativeCollectors(state.nativeFacts).component(
@@ -906,16 +912,25 @@ function componentExportName(statement: AnyNode, componentName: string): string 
 	return statement.type === 'ExportNamedDeclaration' ? componentName : null;
 }
 
-function namesExportedLater(statements: ReadonlyArray<AnyNode>): ReadonlySet<string> {
-	const names = statements.flatMap((statement) => {
+function namesExportedLater(
+	statements: ReadonlyArray<AnyNode>,
+): ReadonlyMap<string, ReadonlyArray<string>> {
+	const names = new Map<string, string[]>();
+	const add = (local: AnyNode | undefined, exported: string | null | undefined) => {
+		const name = getIdentifierName(local);
+		if (name && exported) names.set(name, [...(names.get(name) ?? []), exported]);
+	};
+	for (const statement of statements) {
 		if (statement.type === 'ExportDefaultDeclaration')
-			return [getIdentifierName(statement.declaration as AnyNode | undefined)];
-		if (statement.type !== 'ExportNamedDeclaration' || statement.source) return [];
-		return asNodes(statement.specifiers).map((specifier) =>
-			getIdentifierName(specifier.local as AnyNode | undefined),
-		);
-	});
-	return new Set(names.filter((name) => name !== null && name !== undefined));
+			add(statement.declaration as AnyNode | undefined, 'default');
+		if (statement.type !== 'ExportNamedDeclaration' || statement.source) continue;
+		for (const specifier of asNodes(statement.specifiers))
+			add(
+				specifier.local as AnyNode | undefined,
+				exportSpecifierName(specifier.exported as AnyNode | undefined),
+			);
+	}
+	return names;
 }
 
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
