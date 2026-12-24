@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, realpath, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { Browser, Page } from '@playwright/test';
 import { dirname, join, resolve } from 'pathe';
@@ -10,11 +10,24 @@ const packagesRoot = resolve(import.meta.dirname, '../../../..');
 
 const base: Readonly<Record<string, string>> = {
 	'package.json': '{ "type": "module" }\n',
-	'vite.config.ts': `import { markless } from '@markless/core/vite';
+	'vite.config.ts': `import { writeFileSync } from 'node:fs';
+import { markless } from '@markless/core/vite';
 import { router } from '@markless/router/vite';
 import { ui } from '@markless/ui/vite';
 
-export default { plugins: [ui(), markless(), router()] };
+// An app can build its browser code twice; the last build is the one served.
+const recordSwitches = {
+	name: 'record-runtime-switches',
+	enforce: 'post',
+	applyToEnvironment: ({ config }) => config.consumer === 'client',
+	options: {
+		order: 'post',
+		handler: ({ transform }) =>
+			writeFileSync(import.meta.dirname + '/runtime-switches.json', JSON.stringify(transform?.define ?? {})),
+	},
+};
+
+export default { plugins: [ui(), markless(), router(), recordSwitches] };
 `,
 	'document.tsrx': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
@@ -71,6 +84,11 @@ export async function buildProduction(root: string) {
 		if (nodeEnv === undefined) delete process.env.NODE_ENV;
 		else process.env.NODE_ENV = nodeEnv;
 	}
+}
+
+/** What the build compiled into the browser runtime, by switch: whether it kept the code each names. */
+export async function runtimeSwitches(root: string): Promise<Readonly<Record<string, string>>> {
+	return JSON.parse(await readFile(join(root, 'runtime-switches.json'), 'utf8')) as Record<string, string>;
 }
 
 /** Writes one app holding every set's pages, plus `files`, and returns its root for the caller to remove. */
