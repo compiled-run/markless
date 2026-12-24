@@ -608,7 +608,15 @@ type GuardedEnvironment = {
 	};
 	readonly depsOptimizer?: { isOptimizedDepFile(id: string): boolean };
 	readonly moduleGraph?: {
-		getModuleById(id: string): { readonly importers: ReadonlySet<{ readonly id: string | null }> } | undefined;
+		getModuleById(id: string):
+			| {
+					readonly url: string;
+					readonly importers: ReadonlySet<{
+						readonly id: string | null;
+						readonly staticImportedUrls?: ReadonlySet<string>;
+					}>;
+			  }
+			| undefined;
 	};
 };
 
@@ -640,12 +648,18 @@ function devChain(environment: GuardedEnvironment, id: string): ChainLink[] {
 	const graph = environment.moduleGraph;
 	return importChain(
 		{
-			importers: (current) => ({
-				static: [...(graph?.getModuleById(current)?.importers ?? [])]
-					.map((node) => node.id)
-					.filter((importer): importer is string => !!importer),
-				dynamic: [],
-			}),
+			importers: (current) => {
+				const module = graph?.getModuleById(current);
+				const importers = [...(module?.importers ?? [])];
+				// Vite also lists a module that only watches this file as an importer.
+				const written = importers.filter((node) => node.staticImportedUrls?.has(module!.url));
+				return {
+					static: (written.length ? written : importers)
+						.map((node) => node.id)
+						.filter((importer): importer is string => !!importer),
+					dynamic: [],
+				};
+			},
 			isEntry: () => false,
 		},
 		id,
