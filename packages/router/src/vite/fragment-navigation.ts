@@ -49,6 +49,7 @@ export function startFragmentNavigation(
 ): void {
 	const w = d.defaultView as (Window & typeof globalThis) | null;
 	if (!w) return;
+	const performance = w.performance;
 	const host = d as Document & {
 		__marklessFragmentTables?: () => void;
 		__marklessFragmentIdle?: Promise<boolean>;
@@ -85,7 +86,7 @@ export function startFragmentNavigation(
 		const start = () => {
 			const pending = [
 				...d.head.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'),
-			].filter((link) => !w.performance.getEntriesByName(link.href, 'resource').length);
+			].filter((link) => !performance.getEntriesByName(link.href, 'resource').length);
 			let left = pending.length;
 			if (!left) return done();
 			const arrived = () => void (--left || done());
@@ -109,15 +110,15 @@ export function startFragmentNavigation(
 		let bytes = 0;
 		const spans: [number, number][] = [];
 		for (const entry of [
-			...w.performance.getEntriesByType('navigation'),
-			...w.performance.getEntriesByType('resource'),
+			...performance.getEntriesByType('navigation'),
+			...performance.getEntriesByType('resource'),
 		] as PerformanceResourceTiming[]) {
 			if (!(entry.transferSize > 0 && entry.responseEnd)) continue;
 			bytes += entry.transferSize;
 			spans.push([entry.responseStart, entry.responseEnd]);
 		}
 		let busy = 0;
-		let reach = -Infinity;
+		let reach = 0;
 		for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
 			busy += Math.max(0, to - Math.max(from, reach));
 			reach = Math.max(reach, to);
@@ -219,7 +220,7 @@ export function startFragmentNavigation(
 		// After the page fetch, so an origin's per-host connection limit never queues the page behind its code.
 		for (const item of [...intent.code, ...code])
 			if (typeof item === 'string' || !('records' in item)) preload(item, clicking);
-		pressed = { url: url.href, at: w.performance.now(), controller, response };
+		pressed = { url: url.href, at: performance.now(), controller, response };
 		move(phase | PRESSED);
 	};
 	const wake = (event?: Event) => {
@@ -251,7 +252,7 @@ export function startFragmentNavigation(
 		leaving = w.setTimeout(load, leaveDeadlineMs);
 	};
 	// A Back may have moved a reloaded document's address before this code ran; its page is still the one it was loaded with.
-	const [loaded] = w.performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+	const [loaded] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
 	const shown = new URL(loaded && loaded.type !== 'navigate' ? loaded.name : w.location.href);
 	// Set while the router's own Back takes the entry a click wrote off the screen: what then runs from the entry it left.
 	let steppedOff: (() => void) | undefined;
@@ -340,7 +341,7 @@ export function startFragmentNavigation(
 		const url = followed(anchor);
 		if (!url || url.hash.startsWith('#/') || (url.href.includes('#') && here(url))) return;
 		event.preventDefault();
-		const at = w.performance.now();
+		const at = performance.now();
 		w.clearTimeout(leaving);
 		const waiting = () => w.history.state?.__marklessFragment?.waiting;
 		// The entry `go` completes, written now so Back stays on this page; a replacing link adds none.
