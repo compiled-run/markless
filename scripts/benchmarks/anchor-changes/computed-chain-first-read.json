@@ -57,6 +57,88 @@
 			"delta": -14,
 			"reason": "a computed read for the first time waits for the code of the computeds it reads; only pages with a computed worked out in the browser load this module",
 			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-sync-computed"
+			],
+			"delta": 184,
+			"reason": "a computed first needed when a block opens waits for the code of the computeds it reads; the waiting is in the resumer every page with a computed loads",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 37,
+			"reason": "a computed first needed when a block opens waits for the code of the computeds it reads; the waiting is in the resumer every page with a computed loads",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 37,
+			"reason": "a computed first needed when a block opens waits for the code of the computeds it reads; the waiting is in the resumer every page with a computed loads",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 37,
+			"reason": "a computed first needed when a block opens waits for the code of the computeds it reads; the waiting is in the resumer every page with a computed loads",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 34,
+			"reason": "a computed first needed when a block opens waits for the code of the computeds it reads; the waiting is in the resumer every page with a computed loads",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 34,
+			"reason": "a computed first needed when a block opens waits for the code of the computeds it reads; the waiting is in the resumer every page with a computed loads",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 34,
+			"reason": "a computed first needed when a block opens waits for the code of the computeds it reads; the waiting is in the resumer every page with a computed loads",
+			"date": "2026-12-24"
 		}
 	]
 }
