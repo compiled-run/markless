@@ -1317,8 +1317,9 @@ export function resumeModule(input: {
 		fillsRecords
 			? `export const ${FILL_COMPILED_RECORDS_EXPORT} = async (root) => {
 	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes(${singleQuoted(COMPILED_RECORDS_MARK)}))) return;
+	const life = root.__mL;
 	const [{ marklessWriteRecords }, { marklessRecords }] = await Promise.all([import('@markless/web/fns/compiled-records'), import(${singleQuoted(input.compiledRecordsId!)})]);
-	marklessWriteRecords(root, marklessRecords);
+	if (root.__mL === life) marklessWriteRecords(root, marklessRecords);
 };`
 			: null,
 		stagedPrerender ? emitPrerenderTriggerGroupLoader(input.prerenderTriggerGroups ?? []) : '',
