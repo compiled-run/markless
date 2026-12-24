@@ -4346,6 +4346,8 @@ export type LinkedBoundarySymbol = {
 	readonly row: { readonly id: string; readonly chunk: string; readonly exportName: string };
 	// The branch site this symbol fulfilled, for the linker's candidate gate.
 	readonly branchSiteId?: string;
+	/** The page path alone cannot place the symbol's component in its file, so the file's loader tells the symbol where it stands there. */
+	readonly takesOwnerFilePath?: true;
 	readonly manifest: {
 		readonly symbolId: string;
 		readonly kind: 'async-boundary-update' | 'branch-update';

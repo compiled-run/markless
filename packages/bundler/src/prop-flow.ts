@@ -159,7 +159,7 @@ export function modulePropFlow(
 					),
 				),
 				...(spread ? { spread: passedProp(spread, graph, edge.parentComponentName, edge.keyedRepeatScopeIds) } : {}),
-				...(edge.children.text || edge.props.some((prop) => prop.kind === 'graph-reference')
+				...(edge.children.text || edge.props.some((prop) => prop.kind === 'graph-reference' || prop.kind === 'spread')
 					? { handsFollowed: true as const }
 					: {}),
 				childCount: edge.children.childCount,

@@ -1434,7 +1434,7 @@ function composedUpdateNodes<U extends ComposedUpdate>(
 }
 
 // A prop composition routed to the caller's node, read there; anything else is undefined.
-function marklessPropRoute(
+export function marklessPropRoute(
 	routes: ResumeAsyncBoundaryRecord['composedGraphProps'],
 	graphNodeId: string,
 	path: ReadonlyArray<string> = [],

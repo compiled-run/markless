@@ -803,6 +803,9 @@ spreading `props`. Both carry every prop the consumer passed (the rest form less
 what the signature took out), so a consumer's `onClick` on `<Pad>` becomes an
 event record on the element `Pad` spreads onto, and a child component's handler
 that calls a prop it got through the spread runs the consumer's callback.
+A child component follows a value that came through the spread as it follows one
+written out on its tag, its `@if` blocks and lists included. Validated by
+`packages/vitest-browser/browser/spread-props-follow` (CSR and SSR resume).
 
 A widget root files the callback it is handed into a callback slot. When a
 component hands a root a callback it only received, by name

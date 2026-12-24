@@ -503,6 +503,9 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		importedCaptureRows: importedBoundRows.some((row) => row.loaderSymbolId !== undefined || row.behavior === true),
 	});
 	const symbolRoutes = componentEdgeSymbolRoutes(compiled, input.artifactChildMaterializations);
+	const ownerFilePathSymbols = linkedBoundarySymbols.flatMap((symbol) =>
+		symbol.takesOwnerFilePath ? [symbol.row.id] : [],
+	);
 	// Plan lookups follow only the edges whose module can answer one.
 	const closurePlanRoutes = symbolRoutes.filter(
 		(route) =>
@@ -749,6 +752,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		boundSymbolDescriptors,
 		symbols: symbolRows,
 		symbolRoutes,
+		ownerFilePathSymbols,
 		closurePlanRoutes,
 	});
 	// Only a route's own resume module loads its served form; when it does not, there is no second copy to save.
@@ -904,6 +908,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							boundSymbolDescriptors,
 							symbols: symbolRows,
 							symbolRoutes,
+							ownerFilePathSymbols,
 						}).source,
 					},
 				]
@@ -930,6 +935,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					// prerendered page owns same-module children the same way a CSR one
 					// does. Only the MANIFEST is import-source-only.
 					symbolRoutes,
+					ownerFilePathSymbols,
 					armRendererModuleId:
 						group.id === 'self-wake' ? selfWakeArmRendererId : undefined,
 					literalImports: input.experimentalNativePacking,
@@ -1138,6 +1144,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					symbols: symbolRows,
 					behaviorSymbols,
 					symbolRoutes,
+					ownerFilePathSymbols,
 					closurePlanRoutes,
 				}),
 				input.filename,
@@ -1443,6 +1450,7 @@ async function prerenderDataModuleSource(
 	const componentEntries: Array<{ name: string; data: string; functions: string[] }> = [];
 	const rowHostImports = new Set<keyof typeof ROW_HOST_MODULES>();
 	let namesAttributes = false;
+	let routesSpreads = false;
 	let readsShared = false;
 	for (const definition of compiled.publicRenderModule.componentDefinitions) {
 		const {
@@ -1455,11 +1463,13 @@ async function prerenderDataModuleSource(
 			projectsIntoRows,
 			passesRowValues,
 			spreadsAttributes,
+			spreadsProps,
 			...record
 		} = definition as Readonly<Record<string, unknown>> & {
 			readonly projectsIntoRows?: boolean;
 			readonly passesRowValues?: boolean;
 			readonly spreadsAttributes?: boolean;
+			readonly spreadsProps?: boolean;
 			readonly residueReaderSource?: string;
 			readonly residueReaderImports?: ReadonlyArray<{
 				readonly source: string;
@@ -1527,6 +1537,7 @@ async function prerenderDataModuleSource(
 			: projectsIntoRows && 'marklessRowHosts';
 		if (rowHosts) rowHostImports.add(rowHosts);
 		if (spreadsAttributes) namesAttributes = true;
+		if (spreadsProps) routesSpreads = true;
 		const functions = [
 			...(place === undefined
 				? []
@@ -1534,6 +1545,7 @@ async function prerenderDataModuleSource(
 			...(reader ? [`readResidue:${reader}`] : []),
 			...(rowHosts ? [`rowHosts:${rowHosts}`] : []),
 			...(spreadsAttributes ? ['attributeName:marklessAttributeName'] : []),
+			...(spreadsProps ? ['spreadRoutes:marklessSpreadRoutes'] : []),
 			...(initializers.size
 				? [
 						`initializers:{${[...initializers].map(([id, local]) => `${JSON.stringify(id)}:${local}`).join(',')}}`,
@@ -1599,6 +1611,9 @@ async function prerenderDataModuleSource(
 		),
 		...(namesAttributes
 			? ["import { marklessAttributeName } from '@markless/web/fns/attribute-name';"]
+			: []),
+		...(routesSpreads
+			? ["import { marklessSpreadRoutes } from '@markless/web/fns/spread-routes';"]
 			: []),
 		...preludes,
 		served ? served.renderDataModuleSource : renderDataModuleSourceFor(compiled, environment),

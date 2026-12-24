@@ -32,7 +32,7 @@ import {
 	evaluatePrerenderDataComponent,
 	marklessBoundGraphValues,
 	readPath,
-	runtimeEdgeProps,
+	edgeRoutes,
 	type PrerenderBoundComposer,
 	type PrerenderDataDefinition,
 	type PrerenderDataSurface,
@@ -283,7 +283,7 @@ function renderRowComponentEdge(
 				boundSymbols: projectedEdge.boundSymbols,
 				composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
 				...(partSurface === input.surface && { module: input.composer?.module }),
-				graphProps: runtimeEdgeProps(projectedEdge.props, definition.state.computed),
+				graphProps: edgeRoutes(definition, projectedEdge, read),
 				loadSymbol: input.loadSymbol,
 				graph: undefined,
 				requireHtml: true,
@@ -301,7 +301,7 @@ function renderRowComponentEdge(
 					output: partOutput as SsrComposableChildOutput,
 					hostPrefix: rowSegment + projectedEdge.hostPrefix,
 					symbolPrefix: ownerSymbolPrefix + rowSegment + projectedEdge.symbolPrefix,
-					graphProps: runtimeEdgeProps(projectedEdge.props, definition.state.computed),
+					graphProps: edgeRoutes(definition, projectedEdge, read),
 					boundSymbols: projectedEdge.boundSymbols ?? {},
 					callbackProps: part.callbacks,
 					childrenWidgetRoot: sharedSeedPass()?.childrenWidgetRoot?.(
@@ -448,7 +448,7 @@ function renderRowComponentEdge(
 					boundSymbols: edge.boundSymbols,
 					composer: { symbolPrefix: ownerSymbolPrefix, ...input.composer, read },
 					...(childSurface === input.surface && { module: input.composer?.module }),
-					graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+					graphProps: edgeRoutes(definition, edge, read),
 					loadSymbol: input.loadSymbol,
 					graph: undefined,
 					requireHtml: true,
@@ -482,7 +482,7 @@ function renderRowComponentEdge(
 						// Host ids take the owner's prefix through composition's own
 						// argument; symbol ids have no such channel and take it here.
 						symbolPrefix: ownerSymbolPrefix + symbolPrefix,
-						graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+						graphProps: edgeRoutes(definition, edge, read),
 						boundSymbols: edge.boundSymbols ?? {},
 						callbackProps: callbacks,
 						childrenWidgetRoot: sharedSeedPass()?.childrenWidgetRoot?.(

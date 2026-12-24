@@ -162,6 +162,8 @@ export type PrerenderDataDefinition = {
 		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
 		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
 	};
+	// Attached only to a component that spreads props on another one.
+	readonly spreadRoutes?: typeof import('../fns/spread-routes.ts').marklessSpreadRoutes;
 	// Compiled by the same producer as the server module's reader; the browser
 	// never parses or evaluates authored source itself.
 	readonly readResidue?: (
@@ -358,6 +360,7 @@ export async function renderPrerenderBoundary(
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBoundaryId?: string,
 	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
+	ownerFilePath?: string,
 ): Promise<{
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
@@ -376,7 +379,7 @@ export async function renderPrerenderBoundary(
 		const prefix = marklessInstanceSegments(pagePrefix(pageBoundaryId, boundaryId));
 		const rows = prefix.slice(prefix.length - ownRowDepth(page.renderData.chunks, boundaryId)).join('');
 		const drawnAt = pagePrefix(pageBoundaryId, rows + boundaryId);
-		const owner = branchOwnerPlacement(page, ownerName, graph);
+		const owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBoundaryId ?? boundaryId);
 		const settled = pageBoundaryId && status !== 'rejected';
 		const arm = armRender(page, graph, owner, {
@@ -504,6 +507,7 @@ export async function renderPrerenderBranch(
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBranchId?: string,
 	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
+	ownerFilePath?: string,
 ): Promise<PrerenderedBranch | { readonly [K in keyof PrerenderedBranch]?: undefined }> {
 	let output: SsrRenderOutput;
 	let owner: BranchOwnerPlacement | undefined;
@@ -516,7 +520,7 @@ export async function renderPrerenderBranch(
 			throw new TypeError('Prerender render data requires a symbol loader.');
 		}
 		const ownerName = branchOwnerName(page, branchSiteId);
-		owner = branchOwnerPlacement(page, ownerName, graph);
+		owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
 		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm });
 		cellIds = arm.cellIds;
@@ -727,6 +731,15 @@ export function runtimeEdgeProps<P extends { readonly kind?: string; readonly gr
 			? { ...prop, path: ['value', ...(prop.path ?? [])] }
 			: prop,
 	);
+}
+
+/** The routes a placed child's composition reads its props by. */
+export function edgeRoutes(
+	definition: PrerenderDataDefinition,
+	edge: NonNullable<PrerenderDataDefinition['edges']>[number],
+	read: PrerenderRead,
+) {
+	return runtimeEdgeProps(definition.spreadRoutes?.(edge.props, read) ?? edge.props, definition.state.computed);
 }
 
 function isPrerenderDataSurface(value: unknown): value is PrerenderDataSurface {
@@ -1663,7 +1676,7 @@ export function evaluatePrerenderDataComponent(input: {
 									output: materialized as SsrComposableChildOutput,
 									hostPrefix,
 									symbolPrefix,
-									graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+									graphProps: edgeRoutes(definition, edge, read),
 									...asyncArmPlacement(edge),
 									boundSymbols: boundSymbols ?? {},
 									callbackProps: {},
@@ -1761,7 +1774,7 @@ export function evaluatePrerenderDataComponent(input: {
 									...(childSurface === input.surface
 										? { module: ownModule }
 										: {}),
-									graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+									graphProps: edgeRoutes(definition, edge, read),
 									loadSymbol: input.loadSymbol,
 									graph: input.graph,
 									requireHtml: input.requireHtml,
@@ -1790,7 +1803,7 @@ export function evaluatePrerenderDataComponent(input: {
 										output: output as SsrComposableChildOutput,
 										hostPrefix,
 										symbolPrefix,
-										graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+										graphProps: edgeRoutes(definition, edge, read),
 										...asyncArmPlacement(edge),
 										boundSymbols: boundSymbols ?? {},
 										callbackProps: callbacks,

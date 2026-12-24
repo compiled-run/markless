@@ -122,6 +122,24 @@ export function componentPlacementChains(
 	});
 }
 
+/** Whether another file can enter a component's same-module chains partway: the component, or one above it, is both placed here and exported. */
+export function entersPlacementPartway(
+	componentName: string,
+	graph: {
+		readonly components: ReadonlyArray<SemanticComponent>;
+		readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
+	},
+): boolean {
+	const exported = new Set(
+		graph.components.flatMap((component) =>
+			component.exportName !== undefined || component.laterExportNames ? [component.name] : [],
+		),
+	);
+	return componentPlacementChains(componentName, graph.componentEdges).some((chain) =>
+		chain.some((edge) => exported.has(edge.childComponentName)),
+	);
+}
+
 // The path of a component-edge chain, outermost segment first. Each edge
 // contributes the path its OWN module spells, so the chain concatenates across
 // module boundaries exactly as composition does at render time.

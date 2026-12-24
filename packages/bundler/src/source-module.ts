@@ -42,6 +42,7 @@ export type SourceSymbolRoute = {
 	readonly importSource: string;
 	readonly boundSymbols?: Readonly<Record<string, string>>;
 	readonly forwardedSymbols?: Readonly<Record<string, string>>;
+	readonly selfRecursive?: true;
 };
 
 // A child declared in the SAME module carries an instance path like any other
@@ -335,6 +336,7 @@ export function emitSourceModule(input: {
 	readonly sharedDefinitionExports?: ReadonlyArray<string>;
 	readonly plainExports?: PlainExportsArtifact;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
+	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
 	readonly hasBoundSymbols?: boolean;
 	readonly prerenderRecords?: boolean;
 	readonly directCsr?: boolean;
@@ -527,6 +529,7 @@ export function emitSourceModule(input: {
 					'marklessSsrLoadSymbolRoute',
 					'marklessLoadLocalSymbol',
 					input.scalarActions !== undefined,
+					input.ownerFilePathSymbols,
 				)
 			: '',
 		routeSymbols && !symbolsOnly && input.directCsr === true
@@ -1095,6 +1098,7 @@ export function resumeModule(input: {
 	readonly updateMoments?: boolean;
 	readonly symbols: ReadonlyArray<SourceSymbolRow>;
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
+	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
 	readonly closurePlanRoutes?: ReadonlyArray<SourceLazySymbolRoute>;
 	readonly executionLog?: MarklessExecutionLogMode;
 	readonly hasBoundSymbols?: boolean;
@@ -1310,6 +1314,8 @@ export function resumeModule(input: {
 					input.symbolRoutes,
 					'marklessSsrLoadSymbolRoute',
 					'marklessLoadLocalSymbol',
+					false,
+					input.ownerFilePathSymbols,
 				)
 			: '',
 		routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
@@ -1413,6 +1419,7 @@ function emitLazySymbolRouteFunction(
 	functionName: string,
 	fallbackName = 'loadSymbol',
 	includeScalarActionPlans = false,
+	ownerFilePathSymbols?: ReadonlyArray<string>,
 ): string {
 	if (routes.length === 0) return '';
 	// A projected child's path nests under the component it was projected into,
@@ -1433,6 +1440,7 @@ function emitLazySymbolRouteFunction(
 		functionName,
 		fallbackName,
 		reboundName: `${functionName}Rebound`,
+		ownerFilePathSymbols,
 	});
 }
 

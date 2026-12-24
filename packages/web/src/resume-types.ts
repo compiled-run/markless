@@ -373,6 +373,8 @@ export type ResumeSymbolContext = {
 	readonly armRecordsOnly?: true;
 	readonly branchId?: string;
 	readonly composedBranchId?: string;
+	/** Where the component whose @if or @try this symbol renders stands in its own file. */
+	readonly ownerFilePath?: string;
 	readonly behaviorInputs?: ReadonlyArray<unknown>;
 	readonly domUpdate?: ProtocolViewPayload['domUpdates'][number];
 	readonly value?: unknown;
