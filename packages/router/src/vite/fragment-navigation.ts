@@ -49,6 +49,7 @@ export function startFragmentNavigation(
 ): void {
 	const w = d.defaultView as (Window & typeof globalThis) | null;
 	if (!w) return;
+	const { history } = w;
 	const host = d as Document & {
 		__marklessFragmentTables?: () => void;
 		__marklessFragmentIdle?: Promise<boolean>;
@@ -255,20 +256,22 @@ export function startFragmentNavigation(
 	const shown = new URL(loaded && loaded.type !== 'navigate' ? loaded.name : w.location.href);
 	// Set while the router's own Back takes the entry a click wrote off the screen: what then runs from the entry it left.
 	let steppedOff: (() => void) | undefined;
-	const stepOff = (then: () => void, needed = true) => {
+	const stepOff: FragmentStepOff = (then, needed) => {
 		if (!steppedOff) {
 			if (!needed) return false;
-			w.history.back();
+			history.back();
 		}
 		steppedOff = then;
 		return true;
 	};
-	// A document loads from the entry the click left: a browser keeps a scroll position only for the entry being left, and only if it may scroll it.
-	const leaveFor = (href: string) =>
-		void stepOff(() => {
-			w.history.scrollRestoration = 'auto';
+	// A browser keeps a scroll position only for the entry being left, and only if it may scroll it.
+	const leaveFor: FragmentLeave = (href, written) => {
+		const load = () => {
+			history.scrollRestoration = 'auto';
 			w.location.assign(href);
-		});
+		};
+		if (!stepOff(load, written)) load();
+	};
 	const traverse = () =>
 		void wake().then(
 			(api) => api.traverse(),
@@ -340,15 +343,15 @@ export function startFragmentNavigation(
 		event.preventDefault();
 		const at = w.performance.now();
 		w.clearTimeout(leaving);
-		const waiting = () => w.history.state?.__marklessFragment?.waiting;
+		const waiting = () => history.state?.__marklessFragment?.waiting;
 		// The entry `go` completes, written now so Back stays on this page; a replacing link adds none.
 		const adds = !anchor.hasAttribute(replaceAttribute) && url.href !== w.location.href;
 		newest = event;
 		if (adds && !waiting()) {
-			const from = w.history.state?.__marklessFragment?.id;
+			const from = history.state?.__marklessFragment?.id;
 			// Kept per entry: the one being left must not scroll by itself when Back returns to it.
-			w.history.scrollRestoration = 'manual';
-			w.history.pushState(
+			history.scrollRestoration = 'manual';
+			history.pushState(
 				{ __marklessFragment: { id: Math.random().toString(36).slice(2), x: 0, y: 0, waiting: { from } } },
 				'',
 			);
@@ -356,10 +359,10 @@ export function startFragmentNavigation(
 		// Back took the visitor off that entry: the click is cancelled.
 		const cancelled = () => {
 			if (!adds || waiting()) return false;
-			w.history.scrollRestoration = 'auto';
+			history.scrollRestoration = 'auto';
 			return true;
 		};
-		const leave = () => (waiting() ? leaveFor(url.href) : w.location.assign(url.href));
+		const leave = () => leaveFor(url.href, waiting());
 		wake().then(
 			(api) => newest !== event || cancelled() || api.go(anchor, at) || leave(),
 			() => cancelled() || fall(leave),
@@ -431,7 +434,8 @@ export type FragmentNavigationApi = {
 };
 
 // Runs `then` from the entry a click left, if `needed` or already on the way there; false when it does not.
-export type FragmentStepOff = (then: () => void, needed?: boolean) => boolean;
+export type FragmentStepOff = (then: () => void, needed: unknown) => boolean;
+type FragmentLeave = FragmentNavigationState['leave'];
 
 // The run half with its config bound: the bridge file that holds it carries the config, the page bridge does not.
 export type FragmentNavigationRun = (
@@ -443,7 +447,7 @@ export type FragmentNavigationRun = (
 	early: FragmentEarly | undefined,
 	loadedWith: URL,
 	stepOff: FragmentStepOff,
-	leave: (href: string) => void,
+	leave: FragmentLeave,
 ) => FragmentNavigationApi;
 
 // Serialized into its own static bridge file, loaded on the first link intent or at idle: everything that happens before the swap.
@@ -458,7 +462,7 @@ export function runFragmentNavigation(
 	// The address of the page shown when the page half started, which a Back may have left since.
 	loadedWith: URL,
 	stepOff: FragmentStepOff,
-	leave: (href: string) => void,
+	leave: FragmentLeave,
 	// Loads the viewport tier's code; the build passes it only to apps that may fetch links in view.
 	loadViewport?: () => Promise<typeof watchViewport>,
 ): FragmentNavigationApi {
@@ -1456,7 +1460,7 @@ export function runFragmentNavigation(
 		const same = key === addressed;
 		const replace = anchor.hasAttribute(config.replaceAttribute) || url.href === location.href;
 		// The entry of a page still on its way is not the one to replace: that is the entry under it.
-		if (stepOff(() => go(anchor, askedAt), (same || replace) && !!waitingEntry())) {
+		if (stepOff(() => go(anchor, askedAt), (same || replace) && waitingEntry())) {
 			state.stops = (state.stops ?? 0) + 1;
 			return true;
 		}
@@ -1540,7 +1544,7 @@ export function runFragmentNavigation(
 					w.removeEventListener('pagehide', hidden);
 					if (left || stops !== state.stops) return;
 					if (replace) location.replace(url.href);
-					else leave(url.href);
+					else leave(url.href, written);
 				}, config.pendingDeadlineMs);
 			});
 		return true;

@@ -152,8 +152,8 @@ export type FragmentNavigationState = {
 	readonly parse: (url: string, text: string) => FragmentFetched;
 	// Schedules the idle tier: at idle, fetch a few page fragments of the links in view; their code waits for intent.
 	readonly rescan: () => void;
-	// Loads a document in place of a page a click wrote an entry for, from the entry the click left.
-	readonly leave: (href: string) => void;
+	// Loads a document, from the entry the click left when the click has `written` one.
+	readonly leave: (href: string, written: unknown) => void;
 	// Bumped by Back, Forward, a hash link and a click on the page shown: each cancels a navigation whose page has not swapped in.
 	stops?: number;
 	readonly scrolled: Set<Element>;
@@ -1403,8 +1403,7 @@ export async function navigate(
 	const fallback = (href: string) => {
 		if (mode === 'traverse') w.location.reload();
 		else if (mode === 'replace') w.location.replace(href);
-		else if (written) state.leave(href);
-		else w.location.assign(href);
+		else state.leave(href, written);
 	};
 	// Development: code this tab loaded before a page edit cannot resume a page rendered after it.
 	const devStaleCode = state.config.devStaleCode;
