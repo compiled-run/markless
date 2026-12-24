@@ -35,6 +35,20 @@ step(12);
 </script>
 </body></html>`;
 
+// Like the router's code when it starts late: a page a visitor has just pressed waits a second before it fetches ahead.
+const PRESSED_PAGE = `<!doctype html><html><body>
+<button id="press" type="button">press</button>
+<script type="module">
+document.getElementById('press').addEventListener('click', () => (document.title = 'pressed ' + navigator.userActivation.isActive));
+await new Promise((done) => (globalThis.start = done));
+requestIdleCallback(() => {
+	const ahead = () => import('/idle-only.js');
+	if (navigator.userActivation.isActive) setTimeout(ahead, 1000);
+	else ahead();
+});
+</script>
+</body></html>`;
+
 let server: ReturnType<typeof createServer>;
 let origin = '';
 let browser: { close(): Promise<void> };
@@ -48,6 +62,10 @@ beforeAll(async () => {
 		if (request.url === '/chained') {
 			response.setHeader('content-type', 'text/html');
 			return response.end(CHAINED_PAGE);
+		}
+		if (request.url === '/pressed') {
+			response.setHeader('content-type', 'text/html');
+			return response.end(PRESSED_PAGE);
 		}
 		if (request.url === '/slow.html') {
 			response.setHeader('content-type', 'text/html');
@@ -98,6 +116,20 @@ test('a page whose idle periods still ask for more is not idle, though none of t
 		await visit.goto(`${origin}/chained`);
 		await visit.idle();
 		expect(visit.state.js.load.map((url: string) => new URL(url).pathname)).toContain('/idle-only.js');
+	} finally {
+		await visit.close();
+	}
+}, 60_000);
+
+test("the guard's own reads of a page are not a visitor's press, and a click is", async () => {
+	const visit = await openPage(browser);
+	try {
+		await visit.goto(`${origin}/pressed`);
+		await visit.page.evaluate(() => (globalThis as unknown as { start(): void }).start());
+		await visit.idle();
+		expect(visit.state.js.load.map((url: string) => new URL(url).pathname)).toContain('/idle-only.js');
+		await visit.page.click('#press');
+		expect(await visit.page.title()).toBe('pressed true');
 	} finally {
 		await visit.close();
 	}
