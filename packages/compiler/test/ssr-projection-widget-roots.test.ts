@@ -141,3 +141,18 @@ test('a component that hands its children to another of the same file is set up 
 		source.lastIndexOf('marklessRenderSsrOuter.marklessWidgetRoots ='),
 	);
 });
+
+test('components that hand their children on run once where no shared state is set', async () => {
+	const [module] = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/page.tsrx',
+			source: `export default function Page() @{ <main><Outer><i>x</i></Outer></main> }
+function Outer({ children }) @{ <section><Inner>{children}</Inner></section> }
+function Inner({ children }) @{ <Plain>{children}</Plain> }
+function Plain({ children }) @{ <div>{children}</div> }`,
+		},
+	]);
+	const source = module!.publicRenderModule.ssrModuleSource ?? '';
+	expect(source).not.toContain('marklessSsrSeedChild(');
+	expect(source).not.toContain('marklessSeedsShared');
+});

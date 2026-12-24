@@ -16,7 +16,6 @@ import {
 	type ChildrenProjectionLink,
 	renderedWidgetRootsOf,
 	widgetFallbacksOf,
-	widgetRootsOf,
 } from '../prerender/children-projection.ts';
 import { marklessInstancePath } from './instance-scope.ts';
 import { MARKLESS_SSR_CALLBACKS_PROP, marklessSsrSpreadProps } from './ssr.ts';
@@ -290,13 +289,7 @@ function childrenForwardChain(
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
 			if (!edge || edge.materialized) continue;
 			// Every link is written in this component's own template, nested only by projection.
-			chain.push({
-				edge,
-				surface: own,
-				definition,
-				rootsWidget:
-					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0,
-			});
+			chain.push({ edge, surface: own, definition });
 			if (walk(slot.projectionChunkId)) {
 				found = [...chain];
 				return true;

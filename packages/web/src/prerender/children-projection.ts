@@ -13,7 +13,6 @@ export type ChildrenProjectionLink = {
 	readonly edge: ProjectionEdge;
 	readonly surface: PrerenderDataSurface;
 	readonly definition: PrerenderDataDefinition;
-	readonly rootsWidget: boolean;
 };
 
 /**
@@ -256,28 +255,24 @@ export function childrenProjectionChain(
 	const edges = definition.edges ?? [];
 	const chain: ChildrenProjectionLink[] = [];
 	let found: ChildrenProjectionLink[] = [];
+	const rootsWidget = ({ edge }: ChildrenProjectionLink) =>
+		widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0 ||
+		childrenProjectionChain(own, edge.childComponentName, edge.importSource, [...within, definition]).length > 0;
 	const walk = (chunkId: string): boolean => {
 		const chunk = byId.get(chunkId);
 		if (!chunk) return false;
 		for (const slot of chunk.slots) {
-			if (slot.kind === 'text' && isOwnChildrenResidue(slot.residue)) return true;
+			if (slot.kind === 'text' && isOwnChildrenResidue(slot.residue)) {
+				const rooted = chain.findLastIndex(rootsWidget);
+				found = chain.slice(0, rooted + 1);
+				return true;
+			}
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
 			if (!edge || edge.materialized) continue;
 			// Every link is written in this component's own template, nested only by projection.
-			chain.push({
-				edge,
-				surface: own,
-				definition,
-				rootsWidget:
-					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0 ||
-					childrenProjectionChain(own, edge.childComponentName, edge.importSource, [...within, definition]).length > 0,
-			});
-			if (walk(slot.projectionChunkId)) {
-				const rooted = chain.map((link) => link.rootsWidget).lastIndexOf(true);
-				if (rooted >= 0) found = chain.slice(0, rooted + 1);
-				return true;
-			}
+			chain.push({ edge, surface: own, definition });
+			if (walk(slot.projectionChunkId)) return true;
 			chain.pop();
 		}
 		return false;

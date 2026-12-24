@@ -614,9 +614,22 @@ function unfoldedSharedSeedLines(input: PublicRenderModuleInput): string[] {
 	});
 }
 
-/** Whether a component of this file places its own children inside a component it renders. */
-function handsChildrenOn(input: PublicRenderModuleInput, componentName: string): boolean {
-	return childrenProjectionChain(input.renderData.chunks, componentName, () => '').length > 0;
+/** Whether a component of this file places its own children, however deep, inside one that sets shared state; an imported one answers for itself. */
+function seedsAroundChildren(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	within: ReadonlyArray<string> = [],
+): boolean {
+	if (within.includes(componentName)) return false;
+	return childrenProjectionChain(input.renderData.chunks, componentName, () => '').some(({ componentEdgeId }) => {
+		const edge = input.semanticGraph.componentEdges.find(({ id }) => id === componentEdgeId);
+		return (
+			!!edge &&
+			(!!edge.importSource ||
+				componentSharedSeeds(input, edge.childComponentName).length > 0 ||
+				seedsAroundChildren(input, edge.childComponentName, [...within, componentName]))
+		);
+	});
 }
 
 function childSurfaceArgs(
@@ -1294,7 +1307,7 @@ function emitSsrDataLines(
 		);
 		// A same-module child that seeds answers at compile time; an imported one, or one that
 		// places its children inside another component, is asked through the marker on its render function.
-		const seedCall = edge.importSource || handsChildrenOn(input, edge.childComponentName)
+		const seedCall = edge.importSource || seedsAroundChildren(input, edge.childComponentName)
 			? `await marklessSsrSeedChild(${component},${declaredName ? JSON.stringify(declaredName) : 'undefined'},marklessSsrChildProps,marklessSsrRenderContext,marklessSsrSeeds);`
 			: componentSharedSeeds(input, edge.childComponentName).length > 0
 				? `await ${childSurface}?.renderSsr?.(marklessSsrChildProps,{...marklessSsrRenderContext,marklessSharedSeeds:marklessSsrSeeds});`
