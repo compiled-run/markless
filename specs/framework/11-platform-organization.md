@@ -242,6 +242,13 @@ references:
     changes. The page builds when the `@try` is around the branch, when the
     branch starts open, or when the server alone decides it: a cookie, the
     request, `storage()`, the page address or a loaded value.
+    A value of a `shared()` definition is judged once for each page, over
+    every component that shows it: all of them hold the same value, so the
+    page builds when any one of them shows it with the load, and is refused
+    when none does and a branch only the browser opens is in the way. One
+    page showing it does not help another page. A layout that shows it helps
+    every page. In development nothing is refused while a component below is
+    not compiled yet.
   - The server never looks past a closed branch to answer. Showing that the
     browser alone opens it is not showing that this visitor can: the button
     that opens it may itself be in a branch only some visitors are served. A
