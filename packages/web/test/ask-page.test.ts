@@ -55,6 +55,7 @@ function running(graphNodeId: string, controller = new AbortController(), url?: 
 
 beforeEach(() => {
 	vi.stubGlobal('document', { querySelector: () => null });
+	vi.stubGlobal('history', { state: null });
 });
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -228,7 +229,9 @@ test('a redirect only the browser can read loads the page address as a document'
 	vi.stubGlobal('location', here);
 	vi.stubGlobal('fetch', async () => ({ type: 'opaqueredirect', headers: new Headers(), ok: false, status: 0 }));
 	expect(await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'))).toBe('still running');
-	expect(here.reload).toHaveBeenCalledOnce();
+	// reload() would send a page that answered a form its form again.
+	expect(here.reload).not.toHaveBeenCalled();
+	expect(here.replace.mock.calls).toEqual([[`${shop}/orders`]]);
 });
 
 test('a redirect answered to a superseded run, or after the visitor left the page, takes them nowhere', async () => {
@@ -245,5 +248,27 @@ test('a redirect answered to a superseded run, or after the visitor left the pag
 		return pointing('https://login.example/start');
 	});
 	expect(await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'))).toBe('still running');
+	expect(here.replace).not.toHaveBeenCalled();
+});
+
+test('a redirect answered while a pressed link is on its way takes the visitor nowhere', async () => {
+	const here = at('/orders');
+	vi.stubGlobal('location', here);
+	// The router's entry for the press: it names the page shown until the next one swaps in.
+	vi.stubGlobal('history', { state: { __marklessFragment: { id: 'next', x: 0, y: 0, waiting: {} } } });
+	vi.stubGlobal('fetch', async () => pointing('https://login.example/start'));
+	expect(await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'))).toBe('still running');
+	expect(here.replace).not.toHaveBeenCalled();
+});
+
+test('an answer of a new build never takes the visitor back to a query they left', async () => {
+	const { here } = builds('a1', 'b2');
+	const answered = globalThis.fetch;
+	vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+		here.search = '?page=3';
+		here.href = `${shop}/orders?page=3`;
+		return answered(...args);
+	});
+	await settledWithin(marklessAskPage(running('computed:rows'), 'computed:rows'));
 	expect(here.replace).not.toHaveBeenCalled();
 });

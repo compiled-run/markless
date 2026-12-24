@@ -756,6 +756,51 @@ describe('after a save, a server read reloads from the page, never running in th
 	const account = (visit: number) => `account ${visit} (${RUN_KEY.length})`;
 	const signInShown = `sign-in (${RUN_KEY.length})`;
 
+	test('a link pressed while a save is being read again wins over the redirect that read answers', async () => {
+		const page = await openReloadApp('server-read-account');
+		try {
+			await expect.poll(() => page.tab.textContent('[data-account]')).toBe(account(1));
+			// Wake the navigation code first, so the press is the router's.
+			await page.tab.evaluate(() => {
+				const link = document.body.appendChild(document.createElement('a'));
+				link.href = '/server-read-sign-in';
+				link.focus();
+				link.remove();
+			});
+			await page.tab.waitForFunction(() => '__marklessFragmentNav' in document);
+			const gate = () => {
+				let open = () => {};
+				const opened = new Promise<void>((resolve) => (open = resolve));
+				return { open, opened };
+			};
+			const values = gate(), next = gate();
+			await page.tab.route(/\/_markless\/values\//, async (route) => (await values.opened, route.continue()));
+			let answered = false;
+			page.tab.on('response', (response) => (answered ||= response.url().includes('/_markless/values/')));
+			await page.tab.route(/\/_markless\/fragment\/server-read-address-search/, async (route) => {
+				await next.opened;
+				await route.continue().catch(() => {});
+			});
+			await cookie(page, 'signed-out', 'guard');
+			await page.tab.click('[data-save]');
+			await expect.poll(() => page.requests.filter(({ values }) => values !== undefined).length).toBe(1);
+			await page.tab.evaluate(() => {
+				const link = document.body.appendChild(document.createElement('a'));
+				link.href = '/server-read-address-search?q=a';
+				link.click();
+			});
+			values.open();
+			await expect.poll(() => answered).toBe(true);
+			await page.tab.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
+			next.open();
+			await expect.poll(() => page.tab.locator('[data-filter]').count()).toBe(1);
+			expect(new URL(page.tab.url()).pathname).toBe('/server-read-address-search');
+			expect(page.errors).toEqual([]);
+		} finally {
+			await page.close();
+		}
+	});
+
 	test.each([
 		['the page itself', 'page', '/server-read-sign-in?from=account'],
 		['middleware', 'guard', '/server-read-sign-in?from=guard'],
