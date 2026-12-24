@@ -89,6 +89,7 @@ import {
 } from '../hooks/script-rendered-exports.ts';
 import type { ChildReadRefusal } from '../prop-flow.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
+import { callReachResolver } from './call-reach-resolver.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
 import { moduleServerReads } from '../server-read-branches.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
@@ -685,6 +686,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		browserSourceMaps(),
 		...fileModulesPlugins(),
 		browserNodeGuard(() => brokenChildReads.length > 0),
+		callReachResolver(),
 		constantSlicesPlugin(),
 		setupAtBuildTime,
 		{
