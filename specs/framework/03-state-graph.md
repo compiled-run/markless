@@ -1114,8 +1114,10 @@ inside one `.tsrx` module:
   computed that uses them. It may return one of them by name, a function of the
   file by name, or a local object holding them. A getter, or an expression over
   state in the returned object, is a computed; an expression over nothing that
-  changes is a constant. Three forms have no meaning a page could follow and stop
-  the build: a setter (`MARKLESS_SHARED_SETTER_UNSUPPORTED`), a method called
+  changes is a constant. These forms have no meaning a page could follow and stop
+  the build: a setter (`MARKLESS_SHARED_SETTER_UNSUPPORTED`), `this` in a method
+  or getter (`MARKLESS_SHARED_THIS_UNSUPPORTED`), a returned import the build knows
+  no function for (`MARKLESS_SHARED_IMPORT_UNKNOWN`), a method called
   while the component renders (`MARKLESS_SHARED_METHOD_IN_MARKUP`) and a second
   `return` (`MARKLESS_SHARED_RETURNS_TWICE`). A `shared()` call used in place,
   without a name of its own, is `MARKLESS_SHARED_CALL_UNBOUND`

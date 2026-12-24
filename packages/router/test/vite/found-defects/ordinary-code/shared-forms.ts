@@ -24,8 +24,9 @@ export const box = shared(() => {
 	const start = 1;
 	let count = state(1);
 	function move(by: number) { count = count + by; }
+	function put(to: number) { count = to; }
 	const add = () => move(step);
-	const api = { count, step, add, reset() { count = start; } };
+	const api = { count, step, add, reset() { const count = start; put(count); } };
 	return api;
 });
 `,
@@ -43,6 +44,7 @@ export const box = shared(() => {
 		says: 'a getter and an expression in what a shared() returns follow its state',
 		files: {
 			'box.tsrx': `import { shared, state } from '@markless/core';
+import { LIMIT } from './limits.ts';
 
 export const box = shared(() => {
 	let count = state(1);
@@ -51,18 +53,20 @@ export const box = shared(() => {
 		get count() { return count; },
 		get double() { return twice(count); },
 		next: count + 1,
+		get most() { return LIMIT; },
 		add() { count++; },
 		reset() { count = 1; },
 	};
 });
 `,
+			'limits.ts': 'export const LIMIT = 9;\n',
 		},
-		page: page('{a.count}/{a.double}/{a.next}'),
-		shows: 'add reset 1/2/2',
+		page: page('{a.count}/{a.double}/{a.next}/{a.most}'),
+		shows: 'add reset 1/2/2/9',
 		presses: [
-			['add', 'add reset 2/4/3'],
-			['add', 'add reset 3/6/4'],
-			['reset', 'add reset 1/2/2'],
+			['add', 'add reset 2/4/3/9'],
+			['add', 'add reset 3/6/4/9'],
+			['reset', 'add reset 1/2/2/9'],
 		],
 	},
 ];

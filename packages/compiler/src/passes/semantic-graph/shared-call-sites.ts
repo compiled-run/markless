@@ -1,5 +1,5 @@
 // A shared() call is followed only through the name it is bound to, and its methods only from a handler.
-import { childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
 import { findSharedInstance, resolveSharedCall } from './collect-shared.ts';
@@ -63,6 +63,12 @@ function reportMethodWhileRendering(
 	const found = findSharedInstance(instance, state.graph, componentName);
 	if (!found?.definition.returnProperties?.some(({ kind, name }) => kind === 'method' && name === method)) return;
 	state.graph.diagnostics.push(
-		sharedMethodInMarkupDiagnostic(instance, method, where, sourceSpan(call, state.filename)),
+		sharedMethodInMarkupDiagnostic(
+			instance,
+			method,
+			where,
+			asNodes(call.arguments).length > 0,
+			sourceSpan(call, state.filename),
+		),
 	);
 }

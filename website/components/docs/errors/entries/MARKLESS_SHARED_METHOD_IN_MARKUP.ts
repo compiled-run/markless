@@ -10,15 +10,15 @@ export const entry: ErrorEntry = {
 	severity: 'error',
 	description: 'Markup cannot call a method of a shared() value: a Markless build error.',
 	printed: [
-		'MARKLESS_SHARED_METHOD_IN_MARKUP: <value> calls `<instance>.<method>()`, but a method of a shared() value runs only from a handler.',
+		'MARKLESS_SHARED_METHOD_IN_MARKUP: <value> calls `<instance>.<method>(<value>)`, but a method of a shared() value runs only from a handler.',
 		'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
-		'Return it as a getter, `get <method>() { … }`, and read `<instance>.<method>` without calling it.',
+		'Declare `<method>` as a function outside shared() that takes the state it reads as well, and call that: `<method>(<instance>.items, …)`, with your own state for `items`.',
 		'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
 	],
 	structured: true,
 	why: 'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
 	suggestion:
-		'Return it as a getter, `get <method>() { … }`, and read `<instance>.<method>` without calling it.',
+		'Declare `<method>` as a function outside shared() that takes the state it reads as well, and call that: `<method>(<instance>.items, …)`, with your own state for `items`.',
 	sources: [
 		{
 			id: 'f0',

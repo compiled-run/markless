@@ -1569,6 +1569,8 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_CALL_WRITES_ASSUMED'
 		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED'
 		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
+		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
+		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
 		| 'MARKLESS_SHARED_METHOD_IN_MARKUP'
 		| 'MARKLESS_SHARED_RETURNS_TWICE';
 	// The external TSRX parser fails before the graph pass runs; that diagnostic carries phase 'parse'.

@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 372,
+	total: 374,
 	guided: 68,
 	groups: [
 		{
@@ -324,6 +324,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a shared() function must return in one place markless_shared_returns_twice a shared() function must return in one place: a markless build error.',
 				},
 				{
+					code: 'MARKLESS_SHARED_IMPORT_UNKNOWN',
+					title: 'A shared() function returns an import the build knows no function for',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() function returns an import the build knows no function for markless_shared_import_unknown a shared() function returns an import the build knows no function for: a markless build error.',
+				},
+				{
 					code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
 					title: 'A shared() method\'s "<name>" cannot be carried into this file (<methods>)',
 					chip: 'error',
@@ -354,6 +362,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a shared() value cannot have a setter markless_shared_setter_unsupported a shared() value cannot have a setter: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_THIS_UNSUPPORTED',
+					title: 'A shared() value has no this',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value has no this markless_shared_this_unsupported a shared() value has no this: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SHARED_REFERENCE_SHADOWED',

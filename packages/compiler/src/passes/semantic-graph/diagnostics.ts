@@ -2904,6 +2904,40 @@ export function sharedSetterDiagnostic(name: string, node: AnyNode, filename: st
 	});
 }
 
+export function sharedThisDiagnostic(
+	name: string,
+	getter: boolean,
+	node: AnyNode,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_THIS_UNSUPPORTED',
+		title: 'A shared() value has no this',
+		message: `\`${getter ? `get ${name}()` : `${name}()`}\` reads \`this\`, but its body is copied to where it is used, and there is no object there for \`this\` to be.`,
+		why: 'A page reads shared state by the names the shared() function declares. The object it returns is never made in the browser.',
+		span: sourceSpan(node, filename),
+		suggestion: 'Name the state itself: `count` for `this.count`, or a function declared in the shared() function for `this.add()`.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_THIS_UNSUPPORTED',
+	});
+}
+
+export function sharedImportUnknownDiagnostic(
+	name: string,
+	imported: string,
+	node: AnyNode,
+	filename: string,
+): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_SHARED_IMPORT_UNKNOWN',
+		title: 'A shared() function returns an import the build knows no function for',
+		message: `This shared() returns the imported \`${imported}\`, and the build cannot tell whether it is a function to call or a value to show.`,
+		why: 'A returned function runs in a handler and a returned value is read by the page, so the two are built differently. The build sees the functions an imported file of the project exports itself, not those of a package or a file that passes them on.',
+		span: sourceSpan(node, filename),
+		suggestion: `For a function, write \`${name}: (...values) => ${imported}(...values)\`. For a value, write \`get ${name}() { return ${imported}; }\`.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_IMPORT_UNKNOWN',
+	});
+}
+
 export function sharedCallUnnamedDiagnostic(
 	name: string,
 	source: string,
@@ -2924,15 +2958,18 @@ export function sharedMethodInMarkupDiagnostic(
 	instance: string,
 	method: string,
 	where: 'body' | 'markup',
+	takesValues: boolean,
 	span: SourceSpan | undefined,
 ): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
 		code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
 		title: 'Markup cannot call a method of a shared() value',
-		message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}()\`, but a method of a shared() value runs only from a handler.`,
+		message: `${where === 'markup' ? 'Markup' : 'The component body'} calls \`${instance}.${method}(${takesValues ? '…' : ''})\`, but a method of a shared() value runs only from a handler.`,
 		why: 'The page has to know which state a value in its markup reads, so it can update that value alone. A call to a method does not say.',
 		span,
-		suggestion: `Return it as a getter, \`get ${method}() { … }\`, and read \`${instance}.${method}\` without calling it.`,
+		suggestion: takesValues
+			? `Declare \`${method}\` as a function outside shared() that takes the state it reads as well, and call that: \`${method}(${instance}.items, …)\`, with your own state for \`items\`.`
+			: `Return it as a getter, \`get ${method}() { … }\`, and read \`${instance}.${method}\` without calling it.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SHARED_METHOD_IN_MARKUP',
 	});
 }

@@ -1,5 +1,5 @@
 // What a shared() factory declares beside its state: functions and fixed values its methods and returned object use.
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import type { WalkState } from './types.ts';
 
@@ -99,19 +99,63 @@ export function localsUsedBy(
 	return [...used].sort((left, right) => left.start - right.start);
 }
 
-/** The name `node` has when it is bound to a function this file or another declares outside the factory. */
-export function moduleFunctionName(node: AnyNode, state: WalkState): string | undefined {
+const OWN_THIS = new Set(['FunctionExpression', 'FunctionDeclaration', 'ClassExpression', 'ClassDeclaration']);
+
+/** The first `this` a returned method or getter reads for itself. */
+export function readsOwnThis(node: AnyNode | undefined): AnyNode | undefined {
+	if (!node) return undefined;
+	if (node.type === 'ThisExpression') return node;
+	for (const child of childNodes(node)) {
+		const found = OWN_THIS.has(child.type ?? '') ? undefined : readsOwnThis(child);
+		if (found) return found;
+	}
+	return undefined;
+}
+
+/** The name `node` has when it is bound to a function declared outside the factory; `'unknown'` for an import the build knows no function for. */
+export function moduleFunctionName(node: AnyNode, state: WalkState): { readonly name: string } | 'unknown' | undefined {
 	const name = getIdentifierName(node);
 	if (!name) return undefined;
 	const module = state.semantic();
 	const binding = module.references.find(({ node: at }) => at.start === node.start)?.binding;
 	if (!binding || binding.scope !== module.rootScope) return undefined;
-	if (binding.import) return name;
+	if (binding.import) return importedFunction(name, state);
 	const declared = binding.declarations[0] as unknown as AnyNode | undefined;
 	const parent = declared && (module.parentOf(declared as never) as AnyNode | null);
-	if (parent?.type === 'FunctionDeclaration') return name;
+	if (parent?.type === 'FunctionDeclaration') return { name };
 	const init = parent?.type === 'VariableDeclarator' ? (parent.init as AnyNode | null) : null;
-	return init && isFunctionValue(init) ? name : undefined;
+	return init && isFunctionValue(init) ? { name } : undefined;
+}
+
+function importedFunction(name: string, state: WalkState): { readonly name: string } | 'unknown' {
+	const imported = state.graph.moduleImports.find(({ localName }) => localName === name);
+	if (!imported) return 'unknown';
+	const facts = state.importedFunctionWrites[imported.source];
+	// The host answers with the module's facts and compiles again.
+	if (!facts) {
+		const requests = (state.graph.importedFunctionWriteRequests ??= []);
+		if (!requests.includes(imported.source)) requests.push(imported.source);
+		return { name };
+	}
+	return imported.kind !== 'namespace' && Object.hasOwn(facts, imported.importedName ?? 'default') ? { name } : 'unknown';
+}
+
+/** Whether `node` declares a name that the copies of `used` declare or read. */
+export function hidesNamesOf(node: AnyNode, used: ReadonlyArray<FactoryLocal>, state: WalkState): boolean {
+	const module = state.semantic();
+	const within = (at: { readonly start: number; readonly end: number }, span: { readonly start: number; readonly end: number }) =>
+		at.start >= span.start && at.end <= span.end;
+	const names = new Set(
+		module.references.flatMap(({ node: at, name }) => (used.some((entry) => within(at, entry)) ? [name] : [])),
+	);
+	for (const { node: declared } of used) {
+		const name = getIdentifierName((module.parentOf(declared as never) as AnyNode | null)?.id as AnyNode | undefined);
+		if (name) names.add(name);
+		const own = getIdentifierName(declared.id as AnyNode | undefined);
+		if (own) names.add(own);
+	}
+	const span = node as unknown as { readonly start: number; readonly end: number };
+	return module.bindings.some(({ name, declarations }) => names.has(name) && declarations.some((at) => within(at, span)));
 }
 
 /** A function written as a method of the returned object, holding a copy of the factory's locals it uses. */
@@ -127,7 +171,11 @@ export function methodSource(
 		.join(', ');
 	const helpers = used.map(({ source }) => source).join(' ');
 	const text = expressionSource(body, state.source);
+	const async = value.async === true ? 'async ' : '';
+	// The copied functions keep the names they had, whatever the method calls its own.
+	if (used.length > 0 && hidesNamesOf(value, used, state))
+		return `${async}${name}(...values) {${helpers} return (${async}(${parameters}) => ${body.type === 'BlockStatement' ? text : `(${text})`})(...values); }`;
 	const block =
 		body.type === 'BlockStatement' ? `{${helpers} ${text.slice(1)}` : `{${helpers} return (${text}); }`;
-	return `${value.async === true ? 'async ' : ''}${name}(${parameters}) ${block}`;
+	return `${async}${name}(${parameters}) ${block}`;
 }

@@ -38,6 +38,8 @@ import {
 	sharedReferenceShadowedDiagnostic,
 	sharedSeedUnresolvedValueDiagnostic,
 	sharedSetterDiagnostic,
+	sharedImportUnknownDiagnostic,
+	sharedThisDiagnostic,
 	sharedReturnsTwiceDiagnostic,
 	unboundCallbackSlotDiagnostic,
 	unboundSharedCallDiagnostic,
@@ -47,11 +49,13 @@ import { collectGraphDependencies } from './collect-async.ts';
 import { collectComputedBinding, declareComputed } from './collect-state.ts';
 import {
 	factoryLocals,
+	hidesNamesOf,
 	isFixedValue,
 	isFunctionValue,
 	localsUsedBy,
 	methodSource,
 	moduleFunctionName,
+	readsOwnThis,
 	type FactoryLocal,
 } from './shared-factory-locals.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
@@ -2231,6 +2235,13 @@ function collectReturnedObjectProperties(input: {
 			input.state.graph.diagnostics.push(sharedSetterDiagnostic(name, property, input.state.filename));
 			continue;
 		}
+		const self = isFunctionValue(authored) ? readsOwnThis(authored.body as AnyNode) : undefined;
+		if (self) {
+			input.state.graph.diagnostics.push(
+				sharedThisDiagnostic(name, property.kind === 'get', self, input.state.filename),
+			);
+			continue;
+		}
 		if (property.kind === 'get') {
 			const returned = onlyReturn(authored);
 			const path = returned && resolveGraphPath(expressionSource(returned, input.state.source), bindings, aliases);
@@ -2253,11 +2264,17 @@ function collectReturnedObjectProperties(input: {
 		const value = named?.kind === 'function' || named?.kind === 'value' ? named.node : authored;
 		const propertySource = expressionSource(property, input.state.source);
 		const outside = named ? undefined : moduleFunctionName(authored, input.state);
+		if (outside === 'unknown') {
+			input.state.graph.diagnostics.push(
+				sharedImportUnknownDiagnostic(name, getIdentifierName(authored) ?? name, property, input.state.filename),
+			);
+			continue;
+		}
 		if (outside) {
 			properties.push({
 				kind: 'method',
 				name,
-				source: `${name}(...values) { return ${outside}(...values); }`,
+				source: `${name}(...values) { return ${outside.name}(...values); }`,
 				sourceSpan: sourceSpan(property, input.state.filename),
 			});
 			continue;
@@ -2360,9 +2377,20 @@ function derivedProperty(
 	},
 ): SemanticSharedReturnProperty {
 	const { state } = input;
-	const taken = state.graph.graphBindings.some(
-		(binding) => binding.sharedDefinitionId === input.definitionId && binding.name === name,
-	);
+	const module = state.semantic();
+	const span = value as unknown as { readonly start: number; readonly end: number };
+	// `get LIMIT() { return LIMIT; }` reads the file's name, not itself.
+	const taken =
+		state.graph.graphBindings.some(
+			(binding) => binding.sharedDefinitionId === input.definitionId && binding.name === name,
+		) ||
+		module.references.some(
+			({ binding, node }) =>
+				binding?.scope === module.rootScope &&
+				binding.name === name &&
+				node.start >= span.start &&
+				node.end <= span.end,
+		);
 	const used = localsUsedBy(value, input.locals, state);
 	const text = expressionSource(value, state.source);
 	const helpers = used.map(({ source }) => source).join(' ');
@@ -2370,7 +2398,9 @@ function derivedProperty(
 		name: taken ? `${name}$returned` : name,
 		functionSource:
 			value.type === 'BlockStatement'
-				? `() => {${helpers} ${text.slice(1)}`
+				? helpers && hidesNamesOf(value, used, state)
+					? `() => {${helpers} return (() => ${text})(); }`
+					: `() => {${helpers} ${text.slice(1)}`
 				: helpers
 					? `() => {${helpers} return (${text}); }`
 					: `() => (${text})`,

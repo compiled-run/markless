@@ -1,7 +1,12 @@
 import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
+import type { SemanticGraphInput } from '../src/artifacts.ts';
 
-async function compilePage(factory: string, shown = '{a.count}') {
+async function compilePage(
+	factory: string,
+	shown = '{a.count}',
+	importedFunctionWrites?: SemanticGraphInput['importedFunctionWrites'],
+) {
 	const compile = (file: string, source: string, importedModuleInterfaces = {}) =>
 		compileTsrxModule({
 			id: `/app/${file}`,
@@ -10,10 +15,12 @@ async function compilePage(factory: string, shown = '{a.count}') {
 			source,
 			symbols: [],
 			importedModuleInterfaces,
+			...(importedFunctionWrites ? { importedFunctionWrites } : {}),
 		});
 	const box = await compile(
 		'box.tsrx',
 		`import { shared, state } from '@markless/core';
+import { LIMIT, stop } from './limits.ts';
 function log(value: number) { console.log(value); }
 export const box = shared(() => { ${factory} });
 `,
@@ -28,12 +35,13 @@ export default function Page() @{
 `,
 		{ './box.tsrx': box.moduleGraphInterface },
 	);
-	const errors = [box, page].flatMap((module) =>
-		collectTsrxModuleDiagnostics(module).flatMap(({ severity, code }) => (severity === 'error' ? [code] : [])),
+	const refused = [box, page].flatMap((module) =>
+		collectTsrxModuleDiagnostics(module).filter(({ severity }) => severity === 'error'),
 	);
+	const errors = refused.map(({ code }) => code);
 	const sources = (kind: string) =>
 		page.symbolModules.modules.filter((module) => module.kind === kind).map(({ source }) => source);
-	return { errors, handler: sources('event-handler').join('\n'), derived: sources('sync-computed-derive').join('\n') };
+	return { errors, refused, asked: box.semanticGraph.importedFunctionWriteRequests, handler: sources('event-handler').join('\n'), derived: sources('sync-computed-derive').join('\n') };
 }
 
 const COUNT = 'shared:/app/box.tsrx#box/state:count';
@@ -89,4 +97,68 @@ test.each([
 	['MARKLESS_SHARED_CALL_UNBOUND', 'let count = state(1); return { count, go() { count++; } };', '{box().count}'],
 ])('%s stops a page the browser could not follow', async (code, factory, shown) => {
 	expect((await compilePage(factory, shown)).errors).toEqual([code]);
+});
+
+test.each([
+	['a getter', 'return { count, get double() { return this.count * 2; }, go() { count++; } };'],
+	['a method', 'return { count, go() { this.count++; } };'],
+	['an arrow inside a method', 'return { count, go() { [1].forEach(() => { this.count++; }); } };'],
+])('%s that reads this stops the build', async (_, returned) => {
+	const page = await compilePage(`let count = state(1); ${returned}`);
+	expect(new Set(page.errors)).toContain('MARKLESS_SHARED_THIS_UNSUPPORTED');
+});
+
+test('this of a function written inside a method is its own', async () => {
+	const page = await compilePage(
+		'let count = state(1); return { count, go() { const box = { n: 2, read: function () { return this.n; } }; count = box.read(); } };',
+	);
+	expect(page.errors).not.toContain('MARKLESS_SHARED_THIS_UNSUPPORTED');
+});
+
+test.each([
+	['a parameter', 'go(by = 5) { add(by); }'],
+	['a local', 'go() { const by = 5; add(by); }'],
+	['a state name', 'go() { const count = 5; add(count); }'],
+])('a local function keeps its own names beside %s of the method that calls it', async (_, method) => {
+	const page = await compilePage(
+		`let count = state(1); const by = 2; const add = (n: number) => { count += n * by; }; return { count, ${method} };`,
+	);
+	expect(page.errors).toEqual([]);
+	expect(page.handler).toMatch(/const by = 2;[\s\S]*return \(\(/);
+	expect(page.handler).toContain(`graphNodeId: "${COUNT}"`);
+});
+
+const LIMITS = { './limits.ts': { stop: { parameters: [] } } };
+
+test('an imported function handed out by the store is one the imported file exports', async () => {
+	const factory = 'let count = state(1); return { count, go: stop };';
+	const page = await compilePage(factory, undefined, LIMITS);
+	expect(page.errors).toEqual([]);
+	expect(page.handler).toContain('stop(...values)');
+	expect((await compilePage(factory)).asked).toEqual(['./limits.ts']);
+});
+
+test('an imported value handed out by the store stops the build and names a getter', async () => {
+	const page = await compilePage(
+		'let count = state(1); return { count, LIMIT, go() { count++; } };',
+		'{a.LIMIT}',
+		LIMITS,
+	);
+	expect(page.errors).toEqual(['MARKLESS_SHARED_IMPORT_UNKNOWN']);
+	expect(JSON.stringify(page.refused[0])).toContain('get LIMIT() { return LIMIT; }');
+	const getter = await compilePage(
+		'let count = state(1); return { count, get LIMIT() { return LIMIT; }, go() { count++; } };',
+		'{a.LIMIT}',
+		LIMITS,
+	);
+	expect(getter.errors).toEqual([]);
+});
+
+test('a method with an argument in markup is not told to become a getter', async () => {
+	const page = await compilePage(
+		'let count = state(1); return { count, isPast(n: number) { return count > n; }, go() { count++; } };',
+		"{a.isPast(3) ? 'yes' : 'no'}",
+	);
+	expect(page.errors).toEqual(['MARKLESS_SHARED_METHOD_IN_MARKUP']);
+	expect(JSON.stringify(page.refused[0])).not.toContain('getter');
 });

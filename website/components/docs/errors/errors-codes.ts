@@ -3130,6 +3130,18 @@ export const errorCodes: Readonly<
 		allow: true,
 		load: () => import('./entries/MARKLESS_SHARED_FAMILY_SCOPE_IMPLICIT.ts'),
 	},
+	MARKLESS_SHARED_IMPORT_UNKNOWN: {
+		description:
+			'A shared() function returns an import the build knows no function for: a Markless build error.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SHARED_IMPORT_UNKNOWN.ts'),
+	},
 	MARKLESS_SHARED_INSTANCE_EXPORTED_FUNCTION: {
 		description:
 			'The exported function "<name>" resolves a shared() definition at module scope: a Markless build error.',
@@ -3355,6 +3367,17 @@ export const errorCodes: Readonly<
 		suggestion: true,
 		allow: false,
 		load: () => import('./entries/MARKLESS_SHARED_SUBTREE_SPLIT.ts'),
+	},
+	MARKLESS_SHARED_THIS_UNSUPPORTED: {
+		description: 'A shared() value has no this: a Markless build error.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SHARED_THIS_UNSUPPORTED.ts'),
 	},
 	MARKLESS_SOURCE_SYMBOL_CLAIMS_DIVERGED: {
 		description: 'Emitted symbol claims for one source disagree: a Markless build error.',
