@@ -636,14 +636,6 @@ export const errorIndex: ErrorIndex = {
 					words: 'this call is assumed to change the state it is passed markless_call_writes_assumed this call is assumed to change the state it is passed: a markless build error.',
 				},
 				{
-					code: 'MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS',
-					title: 'This module-scope instance would become one instance per handler',
-					chip: 'error',
-					kind: 'compile error',
-					guided: false,
-					words: 'this module-scope instance would become one instance per handler markless_module_instance_divergent_handlers this module-scope instance would become one instance per handler: a markless build error.',
-				},
-				{
 					code: 'MARKLESS_ELEMENT_HANDLE_IDREF_WIDGET_ROOT',
 					title: 'This shared() element() handle cannot be named by an IDREF here',
 					chip: 'error',
@@ -2954,6 +2946,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'this <title> cannot be the screen title markless_native_title this <title> cannot be the screen title: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED',
+					title: 'This code never runs in the browser',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'this code never runs in the browser markless_top_level_effect_unsupported this code never runs in the browser: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_NATIVE_UNSUPPORTED',

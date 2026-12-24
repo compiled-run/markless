@@ -11,6 +11,7 @@ import { behaviourInModuleConst } from './found-defects/behaviour-in-module-cons
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
+import { ordinaryCode } from './found-defects/ordinary-code.ts';
 import { port } from './found-defects/port.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
@@ -27,6 +28,7 @@ const alsoFound: readonly FoundDefects[] = [
 	behaviourInModuleConst,
 	layoutChildren,
 	modalInIfArm,
+	ordinaryCode,
 	port,
 	saveReload,
 ];

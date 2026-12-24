@@ -1,4 +1,5 @@
 import { componentCatchErrorNames } from './boundary-runner.ts';
+import { effectImports } from './top-level-effects.ts';
 import { parseModule } from '../../js-ast.ts';
 import { stripAuthoredExpression, stripAuthoredStatements } from './authored-strip.ts';
 import {
@@ -479,6 +480,9 @@ export function emitPublicSsrRenderModule(
 		.replaceAll('readMarklessPublicPath', 'marklessSsrReadPublicPath');
 	const helperReferenceSource = [...sameModuleComponents, bodySource].join('\n');
 	return [
+		...effectImports(parseModule(input.source.source, input.source.filename) as unknown as AnyNode).map(
+			({ request }) => `import ${JSON.stringify(request)};`,
+		),
 		...references.filter(hasComponentImportSource).map(emitComponentImport),
 		...valueImports.map(emitValueImport),
 		...foreignScope.importLines,

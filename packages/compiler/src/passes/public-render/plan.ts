@@ -1,3 +1,4 @@
+import { topLevelEffectDiagnostics } from './top-level-effects.ts';
 import { parseModule } from '../../js-ast.ts';
 import { type AnyNode } from '../../ast/nodes.ts';
 import type {
@@ -139,6 +140,7 @@ export function planPublicRender(input: PublicRenderPlanInput): PublicRenderPlan
 			...styles.diagnostics,
 			...collectUnsupportedConstructDiagnostics(selectedRoot.root, input.source.filename),
 			...collectChildrenOpacityDiagnostics(ast, input.source.filename),
+			...topLevelEffectDiagnostics(ast, input.source.source, input.source.filename),
 			...boundaryRunnerDiagnostics,
 			...rowMintDiagnostics,
 			...collectRowHandlePlaceDiagnostics(input.semanticGraph),

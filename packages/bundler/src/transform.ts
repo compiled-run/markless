@@ -75,6 +75,7 @@ import {
 	payloadAsyncPlanes,
 	settleVirtualModuleId,
 	symbolGroupVirtualModuleId,
+	MODULE_SCOPE_ID,
 	symbolVirtualModuleId,
 	type BoundSymbolDescriptor,
 	type BoundSymbolDescriptorMap,
@@ -393,7 +394,12 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 	const symbolExportNames = compiled.symbolModules.modules.map((module) =>
 		scopedSymbolExportName(input.moduleId ?? input.filename, module.exportName),
 	);
+	const moduleScope = compiled.symbolModules.moduleScope;
+	const moduleScopeId = symbolVirtualModuleId(input.filename, MODULE_SCOPE_ID);
 	const siblingSymbolImports = (module: (typeof compiled.symbolModules.modules)[number]) =>
+		(module.moduleScopeNames
+			? `import { ${module.moduleScopeNames.join(', ')} } from ${JSON.stringify(moduleScopeId)};\n`
+			: '') +
 		(module.symbolImports ?? [])
 			.map(({ symbolId, localName }) => {
 				const index = compiled.symbolModules.modules.findIndex(
@@ -988,6 +994,19 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						},
 					],
 		),
+		...(moduleScope
+			? [
+					{
+						id: moduleScopeId,
+						type: 'module-scope',
+						source: [
+							...moduleScope.imports,
+							...moduleScope.declarations,
+							`export { ${moduleScope.names.map(({ localName }) => localName).join(', ')} };`,
+						].join('\n'),
+					} satisfies MarklessVirtualModule,
+				]
+			: []),
 		...symbolGroups.map(
 			(group): MarklessVirtualModule => ({
 				id: symbolGroupVirtualModuleId(input.filename, group.groupId),
@@ -1140,6 +1159,10 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 						(published) => published.exportName,
 					),
 					plainExports: compiled.publicRenderModule.plainExports,
+					moduleScope: moduleScope && {
+						id: moduleScopeId,
+						names: moduleScope.names.map(({ localName }) => localName),
+					},
 					hasBoundSymbols: compiled.boundSymbolResolver.rows.length > 0,
 					symbols: symbolRows,
 					behaviorSymbols,
