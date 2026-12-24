@@ -7,7 +7,7 @@ import { markless } from '../src/vite/index.ts';
 import { normalizeVirtualId } from '../src/virtual-ids.ts';
 import { marklessSourceAliases } from './helpers.ts';
 
-// In dev, which of a page's imports are server code: judged by the package's own files.
+// In dev, which of a page's imports are server code: judged by the package's own files, and again after an edit.
 
 // A dev server start takes several seconds on a loaded machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -60,7 +60,7 @@ async function dev(files: Record<string, string>) {
 		const codes = await Promise.all(symbols.map(({ url }) => client.transformRequest(url)));
 		return codes.map((result) => result!.code).join('\n');
 	};
-	return { client, symbolCode };
+	return { root, server, client, symbolCode };
 }
 
 test('a package only a server module imports is judged by its own files and never queued for the browser', async () => {
@@ -74,4 +74,16 @@ test('a package only a server module imports is judged by its own files and neve
 	expect(await symbolCode()).not.toContain('/lib/total.ts');
 	const { discovered, optimized } = client.depsOptimizer!.metadata;
 	expect(Object.keys({ ...discovered, ...optimized })).not.toContain('host');
+});
+
+test('an edit two imports below a page that adds a server read takes the module out of its browser code', async () => {
+	const { root, server, symbolCode } = await dev({
+		'lib/rate.ts': "export const rate = () => '3';\n",
+		'lib/total.ts': "import { rate } from './rate.ts';\nexport const total = async () => rate();\n",
+	});
+	expect(await symbolCode()).toContain('/lib/total.ts');
+	const rate = join(root, 'lib/rate.ts');
+	await writeFile(rate, 'export const rate = () => process.env.RATE_KEY;\n');
+	server.watcher.emit('change', rate);
+	await expect.poll(symbolCode).not.toContain('/lib/total.ts');
 });

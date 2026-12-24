@@ -80,6 +80,7 @@ async function reachesServerCode(
 		return false;
 	visited.add(file);
 	if (!isAppModule(file, walk.root)) return packageNeedsNode(context, file);
+	context.addWatchFile?.(file);
 	if (ownCodeIsServerOnly(file, walk.root)) return true;
 	for (const entry of moduleCallReachOf(file)?.imports ?? []) {
 		if (entry.dynamic) continue;
