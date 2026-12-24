@@ -369,6 +369,9 @@ function importedCaptureSymbols(
 															input,
 														)
 													: {}),
+												...(route.kind === 'row-local' && republished
+													? republishedRowRoute(route, path, input)
+													: {}),
 												componentEdgeId: edge.id,
 												componentEdgePath: path.map((step) => step.id),
 											}))
@@ -484,6 +487,22 @@ function republishedCallbackRoute(
 			componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 			(route.composerPath ?? '') +
 			route.callbackSymbolId,
+	};
+}
+
+// A child counts a row's pieces from its own root, which sits below this path.
+function republishedRowRoute(
+	route: Extract<CaptureSlotRoute, { readonly kind: 'row-local' }>,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): Pick<typeof route, 'rowPiece' | 'rows'> {
+	if (route.rowPiece === undefined || !route.rows) return {};
+	return {
+		rowPiece: route.rowPiece + path.length,
+		rows: route.rows.map((step) => ({
+			...step,
+			...(step.graphNodeId ? republishedGraphNodeId(step.graphNodeId, path, input) : {}),
+		})),
 	};
 }
 
