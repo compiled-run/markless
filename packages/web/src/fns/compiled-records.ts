@@ -1,3 +1,4 @@
+import { COMPILED_RECORDS_MARK } from '../../../serializer/src/protocol-compiled-mark.ts';
 import { fillCompiledRecords, type RecordSet } from '@markless/serializer/compiled-records';
 
 type RenderData = {
@@ -34,7 +35,7 @@ export function marklessWriteRecords(root: ParentNode, page: CompiledRecordsModu
 	for (const type of ['markless/state', 'markless/view']) {
 		const script = root.querySelector(`script[type="${type}"]`);
 		const text = script?.textContent;
-		if (text?.includes('"compiled":{'))
+		if (text?.includes(COMPILED_RECORDS_MARK))
 			script!.textContent = fillCompiledRecords(text, (find ??= recordFinder(page)));
 	}
 }

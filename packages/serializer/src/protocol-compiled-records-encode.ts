@@ -1,4 +1,5 @@
 import type { RuntimePayloadType } from './protocol-client.ts';
+import { protocolInstancePath } from './protocol-instance-path.ts';
 import type { InstancePathTable } from './protocol-record-templates-encode.ts';
 import {
 	compiledRecordLists,
@@ -40,12 +41,11 @@ type KnownRecords = {
 	readonly known: Readonly<Record<string, ReadonlyMap<string, ReadonlyArray<Known>>>>;
 };
 
-const INSTANCE_PATH = /^(?:[cpm]\d+:|r:[^:]*:)+/;
 const NAMES = ['id', 'hostNodeId', 'graphNodeId', 'eventName', 'handleId'];
 const nameOf = (record: Fields) =>
 	NAMES.map((field) => {
 		const value = record[field];
-		return typeof value === 'string' ? value.replace(INSTANCE_PATH, '') : '';
+		return typeof value === 'string' ? value.slice(protocolInstancePath(value).length) : '';
 	}).join('\n');
 
 /** What a build keeps of a component's records for pages to refer to: the listed ones, without the text only dev tooling reads. */

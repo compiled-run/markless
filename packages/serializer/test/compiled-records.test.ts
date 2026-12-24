@@ -98,3 +98,11 @@ test('a payload read before its records are filled in fails by name, and so does
 	expect(() => decodeProtocolPayloadLists('markless/state', JSON.parse(text))).toThrow('MARKLESS_COMPILED_RECORDS_UNFILLED');
 	expect(() => fillCompiledRecords(text, () => undefined)).toThrow('MARKLESS_COMPILED_RECORDS_MISSING');
 });
+
+test('a compiled record whose text spells a mark escape reads back as served', () => {
+	const domUpdate = { hostNodeId: 'h0', graphNodeId: 'computed:a', path: [], target: { kind: 'text' }, prefix: 'press \\u0001 or \\\\u0002, then ', symbolId: 'symbol:1' };
+	const own = [{ key: 'k', sets: [compiledRecordSet({ domUpdates: [domUpdate] })] }];
+	const payload = { version: 1, locators: [], events: [], behaviors: [], elementHandles: [], asyncBoundaries: [], domUpdates: [domUpdate] };
+	const text = JSON.stringify(encodeProtocolPayloadLists('markless/view', payload, createCompiledRecordTable(own)));
+	expect(decodeProtocolPayloadLists('markless/view', JSON.parse(fillCompiledRecords(text, () => own[0]!.sets)))).toEqual(payload);
+});

@@ -9,6 +9,7 @@ import type {
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
 import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-compiled-mark.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../serializer/src/page-url-follow.ts';
 import type {
 	PlainExportsArtifact,
@@ -1315,7 +1316,7 @@ export function resumeModule(input: {
 		routeSymbols ? emitComposedArmRecordsInstall() : null,
 		fillsRecords
 			? `export const ${FILL_COMPILED_RECORDS_EXPORT} = async (root) => {
-	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes('"compiled":{'))) return;
+	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes(${singleQuoted(COMPILED_RECORDS_MARK)}))) return;
 	const [{ marklessWriteRecords }, { marklessRecords }] = await Promise.all([import('@markless/web/fns/compiled-records'), import(${singleQuoted(input.compiledRecordsId!)})]);
 	marklessWriteRecords(root, marklessRecords);
 };`
