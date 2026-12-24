@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderServerHTML, renderStream } from '../src/index.ts';
+import { ClosedPage } from './async-catch-text/closed-page.tsrx';
 import { Page } from './async-catch-text/page.tsrx';
 import { SlowPage } from './async-catch-text/slow-page.tsrx';
 import { Rows } from './async-catch-text/rows.tsrx';
@@ -102,6 +103,23 @@ test("SSR: a keyed row's own @catch text, failed on the server, updates in place
 		'South down. (try 1 for south)',
 	);
 	await rowsFailOnTheirOwn();
+});
+
+test.each([
+	['CSR', () => render(ClosedPage)],
+	['SSR', () => renderSSR(ClosedPage)],
+])('%s: a closed @if holding a wrapped error, prop, state and const loads, and shows them once open', async (_way, show) => {
+	await show();
+	expect(document.querySelector('[data-names]')).toBeNull();
+	click('[data-open]');
+	await expect
+		.poll(() => [...document.querySelectorAll('[data-form]')].map((form) => form.textContent), WAIT)
+		.toEqual([...Array(6).fill('Service down.'), 'Error: Service down.', 'Service down.']);
+	expect(['[data-names]', '[data-user]', '[data-label]'].map(textOf)).toEqual(['Ada desk hall', 'Ada', 'desk']);
+	click('[data-rename]');
+	await expect
+		.poll(() => ['[data-names]', '[data-user]', '[data-grouped]'].map(textOf), WAIT)
+		.toEqual(['Bo desk hall', 'Bo', 'Bo desk']);
 });
 
 function appendStreamed(container: HTMLElement, html: string): void {

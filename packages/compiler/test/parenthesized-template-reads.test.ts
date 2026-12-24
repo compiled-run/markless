@@ -73,6 +73,44 @@ test.each([
 	expect(derive(result, update?.graphNodeId, values)).toEqual(expected);
 });
 
+test.each([
+	'(error as Error).message',
+	'(error satisfies Error).message',
+	'error!.message',
+	'(error).message',
+	'(error as Error).message.trim()',
+	'String(error)',
+])('a caught error written %s in a closed @if is not worked out outside its @catch', async (shown) => {
+	const result = await compile(`<main onClick={() => count++}>@if (count) {
+		@try { <p>{mode}</p> } @pending { <i>w</i> } @catch (error) { <b>{${shown}}</b> }
+	}</main>`);
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	expect(result.semanticGraph.graphBindings.filter((binding) => binding.kind === 'computed')).toEqual([]);
+});
+
+test.each([
+	['{(names as string[]).length}', ['state:names']],
+	['{(names as string[]).length} of {(mode as string).length}', ['state:names', 'state:mode']],
+])('the text %s in an @if updates as one, with every state it reads', async (text, states) => {
+	const result = await compile(`<main onClick={() => count++}>@if (count) { <b>${text}</b> }</main>`);
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	const [shown, ...rest] = result.semanticGraph.templateReads.filter(
+		(read) => read.target?.kind === 'text' && read.source !== 'props.label',
+	);
+	expect(rest).toEqual([]);
+	const read = result.semanticGraph.graphBindings.find((binding) => binding.id === shown?.computedGraphNodeId);
+	expect(read?.dependencies?.map((dependency) => dependency.graphNodeId)).toEqual(expect.arrayContaining(states));
+});
+
+test('text with two grouped names updates as one', async () => {
+	const result = await compile(`<p onClick={() => count++}>{(names).length} of {(mode).length}</p>`);
+	const updates = result.protocolView.domUpdates.filter(
+		(candidate) => candidate.target?.kind === 'text' && candidate.source !== 'props.label',
+	);
+	expect(updates).toHaveLength(1);
+	expect(derive(result, updates[0]?.graphNodeId, { names: ['a'], mode: 'day' })).toBe('1 of 3');
+});
+
 test('a grouped attribute value and a grouped child prop are kept current too', async () => {
 	const result = await compile(`<section onClick={() => count++}>
 		<p title={(count > 1 ? 'many' : 'few') + ' items'}>x</p>

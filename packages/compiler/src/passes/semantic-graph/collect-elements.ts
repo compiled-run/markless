@@ -632,7 +632,10 @@ function joinTextParts(
 	const valueSources = new Map<AnyNode, ReadonlySet<string>>();
 	const readSources = joinReadSources([
 		...values.map((value) => {
-			const sources = pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
+			const sources = pureCompositeReadSources(value, state, {
+				...TEMPLATE_READ_OPTIONS,
+				throughTypeAssertions: armRebuildsFromGraph(state),
+			});
 			valueSources.set(value as AnyNode, new Set(sources?.map((read) => read.source)));
 			return shared
 				? sources
