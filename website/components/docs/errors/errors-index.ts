@@ -788,20 +788,20 @@ export const errorIndex: ErrorIndex = {
 					words: 'attach can only be bound to host elements markless_attach_host_element_required attach can only be bound to host elements: a markless build error.',
 				},
 				{
-					code: 'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
-					title: 'Callback props accept at most one parameter',
-					chip: 'error',
-					kind: 'compile error',
-					guided: false,
-					words: 'callback props accept at most one parameter markless_callback_prop_arity_unsupported callback props accept at most one parameter: a markless build error.',
-				},
-				{
 					code: 'MARKLESS_EVENT_SPREAD_UNSUPPORTED',
 					title: 'Event handlers cannot be spread onto an element',
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
 					words: 'event handlers cannot be spread onto an element markless_event_spread_unsupported event handlers cannot be spread onto an element: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
+					title: 'On phones a callback prop accepts at most one parameter',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'on phones a callback prop accepts at most one parameter markless_callback_prop_arity_unsupported on phones a callback prop accepts at most one parameter: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SYNC_POLICY_SECOND_CANCEL',

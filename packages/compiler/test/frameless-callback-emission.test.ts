@@ -1,14 +1,17 @@
 import { transformSync } from 'rolldown/experimental';
 import { expect, test } from 'vitest';
+import type { NativeFactCollectors } from '../src/artifacts.ts';
 import { compileTsrxModule } from '../src/compile-module.ts';
+import { NATIVE_FACT_COLLECTORS } from '../src/passes/semantic-graph/expression-tree.ts';
 
-const compile = (source: string) =>
+const compile = (source: string, nativeFacts?: NativeFactCollectors) =>
 	compileTsrxModule({
 		filename: 'frameless-callback-emission.tsrx',
 		source,
 		buildId: 'frameless-callback-emission',
 		resolverId: 'virtual:frameless-callback-emission-resolver',
 		symbols: [],
+		...(nativeFacts ? { nativeFacts } : {}),
 	});
 
 test('lazy event emission expands graph reads in object shorthand property position', async () => {
@@ -66,7 +69,7 @@ test('lazy event emission rewrites graph reads in computed object keys', async (
 	);
 });
 
-test('callback props support zero or one parameter and reject multiple parameters', async () => {
+test('a callback prop with no parameter or one reads what the child passed', async () => {
 	const supported = await compile(`import { state } from '@markless/core';
 
 	function Child({ onReady, onValue, onObject }) @{
@@ -93,37 +96,6 @@ test('callback props support zero or one parameter and reject multiple parameter
 	expect(
 		callbackModules.some((module) => module.source.includes('const { value } = context.event;')),
 	).toBe(true);
-
-	const rejected = await compile(`import { state } from '@markless/core';
-
-	function Child({ onTrace }) @{
-		<button onClick={() => onTrace('changed', 2)}>send</button>
-	}
-
-	export function Parent() @{
-		let message = state('none');
-		<Child onTrace={(kind, payload) => message = payload} />
-	}`);
-	const diagnostic = rejected.semanticGraph.diagnostics.find(
-		(item) => item.code === 'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
-	);
-
-	expect(diagnostic).toMatchObject({
-		severity: 'error',
-		phase: 'semantic-graph',
-		passId: 'tsrx-semantic-graph',
-		artifactKeys: ['semanticGraph'],
-		title: 'Callback props accept at most one parameter',
-	});
-	expect(diagnostic?.message).toContain('onTrace');
-	expect(diagnostic?.why).toContain('one callback value');
-	expect(diagnostic?.suggestions[0]?.message).toContain('single object');
-	expect(diagnostic?.docsUrl).toBe(
-		'https://markless.dev/errors/MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
-	);
-	expect(
-		rejected.symbolResolver.symbols.some((symbol) => symbol.kind === 'callback-prop'),
-	).toBe(false);
 });
 
 test('named component-local arrow and function callbacks emit their authored bodies', async () => {
@@ -196,32 +168,33 @@ test('callback parameter patterns shadow same-named graph state in emitted symbo
 });
 
 test.each([
-	['default', '(payload = 1)'],
-	['rest', '(...payload)'],
-])('callback props reject a single %s parameter', async (_shape, parameters) => {
-	const result = await compile(`import { state } from '@markless/core';
+	['a second parameter', '(kind, payload)'],
+	['a default', '(kind, payload = 1)'],
+	['the rest', '(kind, ...payload)'],
+	['one default', '(payload = 1)'],
+])('a callback prop takes %s as a call would', async (_shape, parameters) => {
+	const source = `import { state } from '@markless/core';
 
 	function Child({ onValue }) @{
-		<button onClick={() => onValue(2)}>send</button>
+		<button onClick={() => onValue('changed', 2)}>send</button>
 	}
 
 	export function Parent() @{
 		let message = state('none');
 		<Child onValue={${parameters} => message = payload} />
-	}`);
-	const diagnostic = result.semanticGraph.diagnostics.find(
-		(item) => item.code === 'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
+	}`;
+	const result = await compile(source);
+	const [callback] = result.symbolModules.modules.filter(
+		(module) => module.kind === 'callback-prop',
 	);
 
-	expect(diagnostic).toMatchObject({
-		severity: 'error',
-		phase: 'semantic-graph',
-		passId: 'tsrx-semantic-graph',
-		artifactKeys: ['semanticGraph'],
-	});
-	expect(diagnostic?.message).toContain('onValue');
-	expect(diagnostic?.suggestions[0]?.message).toContain('single');
-	expect(result.symbolResolver.symbols.some((symbol) => symbol.kind === 'callback-prop')).toBe(
-		false,
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	expect(callback?.source).toContain('context.args');
+
+	const phone = await compile(source, NATIVE_FACT_COLLECTORS);
+	const refusal = phone.semanticGraph.diagnostics.find(
+		(item) => item.code === 'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
 	);
+	expect(refusal?.message).toContain('onValue');
+	expect(refusal?.suggestions[0]?.message).toContain('single object');
 });

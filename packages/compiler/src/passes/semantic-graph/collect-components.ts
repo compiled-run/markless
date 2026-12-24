@@ -368,7 +368,10 @@ function componentPropBindings(
 
 		if (callback && isCallbackExpression(callback)) {
 			const parameterNodes = asNodes(callback.params);
-			const unsupportedParameterReason = callbackParameterUnsupportedReason(parameterNodes);
+			const unsupportedParameterReason =
+				NATIVE_FACTS && state.nativeFacts
+					? callbackParameterUnsupportedReason(parameterNodes)
+					: null;
 			if (unsupportedParameterReason) {
 				state.graph.diagnostics.push(
 					callbackPropArityUnsupportedDiagnostic({

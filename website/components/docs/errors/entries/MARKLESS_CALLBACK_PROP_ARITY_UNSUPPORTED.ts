@@ -3,20 +3,20 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
-	title: 'Callback props accept at most one parameter',
+	title: 'On phones a callback prop accepts at most one parameter',
 	area: 'events',
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'Callback props accept at most one parameter: a Markless build error.',
+	description: 'On phones a callback prop accepts at most one parameter: a Markless build error.',
 	printed: [
-		'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED: Callback prop `<propName>` is unsupported because <value>. Lazy callback symbols accept zero parameters or one simple identifier, object pattern, or array pattern without top-level defaults or rest.',
-		'The callback transport carries one callback value across the lazy-symbol boundary. Multiple parameters, defaults, and rest bindings do not have supported parameter semantics when the symbol runs.',
+		'MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED: Callback prop `<propName>` is unsupported in a phone build because <value>. There a callback accepts zero parameters or one simple identifier, object pattern, or array pattern without top-level defaults or rest.',
+		'A phone build translates the callback into native code, which is handed one value. The same callback works in a web build.',
 		'Pass a single object instead — change `(kind, payload) => ...` to `({ kind, payload }) => ...` and invoke the callback with one object value; remove parameter defaults and rest bindings.',
 		'https://markless.dev/errors/MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED',
 	],
 	structured: true,
-	why: 'The callback transport carries one callback value across the lazy-symbol boundary. Multiple parameters, defaults, and rest bindings do not have supported parameter semantics when the symbol runs.',
+	why: 'A phone build translates the callback into native code, which is handed one value. The same callback works in a web build.',
 	suggestion:
 		'Pass a single object instead — change `(kind, payload) => ...` to `({ kind, payload }) => ...` and invoke the callback with one object value; remove parameter defaults and rest bindings.',
 	sources: [

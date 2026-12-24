@@ -798,10 +798,14 @@ meaning. Validated by `packages/vitest-browser/browser/direct-callback.test.ts`
 ### What a callback prop is handed
 
 A call of a callback prop is an ordinary call, whichever files the caller and the
-callback are written in. It runs where it is called: a statement after the call
-reads the state it wrote. Its return value, or a promise of it from an `async`
+callback are written in. It takes the parameters it declares, with their defaults,
+patterns and rest, from the arguments of the call. It runs where it is called: a
+statement after the call reads the state it wrote. Its return value, or a promise of it from an `async`
 callback, is the value of the call, and an error it throws is thrown there. The
 code of the callbacks a handler may call loads before the handler starts.
+A phone build hands a callback one value and refuses a second parameter, a default
+or a rest with `MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED`
+(`packages/compiler/test/frameless-callback-emission.test.ts`).
 Validated by `packages/router/test/vite/found-defects/ordinary-code/callback-props.ts`
 and `packages/web/test/read-after-write.test.ts`.
 

@@ -366,7 +366,8 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_CALL_WRITES_ASSUMED.ts'),
 	},
 	MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED: {
-		description: 'Callback props accept at most one parameter: a Markless build error.',
+		description:
+			'On phones a callback prop accepts at most one parameter: a Markless build error.',
 		internal: false,
 		guide: false,
 		before: false,
