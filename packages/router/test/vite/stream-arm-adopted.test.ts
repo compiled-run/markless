@@ -203,6 +203,20 @@ test('two copies of a widget each load the value of their own subtree shared()',
 	}
 });
 
+test('two copies of a widget whose shared() holds only async values each show their own', async () => {
+	const { page, errors, asked, release } = await pressEarly('/loaded');
+	const copies = () => page.locator('[data-loaded]').allTextContents();
+	try {
+		expect(await copies()).toEqual(['wait', 'wait']);
+		await release('loaded');
+		await expect.poll(async () => (await copies()).sort()).toEqual(['loaded 1 server', 'loaded 2 server']);
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('loaded');
+		await page.close();
+	}
+});
+
 async function openSettled(path: string) {
 	const page = await browser!.newPage();
 	const errors: string[] = [];

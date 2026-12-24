@@ -48,3 +48,21 @@ export function Body() @{
 		<p data-body>wait</p>
 	}
 }
+
+export const loaded = shared(
+	() => {
+		const own = computed(async () => heldRead('loaded'));
+		return { own };
+	},
+	{ scope: 'subtree' },
+);
+
+export function Loaded() @{
+	const mine = loaded();
+
+	@try {
+		<p data-loaded>{mine.own}</p>
+	} @pending {
+		<p data-loaded>wait</p>
+	}
+}
