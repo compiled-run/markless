@@ -25,6 +25,9 @@ import { renderCsrRuntime } from '../src/render-csr.ts';
 import { renderToStream } from '../src/render-to-stream.ts';
 import { renderToString } from '../src/render-to-string.ts';
 import { createResumeRuntime as createDebugResumeRuntime } from '../src/resume-runtime.ts';
+import { installMarklessArmCode } from '../src/fns/arm-code.ts';
+
+installMarklessArmCode();
 
 const createRuntimeGraph: typeof createGraph = (input) =>
 	createGraph({ async: createAsyncComputedPlane, held: createHeldInputsPlane, ...input });

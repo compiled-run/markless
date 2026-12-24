@@ -327,6 +327,7 @@ export function emitSourceModule(input: {
 	readonly hasComputedState?: boolean;
 	/** Whether it serves async computeds, and whether a reader pairs one with an input of its key. */
 	readonly asyncPlanes?: AsyncPlanesDemand;
+	readonly rendersArms?: boolean;
 	readonly hasOverlayMarks?: boolean;
 	readonly hasLiveSharedState?: boolean;
 	/** The module's tree reaches a storage() cell, its own or an imported child's. */
@@ -430,6 +431,7 @@ export function emitSourceModule(input: {
 		input.environment === 'client' && input.hasLiveSharedState === true
 			? emitSharedInstancesLoaderInstall()
 			: null,
+		input.environment === 'client' && input.rendersArms === true ? emitArmCodeInstall() : null,
 		input.environment === 'client' && input.storageCells === true
 			? emitStoragePlaneLoaderInstall()
 			: null,
@@ -725,6 +727,11 @@ export function emitOverlayLoaderInstall(): string {
 /** Only a module whose tree reaches a storage() cell names the storage plane, so no other page downloads it. */
 export function emitStoragePlaneLoaderInstall(): string {
 	return "globalThis.__marklessStoragePlane ??= () => import('@markless/web/fns/storage-plane');";
+}
+
+/** Only a module whose tree has an `@if`, `@switch` or `@try` names the code that draws their arms. */
+export function emitArmCodeInstall(): string {
+	return "import { installMarklessArmCode } from '@markless/web/fns/arm-code';\ninstallMarklessArmCode();";
 }
 
 export function emitSharedInstancesLoaderInstall(): string {
@@ -1069,6 +1076,7 @@ export function resumeModule(input: {
 	readonly hasIdleEvents?: boolean;
 	/** This module or a component it renders carries an `overlay` mark (the analyzer's `overlayRecords`). */
 	readonly rendersOverlay?: boolean;
+	readonly rendersArms?: boolean;
 	/** This module or a component it renders has an `attach` or `onVisible` (the analyzer's `behaviorRecords`). */
 	readonly rendersBehaviors?: boolean;
 	readonly behaviorCallbacks?: boolean;
@@ -1221,6 +1229,7 @@ export function resumeModule(input: {
 		// A page whose overlay lives in a child component loads that child's module only on interaction, after the runtime
 		// read the installer at its start, so the page's own resume module names it.
 		demandsOverlay(input.runtimeDemandMap) || input.rendersOverlay === true ? emitOverlayLoaderInstall() : null,
+		input.rendersArms === true ? emitArmCodeInstall() : null,
 		input.hasLiveSharedState === true ||
 		hasLiveSharedDefinitions(input.payloadState as Parameters<typeof hasLiveSharedDefinitions>[0])
 			? emitSharedInstancesLoaderInstall()

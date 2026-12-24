@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
+	total: 370,
 	guided: 68,
 	groups: [
 		{
@@ -1707,6 +1707,14 @@ export const errorIndex: ErrorIndex = {
 			icon: 'gear',
 			blurb: 'Markless checking itself. If you see one, it is a Markless bug: please open an issue.',
 			codes: [
+				{
+					code: 'MARKLESS_ARM_CODE_MISSING',
+					title: '',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: ' markless_arm_code_missing a markless runtime error from @markless/web.',
+				},
 				{
 					code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
 					title: 'A .tsrx file exports a name its compiled module already uses',

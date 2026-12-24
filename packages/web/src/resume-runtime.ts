@@ -1,5 +1,6 @@
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
 import type { DomJournalResult } from '@markless/runtime';
+import { loadArmCode } from './arm-code-slot.ts';
 import type { ProtocolStatePayload } from '@markless/serializer';
 import type { AsyncBoundarySettleTracker } from './resume-async-wiring.ts';
 import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.ts';
@@ -278,7 +279,7 @@ export function createResumeRuntime(
 		if (!branchRuntime) {
 			const eventTypesBefore = new Set(eventTypes);
 			if (!behaviorRuntime && branchesHaveArmBehaviors(input.view.branches)) await loadBehaviorRuntime();
-			const { wireBranches } = await import('./resume-branches.ts');
+			const { wireBranches } = await loadArmCode('branches');
 			const eventWiring = await getEvents();
 			branchRuntime = wireBranches(
 				Object.assign(branchWiring, {
@@ -335,7 +336,7 @@ export function createResumeRuntime(
 		update: ArmCommitUpdate,
 	): Promise<() => Promise<void>> {
 		const registration = await armRegistrationDeps(update.armRecords);
-		const { createArmCommitter } = await import('./resume-commit-arm.ts');
+		const { createArmCommitter } = await loadArmCode('commit');
 		const commit = createArmCommitter(
 			{ ...registration, renderHtml: input.renderBranchHtml },
 			installArmEventType,
@@ -410,7 +411,7 @@ export function createResumeRuntime(
 		branch: ResumeArmRange,
 		armRecords: ResumeArmRecordSet,
 	): Promise<void> {
-		const { registerArmRecordSet } = await import('./resume-commit-arm.ts');
+		const { registerArmRecordSet } = await loadArmCode('commit');
 		await registerArmRecordSet(
 			await armRegistrationDeps(armRecords),
 			installArmEventType,

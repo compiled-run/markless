@@ -442,6 +442,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...graph.moduleGraphInterface,
 		...(sharedDefinitions.length > 0 ? { sharedDefinitions } : {}),
 		...(planes ? { asyncPlanes: planes } : {}),
+		...(hasArms(graph, input.importedModuleInterfaces) ? { arms: true as const } : {}),
 		...(idleComponents.size > 0 ? { idleRecords: true as const } : {}),
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
 		...(pendingArmComponents.size > 0 ? { pendingArms: true as const } : {}),
@@ -1107,6 +1108,18 @@ function addressStepsField(steps: ModuleGraphInterfaceElementCount): {
 	readonly addressSteps?: number;
 } {
 	return typeof steps === 'number' ? { addressSteps: steps } : {};
+}
+
+// Read by the bundler, which names the code that draws arms only in a module that may need it.
+function hasArms(
+	graph: SemanticGraphArtifact,
+	imported: Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined,
+): boolean {
+	return (
+		graph.branchSites.length > 0 ||
+		graph.asyncBoundaries.length > 0 ||
+		Object.values(imported ?? {}).some((module) => module?.arms)
+	);
 }
 
 // Read by the bundler, which installs the async planes in every module that serves or composes async values.

@@ -1,6 +1,7 @@
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
 import type { DomJournalEntry, DomJournalResult } from '@markless/runtime';
 // Only resume.ts loads this module, and it imports the locators statically already.
+import { loadArmCode } from './arm-code-slot.ts';
 import { elementsBetweenAnchors, hostIdsInsideRemovedElements } from './resume-locators.ts';
 import { withRangeJournalCode } from './dom-journal-load.ts';
 import { pageCommentCensus } from './resume-anchor-census.ts';
@@ -220,7 +221,7 @@ export async function startResumeRuntime(input: {
 	let wiring: Promise<AsyncBoundaryWiring> | undefined;
 	const wire = () =>
 		(wiring ??= (async () => {
-			const started = (await import('./resume-async-wiring.ts')).startAsyncBoundaries({
+			const started = (await loadArmCode('boundaries')).startAsyncBoundaries({
 				asyncBoundariesById: prepared.asyncBoundariesById,
 				graph: runtimeInput.graph,
 				root: runtimeInput.root,
@@ -256,7 +257,7 @@ export async function startResumeRuntime(input: {
 	for (const boundary of prepared.asyncBoundariesById.values()) {
 		const armRecords = boundary.armRecords as ArmCommitUpdate['armRecords'] | undefined;
 		if (!armRecords || Array.isArray(armRecords)) continue;
-		await (await import('./resume-commit-arm.ts')).registerArmRecordSet(
+		await (await loadArmCode('commit')).registerArmRecordSet(
 			await input.armRegistrationDeps(armRecords, input.servedBehaviors),
 			input.installArmEventType,
 			boundary,
@@ -274,7 +275,7 @@ export async function startResumeRuntime(input: {
 		resettleBoundary: async (boundaryId): Promise<DomJournalResult | void> => {
 			const boundary = prepared.asyncBoundariesById.get(boundaryId);
 			if (!boundary?.updateSymbolId || boundary.runnerGraphNodeId === null) return;
-			const { settleAsyncBoundaryRange } = await import('./resume-async-wiring.ts');
+			const { settleAsyncBoundaryRange } = await loadArmCode('boundaries');
 			return settleAsyncBoundaryRange(
 				{
 					graph: runtimeInput.graph,
@@ -315,7 +316,7 @@ export async function startResumeRuntime(input: {
 		for (const branch of branches.branchesById.values()) {
 			const armRecords = branch.servedArmRecords;
 			if (!armRecords) continue;
-			registerArm ??= (await import('./resume-commit-arm.ts')).registerArmRecordSet;
+			registerArm ??= (await loadArmCode('commit')).registerArmRecordSet;
 			await registerArm(
 				await input.armRegistrationDeps(armRecords),
 				input.installArmEventType,

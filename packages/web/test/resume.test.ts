@@ -22,6 +22,9 @@ import type {
 	ResumeKeyedRepeatRowEvent,
 	ResumeViewRecord,
 } from '../src/index.ts';
+import { installMarklessArmCode } from '../src/fns/arm-code.ts';
+
+installMarklessArmCode();
 
 // A compiled page installs this loader when its analysis found attach or onVisible.
 (globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');
@@ -328,6 +331,7 @@ test('resume runtime preserves a branch flip dispatched before branch wiring con
 	} finally {
 		vi.doUnmock('../src/resume-runtime-start.ts');
 		vi.resetModules();
+		(await import('../src/fns/arm-code.ts')).installMarklessArmCode();
 	}
 });
 

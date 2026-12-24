@@ -801,6 +801,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly sharedDefinitions?: ReadonlyArray<ModuleGraphInterfaceSharedDefinition>;
 	/** This module or one it imports serves async computeds; `held` when a reader pairs one with an input of its key. */
 	readonly asyncPlanes?: ModuleAsyncPlanes;
+	/** This module or one it imports has an `@if`, `@switch` or `@try`. */
+	readonly arms?: true;
 	/** A component of this module renders an `onIdle` record, itself or through a component it renders, rows and arms included. */
 	readonly idleRecords?: true;
 	/** A component of this module renders an `overlay` mark, itself or through a component it renders. */

@@ -1,6 +1,9 @@
 import { createRuntimeGraph } from '@markless/runtime';
 import { expect, test, vi } from 'vitest';
 import { createResumeRuntime } from '../src/index.ts';
+import { installMarklessArmCode } from '../src/fns/arm-code.ts';
+
+installMarklessArmCode();
 
 // A container torn down while its journal listener waits on code has nothing left to draw into.
 const gate = vi.hoisted(() => {

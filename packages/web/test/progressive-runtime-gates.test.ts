@@ -1,6 +1,9 @@
 import { createRuntimeGraph } from '@markless/runtime';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { ResumeViewRecord } from '../src/resume-types.ts';
+import { installMarklessArmCode } from '../src/fns/arm-code.ts';
+
+installMarklessArmCode();
 
 type FakeElement = {
 	readonly nodeType: 1;
@@ -19,13 +22,14 @@ type FakeComment = { readonly nodeType: 8; readonly data: string };
 type FakeNode = FakeElement | FakeComment;
 type FakeEvent = { readonly type: string; readonly target: FakeElement };
 
-afterEach(() => {
+afterEach(async () => {
 	vi.doUnmock('../src/resume-async-boundaries.ts');
 	vi.doUnmock('../src/resume-behaviors.ts');
 	vi.doUnmock('../src/resume-branches.ts');
 	vi.doUnmock('../src/resume-handoff.ts');
 	vi.doUnmock('../src/resume-commit-arm.ts');
 	vi.resetModules();
+	(await import('../src/fns/arm-code.ts')).installMarklessArmCode();
 });
 
 test('full resume row dispatch wires declared branches but not unrelated async or behavior capabilities', async () => {
