@@ -309,9 +309,9 @@ function importedCaptureSymbols(
 						  slot.routes.some((route) => route.kind === 'passthrough-route')
 						? slot.routes.flatMap((route) =>
 								route.kind === 'passthrough-route'
-									? edgePaths.map((path) =>
+									? edgePaths.map((path) => {
 											// The forwarder's own field rides in the route; a passthrough re-applies only the slot's path when it reads.
-											propCaptureRoute(
+											const answered = propCaptureRoute(
 												path,
 												route.propName,
 												slot.path,
@@ -319,8 +319,9 @@ function importedCaptureSymbols(
 												absentPropIsUndefined(slot),
 												undefined,
 												route.path,
-											),
-										)
+											);
+											return republished ? placedAtOwner(answered, path, input) : answered;
+										})
 									: [],
 							)
 						: slot.propName && !republished
@@ -465,6 +466,32 @@ function republishedGraphNodeId(
 					graphNodeId,
 			}
 		: {};
+}
+
+// The resolver takes a republished claim's node ids as they are, so a value another component of this module holds is named under that component's place here.
+function placedAtOwner(
+	route: CaptureSlotRoute,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): CaptureSlotRoute {
+	const placed = (graphNodeId: string, ownerEdgeCount: number) =>
+		protocolInstanceQualifies(graphNodeId) === true
+			? componentEdgeInstancePath(path.slice(0, ownerEdgeCount), input.semanticGraph.componentEdges) +
+				graphNodeId
+			: graphNodeId;
+	if (route.kind === 'graph-reference')
+		return {
+			...route,
+			graphNodeId: placed(route.graphNodeId, route.ownerEdgeCount ?? path.length - 1),
+		};
+	if (route.kind !== 'row-local' || !route.rows) return route;
+	const rowEdge = path.findIndex((edge) => edge.id === route.rowEdgeId);
+	return {
+		...route,
+		rows: route.rows.map((step) =>
+			step.graphNodeId ? { ...step, graphNodeId: placed(step.graphNodeId, rowEdge) } : step,
+		),
+	};
 }
 
 /**

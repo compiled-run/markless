@@ -826,3 +826,46 @@ export function Top() @{
 		expect(route?.boundSymbols).toBeUndefined();
 	}
 });
+
+test('a value handed on by a middle module is named under the component of the top module that holds it', async () => {
+	const { top } = await compileChain({
+		leaf: {
+			file: '/w/src/toggle.tsrx',
+			source: `
+export function Toggle({ on, report }) @{
+	<button type="button" onClick={() => report(on)}>toggle</button>
+}
+`,
+		},
+		middle: {
+			file: '/w/src/holder.tsrx',
+			source: `
+import { Toggle } from './toggle.tsrx';
+export function Holder({ on, report }) @{
+	<div><Toggle on={on} report={report} /></div>
+}
+`,
+		},
+		top: {
+			file: '/w/src/page.tsrx',
+			source: `
+import { state } from '@markless/core';
+import { Holder } from './holder.tsrx';
+export default function Page() @{
+	<main><Owner /></main>
+}
+function Owner() @{
+	let asking = state(false);
+	<section><Holder on={asking} report={(value) => { asking = !value; }} /></section>
+}
+`,
+		},
+		topLeafEdgeIds: [],
+		topMiddleEdgeId: 'component-edge:1',
+	});
+	const routes = top.boundSymbolResolver.rows.flatMap((row) =>
+		row.captureSlots.flatMap((slot) => (slot.route.kind === 'graph-reference' ? [slot.route.graphNodeId] : [])),
+	);
+	expect(routes).toContain('c0:state:asking');
+	expect(routes).not.toContain('state:asking');
+});
