@@ -315,10 +315,12 @@ function methodCallReadSources(
 
 // A call's receiver or argument may be an object or array literal built from reads (`hrefFor('/a/[id]', { id: item.id })`); elsewhere a literal is a value the caller would stringify wrongly.
 function callOperandReadSources(
-	node: AnyNode | undefined,
+	operand: AnyNode | undefined,
 	state: WalkState,
 	options: CompositeReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
+	// `({ live }).live(item.label)` stays an expression the render runs, with its imports.
+	const node = operand?.type === 'ParenthesizedExpression' ? operand : unwrapTypeAssertion(operand);
 	if (node?.type === 'ObjectExpression') {
 		return joinReadSources(
 			asNodes(node.properties).map((property) => {

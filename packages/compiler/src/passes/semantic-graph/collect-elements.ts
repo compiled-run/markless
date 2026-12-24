@@ -2850,7 +2850,7 @@ function behaviorSourceParts(
 		? carriedBehaviorFunction(localFactory, state, false)
 		: null;
 
-	const inputs = asNodes(node.arguments);
+	const inputs = asNodes(node.arguments).map((argument) => unwrapTypeAssertion(argument) ?? argument);
 	const rowItemInputs = behaviorRowItemInputs(inputs, state);
 	const constantInputs = inputs.flatMap((argument, inputIndex) => {
 		const constant = constantPropValue(argument, state).value;
@@ -2863,7 +2863,8 @@ function behaviorSourceParts(
 		if (rowItemInputs.some((input) => input.inputIndex === inputIndex)) return [];
 		const lifted =
 			collectCompositeTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS) ??
-			collectLiteralTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS);
+			collectLiteralTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS) ??
+			liftBodyConstInput(argument, state);
 		return lifted ? [{ inputIndex, graphNodeId: lifted.graphNodeId }] : [];
 	});
 	const declaredFactory = carriedFactory?.source ?? localFunctionDeclarationSource(callee, state);
@@ -2880,6 +2881,31 @@ function behaviorSourceParts(
 		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
 		callsFactory: true,
 	};
+}
+
+// A behavior runs with no component body, so an argument naming a body const is worked out from that const's definition.
+function liftBodyConstInput(
+	argument: AnyNode,
+	state: WalkState,
+): { readonly graphNodeId: string } | null {
+	if (state.currentSharedDefinitionId) return null;
+	const inlined = inlineRenderLocals(argument, state);
+	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	const parts = [argument, ...inlined.definitions];
+	let holdsFunction = false;
+	for (const part of parts)
+		walkNode(part, (child) => {
+			holdsFunction ||= isFunctionNode(child);
+		});
+	if (holdsFunction) return null;
+	const reads = parts.flatMap((part) => collectGraphDependencies(part, state));
+	const elementIds = new Set(
+		state.graph.graphBindings.flatMap((binding) => (binding.kind === 'element' ? [binding.id] : [])),
+	);
+	if (reads.some((read) => elementIds.has(read.graphNodeId))) return null;
+	const lifted = mintTemplateExpressionComputed(`(${inlined.source})`, joinReadSources([reads])!, state, undefined, true);
+	if (lifted) for (const definition of new Set(inlined.definitions)) collectDefinitionReads(definition, state);
+	return lifted;
 }
 
 // An argument in a @for row is the innermost row's item or a field path in it, or reads no row at all; any other row read is refused.
