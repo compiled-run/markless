@@ -212,6 +212,9 @@ export type SsrDataReadContext = {
 	readonly enclosingBoundaryIds?: ReadonlyArray<string>;
 };
 
+const freshInside = ({ freshInstances }: Pick<SsrDataReadContext, 'freshInstances'>) =>
+	freshInstances ? { freshInstances } : {};
+
 export type SsrDataStructure = {
 	readonly locators: ReadonlyArray<{
 		readonly hostNodeId: string;
@@ -558,7 +561,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 			repeatId: repeat.repeatId,
 			repeatOuter: repeat.repeatOuter,
 			...(repeat.key !== undefined ? { repeatKey: repeat.key } : {}),
-			...(repeat.freshInstances ? { freshInstances: repeat.freshInstances } : {}),
+			...freshInside(repeat),
 			enclosingBoundaryIds: repeat.enclosingBoundaryIds,
 			hostSegment: repeat.hostSegment,
 			sharedSeeds: repeat.sharedSeeds,
@@ -701,6 +704,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 									repeatOuter: context.repeatOuter,
 									sharedSeeds: childSeeds,
 									enclosingBoundaryIds: context.enclosingBoundaryIds,
+									...freshInside(context),
 									...input.projectionSegment?.(context),
 								})
 							: undefined,
@@ -904,6 +908,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 							return slot.emptyTemplateId
 								? renderChunk(slot.emptyTemplateId, {
 										enclosingBoundaryIds: context.enclosingBoundaryIds,
+										...freshInside(context),
 									})
 								: { html: '', tokens: [] };
 						const keyPath = record?.keyPath;
@@ -921,6 +926,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 								// way branch and async keep it: a part's pre-row write rides here.
 								sharedSeeds: context.sharedSeeds,
 								enclosingBoundaryIds: context.enclosingBoundaryIds,
+								...freshInside(context),
 								...(keyed
 									? { key: readValuePath(item, keyPath ?? []) }
 									: (typeof __MARKLESS_JOINED_KEYS__ === 'undefined' || __MARKLESS_JOINED_KEYS__) && record?.keyParts
