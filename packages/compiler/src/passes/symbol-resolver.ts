@@ -13,6 +13,7 @@ import type {
 	PlannedSymbol,
 	StateLoweringDiagnostic,
 	PlannedSymbolCrossModuleInline,
+	RespelledCallback,
 	SemanticGraphAlias,
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
@@ -160,6 +161,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			parameters: event.handlerParameters,
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
+			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
 			order,
 			reads,
 			writes,
@@ -233,6 +235,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				parameters: prop.parameters ?? [],
 				...(moduleImports.length > 0 ? { moduleImports } : {}),
 				...(crossModuleInline ? { crossModuleInline } : {}),
+			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
 				reads,
 				writes: callbackWrites,
 				...(callbackEntryMarks ? { entryMarks: callbackEntryMarks } : {}),
@@ -760,7 +763,10 @@ function inlineSharedMethodCalls(
 	const renames: InlinedNames[] = [];
 	const instances = new Map(semanticGraph.sharedInstances.map(({ localName, definitionId }) => [localName, definitionId]));
 	const owners = new Map(
-		[...semanticsReader.read(source).freeNames].map((name) => [name, instances.get(name) ?? '']),
+		[...semanticsReader.read(withoutMethodCalls(source, semanticGraph, semanticsReader)).freeNames].map((name) => [
+			name,
+			instances.get(name) ?? '',
+		]),
 	);
 	const emitted = inlineInstanceMethodCalls(
 		source,
@@ -771,8 +777,43 @@ function inlineSharedMethodCalls(
 	return { source: emitted.source, spans, foreignBodies, renames };
 }
 
+// A local that only calls the store's methods is gone once they are inlined, so its name is free for a store's state.
+function withoutMethodCalls(
+	source: string,
+	{ sharedInstances, sharedDefinitions }: SymbolResolverInput['semanticGraph'],
+	semanticsReader: SymbolSourceSemanticsReader,
+): string {
+	let rest = source;
+	for (const { localName, definitionId } of sharedInstances)
+		for (const property of sharedDefinitions.find(({ id }) => id === definitionId)?.returnProperties ?? []) {
+			const callee = `${localName}.${property.name}`;
+			if (property.kind === 'method' && property.source && invokesMethod(rest, callee, semanticsReader))
+				rest = replaceMethodCalls(rest, callee, (args) => `[${args}]`);
+		}
+	return rest;
+}
+
 /** The names one inlined body's own state took, because the source it was put into already used them. */
-type InlinedNames = { readonly span: SourceSpan; readonly names: ReadonlyMap<string, string> };
+type InlinedNames = {
+	readonly span: SourceSpan;
+	readonly names: ReadonlyMap<string, string>;
+	readonly definitionId: string;
+};
+
+function respelledCallbacks(
+	renames: ReadonlyArray<InlinedNames>,
+	invocations: SymbolResolverInput['semanticGraph']['sharedCallbackInvocations'],
+	semanticsReader: SymbolSourceSemanticsReader,
+): { readonly respelledCallbacks?: ReadonlyArray<RespelledCallback> } {
+	const respelled = new Map<string, RespelledCallback>();
+	for (const { names, definitionId } of renames)
+		for (const { definitionId: owner, calleeSource } of invocations) {
+			const spelled = owner === definitionId ? semanticsReader.read(calleeSource).renamed(names) : undefined;
+			if (spelled && spelled !== calleeSource)
+				respelled.set(`${definitionId} ${calleeSource}`, { definitionId, calleeSource, spelled });
+		}
+	return respelled.size > 0 ? { respelledCallbacks: [...respelled.values()] } : {};
+}
 
 // A handler and every body inlined into it share one scope, so a name two of them use for different state is respelled in the later one.
 function ownNamesTaken(
@@ -897,9 +938,10 @@ function inlineInstanceMethodCalls(
 			if (replaced === emitted) continue;
 			emitted = replaced;
 			if (dispatches) awaits = true;
-			for (const span of [...(property.sourceSpan ? [property.sourceSpan] : []), ...(property.usedSpans ?? [])]) {
-				spans.push(span);
-				if (names.size > 0) context.renames.push({ span, names });
+			if (property.sourceSpan) {
+				spans.push(property.sourceSpan);
+				if (names.size > 0)
+					context.renames.push({ span: property.sourceSpan, names, definitionId: definition.id });
 			}
 			// The definition file the body was adopted from. A body from THIS file
 			// is the supported same-module inline; a body from another file arrived
@@ -1274,6 +1316,7 @@ function behaviorGraphAccess(
 			...(changed ? { source } : {}),
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
+			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
 			reads,
 			writes,
 			...(elementHandleReads.length > 0 ? { elementHandleReads } : {}),

@@ -144,7 +144,7 @@ import {
 	boundaryArmRendersInBrowserDiagnostic,
 	branchArmRendersInBrowserDiagnostic,
 } from './arm-renders-in-browser.ts';
-import { captureSlotReadInContext } from './capture-analysis.ts';
+import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
 /**
@@ -988,6 +988,7 @@ function sharedInstanceLocalNames(
  */
 function unfilledCallbackSlotSources(
 	semanticGraph: SymbolModulesInput['semanticGraph'],
+	symbol: PlannedSymbol,
 ): ReadonlySet<string> {
 	const invocations = semanticGraph?.sharedCallbackInvocations ?? [];
 	if (invocations.length === 0) return new Set();
@@ -1001,7 +1002,7 @@ function unfilledCallbackSlotSources(
 					binding.slotName === invocation.slotName,
 			)
 				? []
-				: [invocation.calleeSource],
+				: [callbackCalleeIn(symbol, invocation)],
 		),
 	);
 }
@@ -9799,7 +9800,7 @@ export function buildSymbolModuleEmission(
 			symbol: withAsyncValueReads(symbol, asyncComputedGraphNodeIds(input.semanticGraph)),
 			localNames: input.localNames ?? emptyLocalNames,
 			captureSlots: input.captureSlots,
-			unfilledCallbackSlotSources: unfilledCallbackSlotSources(input.semanticGraph),
+			unfilledCallbackSlotSources: unfilledCallbackSlotSources(input.semanticGraph, symbol),
 			usesArgumentVector: input.usesArgumentVector === true,
 			sourceFileName: input.sourceFileName,
 			moduleDeclarations: input.moduleDeclarations,

@@ -12,6 +12,7 @@ import type {
 	SemanticComponentPropDeclaration,
 	SemanticGraphBinding,
 	SemanticLocalBinding,
+	SemanticSharedCallbackInvocation,
 	SemanticSharedDefinition,
 	SemanticStateClassInstance,
 	SemanticStateRead,
@@ -636,6 +637,23 @@ function deriveSlots(
 	});
 }
 
+/** How a symbol's source spells a `shared()` callback call. */
+export function callbackCalleeIn(
+	symbol: PlannedSymbol,
+	{ definitionId, calleeSource }: Pick<SemanticSharedCallbackInvocation, 'definitionId' | 'calleeSource'>,
+): string {
+	const respelled =
+		symbol.kind === 'behavior'
+			? symbol.graphAccess?.respelledCallbacks
+			: 'respelledCallbacks' in symbol
+				? symbol.respelledCallbacks
+				: undefined;
+	return (
+		respelled?.find((entry) => entry.definitionId === definitionId && entry.calleeSource === calleeSource)?.spelled ??
+		calleeSource
+	);
+}
+
 /**
  * A handler that invokes a widget callback slot — directly or through a factory
  * method inlined into it — captures that slot instead of reading it. The slot
@@ -653,7 +671,8 @@ function widgetCallbackSlots(
 
 	const invoked = semantics.read(symbolSource(symbol));
 	return invocations.flatMap((invocation) => {
-		if (!invoked.invokes(invocation.calleeSource)) return [];
+		const calleeSource = callbackCalleeIn(symbol, invocation);
+		if (!invoked.invokes(calleeSource)) return [];
 
 		const binding = (input.semanticGraph.sharedCallbackBindings ?? []).find(
 			(candidate) =>
@@ -666,7 +685,7 @@ function widgetCallbackSlots(
 			{
 				id: `capture-slot:widget-callback:${invocation.definitionId}:${invocation.slotName}:${symbol.id}`,
 				bindingId: `widget-callback:${invocation.definitionId}:${invocation.slotName}`,
-				source: invocation.calleeSource,
+				source: calleeSource,
 				...(invocation.sourceSpan ? { sourceSpan: invocation.sourceSpan } : {}),
 				owner: {},
 				path: [],

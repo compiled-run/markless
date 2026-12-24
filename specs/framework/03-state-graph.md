@@ -1104,25 +1104,14 @@ inside one `.tsrx` module:
   with `authClient` imported beside the definition works from any page. When
   the calling file binds that name to something else, one module cannot hold
   both, and the compile fails with `MARKLESS_SHARED_METHOD_CROSS_MODULE`; it
-  also fails for a name declared inside the `shared()` callback that is neither
-  a function nor a written-out primitive, which has no copy that stays the same
-  value, and for a module-scope value that can change (a `let`, or a `const` holding an object), because a
+  also fails for a name declared inside the `shared()` callback rather than at
+  module scope, which has no place to be copied from, and for a module-scope
+  value that can change (a `let`, or a `const` holding an object), because a
   copy in each handler module would give every handler its own.
 - **One handler may call methods of several definitions.** Their bodies share the
   handler's scope, so a name two of them use for their own state, computed or
-  handle is respelled in the later one, and each keeps reading its own node
-  (`packages/compiler/test/two-stores-one-handler.test.ts`).
-- **A factory is written like any other function.** Its `const` functions,
-  `function` declarations and written-out primitives travel inside each method or
-  computed that uses them. It may return one of them by name, a function of the
-  file by name, or a local object holding them. A getter, or an expression over
-  state in the returned object, is a computed; an expression over nothing that
-  changes is a constant. Three forms have no meaning a page could follow and stop
-  the build: a setter (`MARKLESS_SHARED_SETTER_UNSUPPORTED`), a method called in
-  markup (`MARKLESS_SHARED_METHOD_IN_MARKUP`) and a second `return`
-  (`MARKLESS_SHARED_RETURNS_TWICE`). A `shared()` call used in place, without a
-  name of its own, is `MARKLESS_SHARED_CALL_UNBOUND`
-  (`packages/compiler/test/shared-factory-forms.test.ts`).
+  handle is respelled in the later one, its callback calls included, and each keeps reading
+  its own node (`packages/compiler/test/two-stores-one-handler.test.ts`).
 - **A method body may hold locals and several statements.** Every read in the
   body is rewritten to its graph node, not only the read on the right of an
   assignment, so `toggle() { const next = s.checked !== true; s.checked = next; }`

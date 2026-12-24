@@ -98,3 +98,55 @@ export function BoxTrigger() @{
 	expect(source).toContain('marklessInvokeCallbackSlot');
 	expect(source).not.toContain('box$');
 });
+
+const oneFile = async (page: string) => {
+	const compiled = await compileTsrxModule({
+		filename: 'src/page.tsrx',
+		symbols: [],
+		source: `import { shared, state } from '@markless/core';
+export const cartStore = shared(() => { let count = state(1); return { count, add() { count = count + 1; } }; });
+export const menuState = shared(() => {
+	const menu = state({ open: true });
+	return {
+		...menu,
+		onChange: undefined as ((next: boolean) => void) | undefined,
+		close() { menu.open = false; menu.onChange?.(menu.open); },
+	};
+}, { scope: 'subtree' });
+export function MenuRoot({ onChange, children }: any) @{
+	const root = menuState();
+	root.onChange = onChange;
+	<div>{children}</div>
+}
+${page}`,
+	});
+	expect(
+		collectTsrxModuleDiagnostics(compiled).filter((diagnostic) => diagnostic.severity === 'error'),
+	).toEqual([]);
+	return compiled.symbolModules.modules.find((module) => module.kind === 'event-handler')!.source;
+};
+
+test('a local that only calls its store leaves its name to the state of another store', async () => {
+	const source = await oneFile(`export function MenuClose() @{
+	const menu = cartStore();
+	const m = menuState();
+	<button onClick={() => { menu.add(); m.close(); }}>{menu.count}{m.open ? 'open' : 'closed'}</button>
+}`);
+	expect(source).toContain('marklessInvokeCallbackSlot');
+	expect(source).not.toMatch(/\bmenu\b[.$]/);
+	expect(changed(source)).toEqual([
+		'shared:src/page.tsrx#cartStore/state:count',
+		'shared:src/page.tsrx#menuState/state:menu',
+	]);
+});
+
+test("a store's callback is still called where its state's name is taken by the handler's own state", async () => {
+	const source = await oneFile(`export function MenuClose() @{
+	let menu = state(1);
+	const m = menuState();
+	<button onClick={() => { menu = menu + 1; m.close(); }}>{menu}{m.open ? 'open' : 'closed'}</button>
+}`);
+	expect(source).toContain('marklessInvokeCallbackSlot');
+	expect(source).not.toMatch(/\bmenu\b[.$]/);
+	expect(changed(source)).toEqual(['state:menu', 'shared:src/page.tsrx#menuState/state:menu']);
+});
