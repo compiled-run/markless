@@ -4637,6 +4637,7 @@ function constantCaptureSlotNode(slot: CaptureSlot): EmissionNode | null {
 
 // Null for anything emission cannot spell exactly; the capture read stays.
 function constantValueNode(value: unknown): EmissionNode | null {
+	if (value === undefined) return identifierNode('undefined');
 	if (value === null) return literalNode(null);
 	if (typeof value === 'string' || typeof value === 'boolean') return literalNode(value);
 	if (typeof value === 'number') return Number.isFinite(value) ? literalNode(value) : null;
