@@ -1437,6 +1437,8 @@ export type SemanticEvent = {
 	/** The handler is the component's own prop of this name, handed to the element as is (`onSubmit={props.onSave}`). */
 	readonly relayedPropName?: string;
 	readonly handlerParameters: ReadonlyArray<string>;
+	/** The element sits in a keyed row of the component that wrote it. */
+	readonly inKeyedRow?: true;
 	/** The inline handler's body as statements, for hosts that run handlers as data; absent for a named or relayed handler. */
 	readonly handlerStatements?: ReadonlyArray<SemanticHandlerStatement>;
 	readonly hasSyncPolicyCandidate: boolean;
@@ -3238,6 +3240,8 @@ export type CaptureAnalysisInput = {
 	readonly symbols?: SymbolResolverModuleInput['symbols'];
 	/** The flips a caller's changing prop runs, which read props by their branch record's routes. */
 	readonly callerOpened?: ReadonlySet<string>;
+	/** While one symbol's props are routed: see ExtractedCaptureSymbol. */
+	readonly inOwnRow?: true;
 };
 
 export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
@@ -3286,6 +3290,13 @@ export type CaptureSlotRoute =
 			readonly composerPath?: string;
 			// The callback names its own keyed bound row, which places itself by this many of the dispatching row's pieces.
 			readonly callbackRowPieces?: number;
+			// The callback was written in a keyed row and reads its component's own props or state: how many of the bound row's pieces lead to that component.
+			readonly writerPieces?: number;
+			// The row items the callback reads, when it is called from a row of the child's own, whose event brings only that row's.
+			readonly rowItems?: ReadonlyArray<{ readonly name: string; readonly rows: ReadonlyArray<RowLocalStep> }>;
+			// As a row-local route's: the edge whose rows those are, then its place on the bound row's path.
+			readonly rowEdgeId?: string;
+			readonly rowPiece?: number;
 	  }
 	| {
 			// A widget part invokes a callback slot on its shared instance. The family
@@ -3412,6 +3423,8 @@ export type ExtractedCaptureSymbol = {
 	// storage slot). A composing module that instance-scopes it must ask the
 	// runtime which space an id belongs to instead of prefixing the path.
 	readonly touchesPageSpaceGraph?: true;
+	/** A handler or callback in a keyed row of its own component: its event brings that row's item, and no item of a row around the component. */
+	readonly inOwnRow?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
 	readonly innerInstancePath?: string;
 	/** The same place as a bound row's pieces, for a composer whose edge sits in a keyed repeat. */

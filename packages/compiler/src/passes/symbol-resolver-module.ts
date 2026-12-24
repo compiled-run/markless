@@ -110,6 +110,8 @@ type BoundResolverShape = {
 	readonly rowed: boolean;
 	readonly keyedCallbackRows: boolean;
 	readonly keyedRowLocals: boolean;
+	readonly callbackRowItems: boolean;
+	readonly callbackWriters: boolean;
 	readonly routesCallbackSlots: boolean;
 	readonly importedCaptureRows: boolean;
 	readonly scopesHostHandles: boolean;
@@ -144,6 +146,13 @@ function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShap
 	const keyedRowLocals = (input.boundSymbols ?? []).some((row) =>
 		row.captureSlots.some((slot) => slot.route.kind === 'row-local' && slot.route.rows),
 	);
+	const callbackRoute = (field: 'rowItems' | 'writerPieces') =>
+		rowed &&
+		(input.boundSymbols ?? []).some((row) =>
+			row.captureSlots.some((slot) => slot.route.kind === 'callback-route' && slot.route[field] !== undefined),
+		);
+	const callbackRowItems = callbackRoute('rowItems');
+	const callbackWriters = callbackRoute('writerPieces');
 	const routesCallbackSlots = (input.boundSymbols ?? []).some((row) =>
 		row.captureSlots.some((slot) => slot.route.kind === 'callback-slot-route'),
 	);
@@ -153,6 +162,8 @@ function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShap
 		rowed,
 		keyedCallbackRows,
 		keyedRowLocals,
+		callbackRowItems,
+		callbackWriters,
 		routesCallbackSlots,
 		importedCaptureRows: input.importedCaptureRows === true,
 		scopesHostHandles: (input.boundSymbols ?? []).some((row) => row.hostPath),
@@ -175,6 +186,8 @@ function boundResolverImports({
 	routesCallbackSlots,
 	rowed,
 	keyedRowLocals,
+	callbackRowItems,
+	callbackWriters,
 	keyedCallbackRows,
 }: BoundResolverShape): string[] {
 	return [
@@ -189,7 +202,7 @@ function boundResolverImports({
 			: []),
 		...(rowed
 			? [
-					`import { marklessRowBoundCallbackId, marklessRowBoundGraphNodeId, marklessRowBoundPath${keyedRowLocals ? ', marklessRowLocal' : ''}${keyedCallbackRows ? ', marklessRowBoundCallbackGraph' : ''} } from '@markless/web/fns/row-bound-path';`,
+					`import { marklessRowBoundCallbackId, marklessRowBoundGraphNodeId, marklessRowBoundPath${keyedRowLocals ? ', marklessRowLocal' : ''}${keyedCallbackRows ? ', marklessRowBoundCallbackGraph' : ''}${callbackRowItems ? ', marklessRowItems' : ''}${callbackWriters ? ', marklessRowWriterGraph' : ''} } from '@markless/web/fns/row-bound-path';`,
 					'',
 				]
 			: []),
@@ -202,10 +215,13 @@ function boundResolverHelperLines({
 	rowed,
 	keyedCallbackRows,
 	keyedRowLocals,
+	callbackRowItems,
+	callbackWriters,
 	routesCallbackSlots,
 	importedCaptureRows,
 	scopesHostHandles,
 }: BoundResolverShape): string[] {
+	const caller = callbackRowItems ? 'caller' : 'context';
 	return [
 		...(scopesInstances ? instanceScopeLines(scopesWidgetGraphs, rowed, scopesHostHandles) : []),
 		...(importedCaptureRows ? boundGraphLines() : []),
@@ -255,13 +271,16 @@ function boundResolverHelperLines({
 			: []),
 		'			if (route.kind !== callbackRoute) throw new Error(`Capture slot ${slotId} is not a callback route`);',
 		'			if (typeof context.invokeSymbol !== "function") throw new Error("Bound callback invocation is unavailable");',
+		...(callbackRowItems
+			? ['			const caller = route.rowItems ? { ...context, locals: { ...context.locals, ...marklessRowItems(bound, context.graph, route) } } : context;']
+			: []),
 		// The composer's instance path rides the callback id, so the callback runs on the page graph; this scope would qualify it twice.
 		...(rowed && keyedCallbackRows
 			? [
-					'			if (route.callbackRowPieces !== undefined) return context.invokeSymbol((context.graph?.marklessInstancePath || "") + route.callbackSymbolId, { ...context, graph: marklessRowBoundCallbackGraph(bound, context.graph, route.callbackRowPieces), event: context.event, args });',
+					`			if (route.callbackRowPieces !== undefined) return context.invokeSymbol((context.graph?.marklessInstancePath || "") + route.callbackSymbolId, { ...${caller}, graph: marklessRowBoundCallbackGraph(bound, context.graph, route.callbackRowPieces), event: context.event, args });`,
 				]
 			: []),
-		`			return context.invokeSymbol(${rowed ? 'marklessRowBoundCallbackId(bound, context.graph, route.callbackSymbolId)' : '(context.graph?.marklessInstancePath || "") + route.callbackSymbolId'}, { ...context, graph: context.graph?.marklessPageGraph ?? context.graph, event: context.event, args });`,
+		`			return context.invokeSymbol(${rowed ? 'marklessRowBoundCallbackId(bound, context.graph, route.callbackSymbolId)' : '(context.graph?.marklessInstancePath || "") + route.callbackSymbolId'}, { ...${caller}, graph: ${callbackWriters ? 'route.writerPieces === undefined ? context.graph?.marklessPageGraph ?? context.graph : marklessRowWriterGraph(bound, context.graph, route.writerPieces)' : 'context.graph?.marklessPageGraph ?? context.graph'}, event: context.event, args });`,
 		'		},',
 		'	};',
 		'	return capture;',

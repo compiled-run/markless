@@ -110,6 +110,17 @@ export function marklessRowBoundCallbackGraph<T extends { readonly marklessRowHo
 	return { ...graph, marklessRowHostPath: segments.slice(0, at).join('') };
 }
 
+/** The page graph a callback written in a keyed row runs on, still saying which row its writer stands in. */
+export function marklessRowWriterGraph(
+	bound: RowBoundRow,
+	graph: { readonly marklessRowHostPath?: string; readonly marklessPageGraph?: object; readonly marklessWidgetHostGraph?: object },
+	pieces: number,
+): object {
+	const page = graph.marklessPageGraph ?? graph;
+	const { marklessRowHostPath } = marklessRowBoundCallbackGraph(bound, graph, pieces);
+	return { ...page, marklessRowHostPath, marklessWidgetHostGraph: graph.marklessWidgetHostGraph ?? page };
+}
+
 type RowLocalRoute = {
 	readonly rowPiece?: number;
 	readonly rows?: ReadonlyArray<{
@@ -152,6 +163,20 @@ export function marklessRowLocal(
 				: items.find((candidate) => String(valueAt(candidate, step.keyPath)) === key);
 	}
 	return item;
+}
+
+/** The row items a callback reads by name, for a call from a row of the component it was handed to. */
+export function marklessRowItems(
+	bound: RowBoundRow,
+	graph: Parameters<typeof marklessRowLocal>[1],
+	route: { readonly rowPiece?: number; readonly rowItems?: ReadonlyArray<{ readonly name: string } & RowLocalRoute> },
+): Record<string, unknown> {
+	return Object.fromEntries(
+		(route.rowItems ?? []).map((item) => [
+			item.name,
+			marklessRowLocal(bound, graph, { rowPiece: route.rowPiece, rows: item.rows }),
+		]),
+	);
 }
 
 // The keys of one piece's rows, outermost first, matched edge by edge from the end as marklessRowBoundPath matches them.

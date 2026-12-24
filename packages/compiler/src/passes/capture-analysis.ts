@@ -90,8 +90,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		}),
 	);
 	const localSymbols = input.symbolResolver.symbols.map((symbol) => {
+		const inOwnRow = writtenInOwnRow(symbol, input);
 		// The flip of an @if a caller opens reads props by the routes its branch record carries, never through an edge's binding.
-		const captureSlots = input.callerOpened?.has(symbol.id) ? [] : symbolCaptureSlots(symbol, input, semantics);
+		const captureSlots = input.callerOpened?.has(symbol.id) ? [] : symbolCaptureSlots(symbol, inOwnRow ? { ...input, inOwnRow } : input, semantics);
 		const firstOwner = captureSlots[0]?.owner;
 		const start = handlerSourceStart(symbol, input);
 		return {
@@ -122,6 +123,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			...(symbolTouchesPageSpaceGraph(symbol, captureSlots)
 				? { touchesPageSpaceGraph: true as const }
 				: {}),
+			...(inOwnRow ? { inOwnRow } : {}),
 			captureSlots,
 		};
 	});
@@ -180,6 +182,18 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		extractedSymbols,
 		diagnostics,
 	};
+}
+
+function writtenInOwnRow(symbol: PlannedSymbol, input: CaptureAnalysisInput): true | undefined {
+	if (symbol.kind === 'callback-prop') {
+		const edge = input.semanticGraph.componentEdges.find((each) => each.id === symbol.componentEdgeId);
+		return edge && edge.keyedRepeatScopeIds.length > 0 ? true : undefined;
+	}
+	return symbol.kind === 'event-handler'
+		? input.semanticGraph.events.find(
+				(event) => event.hostNodeId === symbol.hostNodeId && event.eventName === symbol.eventName,
+			)?.inKeyedRow
+		: undefined;
 }
 
 /**
@@ -244,11 +258,13 @@ function symbolTouchesPageSpaceGraph(
 }
 
 function importedCaptureSymbols(
-	input: CaptureAnalysisInput,
+	moduleInput: CaptureAnalysisInput,
 	semantics: SymbolSourceSemanticsReader,
 ): CaptureAnalysisArtifact['extractedSymbols'] {
-	return (input.symbols ?? []).flatMap((symbol) => {
+	return (moduleInput.symbols ?? []).flatMap((symbol) => {
 		if (!symbol.captureSymbol || !symbol.componentEdgeId) return [];
+		const { inOwnRow } = symbol.captureSymbol;
+		const input = inOwnRow ? { ...moduleInput, inOwnRow } : moduleInput;
 		const edge = input.semanticGraph.componentEdges.find(
 			(candidate) => candidate.id === symbol.componentEdgeId,
 		);
@@ -1367,7 +1383,7 @@ function resolvePropCaptureRoute(
 	}
 	if (prop.kind === 'callback' && forwardedPath.length === 0 && readPath.length === 0) {
 		const callbackSymbol = input.symbolResolver.symbols.find(
-			(symbol) =>
+			(symbol): symbol is CallbackPropSymbol =>
 				symbol.kind === 'callback-prop' &&
 				symbol.componentEdgeId === edge.id &&
 				symbol.propName === propName,
@@ -1383,6 +1399,10 @@ function resolvePropCaptureRoute(
 				componentEdgePath: edgePathIds,
 				callbackSymbolId: callbackSymbol.id,
 				...(composerPath ? { composerPath } : {}),
+				...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(callbackSymbol)
+					? { writerPieces: edgeIndex }
+					: {}),
+				...callbackRowItems(callbackSymbol.source, edge, input),
 			};
 		}
 	}
@@ -1391,10 +1411,10 @@ function resolvePropCaptureRoute(
 	if (rowItem && deriveRead && edgeIndex === componentEdgePath.length - 1)
 		return ownInstancePropRoute(terminalEdgeId, edgePathIds, deriveRead);
 	const rows =
-		rowItem && edge.keyedRepeatScopeIds.length > 1
+		rowItem && (edge.keyedRepeatScopeIds.length > 1 || input.inOwnRow)
 			? nestedRowSteps(rowItem.itemName, edge, input)
 			: undefined;
-	if (rowItem && (edge.keyedRepeatScopeIds.length < 2 || rows))
+	if (rowItem && ((edge.keyedRepeatScopeIds.length < 2 && !input.inOwnRow) || rows))
 		return {
 			kind: 'row-local',
 			componentEdgeId: terminalEdgeId,
@@ -1415,6 +1435,33 @@ function resolvePropCaptureRoute(
 			? { unroutableHandler: prop.unroutableHandler }
 			: {}),
 	};
+}
+
+type CallbackPropSymbol = Extract<PlannedSymbol, { readonly kind: 'callback-prop' }>;
+
+function usesOwnInstance(symbol: CallbackPropSymbol): boolean {
+	return [...(symbol.reads ?? []), ...(symbol.writes ?? [])].some(
+		({ graphNodeId }) => protocolInstanceQualifies(graphNodeId) === true,
+	);
+}
+
+function callbackRowItems(
+	source: string,
+	edge: SemanticComponentEdge,
+	input: CaptureAnalysisInput,
+): Pick<Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>, 'rowItems' | 'rowEdgeId'> {
+	if (!input.inOwnRow || edge.keyedRepeatScopeIds.length === 0) return {};
+	const { freeNames } = rowLocalReader(input).read(source);
+	const names = new Set(
+		input.semanticGraph.keyedRepeats
+			.filter((repeat) => edge.keyedRepeatScopeIds.includes(repeat.id) && freeNames.has(repeat.itemName))
+			.map((repeat) => repeat.itemName),
+	);
+	const rowItems = [...names].flatMap((name) => {
+		const rows = nestedRowSteps(name, edge, input);
+		return rows ? [{ name, rows }] : [];
+	});
+	return rowItems.length > 0 ? { rowItems, rowEdgeId: edge.id } : {};
 }
 
 // An edge prop that is the item of a keyed row the edge renders in, or a static member path on it.
@@ -1492,9 +1539,7 @@ function readsOnlyRowLocals(
 				: [],
 		),
 	);
-	let reader = rowLocalReaders.get(input);
-	if (!reader) rowLocalReaders.set(input, (reader = createSymbolSourceSemanticsReader()));
-	const semantics = reader.read(source);
+	const semantics = rowLocalReader(input).read(source);
 	return (
 		!semantics.analysisFailed &&
 		semantics.freeNames.size > 0 &&
@@ -1503,6 +1548,12 @@ function readsOnlyRowLocals(
 }
 
 const rowLocalReaders = new WeakMap<CaptureAnalysisInput, SymbolSourceSemanticsReader>();
+
+function rowLocalReader(input: CaptureAnalysisInput): SymbolSourceSemanticsReader {
+	let reader = rowLocalReaders.get(input);
+	if (!reader) rowLocalReaders.set(input, (reader = createSymbolSourceSemanticsReader()));
+	return reader;
+}
 
 function withAbsentUse(route: CaptureSlotRoute, use: RefusedAbsentUse | null): CaptureSlotRoute {
 	return route.kind === 'unsupported-opaque' && route.absentProp && use !== null
