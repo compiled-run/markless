@@ -723,6 +723,15 @@ field, a checkbox, a select, a picked date) the visitor's version stays as it is
 and the write is dropped. A caret the handler places with `setSelectionRange` or
 `select` stays where later typing put it.
 
+Every write to a field lands unless it answers text changed since. Two do: one
+made by a handler of that field for an event before the later edit, and a loaded
+value painted again after a save the edit came after (spec 12). A write from
+anywhere else lands, whatever still runs: a Clear button, Escape, a timer. A
+handler that hands its event on, or that is not compiled to run with the note,
+cannot be told from another writer; the typed text stays while it runs.
+Choosing a radio button unchecks the one before it without an event, and that
+one's handler still finds it checked.
+
 The semantic graph pass records on each event record which properties its
 handlers read or write (`fieldReads`: `value`, `checked`, `selectedIndex`,
 `selectionStart`, `selectionEnd`, `valueAsDate`, `valueAsNumber`), through
@@ -742,7 +751,8 @@ callback that passes the event to a function, a handler passed through a
 component to an element that has its own handler for the same event, unless that
 one reads the field too, and `onDocument*` and `onWindow*` handlers. These read
 the field as it stands. Validated by `packages/compiler/test/event-field-reads.test.ts`,
-`packages/bundler/test/field-capture.test.ts` and
+`packages/bundler/test/field-capture.test.ts`,
+`packages/web/test/field-writes.test.ts` and
 `packages/router/test/vite/palette-port.test.ts`.
 
 ### A received callback as the handler

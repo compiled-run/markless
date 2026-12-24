@@ -57,6 +57,7 @@ import { asNodes, getIdentifierName, isNode, walkNode, type AnyNode } from '../a
 import { parseJavaScriptModule } from '../js-ast.ts';
 import {
 	asyncComputedGraphNodeIds,
+	mayComeFromLoadedValue,
 	browserGraphReads,
 	browserReadPath,
 } from '../artifact-helpers/graph-paths.ts';
@@ -2844,6 +2845,8 @@ export type DomBindingEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'dom-update' }>;
 	/** The authored file the binding was extracted from; names the map. */
 	readonly sourceFileName: string;
+	/** The value can be a loaded one, which a reload after a save paints again. */
+	readonly mayBeLoaded: boolean;
 };
 
 type DomUpdateTarget = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>['target'];
@@ -2886,7 +2889,7 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 					functionDeclarationNode(
 						exportName,
 						['context'],
-						[returnStatementNode(domJournalEntryNode(input.symbol))],
+						[returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded))],
 					),
 				),
 			];
@@ -2952,9 +2955,13 @@ function domTextLeafBody(exportName: string, hostNodeId: string): EmissionNode[]
 	];
 }
 
+// What a person changes on a form control: a write that may paint a loaded value names it, so a reload keeps a later edit.
+const PERSON_EDITED: ReadonlySet<string> = new Set(['value', 'checked', 'selected']);
+
 /** The AST twin of `domJournalEntryProperties`, property for property. */
 function domJournalEntryNode(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'dom-update' }>,
+	mayBeLoaded: boolean,
 ): EmissionNode {
 	const locator = domLocatorNode(symbol.hostNodeId);
 	const target = symbol.target;
@@ -2978,6 +2985,9 @@ function domJournalEntryNode(
 			propertyNode('locator', locator),
 			propertyNode('name', literalNode(target.name)),
 			propertyNode('value', domUpdateValueNode()),
+			...(mayBeLoaded && PERSON_EDITED.has(target.name)
+				? [propertyNode('graphNodeId', optionalMemberNode(memberChainNode('context.domUpdate'), 'graphNodeId'))]
+				: []),
 		]);
 	}
 
@@ -9745,7 +9755,11 @@ export function buildSymbolModuleEmission(
 	}
 
 	if (symbol.kind === 'dom-update') {
-		return buildDomBindingEmission({ symbol, sourceFileName: input.sourceFileName });
+		return buildDomBindingEmission({
+			symbol,
+			sourceFileName: input.sourceFileName,
+			mayBeLoaded: mayComeFromLoadedValue(input.semanticGraph, symbol.graphNodeId),
+		});
 	}
 
 	if (symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') {

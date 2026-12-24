@@ -8,6 +8,7 @@ export default function Note({ url }: PageProps) @{
 
 	<main data-page="note">
 		<p data-said>{said}</p>
+		<button type="button" data-export onClick={async () => { await fetch('/api/note?slow'); }}>Export</button>
 		@try {
 			<form method="post" action="/api/note" data-form>
 				<input name="title" aria-label="Title" value={note.title} data-title />

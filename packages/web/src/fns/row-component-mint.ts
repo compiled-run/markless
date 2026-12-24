@@ -111,6 +111,17 @@ export type MintedRow = {
 	replaced?: ReadonlyArray<ResumeDomNode>;
 };
 
+/** A row built and not registered yet. */
+type WaitingRow = {
+	readonly row: MintedRow;
+	/** What the live row it replaces shows. */
+	readonly from?: RenderedFrom;
+	/** Puts it in place of the live row, answering false once that row has left; absent for a row the list places itself. */
+	readonly place?: () => boolean;
+	/** The live row it replaces was itself never registered. */
+	readonly unregistered?: boolean;
+};
+
 export type RowComponentMintApi = {
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
@@ -164,10 +175,8 @@ export function marklessRowComponentMint(
 		if (!items) renderedItems.set(listOf(repeat), (items = new Map()));
 		return items;
 	};
-	// Rows built but not yet registered. A repeat asked to build twice before the
-	// flush behind it runs - a second write in one statement - must not drop the
-	// first batch's registration on the floor.
-	let awaitingCommit: MintedRow[] = [];
+	// Per list, one waiting row a key: a second write before the flush takes the place of the first one's row and leaves the others'.
+	let waiting = new Map<Map<unknown, ResumeRowRoot>, Map<unknown, WaitingRow>>();
 	// A placed row is clickable before commit registers its events; the container's listener waits on this set.
 	let releaseRegistering: ((committed: boolean) => void) | undefined;
 	let heldNodes = new Set<unknown>();
@@ -193,8 +202,8 @@ export function marklessRowComponentMint(
 			resolve(committed);
 		};
 	};
-	// Stale rows swap in from the commit, so they land with the flush's other writes.
-	let awaitingPlacement: Array<() => void> = [];
+	// A kept row's new props are written from the commit, so they land with the flush's other writes.
+	let awaitingWrites: Array<() => void> = [];
 	let surface: PrerenderDataSurface | undefined;
 	let surfacePromise: Promise<PrerenderDataSurface> | undefined;
 	const primeSurface = (): void => {
@@ -244,6 +253,7 @@ export function marklessRowComponentMint(
 			// only a warm build skips the wait.
 			try {
 				const preparedRows = new Map<unknown, MintedRow>();
+				const built = new Map<unknown, WaitingRow | undefined>();
 				prepared.set(listOf(repeat), preparedRows);
 				const rowGraph = graph,
 					rowHost = host,
@@ -271,7 +281,7 @@ export function marklessRowComponentMint(
 						sameOuter(from)
 					);
 				};
-				const built =
+				const building =
 					repeat.rowComponent &&
 					rowGraph &&
 					rowHost &&
@@ -320,13 +330,17 @@ export function marklessRowComponentMint(
 											};
 											const liveRow = live.get(rowKey);
 											return marklessThen(renderComponentRow(rowInput), (after) => {
-												if (!liveRow) {
-													preparedRows.set(rowKey, placeMintedRow(rowInput, after));
-													return undefined;
-												}
-												const from = renderedFrom(rowKey);
+												const wait = (next: WaitingRow | undefined): void => {
+													built.set(rowKey, next);
+													if (next) preparedRows.set(rowKey, next.row);
+												};
+												if (!liveRow) return wait({ row: placeMintedRow(rowInput, after) });
+												const earlier = waiting.get(live)?.get(rowKey);
+												const unregistered = !!earlier && (!earlier.place || earlier.unregistered);
+												const from = earlier?.place ? earlier.from : renderedFrom(rowKey);
 												// A row that is one component and only moved changes only the props that read its index: a child with state follows them and keeps it.
 												const moved =
+													!unregistered &&
 													!repeat.rowComponent?.rowChunkId &&
 													sameItem(from?.[0], item, 0) &&
 													sameOuter(from) &&
@@ -342,25 +356,27 @@ export function marklessRowComponentMint(
 															}),
 													(before) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
-														if (before && (moved || !rowIsStale(rowGraph, parent, repeat, before, after, liveRow)))
+														if (!unregistered && before && (moved || !rowIsStale(rowGraph, parent, repeat, before, after, liveRow))) {
+															wait(undefined);
 															return marklessThen(followRowItem(rowInput, after), (write) => {
-																if (write) awaitingPlacement.push(write);
+																if (write) awaitingWrites.push(write);
 															});
+														}
 														// A wrapped child is built again inside the row it stands in, so the row's own elements and focus stay.
 														const swap =
 															before && repeat.rowComponent?.slotPath && liveRow.nodeType === 1
 																? placeMintedChild(rowInput, before, after, liveRow)
 																: undefined;
-														if (swap) {
-															preparedRows.set(rowKey, swap.row);
-															awaitingPlacement.push(swap.place);
-															return;
-														}
-														const row = placeMintedRow(rowInput, after);
-														preparedRows.set(rowKey, row);
-														awaitingPlacement.push(() =>
-															replaceRow(parent, liveRow, row, rowKey, live, registerRow),
-														);
+														const row = swap?.row ?? placeMintedRow(rowInput, after);
+														const place =
+															swap?.place ?? (() => replaceRow(parent, liveRow, row, rowKey, live, registerRow));
+														wait({
+															row,
+															from,
+															unregistered,
+															// A later write may have taken the row off the list.
+															place: () => live.get(rowKey) === liveRow && (place(), true),
+														});
 													},
 												);
 											});
@@ -369,20 +385,26 @@ export function marklessRowComponentMint(
 								),
 							)
 						: undefined;
-				return marklessThen(built, () => {
-					awaitingCommit = [...awaitingCommit, ...preparedRows.values()];
+				return marklessThen(building, () => {
+					const rows = waiting.get(live) ?? new Map<unknown, WaitingRow>();
+					waiting.set(live, rows);
+					for (const [rowKey, next] of built) {
+						if (next) rows.set(rowKey, next);
+						else rows.delete(rowKey);
+					}
 					if (preparedRows.size > 0) holdRegistering(preparedRows.values());
 					return async () => {
 						prepared.delete(listOf(repeat));
-						const settling = awaitingCommit;
+						const settling = [...waiting.values()].flatMap((rows) => [...rows.values()]);
 						const release = releaseRegistering;
-						awaitingCommit = [];
+						waiting = new Map();
 						releaseRegistering = undefined;
 						heldNodes = new Set();
 						let committed = false;
 						try {
-							for (const place of awaitingPlacement.splice(0)) place();
-							for (const row of settling) await row.commit();
+							for (const write of awaitingWrites.splice(0)) write();
+							const placed = settling.filter(({ place }) => !place || place());
+							for (const { row } of placed) await row.commit();
 							committed = true;
 						} finally {
 							release?.(committed);

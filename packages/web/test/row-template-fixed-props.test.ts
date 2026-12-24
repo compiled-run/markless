@@ -78,3 +78,17 @@ test('a prop passed on through a second component stops following it where the f
 	)!;
 	expect(outer.propRoutes).toEqual([]);
 });
+
+test('an @empty arm always stands, reading a prop with no live route from the child itself', () => {
+	const emptyArm = {
+		html: '<li>No <!--markless-slot:0--></li>',
+		textSlots: [{ path: [0, 1], graphNodeId: 'prop:props', graphPath: ['tag'] }],
+	};
+	const mapped = marklessCsrRemapChildKeyedRepeat(
+		{ ...repeat, emptyArm } as never,
+		[items, { name: 'tag', kind: 'opaque', rowItem: true }] as never,
+		'c0:',
+		'c0:',
+	);
+	expect(mapped?.emptyArm?.textSlots).toEqual([{ path: [0, 1], graphNodeId: 'c0:prop:props', graphPath: ['tag'] }]);
+});

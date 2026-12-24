@@ -3,6 +3,7 @@ import {
 	decodePayloadScriptsWithVersion,
 	type EncodedPayloadScripts,
 } from '../../serializer/src/protocol-client.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-compiled-mark.ts';
 import { setDataField } from '../../serializer/src/value-own-field.ts';
 import { marklessInstancePath } from './fns/instance-scope.ts';
 import { bindDefinitions, cloneValue, moduleHref, sameValue } from './fns/shared-instances.ts';
@@ -175,7 +176,7 @@ export async function carryKeptParts(input: {
 /** Writes a region's payload scripts out in full through its own route module, when they refer to compiled records. */
 export async function fillRecords(region: Element, resumeAttribute: string): Promise<void> {
 	const refers = (type: string) =>
-		region.querySelector(`script[type="${type}"]`)?.textContent?.includes('"compiled":{') === true;
+		region.querySelector(`script[type="${type}"]`)?.textContent?.includes(COMPILED_RECORDS_MARK) === true;
 	if (!refers('markless/state') && !refers('markless/view')) return;
 	const url = region.querySelector(`[${resumeAttribute}]`)?.getAttribute(resumeAttribute);
 	const route = url

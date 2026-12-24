@@ -241,7 +241,7 @@ type Repeats = {
 	/** Each record referred to more than once, with the nearest record every way to it goes through. */
 	readonly again: ReadonlyMap<number, number>;
 	readonly onceOf: ReadonlyMap<number, ReadonlyArray<number>>;
-	/** How many records with a `once` list nest in this one, itself counted. */
+	/** The most records with a `once` list on one way down from this one, itself counted. */
 	readonly heights: ReadonlyMap<number, number>;
 };
 
@@ -295,18 +295,13 @@ function repeatsOf(root: number, byId: ReadonlyMap<number, SerializedRecord>): R
 		again.set(id, holder);
 		onceOf.set(holder, [...(onceOf.get(holder) ?? []), id]);
 	}
+	// Over all it reaches: a holder that reaches another one, by whatever way, never shares its height.
 	const heights = new Map<number, number>();
 	for (const id of finished) {
-		if (!onceOf.has(id)) continue;
-		const height = (heights.get(id) ?? 0) + 1;
-		heights.set(id, height);
-		for (let up = id; up !== root;) {
-			up = above.get(up)!;
-			if (onceOf.has(up)) {
-				heights.set(up, Math.max(heights.get(up) ?? 0, height));
-				break;
-			}
-		}
+		let height = 0;
+		const record = byId.get(id);
+		if (record) forEachRef(record, (child) => (height = Math.max(height, heights.get(child) ?? 0)));
+		heights.set(id, height + (onceOf.has(id) ? 1 : 0));
 	}
 	return { again, onceOf, heights };
 }

@@ -81,6 +81,25 @@ export function asyncComputedGraphNodeIds(
 	);
 }
 
+/**
+ * Whether a value is a loaded one or can be worked out from one, as far as this file knows: what a prop or a helper
+ * from another file brings is decided there, so it counts.
+ */
+export function mayComeFromLoadedValue(
+	graph: Pick<SemanticGraphArtifact, 'graphBindings'> | undefined,
+	graphNodeId: string,
+	seen: ReadonlySet<string> = new Set(),
+): boolean {
+	const binding = graph?.graphBindings.find(({ id }) => id === graphNodeId);
+	if (!binding || binding.kind === 'prop') return true;
+	if (binding.kind !== 'computed') return false;
+	if (binding.async || binding.asyncCapable || !binding.dependencies) return true;
+	const within = new Set(seen).add(graphNodeId);
+	return binding.dependencies.some(
+		(read) => !within.has(read.graphNodeId) && mayComeFromLoadedValue(graph, read.graphNodeId, within),
+	);
+}
+
 // The one path browser code reads a graph node under: an async computed's is its snapshot's value.
 export function browserReadPath(
 	graphNodeId: string,

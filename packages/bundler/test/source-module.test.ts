@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { ASYNC_PROTOCOL_VERSION, STORAGE_PROTOCOL_VERSION } from '@markless/serializer';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-compiled-mark.ts';
 import { marklessWriteScalar } from '../../web/src/fns/write-scalar.ts';
 import { marklessUpdateText } from '../../web/src/fns/update-text.ts';
 import { marklessWhenLoaded } from '../../web/src/fns/resident-load.ts';
@@ -92,6 +93,34 @@ test('a full-resume wake whose page an in-place navigation swapped while its cod
 	expect(await wake()).toEqual({ resumed: 1, adopted: 1 });
 	expect(await wake('@markless/core/web/resume')).toEqual({ resumed: 0, adopted: 1 });
 	expect(await wake('@markless/web/fns/streamed-arms')).toEqual({ resumed: 0, adopted: 0 });
+});
+
+test('a wake whose page was swapped while the code of its records loaded writes none of them into the next page', async () => {
+	const source = emitResumeModule({ ...baseInput, needsFullResume: true, linkedRowComponents: true, renderDataId: 'virtual:render', compiledRecordsId: 'virtual:records' })
+		.replace(/^import .*;$/gm, '')
+		.replace(/export /g, '')
+		.replace(/\bimport\(/g, 'loadModule(');
+	const written = async (swaps: boolean) => {
+		const root: Record<string, unknown> = {
+			__mL: {},
+			querySelector: () => ({ textContent: COMPILED_RECORDS_MARK }),
+		};
+		const pages: unknown[] = [];
+		const loadModule = async (id: string) => {
+			if (swaps && id === 'virtual:records') root.__mL = {};
+			return {
+				marklessWriteRecords: () => pages.push(root.__mL),
+				resumeFromPayloadDocument: async () => ({ runtime: { dispatch: async () => undefined } }),
+			};
+		};
+		const resume = new Function('loadModule', `${source}\nreturn resumeContainerEvent;`)(loadModule) as (
+			input: unknown,
+		) => Promise<void>;
+		await resume({ root, event: { type: 'click' } });
+		return pages.length;
+	};
+	expect(await written(false)).toBe(1);
+	expect(await written(true)).toBe(0);
 });
 
 // The execution log forwards a click that leaves the page only to record it; booting the runtime then fetches its code for a page about to go.

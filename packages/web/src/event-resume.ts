@@ -12,9 +12,9 @@ import { marklessAttributeValue, marklessWriteAttribute } from './dom-attribute.
 import { pageNodes } from './resume-anchor-census.ts';
 import {
 	marklessControlEditsRead,
-	marklessControlWriteHeld,
 	marklessNoteArrivingControlEdits,
 	marklessNoteControlEdits,
+	marklessPaintProperty,
 } from './control-edit-hold.ts';
 import { marklessRunAtCurrentTarget } from './event-current-target.ts';
 import type {
@@ -401,7 +401,7 @@ async function dispatchEvent(input: {
 
 	const propagation = trackPropagationStops(input.event);
 	let stopAfterElement: EventResumeDomElement | undefined;
-	const releaseControlEdits = marklessNoteControlEdits(input.event.target);
+	const releaseControlEdits = marklessNoteControlEdits(input.event.target, input.event);
 	// Another dispatch's flush may land while this one's handler still loads.
 	const releaseArrivingEdits = marklessNoteArrivingControlEdits(input.event);
 	try {
@@ -567,10 +567,7 @@ function applyDomJournalEntry(
 		marklessWriteAttribute(target, entry.name, marklessAttributeValue(entry.name, entry.value));
 		return;
 	}
-	if (entry.type === 'setProp') {
-		if (marklessControlWriteHeld(target, entry.name, entry.value)) return;
-		(target as Record<string, unknown>)[entry.name] = entry.value;
-	}
+	if (entry.type === 'setProp') marklessPaintProperty(target, entry.name, entry.value, entry.graphNodeId);
 }
 
 function materializeDomLocators(

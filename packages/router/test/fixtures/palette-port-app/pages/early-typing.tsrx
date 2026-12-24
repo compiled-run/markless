@@ -8,6 +8,8 @@ export default function EarlyTyping() @{
 	let query = state('first');
 	let upper = state('');
 	let saved = state('');
+	let draft = state('old');
+	let started = state(0);
 	const command = element<HTMLInputElement>();
 	<main>
 		<input id="target" onInput={(event) => {
@@ -55,6 +57,17 @@ export default function EarlyTyping() @{
 			log = `${log} caret${end}`;
 		}} />
 		<EarlyField id="child" onInput={(event) => { log = `${log} ${(event.target as HTMLInputElement).value}`; }} />
+		<input id="draft" value={draft} onInput={async (event) => {
+			const { value } = event.currentTarget;
+			started++;
+			await new Promise((resolve) => setTimeout(resolve, 3000));
+			log = `${log} ${value}`;
+		}} onKeyDown={(event) => { if (event.key === 'Escape') draft = ''; }} />
+		<button id="clear" onClick={() => { draft = ''; }}>clear</button>
+		<input type="radio" name="size" id="small" onChange={(event) => { log = `${log} ${event.currentTarget.checked}`; }} />
+		<input type="radio" name="size" id="large" onChange={(event) => { log = `${log} ${event.currentTarget.checked}`; }} />
+		<p id="started">{started}</p>
+		<p id="draft-state">{draft}</p>
 		<button id="save" onClick={() => { log = `${log} save:${query}`; }}>save</button>
 		<p id="log">{log}</p>
 		<p id="shown">{query}</p>

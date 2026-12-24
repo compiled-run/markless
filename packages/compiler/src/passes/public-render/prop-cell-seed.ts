@@ -114,7 +114,7 @@ function derivePropReads(
 	);
 }
 
-// A row the browser builds fills its template's plain prop slots from the bag, unless the caller routes the prop live.
+// A row or @empty arm the browser builds fills its template's plain prop slots from the bag, unless the caller routes the prop live.
 function rowSlotPropReads(
 	input: PublicRenderModuleInput,
 	componentName: string,
@@ -127,13 +127,11 @@ function rowSlotPropReads(
 		),
 	);
 	return (input.protocolView.keyedRepeats ?? []).flatMap((repeat) => {
-		const template = owned.has(repeat.id) ? repeat.rowTemplate : undefined;
-		if (!template) return [];
-		const branches = template.branchSlots ?? [];
-		const slots = [template, ...branches.flatMap((branch) => branch.arms)].flatMap((markup) => [
-			...(markup.textSlots ?? []),
-			...(markup.attributeSlots ?? []),
-		]);
+		if (!owned.has(repeat.id)) return [];
+		const branches = repeat.rowTemplate?.branchSlots ?? [];
+		const slots = [repeat.rowTemplate, repeat.emptyArm, ...branches.flatMap((branch) => branch.arms)].flatMap(
+			(markup) => [...(markup?.textSlots ?? []), ...(markup?.attributeSlots ?? [])],
+		);
 		return [...branches, ...slots].flatMap((slot) =>
 			'graphNodeId' in slot ? [{ graphNodeId: slot.graphNodeId, path: slot.graphPath }] : [],
 		);

@@ -1,5 +1,6 @@
 import type { AsyncComputedPlane } from '@markless/runtime';
 import { NODE_BLOCKED } from '@markless/runtime/graph-async-load';
+import type { FragmentHistoryState } from '../../../router/src/vite/entries/fragment-entry.ts';
 import { REPLACE_ATTRIBUTE } from '../../../router/src/link-attributes.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
@@ -52,7 +53,7 @@ export function marklessAskPage(context: AskContext, graphNodeId: string): Promi
 				ahead = undefined;
 				latest = runs;
 				const waiting = waitingNodeIds(context).filter((waitingId) => !runs.has(waitingId));
-				return askPage(address, runs, waiting);
+				return askPage(address, runs, waiting, () => pageAddress(context));
 			}),
 		};
 		asking = started;
@@ -92,12 +93,22 @@ function pageAddress(context: AskContext): string {
 	return pageKey(props?.url instanceof URL ? props.url : location);
 }
 
-async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>, waiting: ReadonlyArray<string>): Promise<Answers> {
+async function askPage(
+	own: string,
+	runs: ReadonlyMap<string, AbortSignal>,
+	waiting: ReadonlyArray<string>,
+	shown: () => string,
+): Promise<Answers> {
 	// The origin is spelled out: a path that starts with // would name another host.
 	let url = new URL(location.origin + own);
 	const { pathname } = url;
 	// A newer run asks again itself, and a page the visitor is already leaving takes them nowhere else.
-	const moot = () => location.pathname !== pathname || [...runs.values()].every((signal) => signal.aborted);
+	// A pressed link changes the address only once its page arrives; until then its history entry waits.
+	const moot = () =>
+		location.pathname !== pathname ||
+		(shown() !== own && shown() !== pageKey(url)) ||
+		!!(history.state as FragmentHistoryState)?.__marklessFragment?.waiting ||
+		[...runs.values()].every((signal) => signal.aborted);
 	const asked = new Set<string>();
 	for (;;) {
 		const address = pageKey(url);
@@ -124,9 +135,9 @@ async function askPage(own: string, runs: ReadonlyMap<string, AbortSignal>, wait
 			return byId;
 		}
 		if (moot()) return undefined;
-		// Only the browser can read where this one points, so it loads the page's address as a document.
+		// Only the browser can read where this one points, so it loads the page's address as a document. Not reload(), which sends a form again.
 		if (pointed === null) {
-			location.reload();
+			location.replace(location.origin + address);
 			return undefined;
 		}
 		url = new URL(pointed, url);

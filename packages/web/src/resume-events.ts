@@ -656,7 +656,7 @@ export function createEventWiring(input: {
 		}
 		const propagation = trackPropagationStops(event, options.propagationStopped);
 		let stopAfterElement: ResumeDomElement | undefined;
-		const releaseControlEdits = marklessNoteControlEdits(target);
+		const releaseControlEdits = marklessNoteControlEdits(target, event);
 		try {
 			for (const matched of path) {
 				if (stopAfterElement && matched.element !== stopAfterElement) return;

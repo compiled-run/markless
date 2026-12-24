@@ -254,3 +254,20 @@ test('an object a cell also holds outside the value stays one object', () => {
 	expect(first.page.owner).toBe(first.owner);
 	expect(back).toEqual(decoded(state));
 });
+
+test('an object held twice stays itself when a record between its two uses holds an equal one twice', () => {
+	const page = () => {
+		const address = { city: 'Oslo' };
+		const own = { city: 'Oslo' };
+		const buyer = { home: own, mail: own };
+		return { order: { billing: address, buyer, shipping: address }, buyer };
+	};
+	const [first] = decoded(served(cellsOf([{ page: page() }, { view: page() }]))) as [
+		{ page: ReturnType<typeof page> },
+	];
+	const { order, buyer } = first.page;
+	expect(order.buyer).toBe(buyer);
+	expect(buyer.home).toBe(buyer.mail);
+	expect(order.shipping).toBe(order.billing);
+	expect(order.shipping).not.toBe(buyer.mail);
+});

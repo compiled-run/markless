@@ -221,6 +221,8 @@ export type DomJournalEntry =
 			readonly locator: string;
 			readonly name: string;
 			readonly value: unknown;
+			/** On a form control's own property: the value it paints, when that can be a loaded one. */
+			readonly graphNodeId?: string;
 	  }
 	| {
 			readonly type: 'insertRange';
@@ -394,6 +396,8 @@ export type RuntimeGraph = {
 	/** Code outside the graph changed the value at `path` in place; everything reading it updates. */
 	readonly changed: (change: RuntimeGraphChange) => void;
 	readonly subscribe: (subscription: RuntimeGraphSubscription) => () => void;
+	/** Whether a value was ever stored for `graphNodeId`, `undefined` included. */
+	readonly holds?: (graphNodeId: string) => boolean;
 	/** How many subscriptions are registered on `graphNodeId`. */
 	readonly subscriptionCount?: (graphNodeId: string) => number;
 	/**
@@ -1021,6 +1025,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 				held = undefined;
 			};
 		},
+		holds: (graphNodeId) => cells.has(graphNodeId),
 		subscriptionCount: (graphNodeId) => subscriptionsByNode.get(graphNodeId)?.length ?? 0,
 		pullBeforeRead(graphNodeId, pull) {
 			// The pull writes the node itself, so the initializer answers what it held before.

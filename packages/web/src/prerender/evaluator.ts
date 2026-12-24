@@ -891,6 +891,8 @@ function marklessPlacedInstanceRead(
 
 // Per live graph, the component instances its last re-render placed on the page.
 const mountedInstances = new WeakMap<RuntimeGraph, Set<string>>();
+// Instances a render of the flush pass still running drew afresh: on the page, their cells perhaps not written yet.
+const drawnThisPass = new WeakMap<RuntimeGraph, Set<string>>();
 // Rows the browser built after the last re-render, by page-space row path: what they hold is on the page too.
 const mintedRows = new WeakMap<RuntimeGraph, Set<string>>();
 const pageGraphOf = (graph: RuntimeGraph) =>
@@ -933,9 +935,14 @@ function marklessChildNotYetLive(
 	if (!definition) return false;
 	const mounted = mountedInstances.get(graph);
 	if (mounted && !mounted.has(instancePrefix) && !inMintedRow(graph, instancePrefix)) return true;
-	// Another @if the same press opens may have drawn it and not written its cells yet, so being placed says nothing alone.
+	// Another @if the same press opens may have drawn it and not written its cells yet; any other placed instance is live, whatever it holds.
+	if (mounted && !drawnThisPass.get(pageGraphOf(graph))?.has(onPage(graph, instancePrefix))) return false;
 	const ids = instanceCellIds(surface, definition, instancePrefix, new Set());
-	return ids.length > 0 && ids.every((id) => graph.read(id) === undefined);
+	const page = pageGraphOf(graph);
+	return (
+		ids.length > 0 &&
+		ids.every((id) => graph.read(id) === undefined && (!!mounted || !page.holds?.(onPage(graph, id))))
+	);
 }
 
 // An instance's own cells and those of the components it renders: one with no state of its own is live while a child's is.
@@ -1035,8 +1042,12 @@ export function armRender(
 				marklessChildNotYetLive(graph, childSurface, childSurface.components[edge.childComponentName], instancePrefix)) &&
 			settlesInside(parts.settling, edge, parentPath, enclosingBoundaryIds),
 		place(definition, ownCellIds, symbolPrefix) {
+			const page = pageGraphOf(graph);
+			const drawn = drawnThisPass.get(page) ?? new Set();
+			drawnThisPass.set(page, drawn.add(onPage(graph, symbolPrefix)));
+			const landed = () => drawn.delete(onPage(graph, symbolPrefix));
+			void Promise.resolve(page.pendingFlush?.()).then(landed, landed);
 			if (parts.branchSiteId) {
-				const page = pageGraphOf(graph);
 				if (!placedAfresh.has(page)) placedAfresh.set(page, new Map());
 				placedAfresh.get(page)!.set(onPage(graph, symbolPrefix), new Set());
 			}

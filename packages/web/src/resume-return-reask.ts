@@ -555,6 +555,12 @@ export function runRecipe<T>(node: RuntimeAsyncComputedNode | undefined, run: ()
 	}
 }
 
+/** Whether a value is a loaded one, or worked out from one. */
+export function showsLoadedValue(graphNodeId: string): boolean {
+	for (const [graph] of containers) if (graph.asyncPlane?.()?.withInputs([graphNodeId]).length) return true;
+	return false;
+}
+
 /** Registers a wired container; the call it returns forgets it. */
 export function registerWriteRefresh(graph: Container[0], boundaries: Container[1]): () => void {
 	const container: Container = [graph, boundaries];

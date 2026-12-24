@@ -88,7 +88,7 @@ export function compiledRecordLists(sets: ReadonlyArray<RecordSet>): Record<stri
 
 /** A compiled record's JSON cut where an instance path goes: text, then a mark and text in turn. */
 export function compiledRecordParts(record: Record_): readonly string[] {
-	return JSON.stringify(record, function (this: Record_, key, value) {
+	const text = JSON.stringify(record, function (this: Record_, key, value) {
 		if (key === 'armRecords') return undefined;
 		// A page serves no authored source text for a read, and no strategy for a locator.
 		if (key === 'source' && 'graphNodeId' in this && 'path' in this) return undefined;
@@ -99,7 +99,16 @@ export function compiledRecordParts(record: Record_): readonly string[] {
 		return Array.isArray(value)
 			? value.map((id) => (typeof id === 'string' ? mark + id : id))
 			: value;
-	}).split(/\\u000([12])/);
+	});
+	const parts: string[] = [];
+	let from = 0;
+	// Every escape is read whole, so an authored backslash before `u0001` starts no mark.
+	for (const { 1: mark, index } of text.matchAll(/\\(?:u000([12])|.)/g))
+		if (mark) {
+			parts.push(text.slice(from, index), mark);
+			from = index + 6;
+		}
+	return [...parts, text.slice(from)];
 }
 
 /** One record's JSON: later fields win, so what differs follows the compiled text. */
