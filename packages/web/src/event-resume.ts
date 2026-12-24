@@ -102,7 +102,13 @@ export type EventResumeSymbolContext = {
 	readonly invokeSymbol?: (
 		symbolId: string,
 		context: EventResumeSymbolContext,
-	) => Promise<unknown>;
+	) => unknown;
+	readonly loadSymbol?: ResumeEventFromPayloadDocumentInput['loadSymbol'];
+	readonly callSymbol?: (
+		symbol: EventResumeSymbol,
+		symbolId: string,
+		context: EventResumeSymbolContext,
+	) => unknown;
 };
 
 export type EventResumeSymbol = (
@@ -453,15 +459,17 @@ async function runEventRecord(
 		) => {
 			const loaded = ready ?? input.loadSymbol(symbolId);
 			const symbol = isPromiseLike(loaded) ? await loaded : loaded;
-			const result = marklessRunAtCurrentTarget(context.event, element, symbol, {
-				...context,
-				invokeCallback,
-				invokeSymbol,
-			});
+			const result = callSymbol(symbol, symbolId, context);
 			return isPromiseLike(result) ? await result : result;
 		};
+		const callSymbol = (
+			symbol: EventResumeSymbol,
+			_symbolId: string,
+			context: EventResumeSymbolContext,
+		) => marklessRunAtCurrentTarget(context.event, element, symbol, context);
 		const invokeCallback = (symbolId: string, args: ReadonlyArray<unknown>) =>
-			invokeSymbol(symbolId, { ...baseContext, args, invokeCallback, invokeSymbol });
+			invokeSymbol(symbolId, { ...baseContext, args });
+		Object.assign(baseContext, { invokeCallback, invokeSymbol, callSymbol, loadSymbol: input.loadSymbol });
 		for (const symbolId of eventRecord.symbolIds) {
 			const loaded = input.loadSymbol(symbolId);
 			const symbol = isPromiseLike(loaded) ? await loaded : loaded;
