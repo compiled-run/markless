@@ -46,7 +46,8 @@ export function compiledRecordsAsset(
 	const modules: Record<string, CompiledRecordSource['sets']> = {};
 	const builds: Record<string, string> = {};
 	const moduleOf = (id: string) => virtualModules.get(bareId(id));
-	for (const id of graph.getModuleIds()) {
+	// The graph lists modules as they loaded; the file must not change with that.
+	for (const id of [...graph.getModuleIds()].sort()) {
 		if (isResumeSourceRequest(id)) {
 			const page = moduleIdFor(pathname(id), root);
 			const build = routeModules(page) && routeBuild(renderDataModuleId(page), moduleOf);
