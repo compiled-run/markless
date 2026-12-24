@@ -6789,7 +6789,7 @@ export function buildEventHandlerEmission(
 	const isAsync =
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
-			input.captureSlots.some(callbackCaptureSlot));
+			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
 	const bodyStatements = !catchRunner
 		? carried.bodyStatements
 		: isAsync
@@ -7496,9 +7496,7 @@ function eventHandlerAuthoredStatements(
 	if (directCallbackSlot) {
 		return [
 			returnStatementNode(
-				eventAwaitNode(
-					callbackSlotInvokeNode(directCallbackSlot, [memberChainNode('context.event')]),
-				),
+				callbackCallNode(directCallbackSlot, [memberChainNode('context.event')]),
 			),
 		];
 	}
@@ -8133,7 +8131,7 @@ function captureInvocationNode(node: AnyNode, rewrite: EventHandlerRewrite): Emi
 		isNode(argument) ? [rewriteCaptureArgumentNode(argument, undefined, rewrite)] : [],
 	);
 
-	return eventAwaitNode(callbackSlotInvokeNode(slot, args));
+	return callbackCallNode(slot, args);
 }
 
 /**
@@ -8197,6 +8195,12 @@ function captureInvokeNode(
 		invocation,
 		identifierNode('undefined'),
 	);
+}
+
+// A callback a composing module bound answers in place; a slot this module resolved itself may still be loading.
+function callbackCallNode(slot: CaptureSlot, args: ReadonlyArray<EmissionNode>): EmissionNode {
+	const call = callbackSlotInvokeNode(slot, args);
+	return resolvedCallbackSlotRoute(slot) ? eventAwaitNode(call) : call;
 }
 
 function eventAwaitNode(argument: EmissionNode): EmissionNode {

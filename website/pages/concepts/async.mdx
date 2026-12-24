@@ -1593,7 +1593,7 @@ export default function Profile() @{
 }
 ```
 
-Press **Rename**: the child calls `onRename('Grace')`, and both lines change. Each prop the child reads follows the parent's state. A callback prop takes at most one parameter; to pass more, pass one object, as in `onSave({ name, age })` (see [`MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED`](/errors/MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED)). A callback can be `async`: a save it sends marks the child's button that ran it, and a failure goes to the nearest `@catch` around the child.
+Press **Rename**: the child calls `onRename('Grace')`, and both lines change. Each prop the child reads follows the parent's state. A callback takes any parameters, as in `onSave(name, age)`; a phone build accepts one, so pass an object there (see [`MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED`](/errors/MARKLESS_CALLBACK_PROP_ARITY_UNSUPPORTED)). A callback can be `async`: a save it sends marks the child's button that ran it, and a failure goes to the nearest `@catch` around the child.
 
 ### Can I add or remove an attribute without an `@if`?
 

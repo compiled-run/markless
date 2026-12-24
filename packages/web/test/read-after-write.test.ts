@@ -64,6 +64,29 @@ test('a write a called callback makes counts once it returns, and the derive rea
 	expect(context.graph.read('doubled')).toBe(40);
 });
 
+test('a callback read as a value answers in place, and what it wrote counts at once', async () => {
+	const graph = graphOf({ count: 1, doubled: 2 });
+	const write = (value: number) => {
+		graph.write({ graphNodeId: 'count', value });
+		return value;
+	};
+	const context = marklessReadsAfterWrite(
+		{
+			graph: { ...graph, read: (id: string) => (id === 'prop:props' ? write : graph.read(id)) } as RuntimeGraph,
+			capture: { read: () => write, invoke: (_: string, [value]: ReadonlyArray<unknown>) => write(value as number) },
+		},
+		[['doubled', (derive) => from(derive, 'count') * 2, [['count', []]]]],
+	);
+	for (const [value, call] of [
+		[3, context.graph.read('prop:props') as typeof write],
+		[4, context.capture.read() as typeof write],
+		[5, (given: number) => context.capture.invoke('onAdd', [given]) as number],
+	] as const) {
+		expect(call(value)).toBe(value);
+		expect(context.graph.read('doubled')).toBe(value * 2);
+	}
+});
+
 test('a store that derives every read is left alone', () => {
 	const context = { graph: { read: () => 1 } as unknown as RuntimeGraph };
 	expect(marklessReadsAfterWrite(context, [])).toBe(context);

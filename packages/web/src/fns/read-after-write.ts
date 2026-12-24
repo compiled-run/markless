@@ -79,15 +79,29 @@ export function marklessReadsAfterWrite<T extends HandlerContext>(
 			(operation: never) => wrote((graph[name] as (operation: never) => unknown)(operation)),
 		]),
 	);
+	const after = (result: unknown) => {
+		wrote(undefined);
+		return result instanceof Promise ? result.then(wrote) : result;
+	};
+	// What a called callback wrote is behind this handler's own computeds too.
+	const called = (value: unknown) =>
+		typeof value === 'function' ? (...args: unknown[]) => after(value(...args)) : value;
 	return {
 		...context,
-		graph: { ...graph, ...writes },
-		// What a called callback wrote is behind this handler's own computeds too.
+		graph: {
+			...graph,
+			// Widgets and routes are filed under the page's graph, which a copy must still name.
+			marklessPageGraph: (graph as { marklessPageGraph?: RuntimeGraph }).marklessPageGraph ?? graph,
+			...writes,
+			read: (id: string, path?: ReadonlyArray<string>) =>
+				id.startsWith('prop:') ? called(graph.read(id, path)) : graph.read(id, path),
+		},
 		...(context.capture && {
 			capture: {
 				...context.capture,
-				invoke: async (slotId: string, args: ReadonlyArray<unknown>) =>
-					wrote(await context.capture!.invoke(slotId, args)),
+				read: (slotId: string) => called(context.capture!.read(slotId)),
+				invoke: (slotId: string, args: ReadonlyArray<unknown>) =>
+					after(context.capture!.invoke(slotId, args)),
 			},
 		}),
 	};

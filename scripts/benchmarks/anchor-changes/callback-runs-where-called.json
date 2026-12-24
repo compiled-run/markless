@@ -1,0 +1,210 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/instance-scope"
+			],
+			"delta": 39,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-events"
+			],
+			"delta": 231,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 50,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/instance-scope"
+			],
+			"delta": 39,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-events"
+			],
+			"delta": 231,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 43,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 36,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/instance-scope"
+			],
+			"delta": 39,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-events"
+			],
+			"delta": 231,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/ssr-data/renderer"
+			],
+			"delta": 57,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 36,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": -286,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": -900,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 862,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 270,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 115,
+			"reason": "a callback prop runs where it is called, so the press that calls it carries the caller's captures with it; the module that calls back loads only where a callback is bound",
+			"date": "2026-12-24"
+		}
+	]
+}

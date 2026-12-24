@@ -114,7 +114,9 @@ test('only a resolver holding a keyed bound row places rows per dispatch', () =>
 		instancePath: 'c1:p2:c0:',
 		componentEdgePath: ['component-edge:2', 'component-edge:0'],
 		ancestry: [],
-		captureSlots: [],
+		captureSlots: [
+			{ slotId: 'slot:0', route: { kind: 'callback-route', callbackSymbolId: 'symbol:1' } },
+		],
 	};
 	const symbols = [{ id: 'symbol:0', chunk: 'virtual:markless:symbol:0', exportName: 'own' }];
 	const keyed = emitSymbolResolverModule({

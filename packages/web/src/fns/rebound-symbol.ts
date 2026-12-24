@@ -107,7 +107,9 @@ function reboundAt(
 ): LoadedSymbol {
 	return marklessThen(loaded, (bound): ReboundSymbol => {
 		const run = (context: ResumeSymbolContext) => bound(context);
+		const { marklessCalls } = bound;
 		return Object.assign(run, {
+			marklessCalls,
 			...(boundId === undefined
 				? {}
 				: { marklessBoundId: boundId, marklessBoundOuter: outerOf }),
@@ -120,8 +122,10 @@ function reboundAt(
 					return (context) =>
 						marklessThen(loadUnbound(), (raw) => scope(raw, instancePath)(context));
 				// Scoping `run` itself would re-enter this rescope and drop the bound row.
-				const scoped = outer ? scope((context) => bound(context), outer) : run;
-				return (context) =>
+				const scoped = outer
+					? scope(Object.assign((context: ResumeSymbolContext) => bound(context), { marklessCalls }), outer)
+					: run;
+				const placed: ResumeSymbol = (context) =>
 					scoped({
 						...context,
 						...(context.graph
@@ -132,6 +136,7 @@ function reboundAt(
 								}
 							: {}),
 					});
+				return Object.assign(placed, { marklessCalls });
 			},
 		});
 	});

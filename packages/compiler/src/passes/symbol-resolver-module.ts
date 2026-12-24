@@ -64,16 +64,15 @@ export function emitSymbolResolverModule(input: SymbolResolverModuleInput): stri
 		shape.scopesInstances
 			? '	const base = instanceScopedBase(await loadSymbol(bound.baseSymbolId), bound);'
 			: '	const base = await loadSymbol(bound.baseSymbolId);',
-		...(shape.importedCaptureRows
+		...(shape.callsBack
+			? [
+					`	return marklessCallsBack(bound, (context, pending) => createCaptureContext(context, bound, pending), (context, capture) => base({ ...context, ${shape.importedCaptureRows ? 'graph: createBoundGraph(context, bound, capture), ' : ''}capture }));`,
+				]
+			: shape.importedCaptureRows
 			? [
 					'\treturn async (context) => {',
-					'\t\tconst pendingCallbacks = [];',
 					'\t\tconst capture = createCaptureContext(context, bound);',
-					'\t\tconst result = await base({ ...context, graph: createBoundGraph(context, bound, capture, pendingCallbacks), capture });',
-					(input.boundSymbols ?? []).some((row) => row.behavior)
-						? '\t\tif (!bound.behavior) await Promise.all(pendingCallbacks);'
-						: '\t\tawait Promise.all(pendingCallbacks);',
-					'\t\treturn result;',
+					'\t\treturn base({ ...context, graph: createBoundGraph(context, bound, capture), capture });',
 					'\t};',
 				]
 			: ['	return (context) => base({ ...context, capture: createCaptureContext(context, bound) });']),
@@ -112,6 +111,7 @@ type BoundResolverShape = {
 	readonly keyedRowLocals: boolean;
 	readonly routesCallbackSlots: boolean;
 	readonly importedCaptureRows: boolean;
+	readonly callsBack: boolean;
 	readonly scopesHostHandles: boolean;
 };
 
@@ -155,15 +155,21 @@ function boundResolverShape(input: SymbolResolverModuleInput): BoundResolverShap
 		keyedRowLocals,
 		routesCallbackSlots,
 		importedCaptureRows: input.importedCaptureRows === true,
+		callsBack: (input.boundSymbols ?? []).some((row) =>
+			row.captureSlots.some((slot) => isCallbackRoute(slot.route.kind)),
+		),
 		scopesHostHandles: (input.boundSymbols ?? []).some((row) => row.hostPath),
 	};
 }
+
+const isCallbackRoute = (kind: string) => kind === 'callback-route' || kind === 'callback-slot-route';
 
 function boundResolverHelperNames(shape: BoundResolverShape): string[] {
 	return [
 		'decodeBoundRow',
 		...(shape.scopesInstances ? ['instanceScopedBase'] : []),
 		...(shape.importedCaptureRows ? ['createBoundGraph'] : []),
+		...(shape.callsBack ? ['marklessCallsBack'] : []),
 		'createCaptureContext',
 		'runGeneratedSymbolChunkInitializers',
 		'createUnknownSymbolError',
@@ -176,6 +182,7 @@ function boundResolverImports({
 	rowed,
 	keyedRowLocals,
 	keyedCallbackRows,
+	callsBack,
 }: BoundResolverShape): string[] {
 	return [
 		...(scopesWidgetGraphs
@@ -184,8 +191,11 @@ function boundResolverImports({
 					'',
 				]
 			: []),
+		...(callsBack
+			? [`import { marklessCallsBack, marklessTrackCallback } from '@markless/web/fns/callback-calls';`, '']
+			: []),
 		...(routesCallbackSlots
-			? [`import { marklessInvokeCallbackSlot } from '@markless/web/fns/callback-slot';`, '']
+			? [`import { marklessCallbackSlotTarget, marklessInvokeCallbackSlot } from '@markless/web/fns/callback-slot';`, '']
 			: []),
 		...(rowed
 			? [
@@ -204,14 +214,33 @@ function boundResolverHelperLines({
 	keyedRowLocals,
 	routesCallbackSlots,
 	importedCaptureRows,
+	callsBack,
 	scopesHostHandles,
 }: BoundResolverShape): string[] {
 	return [
 		...(scopesInstances ? instanceScopeLines(scopesWidgetGraphs, rowed, scopesHostHandles) : []),
 		...(importedCaptureRows ? boundGraphLines() : []),
-		'function createCaptureContext(context, bound) {',
+		`function createCaptureContext(context, bound${callsBack ? ', pending' : ''}) {`,
 		'	const slots = {};',
 		'	for (const slot of bound.captureSlots) slots[slot.slotId] = slot;',
+		// The composer's instance path rides the callback id, so the callback runs on the page graph; this scope would qualify it twice.
+		...(callsBack
+			? [
+					'	const target = (route) => {',
+					...(routesCallbackSlots
+						? [
+								'		if (route.kind === "callback-slot-route") return marklessCallbackSlotTarget(context, route.graphNodeId, bound.instancePath);',
+							]
+						: []),
+					...(rowed && keyedCallbackRows
+						? [
+								'		if (route.callbackRowPieces !== undefined) return [(context.graph?.marklessInstancePath || "") + route.callbackSymbolId, { ...context, graph: marklessRowBoundCallbackGraph(bound, context.graph, route.callbackRowPieces) }];',
+							]
+						: []),
+					`		return [${rowed ? 'marklessRowBoundCallbackId(bound, context.graph, route.callbackSymbolId)' : '(context.graph?.marklessInstancePath || "") + route.callbackSymbolId'}, { ...context, graph: context.graph?.marklessPageGraph ?? context.graph }];`,
+					'	};',
+				]
+			: []),
 		'	const capture = {',
 		'		read(slotId) {',
 		'			const slot = requiredCaptureSlot(slots, slotId);',
@@ -231,6 +260,7 @@ function boundResolverHelperLines({
 		'			if (route.kind === callbackRoute || route.kind === "callback-slot-route") return (...args) => capture.invoke(slotId, args);',
 		'			throw new Error(`Capture slot ${slotId} is a callback route`);',
 		'		},',
+		...(callsBack ? ['		target,'] : []),
 		'		invoke(slotId, args) {',
 		'			const route = requiredCaptureSlot(slots, slotId).route;',
 		// Two different things reach this fold, and only one of them is legitimate.
@@ -250,18 +280,17 @@ function boundResolverHelperLines({
 		// handler spells the node module-level, and the node is on its instance.
 		...(routesCallbackSlots
 			? [
-					'			if (route.kind === "callback-slot-route") return marklessInvokeCallbackSlot(context, route.graphNodeId, args, bound.instancePath);',
+					'			if (route.kind === "callback-slot-route") return marklessTrackCallback(pending, marklessInvokeCallbackSlot(context, route.graphNodeId, args, bound.instancePath));',
 				]
 			: []),
 		'			if (route.kind !== callbackRoute) throw new Error(`Capture slot ${slotId} is not a callback route`);',
-		'			if (typeof context.invokeSymbol !== "function") throw new Error("Bound callback invocation is unavailable");',
-		// The composer's instance path rides the callback id, so the callback runs on the page graph; this scope would qualify it twice.
-		...(rowed && keyedCallbackRows
+		...(callsBack
 			? [
-					'			if (route.callbackRowPieces !== undefined) return context.invokeSymbol((context.graph?.marklessInstancePath || "") + route.callbackSymbolId, { ...context, graph: marklessRowBoundCallbackGraph(bound, context.graph, route.callbackRowPieces), event: context.event, args });',
+					'			if (typeof context.invokeSymbol !== "function") throw new Error("Bound callback invocation is unavailable");',
+					'			const [id, to] = target(route);',
+					'			return marklessTrackCallback(pending, context.invokeSymbol(id, { ...to, args }));',
 				]
 			: []),
-		`			return context.invokeSymbol(${rowed ? 'marklessRowBoundCallbackId(bound, context.graph, route.callbackSymbolId)' : '(context.graph?.marklessInstancePath || "") + route.callbackSymbolId'}, { ...context, graph: context.graph?.marklessPageGraph ?? context.graph, event: context.event, args });`,
 		'		},',
 		'	};',
 		'	return capture;',
@@ -321,26 +350,13 @@ function boundResolverHelperLines({
 // parent-proven routes; this graph makes those reads edge-specific at load time.
 function boundGraphLines(): string[] {
 	return [
-		'function createBoundGraph(context, bound, capture, pendingCallbacks) {',
+		'function createBoundGraph(context, bound, capture) {',
 		'\tconst legacySlots = new Map(bound.captureSlots.flatMap((slot) => slot.legacyGraphRead ? [[JSON.stringify([slot.legacyGraphRead.graphNodeId, slot.legacyGraphRead.path ?? []]), slot]] : []));',
-		// A legacy child handler calls its callbacks without awaiting them (the
-		// emitted code is not even async), so ordering between two invocations is
-		// this dispatcher's to provide: each invocation starts only after the
-		// previous one settles, which is the contract the capture path gives via
-		// `await context.capture.invoke`. Without the chain, a synchronous second
-		// callback races the first's async continuation and reads stale state.
-		'\tlet lastCallback = Promise.resolve();',
 		'\treturn {',
 		'\t\t...context.graph,',
 		'\t\tread(graphNodeId, path = []) {',
 		'\t\t\tconst slot = legacySlots.get(JSON.stringify([graphNodeId, path]));',
 		'\t\t\tif (!slot) return context.graph.read(graphNodeId, path);',
-		'\t\t\tif (slot.route.kind === callbackRoute) return (...args) => {',
-		'\t\t\t\tconst pending = lastCallback.then(() => capture.invoke(slot.slotId, args));',
-		'\t\t\t\tlastCallback = pending.catch(() => {});',
-		'\t\t\t\tpendingCallbacks.push(pending);',
-		'\t\t\t\treturn pending;',
-		'\t\t\t};',
 		'\t\t\treturn capture.read(slot.slotId);',
 		'\t\t},',
 		'\t};',
