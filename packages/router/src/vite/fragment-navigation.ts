@@ -49,7 +49,6 @@ export function startFragmentNavigation(
 ): void {
 	const w = d.defaultView as (Window & typeof globalThis) | null;
 	if (!w) return;
-	const { history } = w;
 	const host = d as Document & {
 		__marklessFragmentTables?: () => void;
 		__marklessFragmentIdle?: Promise<boolean>;
@@ -91,12 +90,12 @@ export function startFragmentNavigation(
 			if (!left) return done();
 			const arrived = () => void (--left || done());
 			for (const link of pending) {
-				link.addEventListener('load', arrived, { once: true });
-				link.addEventListener('error', arrived, { once: true });
+				link.addEventListener('load', arrived);
+				link.addEventListener('error', arrived);
 			}
 		};
 		if (d.readyState === 'complete') start();
-		else w.addEventListener('load', start, { once: true });
+		else w.addEventListener('load', start);
 	});
 	const connection = (
 		w.navigator as Navigator & {
@@ -259,7 +258,7 @@ export function startFragmentNavigation(
 	const stepOff: FragmentStepOff = (then, needed) => {
 		if (!steppedOff) {
 			if (!needed) return false;
-			history.back();
+			w.history.back();
 		}
 		steppedOff = then;
 		return true;
@@ -267,7 +266,7 @@ export function startFragmentNavigation(
 	// A browser keeps a scroll position only for the entry being left, and only if it may scroll it.
 	const leaveFor: FragmentLeave = (href, written) => {
 		const load = () => {
-			history.scrollRestoration = 'auto';
+			w.history.scrollRestoration = 'auto';
 			w.location.assign(href);
 		};
 		if (!stepOff(load, written)) load();
@@ -343,15 +342,15 @@ export function startFragmentNavigation(
 		event.preventDefault();
 		const at = w.performance.now();
 		w.clearTimeout(leaving);
-		const waiting = () => history.state?.__marklessFragment?.waiting;
+		const waiting = () => w.history.state?.__marklessFragment?.waiting;
 		// The entry `go` completes, written now so Back stays on this page; a replacing link adds none.
 		const adds = !anchor.hasAttribute(replaceAttribute) && url.href !== w.location.href;
 		newest = event;
 		if (adds && !waiting()) {
-			const from = history.state?.__marklessFragment?.id;
+			const from = w.history.state?.__marklessFragment?.id;
 			// Kept per entry: the one being left must not scroll by itself when Back returns to it.
-			history.scrollRestoration = 'manual';
-			history.pushState(
+			w.history.scrollRestoration = 'manual';
+			w.history.pushState(
 				{ __marklessFragment: { id: Math.random().toString(36).slice(2), x: 0, y: 0, waiting: { from } } },
 				'',
 			);
@@ -359,7 +358,7 @@ export function startFragmentNavigation(
 		// Back took the visitor off that entry: the click is cancelled.
 		const cancelled = () => {
 			if (!adds || waiting()) return false;
-			history.scrollRestoration = 'auto';
+			w.history.scrollRestoration = 'auto';
 			return true;
 		};
 		const leave = () => leaveFor(url.href, waiting());
