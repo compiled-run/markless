@@ -325,6 +325,8 @@ export function emitSourceModule(input: {
 	readonly lazyFullRenderDataId?: string;
 	/** Whether the app's serialized state defines computed nodes. */
 	readonly hasComputedState?: boolean;
+	/** Whether a computed of the module's tree reads an element() roster. */
+	readonly rosterDerivation?: boolean;
 	/** Whether it serves async computeds, and whether a reader pairs one with an input of its key. */
 	readonly asyncPlanes?: AsyncPlanesDemand;
 	readonly hasOverlayMarks?: boolean;
@@ -418,7 +420,7 @@ export function emitSourceModule(input: {
 		// through THIS module, so without the loader here a row added after mount
 		// would never be renumbered. The line is page-agnostic, so a resumed page
 		// writing it twice is the same assignment.
-		input.environment === 'client' && input.hasComputedState === true
+		input.environment === 'client' && input.rosterDerivation === true
 			? emitRosterResumeLoaderInstall()
 			: null,
 		// Same split for elevation, and for the same reason: a CSR mount reaches the
@@ -709,9 +711,8 @@ export function emitOverlayLoaderInstall(): string {
 }
 
 /**
- * The same one line for the live roster, gated on the same fact the reconcile
- * plane is gated on: a payload with no computed nodes can hold no roster
- * derivation, so it never names the module and never emits its chunk.
+ * The same one line for the live roster, gated on the compiler's own fact: a
+ * tree in which no computed reads an element() roster never names the module.
  *
  * Both call sites (the start-up wiring and a sync computed's re-derive) sit in
  * modules every resumed page runs, which is why neither may write the specifier.
@@ -1208,11 +1209,9 @@ export function resumeModule(input: {
 			? [
 					"import { installMarklessDerivedReconcile } from '@markless/web/fns/reconcile-plane';",
 					'installMarklessDerivedReconcile();',
-					emitRosterResumeLoaderInstall(),
 				].join('\n')
-			: input.rosterDerivation === true
-				? emitRosterResumeLoaderInstall()
-				: null,
+			: null,
+		input.rosterDerivation === true ? emitRosterResumeLoaderInstall() : null,
 		// Elevation is pay-per-use the same way, but one step further: this module
 		// is the ONLY place the overlay behaviour's specifier is written, so an app
 		// the compiler recorded no `overlay` demand for never emits its chunk at
