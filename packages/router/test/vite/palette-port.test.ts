@@ -296,3 +296,31 @@ test('every @try over one re-settled list keeps its rows, and each row runs its 
 	expect(errors).toEqual([]);
 	await page.close();
 });
+
+test.each(['button', 'Escape'])(
+	'a clear by %s empties the field while handlers of early typing still wait',
+	async (by) => {
+		const { page, errors, release } = await openBeforeCode('/early-typing');
+		await page.locator('#draft').click();
+		await page.keyboard.press('End');
+		await page.keyboard.type('xyz');
+		release();
+		await expect.poll(() => page.locator('#started').innerText()).toBe('3');
+		if (by === 'button') await page.locator('#clear').click();
+		else await page.locator('#draft').press('Escape');
+		await expect.poll(() => page.locator('#draft-state').innerText()).toBe('');
+		expect(await page.locator('#draft').inputValue()).toBe('');
+		expect(errors).toEqual([]);
+		await page.close();
+	},
+);
+
+test('choosing two radio buttons before the code arrives shows each handler its own choice', async () => {
+	const { page, errors, release, words } = await openBeforeCode('/early-typing');
+	await page.locator('#small').click();
+	await page.locator('#large').click();
+	release();
+	await expect.poll(words).toEqual(['true', 'true']);
+	expect(errors).toEqual([]);
+	await page.close();
+});

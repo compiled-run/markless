@@ -17,7 +17,17 @@ type ControlLike = Record<string, unknown>;
 const EDITABLE_TAG = /^(?:input|textarea|select)$/i;
 
 // One note per dispatch still running on the control, oldest first.
-const noted = new WeakMap<ControlLike, Array<Map<string, unknown>>>();
+type Note = { readonly event: object | undefined; readonly at: Map<string, unknown> };
+const noted = new WeakMap<ControlLike, Note[]>();
+
+/** Filled by the code of handlers that read their field, as only their writes can answer text changed since. */
+export const fieldWrites: {
+	/**
+	 * Whether painting `name` on `target` lands, given the events still `running` on it: true when it answers none of
+	 * its events, false when it answers one from before a later edit, undefined when the notes here decide.
+	 */
+	land?: (target: object, name: string, running: ReadonlyArray<object | undefined>) => boolean | undefined;
+} = {};
 
 export function marklessEditableControl(target: unknown): ControlLike | undefined {
 	if (!target || typeof target !== 'object') return undefined;
@@ -35,7 +45,7 @@ export function marklessEditableControl(target: unknown): ControlLike | undefine
  * Remember what this dispatch's own control read like before its handlers run,
  * and hand back the release its commit closes with.
  */
-export function marklessNoteControlEdits(target: unknown): () => void {
+export function marklessNoteControlEdits(target: unknown, event?: object): () => void {
 	const element = marklessEditableControl(target);
 	if (!element) return noRelease;
 	let properties: Map<string, unknown> | undefined;
@@ -46,10 +56,11 @@ export function marklessNoteControlEdits(target: unknown): () => void {
 	}
 	if (!properties) return noRelease;
 	const notes = noted.get(element) ?? [];
-	notes.push(properties);
+	const note = { event, at: properties };
+	notes.push(note);
 	noted.set(element, notes);
 	return () => {
-		notes.splice(notes.indexOf(properties) >>> 0, 1);
+		notes.splice(notes.indexOf(note) >>> 0, 1);
 		if (!notes.length) noted.delete(element);
 	};
 }
@@ -90,28 +101,41 @@ function edited(element: ControlLike): boolean {
 	});
 }
 
+/** Paints `value` on a property, unless it answers text the person has changed since; `graphNodeId` names what it paints. */
+export function marklessPaintProperty(target: unknown, name: string, value: unknown, graphNodeId?: string): void {
+	if (marklessControlWriteHeld(target, name, value, graphNodeId)) return;
+	const control = target as ControlLike;
+	control[name] = value;
+	// A second write in the same commit is judged against what this one left, which may keep later typing.
+	const newest = noted.get(control)?.at(-1)?.at;
+	if (newest?.has(name)) newest.set(name, control[name]);
+}
+
 /**
  * Whether writing `name` would discard edits made since the handlers ran.
  *
- * A write that matches the newest dispatch's note is the ordinary case and
- * refreshes the note, so a second write in the same commit is judged against it.
- * One that changes the control while an earlier dispatch runs may answer older text.
+ * A write that matches the newest dispatch's note is the ordinary case.
+ * One that changes the control while an earlier dispatch runs may answer older text,
+ * unless the code of this field's handlers knows whose it is.
  */
-export function marklessControlWriteHeld(target: unknown, name: string, value: unknown): boolean {
-	if (savedEdits.hold?.(target as object, name)) return true;
+export function marklessControlWriteHeld(
+	target: unknown,
+	name: string,
+	value: unknown,
+	graphNodeId?: string,
+): boolean {
+	if (savedEdits.hold?.(target as object, name, graphNodeId)) return true;
 	if (heldForUnread(target as ControlLike, name, value)) return true;
 	const notes = noted.get(target as ControlLike);
-	const newest = notes?.[notes.length - 1];
+	const lands = fieldWrites.land?.(target as object, name, notes?.map((note) => note.event) ?? []);
+	if (lands !== undefined) return !lands;
+	const newest = notes?.at(-1)?.at;
 	if (!newest?.has(name)) return false;
 	const live = (target as ControlLike)[name];
-	if (live !== newest.get(name)) return true;
-	if (
-		value !== live &&
-		notes!.some((note) => note !== newest && note.has(name) && note.get(name) !== live)
-	)
-		return true;
-	newest.set(name, value);
-	return false;
+	return (
+		live !== newest.get(name) ||
+		(value !== live && notes!.some(({ at }) => at.has(name) && at.get(name) !== live))
+	);
 }
 
 /** Filled by the async-value code, as only an async value loads again after a save; `fields` are those changed since one was sent. */
@@ -120,8 +144,8 @@ export const savedEdits: {
 	start?: () => void;
 	/** Ends the noting once what `landed` names is painted, if `idle` still says nothing is on its way. */
 	release?: (landed: Promise<void> | undefined, idle: () => boolean) => void;
-	/** Whether a write would replace a changed field. */
-	hold?: (target: object, name: string) => boolean;
+	/** Whether painting the value `graphNodeId` names is a reload's own write to a changed field. */
+	hold?: (target: object, name: string, graphNodeId: string | undefined) => boolean;
 	/** Before a range is rebuilt: the call that hands the changes in it on to what takes its place. */
 	leaving?: (outgoing: Iterable<unknown>) => ((incoming: Iterable<unknown>) => void) | undefined;
 } = {};

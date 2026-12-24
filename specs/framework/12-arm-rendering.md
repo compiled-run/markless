@@ -489,8 +489,8 @@ across all three cases:
   A field the person changed after the save was sent keeps what they typed or
   chose, with its cursor and selection, when the refresh would write its value
   or rebuild the block it is in; the save was sent without that change. Fields
-  they did not touch since show the new value. A write a handler makes still
-  shows. In a rebuilt block an edit moves to the field with the same `id`, or
+  they did not touch since show the new value. Only a loaded value, or one
+  worked out from one, is kept off; what `state()` holds still shows. In a rebuilt block an edit moves to the field with the same `id`, or
   to the only one of the same kind, name and label; among repeated fields, to
   the only one served with the same value. When none is certain, the new field
   shows the new value. Validated by `packages/router/test/vite/typed-stays.test.ts`.

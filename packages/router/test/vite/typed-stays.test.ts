@@ -303,4 +303,44 @@ describe.each([
 			expect(errors).toEqual([]);
 			await page.close();
 		});
+
+	test('a field the app clears after a save shows what its state holds', async () => {
+		const { page, errors } = await open('/draft');
+		const answers = await hold(page, (url) => url.pathname === '/api/note');
+		const saves = Number(await page.textContent('[data-saves]'));
+		await page.fill('[data-draft]', 'one');
+		await page.click('[data-send]');
+		await answers.asked();
+		await page.focus('[data-draft]');
+		await page.keyboard.press('End');
+		await page.keyboard.type(' two');
+		await expect.poll(() => page.textContent('[data-state]')).toBe('one two');
+		await answers.release();
+		await expect.poll(() => page.textContent('[data-saves]')).toBe(String(saves + 1));
+		await expect.poll(() => page.textContent('[data-state]')).toBe('');
+		expect(await page.inputValue('[data-draft]')).toBe('');
+		expect(errors).toEqual([]);
+		await page.close();
+	});
+
+	test('the reload after a save leaves typed text alone while an unrelated handler still waits', async () => {
+		const { page, errors } = await open('/note');
+		const slow = await hold(page, (url) => url.search === '?slow');
+		await page.click('[data-export]');
+		await slow.asked();
+		const answers = await hold(page, (url) => url.pathname === '/api/note');
+		await page.fill('[data-title]', 'fourth');
+		await page.click('[data-save]');
+		await answers.asked();
+		await page.focus('[data-title]');
+		await page.keyboard.press('End');
+		await page.keyboard.type(' and more');
+		const saves = Number(await page.textContent('[data-saves]'));
+		await answers.release();
+		await expect.poll(() => page.textContent('[data-saves]')).toBe(String(saves + 1));
+		expect(await page.inputValue('[data-title]')).toBe('fourth and more');
+		await slow.release();
+		expect(errors).toEqual([]);
+		await page.close();
+	});
 });

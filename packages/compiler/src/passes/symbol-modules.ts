@@ -2952,6 +2952,9 @@ function domTextLeafBody(exportName: string, hostNodeId: string): EmissionNode[]
 	];
 }
 
+// What a person changes on a form control: the page must know which value a write to it paints, to keep a later edit.
+const PERSON_EDITED: ReadonlySet<string> = new Set(['value', 'checked', 'selected']);
+
 /** The AST twin of `domJournalEntryProperties`, property for property. */
 function domJournalEntryNode(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'dom-update' }>,
@@ -2978,6 +2981,9 @@ function domJournalEntryNode(
 			propertyNode('locator', locator),
 			propertyNode('name', literalNode(target.name)),
 			propertyNode('value', domUpdateValueNode()),
+			...(PERSON_EDITED.has(target.name)
+				? [propertyNode('graphNodeId', optionalMemberNode(memberChainNode('context.domUpdate'), 'graphNodeId'))]
+				: []),
 		]);
 	}
 

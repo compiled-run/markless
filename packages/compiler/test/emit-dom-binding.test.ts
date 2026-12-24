@@ -114,8 +114,8 @@ const FIXTURES: ReadonlyArray<Fixture> = [
 				expected: { type: 'setProp', locator: HOST_NODE_ID, name: 'value', value: 'abc' },
 			},
 			{
-				context: { value: 'abc', domUpdate: { hostNodeId: 'h9' } },
-				expected: { type: 'setProp', locator: 'h9', name: 'value', value: 'abc' },
+				context: { value: 'abc', domUpdate: { hostNodeId: 'h9', graphNodeId: 'state:draft' } },
+				expected: { type: 'setProp', locator: 'h9', name: 'value', value: 'abc', graphNodeId: 'state:draft' },
 			},
 		],
 	},

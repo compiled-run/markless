@@ -1,19 +1,55 @@
+import { fieldWrites } from '../control-edit-hold.ts';
 import { currentDispatch } from '../event-current-target.ts';
 import type { FieldElement, FieldEvent, FieldSnapshot } from './field-capture.ts';
 import type { FieldProperty } from './field-properties.ts';
 
+type HandlerGraph = Partial<
+	Record<(typeof WRITES)[number], (operation: { readonly graphNodeId: string }) => unknown>
+> & {
+	readonly read: (graphNodeId: string) => unknown;
+	readonly pendingFlush?: () => Promise<void> | undefined;
+	readonly marklessPageGraph?: object;
+};
 type HandlerContext = {
 	readonly event?: unknown;
-	readonly graph?: { readonly pendingFlush?: () => Promise<void> | undefined };
+	readonly graph?: object;
+	readonly invokeSymbol?: (symbolId: string, context: HandlerContext) => unknown;
+	readonly invokeCallback?: (symbolId: string, args: ReadonlyArray<unknown>) => unknown;
 };
 /** A field the visitor edited past a handler still running: `handler` is the one in its synchronous run. */
 type EditedField = {
 	readonly running: FieldSnapshot[];
-	handler?: FieldSnapshot;
+	handler?: FieldSnapshot | undefined;
+	/** The event the write being painted answers, or null when it answers none. */
+	painting?: FieldSnapshot | null | undefined;
 	readonly restore: () => void;
 };
+/** A state a handler wrote that the page has not painted yet, with the event it ran for. */
+type UnpaintedWrite = { readonly event: FieldEvent; readonly stands: () => boolean };
 
-const edited = new WeakMap<FieldElement, EditedField>();
+const WRITES = ['write', 'update', 'call', 'delete', 'changed'] as const;
+const edited = new WeakMap<object, EditedField>();
+const unpainted = new Set<UnpaintedWrite>();
+// Events whose handler's writes are all noted, so a write that is not noted is not theirs.
+const named = new WeakSet<object>();
+const handedOn = new WeakSet<object>();
+
+fieldWrites.land = (target, name, running) => {
+	const own = [...unpainted].reverse().find(({ event, stands }) => event.target === target && stands());
+	const answered = (own?.event ?? running.findLast((event) => event && !named.has(event))) as FieldEvent | undefined;
+	const seen = answered?.__mF;
+	const field = edited.get(target);
+	if (field) {
+		field.painting = answered ? seen : null;
+		// The write follows in this task, unless it is held.
+		queueMicrotask(() => (field.painting = undefined));
+	}
+	// An edited field puts the write under the later edits itself.
+	if (!answered || (field && seen)) return true;
+	if (!field)
+		for (let later = seen?.next; later; later = later.next)
+			if (later.at[name as FieldProperty] !== seen!.at[name as FieldProperty]) return false;
+};
 
 /**
  * Runs a handler with its event's field as it was at the event, when the visitor has edited it since.
@@ -24,9 +60,16 @@ export function marklessFieldAtEvent<Context extends HandlerContext, Result>(
 	context: Context,
 	run: (context: Context) => Result,
 ): Result {
-	const snapshot = (context.event as FieldEvent | undefined)?.__mF;
-	if (!snapshot || (!snapshot.next && !edited.has(snapshot.field))) return run(context);
+	const event = context.event as FieldEvent | undefined;
+	const graph = context.graph as HandlerGraph | undefined;
+	const noting = event && graph?.pendingFlush ? { ...context, ...notesWrites(context, graph, event) } : context;
+	const snapshot = event?.__mF;
+	if (!snapshot) return run(noting);
 	const { field } = snapshot;
+	// Choosing another radio of the group clears this one without an event of its own.
+	const { type, checked } = field as Partial<HTMLInputElement>;
+	const unchosen = type === 'radio' && checked !== snapshot.at.checked;
+	if (!snapshot.next && !unchosen && !edited.has(field)) return run(noting);
 	const entry = edited.get(field) ?? editField(field, snapshot);
 	const outer = entry.handler;
 	entry.running.push(snapshot);
@@ -35,15 +78,50 @@ export function marklessFieldAtEvent<Context extends HandlerContext, Result>(
 		entry.running.splice(entry.running.indexOf(snapshot), 1);
 		if (!entry.running.length) entry.restore();
 	};
-	const flushed = () => context.graph?.pendingFlush?.();
+	const flushed = () => graph?.pendingFlush?.();
 	let result: Result | undefined;
 	try {
-		return (result = run(context));
+		return (result = run(noting));
 	} finally {
 		entry.handler = outer;
 		// The handler's own promise is reported by its dispatcher; here it only ends the hold.
 		void Promise.allSettled([result, flushed()]).then(flushed).then(leave, leave);
 	}
+}
+
+/** The handler's own graph, noting its event on every state it writes, also after an `await`. */
+function notesWrites(context: HandlerContext, graph: HandlerGraph, event: FieldEvent): Partial<HandlerContext> {
+	if (!handedOn.has(event)) named.add(event);
+	// Widgets and routes are filed under the page's graph, which a copy must still name.
+	const noting = { ...graph, marklessPageGraph: graph.marklessPageGraph ?? graph } as HandlerGraph;
+	for (const method of WRITES)
+		noting[method] = (operation) => {
+			const result = graph[method]!(operation);
+			const value = graph.read(operation.graphNodeId);
+			const write = { event, stands: () => Object.is(graph.read(operation.graphNodeId), value) };
+			unpainted.add(write);
+			const painted = () => unpainted.delete(write);
+			void Promise.resolve(graph.pendingFlush!()).then(painted, painted);
+			return result;
+		};
+	// A callback writes through the page's graph, so from here on not every write of this event is noted.
+	const handOn =
+		<Args extends unknown[]>(invoke: (...args: Args) => unknown) =>
+		(...args: Args) => {
+			handedOn.add(event);
+			named.delete(event);
+			return invoke(...args);
+		};
+	const { invokeCallback, invokeSymbol } = context;
+	return {
+		graph: noting,
+		...(invokeCallback && { invokeCallback: handOn(invokeCallback) }),
+		...(invokeSymbol && {
+			invokeSymbol: handOn((symbolId: string, called: HandlerContext) =>
+				invokeSymbol(symbolId, called.graph === noting ? { ...called, graph } : called),
+			),
+		}),
+	};
 }
 
 function editField(field: FieldElement, first: FieldSnapshot): EditedField {
@@ -67,12 +145,14 @@ function editField(field: FieldElement, first: FieldSnapshot): EditedField {
 			get: () => (entry.handler ? entry.handler.at[property] : read()),
 			set(value: unknown) {
 				const live = read();
-				const writer = entry.handler ?? entry.running.at(-1)!;
-				if (!entry.handler) {
-					// Another control's handler means the field as it stands.
-					if (currentDispatch()) return write(value);
-					// Which running handler this flush answers is unknown, so the visitor's text stays.
-					if (entry.running.some((snapshot) => snapshot !== writer)) return;
+				const { painting } = entry;
+				let writer = entry.handler ?? painting;
+				if (!writer) {
+					// Painted for no event of this field, or another control's handler: both mean the field as it stands.
+					if (painting === null || currentDispatch()) return write(value);
+					// Which running handler wrote the field itself after an `await` is unknown, so the visitor's text stays.
+					if (entry.running.length > 1) return;
+					writer = entry.running[0]!;
 				}
 				const base = writer.at[property];
 				const written = typeof live === 'string' ? String(value ?? '') : value;

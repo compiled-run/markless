@@ -221,6 +221,8 @@ export type DomJournalEntry =
 			readonly locator: string;
 			readonly name: string;
 			readonly value: unknown;
+			/** On a form control's own property: the value it paints. */
+			readonly graphNodeId?: string;
 	  }
 	| {
 			readonly type: 'insertRange';
