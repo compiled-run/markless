@@ -970,6 +970,8 @@ export function collectConditionalBranchText(node: AnyNode, state: WalkState): v
 	if (!consequent || !alternate) return;
 	if (consequent.tagName !== alternate.tagName) return;
 	if (consequent.staticAttributesKey !== alternate.staticAttributesKey) return;
+	// A test that is no plain read has no node to write the text from; the @if's own flip shows the other arm.
+	if (unroutedReadNames(test, null, state).readNames) return;
 
 	const source = expressionSource(test, state.source);
 	const sourceSpanValue = sourceSpan(test, state.filename);
@@ -986,7 +988,6 @@ export function collectConditionalBranchText(node: AnyNode, state: WalkState): v
 			sourceSpan: sourceSpanValue,
 			target,
 			asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
-			...unroutedReadNames(test, null, state),
 			componentName: state.currentComponentName ?? undefined,
 		});
 	}
