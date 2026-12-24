@@ -12,10 +12,9 @@ import TwoStaticPage from './two-static-page.tsrx';
 // names twice, one that resolved nowhere reads `undefined`, and a probe whose
 // write never lands leaves the cell as the family seeded it - empty.
 //
-// The reading module binds the handle on every page here, so U675's rule - bind
-// it where you read it - is satisfied throughout and cannot explain a red. What
-// sorts the rows is the host: static hosts and a row that is a COMPONENT of the
-// family are green; a BARE host inside the keyed @for is red in both modes.
+// The reading module binds the handle on every page here. The hosts differ:
+// static ones, a row that is a component of the family, and a bare host in a
+// keyed @for.
 afterEach(() => cleanup());
 
 /**
@@ -72,16 +71,13 @@ test('SSR resume: a keyed row that is a component of the family rosters per inst
 	expect(await probe(screen.container)).toEqual(['a1,a2', 'c1,c2']);
 });
 
-// The rows render and carry their names; only the handle is missing. The
-// binding is planned into the repeat's row records instead of the instance
-// handle roster the root's read is answered from.
-test.fails('CSR: a keyed BARE host binding the handle rosters per instance', async () => {
+test('CSR: a keyed BARE host binding the handle rosters per instance', async () => {
 	const screen = await render(TwoBarePage);
 	expect(marks(screen.container as HTMLElement)).toEqual(['a1', 'a2', 'c1', 'c2']);
 	expect(await probe(screen.container as HTMLElement)).toEqual(['a1,a2', 'c1,c2']);
 });
 
-test.fails('SSR resume: a keyed BARE host binding the handle rosters per instance', async () => {
+test('SSR resume: a keyed BARE host binding the handle rosters per instance', async () => {
 	const screen = await renderSSR(TwoBarePage);
 	expect(marks(screen.container)).toEqual(['a1', 'a2', 'c1', 'c2']);
 	expect(await probe(screen.container)).toEqual(['a1,a2', 'c1,c2']);
