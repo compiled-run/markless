@@ -288,9 +288,13 @@ module that holds it, the declarations that read it, and the top-level statement
 that touch it; an import of that name from another file reads the same copy. A
 handler that names a module function assigning such a variable calls that function
 instead of copying it. A handler or component body that assigns a module variable
-itself is refused with `MARKLESS_STATE_MODULE_ESCAPE`. A top-level statement that
-touches no name of the file would be in no emitted module, so
-`MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED` stops the build. An import that takes
+itself is refused with `MARKLESS_STATE_MODULE_ESCAPE`. A top-level statement may
+only use what the file declares and the JavaScript language. One that touches no
+name of the file would be in no emitted module; one that uses, itself or through a
+declaration it reads, a component, a `shared()` name, an import, or a global of the
+browser or the server would run in the wrong place or fail there. Both stop the
+build with `MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED`, and no emitted module holds the
+statement. An import that takes
 nothing and is not a stylesheet runs on the server, before the module's body; the
 same diagnostic warns that it never runs in the browser
 (`packages/compiler/test/top-level-effects.test.ts`). Validated by

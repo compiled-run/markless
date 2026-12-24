@@ -1,7 +1,7 @@
 import { asNodes, type AnyNode } from '../../ast/nodes.ts';
 import { sourceSpan } from '../../ast/source.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
-import { unheldTopLevelStatements } from './shared.ts';
+import { refusedTopLevelStatements, type TopLevelStatementRefusal } from './shared.ts';
 import { collectStylesheetImports } from './style-scopes.ts';
 
 const TOP_LEVEL_EFFECT_CODE = 'MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED' as const;
@@ -13,14 +13,11 @@ export function topLevelEffectDiagnostics(
 	filename: string,
 ): ReadonlyArray<CompilerDiagnostic> {
 	return [
-		...unheldTopLevelStatements(asNodes(ast.body), source, filename).map((statement) =>
-			diagnostic(
-				statement,
-				filename,
-				'error',
-				'This statement stands outside every component and touches nothing this file declares, so it would never run.',
-				'Move it into the handler or attach function that needs it. If it prepares something the page reads, put both in a .ts file and import what it prepares.',
-			),
+		// A shared() name read outside every component has its own message.
+		...refusedTopLevelStatements(asNodes(ast.body), source, filename).flatMap(({ statement, refusal }) =>
+			refusal.reason === 'shared'
+				? []
+				: [diagnostic(statement, filename, 'error', ...refusalText(refusal.reason, refusal.name))],
 		),
 		...effectImports(ast).map(({ statement, request }) =>
 			diagnostic(
@@ -32,6 +29,35 @@ export function topLevelEffectDiagnostics(
 			),
 		),
 	];
+}
+
+function refusalText(
+	reason: Exclude<TopLevelStatementRefusal['reason'], 'shared'>,
+	name?: string,
+): readonly [message: string, suggestion: string] {
+	const outside = 'This statement stands outside every component and';
+	switch (reason) {
+		case 'component':
+			return [
+				`${outside} uses \`${name}\`, a component. A component is not a value that code outside components can read or change.`,
+				`Remove the statement. A component needs no \`displayName\`, and a part such as \`Card.Title\` is exported under a name of its own and written as \`<CardTitle>\`.`,
+			];
+		case 'import':
+			return [
+				`${outside} uses \`${name}\`, which this file does not declare. Such a statement may only use what the file itself declares.`,
+				'Move it into the handler or attach function that needs it. If it prepares something the page reads, put both in a .ts file and import what it prepares.',
+			];
+		case 'host':
+			return [
+				`${outside} uses \`${name}\`, which is not part of the JavaScript language. The statement would run on the server too, and in the browser only once something that needs it loads.`,
+				'Move it into the handler that needs it, or into an attach function on the element it is for: that runs in the browser when the element is there, and what it returns runs when the element goes.',
+			];
+		case 'touches-nothing':
+			return [
+				`${outside} touches nothing this file declares, so it would never run.`,
+				'Move it into the handler or attach function that needs it. If it prepares something the page reads, put both in a .ts file and import what it prepares.',
+			];
+	}
 }
 
 /** `import './setup.ts'`: a file imported only to run it. */
