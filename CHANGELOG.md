@@ -10,6 +10,14 @@ version of everything else.
 
 This file starts at 0.2.0. Earlier versions have no changelog entries.
 
+## 0.26.0
+
+### Breaking changes
+
+- **General:** Ordinary components, lists and forms keep up with every change, and silent mistakes stop the build.
+
+[All 2 commits since v0.25.0](https://github.com/compiled-run/markless/compare/70e9130b8db92683f07988b1149f53928a17cde0...v0.26.0)
+
 ## 0.25.0
 
 ### @markless/web
