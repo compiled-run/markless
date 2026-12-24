@@ -4,7 +4,6 @@ import {
 	SHARED_FACTORY_CLASS_INSTANCE_CODE,
 	STATE_PROPERTY_CLASS_INSTANCE_CODE,
 } from '../src/passes/capture-analysis.ts';
-import { MODULE_INSTANCE_DIVERGENT_HANDLERS_CODE } from '../src/passes/symbol-modules.ts';
 
 /**
  * A handler symbol module is a module of its own. A same-file module-scope
@@ -317,14 +316,12 @@ export function App() @{
 	expect(codes).not.toContain(STATE_PROPERTY_CLASS_INSTANCE_CODE);
 });
 
-/**
- * The carry that makes a browser-only instance work copies the declaration into
- * every handler module that names it. Two handlers therefore get two instances,
- * and the divergence is silent — no error, no drift signal, just two counters.
- */
-test('a module-scope instance carried into two handlers is refused', async () => {
-	const diagnostic = await refusal(
-		`
+// Each handler module is loaded on its own, so a copy per module would be one instance per handler.
+test('two handlers import one copy of a module-scope instance', async () => {
+	const { symbolModules } = await compileTsrxModule({
+		filename: 'src/Probe.tsrx',
+		symbols: [],
+		source: `
 import { state } from '@markless/core';
 ${NAV_CLASS}
 const nav = new Nav();
@@ -337,23 +334,21 @@ export function App() @{
 	</div>
 }
 `,
-		MODULE_INSTANCE_DIVERGENT_HANDLERS_CODE,
-	);
+	});
+	const handlers = symbolModules.modules.filter((module) => module.kind === 'event-handler');
 
-	expect(diagnostic?.message).toContain('"nav"');
-	// Both routes out, because which one is right depends on whether the value
-	// has to survive resume.
-	const suggestions = diagnostic?.suggestions.map((entry) => entry.message).join(' ') ?? '';
-	expect(suggestions).toContain('own module');
-	expect(suggestions).toContain('shared()');
+	expect(symbolModules.diagnostics).toEqual([]);
+	expect(handlers.map((module) => module.moduleScopeNames)).toEqual([['nav'], ['nav']]);
+	for (const handler of handlers) expect(handler.source).not.toContain('new Nav()');
+	expect(symbolModules.moduleScope?.names).toEqual([{ exportName: 'nav', localName: 'nav' }]);
+	expect(symbolModules.moduleScope?.declarations.at(-1)).toContain('new Nav()');
 });
 
-/**
- * One handler is the shape the carry exists for: the instance is built inside
- * that handler's own module, after resume, and there is nothing to diverge from.
- */
-test('a module-scope instance carried into one handler is not refused', async () => {
-	const codes = await diagnosticCodes(`
+test('one handler keeps its own copy of a module-scope instance', async () => {
+	const { symbolModules } = await compileTsrxModule({
+		filename: 'src/Probe.tsrx',
+		symbols: [],
+		source: `
 import { state } from '@markless/core';
 ${NAV_CLASS}
 const nav = new Nav();
@@ -362,7 +357,30 @@ export function App() @{
 	let count = state(0);
 	<button onClick={() => { count = nav.next(); }}>go</button>
 }
-`);
+`,
+	});
 
-	expect(codes).not.toContain(MODULE_INSTANCE_DIVERGENT_HANDLERS_CODE);
+	expect(symbolModules.moduleScope).toBeUndefined();
+	expect(symbolModules.modules[0]?.source).toContain('new Nav()');
+});
+
+test('a value nothing in the file changes is copied, however many handlers read it', async () => {
+	const { symbolModules } = await compileTsrxModule({
+		filename: 'src/Probe.tsrx',
+		symbols: [],
+		source: `
+import { state } from '@markless/core';
+const steps = { small: 1, large: 10 };
+
+export function App() @{
+	let count = state(0);
+	<div>
+		<button onClick={() => { count += steps.small; }}>one</button>
+		<button onClick={() => { count += steps.large; }}>ten</button>
+	</div>
+}
+`,
+	});
+
+	expect(symbolModules.moduleScope).toBeUndefined();
 });

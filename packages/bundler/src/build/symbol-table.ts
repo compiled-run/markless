@@ -1,4 +1,5 @@
 import { dirname, join, normalize, relative } from 'pathe';
+import { parsePath } from 'ufo';
 import { DEBUGGING_PLAYBOOK_HINT, type JavaScriptAstNode } from '@markless/compiler';
 import { rootRelativeId } from '../module-id.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from '../transform.ts';
@@ -122,7 +123,11 @@ export function verifyGeneratedSymbolTableRoutes(
 			: undefined;
 		for (const symbol of manifest.symbols) {
 			if (!table) {
-				const directRoute = verifyDirectRoute(chunks, routeChunk, symbol);
+				const routes = resolverChunk
+					? [routeChunk]
+					: [routeChunk, ...sourceVariantChunks(chunks, manifest.source, routeChunk)];
+				const checked = routes.map((route) => verifyDirectRoute(chunks, route, symbol));
+				const directRoute = checked.find((route) => !route.reason) ?? checked[0]!;
 				if (directRoute.reason) {
 					errors.push({
 						symbolId: symbol.symbolId,
@@ -619,6 +624,22 @@ function findSourceChunk(
 		[...chunks.values()].find((candidate) =>
 			holdsModule(candidate, normalized),
 		) ?? chunk
+	);
+}
+
+// `page.tsrx?markless-symbols` loads the symbols where the page's own module is left with none to load.
+function sourceVariantChunks(
+	chunks: ReadonlyMap<string, GeneratedChunk>,
+	source: string,
+	except: GeneratedChunk,
+): GeneratedChunk[] {
+	const normalized = normalizeVirtualId(source);
+	return [...chunks.values()].filter(
+		(chunk) =>
+			chunk !== except &&
+			Object.keys(chunk.modules ?? {}).some(
+				(id) => parsePath(normalizeVirtualId(id)).pathname === normalized,
+			),
 	);
 }
 

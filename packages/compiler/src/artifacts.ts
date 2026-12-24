@@ -3440,7 +3440,7 @@ export type SymbolModulesInput = {
 	readonly renderData?: RenderDataArtifact;
 	readonly publicRenderPlan?: PublicRenderPlanArtifact;
 	// A re-render of the page answers an arm only when the module emitted render data.
-	readonly publicRenderModule?: Pick<PublicRenderModuleArtifact, 'renderDataModuleSource'>;
+	readonly publicRenderModule?: Pick<PublicRenderModuleArtifact, 'renderDataModuleSource' | 'plainExports'>;
 	// Boundary update modules return the planned records of the arm they render.
 	readonly protocolView?: ProtocolViewPayloadWithArmRecords;
 	// Consumer builds drop the authored-source strings: nothing reads them at
@@ -3458,6 +3458,8 @@ export type GeneratedSymbolModule = {
 		readonly symbolId: string;
 		readonly localName: string;
 	}>;
+	/** Names this module imports from the file's one shared copy of its module scope, `SymbolModulesArtifact.moduleScope`. */
+	readonly moduleScopeNames?: ReadonlyArray<string>;
 };
 
 // A branch flip whose module this pass refuses to emit, rather than let the payload name it.
@@ -3466,7 +3468,6 @@ export type SymbolModulesDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER'
 		| 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED'
 		| 'MARKLESS_ELEMENT_UNADDRESSABLE'
-		| 'MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS'
 		| 'MARKLESS_SHARED_METHOD_CROSS_MODULE'
 		| 'MARKLESS_SHARED_INSTANCE_EXPORTED_FUNCTION'
 		| 'MARKLESS_SHARED_COMPUTED_CROSS_MODULE'
@@ -3525,6 +3526,8 @@ export type PropDecidedBranch = {
 export type SymbolModulesArtifact = {
 	readonly passId: 'symbol-modules';
 	readonly modules: ReadonlyArray<GeneratedSymbolModule>;
+	/** The module-scope declarations several symbol modules read and something changes, as the one module they share. */
+	readonly moduleScope?: PlainExportsArtifact;
 	readonly diagnostics: ReadonlyArray<CaptureAnalysisDiagnostic | SymbolModulesDiagnostic>;
 	readonly armEscalationCandidates?: ReadonlyArray<ArmEscalationCandidate>;
 	readonly propDecidedBranches?: ReadonlyArray<PropDecidedBranch>;

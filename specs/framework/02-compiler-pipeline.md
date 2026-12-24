@@ -279,6 +279,24 @@ A handler or callback prop that calls a function declared in the component body
 into its symbol, recursively, so the function's own reads are checked against the
 same list; the body is never re-run in the browser.
 
+A symbol that names a declaration of the file's module scope copies it, with what
+that declaration reads. A value the file changes cannot be copied: a variable
+assigned again, an object written through, a class instance, or what a call
+returned and the file calls methods of. When more than one symbol reaches such a
+value, or a top-level statement or an export does, the file's symbols import one
+module that holds it, the declarations that read it, and the top-level statements
+that touch it; an import of that name from another file reads the same copy. A
+handler that names a module function assigning such a variable calls that function
+instead of copying it. A handler or component body that assigns a module variable
+itself is refused with `MARKLESS_STATE_MODULE_ESCAPE`. A top-level statement that
+touches no name of the file would be in no emitted module, so
+`MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED` stops the build. An import that takes
+nothing and is not a stylesheet runs on the server, before the module's body; the
+same diagnostic warns that it never runs in the browser
+(`packages/compiler/test/top-level-effects.test.ts`). Validated by
+`packages/compiler/test/class-state-bindings.test.ts` and
+`packages/router/test/vite/found-defects/ordinary-code/module-variables.ts`.
+
 Capturing anything else — a local class instance, a reassignable (`let`) function,
 a DOM node held in a plain variable — is a **compile-time diagnostic** pointing at the exact
 variable, explaining why it can't cross a resume boundary and what to do instead

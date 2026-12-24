@@ -1630,18 +1630,6 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_MDX_RENDER_DATA_ROOT_MISSING.ts'),
 	},
-	MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS: {
-		description:
-			'This module-scope instance would become one instance per handler: a Markless build error.',
-		internal: false,
-		guide: false,
-		before: false,
-		example: false,
-		why: true,
-		suggestion: true,
-		allow: false,
-		load: () => import('./entries/MARKLESS_MODULE_INSTANCE_DIVERGENT_HANDLERS.ts'),
-	},
 	MARKLESS_NATIVE_ANDROID_ONLY: {
 		description: 'A long-press handler runs only on Android: a Markless build error.',
 		internal: true,
@@ -4080,6 +4068,17 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_TEXT_UPDATE_RECORD_MISSING.ts'),
+	},
+	MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED: {
+		description: 'This code never runs in the browser: a Markless build error.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_TOP_LEVEL_EFFECT_UNSUPPORTED.ts'),
 	},
 	MARKLESS_TYPE_STRIP_FAILED: {
 		description: 'A Markless build tooling error from @markless/bundler.',

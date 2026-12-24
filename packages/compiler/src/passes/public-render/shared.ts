@@ -1,5 +1,5 @@
 import { parseModule } from '../../js-ast.ts';
-import { createSourceMemo, ownedModuleAst } from '../semantic-graph/shared-ast.ts';
+import { createSourceMemo, moduleSemantics, ownedModuleAst } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
 import {
 	deserializeGraphValue,
@@ -62,8 +62,11 @@ export function moduleScopeLines(source: string, filename: string): string[] {
 }
 
 export type ModuleScopeDeclaration = {
+	/** Empty for a top-level statement that touches a declared name. */
 	readonly names: ReadonlyArray<string>;
 	readonly source: string;
+	readonly start: number;
+	readonly end: number;
 };
 
 // Asked once per emitted symbol module and once per residue read, all from the
@@ -76,6 +79,54 @@ export function moduleScopeDeclarations(
 ): ReadonlyArray<ModuleScopeDeclaration> {
 	return moduleScopeDeclarationsMemo(filename, source, () =>
 		collectModuleScopeDeclarations(source, filename),
+	);
+}
+
+const TOP_LEVEL_STATEMENTS: ReadonlySet<string> = new Set([
+	'ExpressionStatement',
+	'IfStatement',
+	'ForStatement',
+	'ForInStatement',
+	'ForOfStatement',
+	'WhileStatement',
+	'DoWhileStatement',
+	'SwitchStatement',
+	'TryStatement',
+	'BlockStatement',
+	'LabeledStatement',
+]);
+
+function touchesDeclaredName(
+	span: { readonly start: number; readonly end: number },
+	source: string,
+	filename: string,
+): boolean {
+	const module = moduleSemantics(source, filename);
+	return module.references.some(
+		({ binding, node, inTypePosition }) =>
+			binding?.scope === module.rootScope &&
+			!binding.import &&
+			!inTypePosition &&
+			node.start >= span.start &&
+			node.end <= span.end,
+	);
+}
+
+/** Top-level statements no emitted module holds: they touch no name the file declares. */
+export function unheldTopLevelStatements(
+	statements: ReadonlyArray<AnyNode>,
+	source: string,
+	filename: string,
+): ReadonlyArray<AnyNode> {
+	return statements.filter(
+		(statement) =>
+			TOP_LEVEL_STATEMENTS.has(statement.type ?? '') &&
+			typeof statement.directive !== 'string' &&
+			!touchesDeclaredName(
+				{ start: statement.start as number, end: statement.end as number },
+				source,
+				filename,
+			),
 	);
 }
 
@@ -93,6 +144,11 @@ function collectModuleScopeDeclarations(
 				? (statement.declaration as AnyNode | undefined)
 				: statement;
 		if (!declaration) return [];
+		const span = { start: statement.start as number, end: statement.end as number };
+		if (TOP_LEVEL_STATEMENTS.has(statement.type ?? ''))
+			return touchesDeclaredName(span, source, filename)
+				? [{ names: [], source: source.slice(span.start, span.end), ...span }]
+				: [];
 		if (
 			declaration.type !== 'VariableDeclaration' &&
 			declaration.type !== 'FunctionDeclaration' &&
@@ -110,7 +166,9 @@ function collectModuleScopeDeclarations(
 			!lowered.trimEnd().endsWith(';')
 				? `${lowered};`
 				: lowered;
-		return sourceText ? [{ names: declaredNames(declaration), source: sourceText }] : [];
+		return sourceText
+			? [{ names: declaredNames(declaration), source: sourceText, ...span }]
+			: [];
 	});
 }
 

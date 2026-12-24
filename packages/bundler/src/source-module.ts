@@ -88,6 +88,9 @@ export const MARKLESS_BOUND_SYMBOLS_EXPORT = 'marklessBoundSymbols';
 export const RESUME_ENTRY_SPECIFIER = '@markless/core/web/resume';
 export const STORAGE_FREE_RESUME_ENTRY_SPECIFIER = '@markless/core/web/resume-storage-free';
 
+/** Names the module holding a file's shared module scope, beside its symbols. */
+export const MODULE_SCOPE_ID = 'module-scope';
+
 /** One module holding several of a source's symbols; it reads back as a symbol module of that source. */
 export function symbolGroupVirtualModuleId(filename: string, groupId: string) {
 	return symbolVirtualModuleId(filename, groupId);
@@ -313,6 +316,8 @@ export function emitSourceModule(input: {
 	 */
 	readonly sharedDefinitionExports?: ReadonlyArray<string>;
 	readonly plainExports?: PlainExportsArtifact;
+	/** The module holding this file's one copy of the module scope its symbols share. */
+	readonly moduleScope?: { readonly id: string; readonly names: ReadonlyArray<string> };
 	readonly symbolRoutes: ReadonlyArray<SourceLazySymbolRoute>;
 	readonly ownerFilePathSymbols?: ReadonlyArray<string>;
 	readonly hasBoundSymbols?: boolean;
@@ -546,7 +551,7 @@ export function emitSourceModule(input: {
 			input.sharedDefinitionExports ?? [],
 			input.publicRenderSsrComponentExports ?? [],
 		),
-		...emitPlainExports(input.plainExports, emitsSsrBody, [
+		...emitPlainExports(input.plainExports, input.moduleScope, emitsSsrBody, [
 			...(input.publicRenderSsrComponentExports ?? []).map((component) => component.exportName),
 			...(input.sharedDefinitionExports ?? []),
 		]),
@@ -596,6 +601,7 @@ function emitSharedDefinitionExports(
 // The SSR body already declares the file's module scope; every other variant carries what the exports reach.
 function emitPlainExports(
 	plainExports: PlainExportsArtifact | undefined,
+	moduleScope: { readonly id: string; readonly names: ReadonlyArray<string> } | undefined,
 	declaredHere: boolean,
 	exportedHere: ReadonlyArray<string>,
 ): ReadonlyArray<string> {
@@ -606,14 +612,25 @@ function emitPlainExports(
 			throw new Error(`MARKLESS_PLAIN_EXPORT_NAME_RESERVED: ${exportName}`);
 		taken.add(exportName);
 	}
-	const specifiers = plainExports.names
+	const shared = declaredHere
+		? []
+		: plainExports.names.filter(({ localName }) => moduleScope?.names.includes(localName));
+	const own = plainExports.names.filter((entry) => !shared.includes(entry));
+	const specifiersOf = (names: PlainExportsArtifact['names']) => names
 		.map(({ exportName, localName }) =>
 			exportName === localName ? localName : `${localName} as ${exportName}`,
 		)
 		.join(', ');
 	return [
-		...(declaredHere ? [] : [...plainExports.imports, ...plainExports.declarations]),
-		`export { ${specifiers} };`,
+		...(shared.length > 0
+			? [`export { ${specifiersOf(shared)} } from ${JSON.stringify(moduleScope!.id)};`]
+			: []),
+		...(own.length > 0
+			? [
+					...(declaredHere ? [] : [...plainExports.imports, ...plainExports.declarations]),
+					`export { ${specifiersOf(own)} };`,
+				]
+			: []),
 	];
 }
 
