@@ -1061,24 +1061,20 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 			: moduleBound(symbolId)
 				? modulePrefix + symbolId
 				: marklessDomUpdateSymbolId(edge, symbolId);
-	const graphNode = (graphNodeId: string): string => {
-		if (graphNodeId.startsWith(PROP))
-			throw new Error(
-				`MARKLESS_PRERENDER_PROJECTED_PROP_READ: a row projects an element reading its owner's prop through ${graphNodeId}, which a row built in the browser cannot follow.`,
-			);
-		return own(graphNodeId)
-			? instanceScope.marklessComposedGraphNodeId(graphNodeId, ownerSymbolPrefix, registry)
-			: graphNodeId;
-	};
 	const pageNode = (graphNodeId: string, prefix: string) =>
 		own(graphNodeId) ? instanceScope.marklessComposedGraphNodeId(graphNodeId, prefix, registry) : graphNodeId;
-	// The row forwards an owner's prop: it lives where the owner's own edge took it from.
-	const route = <T extends { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>(read: T): T => {
-		if (!own(read.graphNodeId)) return read;
-		if (!read.graphNodeId.startsWith(PROP)) return { ...read, graphNodeId: graphNode(read.graphNodeId) };
+	type Read = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
+	const propOrigin = (read: Read) => {
 		const [name, ...rest] =
 			read.graphNodeId === PROPS ? (read.path ?? []) : [read.graphNodeId.slice(PROP.length), ...(read.path ?? [])];
-		const from = ownerProp(owner.placed, ownerSymbolPrefix, name, rest, pageNode);
+		return ownerProp(owner.placed, ownerSymbolPrefix, name, rest, pageNode);
+	};
+	const readsWrittenOutProp = (read: Read) => read.graphNodeId.startsWith(PROP) && 'value' in propOrigin(read);
+	// The row forwards an owner's prop: it lives where the owner's own edge took it from.
+	const route = <T extends Read>(read: T): T => {
+		if (!own(read.graphNodeId)) return read;
+		if (!read.graphNodeId.startsWith(PROP)) return { ...read, graphNodeId: pageNode(read.graphNodeId, ownerSymbolPrefix) };
+		const from = propOrigin(read);
 		return 'graphNodeId' in from ? { ...read, ...from } : { ...read, graphNodeId: ownerSymbolPrefix + read.graphNodeId };
 	};
 	return {
@@ -1096,20 +1092,22 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 			locators: view.locators.map(host),
 			elementHandles: view.elementHandles.map(host),
 			events: view.events.map((event) => ({ ...host(event), symbolIds: event.symbolIds.map(symbol) })),
-			domUpdates: view.domUpdates.map((update) => ({
-				...host(update),
-				graphNodeId: graphNode(update.graphNodeId),
-				...(update.symbolId ? { symbolId: updateSymbol(update.symbolId) } : {}),
-			})),
+			domUpdates: view.domUpdates.flatMap((update) =>
+				readsWrittenOutProp(update)
+					? []
+					: [
+							{
+								...route(host(update)),
+								...(update.symbolId ? { symbolId: updateSymbol(update.symbolId) } : {}),
+							},
+						],
+			),
 			behaviors: view.behaviors.map((behavior) => ({
 				...host(behavior),
 				...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
 				...(behavior.inputGraphReads
 					? {
-							inputGraphReads: behavior.inputGraphReads.map((read) => ({
-								...read,
-								graphNodeId: graphNode(read.graphNodeId),
-							})),
+							inputGraphReads: behavior.inputGraphReads.map(route),
 						}
 					: {}),
 			})),
