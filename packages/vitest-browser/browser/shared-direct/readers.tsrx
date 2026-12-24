@@ -6,6 +6,16 @@ export function Reader() @{
 	<p data-reader>{look.name}</p>
 }
 
+export function PartsReader() @{
+	const { name, loud: shout } = look();
+	const whole = look();
+	const { name: again } = whole;
+	const heard = whole.loud;
+	const both = computed(() => again + heard);
+
+	<p data-parts-reader title={name}>{name} {shout} {again + '?' + heard} {both}</p>
+}
+
 export function LoudReader() @{
 	const shout = computed(() => look.loud + '!');
 

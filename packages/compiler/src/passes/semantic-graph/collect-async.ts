@@ -313,18 +313,41 @@ export function collectAsyncBoundaryDiagnostics(
 		);
 	}
 
+	const asyncBehind = (
+		source: string,
+		computedGraphNodeId: string | undefined,
+		componentName: string | undefined,
+	) => {
+		const binding =
+			(
+				resolveGraphPath(source, bindings, aliases) ??
+				resolveSharedInstanceGraphPath(source, graph, componentName)
+			)?.binding ?? (computedGraphNodeId ? bindingsById.get(computedGraphNodeId) : undefined);
+		return binding?.kind === 'computed' && binding.asyncCapable === true ? binding : undefined;
+	};
 	for (const read of graph.templateReads) {
 		if (read.asyncBoundaryId) continue;
-
-		const path = templateReadPath(read);
-		const resolved =
-			resolveGraphPath(path, bindings, aliases) ??
-			resolveSharedInstanceGraphPath(path, graph, read.componentName);
-		if (!resolved) continue;
-		if (resolved.binding.kind !== 'computed' || resolved.binding.asyncCapable !== true)
-			continue;
-
-		graph.diagnostics.push(asyncBoundaryRequiredDiagnostic(read, resolved.binding));
+		const binding = asyncBehind(
+			templateReadPath(read),
+			read.computedGraphNodeId,
+			read.componentName,
+		);
+		if (binding) graph.diagnostics.push(asyncBoundaryRequiredDiagnostic(read, binding));
+	}
+	for (const site of graph.branchSites) {
+		if (site.asyncBoundaryId || site.testReadsRowItem) continue;
+		const binding = asyncBehind(
+			site.testReadPath ?? site.testSource,
+			site.testComputedGraphNodeId,
+			site.componentName,
+		);
+		if (binding)
+			graph.diagnostics.push(
+				asyncBoundaryRequiredDiagnostic(
+					{ source: site.testSource, sourceSpan: site.keywordSpan },
+					binding,
+				),
+			);
 	}
 }
 
