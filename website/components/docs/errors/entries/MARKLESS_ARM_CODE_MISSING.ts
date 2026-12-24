@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_ARM_CODE_MISSING',
-	title: '',
+	title: 'The code for @if and @try did not load',
 	area: 'internal',
 	packageName: '@markless/web',
 	stage: 'runtime',

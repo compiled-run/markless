@@ -1708,14 +1708,6 @@ export const errorIndex: ErrorIndex = {
 			blurb: 'Markless checking itself. If you see one, it is a Markless bug: please open an issue.',
 			codes: [
 				{
-					code: 'MARKLESS_ARM_CODE_MISSING',
-					title: '',
-					chip: 'error',
-					kind: 'runtime error',
-					guided: false,
-					words: ' markless_arm_code_missing a markless runtime error from @markless/web.',
-				},
-				{
 					code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
 					title: 'A .tsrx file exports a name its compiled module already uses',
 					chip: 'error',
@@ -2754,6 +2746,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'server-only code could not be removed markless_ssr_strip_failed a markless build tooling error from @markless/compiler.',
+				},
+				{
+					code: 'MARKLESS_ARM_CODE_MISSING',
+					title: 'The code for @if and @try did not load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'the code for @if and @try did not load markless_arm_code_missing a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_EMIT_CODEGEN_FAILED',
