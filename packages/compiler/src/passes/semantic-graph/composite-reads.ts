@@ -138,7 +138,7 @@ function unwrapAssertion(
 	return cursor;
 }
 
-/** The graph path `a.b.c` that `a?.b.c`, `a!.b.c`, `(a).b.c` or, where asked for, `(a as T).b.c` reads: a graph read through a missing value is already undefined. */
+/** The graph path `a.b[0]` that `a?.b[0]`, `a.b![0]`, `(a).b[0]` or, where asked for, `(a as T).b[0]` reads: a graph read through a missing value is already undefined. */
 export function memberReadPath(
 	node: AnyNode | undefined,
 	options: CompositeReadOptions = {},
@@ -153,16 +153,15 @@ export function memberReadPath(
 			cursor = cursor.expression as AnyNode | undefined;
 			continue;
 		}
-		if (cursor.type === 'MemberExpression' && cursor.computed !== true) {
-			const property = cursor.property as AnyNode | undefined;
-			const name = property?.type === 'Identifier' ? getIdentifierName(property) : null;
+		if (cursor.type === 'MemberExpression') {
+			const name = staticMemberName(cursor);
 			if (!name) return null;
-			segments.unshift(name);
+			segments.unshift(cursor.computed === true ? `[${JSON.stringify((cursor.property as AnyNode).value)}]` : `.${name}`);
 			cursor = cursor.object as AnyNode | undefined;
 			continue;
 		}
 		const root = cursor.type === 'Identifier' ? getIdentifierName(cursor) : null;
-		return root ? [root, ...segments].join('.') : null;
+		return root ? root + segments.join('') : null;
 	}
 	return null;
 }
