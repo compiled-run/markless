@@ -935,9 +935,9 @@ export function marklessCsrRemapChildKeyedRepeat(
 				handleId: marklessWidgetHandleId(handle.handleId, instancePath),
 			})),
 		}),
-		// Its slots read only state of the component that holds the list, never a prop, so none is ever dropped.
+		// A prop with no live route is read from the cell of the component that holds the list, so the arm always stands.
 		...(repeat.emptyArm && {
-			emptyArm: composedRowTemplate(repeat.emptyArm as ComposeRowTemplate, graphProps, '', instancePath) as ComposeEmptyArm,
+			emptyArm: composedRowTemplate(repeat.emptyArm as ComposeRowTemplate, graphProps, undefined, instancePath) as ComposeEmptyArm,
 		}),
 	};
 	// A row's outside read is a graph node id like the collection's, so it takes
@@ -977,7 +977,8 @@ export function marklessCsrRemapChildKeyedRepeat(
 function composedRowTemplate(
 	rowTemplate: ComposeRowTemplate,
 	graphProps: ComposeGraphProps,
-	repeatId: string,
+	/** Absent for an @empty arm, which is never dropped. */
+	repeatId: string | undefined,
 	instancePath: string,
 	routes?: Map<string, ComposeGraphRead>,
 ): ComposeRowTemplate | undefined {
@@ -1026,7 +1027,7 @@ function composedRowTemplate(
 			})),
 		}),
 	};
-	if (dropped) {
+	if (dropped && repeatId !== undefined) {
 		console.warn(`markless: ${repeatId} drops its row template - it reads prop ${dropped}`);
 		return undefined;
 	}
