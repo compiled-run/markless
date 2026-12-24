@@ -526,8 +526,8 @@ function postAwaitGraphReads(
 	state: WalkState,
 ): PostAwaitRead[] {
 	const reads: PostAwaitRead[] = [];
-	const bindings = graphBindingMap(state.graph, currentGraphScope(state));
-	const aliases = semanticAliasMap(state.graph, currentGraphScope(state));
+	const bindings = graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined);
+	const aliases = semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined);
 	const bodyRegion = readRegion(node);
 	const locals = bodyLocals(node, firstAwait, state, bodyRegion);
 	const readAt = (candidate: AnyNode): SemanticStateRead | null =>
