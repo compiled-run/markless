@@ -543,8 +543,6 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	// Per node, in subscribe order; the sequence number restores that order across nodes.
 	const subscriptionsByNode = new Map<string, RuntimeGraphSubscription[]>();
 	const subscriptionOrder = new Map<RuntimeGraphSubscription, number>();
-	// Nodes without a value whose last subscriber came with one its render worked out.
-	const drawnUnseen = new Set<string>();
 	let subscriptionSequence = 0;
 	const writeObservers: RuntimeGraphWriteObserver[] = [];
 	const journalListeners: DomJournalListener[] = [];
@@ -946,8 +944,8 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			const current = cells.get(write.graphNodeId);
 			// Map presence separates an unseeded node from one holding undefined; computeds
 			// carry no payload value, so their first derive to undefined must not read as a no-op.
-			const unseen = drawnUnseen.delete(write.graphNodeId) && (write.derived || computedNodes.has(write.graphNodeId));
-			const seeded = cells.has(write.graphNodeId) && !unseen;
+			// A state without an entry holds undefined.
+			const seeded = cells.has(write.graphNodeId) || !(write.derived || computedNodes.has(write.graphNodeId));
 			if (
 				!seeded ||
 				!(
@@ -1013,8 +1011,8 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 		},
 		subscribe(subscription) {
 			// An @if that closed left its derived values `undefined`. What it draws as it opens again shows what
-			// that render worked out, so the next `undefined` one of them derives to is a change.
-			if (cells.get(subscription.graphNodeId) === undefined) drawnUnseen.add(subscription.graphNodeId);
+			// that render worked out, so the next `undefined` one of them derives to is a change (see `write`).
+			if (cells.get(subscription.graphNodeId) === undefined) cells.delete(subscription.graphNodeId);
 			internals.addSubscription(subscription);
 			// Disposal contract: removed scopes unsubscribe their graph wiring
 			// (spec 01-tsrx-host-contract "branch scope disposal").
