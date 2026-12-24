@@ -1,0 +1,62 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-sync-computed"
+			],
+			"delta": 184,
+			"reason": "a computed read for the first time waits for the code of the computeds it reads; only pages with a computed worked out in the browser load this module",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "a computed read for the first time waits for the code of the computeds it reads; only pages with a computed worked out in the browser load this module",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-sync-computed"
+			],
+			"delta": 184,
+			"reason": "a computed read for the first time waits for the code of the computeds it reads; only pages with a computed worked out in the browser load this module",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": -5,
+			"reason": "a computed read for the first time waits for the code of the computeds it reads; only pages with a computed worked out in the browser load this module",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -14,
+			"reason": "a computed read for the first time waits for the code of the computeds it reads; only pages with a computed worked out in the browser load this module",
+			"date": "2026-12-24"
+		}
+	]
+}
