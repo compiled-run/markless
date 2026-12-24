@@ -19,9 +19,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev();
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages; the index renders every page.
 		for (const route of ['/concepts/state', '/build/shared', asset(SEARCH_INDEX_FILE)])
 			expect((await fetch(new URL(route, server.url))).status, `${route} answers before the browser opens`).toBe(200);

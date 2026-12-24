@@ -104,9 +104,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev();
 		const url = (path: string) => new URL(path, server.url).href;
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		const nextFromHome = [pagerFor('/').nextHref];

@@ -15,9 +15,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev();
 		const origin = new URL(server.url).origin;
 		const directory = resolve(process.env.MARKLESS_MIGRATE_COPY_EVIDENCE ?? '.witness/migrate-copy-command');
 		await mkdir(directory, { recursive: true });

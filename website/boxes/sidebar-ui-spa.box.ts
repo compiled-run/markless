@@ -10,9 +10,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, browser, expect, receipt }) => {
-		await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		await pipeline.dev();
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		for (const route of ['/ui/select', '/ui/combobox']) await browser.request(route);
 		const page = await browser.visit('/ui/select');

@@ -35,9 +35,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev();
 		const browser = await chromium.launch({ headless: true });
 		const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 		const errors: string[] = [];
