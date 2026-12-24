@@ -209,7 +209,7 @@ function machinePathIn(id: string, roots: readonly string[]): string | null {
 		for (let at = id.indexOf(prefix); at !== -1; at = id.indexOf(prefix, at + 1)) {
 			const before = id[at - 1];
 			if (before !== undefined && PATH_CHARACTER.test(before)) continue;
-			const end = id.indexOf(':', at);
+			const end = id.indexOf(':', at + root.length);
 			return end === -1 ? id.slice(at) : id.slice(at, end);
 		}
 	}

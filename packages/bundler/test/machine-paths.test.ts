@@ -300,3 +300,24 @@ test('a file linked in from outside the checkout is spelled by its package, not 
 		await rm(base, { recursive: true, force: true });
 	}
 });
+
+test('a Windows drive colon is part of the path it starts', () => {
+	const windowsRoot = 'C:/Users/me/app';
+	const source = `${windowsRoot}/src/a.tsrx`;
+	expect(rootRelativeId(`virtual:markless:resolver:${source}`, windowsRoot)).toBe(
+		'virtual:markless:resolver:src/a.tsrx',
+	);
+	expect(rootRelativeId(`virtual:markless:symbol:${source}:symbol:0`, windowsRoot)).toBe(
+		'virtual:markless:symbol:src/a.tsrx:symbol:0',
+	);
+	const leaks = machinePathLeaks(
+		{
+			'build/clean.js': { type: 'chunk', code: 'const C=1;' },
+			'build/encoded.js': { type: 'chunk', code: `x("${encodeURIComponent(source)}")` },
+			'build/raw.js': { type: 'chunk', code: `x("${source}")` },
+		},
+		[windowsRoot],
+		[source, `virtual:markless:symbol:${encodeURIComponent(source)}:symbol%3A0`],
+	);
+	expect(leaks).toEqual(['build/encoded.js', 'build/raw.js']);
+});
