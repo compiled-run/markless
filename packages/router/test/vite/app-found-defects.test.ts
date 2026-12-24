@@ -9,6 +9,7 @@ import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundl
 import { type FixtureBuildError } from '../support/fixture-build.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
+import { defaultPropAfterPress } from './found-defects/default-prop-after-press.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
 import { port } from './found-defects/port.ts';
@@ -25,6 +26,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
 	behaviourInModuleConst,
+	defaultPropAfterPress,
 	layoutChildren,
 	modalInIfArm,
 	port,

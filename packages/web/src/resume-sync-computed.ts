@@ -372,9 +372,9 @@ export async function refreshWhenShown(
 			if (record.async === true)
 				for (const { graphNodeId } of record.dependencies ?? []) asyncRead.add(graphNodeId);
 			else if (
-				record.deriveOnRead &&
 				record.deriveSymbolId &&
-				!nodes.has(record.graphNodeId)
+				!nodes.has(record.graphNodeId) &&
+				(record.deriveOnRead || graph.read(record.graphNodeId, []) === undefined)
 			) {
 				const onRead = record as OnReadRecord;
 				fresh.push(onRead);
@@ -384,7 +384,8 @@ export async function refreshWhenShown(
 						graphNodeId,
 						(readers.get(graphNodeId) ?? new Set()).add(record.graphNodeId),
 					);
-					own.set(graphNodeId, (own.get(graphNodeId) ?? 0) + 1);
+					// One kept current refreshes itself on every write, so its subscription counts as a reader.
+					if (record.deriveOnRead) own.set(graphNodeId, (own.get(graphNodeId) ?? 0) + 1);
 				}
 			}
 		}
