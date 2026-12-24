@@ -38,7 +38,7 @@ import { collectObjectPatternAliases } from './collect-aliases.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
-import { rowItemRead } from './row-item-read.ts';
+import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import { tagRenderedProp } from './prop-tag.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
@@ -661,6 +661,9 @@ function componentPropBindings(
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
+			...(!rowRead && expression && readsRowItem(expression, state)
+				? { readsRow: true as const }
+				: {}),
 			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),

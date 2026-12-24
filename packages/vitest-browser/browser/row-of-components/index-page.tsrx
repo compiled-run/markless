@@ -9,6 +9,11 @@ function Count() @{
 	<button data-count onClick={() => { count++; }}>{count}</button>
 }
 
+function Counted({ id, at, place }: { readonly id: string; readonly at: number; readonly place: number }) @{
+	let count = state(0);
+	<li>{id}<button data-own-count onClick={() => { count++; }}>{count}</button><b>{at}</b><u>{place}</u></li>
+}
+
 export default function IndexPage() @{
 	let items = state([{ id: 'a' }, { id: 'b' }]);
 	let marked = state(false);
@@ -49,6 +54,11 @@ export default function IndexPage() @{
 		<ul data-list="beside state">
 			@for (const item of items; index i; key item.id) {
 				<li><u>{item.id}</u><Count /><Icon name="-" /><b>{i}</b></li>
+			}
+		</ul>
+		<ul data-list="a part that is the row">
+			@for (const item of items; index i; key item.id) {
+				<Counted id={item.id} at={i} place={i + 1} />
 			}
 		</ul>
 	</div>

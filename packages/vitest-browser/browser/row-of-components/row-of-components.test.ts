@@ -43,6 +43,7 @@ const lists = () =>
 
 async function indexFollowsTheRow() {
 	click('[data-count]');
+	click('[data-own-count]');
 	const shows = (ids: string, marked: boolean, counts: string) =>
 		expect.poll(lists, LOADS).toEqual({
 			'own text': [...ids].map((id, at) => `${id}-${at}`),
@@ -52,6 +53,7 @@ async function indexFollowsTheRow() {
 			'an arm the index picks': [...ids].map((id, at) => id + (at === 0 ? 'first' : at)),
 			'projected text': [...ids].map((id, at) => id + at),
 			'beside state': [...ids].map((id, at) => `${id}${counts[at]}-${at}`),
+			'a part that is the row': [...ids].map((id, at) => `${id}${counts[at]}${at}${at + 1}`),
 		});
 	await shows('ab', false, '10');
 	click('[data-mark]');

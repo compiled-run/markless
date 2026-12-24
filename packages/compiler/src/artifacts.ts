@@ -473,6 +473,8 @@ export type SemanticComponentPropBinding =
 			readonly buildTimeValue?: { readonly value: unknown };
 			// The value is a plain member read of an enclosing `@for` row's item.
 			readonly rowRead?: SemanticComponentRowRead;
+			// The value is worked out from an enclosing `@for` row's item or index (`at={i + 1}`).
+			readonly readsRow?: true;
 			// The value reads nothing the browser can change, so the child keeps the one it rendered with.
 			readonly fixedValue?: true;
 			/** What a fixed value reads of the page's props, and its code with the body locals written out. */
