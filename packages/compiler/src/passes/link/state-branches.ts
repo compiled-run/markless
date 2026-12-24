@@ -14,11 +14,18 @@ type StateBranchInput = Pick<
 function stateBranchComponents(input: StateBranchInput): ReadonlySet<string> {
 	const { semanticGraph, renderData } = input;
 	const holding = new Set<string>();
+	// A row's component that keeps state stays when its item changes, so an @if its props decide flips in place.
+	const keepsState = (componentName: string) =>
+		semanticGraph.graphBindings.some((binding) => binding.kind === 'state' && binding.componentName === componentName) ||
+		semanticGraph.componentEdges.some((edge) => edge.parentComponentName === componentName);
 	for (const site of semanticGraph.branchSites) {
 		const branch = renderData.branches.find((entry) => entry.branchSiteId === site.id);
 		if (
 			site.componentName &&
-			branch?.testReads.some((read) => !readsOnlyCallerProps(read, site.componentName, semanticGraph))
+			branch?.testReads.some(
+				(read) =>
+					!readsOnlyCallerProps(read, site.componentName, semanticGraph) || keepsState(site.componentName!),
+			)
 		)
 			holding.add(site.componentName);
 	}
@@ -33,7 +40,7 @@ function stateBranchComponents(input: StateBranchInput): ReadonlySet<string> {
 	);
 }
 
-/** Answers, per placed child, whether its tree holds an @if more than its props decides; a child nothing is known of may. */
+/** Answers, per placed child, whether its tree holds an @if that can flip while its row stays; a child nothing is known of may. */
 export function stateBranchChildren(
 	input: StateBranchInput,
 ): (edge: SemanticComponentEdge) => boolean {

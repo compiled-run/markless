@@ -86,7 +86,7 @@ import {
 	spreadsAttributes,
 } from './shared.ts';
 import { ssrComposeStateExpression } from './prop-cell-seed.ts';
-import { rowValuesComposition } from './row-values.ts';
+import { rowValueChildren } from './row-values.ts';
 import { staticPropsField, staticRowsComposition } from './static-rows.ts';
 import {
 	armBoundHandleReadSource,
@@ -384,7 +384,7 @@ export function emitPublicSsrRenderModule(
 		),
 		...rootDataLines.serveComputed,
 		'	const marklessSsrHtml = marklessSsrRendered.html;',
-		`	const marklessSsrComposition = ${staticRowsComposition(input, rootInfo.componentName, rowValuesComposition(input, rootInfo.componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, rootInfo.componentName)}, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`))};`,
+		`	const marklessSsrComposition = ${staticRowsComposition(input, rootInfo.componentName, `marklessSsrComposeView(marklessSsrRendered.structure, ${ssrComposedPayloadView(input, rootInfo.componentName)}, ${rowValueChildren(input, rootInfo.componentName)}, marklessSsrAsyncSnapshots, marklessSsrIdPrefix)`)};`,
 		`	const marklessSsrState = ${ssrComposeStateExpression(input, rootInfo.component, rootInfo.componentName)};`,
 		'	return {',
 		'		html: marklessSsrHtml,',

@@ -101,9 +101,12 @@ too. The client builds a second time to learn this, because no module's own
 compile knows its callers; a dev server, which cannot know them either, always
 takes this path. A value a page derives from its own query and passes to a child
 counts as changing when a navigation can change that query in place. The build
-still refuses the caller (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`) when the value
-comes off the caller's own `@for` row item, and when the content is one a test
-over state refuses. Content that starts a `shared()` widget gives each instance
+still refuses the caller (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`) when the
+content is one a test over state refuses. A value off the caller's own `@for` row
+item counts like any other: when the item changes under its key, a component that
+keeps state stays in its row and flips the arm there, with its elements, typed
+text and state (`packages/vitest-browser/browser/row-arm-keeps-state`); one that
+keeps no state is built again with the new item. Content that starts a `shared()` widget gives each instance
 its own. Validated by `packages/router/test/vite/prop-decided-arm.test.ts`.
 
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the

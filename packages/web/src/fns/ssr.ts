@@ -191,6 +191,7 @@ export type SsrAsyncArmPlacement =
 export type MarklessSsrComposedChild = ComposeChild & SsrAsyncArmPlacement & {
 	readonly callbackProps?: Readonly<Record<string, string>>;
 	readonly output?: SsrChildOutput;
+	readonly branchProps?: ComposeGraphProps;
 };
 type SsrComposedChild = MarklessSsrComposedChild;
 // The composed child once its rendered view is known: composition also carries
@@ -207,6 +208,8 @@ type SsrPrefixChild = {
 	readonly boundSymbols?: Readonly<Record<string, string>>;
 	readonly boundSymbolPrefix?: string;
 	readonly graphProps?: ComposeGraphProps;
+	/** The routes its @if blocks read by, where a row's values are read from the child's own prop cell. */
+	readonly branchProps?: ComposeGraphProps;
 	readonly externalSymbolIds?: ReadonlySet<string>;
 };
 type SsrBranchArmSelection = {
@@ -1768,6 +1771,7 @@ export function marklessSsrAppendChildView(context: {
 			context.child.graphProps,
 			context.child.hostPrefix,
 			childInstancePath,
+			keepsCells,
 		);
 		if (!mapped) continue;
 		const rowEvents = repeat.rowEvents.map((event) =>
@@ -1902,9 +1906,10 @@ export function marklessSsrAppendChildView(context: {
 // One branch record lifted one composition level, for the page's own branches and a boundary arm's alike.
 function marklessSsrLiftBranch(
 	branch: SsrBranchRecord,
-	child: SsrPrefixChild,
+	owner: SsrPrefixChild,
 	instancePath: string,
 ): SsrBranchRecord | undefined {
+	const child = owner.branchProps ? { ...owner, graphProps: owner.branchProps } : owner;
 	const liveTestReads = (branch.testReads ?? []).filter(
 		(read) => !marklessCsrChildReadIsStatic(read, child.graphProps),
 	);

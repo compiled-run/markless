@@ -1,14 +1,18 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
-// A component that hands a row's values to a child holding an @if of its own composes its rows with
-// the step that lets that @if follow them; every other component names none of it.
+// A component that hands a row's values to a child holding an @if that can flip while the row stays composes its rows
+// with the step that lets that @if follow them; every other component names none of it.
 const FAR = `
 import { state } from '@markless/core';
 
 export function Far({ label }) @{
 	let open = state(false);
 	<li onClick={() => (open = !open)}>@if (open) { <b>{label}</b> }</li>
+}
+export function FarKept({ label }) @{
+	let presses = state(0);
+	<li onClick={() => presses++}>{presses}@if (label) { <b>{label}</b> }</li>
 }
 export function FarPlain({ label }) @{
 	<li>@if (label) { <b>{label}</b> }</li>
@@ -22,7 +26,7 @@ async function compile(row: string) {
 		importedModuleInterfaces: { './far.tsrx': far.moduleGraphInterface },
 		source: `
 import { computed, state } from '@markless/core';
-import { Far, FarPlain } from './far.tsrx';
+import { Far, FarKept, FarPlain } from './far.tsrx';
 
 function Entry({ label }) @{
 	let open = state(false);
@@ -30,6 +34,10 @@ function Entry({ label }) @{
 }
 function Outer({ label }) @{
 	<div><Entry label={label} /></div>
+}
+function Kept({ label }) @{
+	let presses = state(0);
+	<li onClick={() => presses++}>{presses}@if (label) { <b>{label}</b> }</li>
 }
 function Plain({ label }) @{
 	const long = computed(() => label.length > 5);
@@ -50,12 +58,12 @@ export default function List() @{
 	};
 }
 
-test.each(['<Entry label={row.id} />', '<li><Entry label={row.id} /></li>', '<Entry label={row} />', '<Outer label={row.id} />', '<Far label={row.id} />'])(
+test.each(['<Entry label={row.id} />', '<li><Entry label={row.id} /></li>', '<Entry label={row} />', '<Outer label={row.id} />', '<Far label={row.id} />', '<Kept label={row.id} />', '<FarKept label={row.id} />'])(
 	'%s composes its rows to follow their values',
 	async (row) => {
 		const compiled = await compile(row);
 		expect(compiled.passes).toEqual(['List']);
-		expect(compiled.ssr).toContain('marklessSsrFollowRowValues(marklessSsrComposeView(');
+		expect(compiled.ssr).toContain('marklessSsrFollowRowValues(marklessSsrChildren)');
 		expect(compiled.ssr).toContain("from '@markless/web/fns/row-value-arms'");
 	},
 );
