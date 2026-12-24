@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, totalmem } from 'node:os';
 import { join, relative, resolve } from 'pathe';
 import { afterEach, beforeEach, expect } from 'vitest';
+import { BUILD_POOL_ENV } from './fixture-build-pool.ts';
 
 const child = resolve(import.meta.dirname, 'fixture-build-child.ts');
 // CI attribution measured builds at up to 2.8 GB each; a 16 GB runner holds one at a time.
@@ -102,12 +103,20 @@ async function acquireSlot(held = ''): Promise<string> {
 
 const release = (slot: string) => () => rm(slot, { recursive: true, force: true });
 
+/** Ends the pooled builders waiting for a next fixture, whose memory would sit beside a build of another process. */
+export async function endIdleBuilders(): Promise<void> {
+	const pool = process.env[BUILD_POOL_ENV];
+	if (pool) await fetch(`${pool}/end-idle`, { method: 'POST' });
+}
+
 /**
  * Takes a build slot until the returned release runs, for a test file that builds in its own
  * process: Rolldown keeps a build's memory until the process exits, so the slot covers the file.
  */
 export async function holdBuildSlot(): Promise<() => Promise<void>> {
-	return release(await acquireSlot(HELD_FOR_FILE));
+	const slot = await acquireSlot(HELD_FOR_FILE);
+	await endIdleBuilders();
+	return release(slot);
 }
 
 let slotForNextBuild: string | undefined;
