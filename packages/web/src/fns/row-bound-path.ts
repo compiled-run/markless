@@ -1,10 +1,12 @@
 import {
 	marklessComposedGraphNodeId,
 	marklessInstancePath,
+	marklessInstanceScopedGraph,
 	marklessInstanceSegments,
 	marklessPageSpaceId,
 	type MarklessWidgetRegistry,
 } from './instance-scope.ts';
+import type { RuntimeGraph } from '@markless/runtime';
 import type { ProtocolRepeatKeyParts } from '@markless/serializer/protocol';
 
 // False when no @for of the app joins its key from fields, so each joined-key branch folds away.
@@ -143,17 +145,26 @@ export function marklessRowLocal(
 	bound: RowBoundRow,
 	graph: {
 		readonly marklessRowHostPath?: string;
+		readonly marklessInstancePath?: string;
+		readonly marklessPageGraph?: object;
 		read(graphNodeId: string, path?: ReadonlyArray<string>): unknown;
 	},
 	route: RowLocalRoute,
 ): unknown {
-	const keys = rowKeysOf(bound, graph.marklessRowHostPath, route.rowPiece ?? -1);
+	const keys = rowKeysOf(bound, graph, route.rowPiece ?? -1);
+	// Without a host path the graph is scoped inside the rows, and the lists live above them.
+	const lists = graph.marklessRowHostPath
+		? graph
+		: marklessInstanceScopedGraph(
+				(graph.marklessPageGraph ?? graph) as RuntimeGraph,
+				(graph.marklessInstancePath ?? '').replace(/(r:[^:]*:)+$/, ''),
+			);
 	let item: unknown;
 	for (const step of route.rows ?? []) {
 		const key = keys?.[step.rowIndex];
 		if (key === undefined) return undefined;
 		const collection = step.graphNodeId
-			? graph.read(step.graphNodeId, step.collectionPath ?? [])
+			? lists.read(step.graphNodeId, step.collectionPath ?? [])
 			: valueAt(item, step.itemPath ?? []);
 		const items = collection == null ? [] : Array.from(collection as Iterable<unknown>);
 		item = step.indexKey
@@ -182,25 +193,36 @@ export function marklessRowItems(
 // The keys of one piece's rows, outermost first, matched edge by edge from the end as marklessRowBoundPath matches them.
 function rowKeysOf(
 	bound: RowBoundRow,
-	host: string | undefined,
+	graph: { readonly marklessRowHostPath?: string; readonly marklessInstancePath?: string },
 	piece: number,
 ): string[] | undefined {
-	if (!host || !bound.rowPieces?.[piece]) return undefined;
-	const segments = marklessInstanceSegments(host);
+	const pieces = bound.rowPieces;
+	if (!pieces?.[piece]) return undefined;
+	const host = graph.marklessRowHostPath;
+	const segments = marklessInstanceSegments(host ?? graph.marklessInstancePath ?? '');
+	// A widget's slot calls on the page graph, whose instance path ends in the rows around the first piece.
+	if (!host) {
+		const rows = segments.slice(-pieces[0]![2]);
+		return piece === 0 && rows.every((row) => row.startsWith('r:')) ? rows.map(rowKey) : undefined;
+	}
 	let at = segments.length;
 	while (segments[at - 1]?.startsWith('r:')) at -= 1;
-	for (let index = bound.rowPieces.length - 1; index >= piece; index -= 1) {
-		const [hostSegment, , rows] = bound.rowPieces[index]!;
+	for (let index = pieces.length - 1; index >= piece; index -= 1) {
+		const [hostSegment, , rows] = pieces[index]!;
 		if (segments[--at] !== hostSegment) return undefined;
 		const keys: string[] = [];
 		for (let row = 0; row < rows; row += 1) {
 			const segment = segments[--at];
 			if (!segment?.startsWith('r:')) return undefined;
-			keys.unshift(decodeURIComponent(segment.slice(2, -1)));
+			keys.unshift(rowKey(segment));
 		}
 		if (index === piece) return keys;
 	}
 	return undefined;
+}
+
+function rowKey(segment: string): string {
+	return decodeURIComponent(segment.slice(2, -1));
 }
 
 function valueAt(value: unknown, path: ReadonlyArray<string>): unknown {
