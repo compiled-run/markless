@@ -160,7 +160,7 @@ const navigate = async (_d, url, _mode, _scroll, _stops, _askedAt, _written, ask
 const watch = (${watchViewport.toString()});
 const run = (${runFragmentNavigation.toString()});
 window.__api = run(d, ${JSON.stringify(config(setup))}, ${JSON.stringify(routes)},
-	async () => (${setup.swapModuleHeld ? 'await new Promise((done) => (window.__swapModule = done)), ' : ''}{ navigate }), new Set(), new Map(), undefined, new URL(location.href),
+	async () => (${setup.swapModuleHeld ? 'await new Promise((done) => (window.__swapModule = done)), ' : ''}{ navigate }), new Set(), new Map(), undefined, new URL(location.href), () => false, (href) => location.assign(href),
 	async () => (...a) => {
 		const tier = watch(...a);
 		return { ...tier, watch: (more) => (tier.watch(more), window.__watched++) };

@@ -226,7 +226,7 @@ export function startFragmentNavigation(
 		if (!starting) {
 			move(phase | STARTING);
 			starting = loadRun().then((run) => {
-				const api = run(d, routes, importModule, scrolled, arriving, pressed, shown);
+				const api = run(d, routes, importModule, scrolled, arriving, pressed, shown, stepOff, leaveFor);
 				pressed = undefined;
 				move(RUNNING);
 				return api;
@@ -253,6 +253,22 @@ export function startFragmentNavigation(
 	// A Back may have moved a reloaded document's address before this code ran; its page is still the one it was loaded with.
 	const [loaded] = w.performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
 	const shown = new URL(loaded && loaded.type !== 'navigate' ? loaded.name : w.location.href);
+	// Set while the router's own Back takes the entry a click wrote off the screen: what then runs from the entry it left.
+	let steppedOff: (() => void) | undefined;
+	const stepOff = (then: () => void, needed = true) => {
+		if (!steppedOff) {
+			if (!needed) return false;
+			w.history.back();
+		}
+		steppedOff = then;
+		return true;
+	};
+	// A document loads from the entry the click left: a browser keeps a scroll position only for the entry being left, and only if it may scroll it.
+	const leaveFor = (href: string) =>
+		void stepOff(() => {
+			w.history.scrollRestoration = 'auto';
+			w.location.assign(href);
+		});
 	const traverse = () =>
 		void wake().then(
 			(api) => api.traverse(),
@@ -273,7 +289,12 @@ export function startFragmentNavigation(
 			if (target !== (d as Node)) scrolled.add(target);
 		} else if (event.type === 'popstate') {
 			w.clearTimeout(leaving);
-			traverse();
+			const then = steppedOff;
+			if (!then) return traverse();
+			steppedOff = undefined;
+			// Not the visitor's Back: a navigate() on its way must not end on it.
+			event.stopImmediatePropagation();
+			then();
 		} else if (phase < RUNNING) {
 			const anchor = anchorOf(event);
 			if (!anchor) return;
@@ -338,7 +359,7 @@ export function startFragmentNavigation(
 			w.history.scrollRestoration = 'auto';
 			return true;
 		};
-		const leave = () => w.location[adds ? 'replace' : 'assign'](url.href);
+		const leave = () => (waiting() ? leaveFor(url.href) : w.location.assign(url.href));
 		wake().then(
 			(api) => newest !== event || cancelled() || api.go(anchor, at) || leave(),
 			() => cancelled() || fall(leave),
@@ -409,6 +430,9 @@ export type FragmentNavigationApi = {
 	readonly go: (anchor: Element, askedAt?: number) => boolean;
 };
 
+// Runs `then` from the entry a click left, if `needed` or already on the way there; false when it does not.
+export type FragmentStepOff = (then: () => void, needed?: boolean) => boolean;
+
 // The run half with its config bound: the bridge file that holds it carries the config, the page bridge does not.
 export type FragmentNavigationRun = (
 	d: Document,
@@ -418,6 +442,8 @@ export type FragmentNavigationRun = (
 	arriving: Map<string, Promise<unknown>>,
 	early: FragmentEarly | undefined,
 	loadedWith: URL,
+	stepOff: FragmentStepOff,
+	leave: (href: string) => void,
 ) => FragmentNavigationApi;
 
 // Serialized into its own static bridge file, loaded on the first link intent or at idle: everything that happens before the swap.
@@ -431,6 +457,8 @@ export function runFragmentNavigation(
 	early: FragmentEarly | undefined,
 	// The address of the page shown when the page half started, which a Back may have left since.
 	loadedWith: URL,
+	stepOff: FragmentStepOff,
+	leave: (href: string) => void,
 	// Loads the viewport tier's code; the build passes it only to apps that may fetch links in view.
 	loadViewport?: () => Promise<typeof watchViewport>,
 ): FragmentNavigationApi {
@@ -1264,6 +1292,7 @@ export function runFragmentNavigation(
 		prefetch,
 		parse,
 		rescan,
+		leave,
 		scrolled,
 		arriving,
 	};
@@ -1381,12 +1410,9 @@ export function runFragmentNavigation(
 		d.addEventListener(type, press, { passive: true });
 	for (const type of ['keydown', 'click']) d.addEventListener(type, (event) => yieldToPress(!!anchorOf(event)), { capture: true, passive: true });
 
-	// A press on the page shown, held while a save it must not undo is on its way or Back steps off a cancelled page's entry.
-	let held: readonly [anchor: Element, askedAt: number] | undefined;
-	let steppingOff = false;
-	const goHeld = () => {
-		if (held) go(...held);
-	};
+	// The press on the page shown that waits for a save it must not undo.
+	let held: object | undefined;
+	const waitingEntry = () => (w.history.state as FragmentHistoryState)?.__marklessFragment?.waiting;
 	const writtenAtBuild = () => d.querySelector(`script[${config.builtAttribute}]`);
 	// A page written at build time holds the same values as when it was loaded, so its text comes from this tab or the browser's cache.
 	const ownCopy = (url: URL, at: number): FragmentPrefetch => {
@@ -1428,26 +1454,25 @@ export function runFragmentNavigation(
 		if (askedEarlier === undefined || !(config.editedProperty in d)) watchEdits();
 		// The page shown is read again, as a browser loads it again: nothing fetched before the press answers it.
 		const same = key === addressed;
+		const replace = anchor.hasAttribute(config.replaceAttribute) || url.href === location.href;
+		// The entry of a page still on its way is not the one to replace: that is the entry under it.
+		if (stepOff(() => go(anchor, askedAt), (same || replace) && !!waitingEntry())) {
+			state.stops = (state.stops ?? 0) + 1;
+			return true;
+		}
 		if (same) {
 			state.stops = (state.stops ?? 0) + 1;
-			const stepsOff = (w.history.state as FragmentHistoryState)?.__marklessFragment?.waiting;
 			const saves = kept[config.savesProperty];
-			if (stepsOff || saves !== landedSaves) {
-				const own = (held = [anchor, askedAt]);
-				// Back takes the entry of the page this press cancels off the screen; `traverse` then goes on.
-				if (stepsOff) {
-					if (!steppingOff) w.history.back();
-					steppingOff = true;
-				} else
-					void saves!.then(() => {
-						landedSaves = saves;
-						if (held === own) goHeld();
-					});
+			if (saves !== landedSaves) {
+				const own = (held = {});
+				void saves!.then(() => {
+					landedSaves = saves;
+					if (held === own) go(anchor, askedAt);
+				});
 				return true;
 			}
 		}
 		settle(key);
-		const replace = anchor.hasAttribute(config.replaceAttribute) || url.href === location.href;
 		const manual = anchor.getAttribute(config.scrollAttribute) === 'manual';
 		const stops = state.stops;
 		// A page already fetched changes the address at the click, as Next.js does; one still on its way, when it swaps in.
@@ -1509,13 +1534,13 @@ export function runFragmentNavigation(
 			load().then(swap, () => {
 				// Leaving the document aborts the import a few ms before pagehide; loading the page then would cancel that navigation.
 				let left = false;
-				const leave = () => (left = true);
-				w.addEventListener('pagehide', leave);
+				const hidden = () => (left = true);
+				w.addEventListener('pagehide', hidden);
 				w.setTimeout(() => {
-					w.removeEventListener('pagehide', leave);
+					w.removeEventListener('pagehide', hidden);
 					if (left || stops !== state.stops) return;
-					if (written) location.replace(url.href);
-					else location.assign(url.href);
+					if (replace) location.replace(url.href);
+					else leave(url.href);
 				}, config.pendingDeadlineMs);
 			});
 		return true;
@@ -1534,11 +1559,9 @@ export function runFragmentNavigation(
 	const traverse = () => {
 		state.stops = (state.stops ?? 0) + 1;
 		const url = new URL(location.href);
-		steppingOff = false;
-		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) {
-			resume();
-			return goHeld();
-		}
+		if (url.hash.startsWith('#/') || pageKey(url) === state.shown) return void resume();
+		// Forward to the entry of a navigation that was cancelled: no page was ever shown there.
+		if (waitingEntry()) return w.history.back();
 		settle(pageKey(url));
 		watchEdits();
 		const saved = (

@@ -152,6 +152,8 @@ export type FragmentNavigationState = {
 	readonly parse: (url: string, text: string) => FragmentFetched;
 	// Schedules the idle tier: at idle, fetch a few page fragments of the links in view; their code waits for intent.
 	readonly rescan: () => void;
+	// Loads a document in place of a page a click wrote an entry for, from the entry the click left.
+	readonly leave: (href: string) => void;
 	// Bumped by Back, Forward, a hash link and a click on the page shown: each cancels a navigation whose page has not swapped in.
 	stops?: number;
 	readonly scrolled: Set<Element>;
@@ -193,7 +195,7 @@ export type FragmentHistoryState = {
 	};
 } | null;
 
-type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
+export type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
 // The build replaces it with whether the app fetches pages ahead (vite/index.ts), so an app that never does ships none of that code.
 declare const __MARKLESS_ROUTER_LINK_INTENT__: boolean;
 type Session = {
@@ -1400,7 +1402,8 @@ export async function navigate(
 	if (stale()) return asked?.abort();
 	const fallback = (href: string) => {
 		if (mode === 'traverse') w.location.reload();
-		else if (mode === 'replace' || written) w.location.replace(href);
+		else if (mode === 'replace') w.location.replace(href);
+		else if (written) state.leave(href);
 		else w.location.assign(href);
 	};
 	// Development: code this tab loaded before a page edit cannot resume a page rendered after it.
