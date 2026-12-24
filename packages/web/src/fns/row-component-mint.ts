@@ -46,6 +46,7 @@ import {
 import { rowRangeNodes, wrapRowRange } from './served-row-ranges.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
+	PROTOCOL_PAGE_SPACE_ID_PREFIXES,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 	protocolBoundSymbolBase,
 } from '../../../serializer/src/protocol-constants.ts';
@@ -1637,6 +1638,14 @@ async function seedMintedGraphNodes(
 	for (const cell of state.cells) {
 		// A held state the row read was rendered from its shown value; the graph already holds the written one.
 		if (graph.paintHold?.()?.shows(cell.graphNodeId)) continue;
+		// A page-wide cell has one value for every row: written back, it would undo what changed since this row was drawn.
+		if (
+			PROTOCOL_PAGE_SPACE_ID_PREFIXES.some((prefix) => cell.graphNodeId.startsWith(prefix)) &&
+			graph.read(cell.graphNodeId, []) !== undefined
+		) {
+			deps.graphNodeIds?.add?.(cell.graphNodeId);
+			continue;
+		}
 		const direct = (cell as { readonly directValue?: unknown }).directValue;
 		graph.write({
 			graphNodeId: cell.graphNodeId,

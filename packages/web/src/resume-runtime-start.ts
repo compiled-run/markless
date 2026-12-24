@@ -3,6 +3,7 @@ import type { DomJournalEntry, DomJournalResult } from '@markless/runtime';
 // Only resume.ts loads this module, and it imports the locators statically already.
 import { elementsBetweenAnchors, hostIdsInsideRemovedElements } from './resume-locators.ts';
 import { withRangeJournalCode } from './dom-journal-load.ts';
+import { pageCommentCensus } from './resume-anchor-census.ts';
 import type { AsyncBoundarySettleTracker, AsyncBoundaryWiring } from './resume-async-wiring.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
 import type { OverlayHiddenBoundRoot } from './overlay-handoff.ts';
@@ -158,6 +159,8 @@ export async function startResumeRuntime(input: {
 		);
 	}
 	if ((runtimeInput.view.keyedRepeats ?? []).length > 0) {
+		// Rows drawn here add comments; an @if below keeps its served place.
+		runtimeInput.root.__marklessComments ??= pageCommentCensus(runtimeInput.root, true);
 		// Rows written straight into a boundary arm follow the arm each commit announces here.
 		if (runtimeInput.view.keyedRepeats!.some((repeat) => repeat.branchArm))
 			for (const boundary of prepared.asyncBoundariesById.values())

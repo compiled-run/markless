@@ -699,20 +699,21 @@ const caughtErrors = new WeakMap<ReadonlySet<string>, Map<string, unknown>>();
 function freshArmCells(
 	output: SsrRenderOutput,
 	freshCellIds: ReadonlySet<string>,
-): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }> {
+): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true; readonly callback?: boolean }> {
 	const derived = (output.state?.computed ?? []).flatMap((computed) =>
 		freshCellIds.has(computed.graphNodeId) && 'directValue' in computed
 			? [{ graphNodeId: computed.graphNodeId, value: computed.directValue, derived: true as const }]
 			: [],
 	);
-	const cells = (output.state?.cells ?? []).flatMap((cell) =>
-		freshCellIds.has(cell.graphNodeId)
+	const own: ReadonlyArray<{ readonly graphNodeId: string; readonly directValue?: unknown }> =
+		output.state?.cells ?? [];
+	const cells = own.flatMap(({ graphNodeId, directValue }) =>
+		freshCellIds.has(graphNodeId)
 			? [
 					{
-						graphNodeId: cell.graphNodeId,
-						value:
-							caughtErrors.get(freshCellIds)?.get(cell.graphNodeId) ??
-							(cell as { readonly directValue?: unknown }).directValue,
+						graphNodeId,
+						value: caughtErrors.get(freshCellIds)?.get(graphNodeId) ?? directValue,
+						callback: freshCellIds.has(directValue as string),
 					},
 				]
 			: [],
@@ -1295,8 +1296,7 @@ export function evaluatePrerenderDataComponent(input: {
 	const rosterPositionContext = marklessRosterRenderContext(positions, input.sharedSeeds);
 	const initials = definition.initialValues ?? [];
 	const derived = marklessWalk(initials.length, (index) => {
-		const initial = initials[index]!;
-		const symbolValue = initial.value;
+		const { graphNodeId, value: symbolValue } = initials[index]!;
 		if (symbolValue.kind !== 'symbol-function') return undefined;
 		// A constant initial value is seed data every same-module component may
 		// read, so the producer hands the whole list to each of them. Running a
@@ -1304,17 +1304,20 @@ export function evaluatePrerenderDataComponent(input: {
 		// declared it, and only that component's evaluation carries the edge
 		// binding the symbol was compiled against. A page that runs its child's
 		// derive reaches it unbound and dies on the capture context it never got.
-		if (!marklessOwnsDerivedNode(input.surface, input.componentName, initial.graphNodeId))
+		if (!marklessOwnsDerivedNode(input.surface, input.componentName, graphNodeId))
 			return undefined;
 		// Component-body code: a live cell's initializer never runs again.
-		if (liveCellIds?.has(initial.graphNodeId)) return undefined;
-		if (asyncPlanes.awaits?.(definition.state, initial.graphNodeId, symbolRead))
+		if (
+			liveCellIds?.has(graphNodeId) ||
+			(pageCellIds.has(graphNodeId) && input.sharedSeeds?.has(graphNodeId)) ||
+			asyncPlanes.awaits?.(definition.state, graphNodeId, symbolRead)
+		)
 			return undefined;
 		const symbolId = symbolValue.symbolId;
 		const initializer = definition.initializerResidues?.[symbolId];
 		if (initializer && definition.readResidue) {
 			values.set(
-				initial.graphNodeId,
+				graphNodeId,
 				definition.readResidue(
 					{ kind: 'authored-expression', source: initializer },
 					{ read },
@@ -1404,7 +1407,7 @@ export function evaluatePrerenderDataComponent(input: {
 							})
 						: loaded()) as Awaitable<unknown>,
 					(value) => {
-						values.set(initial.graphNodeId, value);
+						values.set(graphNodeId, value);
 					},
 				);
 			},
@@ -1730,8 +1733,11 @@ export function evaluatePrerenderDataComponent(input: {
 								} else if (prop.kind === 'callback') {
 									const symbolId =
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
-									if (symbolId)
+									if (symbolId) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
+										// Spelled from this render's root, so the slot that holds it is placed with the arm.
+										if (input.symbolPrefix) input.arm?.cellIds.add(callbacks[prop.name]!);
+									}
 								} else if (prop.source !== undefined && definition.readResidue) {
 									childProps[prop.name] = readDecision(prop.source, context);
 								} else {

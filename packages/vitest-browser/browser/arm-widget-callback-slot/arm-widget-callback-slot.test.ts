@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
+import NestedPage from './awcs-nested-page.tsrx';
 import Page from './awcs-page.tsrx';
 import RowsPage from './awcs-rows-page.tsrx';
 
@@ -54,6 +55,21 @@ for (const mode of ['CSR', 'SSR'] as const) {
 
 			triggers()[0]!.click();
 			await expect.poll(contents).toEqual([false]);
+		});
+		expect(errors).toEqual([]);
+	});
+
+	test(`${mode}: a widget in an arm of a component the page composes tells the component that wrote its callback`, async () => {
+		const errors = await collectingErrors(async () => {
+			if (mode === 'CSR') await render(NestedPage);
+			else await renderSSR(NestedPage);
+			document.querySelector<HTMLElement>('[data-open]')!.click();
+			await expect.poll(toggles).toBe('0');
+
+			triggers()[0]!.click();
+			await expect.poll(contents).toEqual([false]);
+			await expect.poll(toggles).toBe('1');
+			expect(document.querySelector('[data-pressed]')!.textContent).toBe('1');
 		});
 		expect(errors).toEqual([]);
 	});
