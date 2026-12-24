@@ -2134,6 +2134,31 @@ export function duplicateElementHandleDiagnostic(
 	};
 }
 
+export function rowHandleInsideBlockDiagnostic(
+	binding: SemanticElementHandleBinding,
+	block: string,
+): SemanticGraphDiagnostic {
+	const handle = `el={${binding.handleName}}`;
+	return {
+		code: 'MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'This is not a row-ownable element() handle',
+		message: `Cannot bind ${handle} inside ${block} in a @for row: ${binding.handleName} would never hold this element. Put ${handle} on the row's own element, or on an element of the row around ${block}.`,
+		why: 'The browser finds the elements of a row by their place in the row, and that place is only fixed for elements every row has. An element inside @if, @switch, @try or the children of a component has none.',
+		primarySpan: binding.sourceSpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		elementLocator: binding.hostNodeId,
+		suggestions: [
+			{
+				message: `Write <span ${handle}> around ${block} instead of inside it. To use only some of the rows, check the row's item in the handler.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED',
+	};
+}
+
 export function unsupportedRowElementHandleDiagnostic(
 	binding: SemanticElementHandleBinding,
 ): SemanticGraphDiagnostic {
