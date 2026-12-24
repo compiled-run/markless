@@ -316,7 +316,10 @@ export function collectAsyncBoundaryDiagnostics(
 	for (const read of graph.templateReads) {
 		if (read.asyncBoundaryId) continue;
 
-		const resolved = resolveGraphPath(templateReadPath(read), bindings, aliases);
+		const path = templateReadPath(read);
+		const resolved =
+			resolveGraphPath(path, bindings, aliases) ??
+			resolveSharedInstanceGraphPath(path, graph, read.componentName);
 		if (!resolved) continue;
 		if (resolved.binding.kind !== 'computed' || resolved.binding.asyncCapable !== true)
 			continue;
