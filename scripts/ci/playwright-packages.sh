@@ -33,7 +33,8 @@ install() {
 			while IFS= read -r deb; do debs+=("$deb"); done < <(find "$packages/$browser" -name '*.deb')
 		done
 		if [ ${#debs[@]} -eq 0 ]; then return; fi
-		if sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${debs[@]}"; then return; fi
+		# With its sources in view, apt fetches these same packages from the mirror instead of reading the files.
+		if sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/dev/null "${debs[@]}"; then return; fi
 		echo '::warning title=Saved Playwright packages did not install::Installing from the Ubuntu mirror instead.'
 	fi
 	echo "no saved packages for this runner image ($(made_for)); asking the Ubuntu mirror"

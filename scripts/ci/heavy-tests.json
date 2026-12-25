@@ -466,6 +466,12 @@
 				"why": "builds the music-player demo under its own demo lock, not the build slot, and serves it"
 			},
 			{
+				"test": "packages/bundler/test/prerender-wake-try.test.ts",
+				"peakMb": 1413,
+				"run": "51698889999",
+				"why": "builds through execFile, outside the build slot"
+			},
+			{
 				"test": "packages/bundler/test/render-order-sweep.test.ts",
 				"peakMb": 1425,
 				"run": "44721932991",
