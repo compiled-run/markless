@@ -332,6 +332,8 @@ export default defineConfig({
 					exclude: ['**/node_modules/**', ...COMPILER_CACHE_TESTS.map((dir) => `packages/compiler/test/${dir}/**`)],
 					// Loading the compiler costs a file more than its tests do. Files that share a worker load it once.
 					isolate: false,
+					// Last: Vitest's main process keeps about 100 MB of these files, which the node project's largest builds need.
+					sequence: { groupOrder: 1 },
 					globalSetup: ['scripts/test-utils/run-temp-dir.ts'],
 					setupFiles: ['scripts/test-utils/fresh-compiler-caches.ts', ...unitBudgetSetup],
 				},
