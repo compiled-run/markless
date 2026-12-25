@@ -146,6 +146,9 @@ describe('markless chunking defaults', () => {
 					.get(`markless-runtime-graph-${plane}`)
 					?.test?.test(`/repo/packages/runtime/src/graph-${plane}.ts`),
 			).toBe(true);
+		expect(firstMatchingGroupName(groups, '/repo/packages/web/src/fns/shared-plane.ts')).toBe(
+			'markless-runtime-graph-shared',
+		);
 		expect(
 			groups.get('markless-graph')?.test?.test('/repo/packages/runtime/src/graph-core.ts'),
 		).toBe(false);

@@ -138,7 +138,7 @@ const WEB_RUNTIME_CAPABILITY_GROUPS = [
 	{ name: 'markless-runtime-graph-async', test: fileBasenamePattern('graph-async', 'graph-async-load') },
 	{ name: 'markless-runtime-graph-async-refresh', test: fileBasenamePattern('graph-async-refresh') },
 	{ name: 'markless-runtime-graph-scheduler', test: fileBasenamePattern('graph-scheduler') },
-	{ name: 'markless-runtime-graph-shared', test: fileBasenamePattern('graph-shared') },
+	{ name: 'markless-runtime-graph-shared', test: fileBasenamePattern('graph-shared', 'shared-plane') },
 	// Workspace-source paths: @markless/runtime + serializer resolve to packages/*/src
 	// in this monorepo, so the package-name groups below never match them.
 	{
