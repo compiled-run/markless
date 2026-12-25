@@ -251,7 +251,7 @@ export function textsHeldBy(attribute: string, text: string): readonly [string, 
 	const texts: Record<number, string> = {};
 	for (const place of places.split(',')) {
 		const [index, start, length] = place.split('.').map(Number) as [number, number, number];
-		texts[index] = text.substr(start, length);
+		texts[index] = text.slice(start, start + length);
 	}
 	return [file, texts];
 }

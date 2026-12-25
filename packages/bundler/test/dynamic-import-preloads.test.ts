@@ -1,4 +1,4 @@
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { describe, expect, test } from 'vitest';
 import {
 	PRELOAD_DEPENDENCIES,
