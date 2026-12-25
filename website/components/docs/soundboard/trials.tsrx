@@ -167,7 +167,7 @@ const BY_PAGE = [...new Set(ROUNDS.map((round) => round.page ?? ''))].map((page)
 
 // Trials hear every page, so an entry shared by several pages must only be registered once.
 const voices = { ...SOUNDS, entries: [...new Set(PAGES.flatMap(({ sounds }) => sounds))] };
-const pressScript = `(${listenForUnlock.toString()})(document);(${listenForPresses.toString()})(document, ${JSON.stringify(voices)});`;
+const pressScript = `(${listenForUnlock.toString()})(document);(${listenForPresses.toString()})(document, ${JSON.stringify(voices)}, () => undefined);`;
 
 /** Only the examples that play `event`, with the page's press listener and a sound hub of their own. */
 export function Trial({ event }: { readonly event: string }) @{

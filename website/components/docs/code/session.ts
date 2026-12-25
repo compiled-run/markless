@@ -12,7 +12,7 @@ import {
 	type StorageState,
 } from './stored-values.ts';
 import { VOICES } from '../sound-files.ts';
-import { listenForPresses, listenForUnlock } from '../sound-listener.ts';
+import { listenForPresses, listenForUnlock, sheetsFor } from '../sound-listener.ts';
 import type {
 	CodeDiagnostic,
 	CodeFile,
@@ -483,7 +483,7 @@ async function start(box: HTMLElement, starters: readonly CodeFile[]): Promise<C
 					for (const type of ANIMATION_EVENTS)
 						frame.contentWindow?.addEventListener(type, (event) => frame.hidden && event.stopImmediatePropagation(), true);
 					listenForUnlock(frame.contentDocument);
-					listenForPresses(frame.contentDocument, VOICES);
+					listenForPresses(frame.contentDocument, VOICES, sheetsFor(frame.contentDocument, VOICES));
 				}
 				send(lookMessage());
 				if (held) send(held);

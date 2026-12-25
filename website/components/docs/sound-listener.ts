@@ -1,4 +1,4 @@
-// The page's press listener and audio unlock. Both are sent to the page as source, so neither may use anything from this module.
+// The page's press listener, what starts it and the audio unlock. All are sent to the page as source, so none may use anything from this module.
 import type { Played, SOUNDS, SoundPress } from './sound.ts';
 import type { HeldSheet, SoundSheet } from './sounds/sheet.ts';
 import type { PageSound } from './sounds/types.ts';
@@ -10,32 +10,15 @@ export type Voices = typeof SOUNDS & {
 	readonly sheets?: { readonly folder: string; readonly pages: readonly string[] };
 };
 
-/**
- * Listens in `doc`, the docs page or a playground's result frame, and sends each sounding press or moment to the
- * page's `[data-sound-hub]` as `soundpress` events: a press now and its release when the same pointer or key comes
- * up, as the library advises; a moment's press and release at once; a looping moment's start, and its stop when it
- * ends, on mute and when the page hides. Only the page shown sounds: its entries load from its own sheet, and an in-site navigation loads the
- * next page's into the same listener. Self-contained, since the page loads its source.
- */
-export function listenForPresses(doc: Document, voices: Voices): void {
-	const listening = doc as Document & { __soundPresses?: true };
-	if (listening.__soundPresses) return;
-	listening.__soundPresses = true;
+/** The sheet of the page at `path`, shared by the page and its result frames; asking for one loads it. */
+export type SheetAt = (path: string) => HeldSheet | undefined;
+
+/** Finds and loads the sheets `voices` names for `doc`, the docs page or a playground's result frame. Self-contained, since the page loads its source. */
+export function sheetsFor(doc: Document, voices: Voices): SheetAt {
 	const view = doc.defaultView!;
-	const page = view.frameElement?.classList.contains('code-frame') ? view.parent.document : doc;
-	const inResult = page !== doc;
-	type Voice =
-		| { sound: string; volume?: number }
-		| { fx: string; take: string | readonly string[]; volume?: number; variation?: number; key?: string; fade?: number; at?: number; by?: number };
-	type Timed = { voice: Voice; after: number };
-	type Entry = PageSound;
-	type Moment = Extract<Entry, { fx: string }>;
-	type When = NonNullable<Moment['when']>;
-	const muted = () => page.documentElement.dataset.sound === 'off';
-	/** The sheet of the page at `path`, shared by the page and its result frames; asking for one loads it. */
-	const sheetAt = (path: string): HeldSheet | undefined => {
-		const host = page.defaultView as Played | null;
-		if (!voices.sheets || !host) return undefined;
+	const host = (view.frameElement?.classList.contains('code-frame') ? view.parent : view) as Played;
+	const sheetAt: SheetAt = (path) => {
+		if (!voices.sheets) return undefined;
 		const { folder, pages } = voices.sheets;
 		const held = (host.__soundSheets ??= {});
 		if (held[path] && !held[path].failed) return held[path];
@@ -54,6 +37,52 @@ export function listenForPresses(doc: Document, voices: Voices): void {
 		});
 		return next;
 	};
+	return sheetAt;
+}
+
+/**
+ * Loads the page's sheet now and runs `listen`, the press listener, at the reader's first event: until then the browser
+ * lets nothing sound. The window hears an event before the document does, so the listener hears that first event too.
+ * Self-contained, since the page loads its source.
+ */
+export function listenFromFirstEvent(doc: Document, voices: Voices, sheets: typeof sheetsFor, listen: typeof listenForPresses): void {
+	const view = doc.defaultView!;
+	const sheetAt = sheets(doc, voices);
+	// Pressed before this file arrived, or a browser that cannot say.
+	if (view.navigator.userActivation?.hasBeenActive !== false) return listen(doc, voices, sheetAt);
+	sheetAt(view.location.pathname);
+	const first = new AbortController();
+	const start = () => {
+		first.abort();
+		listen(doc, voices, sheetAt);
+	};
+	// `blur` is the page's only word of a press inside a result frame, which lets this page sound as well.
+	for (const type of ['pointerover', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'click', 'input', 'popstate', 'blur'])
+		view.addEventListener(type, start, { capture: true, signal: first.signal });
+}
+
+/**
+ * Listens in `doc`, the docs page or a playground's result frame, and sends each sounding press or moment to the
+ * page's `[data-sound-hub]` as `soundpress` events: a press now and its release when the same pointer or key comes
+ * up, as the library advises; a moment's press and release at once; a looping moment's start, and its stop when it
+ * ends, on mute and when the page hides. Only the page shown sounds: its entries load from its own sheet, and an in-site navigation loads the
+ * next page's into the same listener. Self-contained, since the page loads its source.
+ */
+export function listenForPresses(doc: Document, voices: Voices, sheetAt: SheetAt): void {
+	const listening = doc as Document & { __soundPresses?: true };
+	if (listening.__soundPresses) return;
+	listening.__soundPresses = true;
+	const view = doc.defaultView!;
+	const page = view.frameElement?.classList.contains('code-frame') ? view.parent.document : doc;
+	const inResult = page !== doc;
+	type Voice =
+		| { sound: string; volume?: number }
+		| { fx: string; take: string | readonly string[]; volume?: number; variation?: number; key?: string; fade?: number; at?: number; by?: number };
+	type Timed = { voice: Voice; after: number };
+	type Entry = PageSound;
+	type Moment = Extract<Entry, { fx: string }>;
+	type When = NonNullable<Moment['when']>;
+	const muted = () => page.documentElement.dataset.sound === 'off';
 	/** The entries of the page shown, or nothing while its sheet is on its way. */
 	const here = (): readonly Entry[] | undefined => voices.entries ?? (page.defaultView as Played).__soundSheets?.[page.location.pathname]?.sheet?.entries;
 	const moments = (kind: string): Moment[] =>

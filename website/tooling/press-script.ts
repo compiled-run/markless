@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import { asset } from '../site-base.ts';
 import { smallScript } from './small-scripts.ts';
 import { SOUNDS } from '../components/docs/sound.ts';
-import { listenForPresses, type Voices } from '../components/docs/sound-listener.ts';
+import { listenForPresses, listenFromFirstEvent, sheetsFor, type Voices } from '../components/docs/sound-listener.ts';
 import { takesOf } from '../components/docs/soundboard/all-takes.ts';
 import { PAGES } from '../components/docs/sounds/index.ts';
 import type { SoundSheet } from '../components/docs/sounds/sheet.ts';
@@ -47,7 +47,7 @@ export function pressFiles(): { files: Map<string, string>; press: string; sheet
 	const folder = `assets/sounds-${fnv(written.flat().join('\n'))}/`;
 	const sheets = { folder: asset(folder), pages: [...new Set(PAGES.map(({ page }) => page))].filter((page) => page !== '*') };
 	const voices: Voices = { ...SOUNDS, sheets };
-	const listener = smallScript('press.js', `(${listenForPresses.toString()})(document, ${JSON.stringify(voices)});`);
+	const listener = smallScript('press.js', `(${listenFromFirstEvent.toString()})(document, ${JSON.stringify(voices)}, ${sheetsFor.toString()}, ${listenForPresses.toString()});`);
 	const press = `assets/press-${fnv(listener)}.js`;
 	return { files: new Map([[press, listener], ...written.map(([name, text]) => [folder + name, text] as const)]), press, sheets };
 }

@@ -263,6 +263,12 @@ async function run(page: Page, check: Check) {
 	if (check.driver) await drivers[check.driver]!(page);
 }
 
+/** Opens a page as a reader does: the pointer comes over it before anything is pressed, and that starts the sound listener. */
+async function open(page: Page, url: string) {
+	await page.goto(url, { waitUntil: 'networkidle' });
+	await page.evaluate(() => void window.dispatchEvent(new PointerEvent('pointerover')));
+}
+
 const listen = (page: Page) =>
 	page.evaluate(() => {
 		const heard: Heard[] = [];
@@ -478,13 +484,13 @@ export async function checkSounds(browser: Browser, base: string, visited: reado
 	const presses = async (page: Page, path: string) => {
 		const entries = entriesOf(path);
 		if (drawn[path]) {
-			await page.goto(new URL(path, base).href, { waitUntil: 'networkidle' });
+			await open(page, new URL(path, base).href);
 			const heard = await pressAll(page, drawn[path]!.map((selector) => [selector, undefined] as const));
 			const buttonSounds = heard.map((each) => (typeof each === 'string' ? each : each.filter((name) => !name.includes(':'))));
 			expect(buttonSounds, `${path} drawn things play no Button Sound`).toEqual(drawn[path]!.map(() => []));
 		}
 
-		await page.goto(soundingUrl(path), { waitUntil: 'networkidle' });
+		await open(page, soundingUrl(path));
 		await wake(page, 'on arrival');
 		const pressed = entries.filter(onPress);
 		for (const entry of pressed) {
@@ -534,7 +540,7 @@ export async function checkSounds(browser: Browser, base: string, visited: reado
 	};
 	const firstVisit = async (page: Page, path: string) => {
 		const moments = momentsOf(path);
-		await page.goto(soundingUrl(path), { waitUntil: 'networkidle' });
+		await open(page, soundingUrl(path));
 		await momentsSound(page, path, moments, 'first time');
 		const drawnBeside = await page.evaluate(
 			(roots) => roots.map((root) => [...(root ? document.querySelectorAll(root) : [])].some((element) => !element.closest('.code-block'))),
@@ -548,7 +554,7 @@ export async function checkSounds(browser: Browser, base: string, visited: reado
 		}
 	};
 	const secondVisit = async (page: Page, path: string) => {
-		await page.goto(soundingUrl(path), { waitUntil: 'networkidle' });
+		await open(page, soundingUrl(path));
 		// The reader leaves with every example opened and run.
 		await runAgain(page);
 		await roundTrip(page, path);

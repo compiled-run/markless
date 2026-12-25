@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { PAGES } from '../components/docs/sounds/index.ts';
+import { listenForPresses, listenFromFirstEvent, sheetsFor, type Voices } from '../components/docs/sound-listener.ts';
 import type { SoundSheet } from '../components/docs/sounds/sheet.ts';
 import { pressFiles, pressScriptFile, soundSheets } from './press-script.ts';
 
@@ -71,4 +72,40 @@ test('the listener carries no page sounds of its own', () => {
 	const listener: string = files.get(press)!;
 	const home = JSON.parse([...files].find(([name]) => name.endsWith('/home.json'))![1]) as SoundSheet;
 	for (const { control } of home.entries) expect(listener).not.toContain(JSON.stringify(control));
+});
+
+function pageWith(userActivation?: { hasBeenActive: boolean }) {
+	const fetched: string[] = [];
+	const view = Object.assign(new EventTarget(), {
+		navigator: { userActivation },
+		location: { pathname: '/ui/accordion' },
+		frameElement: null,
+		fetch: (url: string) => (fetched.push(url), Promise.resolve({ json: () => ({ entries: [], takes: {} }) })),
+	});
+	const started: string[] = [];
+	const listen = ((_doc, _voices, sheetAt) => {
+		// What the listener asks for when it starts is the sheet already on its way.
+		sheetAt('/ui/accordion');
+		started.push('listener');
+	}) as typeof listenForPresses;
+	const voices = { sheets: { folder: '/s/', pages: ['/ui/accordion'] } } as unknown as Voices;
+	listenFromFirstEvent({ defaultView: view } as unknown as Document, voices, sheetsFor, listen);
+	return { view, fetched, started };
+}
+
+test("the page's sheet loads at once and the listener starts once, at the reader's first event", () => {
+	const { view, fetched, started } = pageWith({ hasBeenActive: false });
+	expect(fetched).toEqual(['/s/ui-accordion.json']);
+	expect(started).toEqual([]);
+	view.dispatchEvent(new Event('scroll'));
+	expect(started).toEqual([]);
+	view.dispatchEvent(new Event('pointerdown'));
+	view.dispatchEvent(new Event('click'));
+	expect(started).toEqual(['listener']);
+	expect(fetched).toHaveLength(1);
+});
+
+test('a page pressed before the listener arrived, or one that cannot say, starts it at once', () => {
+	expect(pageWith({ hasBeenActive: true }).started).toEqual(['listener']);
+	expect(pageWith().started).toEqual(['listener']);
 });
