@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import { markless } from '@markless/bundler/vite';
+import { bundlerCheck } from './bundler-check.ts';
 
-// The bundler reports plugin timings only for a build of about 3 s or more (2.0 s here stays silent, 2.5 s reports).
+// Long enough to pass the notice's share of the build on a machine that builds slowly.
 const slowCallback: Plugin = {
 	name: 'fixture:slow-callback',
 	buildStart() {
@@ -10,4 +11,4 @@ const slowCallback: Plugin = {
 	},
 };
 
-export default defineConfig({ plugins: [slowCallback, markless()] });
+export default defineConfig({ plugins: [slowCallback, bundlerCheck, markless()] });

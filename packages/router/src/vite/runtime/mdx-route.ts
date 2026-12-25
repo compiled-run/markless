@@ -986,8 +986,8 @@ function islandScopedFamilyRecord(
 			mapped[key] = { ...anchor, index: context.commentOffset + Number(anchor.index) };
 	}
 	Object.assign(mapped, marklessPrefixedRepeatParents(record as { readonly repeatParents?: ReadonlyArray<{ readonly repeatId: string }> }, child.hostPrefix));
-	if (isFamilyRecord(record.rowTemplate))
-		mapped.rowTemplate = islandScopedRowTemplate(record.rowTemplate, island);
+	for (const key of ['rowTemplate', 'emptyArm'])
+		if (isFamilyRecord(record[key])) mapped[key] = islandScopedRowTemplate(record[key], island);
 	// A minted row reads through the owning component's reader, which spells ids without the island's segment.
 	if ((record.rowTemplate || record.rowComponent) && record.instancePath === undefined && island.segment)
 		mapped.instancePath = island.segment;
@@ -1006,7 +1006,7 @@ function islandScopedFamilyRecord(
 	return mapped;
 }
 
-// A row slot reads page state by graph id, and an island's state lives under its segment.
+// A row or @empty slot reads page state by graph id, and an island's state lives under its segment.
 function islandScopedRowTemplate(template: MdxFamilyRecord, island: MdxIslandScope): MdxFamilyRecord {
 	const slot = (value: unknown): unknown => {
 		if (!isFamilyRecord(value)) return value;

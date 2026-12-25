@@ -170,7 +170,7 @@ function serializeComputedSnapshot(
 	if (computed.snapshot.status === 'idle')
 		return computed as ProtocolStatePayload['computed'][number];
 
-	const key = serializeProtocolStateField(computed, 'key', computed.snapshot.key);
+	const key = serializeSnapshotKey(computed.snapshot.key);
 	if (computed.snapshot.status === 'pending') {
 		return {
 			...computed,
@@ -221,6 +221,12 @@ export function durableError(error: unknown): unknown {
 		return fields;
 	}
 	return error;
+}
+
+// A key only marks an answer the browser already holds; one the payload cannot carry goes as null, as for any served answer.
+function serializeSnapshotKey(key: unknown): SerializedGraphPayload {
+	const result = serializeGraphValue(key);
+	return result.ok ? result.payload : serializeSnapshotKey(null);
 }
 
 function serializeProtocolStateField(

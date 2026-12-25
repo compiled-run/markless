@@ -47,6 +47,7 @@ export async function renderPrerenderBranch(
 	propsOrLoadSymbol?: unknown,
 	pageBranchId?: string,
 	root?: Pick<ResumeDomElement, '__marklessShownAsyncArm'>,
+	ownerFilePath?: string,
 ) {
 	const evaluator = await loadPrerenderEvaluator();
 	return evaluator.renderPrerenderBranch(
@@ -56,6 +57,7 @@ export async function renderPrerenderBranch(
 		propsOrLoadSymbol,
 		pageBranchId,
 		root?.__marklessShownAsyncArm,
+		ownerFilePath,
 	);
 }
 
@@ -69,6 +71,7 @@ export async function renderPrerenderBoundary(
 	// The whole render data, when `page` is the served subset only the kernel reads.
 	wholePage?: () => Promise<unknown>,
 	root?: Pick<ResumeDomElement, '__marklessShownAsyncArm'>,
+	ownerFilePath?: string,
 ) {
 	if (isPrerenderDataSurface(page)) {
 		try {
@@ -80,7 +83,7 @@ export async function renderPrerenderBoundary(
 				serializeComputed: serializeRuntimeAsyncSnapshots as never,
 				// Only the boundary's own update symbol re-spells a placed owner's computeds and bound ids.
 				...(pageBoundaryId && {
-					placement: (owner: string) => branchOwnerPlacement(page as never, owner, graph as never),
+					placement: (owner: string) => branchOwnerPlacement(page as never, owner, graph as never, ownerFilePath),
 				}),
 			});
 			return {
@@ -104,6 +107,7 @@ export async function renderPrerenderBoundary(
 		propsOrLoadSymbol,
 		pageBoundaryId,
 		root?.__marklessShownAsyncArm,
+		ownerFilePath,
 	);
 }
 

@@ -12,7 +12,6 @@ import {
 	insertText as textInto,
 	insertToken as tokenInto,
 	removeToken as withoutToken,
-	rosterIndex,
 	same,
 	textOf,
 	valueOf,
@@ -58,12 +57,9 @@ export const tokenboxState = shared(
 		const surfaceEl = element<HTMLDivElement | undefined>();
 		const descriptionEl = element<HTMLDivElement | undefined>();
 		const errorEl = element<HTMLDivElement | undefined>();
-		// The array type argument is what makes these plural: one handle bound on
-		// every rendered run, read back in document order. A segment's place in its
-		// own kind's roster IS its model position, which is how a caret reaches an
-		// element without any run carrying an identity attribute.
-		const tokenEls = element<HTMLSpanElement[]>();
-		const textEls = element<HTMLSpanElement[]>();
+		// One handle on every rendered run, read back in document order, so a segment's
+		// index is its element's index and no run needs an identity attribute.
+		const segmentEls = element<HTMLSpanElement[]>();
 
 		return {
 			...tokenbox,
@@ -71,8 +67,7 @@ export const tokenboxState = shared(
 			surfaceEl,
 			descriptionEl,
 			errorEl,
-			tokenEls,
-			textEls,
+			segmentEls,
 			// literal function type: a callback slot is only recognised from the written annotation
 			onChange: undefined as ((value: readonly TokenBoxSegment[]) => void) | undefined,
 
@@ -84,9 +79,9 @@ export const tokenboxState = shared(
 			 */
 			settle() {
 				const surface = surfaceEl;
-				const tokens = tokenEls;
+				const rendered = segmentEls;
 				if (surface === undefined || tokenbox.composing) return;
-				const next = readValue(surface, tokens);
+				const next = readValue(surface, rendered);
 				const caret = caretOffset(surface);
 				const found = caret === undefined ? undefined : triggerAt(next, caret, tokenbox.triggers);
 				tokenbox.trigger =
@@ -106,9 +101,9 @@ export const tokenboxState = shared(
 			 */
 			insertToken(value: string, label: string) {
 				const surface = surfaceEl;
-				const tokens = tokenEls;
+				const rendered = segmentEls;
 				if (surface === undefined || tokenbox.disabled) return;
-				const current = readValue(surface, tokens);
+				const current = readValue(surface, rendered);
 				const found = tokenbox.trigger;
 				const caret = selectionRange(surface);
 				const end = flatten(current).length;
@@ -124,16 +119,16 @@ export const tokenboxState = shared(
 				tokenbox.trigger = undefined;
 				tokenbox.onChange?.(edit.segments);
 				// Read after the write: the roster holds the runs the repeat just rendered.
-				const runs = textEls;
-				const landing = elementAt(runs, rosterIndex(edit.segments, edit.at));
+				const runs = segmentEls;
+				const landing = elementAt(runs, edit.at);
 				if (landing !== undefined) caretToEndOf(landing);
 			},
 
 			/** Take every token carrying this value back out of the box. */
 			removeToken(value: string) {
 				const surface = surfaceEl;
-				const tokens = tokenEls;
-				const current = surface === undefined ? tokenbox.reported : readValue(surface, tokens);
+				const rendered = segmentEls;
+				const current = surface === undefined ? tokenbox.reported : readValue(surface, rendered);
 				const next = withoutToken(current, value);
 				if (same(next, tokenbox.reported)) return;
 				tokenbox.reported = next;
@@ -148,10 +143,10 @@ export const tokenboxState = shared(
 			 */
 			insertText(text: string) {
 				const surface = surfaceEl;
-				const tokens = tokenEls;
+				const rendered = segmentEls;
 				if (surface === undefined || tokenbox.disabled || text === '') return;
 				const flat = tokenbox.multiline === true ? text : text.replace(/\s*\n\s*/g, ' ');
-				const current = readValue(surface, tokens);
+				const current = readValue(surface, rendered);
 				const end = flatten(current).length;
 				const caret = selectionRange(surface);
 				const edit = textInto(current, caret?.start ?? end, caret?.end ?? end, flat);
@@ -159,8 +154,8 @@ export const tokenboxState = shared(
 				tokenbox.segments = edit.segments;
 				tokenbox.trigger = undefined;
 				tokenbox.onChange?.(edit.segments);
-				const runs = textEls;
-				const landing = elementAt(runs, rosterIndex(edit.segments, edit.at));
+				const runs = segmentEls;
+				const landing = elementAt(runs, edit.at);
 				if (landing !== undefined) caretToEndOf(landing);
 			},
 
@@ -351,16 +346,13 @@ export function TokenBoxInput({
 		    and what a copy of a range spanning it yields. */}
 		// markless-allow MARKLESS_REPEAT_KEY_IS_INDEX: a segment has no identity of its own; its node follows its position in the text
 		@for (const segment of tokenbox.segments; index at; key at) {
-			@if (segment.kind === 'token') {
-				<span
-					el={tokenbox.tokenEls}
-					ui-token={true}
-					ui-value={valueOf(segment)}
-					contenteditable="false"
-				>{textOf(segment)}</span>
-			} @else {
-				<span el={tokenbox.textEls} ui-text={true}>{textOf(segment)}</span>
-			}
+			<span
+				el={tokenbox.segmentEls}
+				ui-token={segment.kind === 'token'}
+				ui-text={segment.kind === 'text'}
+				ui-value={segment.kind === 'token' ? valueOf(segment) : undefined}
+				contenteditable={segment.kind === 'token' ? 'false' : undefined}
+			>{textOf(segment)}</span>
 		}
 		{children}
 	</div>

@@ -19,6 +19,7 @@ import {
 	sharedDefinitionIdOf,
 	sharedInstanceVisibleFrom,
 } from '../semantic-graph/collect-shared.ts';
+import { patternIdentifiers } from '../semantic-graph/collect-aliases.ts';
 import { sharedInstanceValuesMapSource } from './shared-seed-pass.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { sharedInstancePreludeLines } from './residue-reader.ts';
@@ -29,7 +30,8 @@ type GraphBinding = PublicRenderModuleInput['semanticGraph']['graphBindings'][nu
 const loweredFrameworkCalls = new Set(['computed', 'element', 'handler', 'storage']);
 
 // Same-named cells in sibling parts are distinct bindings, so a rendering
-// component only ever sees its own declaration plus the module-scope ones.
+// component only ever sees its own declaration plus the module-scope ones, never
+// what a shared() factory declares inside itself.
 function componentBindingMap(
 	input: PublicRenderModuleInput,
 	kind: GraphBinding['kind'],
@@ -37,7 +39,7 @@ function componentBindingMap(
 ): Map<string, GraphBinding> {
 	const bindings = new Map<string, GraphBinding>();
 	for (const binding of input.semanticGraph.graphBindings) {
-		if (binding.kind !== kind) continue;
+		if (binding.kind !== kind || binding.sharedDefinitionId !== undefined) continue;
 		if (binding.componentName !== undefined && binding.componentName !== componentName) continue;
 		bindings.set(binding.name, binding);
 	}
@@ -548,15 +550,19 @@ export function isSharedInstancePathAliasDeclaration(
 	const declarators = asNodes(statement.declarations);
 	if (declarators.length === 0) return false;
 	return declarators.every((declarator) => {
-		const name = getIdentifierName(declarator.id as AnyNode | undefined);
-		if (!name) return false;
-		return aliases.some(
-			(alias) =>
-				alias.name === name &&
-				alias.sharedDefinitionId === undefined &&
-				alias.componentName !== undefined &&
-				alias.componentName === componentName &&
-				sharedInstanceNames.has(splitStaticGraphPath(alias.target)[0] ?? ''),
+		const names = patternIdentifiers(declarator.id as AnyNode).map((local) => local.name);
+		return (
+			names.length > 0 &&
+			names.every((name) =>
+				aliases.some(
+					(alias) =>
+						alias.name === name &&
+						alias.sharedDefinitionId === undefined &&
+						alias.componentName !== undefined &&
+						alias.componentName === componentName &&
+						sharedInstanceNames.has(splitStaticGraphPath(alias.target)[0] ?? ''),
+				),
+			)
 		);
 	});
 }

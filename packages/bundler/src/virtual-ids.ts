@@ -213,6 +213,19 @@ export function clientRouteArtifactReference(source: string): string {
 	].join('\n');
 }
 
+/**
+ * The route module of a page the browser never draws. Only a navigation that draws in the browser runs it, after the
+ * address names the page, so it loads that address from the server instead; a `#/` route loads its path below the app's base.
+ */
+export function clientRouteLoadsFromServer(): string {
+	return [
+		"const marklessRouteHash = location.hash.startsWith('#/') ? location.hash.slice(1) : undefined;",
+		"const marklessBase = new URL(import.meta.env.BASE_URL, location.origin).pathname.replace(/\\/$/, '');",
+		'location.replace(marklessRouteHash === undefined ? location.href : location.origin + marklessBase + marklessRouteHash);',
+		'export default new Promise(() => {});',
+	].join('\n');
+}
+
 export function sourceForSymbolVirtualImporter(importer: string | undefined): string | null {
 	if (!importer) return null;
 

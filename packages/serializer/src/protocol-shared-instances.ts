@@ -7,6 +7,8 @@ export type ProtocolSharedInstanceListener = {
 	readonly root: object;
 	// false: the listener's container is gone, so it is dropped.
 	readonly apply: (graphNodeId: string, value: unknown) => boolean | void;
+	// Another page's runtime took over the container; this listener is dropped and may still write late.
+	readonly left?: () => void;
 };
 
 export type ProtocolSharedInstance = {

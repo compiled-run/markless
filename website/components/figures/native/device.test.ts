@@ -38,7 +38,7 @@ describe('the native-targets figure', () => {
 describe('the layers are the proof\'s real views', () => {
 	it('names only UIKit classes the iOS proof creates, and finds no web view', async () => {
 		const { readFileSync: read } = await import('node:fs');
-		const swift = read(new URL('../../../../poc/fixtures/proofs/ios-native-rendering-target/ios/Sources/MarklessNativeProof/MarklessNativeRuntime.swift', import.meta.url), 'utf8') + read(new URL('../../../../poc/fixtures/proofs/ios-native-rendering-target/ios/DemoApp/DemoApp.swift', import.meta.url), 'utf8');
+		const swift = read(new URL('./ios-proof/MarklessNativeRuntime.swift', import.meta.url), 'utf8') + read(new URL('./ios-proof/DemoApp.swift', import.meta.url), 'utf8');
 		const { LAYERS, search } = await import('./model.ts');
 		for (const layer of LAYERS) expect(swift).toContain(layer.name);
 		expect(search('WebView')).toEqual([]);

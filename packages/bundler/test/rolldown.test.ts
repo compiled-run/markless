@@ -123,13 +123,16 @@ describe('TSRX Rolldown plugin structure', () => {
 		).toMatchObject({
 			preserveEntrySignatures: 'strict',
 		});
-		// The server serves every page, so it always joins row keys, works out nested lists read from an expression and runs row attach.
+		// The server serves every page, so it always joins row keys, works out nested lists read from an expression, runs row attach, reads a fresh widget's seeds and skips rows it cannot build.
 		const serverDefine = {
 			transform: {
 				define: {
 					__MARKLESS_JOINED_KEYS__: 'true',
 					__MARKLESS_ROW_COLLECTIONS__: 'true',
 					__MARKLESS_ROW_BEHAVIORS__: 'true',
+					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
+					__MARKLESS_UNBUILT_ROWS__: 'true',
+					__MARKLESS_ARM_WIDGETS__: 'true',
 				},
 			},
 		};
@@ -144,6 +147,9 @@ describe('TSRX Rolldown plugin structure', () => {
 					__MARKLESS_JOINED_KEYS__: 'false',
 					__MARKLESS_ROW_COLLECTIONS__: 'false',
 					__MARKLESS_ROW_BEHAVIORS__: 'false',
+					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
+					__MARKLESS_UNBUILT_ROWS__: 'false',
+					__MARKLESS_ARM_WIDGETS__: 'false',
 				},
 			},
 		});
@@ -839,11 +845,11 @@ let active = state(true);
 
 	test('base plugin resolves generated inline helper imports from the web package source', async () => {
 		const plugin = marklessClient();
-		const result = await callResolveId(plugin, '@markless/web/inline/sync-policy-core');
+		const result = await callResolveId(plugin, '@markless/web/inline/sync-policy-core-lazy');
 
 		expect(result).toEqual(
 			expect.objectContaining({
-				id: expect.stringMatching(/packages\/web\/src\/inline\/sync-policy-core\.ts$/),
+				id: expect.stringMatching(/packages\/web\/src\/inline\/sync-policy-core-lazy\.ts$/),
 			}),
 		);
 	});

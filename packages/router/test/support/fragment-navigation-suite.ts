@@ -93,9 +93,11 @@ async function open(
 	path = '/',
 	base = origin,
 	headers?: Record<string, string>,
+	beforeLoad?: (page: Page) => Promise<void>,
 ): Promise<Session> {
 	const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 	if (headers) await page.setExtraHTTPHeaders(headers);
+	await beforeLoad?.(page);
 	const errors: string[] = [];
 	const requests: string[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));
@@ -382,7 +384,9 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await page.goto(productionOrigin + '/');
 			const bridgeFiles = () =>
 				requests.filter((request) => request.startsWith('/_markless/links/'));
-			expect(bridgeFiles()).toHaveLength(1);
+			// On this fast link both come with the page; the half that acts on a click has not run.
+			await expect.poll(bridgeFiles).toHaveLength(2);
+			expect(await page.evaluate(() => '__marklessFragmentNav' in document)).toBe(false);
 			await page.evaluate(() =>
 				(document.querySelector('[data-nav="other"]') as HTMLElement).click(),
 			);
@@ -418,12 +422,16 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				else return answer();
 			});
 			await page.goto(away);
-			await page.goto(productionOrigin + '/');
+			const landing = await (await fetch(productionOrigin + '/')).text();
+			const listener = /data-markless-router-link-resumer>import b from"([^"]+)"/.exec(landing)![1];
 			let run: Route | undefined;
 			await page.route(
-				(url) => isLinkBridgeModulePath(url.pathname),
+				(url) => isLinkBridgeModulePath(url.pathname) && url.pathname !== listener,
 				(route) => void (run = route),
 			);
+			// WebKit's load event waits for the held file too.
+			await page.goto(productionOrigin + '/', { waitUntil: 'domcontentloaded' });
+			await page.waitForFunction(() => '__marklessFragmentTables' in document);
 			await page.evaluate(() =>
 				(document.querySelector('[data-nav="other"]') as HTMLElement).click(),
 			);
@@ -432,7 +440,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			return { page, errors, documents, away, awayAnswers, holdBack, run: run! };
 		};
 
-		test('Back to another document while the run half is still loading goes back, and never loads the clicked page', async () => {
+		test('leaving for another document while the run half is still loading leaves, and never loads the clicked page', async () => {
 			const { page, errors, documents, away, awayAnswers, holdBack, run } =
 				await clickBeforeRunHalf();
 			const landing = documents.length;
@@ -449,7 +457,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				(request) => request === run.request(),
 			);
 			holdBack();
-			await page.evaluate(() => history.back());
+			// One step back is the page shown; two leave it.
+			await page.evaluate(() => history.go(-2));
 			await expect.poll(() => awayAnswers.length, { timeout: 10_000 }).toBe(1);
 			// As WebKit does on leaving: the import in flight fails while the document is still shown.
 			void run.abort('aborted').catch(() => {});
@@ -776,7 +785,19 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 		});
 
 		test('Back restores the page it left even while a hover prefetch of it is still in flight', async () => {
-			const { page, errors } = await open(browser);
+			// Answered no-store, the first visit to /other is not held afterwards, so the hover below fetches it again.
+			const { page, errors } = await open(browser, '/', origin, undefined, (page) =>
+				page.route(
+					(url) => fragmentPageUrl(url)?.pathname === '/other',
+					async (route) => {
+						const response = await route.fetch();
+						await route.fulfill({
+							response,
+							headers: { ...response.headers(), 'cache-control': 'no-store' },
+						});
+					},
+				),
+			);
 			await page.locator('[data-nav="other"]').click();
 			await landedOn(page, 'other');
 			let held = 0;
@@ -1229,7 +1250,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 						link.getAttribute('media'),
 					),
 				),
-			).toEqual(['not all']);
+			).toEqual([]);
 			await page.locator('[data-pager-next]').click();
 			await landedOn(page, 'alpha');
 			expect(await head()).toEqual([
@@ -1370,8 +1391,8 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			await page.close();
 		});
 
-		// Its five idle windows take about 12 s.
-		test('the idle tier fetches again only the page just left, and never a page it still holds', async () => {
+		// Its five idle windows take about 14 s, inside the 30 s a page fetched ahead is held.
+		test('the idle tier never fetches again a page it still holds, the page just left included', async () => {
 			const { page, errors } = await open(browser);
 			// Page fetches, one list per page shown: its idle tier may start as soon as the swap lands, so a list opens at the press.
 			const windows: string[][] = [[]];
@@ -1387,23 +1408,26 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 				['other', 'other', '/', '/other'],
 				['home', 'home', '/other', '/'],
 			] as const;
-			for (const [link, name, left, to] of steps) {
+			for (const [at, [link, name, left, to]] of steps.entries()) {
 				windows.push([]);
 				pressedTo = to;
 				await page.locator(`[data-nav="${link}"]`).first().click();
 				await landedOn(page, name);
 				// The pointer leaves the links, so no hover fetch lands in the idle window.
 				await page.mouse.move(790, 590);
-				await expect
-					.poll(() => windows.at(-1)!.includes(left), { timeout: 10_000 })
-					.toBe(true);
-				await page.waitForTimeout(1500);
+				if (at === 0)
+					await expect
+						.poll(() => windows.at(-1)!.includes(left), { timeout: 10_000 })
+						.toBe(true);
+				await page.waitForTimeout(2500);
 			}
 			const [first, ...after] = windows;
 			expect(first!.toSorted()).toEqual([...new Set(first)].toSorted());
-			// The press took the page just left out of what was held, so the next page fetches it again, once.
+			// The landing page was never fetched as a fragment, so the first page shown after it fetches it, once.
+			expect(after[0]!.filter((path) => path === '/')).toEqual(['/']);
+			// Every later page just left was fetched ahead and shown inside its 30 s, so it is still held.
 			for (const [at, [, , left]] of steps.entries())
-				expect(after[at]!.filter((path) => path === left)).toEqual([left]);
+				if (at > 0) expect(after[at]!.filter((path) => path === left)).toEqual([]);
 			// Pages still held from the first window (well inside their 30 s) are not fetched again.
 			const all = windows.flat();
 			for (const held of first!.filter((path) => path !== '/' && path !== '/other'))

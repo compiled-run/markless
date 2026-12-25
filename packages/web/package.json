@@ -1,6 +1,6 @@
 {
 	"name": "@markless/web",
-	"version": "0.23.0",
+	"version": "0.26.0",
 	"description": "Markless unified render/resume runtime for the web.",
 	"license": "MIT",
 	"repository": {
@@ -23,9 +23,12 @@
 		"./event-only-lean/scalar-core": "./src/event-only-lean/scalar-core.ts",
 		"./event-only-lean/scalar-resume": "./src/event-only-lean/scalar-resume.ts",
 		"./event-resume": "./src/event-resume.ts",
+		"./held-script": "./src/held-script.ts",
 		"./inline/resumer": "./src/inline/resumer.ts",
+		"./inline/sync-policy-core-lazy": "./src/inline/sync-policy-core-lazy.ts",
 		"./fns/*": "./src/fns/*.ts",
 		"./overlay-protocol": "./src/overlay-protocol.ts",
+		"./packed-modules": "./src/packed-modules.ts",
 		"./payload": "./src/payload.ts",
 		"./render": "./src/render.ts",
 		"./render-to-stream": "./src/render-to-stream.ts",
@@ -73,9 +76,17 @@
 				"types": "./dist/event-resume.d.ts",
 				"default": "./dist/event-resume.js"
 			},
+			"./held-script": {
+				"types": "./dist/held-script.d.ts",
+				"default": "./dist/held-script.js"
+			},
 			"./inline/resumer": {
 				"types": "./dist/inline/resumer.d.ts",
 				"default": "./dist/inline/resumer.js"
+			},
+			"./inline/sync-policy-core-lazy": {
+				"types": "./dist/inline/sync-policy-core-lazy.d.ts",
+				"default": "./dist/inline/sync-policy-core-lazy.js"
 			},
 			"./fns/*": {
 				"types": "./dist/fns/*.d.ts",
@@ -84,6 +95,10 @@
 			"./overlay-protocol": {
 				"types": "./dist/overlay-protocol.d.ts",
 				"default": "./dist/overlay-protocol.js"
+			},
+			"./packed-modules": {
+				"types": "./dist/packed-modules.d.ts",
+				"default": "./dist/packed-modules.js"
 			},
 			"./payload": {
 				"types": "./dist/payload.d.ts",

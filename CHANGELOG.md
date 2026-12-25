@@ -1,14 +1,28 @@
 # Changelog
 
-Every published Markless package shares one version number: the packages
-(`@markless/analyzer`, `@markless/bundler`, `@markless/compiler`,
-`@markless/core`, `@markless/router`, `@markless/runtime`,
-`@markless/serializer`, `@markless/typescript-plugin`, `@markless/vitest-browser`,
-`@markless/web`, and `create-markless`) are always released together at the same
-version, because a project scaffolded by `create-markless` asks for that exact
-version of everything else.
+Every published Markless package is released together under one version number; entries start at 0.2.0.
 
-This file starts at 0.2.0. Earlier versions have no changelog entries.
+## 0.26.0
+
+### Breaking changes
+
+- **General:** Ordinary components, lists and forms keep up with every change, and silent mistakes stop the build.
+
+[All 2 commits since v0.25.0](https://github.com/compiled-run/markless/compare/70e9130b8db92683f07988b1149f53928a17cde0...v0.26.0)
+
+## 0.25.0
+
+### @markless/web
+
+- **Fixed:** A widget an @if arm renders in the browser no longer throws MARKLESS_CALLBACK_SLOT_UNRESOLVED.
+
+[All 2 commits since v0.24.0](https://github.com/compiled-run/markless/compare/741278dbd0ad84d8079c4a1293ac98c493184910...v0.25.0)
+
+## 0.24.0
+
+No user-facing changes in the released packages.
+
+[All 2 commits since v0.23.0](https://github.com/compiled-run/markless/compare/7b4fb51ebc2fb7c48f56f9b613095a5ebc4df0cf...v0.24.0)
 
 ## 0.23.0
 

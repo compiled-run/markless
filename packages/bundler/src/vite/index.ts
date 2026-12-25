@@ -1,3 +1,4 @@
+import type { ChangingProps } from '../prop-flow.ts';
 import type {
 	BuildEnvironment,
 	Environment,
@@ -9,7 +10,7 @@ import type {
 } from 'vite';
 import { isCSSRequest } from 'vite';
 import type { OutputOptions } from 'rolldown';
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'pathe';
 import { useCompileRunner, usePersistentCompileStore } from '@markless/compiler';
 import {
@@ -35,6 +36,7 @@ import {
 import { outputDefaults } from '../build/chunking.ts';
 import { unwrapAsyncImportWrappers } from '../build/async-import-wrappers.ts';
 import { collapseInitFacadeImports } from '../build/init-facade-imports.ts';
+import { runtimePartNames, type RuntimeParts } from '../build/runtime-parts.ts';
 import { deferredRuntimePlugin } from '../build/deferred-runtime.ts';
 import { clearChunkFactCaches } from '../build/chunk-ast.ts';
 import { dropRepeatedStylesheetRules } from '../build/stylesheet-repeats.ts';
@@ -82,7 +84,16 @@ import {
 import { createViteHmr } from './hmr.ts';
 import { installDevRuntimeImportResolution } from './dev-runtime-imports.ts';
 import { buildTimeSetup, type BuildResultsFor } from '../build-time-setup/plugin.ts';
+import {
+	scriptRenderedExportsOf,
+	type ScriptRenderedExportsFor,
+} from '../hooks/script-rendered-exports.ts';
+import type { ChildReadRefusal } from '../prop-flow.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
+import { callReachResolver } from './call-reach-resolver.ts';
+import { serverModuleImports } from '../hooks/server-module-imports.ts';
+import { moduleServerReads } from '../server-read-branches.ts';
+import { lateRuntimeParts } from './late-runtime-parts.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
 import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
@@ -127,10 +138,22 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	joinedRepeatKeys?: boolean;
 	nestedRowCollections?: boolean;
 	rowBehaviors?: boolean;
+	freshSharedSeeds?: boolean;
+	unbuiltRows?: boolean;
+	armWidgets?: boolean;
+	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
+	graphChunkEmitted?: (id: string) => void;
 	buildResults?: BuildResultsFor;
+	scriptRenderedExports?: ScriptRenderedExportsFor;
+	serverModuleImports?: typeof serverModuleImports;
+	serverReadFacts?: typeof moduleServerReads;
+	childServerReads?: { readonly refused: ReadonlyArray<ChildReadRefusal> };
+	clientBuildRunsAgain?: () => boolean;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
+const ROW_SKIP_REBUILD_WARNING =
+	'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: a @for here can change but cannot build a new row in the browser. Once a new item arrives, that list stops removing and reordering its other rows, unless a second client build adds the runtime that keeps them updating, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
 const TSRX_INPUT_FILE = /\.tsrx(?:[?#].*)?$/;
 
@@ -212,6 +235,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			runtimeDemandSources: MarklessRolldownPluginApi['runtimeDemandSources'];
 			directCsrOnly: MarklessRolldownPluginApi['directCsrOnly'];
 			unreachableChildren: MarklessRolldownPluginApi['unreachableChildren'];
+			refusedChildReads: MarklessRolldownPluginApi['refusedChildReads'];
 			styleOrder: MarklessRolldownPluginApi['styleOrder'];
 			recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
 		};
@@ -250,20 +274,68 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		);
 	};
 
-	// A client build that compiled a @for needing runtime code no other app ships (keys joined into a string, a nested list over an expression) runs once more with it.
+	// A client build that found a caller changing a prop that decides an @if only the browser can render runs once more with it.
+	// So does one with a child's server read that some caller breaks, now compiled as the browser code it is.
+	let brokenChildReads: ReadonlyArray<ChildReadRefusal> = [];
+	rolldownOptions.clientBuildRunsAgain = () => brokenChildReads.length > 0;
+	let clientLogger: ViteBuilder['config']['logger'] | undefined;
+	const neededRuntimeParts = (): RuntimeParts => ({
+		joinedRepeatKeys: basePlugin.api.joinedRepeatKeys(),
+		nestedRowCollections: basePlugin.api.nestedRowCollections(),
+		rowBehaviors: basePlugin.api.rowBehaviors(),
+		freshSharedSeeds: basePlugin.api.freshSharedSeeds(true),
+		unbuiltRows: basePlugin.api.unbuiltRows(),
+		armWidgets: basePlugin.api.armWidgets(true),
+	});
+	const lateParts = lateRuntimeParts(
+		neededRuntimeParts,
+		(part) => rolldownOptions[part] === true,
+		(message) => clientLogger?.warn(message),
+	);
+	rolldownOptions.graphChunkEmitted = lateParts.expect;
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
+		clientLogger = builder.config?.logger;
 		rolldownOptions.joinedKeysRebuild = true;
-		await builder.build(client);
-		const joined = !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys();
-		const collections =
-			!rolldownOptions.nestedRowCollections && basePlugin.api.nestedRowCollections();
-		const rowBehaviors = !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors();
-		if (!joined && !collections && !rowBehaviors) return;
-		if (joined) rolldownOptions.joinedRepeatKeys = true;
-		if (collections) rolldownOptions.nestedRowCollections = true;
-		if (rowBehaviors) rolldownOptions.rowBehaviors = true;
-		client.isBuilt = false;
-		await builder.build(client);
+		rolldownOptions.childServerReads = { refused: [] };
+		rolldownOptions.changingProps = undefined;
+		for (const part of runtimePartNames) rolldownOptions[part] = undefined;
+		lateParts.begin();
+		try {
+			await builder.build(client);
+		} finally {
+			lateParts.end();
+		}
+		const needed = neededRuntimeParts();
+		const shipped = lateParts.shipped();
+		const changingProps = basePlugin.api.changingProps();
+		if (
+			runtimePartNames.every((part) => needed[part] === shipped[part]) &&
+			changingProps.size === 0 &&
+			brokenChildReads.length === 0
+		)
+			return;
+		for (const part of runtimePartNames) rolldownOptions[part] = needed[part];
+		// Set even when empty: no later pass links more, so every later pass refuses what is left.
+		rolldownOptions.changingProps = changingProps;
+		const replaced = [basePlugin.api.writtenClientOutput()];
+		let refused: ReadonlyArray<ChildReadRefusal> = [];
+		do {
+			refused = [...refused, ...brokenChildReads];
+			rolldownOptions.childServerReads = { refused };
+			brokenChildReads = [];
+			if (changingProps.size > 0) await prepareClientBuild();
+			client.isBuilt = false;
+			await builder.build(client);
+			replaced.push(basePlugin.api.writtenClientOutput());
+		} while (brokenChildReads.length > 0);
+		// Vite empties an environment's outDir once per process, so an earlier pass's files stay unless removed here.
+		const final = replaced.pop();
+		if (!final) return;
+		const kept = new Set(final.files);
+		for (const pass of replaced)
+			if (pass?.dir === final.dir)
+				for (const file of pass.files)
+					if (!kept.has(file)) rmSync(resolve(pass.dir, file), { force: true });
 	};
 
 	const marklessPlugin = {
@@ -303,6 +375,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			const devEnabled = env.command === 'serve';
 			// The dev server runs every call as written: an edit is served at once, never a result from before it.
 			rolldownOptions.buildResults = devEnabled ? undefined : setupAtBuildTime.api.buildResultsFor;
+			// A dev server's module info does not list a module's imports.
+			rolldownOptions.scriptRenderedExports = devEnabled ? undefined : scriptRenderedExportsOf;
+			rolldownOptions.serverModuleImports = serverModuleImports;
+			rolldownOptions.serverReadFacts = moduleServerReads;
+			if (devEnabled) rolldownOptions.childServerReads = { refused: [] };
 			rolldownOptions.executionLog = options.executionLog ?? (devEnabled ? 'auto' : 'never');
 			const debugEnabled = devEnabled || options.debug === true;
 			rolldownOptions.inlineResumerDebug = debugEnabled;
@@ -329,6 +406,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				);
 			}
 			config.define = {
+				// The router turns it on, whichever of the two plugins comes first.
+				__MARKLESS_PAGE_SAVES__: 'false',
 				...config.define,
 				__MARKLESS_DEBUG_ENABLED__: debugDefine,
 				__MARKLESS_DEV_ENABLED__: devDefine,
@@ -355,6 +434,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			await (typeof hook === 'function' ? hook : hook?.handler)?.call(this, error);
 			// A build Vite runs without `buildApp`, such as `build()`, never flushes the store, so it settles here.
 			await compileCache?.settle();
+			if (!error && rolldownOptions.childServerReads && command === 'build' && this.environment?.config.consumer === 'client')
+				brokenChildReads = await basePlugin.api.refusedChildReads(this);
 			const rebuildMissing =
 				!error && !rolldownOptions.joinedKeysRebuild && this.environment?.config.consumer === 'client';
 			if (rebuildMissing && !rolldownOptions.joinedRepeatKeys && basePlugin.api.joinedRepeatKeys())
@@ -369,10 +450,16 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.error(
 					'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: a @for here sits in another @for\'s rows and reads its list from an expression over them, which needs a second client build with the runtime that works such lists out, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
+			if (rebuildMissing && !rolldownOptions.armWidgets && basePlugin.api.armWidgets())
+				this.error(
+					'MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE: an @if here that opens in the browser holds a component with shared() state, which needs a second client build with the runtime that gives each opened component its own state, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
+				);
 			if (rebuildMissing && !rolldownOptions.rowBehaviors && basePlugin.api.rowBehaviors())
 				this.error(
 					'MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: an element in a @for row here has attach, which needs a second client build with the runtime that runs row behaviors, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
+			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
+				this.warn(ROW_SKIP_REBUILD_WARNING);
 		},
 		configResolved(resolvedConfig) {
 			if (options.experimentalNativePacking !== undefined)
@@ -575,7 +662,9 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				try {
 					const context =
 						rolldownOptions.dev === true ? withDevServerExternals(this) : this;
-					return await runHook(basePlugin.transform, context, code, id, transformOptions);
+					return await lateParts.compile(async () =>
+						runHook(basePlugin.transform, context, code, id, transformOptions),
+					);
 				} catch (error) {
 					if (rolldownOptions.dev === true && TSRX_INPUT_FILE.test(id)) {
 						// Only a dev environment carries the HMR channel the error client listens on.
@@ -608,7 +697,9 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		appPluginTimingsPlugin(),
 		browserSourceMaps(),
 		...fileModulesPlugins(),
-		browserNodeGuard(),
+		browserNodeGuard(() => brokenChildReads.length > 0),
+		callReachResolver(),
+		lateParts.plugin,
 		constantSlicesPlugin(),
 		setupAtBuildTime,
 		{

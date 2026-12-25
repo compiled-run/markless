@@ -1,4 +1,4 @@
-// The iOS and macOS records are copied from poc/fixtures/proofs/*-native-rendering-target/artifact.json.
+// The iOS and macOS records are copied from the iOS and macOS proofs' artifact.json.
 import { computed, state } from '@markless/core';
 import PreviewCard, { Choice, Controls, Stage, Watch } from '../../docs/preview-card.tsrx';
 

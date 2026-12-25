@@ -63,7 +63,7 @@ afterAll(async () => {
 
 let swapMs = 0;
 
-type TraceEvent = { name: string; ph: string; args?: { elementCount?: number; data?: { elementCount?: number }; beginData?: { elementCount?: number } } };
+type TraceEvent = { name: string; ph: string; args?: { elementCount?: number; data?: { elementCount?: number }; beginData?: { elementCount?: number; frame?: string } } };
 
 // Style recalculations that visited at least half the document's elements, from the click until the destination has shown for 10 frames.
 async function wholeDocumentRestyles(page: Page, selector: string, title: string): Promise<number> {
@@ -95,8 +95,10 @@ async function wholeDocumentRestyles(page: Page, selector: string, title: string
 	const complete = new Promise((done) => session.once('Tracing.tracingComplete', done));
 	await session.send('Tracing.end');
 	await complete;
+	// The test files of a run share one browser, and its trace holds their pages' work too.
+	const { frameTree } = await session.send('Page.getFrameTree');
 	const counts = events
-		.filter((event) => event.name === 'UpdateLayoutTree')
+		.filter((event) => event.name === 'UpdateLayoutTree' && event.args?.beginData?.frame === frameTree.frame.id)
 		.map((event) => event.args?.elementCount ?? event.args?.data?.elementCount ?? event.args?.beginData?.elementCount ?? 0);
 	return counts.filter((count) => count >= elements / 2).length;
 }

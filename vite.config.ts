@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
 import type { PackUserConfig } from 'vite-plus/pack';
+import { packedModulesPlugin } from './scripts/release/packed-modules.ts';
 
 import { useNodeCompileCache } from './scripts/test-utils/node-compile-cache.ts';
 import { vitestInstallCacheKey } from './scripts/test-utils/vitest-install-cache-key.ts';
@@ -67,6 +67,7 @@ const marklessPack = (options: {
 	devDependencies?: boolean;
 	dts?: PackUserConfig['dts'];
 	copy?: PackUserConfig['copy'];
+	plugins?: PackUserConfig['plugins'];
 }): PackUserConfig => ({
 	name: `@markless/${options.packageName}`,
 	cwd: packageDir(options.packageDirectory ?? options.packageName),
@@ -80,6 +81,7 @@ const marklessPack = (options: {
 	dts: options.dts ?? true,
 	clean: true,
 	...(options.copy ? { copy: options.copy } : {}),
+	...(options.plugins ? { plugins: options.plugins } : {}),
 	deps: {
 		neverBundle: [
 			...buildToolImportPatterns,
@@ -117,6 +119,7 @@ const buildOrder: PackUserConfig[] = [
 			'protocol-global-events': './src/protocol-global-events.ts',
 			'protocol-validation': './src/protocol-validation-storage.ts',
 			'record-templates': './src/protocol-record-templates.ts',
+			'compiled-records': './src/compiled-records.ts',
 			'render-data-hosts': './src/render-data-hosts.ts',
 			'native-view': './src/native-view.ts',
 			'native-device': './src/native-device.ts',
@@ -137,6 +140,7 @@ const buildOrder: PackUserConfig[] = [
 	}),
 	marklessPack({
 		packageName: 'web',
+		plugins: [packedModulesPlugin(pathResolve(packageDir('web'), 'src'))],
 		entry: {
 			index: './src/index.ts',
 			'dom-attribute': './src/dom-attribute.ts',
@@ -148,7 +152,10 @@ const buildOrder: PackUserConfig[] = [
 			'event-only-lean/scalar-resume': './src/event-only-lean/scalar-resume.ts',
 			'event-resume': './src/event-resume.ts',
 			'inline/resumer': './src/inline/resumer.ts',
+			'inline/sync-policy-core-lazy': './src/inline/sync-policy-core-lazy.ts',
+			'held-script': './src/held-script.ts',
 			'overlay-protocol': './src/overlay-protocol.ts',
+			'packed-modules': './src/packed-modules.ts',
 			payload: './src/payload.ts',
 			render: './src/render.ts',
 			'render-to-stream': './src/render-to-stream.ts',
@@ -165,11 +172,12 @@ const buildOrder: PackUserConfig[] = [
 		entry: {
 			index: './src/index.ts',
 			native: './src/native.ts',
+			'module-code': './src/module-code.ts',
 			'type-service': './src/type-service.ts',
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
 		},
-		// The markup types behind `./jsx-runtime`; @markless/typescript-plugin finds them beside `type-service`.
+		// The markup types behind `./jsx-runtime`.
 		copy: [
 			{
 				from: [
@@ -210,7 +218,6 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
 			'vite/route-types': './src/vite/route-typegen.ts',
-			'typescript-plugin': './src/typescript-plugin/index.ts',
 		},
 	}),
 	marklessPack({
@@ -292,13 +299,9 @@ export default defineConfig({
 					],
 					exclude: [
 						'**/node_modules/**',
-						'packages/typescript-plugin/test/completion-matrix.test.ts',
 						'scripts/experiments/**/results/**',
 						...NATIVE_WEB_TESTS,
 					],
-					// One id per run: the typescript-plugin test files build the same
-					// dist/ from separate workers and lock on it to build it once.
-					env: { MARKLESS_TSPLUGIN_CJS_BUILD_RUN: randomUUID() },
 					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
@@ -315,7 +318,10 @@ export default defineConfig({
 					name: 'native-web',
 					environment: 'node',
 					include: [...NATIVE_WEB_TESTS],
-					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
+					globalSetup: [
+						'scripts/test-utils/run-temp-dir.ts',
+						'scripts/test-utils/browser-broker-setup.ts',
+					],
 					setupFiles: ['scripts/ci/in-worker-build-slot.ts'],
 				},
 			},
@@ -335,8 +341,8 @@ export default defineConfig({
 			'.cache/**',
 			'website/public/**',
 			'website/components/docs/playground/generated/**',
-			// Editor-completion probes and deliberately unparsable inputs, not source.
-			'packages/typescript-plugin/test/fixtures/**',
+			// Type-check probes and deliberately unparsable inputs, not source.
+			'packages/compiler/test/fixtures/typecheck/**',
 			'demos/chained-async-comparison/**/routeTree.gen.ts',
 			'packages/compiler/src/element-attribute-names.generated.d.ts',
 			'packages/compiler/src/global-event-types.generated.d.ts',
@@ -382,8 +388,8 @@ export default defineConfig({
 			'.cache/**',
 			'website/public/**',
 			'website/components/docs/playground/generated/**',
-			// Editor-completion probes and deliberately unparsable inputs, not source.
-			'packages/typescript-plugin/test/fixtures/**',
+			// Type-check probes and deliberately unparsable inputs, not source.
+			'packages/compiler/test/fixtures/typecheck/**',
 			// Tool-written: TanStack's route tree and the bench baselines are regenerated, not authored.
 			'demos/chained-async-comparison/**/routeTree.gen.ts',
 			'demos/benchmarks/baselines/**/*.json',

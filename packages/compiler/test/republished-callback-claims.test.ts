@@ -24,6 +24,7 @@ async function compileChain(shape: {
 	readonly top: { readonly file: string; readonly source: string };
 	readonly topLeafEdgeIds: ReadonlyArray<string>;
 	readonly topMiddleEdgeId: string;
+	readonly middleLeafEdgeIds?: ReadonlyArray<string>;
 	readonly spelling?: {
 		readonly moduleIdForSource: (source: string) => string;
 		readonly sourceForModuleId: (moduleId: string) => string;
@@ -51,7 +52,10 @@ async function compileChain(shape: {
 	const middle = await compileTsrxModule({
 		filename: shape.middle.file,
 		source: shape.middle.source,
-		symbols: link([{ source: shape.leaf.file, edge: 'component-edge:0' }], shape.middle.file).symbols,
+		symbols: link(
+			(shape.middleLeafEdgeIds ?? ['component-edge:0']).map((edge) => ({ source: shape.leaf.file, edge })),
+			shape.middle.file,
+		).symbols,
 	});
 	metadata.set(shape.middle.file, middle.captureAnalysis);
 	const topLinked = link(
@@ -318,8 +322,8 @@ export function ${top}({ ${outer} }) @{
 	}
 });
 
-test('a forwarded claim that also runs a middle module callback stays with the middle module', async () => {
-	const { topLinked } = await compileChain({
+test('a forwarded claim that also runs a middle module callback is bound by the top module, which asks for that callback under the middle instance', async () => {
+	const { middle, top } = await compileChain({
 		leaf: {
 			file: '/w/src/pair.tsrx',
 			source: `
@@ -353,7 +357,13 @@ export function Top() @{
 		topLeafEdgeIds: [],
 		topMiddleEdgeId: 'component-edge:0',
 	});
-	expect(topLinked.symbols.filter((symbol) => symbol.id.includes('bound'))).toEqual([]);
+	const own = middle.symbolResolver.symbols.find((symbol) => symbol.kind === 'callback-prop')!;
+	const routes = top.captureAnalysis
+		.boundResolverRows!.flatMap((row) => row.captureSlots)
+		.flatMap(({ route }) => (route.kind === 'callback-route' ? [route.callbackSymbolId] : []));
+	expect(routes).toHaveLength(2);
+	expect(routes).toContain(`c0:${own.id}`);
+	expect(top.captureAnalysis.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
 });
 
 test('claim ids spell sources through the caller spelling and still bind republished rows', async () => {
@@ -691,6 +701,59 @@ export function Top() @{
 	}
 });
 
+test("a callback handed on into the keyed rows of a module's second component is bound by its composer", async () => {
+	const { top } = await compileChain({
+		leaf: {
+			file: '/w/src/choice.tsrx',
+			source: `
+export function Choice({ id, onPick }) @{
+	<button type="button" onClick={() => onPick(id)}>{id}</button>
+}
+`,
+		},
+		middle: {
+			file: '/w/src/choices.tsrx',
+			source: `
+import { Choice } from '/w/src/choice.tsrx';
+
+export function Lead() @{
+	<b><Choice id="lead" onPick={() => {}} /></b>
+}
+
+export function Choices({ items, onPick }) @{
+	<ul>
+		@for (const item of items; key item.id) {
+			<li><Choice id={item.id} onPick={onPick} /></li>
+		}
+	</ul>
+}
+`,
+		},
+		top: {
+			file: '/w/src/page.tsrx',
+			source: `
+import { state } from '@markless/core';
+import { Choices } from '/w/src/choices.tsrx';
+
+export function Top() @{
+	let log = state('');
+	let items = state([{ id: 'a' }]);
+	<main><Choices items={items} onPick={(id) => (log = log + id)} /><p>{log}</p></main>
+}
+`,
+		},
+		topLeafEdgeIds: [],
+		middleLeafEdgeIds: ['component-edge:0', 'component-edge:1'],
+		topMiddleEdgeId: 'component-edge:0',
+	});
+	const rows = top.captureAnalysis.boundResolverRows!.filter((row) =>
+		row.captureSlots.some((slot) => slot.route.kind === 'callback-route'),
+	);
+	expect(rows.map((row) => row.captureSlots.map((slot) => slot.route.kind).sort())).toEqual([
+		['callback-route', 'row-local'],
+	]);
+});
+
 test("the edge to a middle module routes the row it answers for a forwarded callback to the composer's row", async () => {
 	for (const [leafName, middleName, outerProp, innerProp, leafFile, middleFile, topFile] of [
 		[
@@ -768,4 +831,47 @@ export function Top() @{
 		);
 		expect(route?.boundSymbols).toBeUndefined();
 	}
+});
+
+test('a value handed on by a middle module is named under the component of the top module that holds it', async () => {
+	const { top } = await compileChain({
+		leaf: {
+			file: '/w/src/toggle.tsrx',
+			source: `
+export function Toggle({ on, report }) @{
+	<button type="button" onClick={() => report(on)}>toggle</button>
+}
+`,
+		},
+		middle: {
+			file: '/w/src/holder.tsrx',
+			source: `
+import { Toggle } from './toggle.tsrx';
+export function Holder({ on, report }) @{
+	<div><Toggle on={on} report={report} /></div>
+}
+`,
+		},
+		top: {
+			file: '/w/src/page.tsrx',
+			source: `
+import { state } from '@markless/core';
+import { Holder } from './holder.tsrx';
+export default function Page() @{
+	<main><Owner /></main>
+}
+function Owner() @{
+	let asking = state(false);
+	<section><Holder on={asking} report={(value) => { asking = !value; }} /></section>
+}
+`,
+		},
+		topLeafEdgeIds: [],
+		topMiddleEdgeId: 'component-edge:1',
+	});
+	const routes = top.boundSymbolResolver.rows.flatMap((row) =>
+		row.captureSlots.flatMap((slot) => (slot.route.kind === 'graph-reference' ? [slot.route.graphNodeId] : [])),
+	);
+	expect(routes).toContain('c0:state:asking');
+	expect(routes).not.toContain('state:asking');
 });

@@ -1,5 +1,12 @@
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
-import { asNodes, childNodes, getIdentifierName, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	unwrapTypeAssertion,
+	walkNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import type {
 	SemanticGraphAlias,
@@ -72,6 +79,9 @@ export type CompositeReadOptions = {
 	readonly readsIntoProps?: boolean;
 	/** A call may take an expression-bodied arrow, `opened.some((id) => id === post.id)`; names it binds are not reads. */
 	readonly arrowArguments?: boolean;
+	/** A branch condition and a recombined expression say yes: `(a as T).b` reads `a.b`. Alone in a text such a read stays with
+	 * the server, which `{(http.locals as Locals).id}` depends on. */
+	readonly throughTypeAssertions?: boolean;
 };
 
 type ArrowReadOptions = CompositeReadOptions & {
@@ -117,29 +127,41 @@ export function isDottedPath(node: AnyNode | undefined): boolean {
 	);
 }
 
-/** The graph path `a.b.c` that `a?.b.c`, `a!.b.c` or `(a).b.c` reads: a graph read through a missing value is already undefined. */
-export function memberReadPath(node: AnyNode | undefined): string | null {
+/** What `a!` asserts about, and with `throughTypeAssertions` what `a as T` does. */
+function unwrapAssertion(
+	node: AnyNode | undefined,
+	options: CompositeReadOptions,
+): AnyNode | undefined {
+	if (options.throughTypeAssertions === true) return unwrapTypeAssertion(node);
+	let cursor = node;
+	while (cursor?.type === 'TSNonNullExpression') cursor = cursor.expression as AnyNode | undefined;
+	return cursor;
+}
+
+/** The graph path `a.b[0]` that `a?.b[0]`, `a.b![0]`, `(a).b[0]` or, where asked for, `(a as T).b[0]` reads: a graph read through a missing value is already undefined. */
+export function memberReadPath(
+	node: AnyNode | undefined,
+	options: CompositeReadOptions = {},
+): string | null {
 	const segments: string[] = [];
 	let cursor = node;
-	while (cursor) {
+	while ((cursor = unwrapAssertion(cursor, options))) {
 		if (
 			cursor.type === 'ChainExpression' ||
-			cursor.type === 'TSNonNullExpression' ||
 			cursor.type === 'ParenthesizedExpression'
 		) {
 			cursor = cursor.expression as AnyNode | undefined;
 			continue;
 		}
-		if (cursor.type === 'MemberExpression' && cursor.computed !== true) {
-			const property = cursor.property as AnyNode | undefined;
-			const name = property?.type === 'Identifier' ? getIdentifierName(property) : null;
+		if (cursor.type === 'MemberExpression') {
+			const name = staticMemberName(cursor);
 			if (!name) return null;
-			segments.unshift(name);
+			segments.unshift(cursor.computed === true ? `[${JSON.stringify((cursor.property as AnyNode).value)}]` : `.${name}`);
 			cursor = cursor.object as AnyNode | undefined;
 			continue;
 		}
 		const root = cursor.type === 'Identifier' ? getIdentifierName(cursor) : null;
-		return root ? [root, ...segments].join('.') : null;
+		return root ? root + segments.join('') : null;
 	}
 	return null;
 }
@@ -148,12 +170,8 @@ export function memberReadPath(node: AnyNode | undefined): string | null {
 export function readLocal(node: AnyNode | undefined): SemanticGraphReadLocal | null {
 	const members: string[] = [];
 	let cursor = node;
-	while (cursor) {
-		if (
-			cursor.type === 'ChainExpression' ||
-			cursor.type === 'TSNonNullExpression' ||
-			cursor.type === 'ParenthesizedExpression'
-		) {
+	while ((cursor = unwrapTypeAssertion(cursor))) {
+		if (cursor.type === 'ChainExpression' || cursor.type === 'ParenthesizedExpression') {
 			cursor = cursor.expression as AnyNode | undefined;
 			continue;
 		}
@@ -170,7 +188,7 @@ export function readLocal(node: AnyNode | undefined): SemanticGraphReadLocal | n
 	return null;
 }
 
-function staticMemberName(node: AnyNode): string | null {
+export function staticMemberName(node: AnyNode): string | null {
 	const property = node.property as AnyNode | undefined;
 	if (node.computed !== true)
 		return property?.type === 'Identifier' ? getIdentifierName(property) : null;
@@ -199,6 +217,8 @@ export function pureCompositeReadSources(
 	options: ArrowReadOptions = {},
 ): ReadonlyArray<GraphReadSource> | null {
 	if (!node) return [];
+	const asserted = unwrapAssertion(node, options);
+	if (asserted !== node) return pureCompositeReadSources(asserted, state, options);
 	if (node.type === 'ChainExpression' || node.type === 'ParenthesizedExpression') {
 		return pureCompositeReadSources(node.expression as AnyNode | undefined, state, options);
 	}
@@ -291,10 +311,12 @@ function methodCallReadSources(
 
 // A call's receiver or argument may be an object or array literal built from reads (`hrefFor('/a/[id]', { id: item.id })`); elsewhere a literal is a value the caller would stringify wrongly.
 function callOperandReadSources(
-	node: AnyNode | undefined,
+	operand: AnyNode | undefined,
 	state: WalkState,
 	options: CompositeReadOptions,
 ): ReadonlyArray<GraphReadSource> | null {
+	// `({ live }).live(item.label)` stays an expression the render runs, with its imports.
+	const node = operand?.type === 'ParenthesizedExpression' ? operand : unwrapTypeAssertion(operand);
 	if (node?.type === 'ObjectExpression') {
 		return joinReadSources(
 			asNodes(node.properties).map((property) => {
@@ -399,9 +421,31 @@ function memberReadSources(
 	if (object?.type === 'CallExpression' && options.arrowArguments === true)
 		return pureCompositeReadSources(object, state, options);
 	if (object?.type === 'CallExpression' || object?.type === 'NewExpression') return null;
+	// The authored text of `a!.b`, `(a).b` and `(a as T).b` names no path the graph has.
+	if (readsThroughAssertion(object, options)) {
+		const path = memberReadPath(node, options);
+		if (!path) return pureCompositeReadSources(object, state, options);
+		return readsModuleValue(node, path, state) ? [] : [graphReadSource(node, path)];
+	}
 	const source = expressionSource(node, state.source);
 	if (!source) return null;
 	return readsModuleValue(node, source, state) ? [] : [graphReadSource(node, source)];
+}
+
+function readsThroughAssertion(
+	node: AnyNode | undefined,
+	options: CompositeReadOptions,
+): boolean {
+	let cursor = node;
+	let grouped = false;
+	while (cursor?.type === 'MemberExpression' || cursor?.type === 'ParenthesizedExpression') {
+		grouped ||= cursor.type === 'ParenthesizedExpression';
+		cursor = (cursor.type === 'MemberExpression' ? cursor.object : cursor.expression) as
+			| AnyNode
+			| undefined;
+	}
+	if (cursor === undefined) return false;
+	return (grouped && cursor.type === 'Identifier') || unwrapAssertion(cursor, options) !== cursor;
 }
 
 // A module binding or a global is the same value for every render: the derive
@@ -421,8 +465,8 @@ function readsModuleValue(node: AnyNode, source: string, state: WalkState): bool
 	return (
 		!resolveGraphPath(
 			source,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		) && !resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName)
 	);
 }
@@ -481,6 +525,36 @@ export function collectCompositeTemplateExpression(
 		options.readsIntoProps,
 		node,
 	);
+}
+
+/** An array or object literal built from graph reads (`chart([points, max])`), lifted like a composite expression. */
+export function collectLiteralTemplateExpression(
+	node: AnyNode,
+	state: WalkState,
+	options: CompositeReadOptions = {},
+): { readonly graphNodeId: string } | null {
+	if (node.type !== 'ArrayExpression' && node.type !== 'ObjectExpression') return null;
+	const readSources = callOperandReadSources(node, state, options);
+	if (!readSources) return null;
+	return mintTemplateExpressionComputed(
+		expressionSource(node, state.source),
+		readSources,
+		state,
+		undefined,
+		false,
+		memberRoots(node),
+		false,
+		options.readsIntoProps,
+		node,
+	);
+}
+
+// An arrow body that opens with `{` is a block, not a value.
+function opensWithObjectLiteral(node: AnyNode): boolean {
+	let first: AnyNode | undefined = node;
+	while (first && first.type !== 'ObjectExpression')
+		first = childNodes(first).find((child) => child.start === first!.start);
+	return first !== undefined;
 }
 
 function armRebuildsFromGraph(state: WalkState): boolean {
@@ -567,7 +641,8 @@ export function mintTemplateExpressionComputed(
 		asyncCapable: false,
 		functionSource: guard
 			? `() => (${guard.source}) ? ${expression} : undefined`
-			: `() => ${expression}`,
+			: `() => ${node && opensWithObjectLiteral(node) ? `(${expression})` : expression}`,
+		...writtenAtField((node?.start as number | undefined) ?? state.currentComponentBodyStart),
 		dependencies: uniqueDependencies(guard ? [...dependencies, ...guard.reads] : dependencies),
 		...(nativeExpression ? { nativeExpression } : {}),
 		...(joinsText ? { joinsText: true as const } : {}),
@@ -580,6 +655,10 @@ export function mintTemplateExpressionComputed(
 		markArmGuardDependencies(graphNodeId, dependencies, guard.reads, state);
 	}
 	return { graphNodeId };
+}
+
+function writtenAtField(offset: number | null): { readonly writtenAt?: number } {
+	return offset === null ? {} : { writtenAt: offset };
 }
 
 function graphReadDependencies(

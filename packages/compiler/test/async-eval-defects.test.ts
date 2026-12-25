@@ -94,6 +94,7 @@ test('handlers named by a body arrow or function read graph values through the g
 			<>
 				<button onClick={share}>Share</button>
 				<button onClick={tally}>Tally</button>
+				<p>{one.total}</p>
 			</>
 		} @pending {
 			<p>loading</p>

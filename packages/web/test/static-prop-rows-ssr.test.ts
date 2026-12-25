@@ -111,3 +111,24 @@ test("an instance's own fixed props pass on, and a stamp naming another instance
 	const unstamped = await serverRender(FORWARDS, undefined, props);
 	expect(carried(unstamped, 'given-d').length).toBeGreaterThan(0);
 });
+
+test("what a fixed list's rows hand their components is served only where the list can change", async () => {
+	const rendered = await serverRender(`
+import { state } from '@markless/core';
+function Name({ n }) @{ <i>{n}</i> }
+function Rows({ items, label }) @{
+	<ul>@for (const item of items; key item.id) { <li><Name n={label} /></li> }</ul>
+}
+export default function Page() @{
+	let live = state([{ id: 'x' }]);
+	<main>
+		<Rows items={[{ id: 'l' }]} label="beside-fixed" />
+		<Rows items={live} label="beside-live" />
+		<button onClick={() => (live = [...live, { id: 'y' }])}>more</button>
+	</main>
+}
+`);
+	expect(rendered.html).toContain('beside-fixed');
+	expect(carried(rendered, 'beside-fixed')).toEqual([]);
+	expect(carried(rendered, 'beside-live')).toHaveLength(1);
+});

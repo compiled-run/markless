@@ -1,5 +1,5 @@
 import { componentExportPath, linkedComponentTarget } from '../link/component-target.ts';
-import { isEventAttribute } from '../../ast/events.ts';
+import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { asNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
 import {
 	expressionSource,
@@ -33,24 +33,25 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../../artifact-helpers/graph-paths.ts';
-import { collectExpressionReads } from './collect-expressions.ts';
+import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { collectObjectPatternAliases } from './collect-aliases.ts';
 import { getFrameworkApiForCall } from './imports.ts';
 import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
-import { rowItemRead } from './row-item-read.ts';
+import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import { tagRenderedProp } from './prop-tag.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	type GraphReadScope,
 	collectCompositeTemplateExpression,
 	liftArmModuleValue,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	pureCompositeReadSources,
 	readsUnroutedGraphCell,
 } from './composite-reads.ts';
 import { scopedClassValue } from './collect-elements.ts';
-import { readsOnlyFixedValues } from './fixed-prop-value.ts';
+import { fixedPropValue } from './fixed-prop-value.ts';
 import { catchErrorPropScope, computedReads } from './catch-error-cell.ts';
 import {
 	callbackPropArityUnsupportedDiagnostic,
@@ -60,12 +61,14 @@ import {
 	memberTagNestedPartDiagnostic,
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
+	componentTagUnresolvedDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
 import { isIdrefAttribute } from './idref-attributes.ts';
 import { propsRestSignature } from './spread-event-guard.ts';
-import { namedHandler } from './named-handler.ts';
+import { moduleHandlerCall, namedHandler } from './named-handler.ts';
+import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import {
 	collectDefinitionReads,
@@ -165,6 +168,13 @@ function bodyMaterializedReads(body: AnyNode | undefined, state: WalkState): Rea
 	});
 }
 
+// Whether the analyzer binds the tag's name to a declaration in this file (an import, a component, a prop).
+function tagNamesBinding(node: AnyNode, state: WalkState): boolean {
+	const tag = getElementTagNode(node);
+	if (typeof tag?.start !== 'number') return true;
+	return resolvedSymbolAt(state.semantic(), tag.start) !== null;
+}
+
 /** Records the edge a component tag opens and returns its id; null for a host tag. */
 export function collectComponentEdge(
 	node: AnyNode,
@@ -189,7 +199,11 @@ export function collectComponentEdge(
 				filename: state.filename,
 			}),
 		);
-	} else if (isMemberTagName(tagName) && link.missingPart) {
+	} else if (!isMemberTagName(tagName) && !importSource.importSource && !tagNamesBinding(node, state)) {
+		state.graph.diagnostics.push(
+			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
+		);
+	} else if (link.missingPart && (isMemberTagName(tagName) || link.missingPart.certain)) {
 		state.graph.diagnostics.push(
 			memberTagPartMissingDiagnostic({
 				tagName,
@@ -400,12 +414,16 @@ function componentPropBindings(
 				? factoryHandlerSource(factoryCall, parameterNodes.length, state, name)
 				: null;
 			if (factoryCall && !factory) continue;
-			const inlined = factory ?? inlineHandlerRenderLocals(callback, state, name);
+			const moduleCall =
+				named?.kind === 'function' && 'moduleName' in named && named.moduleName
+					? moduleHandlerCall(named.moduleName, parameterNodes.length)
+					: undefined;
+			const inlined = factory ?? (moduleCall ? null : inlineHandlerRenderLocals(callback, state, name));
 			// A callback named by a body function reads at its definition, which the prop walk never visits.
-			if (callback !== expression && !factoryCall) collectDefinitionReads(callback, state);
+			if (callback !== expression && !factoryCall && !moduleCall) collectDefinitionReads(callback, state);
 			props.push({
 				name,
-				source: inlined?.source ?? expressionSource(callback, state.source),
+				source: moduleCall?.source ?? inlined?.source ?? expressionSource(callback, state.source),
 				kind: 'callback',
 				...(NATIVE_FACTS ? nativeStatementsOf(factoryCall ? undefined : callback, state) : {}),
 				...(NATIVE_FACTS && !factory
@@ -418,12 +436,18 @@ function componentPropBindings(
 				...(inlined?.definitionSpans.length
 					? { definitionSpans: inlined.definitionSpans }
 					: {}),
-				parameters: factory
-					? factory.parameters
+				parameters: (factory ?? moduleCall)
+					? (factory ?? moduleCall)!.parameters
 					: parameterNodes.map((parameter) => parameterBindingSource(parameter, state.source)),
 				sourceSpan: sourceSpan(factoryCall ?? callback, state.filename),
 				...(hasSyncPolicyCandidate ? { hasSyncPolicyCandidate } : {}),
 				...(syncPolicy ? { syncPolicy } : {}),
+				...eventFieldReadsField(
+					callback,
+					isEventAttribute(name) ? normalizeEventName(name) : '',
+					undefined,
+					state,
+				),
 				...(handlerMayReturnPromise(callback)
 					? {
 							returnsPromise: true as const,
@@ -482,10 +506,11 @@ function componentPropBindings(
 		// in a sibling component is not in scope here (defect 46).
 		const caught = expression ? catchErrorPropScope(expression, scope, state) : null;
 		const propScope = caught?.scope ?? scope;
-		const graph = repeatRowBindsName(source, state)
+		const readSource = memberReadPath(expression) ?? source;
+		const graph = repeatRowBindsName(readSource, state)
 			? null
-			: (resolveGraphPath(source, propScope.bindings, propScope.aliases) ??
-				resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName));
+			: (resolveGraphPath(readSource, propScope.bindings, propScope.aliases) ??
+				resolveSharedInstanceGraphPath(readSource, state.graph, state.currentComponentName));
 		if (graph) {
 			if (
 				caught &&
@@ -495,6 +520,7 @@ function componentPropBindings(
 							node: expression!,
 							reads: [{ graphNodeId: graph.binding.id, path: graph.path }],
 							instanceofs: caught.instanceofs,
+							fields: caught.fields,
 						},
 					],
 					childComponentName,
@@ -523,7 +549,8 @@ function componentPropBindings(
 			}
 			props.push({
 				name,
-				source,
+				// Later passes resolve this spelling again: as authored (`a?.b`), they would find no path in it.
+				source: readSource,
 				kind: 'graph-reference',
 				graphNodeId: graph.binding.id,
 				graphBindingKind: graph.binding.kind,
@@ -544,6 +571,7 @@ function componentPropBindings(
 					scope: propScope,
 					methodCalls: true,
 					unaryOperators: true,
+					throughTypeAssertions: true,
 					// A scoped class joins its value with the scope, so an array or object there stays opaque.
 					literalBranches: !(name === 'class' && state.currentStyleScopeClass),
 				})
@@ -557,6 +585,7 @@ function componentPropBindings(
 							node: expression!,
 							reads: computedReads(composite.graphNodeId, state),
 							instanceofs: caught.instanceofs,
+							fields: caught.fields,
 						},
 					],
 					childComponentName,
@@ -628,17 +657,17 @@ function componentPropBindings(
 		const rowRead =
 			expression && opaqueSource === source ? rowItemRead(expression, state) : null;
 		const fixedValue =
-			!rowRead &&
-			!constant?.value.ok &&
-			expression !== undefined &&
-			readsOnlyFixedValues(expression, state);
+			!rowRead && !constant?.value.ok && expression ? fixedPropValue(expression, state) : null;
 		props.push({
 			name,
 			source: opaqueSource,
 			kind: 'opaque',
 			sourceSpan: span,
 			...(rowRead ? { rowRead } : {}),
-			...(fixedValue ? { fixedValue: true as const } : {}),
+			...(!rowRead && expression && readsRowItem(expression, state)
+				? { readsRow: true as const }
+				: {}),
+			...(fixedValue ? { fixedValue: true as const, ...fixedValue } : {}),
 			...(NATIVE_FACTS ? nativeExpressionOf(expression, state) : {}),
 			...(constant?.value.ok ? { buildTimeValue: { value: constant.value.value } } : {}),
 			...(constant && constant.importedConstants.length > 0
@@ -775,6 +804,7 @@ export function resolveImportedChildComponent(
 		readonly partName: string;
 		readonly importSource: string;
 		readonly served: ReadonlyArray<string>;
+		readonly certain: boolean;
 	};
 	readonly nestedPart?: {
 		readonly surfacePath: ReadonlyArray<string>;
@@ -832,6 +862,12 @@ export function resolveImportedChildComponent(
 			partName: exportPath[0]!,
 			importSource: importSource.importSource,
 			served: servedComponentNames(moduleInterface),
+			// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
+			certain:
+				moduleInterface.render.components.length > 0 &&
+				!moduleInterface.otherExports?.includes(exportPath[0]!) &&
+				!moduleInterface.exports.some((entry) => entry.exportName === exportPath[0]) &&
+				!moduleInterface.reexports?.some((entry) => ['*', exportPath[0]].includes(entry.exportName)),
 		},
 	};
 }

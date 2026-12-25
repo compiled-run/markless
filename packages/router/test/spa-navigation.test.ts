@@ -853,6 +853,23 @@ describe('hash mode', () => {
 		expect(handleNavigateEvent(event, context as never)).toBe(false);
 	});
 
+	it('takes a hash with two leading slashes for no route, also beside a catch-all page', () => {
+		const context = {
+			mode: 'hash',
+			documentModuleLoader: async () => ({}),
+			manifest: buildRouteManifestFromFileIds(['pages/index.tsrx', 'pages/[...all].tsrx']),
+			pageModuleLoaders: { 'pages/[...all].tsrx': async () => ({}) },
+			window: {
+				document: new EventTarget(),
+				location: { href: 'http://marklessrouter.test/' },
+			},
+		};
+		for (const hash of ['#//nowhere/x', '#/\\nowhere'])
+			expect(
+				handleNavigateEvent(navigateEvent(`http://marklessrouter.test/${hash}`, { hashChange: true }), context as never),
+			).toBe(false);
+	});
+
 	// T110 part C: a '#/...' navigation that matches no route cannot fall back
 	// to a server document load (location.assign on a hash URL is a no-op), so
 	// silence here is a dead nav. Dev mode must say so loudly.

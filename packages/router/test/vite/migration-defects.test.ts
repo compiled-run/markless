@@ -188,6 +188,65 @@ test('a plain const string passed to a child that reads it in a handler', async 
 	await page.close();
 });
 
+// Rows of a list no press can change load their code when the browser is idle; the button in a row's @if is wired by that code.
+test("the first press on a button in a row's @if is answered, when the list is a prop and the browser never idle", async () => {
+	const { page, errors } = await open('/row-if-press', (opened) => {
+		void opened.addInitScript(() => {
+			globalThis.requestIdleCallback = () => 0;
+		});
+	});
+	await page.click('[data-row-press="2"]');
+	await expect.poll(() => text(page, '[data-row-pressed]')).toBe('2');
+	await page.click('[data-row-press="1"]');
+	await expect.poll(() => text(page, '[data-row-pressed]')).toBe('21');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+// The inner flip renders its arm afresh, and that render, with the outer @if closed, has no such @if.
+test('closing an @if and changing what an @if inside it tests, in one handler, closes it', async () => {
+	const { page, errors } = await open('/close-and-reset');
+	for (const button of ['save', 'cancel', 'save']) {
+		await page.click('[data-reset-open]');
+		await page.click('[data-reset-create]');
+		await page.click(`[data-reset-${button}]`);
+		await expect.poll(() => page.locator('[data-reset-dialog]').count()).toBe(0);
+	}
+	await page.click('[data-reset-open]');
+	await expect.poll(() => page.locator('[data-reset-create]').count()).toBe(1);
+	expect(await page.locator('[data-reset-save]').count()).toBe(0);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+// A component an @if opens starts afresh each time, and so does what its own @try shows once its value has loaded.
+test('what a component shows in its @try starts afresh each time an @if opens it', async () => {
+	const { page, errors } = await open('/opened-form');
+	for (const from of ['page', 'beside']) {
+		const pick = page.locator(`[data-form="${from}"] [data-pick]`);
+		for (const _ of [1, 2, 3]) {
+			await page.click(`[data-toggle-${from}]`);
+			await expect.poll(() => pick.count()).toBe(1);
+			expect(await pick.textContent()).toBe('nobody');
+			await pick.click();
+			await expect.poll(() => pick.textContent()).toBe('Ada');
+			await page.click(`[data-toggle-${from}]`);
+			await expect.poll(() => pick.count()).toBe(0);
+		}
+	}
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('an @if closes that holds a @try with an @if on what it loaded', async () => {
+	const { page, errors } = await open('/close-with-loaded-if');
+	await expect.poll(() => text(page, '[data-loaded-dialog] p')).toBe('Teapot');
+	await page.click('[data-loaded-close]');
+	await expect.poll(() => page.locator('[data-loaded-dialog]').count()).toBe(0);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('an async value in its own element beside a state hole in @try survives a click', async () => {
 	const { page, errors } = await open('/try-button');
 	await page.locator('[data-try-button]').waitFor();
@@ -353,6 +412,17 @@ test('a component handing its child a value under its own prop name keeps follow
 	await page.close();
 });
 
+test('a prop joined into a string beside a handed-on callback follows its own component', async () => {
+	const { page, errors } = await open('/joined-prop-callback');
+	await page.click('[data-rename]');
+	await expect.poll(() => text(page, '[data-choice]')).toBe('pear-c');
+	expect(await text(page, '[data-joined-tag]')).toBe('pear-label');
+	await page.click('[data-choice]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('pear-c;');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
 test('nested @for rows in a component imported from a deeper folder fill both levels', async () => {
 	const { page, errors } = await open('/nested-forwarded');
 	await page.click('[data-fill]');
@@ -388,6 +458,22 @@ test('a callback a row passes its child reads that row, served and added', async
 	await page.click('[data-add-col]');
 	await page.click('[data-sort-text="Args"]');
 	await expect.poll(() => text(page, '[data-sort]')).toBe('args');
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test('a callback handed on into an @if arm the browser renders is called', async () => {
+	const { page, errors } = await open('/callback-in-arm');
+	for (const [name, logged] of [
+		['one', 'one arm;'],
+		['deep', 'panel arm;'],
+		['b', 'row b arm;'],
+	]) {
+		const before = await text(page, '[data-picked]');
+		await page.click(`[data-arm="${name}"] [data-open]`);
+		await page.click(`[data-arm="${name}"] [data-choice]`);
+		await expect.poll(() => text(page, '[data-picked]')).toBe(before + logged!);
+	}
 	expect(errors).toEqual([]);
 	await page.close();
 });
@@ -432,6 +518,17 @@ test('a keyed list after another list in the same parent follows its collection'
 	await expect.poll(() => rows('[data-inline-row]')).toEqual(['robj', 'sval']);
 	await expect.poll(() => rows('[data-tag]')).toEqual(['r', 's']);
 	await expect.poll(() => rows('[data-imported-row]')).toEqual(['robj', 'sval']);
+	expect(errors).toEqual([]);
+	await page.close();
+});
+
+test("a callback handed on into the rows of a file's second component is called, served and added", async () => {
+	const { page, errors } = await open('/callback-in-own-rows');
+	await page.click('[data-choice="b"]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('b;');
+	await page.click('[data-add]');
+	await page.click('[data-choice="c"]');
+	await expect.poll(() => text(page, '[data-picked]')).toBe('b;c;');
 	expect(errors).toEqual([]);
 	await page.close();
 });
@@ -702,7 +799,7 @@ test.each([
 	// The idle tier can fetch a visible link right after load, so the count starts before the page does.
 	const { page, errors } = await open('/hash-links', (page) =>
 		page.on('request', (request) => {
-			if (new URL(request.url()).pathname.startsWith('/_markless/fragment/')) fragments.push(request.url());
+			if (new URL(request.url()).pathname === '/_markless/fragment/hash-target') fragments.push(request.url());
 		}),
 	);
 	await page.evaluate(() => ((globalThis as { __stayed?: boolean }).__stayed = true));

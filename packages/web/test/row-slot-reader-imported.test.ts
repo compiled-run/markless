@@ -30,6 +30,7 @@ function surfaceWithImportedReader(read: (source: string, context: never) => unk
 					{
 						id: 'component-edge:0',
 						childComponentName: 'Chooser',
+						importSource: './chooser.tsrx',
 						hostPrefix: 'c0:',
 						symbolPrefix: 'c0:',
 						props: [],
@@ -37,6 +38,7 @@ function surfaceWithImportedReader(read: (source: string, context: never) => unk
 					{
 						id: 'component-edge:1',
 						childComponentName: 'Chooser',
+						importSource: './chooser.tsrx',
 						hostPrefix: 'c1:',
 						symbolPrefix: 'c1:',
 						props: [],
@@ -44,7 +46,7 @@ function surfaceWithImportedReader(read: (source: string, context: never) => unk
 				],
 			},
 		},
-		imports: { Chooser: chooser },
+		imports: { './chooser.tsrx': chooser },
 	};
 }
 

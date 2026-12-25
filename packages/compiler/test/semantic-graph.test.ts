@@ -312,6 +312,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			}),
 		}),
 		{
+			componentName: 'App',
 			name: 'menuTitle',
 			target: 'menu.title',
 			declarationKind: 'const',
@@ -320,6 +321,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			}),
 		},
 		{
+			componentName: 'App',
 			name: 'menuLabel',
 			target: 'menu.meta.label',
 			declarationKind: 'const',
@@ -328,6 +330,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			}),
 		},
 		{
+			componentName: 'App',
 			name: 'restTitle',
 			target: 'menu.title',
 			declarationKind: 'const',
@@ -336,6 +339,7 @@ test('buildSemanticGraph creates the first production compiler artifact', async 
 			}),
 		},
 		{
+			componentName: 'App',
 			name: 'menuRest',
 			target: 'menu',
 			declarationKind: 'const',

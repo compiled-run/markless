@@ -20,6 +20,8 @@ import { hasExecutionLogModuleHook, requalifyExecutionLogModuleHook } from './ex
 import { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import { RunningSourceCompiles } from './source-compiles.ts';
 import { symbolExecutionLogId } from './module-id.ts';
+import type { ScriptGraph } from './hooks/script-rendered-exports.ts';
+import type { PackageVerdicts } from './hooks/server-module-imports.ts';
 import type {
 	MarklessEnvironment,
 	MarklessModuleLinkArtifact,
@@ -42,6 +44,13 @@ const CLAIM_ID_NAMING = {
 	isResumeRequest: isResumeSourceRequest,
 	isWakeRequest: isPrerenderWakeSourceRequest,
 } as const;
+
+const RENDER_DATA_TYPES: ReadonlySet<string> = new Set([
+	'render-data',
+	'render-data-served',
+	'render-data-shared',
+	'render-data-records',
+]);
 
 export type ImportedChild = {
 	readonly parent: string;
@@ -99,6 +108,10 @@ export function createPluginState() {
 		NonNullable<TransformTsrxModuleInput['artifactChildMaterializations']>
 	>();
 	const transformedClientPrimarySources = new Set<string>();
+	// Source -> the exports script modules import from it, read once so every variant of the source roots alike.
+	const scriptRenderedExports = new Map<string, Promise<readonly string[] | undefined>>();
+	const scripts: ScriptGraph = { entries: [], imports: new Map(), componentPages: new Map() };
+	const packageVerdicts: PackageVerdicts = new Map();
 	const executionLogEstimatedSizes = new Map<string, number>();
 	// Every id this build injects a hook for, keyed to the module it was injected
 	// into: the size map owes an entry to each one the bundle actually carries.
@@ -137,6 +150,9 @@ export function createPluginState() {
 		clientRouteArtifactSources,
 		clientRouteArtifactMaterializations,
 		transformedClientPrimarySources,
+		scriptRenderedExports,
+		scripts,
+		packageVerdicts,
 		executionLogEstimatedSizes,
 		executionLogEmittedIds,
 		regeneratingVirtualModules,
@@ -151,6 +167,11 @@ export function createPluginState() {
 			clientRouteArtifactSources.clear();
 			clientRouteArtifactMaterializations.clear();
 			transformedClientPrimarySources.clear();
+			scriptRenderedExports.clear();
+			scripts.imports.clear();
+			scripts.componentPages.clear();
+			scripts.reading = undefined;
+			packageVerdicts.clear();
 			virtualModules.clear();
 			moduleMetadata.clear();
 			moduleLinkArtifactsByEnvironment.clear();
@@ -205,7 +226,7 @@ export function registerTransformArtifacts(
 			...(input.finalPublication === false &&
 			(module.type === 'resolver' ||
 				module.type === 'symbol' ||
-				((module.type === 'render-data' || module.type === 'render-data-served') &&
+				(RENDER_DATA_TYPES.has(module.type) &&
 					input.devServer !== true))
 				? { provisional: true }
 				: {}),
@@ -330,7 +351,7 @@ function publishesVirtualModule(
 	}
 	// Parallel sibling transforms share this id: canonical render data must not be replaced.
 	return !(
-		(next.type === 'render-data' || next.type === 'render-data-served') &&
+		RENDER_DATA_TYPES.has(next.type) &&
 		current.type === next.type &&
 		current.canonicalRenderData === true &&
 		next.canonicalRenderData !== true

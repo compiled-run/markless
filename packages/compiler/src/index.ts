@@ -3,7 +3,7 @@ export type * from './diagnostics.ts';
 export type * from './type-service.ts';
 
 export { collectTsrxModuleDiagnostics } from './collect-diagnostics.ts';
-export { propsDeciding, rowsDecidedBy } from './artifact-helpers/prop-deciders.ts';
+export { derivesFromPageQuery, propsDeciding, rowsDecidedBy } from './artifact-helpers/prop-deciders.ts';
 export { propDecidedArm, type KnownPropValue } from './artifact-helpers/prop-test.ts';
 export { DEBUGGING_PLAYBOOK_HINT } from './debugging-playbook.ts';
 export { compileTsrxModule } from './compile-module.ts';
@@ -143,7 +143,7 @@ export type {
 	ModuleCallReach,
 } from './passes/semantic-graph/call-reach-types.ts';
 export { lowerStateAccess } from './passes/state-lowering.ts';
-export { emitSymbolModules } from './passes/symbol-modules.ts';
+export { emitPageReloadRunnerModule, emitSymbolModules } from './passes/symbol-modules.ts';
 export {
 	createSymbolResolverModuleManifest,
 	emitSymbolResolverHelpersModule,
@@ -154,12 +154,23 @@ export { planSymbolResolver } from './passes/symbol-resolver.ts';
 
 export { componentExportPath, linkedComponentTarget } from './passes/link/component-target.ts';
 export {
+	importedNestedPartRows,
+	importedRowArmMints,
 	importedNestedRepeats,
 	importedNestedRowCollections,
 	importedEmptyArmSlots,
 	importedRowBranchMints,
+	importedRowTextRuns,
 	importedRowComponentMints,
 	importedRowSlotReaders,
 	importedRowTemplateMints,
 	rowSlotReaderComponents,
 } from './passes/link/row-slot-readers.ts';
+export {
+	moduleNameUses,
+	serverKnownValue,
+	type ModuleNameUses,
+	type ServerKnownComputed,
+	type ServerKnownValue,
+	untracedReadIn,
+} from './passes/server-known-values.ts';

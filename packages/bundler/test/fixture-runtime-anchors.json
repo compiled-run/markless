@@ -1,10 +1,9 @@
 {
 	"modules": {
 		"@fixtures/vite-csr": {
-			"runtime/graph": 10725,
-			"runtime/graph-async": 4110,
+			"runtime/graph": 14661,
 			"runtime/graph-collections": 4270,
-			"runtime/graph-computed": 2224,
+			"runtime/graph-computed": 2321,
 			"runtime/graph-core": 2219,
 			"runtime/graph-scheduler": 299,
 			"runtime/graph-shared": 3646,
@@ -15,86 +14,95 @@
 			"serializer/protocol-constants": 1082,
 			"serializer/protocol-event-names": 315,
 			"serializer/protocol-locator-paths": 280,
-			"serializer/protocol-locator-paths-format": 340,
-			"serializer/protocol-page-markers": 552,
+			"serializer/protocol-page-markers": 711,
 			"serializer/protocol-prop-prefix": 258,
 			"serializer/protocol-shared-instances": 342,
-			"serializer/storage-slot": 768,
+			"serializer/storage-slot": 849,
 			"serializer/value-constants": 348,
-			"serializer/value-decode-client": 3554,
+			"serializer/value-decode-client": 3567,
 			"serializer/value-decode-client-lazy": 218,
 			"serializer/value-decode-extensions": 1708,
+			"serializer/value-own-field": 302,
+			"web/carry-edits": 1745,
 			"web/coded-error": 356,
-			"web/control-edit-hold": 1639,
-			"web/dom-attribute": 862,
-			"web/dom-journal": 7448,
-			"web/dom-journal-direct": 995,
-			"web/event-current-target": 465,
+			"web/control-edit-hold": 3121,
+			"web/dom-attribute": 1245,
+			"web/dom-journal": 7472,
+			"web/dom-journal-direct": 1019,
+			"web/dom-journal-load": 774,
+			"web/event-current-target": 2077,
+			"web/fns/arm-gate": 1838,
 			"web/fns/bound-symbol": 1328,
-			"web/fns/composition": 19946,
-			"web/fns/direct": 16691,
+			"web/fns/composition": 21346,
+			"web/fns/direct": 16937,
 			"web/fns/element-handle-prop": 739,
-			"web/fns/instance-scope": 13977,
+			"web/fns/enclosing-catch": 991,
+			"web/fns/in-place-headers": 319,
+			"web/fns/instance-scope": 15409,
 			"web/fns/projection-html": 331,
-			"web/fns/row-locals": 1006,
-			"web/fns/row-placed-derive": 672,
-			"web/fns/served-census-repair": 1374,
-			"web/fns/ssr": 31474,
-			"web/fns/update-text": 519,
+			"web/fns/resident-load": 378,
+			"web/fns/row-locals": 1643,
+			"web/fns/row-placed-derive": 938,
+			"web/fns/served-row-ranges": 1656,
+			"web/fns/ssr": 33119,
+			"web/fns/update-text": 793,
 			"web/fns/visible-trigger": 845,
 			"web/fns/write-scalar": 992,
+			"web/form-send": 3834,
+			"web/inline/in-place-navigation": 153,
 			"web/inline/resume-errors": 1425,
-			"web/inline/sync-policy-core": 1326,
+			"web/inline/sync-policy-core": 3120,
 			"web/inline/sync-policy-core-lazy": 222,
 			"web/markup-nodes": 460,
-			"web/payload-graph-construct": 4694,
-			"web/pending-timing": 332,
-			"web/prerender/evaluator": 23612,
+			"web/payload-graph-construct": 3326,
+			"web/prerender/evaluator": 30062,
+			"web/prerender/owner-rooted": 2242,
+			"web/prerender/owning-surface": 278,
 			"web/prerender/shared-seed-slot": 2824,
 			"web/prerender/staged-graph": 399,
-			"web/reconcile-plane-slot": 254,
-			"web/render": 3855,
-			"web/render-canonical": 2630,
-			"web/render-csr": 17689,
+			"web/reconcile-plane-slot": 287,
+			"web/render": 3945,
+			"web/render-canonical": 3401,
+			"web/render-csr": 18056,
 			"web/render-route-holder": 993,
 			"web/repeat-runtime": 2582,
-			"web/resume": 3179,
-			"web/resume-anchor-census": 1638,
-			"web/resume-arm-keyed-repeats": 1213,
-			"web/resume-arm-records": 7516,
+			"web/resume": 3323,
+			"web/resume-anchor-census": 1567,
+			"web/resume-arm-keyed-repeats": 1793,
+			"web/resume-arm-lists": 1774,
+			"web/resume-arm-records": 7905,
 			"web/resume-arm-records-lazy": 207,
-			"web/resume-async-wiring": 11010,
+			"web/resume-async-wiring": 16440,
 			"web/resume-behaviors": 8565,
-			"web/resume-branches": 14974,
+			"web/resume-branches": 16851,
 			"web/resume-census": 1442,
-			"web/resume-commit-arm": 12232,
-			"web/resume-events": 18249,
-			"web/resume-foreign-dom": 1884,
+			"web/resume-commit-arm": 14398,
+			"web/resume-events": 22738,
 			"web/resume-handle-qualifier": 491,
 			"web/resume-handoff": 1340,
-			"web/resume-keyed-repeats": 18812,
+			"web/resume-keyed-repeats": 22921,
 			"web/resume-keyed-repeats-lazy": 215,
-			"web/resume-locators": 5986,
-			"web/resume-refresh-busy": 975,
-			"web/resume-repeat-branch-arm": 1773,
-			"web/resume-resettle-hold": 2917,
-			"web/resume-runtime": 15361,
+			"web/resume-locators": 5985,
+			"web/resume-refresh-busy": 1051,
+			"web/resume-repeat-branch-arm": 2760,
+			"web/resume-return-reask": 15183,
+			"web/resume-runtime": 16669,
 			"web/resume-runtime-shared": 2077,
-			"web/resume-runtime-start": 8967,
+			"web/resume-runtime-start": 9731,
 			"web/resume-shared-patch": 1188,
-			"web/resume-sync-computed": 8319,
-			"web/resume-sync-demand": 1518,
-			"web/runtime-error-reporting": 1864,
+			"web/resume-sync-computed": 9053,
+			"web/resume-sync-demand": 2260,
+			"web/runtime-error-reporting": 1836,
 			"web/ssr-data/awaitable": 844,
 			"web/ssr-data/branch-arm-idrefs": 1847,
-			"web/ssr-data/renderer": 21048,
-			"web/storage-plane": 1920
+			"web/ssr-data/renderer": 23116,
+			"web/storage-plane": 3475,
+			"web/submit-hold": 1376
 		},
 		"@fixtures/vite-plus": {
-			"runtime/graph": 10725,
-			"runtime/graph-async": 4110,
+			"runtime/graph": 14661,
 			"runtime/graph-collections": 4270,
-			"runtime/graph-computed": 2224,
+			"runtime/graph-computed": 2321,
 			"runtime/graph-core": 2219,
 			"runtime/graph-scheduler": 299,
 			"runtime/graph-shared": 3646,
@@ -105,88 +113,99 @@
 			"serializer/protocol-constants": 1082,
 			"serializer/protocol-event-names": 315,
 			"serializer/protocol-locator-paths": 280,
-			"serializer/protocol-locator-paths-format": 340,
-			"serializer/protocol-page-markers": 552,
+			"serializer/protocol-page-markers": 711,
 			"serializer/protocol-prop-prefix": 258,
 			"serializer/protocol-shared-instances": 342,
-			"serializer/storage-slot": 768,
+			"serializer/storage-slot": 849,
 			"serializer/value-constants": 348,
-			"serializer/value-decode-client": 3554,
+			"serializer/value-decode-client": 3567,
 			"serializer/value-decode-client-lazy": 218,
 			"serializer/value-decode-extensions": 1708,
+			"serializer/value-own-field": 302,
+			"web/carry-edits": 1745,
 			"web/coded-error": 356,
-			"web/control-edit-hold": 1639,
-			"web/dom-attribute": 862,
-			"web/dom-journal": 7448,
-			"web/dom-journal-direct": 995,
-			"web/event-current-target": 465,
+			"web/control-edit-hold": 3121,
+			"web/dom-attribute": 1245,
+			"web/dom-journal": 7472,
+			"web/dom-journal-direct": 1019,
+			"web/dom-journal-load": 774,
+			"web/event-current-target": 2077,
+			"web/fns/arm-gate": 1838,
 			"web/fns/bound-symbol": 1328,
-			"web/fns/composition": 19946,
-			"web/fns/direct": 16691,
+			"web/fns/composition": 21346,
+			"web/fns/direct": 16937,
 			"web/fns/element-handle-prop": 739,
-			"web/fns/instance-scope": 13977,
+			"web/fns/enclosing-catch": 991,
+			"web/fns/in-place-headers": 319,
+			"web/fns/instance-scope": 15409,
 			"web/fns/projection-html": 331,
-			"web/fns/row-locals": 1006,
-			"web/fns/row-placed-derive": 672,
-			"web/fns/served-census-repair": 1374,
-			"web/fns/ssr": 31474,
-			"web/fns/update-text": 519,
+			"web/fns/resident-load": 378,
+			"web/fns/row-locals": 1643,
+			"web/fns/row-placed-derive": 938,
+			"web/fns/served-row-ranges": 1656,
+			"web/fns/ssr": 33119,
+			"web/fns/update-text": 793,
 			"web/fns/visible-trigger": 845,
+			"web/form-send": 3834,
+			"web/inline/in-place-navigation": 153,
 			"web/inline/resume-errors": 1425,
-			"web/inline/sync-policy-core": 1326,
+			"web/inline/sync-policy-core": 3120,
 			"web/inline/sync-policy-core-lazy": 222,
 			"web/markup-nodes": 460,
-			"web/payload-graph-construct": 4694,
-			"web/pending-timing": 332,
-			"web/prerender/evaluator": 23612,
+			"web/payload-graph-construct": 3326,
+			"web/prerender/evaluator": 30062,
+			"web/prerender/owner-rooted": 2242,
+			"web/prerender/owning-surface": 278,
 			"web/prerender/shared-seed-slot": 2824,
 			"web/prerender/staged-graph": 399,
-			"web/reconcile-plane-slot": 254,
-			"web/render": 3855,
-			"web/render-canonical": 2630,
-			"web/render-csr": 17689,
+			"web/reconcile-plane-slot": 287,
+			"web/render": 3945,
+			"web/render-canonical": 3401,
+			"web/render-csr": 18056,
 			"web/render-route-holder": 993,
 			"web/repeat-runtime": 2598,
-			"web/resume": 3179,
-			"web/resume-anchor-census": 1638,
-			"web/resume-arm-keyed-repeats": 1213,
-			"web/resume-arm-records": 7516,
+			"web/resume": 3323,
+			"web/resume-anchor-census": 1567,
+			"web/resume-arm-keyed-repeats": 1793,
+			"web/resume-arm-lists": 1774,
+			"web/resume-arm-records": 7905,
 			"web/resume-arm-records-lazy": 207,
-			"web/resume-async-wiring": 11010,
+			"web/resume-async-wiring": 16440,
 			"web/resume-behaviors": 8565,
-			"web/resume-branches": 14974,
+			"web/resume-branches": 16841,
 			"web/resume-census": 1442,
-			"web/resume-commit-arm": 12232,
-			"web/resume-events": 18249,
-			"web/resume-foreign-dom": 1884,
+			"web/resume-commit-arm": 14398,
+			"web/resume-events": 22738,
 			"web/resume-handle-qualifier": 491,
 			"web/resume-handoff": 1340,
-			"web/resume-keyed-repeats": 18812,
+			"web/resume-keyed-repeats": 22921,
 			"web/resume-keyed-repeats-lazy": 215,
-			"web/resume-locators": 5986,
-			"web/resume-refresh-busy": 975,
-			"web/resume-repeat-branch-arm": 1773,
-			"web/resume-resettle-hold": 2917,
-			"web/resume-runtime": 15361,
+			"web/resume-locators": 5985,
+			"web/resume-refresh-busy": 1051,
+			"web/resume-repeat-branch-arm": 2760,
+			"web/resume-return-reask": 15183,
+			"web/resume-runtime": 16669,
 			"web/resume-runtime-shared": 2077,
-			"web/resume-runtime-start": 8967,
+			"web/resume-runtime-start": 9731,
 			"web/resume-shared-patch": 1188,
-			"web/resume-sync-computed": 8319,
-			"web/resume-sync-demand": 1518,
-			"web/runtime-error-reporting": 1864,
+			"web/resume-sync-computed": 9053,
+			"web/resume-sync-demand": 2260,
+			"web/runtime-error-reporting": 1836,
 			"web/ssr-data/awaitable": 844,
 			"web/ssr-data/branch-arm-idrefs": 1847,
-			"web/ssr-data/renderer": 21048,
-			"web/storage-plane": 1920
+			"web/ssr-data/renderer": 23116,
+			"web/storage-plane": 3475,
+			"web/submit-hold": 1376
 		},
 		"@fixtures/vite-ssr": {
 			"serializer/protocol-locator-paths": 280,
 			"serializer/protocol-locator-paths-format": 340,
 			"serializer/protocol-page-markers": 365,
 			"web/fns/dom-order": 621,
+			"web/fns/resident-load": 378,
 			"web/fns/scalar-specialized": 1414,
 			"web/fns/served-census-repair": 3976,
-			"web/fns/update-text": 519,
+			"web/fns/update-text": 793,
 			"web/fns/write-scalar": 992,
 			"web/resume-anchor-census": 506
 		}
@@ -194,28 +213,28 @@
 	"walls": {
 		"@fixtures/vite-csr": {
 			"maxEmittedRuntimeGzipBytes": {
-				"measured": 25327,
+				"measured": 28171,
 				"margin": 18
 			}
 		},
-		"@fixtures/vite-ssr": {
-			"maxRuntimeChunkGzipBytes": {
-				"measured": 2350,
-				"margin": 12
-			},
+		"@fixtures/vite-plus": {
 			"maxEmittedRuntimeGzipBytes": {
-				"measured": 14396,
-				"margin": 154
+				"measured": 27251,
+				"margin": 21
+			},
+			"maxRuntimeChunkGzipBytes": {
+				"measured": 6962,
+				"margin": 12
 			}
 		},
-		"@fixtures/vite-plus": {
-			"maxRuntimeChunkGzipBytes": {
-				"measured": 6117,
-				"margin": 12
-			},
+		"@fixtures/vite-ssr": {
 			"maxEmittedRuntimeGzipBytes": {
-				"measured": 24796,
-				"margin": 21
+				"measured": 14425,
+				"margin": 154
+			},
+			"maxRuntimeChunkGzipBytes": {
+				"measured": 2379,
+				"margin": 12
 			}
 		}
 	},
@@ -274,6 +293,1116 @@
 				"margin": 21
 			},
 			"reason": "moved from the comments beside this wall in fixture-builds.test.ts, newest last: anti-bloat wall — tightened by the runtime-stdlib goal; any increase must be justified Recalibrated to actuals for chained-async key-phase gating (runtime gate + self-wake + single-flight); zero slack. CI (Linux) emits slightly larger bytes than local macOS; wall tracks CI actuals. DE-MINIMIS INTERIM chain (settlement bridge +94); REPAYMENT OBLIGATION ANCHORED TO THE ORIGINAL: final audit fails unless returned to <=18,163. re-anchor 2026-08-23 (U157, instance-scope row/widget stack): 18,580 -> 19,660, measured 19,639. Baseline re-measured on this tree at commit 76d4a492: 18,528, so the growth priced here is +1,111 - the same total as vite-csr, from the same shared runtime chunk. Attributed by chain builds and confirmed by revert-measurement on the tip: +29    U140, the disposed-container guard (teardown race; runtime by nature). +1,082 U139+U143+U150, the instance-scope row/widget stack; reverting all three on the tip returns this fixture to 18,557 exactly. Per-layer shares from the chain builds: +916 layer 4, +111 layer 5, +55 layer 6 with U153. +0     U124-U137 (0 here across that whole span), U138, U142, U145, U147, U149, U151, U153 and every @markless/ui family in the window. Same verdict as vite-csr: this fixture has no `@for`, no widget and no shared() call, so the 1,082 B is retained capability code it never runs, not payload and not compile-time-impossible cost. Pay-per-use gating has a MEASURED recovery ceiling of 1,082 B here. Owed to bundler-diet; the wall moves to keep the suite honest, not because the bytes are earned. Margin is 21 B for gzip run variance; local macOS measurement. re-anchor 2026-08-27: 20,705 -> 23,552, measured 23,531 across the same 15 runtime-heavy chunks - same accrual as vite-csr (shared runtime chunk + the demand-gated roster chunk), same bundler-diet repayment obligation. Margin 21 B for gzip run variance. 23,552 -> 23,583 (2026-08-27): +31 measured, the same unavoidable half as vite-csr - the demand-split locator chunk gzips worse alone than merged. re-anchor 2026-11-03: measured 24,796 against 24,777 on main ea4eddeda, margin 21 - same row-placed derive and structured derive props as the vite-plus chunk wall (+19). prior 24,795: // re-anchor 2026-11-03: measured 24,774 against 24,688 on main 4566fd60f, margin 21 - same press-waits-for-arm-records and no-second-settle-commit change as the vite-csr wall (+86). prior 24,709: // re-anchor 2026-11-03 (shared() instances live for the document): measured 24,688 against 24,398 (the last measurement, taken before #428), margin 21 - same shared() gates as the vite-csr wall (+290 over that measurement, #428 included). prior 24,419: // re-anchor 2026-11-02: measured 24,398 against 24,375 on main 6ee752c36, margin 21 - same spread-forwarded record ownership and keyed-row dispatch as the vite-csr wall (+23). prior 24,396: // re-anchor 2026-11-02: measured 24,375 against the 24,340 last measured, margin 21 - same @if-around-@try escalation and late @try wiring as the vite-csr wall (+35; not executed at load). prior 24,361: // re-anchor 2026-11-01: measured 24,340 against at most 24,298 on main 901047270, margin 21 - same read-time computed derivation as the vite-csr wall (not executed at load). prior 24,298: // re-anchor 2026-10-27: measured 24,277 against 24,264 on main 17eeec483, margin 21 - a settle whose answer rendered after a newer run started leaves the held content in place instead of painting @pending (+13; settle-time code, not executed at load). prior 24,268: // re-anchor 2026-10-26: measured 24,247, margin 21 - same field queue release and currentTarget change as the vite-csr wall (+39 over the prior wall; dispatch-time code only). prior 24,229: // re-anchor 2026-10-25: measured 24,208, margin 21 - same nested @try registration as vite-csr (+325 over the 23,883 measured below; emitted, not executed here). prior 23,904: // re-anchor 2026-08-30: measured 23,883, margin 21 - same 0.3.0 wrapper-codegen attribution as the chunk wall above (was hidden behind its short-circuit). prior 23,778: // re-anchor 2026-08-28: measured 23,757, margin 21 - same control-edit-hold as vite-csr. prior 23,583 (measured 23,562). prior 23,552 (measured 23,531) - see above. prior 20,705 (measured 20,693 - same accrual as vite-csr. prior 20,680. // prior re-anchor 2026-08-24: measured 20,666 - same chain. prior 20,370 -> 20,480. // re-anchor 2026-08-23: measured 20,466 - same chain. prior 20,210 -> 20,370. // re-anchor 2026-08-23: measured 20,361 - same chain as vite-csr; bundler-diet repayment. prior: 20,190 -> 20,210 -> this. Same +~470 capability chain as vite-csr (shared runtime chunk); same bundler-diet repayment obligation. // prior re-anchor 2026-08-19 (attribute presence, owner-accepted): 18,490 -> 18,580, measured 18,576 local macOS; same change as vite-csr (~75 compiler emission, ~11 runtime helper); repayment owed by bundler-diet. prior re-anchor 2026-08-18 (per-app reconcile wiring): 18,495 -> 18,490, measured 18,486 local macOS. prior interim 2026-08-17 (owner-accepted cost class, PR #23): +54 for derived-result reconciliation in the runtime graph (CI 18,454, local macOS 18,491, wall covers both + gzip run variance); repayment owed by the runtime-stdlib shrink obligation. prior interim 2026-08-06 (owner-accepted): +148 for mount-time served-arm record registration; repayment owed by the runtime-stdlib shrink obligation. prior same-day: +4 for the client residue-reader call site (browser-lane regression fix W4A, incl. ~2-byte run variance), de-minimis per proportionality order 2026-08-04. prior interim 2026-08-05: +13 total for the foreign-DOM census pin + range-splice invalidation (locator fix), de-minimis auto-interim per proportionality order 2026-08-04; repayment folded into the T013 vite-pair obligation. prior: owner receipt 2026-07-12: +5 for the lost-click window fix (measured 18,026); prior: anti-bloat wall, measured 17,926; re-baselined 2026-07-07 after tier-3 arm-branch flips became emit-reachable (demand-loaded; per-chunk caps + event-only budget unchanged); tighten-only from here; runtime-stdlib goal shrinks the library itself. consolidation debt: runtime-stdlib goal owns shrinking; two same-day re-baselines (commitArm, arm flips) — next expansion needs library shrink first."
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/dom-journal-load",
+			"from": null,
+			"to": 774,
+			"reason": "the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr runtime/graph",
+			"from": 10725,
+			"to": 14661,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; feat-hold-after-save: hold after save: the write watch keeps a handler's own-run state off screen from its save's answer until that save's reload lands, and starts that reload early when the handler goes on past its save; measured locally by packages/bundler/test/fixture-builds.test.ts on feat/hold-after-save against main a989c3896; fix-arm-owned-computed-gate: A value an @if or @switch arm owns starts its write-started run once the pass has flipped the arm, and only while the arm shows (+208 B rendered, measured by this fixture build); fix-async-two-inputs-one-run: the flush starts the async runs a turn's writes asked for before its subscriptions read, so one handler that writes several inputs starts one run per async value; fix-author-disabled-same-frame: the graph's flush pass is one value from its scheduling until it lands (openPass, replacing activeFlush) and pendingFlush returns it without starting it, so a submit's busy marks wait for a held pass instead of forcing one; resume-events reads it in place of hasPendingFlush and flush; measured locally by packages/bundler/test/fixture-builds.test.ts; fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-second-press-waits: the paint hold answers a press's reads as shown, except its own writes and async keys (+441 B rendered in resume-return-reask, pages that can save only); fix-try-blocks-commit-together: a failed block no longer drops other blocks' commits; runtime loaders keep one promise each; fixture-lane-production-builds: fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away); perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-flush-scheduler: runtime graph: the flush scheduler keeps one phase instead of three flags; fixture builds run with import.meta.env.DEV on, so they also carry its development-only move check, which production builds drop"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/dom-journal-direct",
+			"from": 995,
+			"to": 1019,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/render-csr",
+			"from": 17689,
+			"to": 18056,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships; fix-nested-stop-propagation: the CSR container listener passes the stop its sync policy applied on to the walk (+53 B rendered, +24 B gzip); without it a nested stopPropagation() never held"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-branches",
+			"from": 14974,
+			"to": 16851,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); fix-branch-local-state: measured: a flip into an arm writes the starting values of the state() cells that arm declares (spec 01 conditional identity); fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; fix-try-blocks-commit-together: a failed block no longer drops other blocks' commits; runtime loaders keep one promise each; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-one-prop-copy-arms: A component in an arm reads its props where they live, with no copy fed while the arm shows (measured against #682's head by this fixture build); vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-runtime-start",
+			"from": 8967,
+			"to": 9731,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships; fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; fix-try-blocks-commit-together: two @try blocks settling on one value load first and land their commits in one task; arm registrations at once share one branch runtime; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "wall",
+			"subject": "@fixtures/vite-csr maxEmittedRuntimeGzipBytes",
+			"from": {
+				"measured": 25327,
+				"margin": 18
+			},
+			"to": {
+				"measured": 28171,
+				"margin": 18
+			},
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); cw-async-row-arm-text: a keyed row's @try re-renders its shown arm when page state its text reads is written; measured by the fixture-builds accept run on this tree, minus the bytes #745 (cw-async-row-try-id) already records; cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; cw-csr-async-poll-flakes: a press on content whose arm is still registering waits for an earlier press on it to start, so a submit never overtakes the input it reads; cw-in-place-form-clear: the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place; cw-orders-poll-flake: vite-csr measured on main with #982 plus this PR's paint snapshot bytes: 27872 -> 27894 B gzip (#1010); cw-yb-native-stack: #977: a list nested in a row the runtime just built adopts no rows from it; +135 B in resume-keyed-repeats; feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: re-review: the submit record reads a form's controls through the prototype, so a field named elements cannot turn off the identical-resubmit hold; feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-hold-after-save: hold after save: the write watch keeps a handler's own-run state off screen from its save's answer until that save's reload lands, and starts that reload early when the handler goes on past its save; measured locally by packages/bundler/test/fixture-builds.test.ts on feat/hold-after-save against main a989c3896; vite-csr's emitted runtime gzip measured 26951 B on PR #642 CI run 43288286027 (linux-x64, head fa4ab430f), 5 B over the local measurement after the early-reload sender fix; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-aria-false-values: ARIA states whose value set has false (aria-pressed, aria-expanded, aria-checked, aria-selected and others) write false instead of dropping the attribute; fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-async-callback-hold-sync-run: a callback's flush hold ends after its synchronous run, so the caller's writes no longer wait for an async callback to settle (one release call in resume-events); measured locally by packages/bundler/test/fixture-builds.test.ts; fix-async-recovery-keeps-focus: failed-refresh recovery keeps content in place: the one shown-arm state moves from the busy plane into the wiring, and recovery clears the @catch drawn after kept content (settle-time code); fix-async-settle-once: a @try commits each settled value once, and a row repeat leaves rows a re-commit replaced: settle-time code; fix-async-two-inputs-one-run: the flush starts the async runs a turn's writes asked for before its subscriptions read, so one handler that writes several inputs starts one run per async value; fix-author-disabled-same-frame: the graph's flush pass is one value from its scheduling until it lands (openPass, replacing activeFlush) and pendingFlush returns it without starting it, so a submit's busy marks wait for a held pass instead of forcing one; resume-events reads it in place of hasPendingFlush and flush; measured locally by packages/bundler/test/fixture-builds.test.ts; fix-branch-local-state: measured: a flip into an arm writes the starting values of the state() cells that arm declares (spec 01 conditional identity); fix-catch-text-in-place: @catch text joining the error with state: when a block with an error cell fails, the arm render hands the shown error to the commit's cell list; no new client module, nothing runs for blocks without that shape (smallest correct placement tried: lazy modules broke the client module count, lazy enclosing-catch grew a load-time chunk); fix-catch-wrapper-state: a boundary drawn again in the browser skips the initializer of a state cell the live graph already holds, so a @catch under a wrapper with state from url renders; fix-child-submit-failure-catch: a failing save reaches its @catch: a handler's rejection drops a re-run not yet started, and a @try in a module's later export renders its @catch from that export (head against merge-base, one machine); fix-class-state-build-errors: setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926); fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-direct-chunk-late-writes: the direct renderer now syncs writes made after the handler returned (timers, promises, view transitions); +110 B minified, +49 B gzip on the direct startup; fix-element-attribute-types: emitted runtime gzip measured 2 B smaller: the camelCase name table stays out of this fixture, which has no spread; fix-enclosing-row-prefix-helper: the instance-scope helpers in the emitted runtime; plain vitest run: 27,890 B gzip measured against a wall of 27,839 B without this record (+51); fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it; fix-first-write-keyed-rows: a keyed list withdraws its published rows when disposed, and a row handle falls back to the served elements until its list wires; fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run; fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fix-held-save-branch-missing: measured against the merge-base on this Mac: emitted runtime gzip moves with the evaluator and async-wiring changes above; fix-inline-event-record: the per-container record of unhandled events and its settle moved here from web/resume-events (which shrinks by the same bytes) so the lean closure path settles a navigation's wait when its handler returns a promise; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships; fix-kept-handler-write: an in-place navigation waits for the events the leaving page's runtime received, so a lazy handler's write reaches the kept part on the next page (T030); loads with the first handled event, not at page load; fix-nested-catch-press-listens: a nested @catch that lands inside its parent's content listens for its own events before its records register, so a press on it is not lost; fix-nested-for-rows: a component in nested keyed rows takes a row segment for every enclosing row, spelled by one shared row-path helper; fix-nested-stop-propagation: the CSR container listener passes the stop its sync policy applied on to the walk (+53 B rendered, +24 B gzip); without it a nested stopPropagation() never held; fix-open-arm-rows-once: An @if arm painted inside a browser-settled @try arm wires its lists with the @try arm's computeds, so they adopt its painted rows (+256 B rendered, measured by this fixture build); fix-opened-component-try-starts-fresh: what an opened component shows in its @try starts afresh: the page remembers the instances an arm placed; fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-removed-row-values: a removed @for row's components stop their async values, dropped by the async plane under the row's instance path; fix-resume-events-unread-edit: served-page resume holds a flush that would rewind text typed into a control whose input handler is still loading; fix-resume-facade-dispose: the resume wrapper keeps one lifecycle value so a dispose before its runtime module loads sticks; fix-row-state-before-row-code: a row value reading state written before the row code arrived repaints, including Map, Set and BigInt state: resume-keyed-repeats reads what the server painted at wiring; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; fix-same-file-owner-arm-reads: a flip or settle rendered at an owner its own file places rebinds through the edges above it; fix-second-press-waits: the paint hold answers a press's reads as shown, except its own writes and async keys (+441 B rendered in resume-return-reask, pages that can save only); fix-served-arms-two-phase: Arms painted inside an arm settled in the browser register in two phases at any depth: events and handles at once, the rest after the outer arm's computeds (+162 B rendered, measured by this fixture build); fix-served-catch-attach: served @catch attach runs after the journal listener exists so its state writes reach the page (resume runtime, loaded on first wake: +256 B rendered, +30-34 B emitted gzip vs merge-base); fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes; fix-storage-derived-restore: client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records; fix-storage-one-key-one-cell: a component an arm places reads and writes the page's one storage() cell for its key instead of an instance-path copy; fix-sync-loader-when-loaded: symbol loaders read code already on the page in the caller's task, so the first write reaches the DOM before its handler returns; fix-t098-port-defects: a component in an @try arm files its @if records under the arm that holds it, so a streamed arm carries them: +152 B rendered in web/fns/ssr and +94 B in web/prerender/evaluator, +2 B gzip emitted runtime, measured against the merge base on this machine; fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; fix-try-blocks-commit-together: two @try blocks on one value land together; a failed block no longer drops other blocks' commits; runtime loaders keep one promise each and wire branches once; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; perf-first-click-row-match: a first click on a keyed row climbs from the target to its row instead of walking every row at each ancestor (1,000 rows, cell no handler owns: 1,000 rows walked -> 1); downloaded with the module, runs only on that first click; perf-first-press-sync-computed-lookup: refresh finds a computed's dependency records through one node-id index per record list instead of searching every record per dependency; a 1000-row first press drops from about 240 to 150 ms at 4x; perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-flush-scheduler: runtime graph: the flush scheduler keeps one phase instead of three flags; fixture builds run with import.meta.env.DEV on, so they also carry its development-only move check, which production builds drop; refactor-forward-only-prop-copy: The routed-key drop runs only in the server render body's composition, so a forwarding component is served no copy and the browser bundle carries none of the drop (measured by this fixture build against its merge-base); refactor-one-prop-copy-arms: A component in an arm reads its props where they live, with no copy fed while the arm shows (measured against #682's head by this fixture build); task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes; try-arm-component-if: the SSR structure records each anchor's enclosing anchor so a branch flip inside a @try rewires a composed component's own @if (+220 B rendered, measured); vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B; vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch and adopt the rows the commit drew, measured again on main with the empty-arm and dev-log changes; vd-vd-fix-menu-after-rerender: A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/dom-journal-load",
+			"from": null,
+			"to": 774,
+			"reason": "the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus runtime/graph",
+			"from": 10725,
+			"to": 14661,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; feat-hold-after-save: hold after save: the write watch keeps a handler's own-run state off screen from its save's answer until that save's reload lands, and starts that reload early when the handler goes on past its save; measured locally by packages/bundler/test/fixture-builds.test.ts on feat/hold-after-save against main a989c3896; fix-arm-owned-computed-gate: A value an @if or @switch arm owns starts its write-started run once the pass has flipped the arm, and only while the arm shows (+208 B rendered, measured by this fixture build); fix-async-two-inputs-one-run: the flush starts the async runs a turn's writes asked for before its subscriptions read, so one handler that writes several inputs starts one run per async value; fix-author-disabled-same-frame: the graph's flush pass is one value from its scheduling until it lands (openPass, replacing activeFlush) and pendingFlush returns it without starting it, so a submit's busy marks wait for a held pass instead of forcing one; resume-events reads it in place of hasPendingFlush and flush; measured locally by packages/bundler/test/fixture-builds.test.ts; fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-second-press-waits: the paint hold answers a press's reads as shown, except its own writes and async keys (+441 B rendered in resume-return-reask, pages that can save only); fix-try-blocks-commit-together: a failed block no longer drops other blocks' commits; runtime loaders keep one promise each; fixture-lane-production-builds: fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away); perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-flush-scheduler: runtime graph: the flush scheduler keeps one phase instead of three flags; fixture builds run with import.meta.env.DEV on, so they also carry its development-only move check, which production builds drop"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/dom-journal-direct",
+			"from": 995,
+			"to": 1019,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/render-csr",
+			"from": 17689,
+			"to": 18056,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships; fix-nested-stop-propagation: the CSR container listener passes the stop its sync policy applied on to the walk (+53 B rendered, +24 B gzip); without it a nested stopPropagation() never held"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-branches",
+			"from": 14974,
+			"to": 16841,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); fix-branch-local-state: measured: a flip into an arm writes the starting values of the state() cells that arm declares (spec 01 conditional identity); fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; fix-try-blocks-commit-together: a failed block no longer drops other blocks' commits; runtime loaders keep one promise each; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-one-prop-copy-arms: A component in an arm reads its props where they live, with no copy fed while the arm shows (measured against #682's head by this fixture build); vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-runtime-start",
+			"from": 8967,
+			"to": 9731,
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships; fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; fix-try-blocks-commit-together: two @try blocks settling on one value load first and land their commits in one task; arm registrations at once share one branch runtime; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "wall",
+			"subject": "@fixtures/vite-plus maxRuntimeChunkGzipBytes",
+			"from": {
+				"measured": 6117,
+				"margin": 12
+			},
+			"to": {
+				"measured": 6962,
+				"margin": 12
+			},
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); cw-async-row-arm-text: a keyed row's @try re-renders its shown arm when page state its text reads is written; measured by the fixture-builds accept run on this tree, minus the bytes #745 (cw-async-row-try-id) already records; cw-csr-async-poll-flakes: a press on content whose arm is still registering waits for an earlier press on it to start, so a submit never overtakes the input it reads; cw-in-place-form-clear: the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place; cw-orders-poll-flake: vite-plus measured on main with #982 plus this PR's paint snapshot bytes: 7335 -> 7339 B gzip (#1010); cw-yb-native-stack: #977: a list nested in a row the runtime just built adopts no rows from it; +135 B in resume-keyed-repeats; feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: re-review: the submit record reads a form's controls through the prototype, so a field named elements cannot turn off the identical-resubmit hold; feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-hold-after-save: hold after save: the write watch keeps a handler's own-run state off screen from its save's answer until that save's reload lands, and starts that reload early when the handler goes on past its save; measured locally by packages/bundler/test/fixture-builds.test.ts on feat/hold-after-save against main a989c3896; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-async-callback-hold-sync-run: a callback's flush hold ends after its synchronous run, so the caller's writes no longer wait for an async callback to settle (one release call in resume-events); measured locally by packages/bundler/test/fixture-builds.test.ts; fix-async-recovery-keeps-focus: failed-refresh recovery keeps content in place: the one shown-arm state moves from the busy plane into the wiring, and recovery clears the @catch drawn after kept content (settle-time code); fix-async-settle-once: a @try commits each settled value once, and a row repeat leaves rows a re-commit replaced: settle-time code; fix-async-two-inputs-one-run: the flush starts the async runs a turn's writes asked for before its subscriptions read, so one handler that writes several inputs starts one run per async value; fix-author-disabled-same-frame: the graph's flush pass is one value from its scheduling until it lands (openPass, replacing activeFlush) and pendingFlush returns it without starting it, so a submit's busy marks wait for a held pass instead of forcing one; resume-events reads it in place of hasPendingFlush and flush; measured locally by packages/bundler/test/fixture-builds.test.ts; fix-branch-local-state: measured: a flip into an arm writes the starting values of the state() cells that arm declares (spec 01 conditional identity); fix-class-state-build-errors: setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926); fix-enclosing-row-prefix-helper: the instance-scope helpers in the largest runtime chunk; plain vitest run: 7,347 B gzip against 7,265 B without this record (+82); fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it; fix-first-write-keyed-rows: a keyed list withdraws its published rows when disposed, and a row handle falls back to the served elements until its list wires; fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fix-held-save-branch-missing: measured against the merge-base on this Mac: the largest runtime chunk gzip grows 2 B with the async-wiring change above; fix-inline-event-record: the per-container record of unhandled events and its settle moved here from web/resume-events (which shrinks by the same bytes) so the lean closure path settles a navigation's wait when its handler returns a promise; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships; fix-kept-handler-write: an in-place navigation waits for the events the leaving page's runtime received, so a lazy handler's write reaches the kept part on the next page (T030); loads with the first handled event, not at page load; fix-nested-catch-press-listens: a nested @catch that lands inside its parent's content listens for its own events before its records register, so a press on it is not lost; fix-nested-for-rows: a component in nested keyed rows takes a row segment for every enclosing row, spelled by one shared row-path helper; fix-open-arm-rows-once: An @if arm painted inside a browser-settled @try arm wires its lists with the @try arm's computeds, so they adopt its painted rows (+256 B rendered, measured by this fixture build); fix-removed-row-values: a removed @for row's components stop their async values, dropped by the async plane under the row's instance path; fix-resume-events-unread-edit: served-page resume holds a flush that would rewind text typed into a control whose input handler is still loading; fix-second-press-waits: the paint hold answers a press's reads as shown, except its own writes and async keys (+441 B rendered in resume-return-reask, pages that can save only); fix-served-arms-two-phase: Arms painted inside an arm settled in the browser register in two phases at any depth: events and handles at once, the rest after the outer arm's computeds (+162 B rendered, measured by this fixture build); fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes; fix-storage-derived-restore: client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records; fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; fix-try-blocks-commit-together: a failed block no longer drops other blocks' commits; runtime loaders keep one promise each; perf-first-click-row-match: a first click on a keyed row climbs from the target to its row instead of walking every row at each ancestor (1,000 rows, cell no handler owns: 1,000 rows walked -> 1); downloaded with the module, runs only on that first click; perf-first-press-sync-computed-lookup: refresh finds a computed's dependency records through one node-id index per record list instead of searching every record per dependency; a 1000-row first press drops from about 240 to 150 ms at 4x; perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; perf-payload-no-duplicate-art: resume derives a module-constant computed at its first read, so the page no longer carries imported art; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-flush-scheduler: runtime graph: the flush scheduler keeps one phase instead of three flags; fixture builds run with import.meta.env.DEV on, so they also carry its development-only move check, which production builds drop; refactor-one-prop-copy-arms: A component in an arm reads its props where they live, with no copy fed while the arm shows (measured against #682's head by this fixture build); task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes; vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch and adopt the rows the commit drew, measured again on main with the empty-arm and dev-log changes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "wall",
+			"subject": "@fixtures/vite-plus maxEmittedRuntimeGzipBytes",
+			"from": {
+				"measured": 24796,
+				"margin": 21
+			},
+			"to": {
+				"measured": 27251,
+				"margin": 21
+			},
+			"reason": "cw-async-if-late-close: the range journal's one shared loader, which a resumed page's pass waits on before its commits land so an @if and the @for beside it paint in one task; cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); cw-async-row-arm-text: a keyed row's @try re-renders its shown arm when page state its text reads is written; measured by the fixture-builds accept run on this tree, minus the bytes #745 (cw-async-row-try-id) already records; cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; cw-async-submit-prop-gaps: composition gives a child's relayed event the cancel its parent passed in that prop, for top-level, @if arm and @for row records and through middle components; cw-csr-async-poll-flakes: a press on content whose arm is still registering waits for an earlier press on it to start, so a submit never overtakes the input it reads; cw-in-place-form-clear: the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place; cw-orders-poll-flake: vite-plus measured on main with #982 plus this PR's paint snapshot bytes: 27073 -> 27095 B gzip (#1010); cw-yb-native-stack: #977: a list nested in a row the runtime just built adopts no rows from it; +135 B in resume-keyed-repeats; feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: re-review: the submit record reads a form's controls through the prototype, so a field named elements cannot turn off the identical-resubmit hold; feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-hold-after-save: hold after save: the write watch keeps a handler's own-run state off screen from its save's answer until that save's reload lands, and starts that reload early when the handler goes on past its save; measured locally by packages/bundler/test/fixture-builds.test.ts on feat/hold-after-save against main a989c3896; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-aria-false-values: ARIA states whose value set has false (aria-pressed, aria-expanded, aria-checked, aria-selected and others) write false instead of dropping the attribute; fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-async-callback-hold-sync-run: a callback's flush hold ends after its synchronous run, so the caller's writes no longer wait for an async callback to settle (one release call in resume-events); measured locally by packages/bundler/test/fixture-builds.test.ts; fix-async-recovery-keeps-focus: failed-refresh recovery keeps content in place: the one shown-arm state moves from the busy plane into the wiring, and recovery clears the @catch drawn after kept content (settle-time code); fix-async-settle-once: a @try commits each settled value once, and a row repeat leaves rows a re-commit replaced: settle-time code; fix-async-two-inputs-one-run: the flush starts the async runs a turn's writes asked for before its subscriptions read, so one handler that writes several inputs starts one run per async value; fix-author-disabled-same-frame: the graph's flush pass is one value from its scheduling until it lands (openPass, replacing activeFlush) and pendingFlush returns it without starting it, so a submit's busy marks wait for a held pass instead of forcing one; resume-events reads it in place of hasPendingFlush and flush; measured locally by packages/bundler/test/fixture-builds.test.ts; fix-branch-local-state: measured: a flip into an arm writes the starting values of the state() cells that arm declares (spec 01 conditional identity); fix-catch-text-in-place: @catch text joining the error with state: when a block with an error cell fails, the arm render hands the shown error to the commit's cell list; no new client module, nothing runs for blocks without that shape (smallest correct placement tried: lazy modules broke the client module count, lazy enclosing-catch grew a load-time chunk); fix-catch-wrapper-state: a boundary drawn again in the browser skips the initializer of a state cell the live graph already holds, so a @catch under a wrapper with state from url renders; fix-child-submit-failure-catch: a failing save reaches its @catch: a handler's rejection drops a re-run not yet started, and a @try in a module's later export renders its @catch from that export (head against merge-base, one machine); fix-class-state-build-errors: setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926); fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-direct-chunk-late-writes: the direct renderer now syncs writes made after the handler returned (timers, promises, view transitions); +110 B minified, +49 B gzip on the direct startup; fix-enclosing-row-prefix-helper: the instance-scope helpers in the emitted runtime; plain vitest run: 27,094 B gzip against 27,076 B without this record (+18); fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it; fix-first-write-keyed-rows: a keyed list withdraws its published rows when disposed, and a row handle falls back to the served elements until its list wires; fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run; fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fix-held-save-branch-missing: measured against the merge-base on this Mac: emitted runtime gzip moves with the evaluator and async-wiring changes above; fix-inline-event-record: the per-container record of unhandled events and its settle moved here from web/resume-events (which shrinks by the same bytes) so the lean closure path settles a navigation's wait when its handler returns a promise; fix-journal-after-teardown: a client-rendered write loads the journal code before applying any entry, so a text and the branch beside it land in one task; isDirectJournalEntry now ships; fix-kept-handler-write: an in-place navigation waits for the events the leaving page's runtime received, so a lazy handler's write reaches the kept part on the next page (T030); loads with the first handled event, not at page load; fix-nested-catch-press-listens: a nested @catch that lands inside its parent's content listens for its own events before its records register, so a press on it is not lost; fix-nested-for-rows: a component in nested keyed rows takes a row segment for every enclosing row, spelled by one shared row-path helper; fix-nested-stop-propagation: the CSR container listener passes the stop its sync policy applied on to the walk (+53 B rendered, +24 B gzip); without it a nested stopPropagation() never held; fix-open-arm-rows-once: An @if arm painted inside a browser-settled @try arm wires its lists with the @try arm's computeds, so they adopt its painted rows (+256 B rendered, measured by this fixture build); fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-removed-row-values: a removed @for row's components stop their async values, dropped by the async plane under the row's instance path; fix-resolver-first-write-in-turn: a sync derive waits for the roster reader only when it reads an element binding, so a first press before pack warm-up derives in turn; fix-resume-events-unread-edit: served-page resume holds a flush that would rewind text typed into a control whose input handler is still loading; fix-resume-facade-dispose: the resume wrapper keeps one lifecycle value so a dispose before its runtime module loads sticks; fix-row-state-before-row-code: a row value reading state written before the row code arrived repaints, including Map, Set and BigInt state: resume-keyed-repeats reads what the server painted at wiring; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; fix-same-file-owner-arm-reads: a flip or settle rendered at an owner its own file places rebinds through the edges above it; fix-second-press-waits: the paint hold answers a press's reads as shown, except its own writes and async keys (+441 B rendered in resume-return-reask, pages that can save only); fix-served-arm-branch-painted-arm: a served @try arm's @if records the arm the render painted (fix/served-arm-branch-painted-arm): the structure anchor carries the arm and the armized branch record takes it; measured locally by fixture-builds; fix-served-arms-two-phase: Arms painted inside an arm settled in the browser register in two phases at any depth: events and handles at once, the rest after the outer arm's computeds (+162 B rendered, measured by this fixture build); fix-served-catch-attach: served @catch attach runs after the journal listener exists so its state writes reach the page (resume runtime, loaded on first wake: +256 B rendered, +30-34 B emitted gzip vs merge-base); fix-shop-empty-arm-words: a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words; fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes; fix-storage-derived-restore: client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records; fix-storage-one-key-one-cell: a component an arm places reads and writes the page's one storage() cell for its key instead of an instance-path copy; fix-sync-loader-when-loaded: symbol loaders read code already on the page in the caller's task, so the first write reaches the DOM before its handler returns; fix-t084-composed-busy-marks: A @try inside a composed child spells its computed-to-async-value table in the child's ids, so a refresh marks the elements that read the value instead of missing computed readers or marking the whole block (refresh-time code, not run at load); fix-t098-port-defects: a component in an @try arm files its @if records under the arm that holds it, so a streamed arm carries them: +152 B rendered in web/fns/ssr and +94 B in web/prerender/evaluator, +2 B gzip emitted runtime, measured against the merge base on this machine; fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; fix-try-blocks-commit-together: two @try blocks on one value land together; a failed block no longer drops other blocks' commits; runtime loaders keep one promise each and wire branches once; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; perf-first-click-row-match: a first click on a keyed row climbs from the target to its row instead of walking every row at each ancestor (1,000 rows, cell no handler owns: 1,000 rows walked -> 1); downloaded with the module, runs only on that first click; perf-first-press-sync-computed-lookup: refresh finds a computed's dependency records through one node-id index per record list instead of searching every record per dependency; a 1000-row first press drops from about 240 to 150 ms at 4x; perf-payload-no-duplicate-art: resume derives a module-constant computed at its first read, so the page no longer carries imported art; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-flush-scheduler: runtime graph: the flush scheduler keeps one phase instead of three flags; fixture builds run with import.meta.env.DEV on, so they also carry its development-only move check, which production builds drop; refactor-forward-only-prop-copy: The routed-key drop runs only in the server render body's composition, so a forwarding component is served no copy and the browser bundle carries none of the drop (measured by this fixture build against its merge-base); refactor-one-prop-copy-arms: A component in an arm reads its props where they live, with no copy fed while the arm shows (measured against #682's head by this fixture build); task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes; vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B; vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch and adopt the rows the commit drew, measured again on main with the empty-arm and dev-log changes; vd-vd-fix-menu-after-rerender: A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/ssr",
+			"from": 31474,
+			"to": 33119,
+			"reason": "cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); cw-async-row-arm-text: composition carries a child row @try's re-render reads into page space; measured by the fixture-builds accept run on this tree, minus the bytes #745 (cw-async-row-try-id) already records; cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; cw-async-submit-prop-gaps: composition gives a child's relayed event the cancel its parent passed in that prop, for top-level, @if arm and @for row records and through middle components; fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-held-save-branch-missing: an arm the browser re-renders draws each @try as the live page shows it; one kept-answer rule shared by the runtime, the async plane and the evaluator; fix-served-arm-branch-painted-arm: a served @try arm's @if records the arm the render painted (fix/served-arm-branch-painted-arm): the structure anchor carries the arm and the armized branch record takes it; measured locally by fixture-builds; fix-shop-empty-arm-words: a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words; fix-t084-composed-busy-marks: A @try inside a composed child spells its computed-to-async-value table in the child's ids, so a refresh marks the elements that read the value instead of missing computed readers or marking the whole block (refresh-time code, not run at load); fix-t098-port-defects: a component in an @try arm files its @if records under the arm that holds it, so a streamed arm carries them: +152 B rendered in web/fns/ssr and +94 B in web/prerender/evaluator, +2 B gzip emitted runtime, measured against the merge base on this machine; fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; refactor-forward-only-prop-copy: The routed-key drop runs only in the server render body's composition, so a forwarding component is served no copy and the browser bundle carries none of the drop (measured by this fixture build against its merge-base); vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-runtime",
+			"from": 15361,
+			"to": 16669,
+			"reason": "cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-served-catch-attach: served @catch attach runs after the journal listener exists so its state writes reach the page (resume runtime, loaded on first wake: +256 B rendered, +30-34 B emitted gzip vs merge-base); fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; fix-try-blocks-commit-together: two @try blocks on one value land together; a failed block no longer drops other blocks' commits; runtime loaders keep one promise each and wire branches once; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; vd-fix-for-row-components-b: a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/ssr",
+			"from": 31474,
+			"to": 33119,
+			"reason": "cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); cw-async-row-arm-text: composition carries a child row @try's re-render reads into page space; measured by the fixture-builds accept run on this tree, minus the bytes #745 (cw-async-row-try-id) already records; cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; cw-async-submit-prop-gaps: composition gives a child's relayed event the cancel its parent passed in that prop, for top-level, @if arm and @for row records and through middle components; fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-held-save-branch-missing: an arm the browser re-renders draws each @try as the live page shows it; one kept-answer rule shared by the runtime, the async plane and the evaluator; fix-served-arm-branch-painted-arm: a served @try arm's @if records the arm the render painted (fix/served-arm-branch-painted-arm): the structure anchor carries the arm and the armized branch record takes it; measured locally by fixture-builds; fix-shop-empty-arm-words: a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words; fix-t084-composed-busy-marks: A @try inside a composed child spells its computed-to-async-value table in the child's ids, so a refresh marks the elements that read the value instead of missing computed readers or marking the whole block (refresh-time code, not run at load); fix-t098-port-defects: a component in an @try arm files its @if records under the arm that holds it, so a streamed arm carries them: +152 B rendered in web/fns/ssr and +94 B in web/prerender/evaluator, +2 B gzip emitted runtime, measured against the merge base on this machine; fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; refactor-forward-only-prop-copy: The routed-key drop runs only in the server render body's composition, so a forwarding component is served no copy and the browser bundle carries none of the drop (measured by this fixture build against its merge-base); vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-runtime",
+			"from": 15361,
+			"to": 16669,
+			"reason": "cw-async-nested-if: a flip of an @if inside an @try arm that re-renders the page wires the arm's own events, text and behaviors from the branch record (+275 B resume-branches, +162 B resume-runtime rendered, measured); fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-served-catch-attach: served @catch attach runs after the journal listener exists so its state writes reach the page (resume runtime, loaded on first wake: +256 B rendered, +30-34 B emitted gzip vs merge-base); fix-t198-streamed-arm-child-try: served @try arms register in resume-runtime-start after the async wiring connects, so a streamed arm's nested @try blocks wire up; resume-runtime sheds the same code; fix-try-blocks-commit-together: two @try blocks on one value land together; a failed block no longer drops other blocks' commits; runtime loaders keep one promise each and wire branches once; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; vd-fix-for-row-components-b: a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-async-wiring",
+			"from": 11010,
+			"to": 16440,
+			"reason": "cw-async-row-arm-text: a keyed row's @try re-renders its shown arm when page state its text reads is written, so wiring subscribes each row boundary to those values; measured by the fixture-builds accept run on this tree, minus the bytes #745 (cw-async-row-try-id) already records; cw-orders-poll-flake: an arm commit reads each page-held list collection before its first await, skipping the arm's own cells and computeds, and passes a typed paint snapshot, so a value landing while the arm wires reconciles over the painted rows (orders poll flake, #1010): 16061 -> 16440 B rendered; feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-async-recovery-keeps-focus: failed-refresh recovery keeps content in place: the one shown-arm state moves from the busy plane into the wiring, and recovery clears the @catch drawn after kept content (settle-time code); fix-async-settle-once: a @try commits each settled value once, and a row repeat leaves rows a re-commit replaced: settle-time code; fix-held-save-branch-missing: measured against the merge-base on this Mac: 332 -> 1087 B rendered (+755 B this round): one shown-arm record that carries a shown @catch error, a named plain-@try state and the served @catch seed; fix-try-blocks-commit-together: a failed block no longer drops other blocks' commits; runtime loaders keep one promise each; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; proto-back-nav-revalidate: Back, Forward and back-forward cache restores re-ask settled async values quietly (pageshow listener + rerun on wire); task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-async-wiring",
+			"from": 11010,
+			"to": 16440,
+			"reason": "cw-async-row-arm-text: a keyed row's @try re-renders its shown arm when page state its text reads is written, so wiring subscribes each row boundary to those values; measured by the fixture-builds accept run on this tree, minus the bytes #745 (cw-async-row-try-id) already records; cw-orders-poll-flake: an arm commit reads each page-held list collection before its first await, skipping the arm's own cells and computeds, and passes a typed paint snapshot, so a value landing while the arm wires reconciles over the painted rows (orders poll flake, #1010): 16061 -> 16440 B rendered; feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-async-recovery-keeps-focus: failed-refresh recovery keeps content in place: the one shown-arm state moves from the busy plane into the wiring, and recovery clears the @catch drawn after kept content (settle-time code); fix-async-settle-once: a @try commits each settled value once, and a row repeat leaves rows a re-commit replaced: settle-time code; fix-held-save-branch-missing: measured against the merge-base on this Mac: 332 -> 1087 B rendered (+755 B this round): one shown-arm record that carries a shown @catch error, a named plain-@try state and the served @catch seed; fix-try-blocks-commit-together: a failed block no longer drops other blocks' commits; runtime loaders keep one promise each; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; proto-back-nav-revalidate: Back, Forward and back-forward cache restores re-ask settled async values quietly (pageshow listener + rerun on wire); task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/prerender/evaluator",
+			"from": 23612,
+			"to": 30062,
+			"reason": "cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; fix-catch-text-in-place: @catch text joining the error with state: when a block with an error cell fails, the arm render hands the shown error to the commit's cell list; no new client module, nothing runs for blocks without that shape (smallest correct placement tried: lazy modules broke the client module count, lazy enclosing-catch grew a load-time chunk); fix-catch-wrapper-state: a boundary drawn again in the browser skips the initializer of a state cell the live graph already holds, so a @catch under a wrapper with state from url renders; fix-child-submit-failure-catch: a failing save reaches its @catch: a handler's rejection drops a re-run not yet started, and a @try in a module's later export renders its @catch from that export (head against merge-base, one machine); fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-element-attribute-types: evaluator passes each component definition's optional camelCase attribute-name mapper to the renderer (+44 B rendered), so the 2.6 KB name table loads only in modules that spread attributes; fix-held-save-branch-missing: measured against the merge-base on this Mac: 635 -> 778 B rendered (+143 B this round): arm numbers from ASYNC_BOUNDARY_ARM and reads through the paint hold, less the graph-kept import; fix-nested-for-rows: a component in nested keyed rows takes a row segment for every enclosing row, spelled by one shared row-path helper; fix-opened-component-try-starts-fresh: what an opened component shows in its @try starts afresh: the page remembers the instances an arm placed; fix-port-defects-d2-d3: the client evaluator hands a child's bound symbols the read compiled symbols get, so a computed over an async prop reads its value: render-time code; fix-same-file-owner-arm-reads: a flip or settle rendered at an owner its own file places rebinds through the edges above it; fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with; fix-storage-one-key-one-cell: a component an arm places reads and writes the page's one storage() cell for its key instead of an instance-path copy; fix-t098-port-defects: a component in an @try arm files its @if records under the arm that holds it, so a streamed arm carries them: +152 B rendered in web/fns/ssr and +94 B in web/prerender/evaluator, +2 B gzip emitted runtime, measured against the merge base on this machine; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-one-prop-copy-arms: An arm render no longer marks the components it places as fed (-331 B rendered, measured by this fixture build); vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B; vd-vd-fix-menu-after-rerender: A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/ssr-data/renderer",
+			"from": 21048,
+			"to": 23116,
+			"reason": "cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; fix-element-attribute-types: renderer takes an optional camelCase attribute-name mapper at its two spread sites (+211 B rendered, ~55 B minified) so the 2.6 KB name table loads only in modules that spread attributes; fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it; fix-held-save-branch-missing: an arm the browser re-renders draws each @try as the live page shows it; one kept-answer rule shared by the runtime, the async plane and the evaluator; fix-served-arm-branch-painted-arm: a served @try arm's @if records the arm the render painted (fix/served-arm-branch-painted-arm): the structure anchor carries the arm and the armized branch record takes it; measured locally by fixture-builds; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; try-arm-component-if: the SSR structure records each anchor's enclosing anchor so a branch flip inside a @try rewires a composed component's own @if (+220 B rendered, measured)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/prerender/evaluator",
+			"from": 23612,
+			"to": 30062,
+			"reason": "cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; fix-catch-text-in-place: @catch text joining the error with state: when a block with an error cell fails, the arm render hands the shown error to the commit's cell list; no new client module, nothing runs for blocks without that shape (smallest correct placement tried: lazy modules broke the client module count, lazy enclosing-catch grew a load-time chunk); fix-catch-wrapper-state: a boundary drawn again in the browser skips the initializer of a state cell the live graph already holds, so a @catch under a wrapper with state from url renders; fix-child-submit-failure-catch: a failing save reaches its @catch: a handler's rejection drops a re-run not yet started, and a @try in a module's later export renders its @catch from that export (head against merge-base, one machine); fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-element-attribute-types: evaluator passes each component definition's optional camelCase attribute-name mapper to the renderer (+44 B rendered), so the 2.6 KB name table loads only in modules that spread attributes; fix-held-save-branch-missing: measured against the merge-base on this Mac: 635 -> 778 B rendered (+143 B this round): arm numbers from ASYNC_BOUNDARY_ARM and reads through the paint hold, less the graph-kept import; fix-nested-for-rows: a component in nested keyed rows takes a row segment for every enclosing row, spelled by one shared row-path helper; fix-opened-component-try-starts-fresh: what an opened component shows in its @try starts afresh: the page remembers the instances an arm placed; fix-port-defects-d2-d3: the client evaluator hands a child's bound symbols the read compiled symbols get, so a computed over an async prop reads its value: render-time code; fix-same-file-owner-arm-reads: a flip or settle rendered at an owner its own file places rebinds through the edges above it; fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with; fix-storage-one-key-one-cell: a component an arm places reads and writes the page's one storage() cell for its key instead of an instance-path copy; fix-t098-port-defects: a component in an @try arm files its @if records under the arm that holds it, so a streamed arm carries them: +152 B rendered in web/fns/ssr and +94 B in web/prerender/evaluator, +2 B gzip emitted runtime, measured against the merge base on this machine; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; refactor-one-prop-copy-arms: An arm render no longer marks the components it places as fed (-331 B rendered, measured by this fixture build); vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B; vd-vd-fix-menu-after-rerender: A widget part above a @try reads its shared() instance through the widget registry when the @try re-renders in the browser, so a menu there no longer throws"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/ssr-data/renderer",
+			"from": 21048,
+			"to": 23116,
+			"reason": "cw-async-row-try-id: each keyed row's @try gets its own boundary id: the renderer names its anchor with the row and page composition emits one boundary record per row; fix-element-attribute-types: renderer takes an optional camelCase attribute-name mapper at its two spread sites (+211 B rendered, ~55 B minified) so the 2.6 KB name table loads only in modules that spread attributes; fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it; fix-held-save-branch-missing: an arm the browser re-renders draws each @try as the live page shows it; one kept-answer rule shared by the runtime, the async plane and the evaluator; fix-served-arm-branch-painted-arm: a served @try arm's @if records the arm the render painted (fix/served-arm-branch-painted-arm): the structure anchor carries the arm and the armized branch record takes it; measured locally by fixture-builds; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; try-arm-component-if: the SSR structure records each anchor's enclosing anchor so a branch flip inside a @try rewires a composed component's own @if (+220 B rendered, measured)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/composition",
+			"from": 19946,
+			"to": 21346,
+			"reason": "cw-async-submit-prop-gaps: composition gives a child's relayed event the cancel its parent passed in that prop, for top-level, @if arm and @for row records and through middle components; fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-shop-empty-arm-words: a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; refactor-one-prop-copy-arms: A component an arm placed no longer reads its props off a fed cell of its own (-750 B rendered, measured by this fixture build); vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/composition",
+			"from": 19946,
+			"to": 21346,
+			"reason": "cw-async-submit-prop-gaps: composition gives a child's relayed event the cancel its parent passed in that prop, for top-level, @if arm and @for row records and through middle components; fix-closed-arm-teardown: A component an @if arm places reads its props off its own cell, fed while the arm shows: closing stops its computeds and every reader sees a reloaded prop. Feeds run only when an arm opens; composition adds one check per placed child.; fix-shop-empty-arm-words: a component's @empty block names its own state when the component is placed in a page, so an emptied list shows the right words; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; refactor-one-prop-copy-arms: A component an arm placed no longer reads its props off a fed cell of its own (-750 B rendered, measured by this fixture build); vd-fix-children-text-update: children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-events",
+			"from": 18249,
+			"to": 22738,
+			"reason": "cw-csr-async-poll-flakes: a press on content whose arm is still registering waits for an earlier press on it to start, so a submit never overtakes the input it reads; feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers); feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-async-callback-hold-sync-run: a callback's flush hold ends after its synchronous run, so the caller's writes no longer wait for an async callback to settle (one release call in resume-events); measured locally by packages/bundler/test/fixture-builds.test.ts; fix-author-disabled-same-frame: the graph's flush pass is one value from its scheduling until it lands (openPass, replacing activeFlush) and pendingFlush returns it without starting it, so a submit's busy marks wait for a held pass instead of forcing one; resume-events reads it in place of hasPendingFlush and flush; measured locally by packages/bundler/test/fixture-builds.test.ts; fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run; fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fix-inline-event-record: the per-container record of unhandled events and its settle moved here from web/resume-events (which shrinks by the same bytes) so the lean closure path settles a navigation's wait when its handler returns a promise; fix-kept-handler-write: an in-place navigation waits for the events the leaving page's runtime received, so a lazy handler's write reaches the kept part on the next page (T030); loads with the first handled event, not at page load; fix-resume-events-unread-edit: served-page resume holds a flush that would rewind text typed into a control whose input handler is still loading; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-events",
+			"from": 18249,
+			"to": 22738,
+			"reason": "cw-csr-async-poll-flakes: a press on content whose arm is still registering waits for an earlier press on it to start, so a submit never overtakes the input it reads; feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers); feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-async-callback-hold-sync-run: a callback's flush hold ends after its synchronous run, so the caller's writes no longer wait for an async callback to settle (one release call in resume-events); measured locally by packages/bundler/test/fixture-builds.test.ts; fix-author-disabled-same-frame: the graph's flush pass is one value from its scheduling until it lands (openPass, replacing activeFlush) and pendingFlush returns it without starting it, so a submit's busy marks wait for a held pass instead of forcing one; resume-events reads it in place of hasPendingFlush and flush; measured locally by packages/bundler/test/fixture-builds.test.ts; fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run; fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fix-inline-event-record: the per-container record of unhandled events and its settle moved here from web/resume-events (which shrinks by the same bytes) so the lean closure path settles a navigation's wait when its handler returns a promise; fix-kept-handler-write: an in-place navigation waits for the events the leaving page's runtime received, so a lazy handler's write reaches the kept part on the next page (T030); loads with the first handled event, not at page load; fix-resume-events-unread-edit: served-page resume holds a flush that would rewind text typed into a control whose input handler is still loading; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/form-send",
+			"from": null,
+			"to": 3834,
+			"reason": "cw-in-place-form-clear: the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place; feat-form-in-place: re-review: the submit record reads a form's controls through the prototype, so a field named elements cannot turn off the identical-resubmit hold; fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-return-reask",
+			"from": null,
+			"to": 15183,
+			"reason": "cw-in-place-form-clear: the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place; feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers); feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-hold-after-save: hold after save: the write watch keeps a handler's own-run state off screen from its save's answer until that save's reload lands, and starts that reload early when the handler goes on past its save; measured locally by packages/bundler/test/fixture-builds.test.ts on feat/hold-after-save against main a989c3896; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); fix-class-state-build-errors: setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926); fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-second-press-waits: the paint hold answers a press's reads as shown, except its own writes and async keys (+441 B rendered in resume-return-reask, pages that can save only); fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes; perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; proto-back-nav-revalidate: Back, Forward and back-forward cache restores re-ask settled async values quietly (pageshow listener + rerun on wire)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/form-send",
+			"from": null,
+			"to": 3834,
+			"reason": "cw-in-place-form-clear: the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place; feat-form-in-place: re-review: the submit record reads a form's controls through the prototype, so a field named elements cannot turn off the identical-resubmit hold; fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-return-reask",
+			"from": null,
+			"to": 15183,
+			"reason": "cw-in-place-form-clear: the leave decision for a form sent in place moved from the write watch every async page loads into the sender, which loads only on the first such submit; it now also follows a query-only redirect a page updates in place; feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers); feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-hold-after-save: hold after save: the write watch keeps a handler's own-run state off screen from its save's answer until that save's reload lands, and starts that reload early when the handler goes on past its save; measured locally by packages/bundler/test/fixture-builds.test.ts on feat/hold-after-save against main a989c3896; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); fix-class-state-build-errors: setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926); fix-form-busy-until-list-lands: the hold's repeat record is read when the handler runs and the hold is asked for only by a running submission; the in-place send carries the press-time record; fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-second-press-waits: the paint hold answers a press's reads as shown, except its own writes and async keys (+441 B rendered in resume-return-reask, pages that can save only); fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes; perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; proto-back-nav-revalidate: Back, Forward and back-forward cache restores re-ask settled async values quietly (pageshow listener + rerun on wire)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-keyed-repeats",
+			"from": 18812,
+			"to": 22921,
+			"reason": "cw-orders-poll-flake: the wiring takes a typed paint snapshot and adopts painted rows under its collections, dropping each entry once used (#1010): 22695 -> 22877 B rendered; cw-yb-native-stack: #977: a list nested in a row the runtime just built adopts no rows from it; +135 B in resume-keyed-repeats; fix-async-settle-once: a @try commits each settled value once, so a settle heard twice no longer replaces rows under a press: settle-time code; fix-first-write-keyed-rows: a keyed list withdraws its published rows when disposed, and a row handle falls back to the served elements until its list wires; fix-removed-row-values: a removed @for row's components stop their async values, dropped by the async plane under the row's instance path; fix-row-state-before-row-code: a row value reading state written before the row code arrived repaints, including Map, Set and BigInt state: resume-keyed-repeats reads what the server painted at wiring; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; perf-first-click-row-match: a first click on a keyed row climbs from the target to its row instead of walking every row at each ancestor (1,000 rows, cell no handler owns: 1,000 rows walked -> 1); downloaded with the module, runs only on that first click; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-keyed-repeats",
+			"from": 18812,
+			"to": 22921,
+			"reason": "cw-orders-poll-flake: the wiring takes a typed paint snapshot and adopts painted rows under its collections, dropping each entry once used (#1010): 22695 -> 22877 B rendered; cw-yb-native-stack: #977: a list nested in a row the runtime just built adopts no rows from it; +135 B in resume-keyed-repeats; fix-async-settle-once: a @try commits each settled value once, so a settle heard twice no longer replaces rows under a press: settle-time code; fix-first-write-keyed-rows: a keyed list withdraws its published rows when disposed, and a row handle falls back to the served elements until its list wires; fix-removed-row-values: a removed @for row's components stop their async values, dropped by the async plane under the row's instance path; fix-row-state-before-row-code: a row value reading state written before the row code arrived repaints, including Map, Set and BigInt state: resume-keyed-repeats reads what the server painted at wiring; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; perf-first-click-row-match: a first click on a keyed row climbs from the target to its row instead of walking every row at each ancestor (1,000 rows, cell no handler owns: 1,000 rows walked -> 1); downloaded with the module, runs only on that first click; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/event-current-target",
+			"from": 465,
+			"to": 2077,
+			"reason": "feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: re-review: the submit record reads a form's controls through the prototype, so a field named elements cannot turn off the identical-resubmit hold; feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-inline-event-record: the per-container record of unhandled events and its settle moved here from web/resume-events (which shrinks by the same bytes) so the lean closure path settles a navigation's wait when its handler returns a promise"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/event-current-target",
+			"from": 465,
+			"to": 2077,
+			"reason": "feat-busy-from-the-click: busy from the send: a save holds the values its refresh will re-ask (a quiet run in flight turns loud, a run landing meanwhile waits) and marks the control of the dispatch known to have sent it, through shared aria-busy owners, until its round's values settle; resume-events names the dispatch in its synchronous run; feat-form-in-place: re-review: the submit record reads a form's controls through the prototype, so a field named elements cannot turn off the identical-resubmit hold; feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-inline-event-record: the per-container record of unhandled events and its settle moved here from web/resume-events (which shrinks by the same bytes) so the lean closure path settles a navigation's wait when its handler returns a promise"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/in-place-headers",
+			"from": null,
+			"to": 319,
+			"reason": "review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/inline/sync-policy-core",
+			"from": 1326,
+			"to": 3120,
+			"reason": "feat-form-in-place: review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers); fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/in-place-headers",
+			"from": null,
+			"to": 319,
+			"reason": "review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/inline/sync-policy-core",
+			"from": 1326,
+			"to": 3120,
+			"reason": "feat-form-in-place: review round: the in-place check waits for every listener and reads the form through its prototype (sync-policy-core), the sender moves to its own lazily loaded web/form-send with the api/ redirect answer, the write watch skips a save that leaves the page (resume-return-reask, web/fns/in-place-headers); fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/submit-hold",
+			"from": null,
+			"to": 1376,
+			"reason": "feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; fix-author-disabled-same-frame: a submit hold's busy marks wait for the flush that paints the handler's writes before its first await, so an author-written aria-disabled and the form's aria-busy land in the same task; measured locally on macOS by packages/bundler/test/fixture-builds.test.ts"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-refresh-busy",
+			"from": 975,
+			"to": 1051,
+			"reason": "feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-resettle-hold",
+			"from": 2917,
+			"to": null,
+			"reason": "feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; fix-async-recovery-keeps-focus: failed-refresh recovery keeps content in place: the one shown-arm state moves from the busy plane into the wiring, and recovery clears the @catch drawn after kept content (settle-time code); proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/submit-hold",
+			"from": null,
+			"to": 1376,
+			"reason": "feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; fix-author-disabled-same-frame: a submit hold's busy marks wait for the flush that paints the handler's writes before its first await, so an author-written aria-disabled and the form's aria-busy land in the same task; measured locally on macOS by packages/bundler/test/fixture-builds.test.ts"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-refresh-busy",
+			"from": 975,
+			"to": 1051,
+			"reason": "feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; fix-forms-parallel-and-lost-input: Plain in-place forms: the press snapshots what the form carries (sync-policy-core +32 B) and form-send resets the form only when its fields still hold what was sent, so nothing typed after a press is lost (form-send +322 B, loaded only on the first in-place submit); the send releases the dispatch queue so different forms go out in parallel (resume-events +30 B); refresh marks skip forms and the handler-catch gate (resume-refresh-busy +94 B). Measured on this Mac against merge-base 59f6416c2 by the fixture-builds accept run"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-resettle-hold",
+			"from": 2917,
+			"to": null,
+			"reason": "feat-form-submit-busy: form submit hold, review round: the submission record (read before the handler) and per-element aria-busy owners move into event-current-target, which ships with dispatch; resume-return-reask settles each writing dispatch's round so a form stays busy until the reload its save caused lands; fix-async-recovery-keeps-focus: failed-refresh recovery keeps content in place: the one shown-arm state moves from the busy plane into the wiring, and recovery clears the @catch drawn after kept content (settle-time code); proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; task-t068-remove-stall: the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/direct",
+			"from": 16691,
+			"to": 16937,
+			"reason": "feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-direct-chunk-late-writes: the direct renderer now syncs writes made after the handler returned (timers, promises, view transitions); +110 B minified, +49 B gzip on the direct startup"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/direct",
+			"from": 16691,
+			"to": 16937,
+			"reason": "feat-refresh-after-save: refresh after a save: resume-return-reask also watches same-origin writes and re-asks the async values on screen and their inputs after a save; resume-events puts each dispatch's user-action token in a shared set; graph-async-load lists a value's async inputs; fix-direct-chunk-late-writes: the direct renderer now syncs writes made after the handler returned (timers, promises, view transitions); +110 B minified, +49 B gzip on the direct startup"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/dom-attribute",
+			"from": 862,
+			"to": 1245,
+			"reason": "fix-aria-false-values: ARIA states whose value set has false (aria-pressed, aria-expanded, aria-checked, aria-selected and others) write false instead of dropping the attribute; fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/dom-attribute",
+			"from": 862,
+			"to": 1245,
+			"reason": "fix-aria-false-values: ARIA states whose value set has false (aria-pressed, aria-expanded, aria-checked, aria-selected and others) write false instead of dropping the attribute; fix-enumerated-attributes: draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-arm-lists",
+			"from": null,
+			"to": 1774,
+			"reason": "fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-commit-arm",
+			"from": 12232,
+			"to": 14398,
+			"reason": "fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data after the arm opens late (fix/arm-lists-follow-data): branch arm records name their lists, the branch runtime wires them on every flip and commit, page wiring leaves arm lists to their branch, SSR keeps a shut arm's list record and moves a @try arm's lists into its record set; measured locally by fixture-builds; fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-nested-catch-press-listens: a nested @catch that lands inside its parent's content listens for its own events before its records register, so a press on it is not lost; fix-open-arm-rows-once: An @if arm painted inside a browser-settled @try arm wires its lists with the @try arm's computeds, so they adopt its painted rows (+256 B rendered, measured by this fixture build); fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-served-arms-two-phase: Arms painted inside an arm settled in the browser register in two phases at any depth: events and handles at once, the rest after the outer arm's computeds (+162 B rendered, measured by this fixture build); fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; vd-fix-for-row-components-b: a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-arm-lists",
+			"from": null,
+			"to": 1774,
+			"reason": "fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data (fix/arm-lists-follow-data): branch arm records name their lists, a lazy arm-list module wires them only on pages whose arms hold one, SSR keeps a shut arm's list record; measured locally by fixture-builds; vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-commit-arm",
+			"from": 12232,
+			"to": 14398,
+			"reason": "fix-arm-lists-follow-data: a list inside an @if/@switch arm follows its data after the arm opens late (fix/arm-lists-follow-data): branch arm records name their lists, the branch runtime wires them on every flip and commit, page wiring leaves arm lists to their branch, SSR keeps a shut arm's list record and moves a @try arm's lists into its record set; measured locally by fixture-builds; fix-arm-press-waits-for-wiring: a press waits only for an arm registration whose range holds it, and an arm whose registration failed takes no events (review of #662); fix-nested-catch-press-listens: a nested @catch that lands inside its parent's content listens for its own events before its records register, so a press on it is not lost; fix-open-arm-rows-once: An @if arm painted inside a browser-settled @try arm wires its lists with the @try arm's computeds, so they adopt its painted rows (+256 B rendered, measured by this fixture build); fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-served-arms-two-phase: Arms painted inside an arm settled in the browser register in two phases at any depth: events and handles at once, the rest after the outer arm's computeds (+162 B rendered, measured by this fixture build); fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; vd-fix-for-row-components-b: a minted row's @if-arm lists are wired by their branch, which also hands its lists the arm's computed records (fixes the async arm keyed repeat live-host throw)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/arm-gate",
+			"from": null,
+			"to": 1838,
+			"reason": "fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-sync-computed",
+			"from": 8319,
+			"to": 9053,
+			"reason": "fix-arm-owned-computed-gate: A sync derive of a value an arm owns holds while that arm does not show (+80 B rendered, measured by this fixture build); fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-resolver-first-write-in-turn: a sync derive waits for the roster reader only when it reads an element binding, so a first press before pack warm-up derives in turn; perf-first-press-sync-computed-lookup: refresh finds a computed's dependency records through one node-id index per record list instead of searching every record per dependency; a 1000-row first press drops from about 240 to 150 ms at 4x; perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; perf-payload-no-duplicate-art: resume derives a module-constant computed at its first read, so the page no longer carries imported art; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/arm-gate",
+			"from": null,
+			"to": 1838,
+			"reason": "fix-arm-owned-computed-gate: A component an @if or @switch arm holds stops when its arm closes: the arm gate module, its hooks in the graph, branch wiring and sync derives, and a reload that stops waiting on a closed arm's value (measured against the merge-base by this fixture build); integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-sync-computed",
+			"from": 8319,
+			"to": 9053,
+			"reason": "fix-arm-owned-computed-gate: A sync derive of a value an arm owns holds while that arm does not show (+80 B rendered, measured by this fixture build); fix-overlapping-saves-hold: overlapping saves hold: the graph paints a held state's earlier value while code, computeds and async values read the written one (an async read starts its run outside painting), a derive also keeps what the page paints, and the write watch keeps each sender's round open until the shared reload after every overlapping save lands (an answer from a save a page-leaving answer already ended counts toward no later round); measured locally by packages/bundler/test/fixture-builds.test.ts on fix/overlapping-saves-hold against main 8dc4ed8e6; fix-resolver-first-write-in-turn: a sync derive waits for the roster reader only when it reads an element binding, so a first press before pack warm-up derives in turn; perf-first-press-sync-computed-lookup: refresh finds a computed's dependency records through one node-id index per record list instead of searching every record per dependency; a 1000-row first press drops from about 240 to 150 ms at 4x; perf-hold-out-of-graph: save hold moved out of the always-loaded graph into the write watch's own module: the graph keeps the painting counter, the painted read and a before/after hook per write; shown values, copies, release and the painted derive live in web/resume-return-reask, which only pages with an async value load; measured locally by packages/bundler/test/fixture-builds.test.ts on perf/hold-out-of-graph against main 5a20b0806; perf-payload-no-duplicate-art: resume derives a module-constant computed at its first read, so the page no longer carries imported art; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-repeat-branch-arm",
+			"from": 1773,
+			"to": 2760,
+			"reason": "fix-async-settle-once: a @try commits each settled value once, and a row repeat leaves rows a re-commit replaced: settle-time code; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-repeat-branch-arm",
+			"from": 1773,
+			"to": 2760,
+			"reason": "fix-async-settle-once: a @try commits each settled value once, and a row repeat leaves rows a re-commit replaced: settle-time code; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr serializer/value-own-field",
+			"from": null,
+			"to": 302,
+			"reason": "setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr serializer/value-decode-client",
+			"from": 3554,
+			"to": 3567,
+			"reason": "setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus serializer/value-own-field",
+			"from": null,
+			"to": 302,
+			"reason": "setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus serializer/value-decode-client",
+			"from": 3554,
+			"to": 3567,
+			"reason": "setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/instance-scope",
+			"from": 13977,
+			"to": 15409,
+			"reason": "fix-enclosing-row-prefix-helper: instance-scope helpers prefix a list id, its enclosing list id and an arm's references to its lists together; plain vitest run on main 6172dde60: 15,065 -> 15,409 B rendered (+344, including #944's unrecorded +139); fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fix-nested-for-rows: a component in nested keyed rows takes a row segment for every enclosing row, spelled by one shared row-path helper; refactor-one-prop-copy-arms: A scoped read of a prop an arm owner's routes name goes to the route; the copy-feeding code it replaces left (+319 B rendered, measured by this fixture build)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/instance-scope",
+			"from": 13977,
+			"to": 15409,
+			"reason": "fix-enclosing-row-prefix-helper: instance-scope helpers prefix a list id, its enclosing list id and an arm's references to its lists together; plain vitest run: 15,065 -> 15,409 B rendered (+344, including #944's unrecorded +139); fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fix-nested-for-rows: a component in nested keyed rows takes a row segment for every enclosing row, spelled by one shared row-path helper; refactor-one-prop-copy-arms: A scoped read of a prop an arm owner's routes name goes to the route; the copy-feeding code it replaces left (+319 B rendered, measured by this fixture build)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/dom-journal",
+			"from": 7448,
+			"to": 7472,
+			"reason": "draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/dom-journal",
+			"from": 7448,
+			"to": 7472,
+			"reason": "draggable, contenteditable and spellcheck write true and false; the compiler now imports this rule instead of restating it"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-locators",
+			"from": 5986,
+			"to": 5985,
+			"reason": "fix-first-write-keyed-rows: a keyed list withdraws its published rows when disposed, and a row handle falls back to the served elements until its list wires; fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fixture-lane-production-builds: fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-locators",
+			"from": 5986,
+			"to": 5985,
+			"reason": "fix-first-write-keyed-rows: a keyed list withdraws its published rows when disposed, and a row handle falls back to the served elements until its list wires; fix-handle-collision-async-load: element() handle reads carry the reader's host scope so two components' same-named local handles resolve to their own element (hostScopePath moved into instance-scope); fixture-lane-production-builds: fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/control-edit-hold",
+			"from": 1639,
+			"to": 3121,
+			"reason": "fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/control-edit-hold",
+			"from": 1639,
+			"to": 3121,
+			"reason": "fix-flake-nested-row-prop-capture: control-edit hold keeps text typed into a control until a handler reads it, so a row's first flush cannot wipe it; fixes the lost first input on freshly minted rows; fix-shop-typed-stays: a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-arm-keyed-repeats",
+			"from": 1213,
+			"to": 1793,
+			"reason": "fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-arm-keyed-repeats",
+			"from": 1213,
+			"to": 1793,
+			"reason": "fix-port-defects-d2-d3: a @try arm that commits in the browser registers the handlers of a child's @if arm painted inside it, and primes its rows from its own computed values: commit-time code; fix-rows-twice-after-reload: an opened @if arm copies its live props before its first derives and derives its own list computeds again, so a @for no longer builds reloaded rows twice; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload; vd-fix-for-row-components-b: a minted row's or client-rendered @try's @if-arm lists are wired by their branch with the arm's computed records, and adopt the rows the commit drew as drawn so a write landing before that wiring still reaches them"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume",
+			"from": 3179,
+			"to": 3323,
+			"reason": "fix-resume-facade-dispose: the resume wrapper keeps one lifecycle value so a dispose before its runtime module loads sticks; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume",
+			"from": 3179,
+			"to": 3323,
+			"reason": "fix-resume-facade-dispose: the resume wrapper keeps one lifecycle value so a dispose before its runtime module loads sticks; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/prerender/owner-rooted",
+			"from": null,
+			"to": 2242,
+			"reason": "fix-same-file-owner-arm-reads: a flip or settle rendered at an owner its own file places rebinds through the edges above it; fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/prerender/owner-rooted",
+			"from": null,
+			"to": 2242,
+			"reason": "fix-same-file-owner-arm-reads: a flip or settle rendered at an owner its own file places rebinds through the edges above it; fix-shop-nested-callback: a block drawn again in the browser keeps the place of the component whose callback it calls, and brings the computed values it was drawn with"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/carry-edits",
+			"from": null,
+			"to": 1745,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/inline/in-place-navigation",
+			"from": null,
+			"to": 153,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/carry-edits",
+			"from": null,
+			"to": 1745,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/inline/in-place-navigation",
+			"from": null,
+			"to": 153,
+			"reason": "a field the person changed while a save or a page was on its way keeps the change; watching which fields changed costs these bytes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr serializer/storage-slot",
+			"from": 768,
+			"to": 849,
+			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/render-canonical",
+			"from": 2630,
+			"to": 3401,
+			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/storage-plane",
+			"from": 1920,
+			"to": 3475,
+			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus serializer/storage-slot",
+			"from": 768,
+			"to": 849,
+			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/render-canonical",
+			"from": 2630,
+			"to": 3401,
+			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/storage-plane",
+			"from": 1920,
+			"to": 3475,
+			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/resident-load",
+			"from": null,
+			"to": 378,
+			"reason": "symbol loaders read code already on the page in the caller's task, so the first write reaches the DOM before its handler returns"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-ssr web/fns/resident-load",
+			"from": null,
+			"to": 378,
+			"reason": "symbol loaders read code already on the page in the caller's task, so the first write reaches the DOM before its handler returns"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "wall",
+			"subject": "@fixtures/vite-ssr maxRuntimeChunkGzipBytes",
+			"from": {
+				"measured": 2350,
+				"margin": 12
+			},
+			"to": {
+				"measured": 2379,
+				"margin": 12
+			},
+			"reason": "symbol loaders read code already on the page in the caller's task, so the first write reaches the DOM before its handler returns"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "wall",
+			"subject": "@fixtures/vite-ssr maxEmittedRuntimeGzipBytes",
+			"from": {
+				"measured": 14396,
+				"margin": 154
+			},
+			"to": {
+				"measured": 14425,
+				"margin": 154
+			},
+			"reason": "symbol loaders read code already on the page in the caller's task, so the first write reaches the DOM before its handler returns"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/resident-load",
+			"from": null,
+			"to": 378,
+			"reason": "symbol loaders read code already on the page in the caller's task, so the first write reaches the DOM before its handler returns"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr serializer/protocol-locator-paths-format",
+			"from": 340,
+			"to": null,
+			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/served-census-repair",
+			"from": 1374,
+			"to": null,
+			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-foreign-dom",
+			"from": 1884,
+			"to": null,
+			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus serializer/protocol-locator-paths-format",
+			"from": 340,
+			"to": null,
+			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/served-census-repair",
+			"from": 1374,
+			"to": null,
+			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-foreign-dom",
+			"from": 1884,
+			"to": null,
+			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/prerender/owning-surface",
+			"from": null,
+			"to": 278,
+			"reason": "integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/prerender/owning-surface",
+			"from": null,
+			"to": 278,
+			"reason": "integration-ready: a list row whose item changes under the same key keeps its component's elements, typed text and state; checking that the child writes every changed site itself costs these bytes; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-sync-demand",
+			"from": 1518,
+			"to": 2260,
+			"reason": "perf-first-press-sync-computed-lookup: refresh finds a computed's dependency records through one node-id index per record list instead of searching every record per dependency; a 1000-row first press drops from about 240 to 150 ms at 4x; perf-payload-no-duplicate-art: resume derives a module-constant computed at its first read, so the page no longer carries imported art; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-sync-demand",
+			"from": 1518,
+			"to": 2260,
+			"reason": "perf-first-press-sync-computed-lookup: refresh finds a computed's dependency records through one node-id index per record list instead of searching every record per dependency; a 1000-row first press drops from about 240 to 150 ms at 4x; perf-payload-no-duplicate-art: resume derives a module-constant computed at its first read, so the page no longer carries imported art; proto-async-final-5: Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/enclosing-catch",
+			"from": null,
+			"to": 991,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/served-row-ranges",
+			"from": null,
+			"to": 1656,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr runtime/graph-async",
+			"from": 4110,
+			"to": null,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr runtime/graph-computed",
+			"from": 2224,
+			"to": 2321,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr serializer/protocol-page-markers",
+			"from": 552,
+			"to": 711,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/row-locals",
+			"from": 1006,
+			"to": 1643,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/row-placed-derive",
+			"from": 672,
+			"to": 938,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/payload-graph-construct",
+			"from": 4694,
+			"to": 3326,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/reconcile-plane-slot",
+			"from": 254,
+			"to": 287,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/render",
+			"from": 3855,
+			"to": 3945,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-anchor-census",
+			"from": 1638,
+			"to": 1567,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/resume-arm-records",
+			"from": 7516,
+			"to": 7905,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/runtime-error-reporting",
+			"from": 1864,
+			"to": 1836,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/enclosing-catch",
+			"from": null,
+			"to": 991,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/served-row-ranges",
+			"from": null,
+			"to": 1656,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus runtime/graph-async",
+			"from": 4110,
+			"to": null,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus runtime/graph-computed",
+			"from": 2224,
+			"to": 2321,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus serializer/protocol-page-markers",
+			"from": 552,
+			"to": 711,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/row-locals",
+			"from": 1006,
+			"to": 1643,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/row-placed-derive",
+			"from": 672,
+			"to": 938,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/payload-graph-construct",
+			"from": 4694,
+			"to": 3326,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/reconcile-plane-slot",
+			"from": 254,
+			"to": 287,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/render",
+			"from": 3855,
+			"to": 3945,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-anchor-census",
+			"from": 1638,
+			"to": 1567,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/resume-arm-records",
+			"from": 7516,
+			"to": 7905,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/runtime-error-reporting",
+			"from": 1864,
+			"to": 1836,
+			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/pending-timing",
+			"from": 332,
+			"to": null,
+			"reason": "the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/pending-timing",
+			"from": 332,
+			"to": null,
+			"reason": "the 5 s refresh stall is removed (PR #621): resume-resettle-hold no longer exists, and resume-async-wiring and resume-runtime-start lose its wiring; a refresh keeps shown content busy however long it takes"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-csr web/fns/update-text",
+			"from": 519,
+			"to": 793,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-ssr web/fns/update-text",
+			"from": 519,
+			"to": 793,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B"
+		},
+		{
+			"date": "2026-12-24",
+			"guard": "runtime module",
+			"subject": "@fixtures/vite-plus web/fns/update-text",
+			"from": 519,
+			"to": 793,
+			"reason": "children text beside a component follows its value: composition maps the child's {children} write to the caller's text (+279 B) and the plain text writer keeps to that one node (+215 B); measured after trimming from +1713 B"
 		}
 	]
 }

@@ -251,9 +251,205 @@ exports[`compileTsrxModule emitted artifacts stay byte-equal across public-rende
   "stylesheetImports": [],
   "diagnostics": []
 }",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/AsyncBoundary.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "async:boundary:0:arm:try",
+      "kind": "async-arm",
+      "componentName": "App",
+      "statics": [
+        "<p><!--markless-slot:0-->",
+        "</p>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h1",
+          "tagName": "p",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "computed:details",
+            "path": [
+              "title"
+            ]
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "async:boundary:0:arm:pending",
+      "kind": "async-arm",
+      "componentName": "App",
+      "statics": [
+        "<p>Loading</p>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h3",
+          "tagName": "p",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "async:boundary:0:arm:catch",
+      "kind": "async-arm",
+      "componentName": "App",
+      "statics": [
+        "<p>Broken</p>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h2",
+          "tagName": "p",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<main><!--markless-slot:0-->",
+        "</main>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "main",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "async",
+          "boundaryId": "boundary:0",
+          "armTemplateIds": {
+            "try": "async:boundary:0:arm:try",
+            "pending": "async:boundary:0:arm:pending",
+            "catch": "async:boundary:0:arm:catch"
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "main",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "p",
+      "asyncBoundaryId": "boundary:0",
+      "asyncBoundaryArm": 0,
+      "hostNodeId": "h1"
+    },
+    {
+      "id": "h2",
+      "tagName": "p",
+      "asyncBoundaryId": "boundary:0",
+      "asyncBoundaryArm": 2,
+      "hostNodeId": "h2"
+    },
+    {
+      "id": "h3",
+      "tagName": "p",
+      "asyncBoundaryId": "boundary:0",
+      "asyncBoundaryArm": 1,
+      "hostNodeId": "h3"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:query",
+      "value": {
+        "kind": "constant",
+        "value": "Ada"
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [
+    {
+      "boundaryId": "boundary:0",
+      "anchorOrder": 0,
+      "runnerGraphNodeId": "computed:details",
+      "initiallyServedArm": 1,
+      "reads": [
+        {
+          "source": "details.title",
+          "graphNodeId": "computed:details",
+          "path": [
+            "title"
+          ]
+        }
+      ],
+      "unresolvedSources": [],
+      "armChunkIds": {
+        "try": "async:boundary:0:arm:try",
+        "pending": "async:boundary:0:arm:pending",
+        "catch": "async:boundary:0:arm:catch"
+      }
+    }
+  ],
+  "interactions": []
+}",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/AsyncBoundary.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"async:boundary:0:arm:try","kind":"async-arm","componentName":"App","statics":["<p><!--markless-slot:0-->","</p>"],"hosts":[{"hostNodeId":"h1","tagName":"p","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"computed:details","path":["title"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]},{"id":"async:boundary:0:arm:pending","kind":"async-arm","componentName":"App","statics":["<p>Loading</p>"],"hosts":[],"slots":[],"inertElements":[1]},{"id":"async:boundary:0:arm:catch","kind":"async-arm","componentName":"App","statics":["<p>Broken</p>"],"hosts":[],"slots":[],"inertElements":[1]},{"id":"template:App","kind":"template","componentName":"App","statics":["<main><!--markless-slot:0-->","</main>"],"hosts":[],"slots":[{"kind":"async","boundaryId":"boundary:0","armTemplateIds":{"try":"async:boundary:0:arm:try","pending":"async:boundary:0:arm:pending","catch":"async:boundary:0:arm:catch"},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]}],"hosts":[{"id":"h1","tagName":"p","asyncBoundaryId":"boundary:0","asyncBoundaryArm":0,"hostNodeId":"h1"}],"initialValues":[{"graphNodeId":"state:query","value":{"kind":"constant","value":"Ada"}}],"branches":[],"repeats":[],"boundaries":[{"boundaryId":"boundary:0","anchorOrder":0,"runnerGraphNodeId":"computed:details","initiallyServedArm":1,"reads":[{"source":"details.title","graphNodeId":"computed:details","path":["title"]}],"unresolvedSources":[],"armChunkIds":{"try":"async:boundary:0:arm:try","pending":"async:boundary:0:arm:pending","catch":"async:boundary:0:arm:catch"}}],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
-import { marklessSsrRunAsyncComputed, marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrAsyncArm, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
+import { marklessSsrRunAsyncComputed, marklessSsrRequestRuns, marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrAsyncArm, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
 import { marklessCloneState, marklessStateValue } from '@markless/web/fns/state';
 import { marklessSsrReadPublicPath } from '@markless/web/fns/html';
 const marklessSsrPropEvents = [];
@@ -267,7 +463,7 @@ async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext
 	const marklessSsrChildren = [];
 	const marklessSsrBranches = [];
 	const marklessSsrAsyncSnapshots = [];
-	const marklessSsrAsyncRuns = marklessSsrRenderContext?.streaming?.runs ?? new Map();
+	const marklessSsrAsyncRuns = marklessSsrRequestRuns(marklessSsrRenderContext, {});
 	const marklessSsrAsyncRunnerDefinitions = new Map([["computed:details",{run:async () => ({ title: query }),key:({read})=>{const k=query;return Object(k)===k?[k]:k},dependencies:[],async:true}]]);
 	marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);
 	if(typeof query!=='undefined')marklessSsrRenderStateValues.set("state:query",query);
@@ -526,6 +722,82 @@ function createUnknownSymbolError(id) {
   "stylesheetImports": [],
   "diagnostics": []
 }",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/BehaviorElement.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<section><!--markless-slot:0-->",
+        "</section>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "section",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "state:label",
+            "path": []
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "section",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:label",
+      "value": {
+        "kind": "constant",
+        "value": "ready"
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": [
+    {
+      "eventId": "event:0",
+      "hostNodeId": "h0",
+      "eventName": "idle",
+      "symbolIds": []
+    }
+  ]
+}",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/BehaviorElement.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<section><!--markless-slot:0-->","</section>"],"hosts":[{"hostNodeId":"h0","tagName":"section","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:label","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"section","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:label","value":{"kind":"constant","value":"ready"}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h0","eventName":"idle","symbolIds":[]}]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
 import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
@@ -569,6 +841,19 @@ import { marklessUpdateText } from "@markless/web/fns/update-text";
 /* text update leaf marker: type: "setText" */
 export function symbol_0(context) {
   return marklessUpdateText(context, "h0");
+}
+
+symbol:1
+const install = (label) => (host) => {
+  host.dataset.label = label;
+};
+export const authoredSource = "install(label)";
+export const behaviorFunctionSource = "install";
+export const behaviorInputSources = ["label"];
+export function symbol_1(context) {
+  const inputs = context.behaviorInputs ?? new Array(1).fill(undefined);
+  const behavior = install(...inputs);
+  return behavior(context.element);
 }",
     "symbolResolverModule": "export const symbolManifest = 
 [1,null,null,[],[],{}]
@@ -805,6 +1090,145 @@ function createUnknownSymbolError(id) {
   "stylesheetImports": [],
   "diagnostics": []
 }",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/Branches.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "branch:branch-site:0:arm:0",
+      "kind": "branch-arm",
+      "componentName": "App",
+      "statics": [
+        "<p>Shown</p>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h1",
+          "tagName": "p",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "branch:branch-site:0:arm:1",
+      "kind": "branch-arm",
+      "componentName": "App",
+      "statics": [
+        "<p>Hidden</p>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h2",
+          "tagName": "p",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<section><!--markless-slot:0-->",
+        "</section>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "section",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "branch",
+          "branchSiteId": "branch-site:0",
+          "armTemplateIds": [
+            "branch:branch-site:0:arm:0",
+            "branch:branch-site:0:arm:1"
+          ],
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "section",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "p",
+      "hostNodeId": "h1"
+    },
+    {
+      "id": "h2",
+      "tagName": "p",
+      "hostNodeId": "h2"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:open",
+      "value": {
+        "kind": "constant",
+        "value": true
+      }
+    }
+  ],
+  "branches": [
+    {
+      "branchSiteId": "branch-site:0",
+      "kind": "if",
+      "testSource": "open",
+      "testReads": [
+        {
+          "graphNodeId": "state:open",
+          "path": []
+        }
+      ],
+      "armChunkIds": [
+        "branch:branch-site:0:arm:0",
+        "branch:branch-site:0:arm:1"
+      ],
+      "anchorOrder": 0,
+      "update": "range"
+    }
+  ],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": []
+}",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/Branches.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"branch:branch-site:0:arm:0","kind":"branch-arm","componentName":"App","statics":["<p>Shown</p>"],"hosts":[{"hostNodeId":"h1","tagName":"p","coordinate":{"kind":"child-index","path":[0]}}],"slots":[]},{"id":"branch:branch-site:0:arm:1","kind":"branch-arm","componentName":"App","statics":["<p>Hidden</p>"],"hosts":[{"hostNodeId":"h2","tagName":"p","coordinate":{"kind":"child-index","path":[0]}}],"slots":[]},{"id":"template:App","kind":"template","componentName":"App","statics":["<section><!--markless-slot:0-->","</section>"],"hosts":[],"slots":[{"kind":"branch","branchSiteId":"branch-site:0","armTemplateIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]}],"hosts":[{"id":"h1","tagName":"p","hostNodeId":"h1"},{"id":"h2","tagName":"p","hostNodeId":"h2"}],"initialValues":[{"graphNodeId":"state:open","value":{"kind":"constant","value":true}}],"branches":[{"branchSiteId":"branch-site:0","kind":"if","testSource":"open","testReads":[{"graphNodeId":"state:open","path":[]}],"armChunkIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"anchorOrder":0,"update":"range"}],"repeats":[],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
 import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
@@ -864,6 +1288,737 @@ export function symbol_2(context) {
 function marklessBranchText(value) {
   return String(value == null ? "" : value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }",
+    "symbolResolverModule": "export const symbolManifest = 
+[1,null,null,[],[],{}]
+;
+
+const moduleUrls = symbolManifest[3];
+const exportNames = symbolManifest[4];
+const symbolRows = symbolManifest[5];
+
+export async function loadSymbol(id) {
+	const row = symbolRows[id];
+	if (!row) throw createUnknownSymbolError(id);
+	return import(/* @vite-ignore */ moduleUrls[row[0]])
+		.then((mod) => {
+			runGeneratedSymbolChunkInitializers(mod);
+			return mod[exportNames[row[1]]];
+		});
+}
+
+function runGeneratedSymbolChunkInitializers(mod) {
+	for (const name of Reflect.ownKeys(mod)) {
+		if (typeof name !== "string" || !name.startsWith("init__virtual_markless_symbol")) continue;
+		const init = mod[name];
+		if (typeof init === "function") init();
+	}
+}
+
+function createUnknownSymbolError(id) {
+	return Object.assign(new Error(\`Unknown async symbol \${id}\`), {
+		code: "MARKLESS_SYMBOL_UNKNOWN",
+		phase: "resume",
+		symbolId: String(id),
+		docsUrl: "https://markless.dev/errors/MARKLESS_SYMBOL_UNKNOWN",
+	});
+}
+",
+  },
+  "component-rows": {
+    "payloadScripts": "{
+  "state": {
+    "version": 1,
+    "cells": [
+      {
+        "graphNodeId": "state:seen",
+        "name": "seen",
+        "valueKind": "scalar",
+        "value": {
+          "version": 1,
+          "root": 0,
+          "records": []
+        }
+      },
+      {
+        "graphNodeId": "state:cards",
+        "name": "cards",
+        "valueKind": "array",
+        "value": {
+          "version": 1,
+          "root": {
+            "$ref": 0
+          },
+          "records": [
+            {
+              "id": 0,
+              "type": "array",
+              "items": [
+                {
+                  "$ref": 1
+                }
+              ]
+            },
+            {
+              "id": 1,
+              "type": "object",
+              "fields": [
+                [
+                  "id",
+                  "c"
+                ],
+                [
+                  "title",
+                  "C"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "graphNodeId": "state:picked",
+        "name": "picked",
+        "valueKind": "scalar",
+        "value": {
+          "version": 1,
+          "root": "",
+          "records": []
+        }
+      }
+    ],
+    "computed": [
+      {
+        "graphNodeId": "computed:templateExpression:0",
+        "name": "marklessTemplateExpression0",
+        "async": false,
+        "deriveSymbolId": "symbol:3",
+        "dependencies": [
+          {
+            "graphNodeId": "prop:props",
+            "path": [
+              "title"
+            ]
+          },
+          {
+            "graphNodeId": "state:seen",
+            "path": []
+          }
+        ],
+        "deriveOnRead": true
+      }
+    ],
+    "sharedDefinitions": []
+  },
+  "view": {
+    "version": 1,
+    "locators": [
+      {
+        "hostNodeId": "h0",
+        "strategy": "dom-order",
+        "index": 0,
+        "tagName": "article"
+      },
+      {
+        "hostNodeId": "h1",
+        "strategy": "dom-order",
+        "index": 1,
+        "tagName": "section"
+      },
+      {
+        "hostNodeId": "h2",
+        "strategy": "dom-order",
+        "index": 2,
+        "tagName": "div"
+      }
+    ],
+    "events": [
+      {
+        "hostNodeId": "h0",
+        "eventName": "click",
+        "symbolIds": [
+          "symbol:0"
+        ]
+      }
+    ],
+    "domUpdates": [
+      {
+        "hostNodeId": "h0",
+        "source": "\`\${(title) ?? ''}\${(seen) ?? ''}\`",
+        "graphNodeId": "computed:templateExpression:0",
+        "path": [],
+        "target": {
+          "kind": "text"
+        },
+        "symbolId": "symbol:1"
+      },
+      {
+        "hostNodeId": "h2",
+        "source": "picked",
+        "graphNodeId": "state:picked",
+        "path": [],
+        "target": {
+          "kind": "attribute",
+          "name": "data-picked"
+        },
+        "symbolId": "symbol:2"
+      }
+    ],
+    "behaviors": [],
+    "elementHandles": [],
+    "keyedRepeats": [
+      {
+        "id": "repeat:0",
+        "parentHostNodeId": "h1",
+        "collectionGraphNodeId": "state:cards",
+        "collectionPath": [],
+        "keyPath": [
+          "id"
+        ],
+        "itemName": "card",
+        "rowElementCount": 1,
+        "rowTemplate": {
+          "html": "<div><!--markless-slot:1--></div>",
+          "attributeSlots": [
+            {
+              "path": [
+                0
+              ],
+              "name": "data-picked",
+              "graphNodeId": "state:picked",
+              "graphPath": []
+            }
+          ]
+        },
+        "rowComponent": {
+          "componentEdgeId": "component-edge:0",
+          "componentName": "App",
+          "slotPath": [
+            0,
+            0
+          ]
+        },
+        "rowEvents": []
+      }
+    ],
+    "branches": [],
+    "asyncBoundaries": []
+  },
+  "stateScript": "<script type=\\"markless/state\\">{\\"version\\":1,\\"cells\\":[{\\"graphNodeId\\":\\"state:seen\\",\\"name\\":\\"seen\\",\\"valueKind\\":\\"scalar\\",\\"value\\":{\\"version\\":1,\\"root\\":0,\\"records\\":[]}},{\\"graphNodeId\\":\\"state:cards\\",\\"name\\":\\"cards\\",\\"valueKind\\":\\"array\\",\\"value\\":{\\"version\\":1,\\"root\\":{\\"$ref\\":0},\\"records\\":[{\\"id\\":0,\\"type\\":\\"array\\",\\"items\\":[{\\"$ref\\":1}]},{\\"id\\":1,\\"type\\":\\"object\\",\\"fields\\":[[\\"id\\",\\"c\\"],[\\"title\\",\\"C\\"]]}]}},{\\"graphNodeId\\":\\"state:picked\\",\\"name\\":\\"picked\\",\\"valueKind\\":\\"scalar\\",\\"value\\":{\\"version\\":1,\\"root\\":\\"\\",\\"records\\":[]}}],\\"computed\\":[{\\"graphNodeId\\":\\"computed:templateExpression:0\\",\\"name\\":\\"marklessTemplateExpression0\\",\\"async\\":false,\\"deriveSymbolId\\":\\"symbol:3\\",\\"dependencies\\":[{\\"graphNodeId\\":\\"prop:props\\",\\"path\\":[\\"title\\"]},{\\"graphNodeId\\":\\"state:seen\\",\\"path\\":[]}],\\"deriveOnRead\\":true}],\\"sharedDefinitions\\":[]}</script>",
+  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[{\\"hostNodeId\\":\\"h0\\",\\"strategy\\":\\"dom-order\\",\\"index\\":0,\\"tagName\\":\\"article\\"},{\\"hostNodeId\\":\\"h1\\",\\"strategy\\":\\"dom-order\\",\\"index\\":1,\\"tagName\\":\\"section\\"},{\\"hostNodeId\\":\\"h2\\",\\"strategy\\":\\"dom-order\\",\\"index\\":2,\\"tagName\\":\\"div\\"}],\\"events\\":[{\\"hostNodeId\\":\\"h0\\",\\"eventName\\":\\"click\\",\\"symbolIds\\":[\\"symbol:0\\"]}],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h0\\",\\"source\\":\\"\`\${(title) ?? ''}\${(seen) ?? ''}\`\\",\\"graphNodeId\\":\\"computed:templateExpression:0\\",\\"path\\":[],\\"target\\":{\\"kind\\":\\"text\\"},\\"symbolId\\":\\"symbol:1\\"},{\\"hostNodeId\\":\\"h2\\",\\"source\\":\\"picked\\",\\"graphNodeId\\":\\"state:picked\\",\\"path\\":[],\\"target\\":{\\"kind\\":\\"attribute\\",\\"name\\":\\"data-picked\\"},\\"symbolId\\":\\"symbol:2\\"}],\\"behaviors\\":[],\\"elementHandles\\":[],\\"keyedRepeats\\":[{\\"id\\":\\"repeat:0\\",\\"parentHostNodeId\\":\\"h1\\",\\"collectionGraphNodeId\\":\\"state:cards\\",\\"collectionPath\\":[],\\"keyPath\\":[\\"id\\"],\\"itemName\\":\\"card\\",\\"rowElementCount\\":1,\\"rowTemplate\\":{\\"html\\":\\"<div>\\\\u003C!--markless-slot:1-->\\\\u003C/div>\\",\\"attributeSlots\\":[{\\"path\\":[0],\\"name\\":\\"data-picked\\",\\"graphNodeId\\":\\"state:picked\\",\\"graphPath\\":[]}]},\\"rowComponent\\":{\\"componentEdgeId\\":\\"component-edge:0\\",\\"componentName\\":\\"App\\",\\"slotPath\\":[0,0]},\\"rowEvents\\":[]}],\\"branches\\":[],\\"asyncBoundaries\\":[]}</script>"
+}",
+    "protocolState": "{
+  "version": 1,
+  "cells": [
+    {
+      "graphNodeId": "state:seen",
+      "name": "seen",
+      "valueKind": "scalar",
+      "value": {
+        "version": 1,
+        "root": 0,
+        "records": []
+      }
+    },
+    {
+      "graphNodeId": "state:cards",
+      "name": "cards",
+      "valueKind": "array",
+      "value": {
+        "version": 1,
+        "root": {
+          "$ref": 0
+        },
+        "records": [
+          {
+            "id": 0,
+            "type": "array",
+            "items": [
+              {
+                "$ref": 1
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "type": "object",
+            "fields": [
+              [
+                "id",
+                "c"
+              ],
+              [
+                "title",
+                "C"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "graphNodeId": "state:picked",
+      "name": "picked",
+      "valueKind": "scalar",
+      "value": {
+        "version": 1,
+        "root": "",
+        "records": []
+      }
+    }
+  ],
+  "computed": [
+    {
+      "graphNodeId": "computed:templateExpression:0",
+      "name": "marklessTemplateExpression0",
+      "async": false,
+      "deriveSymbolId": "symbol:3",
+      "dependencies": [
+        {
+          "graphNodeId": "prop:props",
+          "path": [
+            "title"
+          ]
+        },
+        {
+          "graphNodeId": "state:seen",
+          "path": []
+        }
+      ],
+      "deriveOnRead": true
+    }
+  ],
+  "sharedDefinitions": []
+}",
+    "protocolView": "{
+  "version": 1,
+  "locators": [
+    {
+      "hostNodeId": "h0",
+      "strategy": "dom-order",
+      "index": 0,
+      "tagName": "article"
+    },
+    {
+      "hostNodeId": "h1",
+      "strategy": "dom-order",
+      "index": 1,
+      "tagName": "section"
+    },
+    {
+      "hostNodeId": "h2",
+      "strategy": "dom-order",
+      "index": 2,
+      "tagName": "div"
+    }
+  ],
+  "events": [
+    {
+      "hostNodeId": "h0",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ],
+  "domUpdates": [
+    {
+      "hostNodeId": "h0",
+      "source": "\`\${(title) ?? ''}\${(seen) ?? ''}\`",
+      "graphNodeId": "computed:templateExpression:0",
+      "path": [],
+      "target": {
+        "kind": "text"
+      },
+      "symbolId": "symbol:1"
+    },
+    {
+      "hostNodeId": "h2",
+      "source": "picked",
+      "graphNodeId": "state:picked",
+      "path": [],
+      "target": {
+        "kind": "attribute",
+        "name": "data-picked"
+      },
+      "symbolId": "symbol:2"
+    }
+  ],
+  "behaviors": [],
+  "elementHandles": [],
+  "keyedRepeats": [
+    {
+      "id": "repeat:0",
+      "parentHostNodeId": "h1",
+      "collectionGraphNodeId": "state:cards",
+      "collectionPath": [],
+      "keyPath": [
+        "id"
+      ],
+      "itemName": "card",
+      "rowElementCount": 1,
+      "rowTemplate": {
+        "html": "<div><!--markless-slot:1--></div>",
+        "attributeSlots": [
+          {
+            "path": [
+              0
+            ],
+            "name": "data-picked",
+            "graphNodeId": "state:picked",
+            "graphPath": []
+          }
+        ]
+      },
+      "rowComponent": {
+        "componentEdgeId": "component-edge:0",
+        "componentName": "App",
+        "slotPath": [
+          0,
+          0
+        ]
+      },
+      "rowEvents": []
+    }
+  ],
+  "branches": [],
+  "asyncBoundaries": []
+}",
+    "publicRenderPlan": "{
+  "passId": "public-render-plan",
+  "styleScopes": [],
+  "stylesheetImports": [],
+  "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/ComponentRows.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:Card",
+      "kind": "template",
+      "componentName": "Card",
+      "statics": [
+        "<article><!--markless-slot:0-->",
+        "<!--markless-slot:1-->",
+        "</article>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "article",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "prop:props",
+            "path": [
+              "title"
+            ]
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        },
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "state:seen",
+            "path": []
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              1
+            ]
+          },
+          "staticIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "repeat:repeat:0:row",
+      "kind": "repeat-row",
+      "componentName": "App",
+      "statics": [
+        "<div",
+        "><!--markless-slot:1-->",
+        "</div>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h2",
+          "tagName": "div",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "attribute",
+          "name": "data-picked",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          },
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "state:picked",
+            "path": []
+          },
+          "staticIndex": 0
+        },
+        {
+          "kind": "child-component",
+          "componentEdgeId": "component-edge:0",
+          "childComponentName": "Card",
+          "childTemplateId": "template:Card",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<section><!--markless-slot:0-->",
+        "</section>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h1",
+          "tagName": "section",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "repeat",
+          "repeatId": "repeat:0",
+          "rowTemplateId": "repeat:repeat:0:row",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "article",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "section",
+      "hostNodeId": "h1"
+    },
+    {
+      "id": "h2",
+      "tagName": "div",
+      "hostNodeId": "h2"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:seen",
+      "value": {
+        "kind": "constant",
+        "value": 0
+      }
+    },
+    {
+      "graphNodeId": "computed:templateExpression:0",
+      "value": {
+        "kind": "symbol-function",
+        "symbolId": "symbol:3"
+      }
+    },
+    {
+      "graphNodeId": "state:cards",
+      "value": {
+        "kind": "constant",
+        "value": [
+          {
+            "id": "c",
+            "title": "C"
+          }
+        ]
+      }
+    },
+    {
+      "graphNodeId": "state:picked",
+      "value": {
+        "kind": "constant",
+        "value": ""
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [
+    {
+      "repeatId": "repeat:0",
+      "parentHostNodeId": "h1",
+      "rowHostNodeId": "h2",
+      "itemName": "card",
+      "collectionGraphNodeId": "state:cards",
+      "collectionPath": [],
+      "keyPath": [
+        "id"
+      ],
+      "rowChunkId": "repeat:repeat:0:row",
+      "rowElementCount": 1,
+      "parentPath": [],
+      "directSupported": true
+    }
+  ],
+  "boundaries": [],
+  "interactions": [
+    {
+      "eventId": "event:0",
+      "hostNodeId": "h0",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ]
+}",
+    "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/ComponentRows.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:Card","kind":"template","componentName":"Card","statics":["<article><!--markless-slot:0-->","<!--markless-slot:1-->","</article>"],"hosts":[{"hostNodeId":"h0","tagName":"article","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"prop:props","path":["title"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0},{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:seen","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,1]},"staticIndex":1}]},{"id":"repeat:repeat:0:row","kind":"repeat-row","componentName":"App","statics":["<div","><!--markless-slot:1-->","</div>"],"hosts":[{"hostNodeId":"h2","tagName":"div","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"attribute","name":"data-picked","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"graph-read","graphNodeId":"state:picked","path":[]},"staticIndex":0},{"kind":"child-component","componentEdgeId":"component-edge:0","childComponentName":"Card","childTemplateId":"template:Card","coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}]},{"id":"template:App","kind":"template","componentName":"App","statics":["<section><!--markless-slot:0-->","</section>"],"hosts":[{"hostNodeId":"h1","tagName":"section","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"repeat","repeatId":"repeat:0","rowTemplateId":"repeat:repeat:0:row","coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"article","hostNodeId":"h0"},{"id":"h1","tagName":"section","hostNodeId":"h1"},{"id":"h2","tagName":"div","hostNodeId":"h2"}],"initialValues":[{"graphNodeId":"state:seen","value":{"kind":"constant","value":0}},{"graphNodeId":"computed:templateExpression:0","value":{"kind":"symbol-function","symbolId":"symbol:3"}},{"graphNodeId":"state:cards","value":{"kind":"constant","value":[{"id":"c","title":"C"}]}},{"graphNodeId":"state:picked","value":{"kind":"constant","value":""}}],"branches":[],"repeats":[{"repeatId":"repeat:0","parentHostNodeId":"h1","rowHostNodeId":"h2","itemName":"card","collectionGraphNodeId":"state:cards","collectionPath":[],"keyPath":["id"],"rowChunkId":"repeat:repeat:0:row","rowElementCount":1,"parentPath":[],"directSupported":true}],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h0","eventName":"click","symbolIds":["symbol:0"]}]};",
+    "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
+import { marklessSsrRowPlacement, marklessSsrRowSegment, marklessAssertPresentationalRowChild, marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrChildInstancePath, marklessSsrComposeState, marklessSsrRemapGraphOutput, marklessSsrSeedPropCells, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
+import { marklessCloneState, marklessSelectStateNodes, marklessStateValue } from '@markless/web/fns/state';
+import { marklessSsrReadPublicPath } from '@markless/web/fns/html';
+const marklessSsrStateValuesCard = new Map([
+	["state:seen", 0]
+]);
+const __marklessSsrComponent0 = { renderSsr: marklessRenderSsrCard };
+async function marklessRenderSsrCard(marklessSsrProps = {}, marklessSsrRenderContext) {
+	const { title } = marklessSsrProps ?? {};
+	const marklessSsrPayloadState = marklessSelectStateNodes(marklessCloneState(payloadState), [0], [0]);
+	const marklessSsrRenderStateValues = new Map(marklessSsrStateValuesCard);
+	let seen = marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, "state:seen");
+	const marklessSsrChildren = [];
+	const marklessSsrBranches = [];
+	const marklessSsrAsyncSnapshots = [];
+	marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);
+	if(typeof seen!=='undefined')marklessSsrRenderStateValues.set("state:seen",seen);
+	const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';
+	const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);const error=marklessSsrDataContext.asyncError;switch(marklessResidue.source){default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};
+	const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:"Card",templateId:"template:Card"}},idPrefix:marklessSsrIdPrefix,read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.branchSiteId){default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},selectAsyncArm:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.boundaryId){default:throw new Error('MARKLESS_SSR_DATA_BOUNDARY_MISSING: '+marklessSsrDataSlot.boundaryId);}},renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.componentEdgeId){default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});
+	const marklessSsrHtml = marklessSsrRendered.html;
+	const marklessSsrComposition = marklessSsrComposeView(marklessSsrRendered.structure, payloadView, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix);
+	const marklessSsrState = marklessSsrSeedPropCells(marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren), marklessSsrProps, [{"graphNodeId":"prop:props","keys":[],"deriveKeys":["title"]}], marklessSsrRenderContext);
+	return { html: marklessSsrHtml, state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots), view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) }, elementCount: marklessSsrComposition.elementCount, propEvents: [], externalSymbolIds: marklessSsrHandedDown(marklessSsrComposition.externalSymbolIds, marklessSsrProps), structure: marklessSsrRendered.structure, structureTokens: marklessSsrRendered.structureTokens, m(graphProps, instancePath) { marklessSsrRemapGraphOutput(this, graphProps, instancePath); } };
+}
+const marklessSsrPropEvents = [];
+const marklessSsrStateValues = new Map([
+	["state:cards", [{"id":"c","title":"C"}]],
+	["state:picked", ""]
+]);
+async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext) {
+	const marklessSsrPayloadState = marklessSelectStateNodes(marklessCloneState(payloadState), [1,2], []);
+	const marklessSsrRenderStateValues = new Map(marklessSsrStateValues);
+	(marklessSsrRenderContext?.marklessSharedInstanceValues ?? (marklessSsrRenderContext = { ...marklessSsrRenderContext, marklessSharedInstanceValues: new Map() }).marklessSharedInstanceValues);
+	let cards = marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, "state:cards");
+	let picked = marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, "state:picked");
+	const marklessSsrChildren = [];
+	const marklessSsrBranches = [];
+	const marklessSsrAsyncSnapshots = [];
+	marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);
+	if(typeof cards!=='undefined')marklessSsrRenderStateValues.set("state:cards",cards);
+	if(typeof picked!=='undefined')marklessSsrRenderStateValues.set("state:picked",picked);
+	const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';
+	const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);const card=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessResidue.source){default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};
+	const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:"App",templateId:"template:App"}},idPrefix:marklessSsrIdPrefix,sharedSeeds:marklessSsrRenderContext?.sharedSeeds,read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{const card=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.branchSiteId){default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},selectAsyncArm:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const card=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.boundaryId){default:throw new Error('MARKLESS_SSR_DATA_BOUNDARY_MISSING: '+marklessSsrDataSlot.boundaryId);}},renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const card=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.componentEdgeId){case "component-edge:0":{const marklessSsrPlacedChild=marklessSsrRowPlacement({"hostPrefix":"c0:","symbolPrefix":"c0:","graphProps":[{"name":"title","kind":"opaque","rowItem":true}],"boundSymbols":{"symbol:3":"bound:symbol%3A3:0[b=;k=repeat%3A0]"}},marklessSsrDataContext);const marklessSsrChildProps={title:(card.title)};const marklessSsrChildOutput=await __marklessSsrComponent0?.renderSsr?.(marklessSsrChildProps,{...marklessSsrRenderContext,idPrefix:marklessSsrIdPrefix+marklessSsrPlacedChild.hostPrefix,instancePath:marklessSsrChildInstancePath(marklessSsrRenderContext,marklessSsrPlacedChild)});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: component-edge:0');if(marklessSsrRowSegment(marklessSsrDataContext)===undefined){marklessAssertPresentationalRowChild(marklessSsrChildOutput,"Card");return marklessSsrChildOutput;}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});
+	const marklessSsrHtml = marklessSsrRendered.html;
+	const marklessSsrComposition = marklessSsrComposeView(marklessSsrRendered.structure, payloadView, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix);
+	const marklessSsrState = marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren);
+	return {
+		html: marklessSsrHtml,
+		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots),
+		view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) },
+		elementCount: marklessSsrComposition.elementCount,
+		m(graphProps, instancePath) { marklessSsrRemapGraphOutput(this, graphProps, instancePath); },
+		propEvents: marklessSsrPropEvents,
+		externalSymbolIds: marklessSsrHandedDown(marklessSsrComposition.externalSymbolIds, marklessSsrProps),
+		structure: marklessSsrRendered.structure,
+		structureTokens: marklessSsrRendered.structureTokens,
+		...(marklessSsrChildren.some((marklessSsrChild) => marklessSsrChild.output.keptState) ? { keptState: true } : {}),
+	};
+}",
+    "symbolModules": "symbol:0
+import { marklessWriteScalar } from "@markless/web/fns/write-scalar";
+/* scalar leaf marker: context.graph.update({ */
+export function symbol_0(context) {
+  return marklessWriteScalar(context, { graphNodeId: "state:seen", returnValue: "next", update(value) {
+    return Number(value) + 1;
+  } });
+}
+
+symbol:1
+import { marklessUpdateText } from "@markless/web/fns/update-text";
+/* text update leaf marker: type: "setText" */
+export function symbol_1(context) {
+  return marklessUpdateText(context, "h0");
+}
+
+symbol:2
+export function symbol_2(context) {
+  return { type: "setAttr", locator: context.domUpdate?.hostNodeId ?? "h2", name: "data-picked", value: context.value };
+}
+
+symbol:3
+export const authoredSource = "() => \`\${(title) ?? ''}\${(seen) ?? ''}\`";
+
+export function symbol_3(context) {
+  return \`\${context.capture.read("capture-slot:prop:Card:title#0") ?? ''}\${context.graph.read("state:seen") ?? ''}\`;
+}
+",
     "symbolResolverModule": "export const symbolManifest = 
 [1,null,null,[],[],{}]
 ;
@@ -1018,6 +2173,84 @@ function createUnknownSymbolError(id) {
   "styleScopes": [],
   "stylesheetImports": [],
   "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/GuardClauses.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<button><!--markless-slot:0-->",
+        "</button>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "button",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "state:count",
+            "path": []
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "button",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:count",
+      "value": {
+        "kind": "constant",
+        "value": 0
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": [
+    {
+      "eventId": "event:0",
+      "hostNodeId": "h0",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ]
 }",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/GuardClauses.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<button><!--markless-slot:0-->","</button>"],"hosts":[{"hostNodeId":"h0","tagName":"button","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:count","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"button","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:count","value":{"kind":"constant","value":0}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h0","eventName":"click","symbolIds":["symbol:0"]}]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
@@ -1224,6 +2457,84 @@ function createUnknownSymbolError(id) {
   "stylesheetImports": [],
   "diagnostics": []
 }",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/HelperState.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<button><!--markless-slot:0-->",
+        "</button>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "button",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "state:App.count.createCount.count",
+            "path": []
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "button",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:App.count.createCount.count",
+      "value": {
+        "kind": "constant",
+        "value": 5
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": [
+    {
+      "eventId": "event:0",
+      "hostNodeId": "h0",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ]
+}",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/HelperState.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<button><!--markless-slot:0-->","</button>"],"hosts":[{"hostNodeId":"h0","tagName":"button","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:App.count.createCount.count","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"button","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:App.count.createCount.count","value":{"kind":"constant","value":5}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h0","eventName":"click","symbolIds":["symbol:0"]}]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
 import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
@@ -1378,6 +2689,73 @@ function createUnknownSymbolError(id) {
   "styleScopes": [],
   "stylesheetImports": [],
   "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/ImportedParent.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<main><!--markless-slot:0-->",
+        "</main>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "main",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "child-component",
+          "componentEdgeId": "component-edge:0",
+          "childComponentName": "Child",
+          "childTemplateId": "template:Child",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "main",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:active",
+      "value": {
+        "kind": "constant",
+        "value": true
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": []
 }",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/ImportedParent.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<main><!--markless-slot:0-->","</main>"],"hosts":[],"slots":[{"kind":"child-component","componentEdgeId":"component-edge:0","childComponentName":"Child","childTemplateId":"template:Child","coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]}],"hosts":[],"initialValues":[{"graphNodeId":"state:active","value":{"kind":"constant","value":true}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import __marklessSsrComponent0 from "./ImportedChild.tsrx";
@@ -1643,6 +3021,139 @@ function createUnknownSymbolError(id) {
   "styleScopes": [],
   "stylesheetImports": [],
   "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/ImportedChild.tsrx",
+  "root": {
+    "componentName": "Child",
+    "templateId": "template:Child"
+  },
+  "chunks": [
+    {
+      "id": "branch:branch-site:0:arm:0",
+      "kind": "branch-arm",
+      "componentName": "Child",
+      "statics": [
+        "<em>Live</em>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h1",
+          "tagName": "em",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "branch:branch-site:0:arm:1",
+      "kind": "branch-arm",
+      "componentName": "Child",
+      "statics": [
+        "<em>Idle</em>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h2",
+          "tagName": "em",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "template:Child",
+      "kind": "template",
+      "componentName": "Child",
+      "statics": [
+        "<span><!--markless-slot:0-->",
+        "</span>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "span",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "branch",
+          "branchSiteId": "branch-site:0",
+          "armTemplateIds": [
+            "branch:branch-site:0:arm:0",
+            "branch:branch-site:0:arm:1"
+          ],
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "span",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "em",
+      "hostNodeId": "h1"
+    },
+    {
+      "id": "h2",
+      "tagName": "em",
+      "hostNodeId": "h2"
+    }
+  ],
+  "initialValues": [],
+  "branches": [
+    {
+      "branchSiteId": "branch-site:0",
+      "kind": "if",
+      "testSource": "active",
+      "testReads": [
+        {
+          "graphNodeId": "prop:props",
+          "path": [
+            "active"
+          ]
+        }
+      ],
+      "armChunkIds": [
+        "branch:branch-site:0:arm:0",
+        "branch:branch-site:0:arm:1"
+      ],
+      "anchorOrder": 0,
+      "update": "range"
+    }
+  ],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": []
 }",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/ImportedChild.tsrx","root":{"componentName":"Child","templateId":"template:Child"},"chunks":[{"id":"branch:branch-site:0:arm:0","kind":"branch-arm","componentName":"Child","statics":["<em>Live</em>"],"hosts":[{"hostNodeId":"h1","tagName":"em","coordinate":{"kind":"child-index","path":[0]}}],"slots":[]},{"id":"branch:branch-site:0:arm:1","kind":"branch-arm","componentName":"Child","statics":["<em>Idle</em>"],"hosts":[{"hostNodeId":"h2","tagName":"em","coordinate":{"kind":"child-index","path":[0]}}],"slots":[]},{"id":"template:Child","kind":"template","componentName":"Child","statics":["<span><!--markless-slot:0-->","</span>"],"hosts":[],"slots":[{"kind":"branch","branchSiteId":"branch-site:0","armTemplateIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]}],"hosts":[{"id":"h1","tagName":"em","hostNodeId":"h1"},{"id":"h2","tagName":"em","hostNodeId":"h2"}],"initialValues":[],"branches":[{"branchSiteId":"branch-site:0","kind":"if","testSource":"active","testReads":[{"graphNodeId":"prop:props","path":["active"]}],"armChunkIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"anchorOrder":0,"update":"range"}],"repeats":[],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
@@ -2026,6 +3537,264 @@ function createUnknownSymbolError(id) {
   "stylesheetImports": [],
   "diagnostics": []
 }",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/KeyedRepeat.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "repeat:repeat:0:row",
+      "kind": "repeat-row",
+      "componentName": "App",
+      "statics": [
+        "<article class=\\"",
+        "\\"><h2><!--markless-slot:1-->",
+        "</h2><button>Choose</button></article>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h2",
+          "tagName": "article",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        },
+        {
+          "hostNodeId": "h3",
+          "tagName": "h2",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "hostNodeId": "h4",
+          "tagName": "button",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0,
+              1
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "attribute",
+          "name": "class",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          },
+          "residue": {
+            "kind": "authored-expression",
+            "source": "chosen === entry.code ? 'picked' : 'plain'"
+          },
+          "alwaysPresent": true,
+          "directClassMatch": {
+            "stateGraphNodeId": "state:chosen",
+            "statePath": [],
+            "itemPath": [
+              "code"
+            ],
+            "trueClass": "picked",
+            "falseClass": "plain"
+          },
+          "staticIndex": 0
+        },
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "repeat-item",
+            "repeatId": "repeat:0",
+            "path": [
+              "title"
+            ]
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0,
+              0
+            ]
+          },
+          "staticIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<main><section><!--markless-slot:0-->",
+        "</section></main>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "main",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        },
+        {
+          "hostNodeId": "h1",
+          "tagName": "section",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "repeat",
+          "repeatId": "repeat:0",
+          "rowTemplateId": "repeat:repeat:0:row",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "main",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "section",
+      "hostNodeId": "h1"
+    },
+    {
+      "id": "h2",
+      "tagName": "article",
+      "hostNodeId": "h2"
+    },
+    {
+      "id": "h3",
+      "tagName": "h2",
+      "hostNodeId": "h3"
+    },
+    {
+      "id": "h4",
+      "tagName": "button",
+      "hostNodeId": "h4"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:entries",
+      "value": {
+        "kind": "constant",
+        "value": [
+          {
+            "code": "a",
+            "title": "Alpha"
+          }
+        ]
+      }
+    },
+    {
+      "graphNodeId": "state:chosen",
+      "value": {
+        "kind": "constant",
+        "value": "a"
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [
+    {
+      "repeatId": "repeat:0",
+      "parentHostNodeId": "h1",
+      "rowHostNodeId": "h2",
+      "itemName": "entry",
+      "collectionGraphNodeId": "state:entries",
+      "collectionPath": [],
+      "keyPath": [
+        "code"
+      ],
+      "rowChunkId": "repeat:repeat:0:row",
+      "rowElementCount": 3,
+      "parentPath": [
+        0
+      ],
+      "classWrites": [
+        {
+          "source": "chosen === entry.code ? 'picked' : 'plain'",
+          "hostPath": [],
+          "stateGraphNodeId": "state:chosen",
+          "statePath": [],
+          "itemPath": [
+            "code"
+          ],
+          "trueClass": "picked",
+          "falseClass": "plain"
+        }
+      ],
+      "eventControls": [
+        {
+          "eventName": "click",
+          "hostPath": [
+            1
+          ],
+          "handlerSource": "() => chosen = entry.code",
+          "symbolId": "symbol:0",
+          "itemContext": {
+            "kind": "keyed-repeat-item",
+            "repeatId": "repeat:0",
+            "itemName": "entry",
+            "keyPath": [
+              "code"
+            ]
+          }
+        }
+      ],
+      "directSupported": true
+    }
+  ],
+  "boundaries": [],
+  "interactions": [
+    {
+      "eventId": "event:0",
+      "hostNodeId": "h4",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ]
+}",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/KeyedRepeat.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"repeat:repeat:0:row","kind":"repeat-row","componentName":"App","statics":["<article class=\\"","\\"><h2><!--markless-slot:1-->","</h2><button>Choose</button></article>"],"hosts":[{"hostNodeId":"h4","tagName":"button","coordinate":{"kind":"child-index","path":[0,1]}}],"slots":[{"kind":"attribute","name":"class","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"chosen === entry.code ? 'picked' : 'plain'"},"alwaysPresent":true,"directClassMatch":{"stateGraphNodeId":"state:chosen","statePath":[],"itemPath":["code"],"trueClass":"picked","falseClass":"plain"},"staticIndex":0},{"kind":"text","residue":{"kind":"repeat-item","repeatId":"repeat:0","path":["title"]},"coordinate":{"kind":"comment-anchor","path":[0,0,0]},"staticIndex":1}],"inertElements":[1,1,0,0]},{"id":"template:App","kind":"template","componentName":"App","statics":["<main><section><!--markless-slot:0-->","</section></main>"],"hosts":[{"hostNodeId":"h1","tagName":"section","coordinate":{"kind":"child-index","path":[0,0]}}],"slots":[{"kind":"repeat","repeatId":"repeat:0","rowTemplateId":"repeat:repeat:0:row","coordinate":{"kind":"comment-anchor","path":[0,0,0]},"staticIndex":0}],"inertElements":[1,0,0]}],"hosts":[{"id":"h1","tagName":"section","hostNodeId":"h1"},{"id":"h4","tagName":"button","hostNodeId":"h4"}],"initialValues":[{"graphNodeId":"state:entries","value":{"kind":"constant","value":[{"code":"a","title":"Alpha"}]}},{"graphNodeId":"state:chosen","value":{"kind":"constant","value":"a"}}],"branches":[],"repeats":[{"repeatId":"repeat:0","parentHostNodeId":"h1","rowHostNodeId":"h2","itemName":"entry","collectionGraphNodeId":"state:entries","collectionPath":[],"keyPath":["code"],"rowChunkId":"repeat:repeat:0:row","rowElementCount":3,"parentPath":[0],"classWrites":[{"source":"chosen === entry.code ? 'picked' : 'plain'","hostPath":[],"stateGraphNodeId":"state:chosen","statePath":[],"itemPath":["code"],"trueClass":"picked","falseClass":"plain"}],"eventControls":[{"eventName":"click","hostPath":[1],"handlerSource":"() => chosen = entry.code","symbolId":"symbol:0","itemContext":{"kind":"keyed-repeat-item","repeatId":"repeat:0","itemName":"entry","keyPath":["code"]}}],"directSupported":true}],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h4","eventName":"click","symbolIds":["symbol:0"]}]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
 import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
@@ -2151,6 +3920,82 @@ function createUnknownSymbolError(id) {
   "styleScopes": [],
   "stylesheetImports": [],
   "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/ModuleScopeConstants.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<section",
+        "><!--markless-slot:1-->",
+        "</section>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "section",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "attribute",
+          "name": "data-mode",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          },
+          "residue": {
+            "kind": "authored-expression",
+            "source": "labels.mode"
+          },
+          "staticIndex": 0
+        },
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "authored-expression",
+            "source": "labels.title"
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 1
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "section",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": []
 }",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/ModuleScopeConstants.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<section","><!--markless-slot:1-->","</section>"],"hosts":[],"slots":[{"kind":"attribute","name":"data-mode","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"labels.mode"},"staticIndex":0},{"kind":"text","residue":{"kind":"authored-expression","source":"labels.title"},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":1}],"inertElements":[1,0,0]}],"hosts":[],"initialValues":[],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
@@ -2400,6 +4245,136 @@ function createUnknownSymbolError(id) {
   "stylesheetImports": [],
   "diagnostics": []
 }",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/PositionalRepeat.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "repeat:repeat:0:row",
+      "kind": "repeat-row",
+      "componentName": "App",
+      "statics": [
+        "<li><!--markless-slot:0-->",
+        "</li>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h1",
+          "tagName": "li",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "repeat-item",
+            "repeatId": "repeat:0",
+            "path": [
+              "label"
+            ]
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<ol><!--markless-slot:0-->",
+        "</ol>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "ol",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "repeat",
+          "repeatId": "repeat:0",
+          "rowTemplateId": "repeat:repeat:0:row",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "ol",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "li",
+      "hostNodeId": "h1"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:records",
+      "value": {
+        "kind": "constant",
+        "value": [
+          {
+            "label": "Zero"
+          }
+        ]
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [
+    {
+      "repeatId": "repeat:0",
+      "parentHostNodeId": "h0",
+      "rowHostNodeId": "h1",
+      "itemName": "record",
+      "collectionGraphNodeId": "state:records",
+      "collectionPath": [],
+      "keyPath": [],
+      "rowChunkId": "repeat:repeat:0:row",
+      "rowElementCount": 1,
+      "parentPath": [],
+      "directSupported": false
+    }
+  ],
+  "boundaries": [],
+  "interactions": []
+}",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/PositionalRepeat.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"repeat:repeat:0:row","kind":"repeat-row","componentName":"App","statics":["<li><!--markless-slot:0-->","</li>"],"hosts":[],"slots":[{"kind":"text","residue":{"kind":"repeat-item","repeatId":"repeat:0","path":["label"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]},{"id":"template:App","kind":"template","componentName":"App","statics":["<ol><!--markless-slot:0-->","</ol>"],"hosts":[{"hostNodeId":"h0","tagName":"ol","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"repeat","repeatId":"repeat:0","rowTemplateId":"repeat:repeat:0:row","coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"ol","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:records","value":{"kind":"constant","value":[{"label":"Zero"}]}}],"branches":[],"repeats":[{"repeatId":"repeat:0","parentHostNodeId":"h0","rowHostNodeId":"h1","itemName":"record","collectionGraphNodeId":"state:records","collectionPath":[],"keyPath":[],"rowChunkId":"repeat:repeat:0:row","rowElementCount":1,"parentPath":[],"directSupported":false}],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
 import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
@@ -2540,7 +4515,7 @@ function createUnknownSymbolError(id) {
                 "hostPath": [
                   0
                 ],
-                "symbolId": "bound:symbol%3A0:0"
+                "symbolId": "symbol:0"
               }
             ],
             "behaviors": [],
@@ -2564,7 +4539,7 @@ function createUnknownSymbolError(id) {
                 "hostPath": [
                   0
                 ],
-                "symbolId": "bound:symbol%3A1:0"
+                "symbolId": "symbol:1"
               }
             ],
             "behaviors": [],
@@ -2576,7 +4551,7 @@ function createUnknownSymbolError(id) {
     "asyncBoundaries": []
   },
   "stateScript": "<script type=\\"markless/state\\">{\\"version\\":1,\\"cells\\":[{\\"graphNodeId\\":\\"state:active\\",\\"name\\":\\"active\\",\\"valueKind\\":\\"scalar\\",\\"value\\":{\\"version\\":1,\\"root\\":true,\\"records\\":[]}}],\\"computed\\":[],\\"sharedDefinitions\\":[]}</script>",
-  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[],\\"events\\":[],\\"domUpdates\\":[],\\"behaviors\\":[],\\"elementHandles\\":[],\\"keyedRepeats\\":[],\\"branches\\":[{\\"id\\":\\"branch-site:0\\",\\"startAnchor\\":{\\"strategy\\":\\"dom-order-comment\\",\\"index\\":0},\\"endAnchor\\":{\\"strategy\\":\\"dom-order-comment\\",\\"index\\":1},\\"symbolId\\":\\"symbol:2\\",\\"testReads\\":[{\\"source\\":\\"active\\",\\"graphNodeId\\":\\"prop:props\\",\\"path\\":[\\"active\\"]}],\\"armRecords\\":[{\\"events\\":[],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h1\\",\\"source\\":\\"active\\",\\"graphNodeId\\":\\"prop:props\\",\\"path\\":[\\"active\\"],\\"target\\":{\\"kind\\":\\"text\\",\\"trueValue\\":\\"Live\\",\\"falseValue\\":\\"Idle\\"},\\"hostPath\\":[0],\\"symbolId\\":\\"bound:symbol%3A0:0\\"}],\\"behaviors\\":[],\\"elementHandles\\":[]},{\\"events\\":[],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h2\\",\\"source\\":\\"active\\",\\"graphNodeId\\":\\"prop:props\\",\\"path\\":[\\"active\\"],\\"target\\":{\\"kind\\":\\"text\\",\\"trueValue\\":\\"Live\\",\\"falseValue\\":\\"Idle\\"},\\"hostPath\\":[0],\\"symbolId\\":\\"bound:symbol%3A1:0\\"}],\\"behaviors\\":[],\\"elementHandles\\":[]}]}],\\"asyncBoundaries\\":[]}</script>"
+  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[],\\"events\\":[],\\"domUpdates\\":[],\\"behaviors\\":[],\\"elementHandles\\":[],\\"keyedRepeats\\":[],\\"branches\\":[{\\"id\\":\\"branch-site:0\\",\\"startAnchor\\":{\\"strategy\\":\\"dom-order-comment\\",\\"index\\":0},\\"endAnchor\\":{\\"strategy\\":\\"dom-order-comment\\",\\"index\\":1},\\"symbolId\\":\\"symbol:2\\",\\"testReads\\":[{\\"source\\":\\"active\\",\\"graphNodeId\\":\\"prop:props\\",\\"path\\":[\\"active\\"]}],\\"armRecords\\":[{\\"events\\":[],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h1\\",\\"source\\":\\"active\\",\\"graphNodeId\\":\\"prop:props\\",\\"path\\":[\\"active\\"],\\"target\\":{\\"kind\\":\\"text\\",\\"trueValue\\":\\"Live\\",\\"falseValue\\":\\"Idle\\"},\\"hostPath\\":[0],\\"symbolId\\":\\"symbol:0\\"}],\\"behaviors\\":[],\\"elementHandles\\":[]},{\\"events\\":[],\\"domUpdates\\":[{\\"hostNodeId\\":\\"h2\\",\\"source\\":\\"active\\",\\"graphNodeId\\":\\"prop:props\\",\\"path\\":[\\"active\\"],\\"target\\":{\\"kind\\":\\"text\\",\\"trueValue\\":\\"Live\\",\\"falseValue\\":\\"Idle\\"},\\"hostPath\\":[0],\\"symbolId\\":\\"symbol:1\\"}],\\"behaviors\\":[],\\"elementHandles\\":[]}]}],\\"asyncBoundaries\\":[]}</script>"
 }",
     "protocolState": "{
   "version": 1,
@@ -2643,7 +4618,7 @@ function createUnknownSymbolError(id) {
               "hostPath": [
                 0
               ],
-              "symbolId": "bound:symbol%3A0:0"
+              "symbolId": "symbol:0"
             }
           ],
           "behaviors": [],
@@ -2667,7 +4642,7 @@ function createUnknownSymbolError(id) {
               "hostPath": [
                 0
               ],
-              "symbolId": "bound:symbol%3A1:0"
+              "symbolId": "symbol:1"
             }
           ],
           "behaviors": [],
@@ -2683,6 +4658,189 @@ function createUnknownSymbolError(id) {
   "styleScopes": [],
   "stylesheetImports": [],
   "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/SameModuleChild.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "branch:branch-site:0:arm:0",
+      "kind": "branch-arm",
+      "componentName": "Badge",
+      "statics": [
+        "<em>Live</em>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h1",
+          "tagName": "em",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "branch:branch-site:0:arm:1",
+      "kind": "branch-arm",
+      "componentName": "Badge",
+      "statics": [
+        "<em>Idle</em>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h2",
+          "tagName": "em",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "template:Badge",
+      "kind": "template",
+      "componentName": "Badge",
+      "statics": [
+        "<span><!--markless-slot:0-->",
+        "</span>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "span",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "branch",
+          "branchSiteId": "branch-site:0",
+          "armTemplateIds": [
+            "branch:branch-site:0:arm:0",
+            "branch:branch-site:0:arm:1"
+          ],
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<main><!--markless-slot:0-->",
+        "</main>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h3",
+          "tagName": "main",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "child-component",
+          "componentEdgeId": "component-edge:0",
+          "childComponentName": "Badge",
+          "childTemplateId": "template:Badge",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "span",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "em",
+      "hostNodeId": "h1"
+    },
+    {
+      "id": "h2",
+      "tagName": "em",
+      "hostNodeId": "h2"
+    },
+    {
+      "id": "h3",
+      "tagName": "main",
+      "hostNodeId": "h3"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:active",
+      "value": {
+        "kind": "constant",
+        "value": true
+      }
+    }
+  ],
+  "branches": [
+    {
+      "branchSiteId": "branch-site:0",
+      "kind": "if",
+      "testSource": "active",
+      "testReads": [
+        {
+          "graphNodeId": "prop:props",
+          "path": [
+            "active"
+          ]
+        }
+      ],
+      "armChunkIds": [
+        "branch:branch-site:0:arm:0",
+        "branch:branch-site:0:arm:1"
+      ],
+      "anchorOrder": 0,
+      "update": "range"
+    }
+  ],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": []
 }",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/SameModuleChild.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"branch:branch-site:0:arm:0","kind":"branch-arm","componentName":"Badge","statics":["<em>Live</em>"],"hosts":[{"hostNodeId":"h1","tagName":"em","coordinate":{"kind":"child-index","path":[0]}}],"slots":[]},{"id":"branch:branch-site:0:arm:1","kind":"branch-arm","componentName":"Badge","statics":["<em>Idle</em>"],"hosts":[{"hostNodeId":"h2","tagName":"em","coordinate":{"kind":"child-index","path":[0]}}],"slots":[]},{"id":"template:Badge","kind":"template","componentName":"Badge","statics":["<span><!--markless-slot:0-->","</span>"],"hosts":[],"slots":[{"kind":"branch","branchSiteId":"branch-site:0","armTemplateIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]},{"id":"template:App","kind":"template","componentName":"App","statics":["<main><!--markless-slot:0-->","</main>"],"hosts":[],"slots":[{"kind":"child-component","componentEdgeId":"component-edge:0","childComponentName":"Badge","childTemplateId":"template:Badge","coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]}],"hosts":[{"id":"h1","tagName":"em","hostNodeId":"h1"},{"id":"h2","tagName":"em","hostNodeId":"h2"}],"initialValues":[{"graphNodeId":"state:active","value":{"kind":"constant","value":true}}],"branches":[{"branchSiteId":"branch-site:0","kind":"if","testSource":"active","testReads":[{"graphNodeId":"prop:props","path":["active"]}],"armChunkIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"anchorOrder":0,"update":"range"}],"repeats":[],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
@@ -2724,7 +4882,7 @@ async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext
 	if(typeof active!=='undefined')marklessSsrRenderStateValues.set("state:active",active);
 	const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';
 	const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);const error=marklessSsrDataContext.asyncError;switch(marklessResidue.source){default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};
-	const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:"App",templateId:"template:App"}},idPrefix:marklessSsrIdPrefix,sharedSeeds:marklessSsrRenderContext?.sharedSeeds,read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.branchSiteId){default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},selectAsyncArm:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.boundaryId){default:throw new Error('MARKLESS_SSR_DATA_BOUNDARY_MISSING: '+marklessSsrDataSlot.boundaryId);}},renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.componentEdgeId){case "component-edge:0":{const marklessSsrPlacedChild={"hostPrefix":"c0:","symbolPrefix":"c0:","graphProps":[{"name":"active","graphNodeId":"state:active","path":[]}],"boundSymbols":{"symbol:0":"bound:symbol%3A0:0","symbol:1":"bound:symbol%3A1:0"}};const marklessSsrChildProps={active:marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("state:active"),[])};const marklessSsrChildOutput=await __marklessSsrComponent0?.renderSsr?.(marklessSsrChildProps,{...marklessSsrRenderContext,idPrefix:marklessSsrIdPrefix+marklessSsrPlacedChild.hostPrefix,instancePath:marklessSsrChildInstancePath(marklessSsrRenderContext,marklessSsrPlacedChild)});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: component-edge:0');if(marklessSsrDataContext.repeatItem!==undefined){marklessAssertPresentationalRowChild(marklessSsrChildOutput,"Badge");return marklessSsrChildOutput;}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});
+	const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:"App",templateId:"template:App"}},idPrefix:marklessSsrIdPrefix,sharedSeeds:marklessSsrRenderContext?.sharedSeeds,read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.branchSiteId){default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},selectAsyncArm:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.boundaryId){default:throw new Error('MARKLESS_SSR_DATA_BOUNDARY_MISSING: '+marklessSsrDataSlot.boundaryId);}},renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.componentEdgeId){case "component-edge:0":{const marklessSsrPlacedChild={"hostPrefix":"c0:","symbolPrefix":"c0:","graphProps":[{"name":"active","graphNodeId":"state:active","path":[]}],"boundSymbols":{}};const marklessSsrChildProps={active:marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("state:active"),[])};const marklessSsrChildOutput=await __marklessSsrComponent0?.renderSsr?.(marklessSsrChildProps,{...marklessSsrRenderContext,idPrefix:marklessSsrIdPrefix+marklessSsrPlacedChild.hostPrefix,instancePath:marklessSsrChildInstancePath(marklessSsrRenderContext,marklessSsrPlacedChild)});if(!marklessSsrChildOutput)throw new Error('MARKLESS_SSR_DATA_CHILD_RENDER_MISSING: component-edge:0');if(marklessSsrDataContext.repeatItem!==undefined){marklessAssertPresentationalRowChild(marklessSsrChildOutput,"Badge");return marklessSsrChildOutput;}marklessSsrChildren.push({...marklessSsrPlacedChild,output:marklessSsrChildOutput,callbackProps:marklessSsrChildProps.__marklessSsrCallbacks??{}});return marklessSsrChildOutput;}default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});
 	const marklessSsrHtml = marklessSsrRendered.html;
 	const marklessSsrComposition = marklessSsrComposeView(marklessSsrRendered.structure, payloadView, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix);
 	const marklessSsrState = marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren);
@@ -2843,6 +5001,68 @@ function createUnknownSymbolError(id) {
   "styleScopes": [],
   "stylesheetImports": [],
   "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/SpreadAttributes.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<section",
+        " title=\\"Final\\">Hi</section>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "section",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "spread-attributes",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          },
+          "residue": {
+            "kind": "authored-expression",
+            "source": "meta"
+          },
+          "excludeNames": [
+            "title"
+          ],
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "section",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": []
 }",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/SpreadAttributes.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<section"," title=\\"Final\\">Hi</section>"],"hosts":[],"slots":[{"kind":"spread-attributes","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"meta"},"excludeNames":["title"],"staticIndex":0}],"inertElements":[1,0]}],"hosts":[],"initialValues":[],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
@@ -3052,6 +5272,84 @@ function createUnknownSymbolError(id) {
   "styleScopes": [],
   "stylesheetImports": [],
   "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/StateHandlers.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<button><!--markless-slot:0-->",
+        "</button>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "button",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "state:count",
+            "path": []
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "button",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:count",
+      "value": {
+        "kind": "constant",
+        "value": 0
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": [
+    {
+      "eventId": "event:0",
+      "hostNodeId": "h0",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ]
 }",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/StateHandlers.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<button><!--markless-slot:0-->","</button>"],"hosts":[{"hostNodeId":"h0","tagName":"button","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:count","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"button","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:count","value":{"kind":"constant","value":0}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h0","eventName":"click","symbolIds":["symbol:0"]}]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
@@ -3271,6 +5569,82 @@ function createUnknownSymbolError(id) {
   "stylesheetImports": [],
   "diagnostics": []
 }",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/SyncComputed.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<output><!--markless-slot:0-->",
+        "</output>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "output",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "computed:doubled",
+            "path": []
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "output",
+      "hostNodeId": "h0"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:count",
+      "value": {
+        "kind": "constant",
+        "value": 2
+      }
+    },
+    {
+      "graphNodeId": "computed:doubled",
+      "value": {
+        "kind": "symbol-function",
+        "symbolId": "symbol:1"
+      }
+    }
+  ],
+  "branches": [],
+  "repeats": [],
+  "boundaries": [],
+  "interactions": []
+}",
     "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/SyncComputed.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"template:App","kind":"template","componentName":"App","statics":["<output><!--markless-slot:0-->","</output>"],"hosts":[{"hostNodeId":"h0","tagName":"output","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"computed:doubled","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"output","hostNodeId":"h0"}],"initialValues":[{"graphNodeId":"state:count","value":{"kind":"constant","value":2}},{"graphNodeId":"computed:doubled","value":{"kind":"symbol-function","symbolId":"symbol:1"}}],"branches":[],"repeats":[],"boundaries":[],"interactions":[]};",
     "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
 import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
@@ -3323,6 +5697,949 @@ export function symbol_1(context) {
   return context.graph.read("state:count") * 2;
 }
 ",
+    "symbolResolverModule": "export const symbolManifest = 
+[1,null,null,[],[],{}]
+;
+
+const moduleUrls = symbolManifest[3];
+const exportNames = symbolManifest[4];
+const symbolRows = symbolManifest[5];
+
+export async function loadSymbol(id) {
+	const row = symbolRows[id];
+	if (!row) throw createUnknownSymbolError(id);
+	return import(/* @vite-ignore */ moduleUrls[row[0]])
+		.then((mod) => {
+			runGeneratedSymbolChunkInitializers(mod);
+			return mod[exportNames[row[1]]];
+		});
+}
+
+function runGeneratedSymbolChunkInitializers(mod) {
+	for (const name of Reflect.ownKeys(mod)) {
+		if (typeof name !== "string" || !name.startsWith("init__virtual_markless_symbol")) continue;
+		const init = mod[name];
+		if (typeof init === "function") init();
+	}
+}
+
+function createUnknownSymbolError(id) {
+	return Object.assign(new Error(\`Unknown async symbol \${id}\`), {
+		code: "MARKLESS_SYMBOL_UNKNOWN",
+		phase: "resume",
+		symbolId: String(id),
+		docsUrl: "https://markless.dev/errors/MARKLESS_SYMBOL_UNKNOWN",
+	});
+}
+",
+  },
+  "template-rows": {
+    "payloadScripts": "{
+  "state": {
+    "version": 1,
+    "cells": [
+      {
+        "graphNodeId": "state:groups",
+        "name": "groups",
+        "valueKind": "array",
+        "value": {
+          "version": 1,
+          "root": {
+            "$ref": 0
+          },
+          "records": [
+            {
+              "id": 0,
+              "type": "array",
+              "items": [
+                {
+                  "$ref": 1
+                }
+              ]
+            },
+            {
+              "id": 1,
+              "type": "object",
+              "fields": [
+                [
+                  "id",
+                  "g"
+                ],
+                [
+                  "open",
+                  true
+                ],
+                [
+                  "items",
+                  {
+                    "$ref": 2
+                  }
+                ]
+              ]
+            },
+            {
+              "id": 2,
+              "type": "array",
+              "items": [
+                {
+                  "$ref": 3
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "type": "object",
+              "fields": [
+                [
+                  "id",
+                  "i"
+                ],
+                [
+                  "label",
+                  "I"
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "graphNodeId": "state:picked",
+        "name": "picked",
+        "valueKind": "scalar",
+        "value": {
+          "version": 1,
+          "root": "",
+          "records": []
+        }
+      }
+    ],
+    "computed": [],
+    "sharedDefinitions": []
+  },
+  "view": {
+    "version": 1,
+    "locators": [
+      {
+        "hostNodeId": "h0",
+        "strategy": "dom-order",
+        "index": 0,
+        "tagName": "section"
+      },
+      {
+        "hostNodeId": "h2",
+        "strategy": "dom-order",
+        "index": 2,
+        "tagName": "button"
+      }
+    ],
+    "events": [
+      {
+        "hostNodeId": "h2",
+        "eventName": "click",
+        "symbolIds": [
+          "symbol:0"
+        ]
+      }
+    ],
+    "domUpdates": [],
+    "behaviors": [],
+    "elementHandles": [],
+    "keyedRepeats": [
+      {
+        "id": "repeat:0",
+        "parentHostNodeId": "h0",
+        "collectionGraphNodeId": "state:groups",
+        "collectionPath": [],
+        "keyPath": [
+          "id"
+        ],
+        "itemName": "group",
+        "rowElementCount": 3,
+        "rowTemplate": {
+          "html": "<div class=\\"\\"><button>Pick</button><!--markless-slot:1--><ol><!--markless-slot:2--></ol></div>",
+          "componentName": "App",
+          "attributeSlots": [
+            {
+              "path": [
+                0
+              ],
+              "name": "class",
+              "source": "picked === group.id ? 'on' : 'off'",
+              "reads": [
+                {
+                  "graphNodeId": "state:picked",
+                  "path": []
+                }
+              ]
+            }
+          ],
+          "branchSlots": [
+            {
+              "path": [
+                0,
+                1
+              ],
+              "branchId": "branch-site:0",
+              "arms": [
+                {
+                  "html": "<b><!--markless-slot:0--></b>",
+                  "textSlots": [
+                    {
+                      "path": [
+                        0,
+                        0
+                      ],
+                      "graphNodeId": "state:picked",
+                      "graphPath": []
+                    }
+                  ]
+                },
+                {
+                  "html": "<i>shut</i>"
+                }
+              ],
+              "source": "group.open"
+            }
+          ]
+        },
+        "rowEvents": [
+          {
+            "hostPath": [
+              0
+            ],
+            "eventName": "click",
+            "symbolIds": [
+              "symbol:0"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "repeat:1",
+        "parentHostNodeId": "h0",
+        "enclosingRow": {
+          "repeatId": "repeat:0",
+          "parentHostPath": [
+            2
+          ],
+          "itemPath": [
+            "items"
+          ]
+        },
+        "collectionGraphNodeId": "state:groups",
+        "collectionPath": [
+          "*",
+          "items"
+        ],
+        "keyPath": [
+          "id"
+        ],
+        "itemName": "entry",
+        "rowElementCount": 1,
+        "rowTemplate": {
+          "html": "<li><!--markless-slot:0--></li>",
+          "textSlots": [
+            {
+              "path": [
+                0,
+                0
+              ],
+              "itemPath": [
+                "label"
+              ]
+            }
+          ]
+        },
+        "rowEvents": []
+      }
+    ],
+    "branches": [],
+    "asyncBoundaries": []
+  },
+  "stateScript": "<script type=\\"markless/state\\">{\\"version\\":1,\\"cells\\":[{\\"graphNodeId\\":\\"state:groups\\",\\"name\\":\\"groups\\",\\"valueKind\\":\\"array\\",\\"value\\":{\\"version\\":1,\\"root\\":{\\"$ref\\":0},\\"records\\":[{\\"id\\":0,\\"type\\":\\"array\\",\\"items\\":[{\\"$ref\\":1}]},{\\"id\\":1,\\"type\\":\\"object\\",\\"fields\\":[[\\"id\\",\\"g\\"],[\\"open\\",true],[\\"items\\",{\\"$ref\\":2}]]},{\\"id\\":2,\\"type\\":\\"array\\",\\"items\\":[{\\"$ref\\":3}]},{\\"id\\":3,\\"type\\":\\"object\\",\\"fields\\":[[\\"id\\",\\"i\\"],[\\"label\\",\\"I\\"]]}]}},{\\"graphNodeId\\":\\"state:picked\\",\\"name\\":\\"picked\\",\\"valueKind\\":\\"scalar\\",\\"value\\":{\\"version\\":1,\\"root\\":\\"\\",\\"records\\":[]}}],\\"computed\\":[],\\"sharedDefinitions\\":[]}</script>",
+  "viewScript": "<script type=\\"markless/view\\">{\\"version\\":1,\\"locators\\":[{\\"hostNodeId\\":\\"h0\\",\\"strategy\\":\\"dom-order\\",\\"index\\":0,\\"tagName\\":\\"section\\"},{\\"hostNodeId\\":\\"h2\\",\\"strategy\\":\\"dom-order\\",\\"index\\":2,\\"tagName\\":\\"button\\"}],\\"events\\":[{\\"hostNodeId\\":\\"h2\\",\\"eventName\\":\\"click\\",\\"symbolIds\\":[\\"symbol:0\\"]}],\\"domUpdates\\":[],\\"behaviors\\":[],\\"elementHandles\\":[],\\"keyedRepeats\\":[{\\"id\\":\\"repeat:0\\",\\"parentHostNodeId\\":\\"h0\\",\\"collectionGraphNodeId\\":\\"state:groups\\",\\"collectionPath\\":[],\\"keyPath\\":[\\"id\\"],\\"itemName\\":\\"group\\",\\"rowElementCount\\":3,\\"rowTemplate\\":{\\"html\\":\\"<div class=\\\\\\"\\\\\\"><button>Pick\\\\u003C/button>\\\\u003C!--markless-slot:1--><ol>\\\\u003C!--markless-slot:2-->\\\\u003C/ol>\\\\u003C/div>\\",\\"componentName\\":\\"App\\",\\"attributeSlots\\":[{\\"path\\":[0],\\"name\\":\\"class\\",\\"source\\":\\"picked === group.id ? 'on' : 'off'\\",\\"reads\\":[{\\"graphNodeId\\":\\"state:picked\\",\\"path\\":[]}]}],\\"branchSlots\\":[{\\"path\\":[0,1],\\"branchId\\":\\"branch-site:0\\",\\"arms\\":[{\\"html\\":\\"<b>\\\\u003C!--markless-slot:0-->\\\\u003C/b>\\",\\"textSlots\\":[{\\"path\\":[0,0],\\"graphNodeId\\":\\"state:picked\\",\\"graphPath\\":[]}]},{\\"html\\":\\"<i>shut\\\\u003C/i>\\"}],\\"source\\":\\"group.open\\"}]},\\"rowEvents\\":[{\\"hostPath\\":[0],\\"eventName\\":\\"click\\",\\"symbolIds\\":[\\"symbol:0\\"]}]},{\\"id\\":\\"repeat:1\\",\\"parentHostNodeId\\":\\"h0\\",\\"enclosingRow\\":{\\"repeatId\\":\\"repeat:0\\",\\"parentHostPath\\":[2],\\"itemPath\\":[\\"items\\"]},\\"collectionGraphNodeId\\":\\"state:groups\\",\\"collectionPath\\":[\\"*\\",\\"items\\"],\\"keyPath\\":[\\"id\\"],\\"itemName\\":\\"entry\\",\\"rowElementCount\\":1,\\"rowTemplate\\":{\\"html\\":\\"<li>\\\\u003C!--markless-slot:0-->\\\\u003C/li>\\",\\"textSlots\\":[{\\"path\\":[0,0],\\"itemPath\\":[\\"label\\"]}]},\\"rowEvents\\":[]}],\\"branches\\":[],\\"asyncBoundaries\\":[]}</script>"
+}",
+    "protocolState": "{
+  "version": 1,
+  "cells": [
+    {
+      "graphNodeId": "state:groups",
+      "name": "groups",
+      "valueKind": "array",
+      "value": {
+        "version": 1,
+        "root": {
+          "$ref": 0
+        },
+        "records": [
+          {
+            "id": 0,
+            "type": "array",
+            "items": [
+              {
+                "$ref": 1
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "type": "object",
+            "fields": [
+              [
+                "id",
+                "g"
+              ],
+              [
+                "open",
+                true
+              ],
+              [
+                "items",
+                {
+                  "$ref": 2
+                }
+              ]
+            ]
+          },
+          {
+            "id": 2,
+            "type": "array",
+            "items": [
+              {
+                "$ref": 3
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "type": "object",
+            "fields": [
+              [
+                "id",
+                "i"
+              ],
+              [
+                "label",
+                "I"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "graphNodeId": "state:picked",
+      "name": "picked",
+      "valueKind": "scalar",
+      "value": {
+        "version": 1,
+        "root": "",
+        "records": []
+      }
+    }
+  ],
+  "computed": [],
+  "sharedDefinitions": []
+}",
+    "protocolView": "{
+  "version": 1,
+  "locators": [
+    {
+      "hostNodeId": "h0",
+      "strategy": "dom-order",
+      "index": 0,
+      "tagName": "section"
+    },
+    {
+      "hostNodeId": "h2",
+      "strategy": "dom-order",
+      "index": 2,
+      "tagName": "button"
+    }
+  ],
+  "events": [
+    {
+      "hostNodeId": "h2",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ],
+  "domUpdates": [],
+  "behaviors": [],
+  "elementHandles": [],
+  "keyedRepeats": [
+    {
+      "id": "repeat:0",
+      "parentHostNodeId": "h0",
+      "collectionGraphNodeId": "state:groups",
+      "collectionPath": [],
+      "keyPath": [
+        "id"
+      ],
+      "itemName": "group",
+      "rowElementCount": 3,
+      "rowTemplate": {
+        "html": "<div class=\\"\\"><button>Pick</button><!--markless-slot:1--><ol><!--markless-slot:2--></ol></div>",
+        "componentName": "App",
+        "attributeSlots": [
+          {
+            "path": [
+              0
+            ],
+            "name": "class",
+            "source": "picked === group.id ? 'on' : 'off'",
+            "reads": [
+              {
+                "graphNodeId": "state:picked",
+                "path": []
+              }
+            ]
+          }
+        ],
+        "branchSlots": [
+          {
+            "path": [
+              0,
+              1
+            ],
+            "branchId": "branch-site:0",
+            "arms": [
+              {
+                "html": "<b><!--markless-slot:0--></b>",
+                "textSlots": [
+                  {
+                    "path": [
+                      0,
+                      0
+                    ],
+                    "graphNodeId": "state:picked",
+                    "graphPath": []
+                  }
+                ]
+              },
+              {
+                "html": "<i>shut</i>"
+              }
+            ],
+            "source": "group.open"
+          }
+        ]
+      },
+      "rowEvents": [
+        {
+          "hostPath": [
+            0
+          ],
+          "eventName": "click",
+          "symbolIds": [
+            "symbol:0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repeat:1",
+      "parentHostNodeId": "h0",
+      "enclosingRow": {
+        "repeatId": "repeat:0",
+        "parentHostPath": [
+          2
+        ],
+        "itemPath": [
+          "items"
+        ]
+      },
+      "collectionGraphNodeId": "state:groups",
+      "collectionPath": [
+        "*",
+        "items"
+      ],
+      "keyPath": [
+        "id"
+      ],
+      "itemName": "entry",
+      "rowElementCount": 1,
+      "rowTemplate": {
+        "html": "<li><!--markless-slot:0--></li>",
+        "textSlots": [
+          {
+            "path": [
+              0,
+              0
+            ],
+            "itemPath": [
+              "label"
+            ]
+          }
+        ]
+      },
+      "rowEvents": []
+    }
+  ],
+  "branches": [],
+  "asyncBoundaries": []
+}",
+    "publicRenderPlan": "{
+  "passId": "public-render-plan",
+  "styleScopes": [],
+  "stylesheetImports": [],
+  "diagnostics": []
+}",
+    "renderData": "{
+  "passId": "render-data",
+  "filename": "src/TemplateRows.tsrx",
+  "root": {
+    "componentName": "App",
+    "templateId": "template:App"
+  },
+  "chunks": [
+    {
+      "id": "branch:branch-site:0:arm:0",
+      "kind": "branch-arm",
+      "componentName": "App",
+      "statics": [
+        "<b><!--markless-slot:0-->",
+        "</b>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h3",
+          "tagName": "b",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "graph-read",
+            "graphNodeId": "state:picked",
+            "path": []
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "branch:branch-site:0:arm:1",
+      "kind": "branch-arm",
+      "componentName": "App",
+      "statics": [
+        "<i>shut</i>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h4",
+          "tagName": "i",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": []
+    },
+    {
+      "id": "repeat:repeat:1:row",
+      "kind": "repeat-row",
+      "componentName": "App",
+      "statics": [
+        "<li><!--markless-slot:0-->",
+        "</li>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h6",
+          "tagName": "li",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "text",
+          "residue": {
+            "kind": "repeat-item",
+            "repeatId": "repeat:1",
+            "path": [
+              "label"
+            ]
+          },
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "repeat:repeat:0:row",
+      "kind": "repeat-row",
+      "componentName": "App",
+      "statics": [
+        "<div class=\\"",
+        "\\"><button>Pick</button><!--markless-slot:1-->",
+        "<ol><!--markless-slot:2-->",
+        "</ol></div>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h1",
+          "tagName": "div",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        },
+        {
+          "hostNodeId": "h2",
+          "tagName": "button",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "hostNodeId": "h5",
+          "tagName": "ol",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0,
+              2
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "attribute",
+          "name": "class",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          },
+          "residue": {
+            "kind": "authored-expression",
+            "source": "picked === group.id ? 'on' : 'off'"
+          },
+          "alwaysPresent": true,
+          "directClassMatch": {
+            "stateGraphNodeId": "state:picked",
+            "statePath": [],
+            "itemPath": [
+              "id"
+            ],
+            "trueClass": "on",
+            "falseClass": "off"
+          },
+          "staticIndex": 0
+        },
+        {
+          "kind": "branch",
+          "branchSiteId": "branch-site:0",
+          "armTemplateIds": [
+            "branch:branch-site:0:arm:0",
+            "branch:branch-site:0:arm:1"
+          ],
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              1
+            ]
+          },
+          "staticIndex": 1
+        },
+        {
+          "kind": "repeat",
+          "repeatId": "repeat:1",
+          "rowTemplateId": "repeat:repeat:1:row",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              2,
+              0
+            ]
+          },
+          "staticIndex": 2
+        }
+      ]
+    },
+    {
+      "id": "template:App",
+      "kind": "template",
+      "componentName": "App",
+      "statics": [
+        "<section><!--markless-slot:0-->",
+        "</section>"
+      ],
+      "hosts": [
+        {
+          "hostNodeId": "h0",
+          "tagName": "section",
+          "coordinate": {
+            "kind": "child-index",
+            "path": [
+              0
+            ]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "kind": "repeat",
+          "repeatId": "repeat:0",
+          "rowTemplateId": "repeat:repeat:0:row",
+          "coordinate": {
+            "kind": "comment-anchor",
+            "path": [
+              0,
+              0
+            ]
+          },
+          "staticIndex": 0
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    {
+      "id": "h0",
+      "tagName": "section",
+      "hostNodeId": "h0"
+    },
+    {
+      "id": "h1",
+      "tagName": "div",
+      "hostNodeId": "h1"
+    },
+    {
+      "id": "h2",
+      "tagName": "button",
+      "hostNodeId": "h2"
+    },
+    {
+      "id": "h3",
+      "tagName": "b",
+      "hostNodeId": "h3"
+    },
+    {
+      "id": "h4",
+      "tagName": "i",
+      "hostNodeId": "h4"
+    },
+    {
+      "id": "h5",
+      "tagName": "ol",
+      "hostNodeId": "h5"
+    },
+    {
+      "id": "h6",
+      "tagName": "li",
+      "hostNodeId": "h6"
+    }
+  ],
+  "initialValues": [
+    {
+      "graphNodeId": "state:groups",
+      "value": {
+        "kind": "constant",
+        "value": [
+          {
+            "id": "g",
+            "open": true,
+            "items": [
+              {
+                "id": "i",
+                "label": "I"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "graphNodeId": "state:picked",
+      "value": {
+        "kind": "constant",
+        "value": ""
+      }
+    }
+  ],
+  "branches": [
+    {
+      "branchSiteId": "branch-site:0",
+      "kind": "if",
+      "testSource": "group.open",
+      "testReads": [],
+      "armChunkIds": [
+        "branch:branch-site:0:arm:0",
+        "branch:branch-site:0:arm:1"
+      ],
+      "anchorOrder": 0,
+      "update": "range"
+    }
+  ],
+  "repeats": [
+    {
+      "repeatId": "repeat:0",
+      "parentHostNodeId": "h0",
+      "rowHostNodeId": "h1",
+      "itemName": "group",
+      "collectionGraphNodeId": "state:groups",
+      "collectionPath": [],
+      "keyPath": [
+        "id"
+      ],
+      "rowChunkId": "repeat:repeat:0:row",
+      "rowElementCount": 3,
+      "parentPath": [],
+      "classWrites": [
+        {
+          "source": "picked === group.id ? 'on' : 'off'",
+          "hostPath": [],
+          "stateGraphNodeId": "state:picked",
+          "statePath": [],
+          "itemPath": [
+            "id"
+          ],
+          "trueClass": "on",
+          "falseClass": "off"
+        }
+      ],
+      "eventControls": [
+        {
+          "eventName": "click",
+          "hostPath": [
+            0
+          ],
+          "handlerSource": "() => picked = group.id",
+          "symbolId": "symbol:0",
+          "itemContext": {
+            "kind": "keyed-repeat-item",
+            "repeatId": "repeat:0",
+            "itemName": "group",
+            "keyPath": [
+              "id"
+            ]
+          }
+        }
+      ],
+      "directSupported": true
+    },
+    {
+      "repeatId": "repeat:1",
+      "parentHostNodeId": "h5",
+      "rowHostNodeId": "h6",
+      "itemName": "entry",
+      "collectionSource": "group.items",
+      "collectionPath": [],
+      "keyPath": [
+        "id"
+      ],
+      "rowChunkId": "repeat:repeat:1:row",
+      "rowElementCount": 1,
+      "directSupported": false
+    }
+  ],
+  "boundaries": [],
+  "interactions": [
+    {
+      "eventId": "event:0",
+      "hostNodeId": "h2",
+      "eventName": "click",
+      "symbolIds": [
+        "symbol:0"
+      ]
+    }
+  ]
+}",
+    "renderDataModuleSource": "export const marklessRenderData = {"passId":"render-data","filename":"src/TemplateRows.tsrx","root":{"componentName":"App","templateId":"template:App"},"chunks":[{"id":"branch:branch-site:0:arm:0","kind":"branch-arm","componentName":"App","statics":["<b><!--markless-slot:0-->","</b>"],"hosts":[],"slots":[{"kind":"text","residue":{"kind":"graph-read","graphNodeId":"state:picked","path":[]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]},{"id":"branch:branch-site:0:arm:1","kind":"branch-arm","componentName":"App","statics":["<i>shut</i>"],"hosts":[],"slots":[],"inertElements":[1]},{"id":"repeat:repeat:1:row","kind":"repeat-row","componentName":"App","statics":["<li><!--markless-slot:0-->","</li>"],"hosts":[],"slots":[{"kind":"text","residue":{"kind":"repeat-item","repeatId":"repeat:1","path":["label"]},"coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}],"inertElements":[1,0]},{"id":"repeat:repeat:0:row","kind":"repeat-row","componentName":"App","statics":["<div class=\\"","\\"><button>Pick</button><!--markless-slot:1-->","<ol><!--markless-slot:2-->","</ol></div>"],"hosts":[{"hostNodeId":"h2","tagName":"button","coordinate":{"kind":"child-index","path":[0,0]}}],"slots":[{"kind":"attribute","name":"class","coordinate":{"kind":"child-index","path":[0]},"residue":{"kind":"authored-expression","source":"picked === group.id ? 'on' : 'off'"},"alwaysPresent":true,"directClassMatch":{"stateGraphNodeId":"state:picked","statePath":[],"itemPath":["id"],"trueClass":"on","falseClass":"off"},"staticIndex":0},{"kind":"branch","branchSiteId":"branch-site:0","armTemplateIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"coordinate":{"kind":"comment-anchor","path":[0,1]},"staticIndex":1},{"kind":"repeat","repeatId":"repeat:1","rowTemplateId":"repeat:repeat:1:row","coordinate":{"kind":"comment-anchor","path":[0,2,0]},"staticIndex":2}],"inertElements":[1,0,0,1,0]},{"id":"template:App","kind":"template","componentName":"App","statics":["<section><!--markless-slot:0-->","</section>"],"hosts":[{"hostNodeId":"h0","tagName":"section","coordinate":{"kind":"child-index","path":[0]}}],"slots":[{"kind":"repeat","repeatId":"repeat:0","rowTemplateId":"repeat:repeat:0:row","coordinate":{"kind":"comment-anchor","path":[0,0]},"staticIndex":0}]}],"hosts":[{"id":"h0","tagName":"section","hostNodeId":"h0"},{"id":"h2","tagName":"button","hostNodeId":"h2"}],"initialValues":[{"graphNodeId":"state:groups","value":{"kind":"constant","value":[{"id":"g","open":true,"items":[{"id":"i","label":"I"}]}]}},{"graphNodeId":"state:picked","value":{"kind":"constant","value":""}}],"branches":[{"branchSiteId":"branch-site:0","kind":"if","testSource":"group.open","testReads":[],"armChunkIds":["branch:branch-site:0:arm:0","branch:branch-site:0:arm:1"],"anchorOrder":0,"update":"range"}],"repeats":[{"repeatId":"repeat:0","parentHostNodeId":"h0","rowHostNodeId":"h1","itemName":"group","collectionGraphNodeId":"state:groups","collectionPath":[],"keyPath":["id"],"rowChunkId":"repeat:repeat:0:row","rowElementCount":3,"parentPath":[],"classWrites":[{"source":"picked === group.id ? 'on' : 'off'","hostPath":[],"stateGraphNodeId":"state:picked","statePath":[],"itemPath":["id"],"trueClass":"on","falseClass":"off"}],"eventControls":[{"eventName":"click","hostPath":[0],"handlerSource":"() => picked = group.id","symbolId":"symbol:0","itemContext":{"kind":"keyed-repeat-item","repeatId":"repeat:0","itemName":"group","keyPath":["id"]}}],"directSupported":true},{"repeatId":"repeat:1","parentHostNodeId":"h5","rowHostNodeId":"h6","itemName":"entry","collectionSource":"group.items","collectionPath":[],"keyPath":["id"],"rowChunkId":"repeat:repeat:1:row","rowElementCount":1,"directSupported":false}],"boundaries":[],"interactions":[{"eventId":"event:0","hostNodeId":"h2","eventName":"click","symbolIds":["symbol:0"]}]};",
+    "ssrModuleSource": "import { renderSsrData } from '@markless/web/fns/ssr-data';
+import { marklessSsrAttachSnapshots, marklessSsrMergeBranches, marklessSsrComposeState, marklessSsrComposeView, marklessSsrHandedDown } from '@markless/web/fns/ssr';
+import { marklessCloneState, marklessStateValue } from '@markless/web/fns/state';
+import { marklessSsrReadPublicPath } from '@markless/web/fns/html';
+const marklessSsrPropEvents = [];
+const marklessSsrStateValues = new Map([
+	["state:groups", [{"id":"g","open":true,"items":[{"id":"i","label":"I"}]}]],
+	["state:picked", ""]
+]);
+async function marklessRenderSsr(marklessSsrProps = {}, marklessSsrRenderContext) {
+	const marklessSsrPayloadState = marklessCloneState(payloadState);
+	const marklessSsrRenderStateValues = new Map(marklessSsrStateValues);
+	let groups = marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, "state:groups");
+	let picked = marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, "state:picked");
+	const marklessSsrChildren = [];
+	const marklessSsrBranches = [];
+	const marklessSsrAsyncSnapshots = [];
+	marklessSsrRenderStateValues.set('prop:props',marklessSsrProps);
+	if(typeof groups!=='undefined')marklessSsrRenderStateValues.set("state:groups",groups);
+	if(typeof picked!=='undefined')marklessSsrRenderStateValues.set("state:picked",picked);
+	const marklessSsrIdPrefix=marklessSsrRenderContext?.idPrefix??'';
+	const marklessSsrReadData=(marklessResidue,marklessSsrDataContext)=>{if(marklessResidue.kind==='graph-read')return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(marklessResidue.graphNodeId),marklessResidue.path);if(marklessResidue.kind==='repeat-item')return marklessSsrReadPublicPath(marklessSsrDataContext.repeatItem,marklessResidue.path);const group=((r)=>{for(;r;r=r.repeatOuter)if(r.repeatId===undefined||["repeat:0"].includes(r.repeatId))return r.repeatItem;return marklessSsrDataContext.repeatItem;})(marklessSsrDataContext);const entry=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessResidue.source){case "picked === group.id ? 'on' : 'off'":return (picked === group.id ? 'on' : 'off');default:throw new Error('MARKLESS_SSR_DATA_RESIDUE_MISSING: '+marklessResidue.source);}};
+	const marklessSsrRendered=await renderSsrData({renderData:{...marklessRenderData,root:{componentName:"App",templateId:"template:App"}},idPrefix:marklessSsrIdPrefix,read:marklessSsrReadData,selectBranchArm:(marklessSsrDataSlot,marklessSsrDataContext)=>{const group=((r)=>{for(;r;r=r.repeatOuter)if(r.repeatId===undefined||["repeat:0"].includes(r.repeatId))return r.repeatItem;return marklessSsrDataContext.repeatItem;})(marklessSsrDataContext);const entry=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.branchSiteId){case "branch-site:0":{const marklessSsrArm=((group.open)?0:1);marklessSsrBranches.push({id:marklessSsrDataSlot.branchSiteId,takenArm:marklessSsrArm});return marklessSsrArm;}default:throw new Error('MARKLESS_SSR_DATA_BRANCH_MISSING: '+marklessSsrDataSlot.branchSiteId);}},repeatItems:(marklessSsrDataSlot,marklessSsrDataContext)=>{const group=((r)=>{for(;r;r=r.repeatOuter)if(r.repeatId===undefined||["repeat:0"].includes(r.repeatId))return r.repeatItem;return marklessSsrDataContext.repeatItem;})(marklessSsrDataContext);const entry=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.repeatId){case "repeat:0":return marklessSsrReadPublicPath(marklessSsrRenderStateValues.get("state:groups"),[]);case "repeat:1":return (group.items);default:throw new Error('MARKLESS_SSR_DATA_REPEAT_MISSING: '+marklessSsrDataSlot.repeatId);}},selectAsyncArm:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const group=((r)=>{for(;r;r=r.repeatOuter)if(r.repeatId===undefined||["repeat:0"].includes(r.repeatId))return r.repeatItem;return marklessSsrDataContext.repeatItem;})(marklessSsrDataContext);const entry=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.boundaryId){default:throw new Error('MARKLESS_SSR_DATA_BOUNDARY_MISSING: '+marklessSsrDataSlot.boundaryId);}},renderChild:async(marklessSsrDataSlot,marklessSsrDataContext)=>{const group=((r)=>{for(;r;r=r.repeatOuter)if(r.repeatId===undefined||["repeat:0"].includes(r.repeatId))return r.repeatItem;return marklessSsrDataContext.repeatItem;})(marklessSsrDataContext);const entry=marklessSsrDataContext.repeatItem;const error=marklessSsrDataContext.asyncError;switch(marklessSsrDataSlot.componentEdgeId){default:throw new Error('MARKLESS_SSR_DATA_CHILD_MISSING: '+marklessSsrDataSlot.componentEdgeId);}}});
+	const marklessSsrHtml = marklessSsrRendered.html;
+	const marklessSsrComposition = marklessSsrComposeView(marklessSsrRendered.structure, payloadView, marklessSsrChildren, marklessSsrAsyncSnapshots, marklessSsrIdPrefix);
+	const marklessSsrState = marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren);
+	return {
+		html: marklessSsrHtml,
+		state: marklessSsrAttachSnapshots(marklessSsrState, marklessSsrAsyncSnapshots),
+		view: { ...marklessSsrComposition.view, branches: marklessSsrMergeBranches(marklessSsrComposition.view.branches, marklessSsrBranches) },
+		elementCount: marklessSsrComposition.elementCount,
+		propEvents: marklessSsrPropEvents,
+		externalSymbolIds: marklessSsrHandedDown(marklessSsrComposition.externalSymbolIds, marklessSsrProps),
+		structure: marklessSsrRendered.structure,
+		structureTokens: marklessSsrRendered.structureTokens,
+		...(marklessSsrChildren.some((marklessSsrChild) => marklessSsrChild.output.keptState) ? { keptState: true } : {}),
+	};
+}",
+    "symbolModules": "symbol:0
+import { marklessWriteScalar } from "@markless/web/fns/write-scalar";
+/* scalar leaf marker: context.graph.update({ */
+export function symbol_0(context) {
+  return marklessWriteScalar(context, { graphNodeId: "state:picked", value: context.locals?.group?.id });
+}
+
+symbol:1
+import { marklessUpdateText } from "@markless/web/fns/update-text";
+/* text update leaf marker: type: "setText" */
+export function symbol_1(context) {
+  return marklessUpdateText(context, "h3");
+}",
     "symbolResolverModule": "export const symbolManifest = 
 [1,null,null,[],[],{}]
 ;

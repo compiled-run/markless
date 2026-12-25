@@ -54,7 +54,8 @@ export function createBehaviorRuntime(input: {
 }) {
 	const hostCleanups = new Map<string, HostCleanup[]>(),
 		behaviorRecordsByHostId = groupBehaviorRecords(input.view.behaviors),
-		activeBehaviorHosts = new Set<string>(),
+		// Each active host's latest activation: a slower, earlier one finds another here.
+		activeBehaviorHosts = new Map<string, object>(),
 		runsWithUpdate = new Map<ResumeBehaviorRecord, BehaviorRun>(),
 		recordsDueForUpdate = new Set<ResumeBehaviorRecord>();
 	let visibilityObserver: ResumeVisibilityObserver | undefined,
@@ -126,22 +127,27 @@ export function createBehaviorRuntime(input: {
 		if (!element) return;
 		const records = behaviorRecordsByHostId.get(hostNodeId) ?? [];
 		if (records.length === 0) return;
-		activeBehaviorHosts.add(hostNodeId);
+		const activation = {};
+		activeBehaviorHosts.set(hostNodeId, activation);
 		runHostCleanups(hostNodeId, 'behavior');
 		for (const record of records) runsWithUpdate.delete(record);
 		try {
 			for (const record of records) {
 				if (!record.symbolId) continue;
 				const symbol = await input.loadSymbol(record.symbolId);
-				const result = await symbol({
-					graph: input.graph,
-					element,
-					getElementHandle: input.elementHandles.get,
-					behaviorInputs: behaviorInputs(record, input.graph),
+				await untilAuthorWaits(async (releaseQueue) => {
+					const result = await symbol({
+						graph: input.graph,
+						element,
+						getElementHandle: input.elementHandles.get,
+						behaviorInputs: behaviorInputs(record, input.graph),
+						releaseQueue,
+					});
+					const run = behaviorRun(result);
+					if (activeBehaviorHosts.get(hostNodeId) !== activation) return void run?.cleanup?.();
+					if (run?.cleanup) storeHostCleanup(hostNodeId, 'behavior', () => void run.cleanup!());
+					if (run?.update) runsWithUpdate.set(record, run);
 				});
-				const run = behaviorRun(result);
-				if (run?.cleanup) storeHostCleanup(hostNodeId, 'behavior', () => void run.cleanup!());
-				if (run?.update) runsWithUpdate.set(record, run);
 			}
 		} finally {
 			if (options.flush !== false) await input.flushRuntimeGraph();
@@ -276,6 +282,20 @@ export function createBehaviorRuntime(input: {
 		runHostCleanups,
 		disconnect,
 	};
+}
+
+// Resolves when the run ends or reaches an await its author wrote: the page must not wait for what the author waits for.
+function untilAuthorWaits(run: (releaseQueue: () => void) => Promise<void>): Promise<void> {
+	return new Promise((resolve, reject) => {
+		let isReleased = false;
+		run(() => {
+			isReleased = true;
+			resolve();
+		}).then(resolve, (error) => {
+			if (isReleased) throw error;
+			reject(error);
+		});
+	});
 }
 
 export function behaviorRun(result: unknown): BehaviorRun | undefined {

@@ -162,6 +162,8 @@ export type ArmHostPlacement = {
 	readonly path: ReadonlyArray<number> | null;
 	/** The props of the child this host belongs to; empty for the arm's own hosts. */
 	readonly props: ReadonlyMap<string, ArmChildProp>;
+	/** The component edges from the arm's own component down to the one holding this host. */
+	readonly componentEdgePath: ReadonlyArray<string>;
 };
 
 export function armHostPaths(
@@ -178,13 +180,14 @@ export function armHostPaths(
 	const imports = semanticGraph && interfaces
 		? { componentEdges: semanticGraph.componentEdges, importedModuleInterfaces: interfaces }
 		: {};
-	collect(chunkId, [], noProps, new Set());
+	collect(chunkId, [], noProps, [], new Set());
 	return paths;
 
 	function collect(
 		id: string,
 		offset: ReadonlyArray<number>,
 		props: ReadonlyMap<string, ArmChildProp>,
+		componentEdgePath: ReadonlyArray<string>,
 		seen: Set<string>,
 	): void {
 		if (seen.has(id)) return;
@@ -197,7 +200,7 @@ export function armHostPaths(
 			return address && (offset.length ? [...offset, ...address.slice(1)] : address);
 		};
 		for (const host of chunk.hosts)
-			paths.set(host.hostNodeId, { path: at(host.coordinate.path), props });
+			paths.set(host.hostNodeId, { path: at(host.coordinate.path), props, componentEdgePath });
 		for (const slot of chunk.slots) {
 			if (slot.kind !== 'child-component') continue;
 			const descent = armChildDescent(renderData, semanticGraph, slot, interfaces);
@@ -205,7 +208,8 @@ export function armHostPaths(
 			// module publishes arm material only for markup nothing here wired.
 			if (!descent || descent.imported) continue;
 			const placed = at(slot.coordinate.path);
-			if (placed) collect(descent.chunkId, placed, descent.props, seen);
+			if (placed)
+				collect(descent.chunkId, placed, descent.props, [...componentEdgePath, slot.componentEdgeId], seen);
 		}
 	}
 }
@@ -227,4 +231,55 @@ export function armChildRead(
 	const prop = props.get(name);
 	if (prop?.kind !== 'read') return null;
 	return { graphNodeId: prop.graphNodeId, path: [...prop.path, ...rest] };
+}
+
+type BehaviorInputs = {
+	readonly inputSources: ReadonlyArray<string>;
+	readonly inputValues?: ReadonlyArray<unknown>;
+	readonly inputGraphReads?: ReadonlyArray<{
+		readonly inputIndex: number;
+		readonly source: string;
+		readonly graphNodeId: string;
+		readonly path: ReadonlyArray<string>;
+	}>;
+};
+
+/** A behavior's inputs inside a rebuilt child, each prop read answered by what the caller passed it. */
+export function armChildBehaviorInputs<T extends BehaviorInputs>(
+	props: ReadonlyMap<string, ArmChildProp>,
+	behavior: T,
+): T {
+	const reads = behavior.inputGraphReads;
+	if (props.size === 0 || !reads?.length) return behavior;
+	let values: unknown[] | undefined;
+	const kept = reads.flatMap((read) => {
+		const constant = armChildConstant(props, read.graphNodeId, read.path);
+		if (constant) {
+			values ??= behavior.inputValues
+				? [...behavior.inputValues]
+				: Array.from({ length: behavior.inputSources.length }, () => undefined);
+			values[read.inputIndex] = constant.value;
+			return [];
+		}
+		const live = armChildRead(props, read.graphNodeId, read.path);
+		return [live ? { ...read, ...live } : read];
+	});
+	const { inputGraphReads: _reads, ...rest } = behavior;
+	return {
+		...rest,
+		...(values ? { inputValues: values } : {}),
+		...(kept.length > 0 ? { inputGraphReads: kept } : {}),
+	} as T;
+}
+
+function armChildConstant(
+	props: ReadonlyMap<string, ArmChildProp>,
+	graphNodeId: string,
+	path: ReadonlyArray<string>,
+): { readonly value: unknown } | null {
+	if (!graphNodeId.startsWith('prop:')) return null;
+	const name = graphNodeId === 'prop:props' ? path[0] : graphNodeId.slice('prop:'.length);
+	const rest = graphNodeId === 'prop:props' ? path.slice(1) : path;
+	const prop = name === undefined ? undefined : props.get(name);
+	return prop?.kind === 'constant' && rest.length === 0 ? { value: prop.value } : null;
 }

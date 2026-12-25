@@ -132,13 +132,11 @@ test('leaving a page with a kept part, a press fetches kept-swap while the page 
 	await page.close();
 });
 
-test('on a page with a kept part reached in place, a press fetches kept-swap too', async () => {
+test('on a page with a kept part reached in place, kept-swap is there before a press', async () => {
 	const { page, errors } = await open('/plain');
 	const swap = await watchSwapModules(page, join(root, '.output/public'));
 	await page.click('[data-plain-guide]');
 	await shows(page, 'Guide page');
-	expect(swap.requested()).toEqual([]);
-	await page.focus('[data-nav="reference"]');
 	await keptSwapPresent(swap);
 	expect(errors).toEqual([]);
 	await page.close();

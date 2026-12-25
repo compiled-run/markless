@@ -4,7 +4,7 @@ import type { AnyNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { catchErrorFieldLostDiagnostic } from './diagnostics.ts';
 import type { GraphReadScope } from './composite-reads.ts';
-import { inlineRenderLocals } from './render-local-inline.ts';
+import { inlineRenderLocals, type CatchErrorFields } from './render-local-inline.ts';
 import type { WalkState } from './types.ts';
 
 // Text joining a `@catch (error)` binding with graph reads reads the error from a cell each shown @catch arm writes.
@@ -29,18 +29,22 @@ export function catchErrorScope(
 				[...errors.keys()].find((name) => bindings.get(name)?.id === graphNodeId);
 			for (const part of parts) {
 				const test = part.instanceofs[0];
-				const lost = part.reads.find(
-					(read) =>
-						cellName(read.graphNodeId) !== undefined &&
-						(read.path.length > 0 ? !DURABLE_ERROR_FIELDS.has(read.path[0]!) : child !== undefined),
-				);
+				const [lost] = part.reads.flatMap((read) => {
+					const name = cellName(read.graphNodeId);
+					if (name === undefined) return [];
+					// A read of the whole error, as `(error as Error).message` is, loses only the fields it goes on to take.
+					const fields = read.path.length > 0 ? [read.path[0]!] : (part.fields.get(name) ?? [null]);
+					return fields
+						.filter((field) => (field === null ? child !== undefined : !DURABLE_ERROR_FIELDS.has(field)))
+						.map((field) => ({ name, field }));
+				});
 				if (!test && !lost) continue;
 				const node = test ?? part.node;
 				state.graph.diagnostics.push(
 					catchErrorFieldLostDiagnostic({
 						source: expressionSource(node, state.source) ?? '',
-						binding: test ? (expressionSource(test.left as AnyNode, state.source) ?? '') : cellName(lost!.graphNodeId)!,
-						reads: test ? { instanceof: true } : lost!.path[0] === undefined ? { whole: true } : { field: lost!.path[0] },
+						binding: test ? (expressionSource(test.left as AnyNode, state.source) ?? '') : lost!.name,
+						reads: test ? { instanceof: true } : lost!.field === null ? { whole: true } : { field: lost!.field },
 						...(child ? { child } : {}),
 						node,
 						filename: state.filename,
@@ -63,6 +67,7 @@ export type CaughtErrorPart = {
 	readonly node: AnyNode;
 	readonly reads: ReadonlyArray<{ readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>;
 	readonly instanceofs: ReadonlyArray<AnyNode>;
+	readonly fields: CatchErrorFields;
 };
 
 export function computedReads(graphNodeId: string, state: WalkState): ReadonlyArray<SemanticGraphDependency> {
@@ -100,10 +105,12 @@ export function catchErrorPropScope(
 	expression: AnyNode,
 	scope: GraphReadScope,
 	state: WalkState,
-): (CaughtErrorScope & { readonly instanceofs: ReadonlyArray<AnyNode> }) | null {
+): (CaughtErrorScope & Pick<CaughtErrorPart, 'instanceofs' | 'fields'>) | null {
 	const inlined = inlineRenderLocals(expression, state, { catchErrors: true });
 	if (inlined.kind !== 'inlined' || inlined.catchErrors.size === 0 || inlined.definitions.length > 0)
 		return null;
 	const caught = catchErrorScope(inlined.catchErrors, scope, state);
-	return caught ? { ...caught, instanceofs: inlined.catchErrorInstanceofs } : null;
+	return caught
+		? { ...caught, instanceofs: inlined.catchErrorInstanceofs, fields: inlined.catchErrorFields }
+		: null;
 }

@@ -4,6 +4,7 @@ import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 import type {
+	CaptureAnalysisDiagnostic,
 	SemanticElementHandleBinding,
 	SemanticGraphDiagnostic,
 	SemanticGraphBinding,
@@ -316,6 +317,22 @@ export function componentSpreadUnsupportedDiagnostic(input: {
 		suggestion:
 			"Spread the rest binding of this component's own props (`function Part({ known, ...rest })` then `<Child {...rest} />`), or write the props you mean out by name on the tag.",
 		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_SPREAD_UNSUPPORTED',
+	});
+}
+
+export function componentTagUnresolvedDiagnostic(input: {
+	readonly tagName: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name an imported or declared component',
+		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.tagName}\` is neither imported nor declared in this file.`,
+		why: 'The compiler links a child component to the module it comes from at build time. A tag that names nothing has no component to render, and emitting it anyway fails only when the page renders on the server.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion: `Import \`${input.tagName}\` from the module that exports it, or declare it in this file.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
 	});
 }
 
@@ -964,6 +981,30 @@ export function asyncBodyStatementReadDiagnostic(
 	};
 }
 
+export function unaskedAsyncValueDiagnostic(input: {
+	readonly message: string;
+	readonly fix: string;
+	readonly source: string;
+	readonly sourceSpan?: SourceSpan | undefined;
+	readonly symbolId?: string;
+}): CaptureAnalysisDiagnostic {
+	return {
+		code: 'MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+		severity: 'error',
+		phase: 'capture-analysis',
+		title: 'Async computed reads need an async boundary',
+		message: input.message,
+		why: 'An async computed runs only when a @try in the markup shows it, directly or through another computed.',
+		...(input.sourceSpan ? { primarySpan: input.sourceSpan } : {}),
+		passId: 'capture-analysis',
+		artifactKeys: ['captureAnalysis'],
+		...(input.symbolId ? { symbolId: input.symbolId } : {}),
+		source: input.source,
+		suggestions: [{ message: input.fix }],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
+	};
+}
+
 export function graphDestructureDefaultUnsupportedDiagnostic(input: {
 	readonly localName: string;
 	readonly target: string;
@@ -1044,6 +1085,38 @@ export function stateFunctionValueUnsupportedDiagnostic(input: {
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_FUNCTION_UNSERIALIZABLE',
+	};
+}
+
+export function stateInitialAsyncValueDiagnostic(input: {
+	readonly stateName: string;
+	readonly asyncName: string;
+	readonly viaName?: string;
+	readonly source: string;
+	readonly sourceSpan?: SourceSpan;
+}): SemanticGraphDiagnostic {
+	const through = input.viaName ? ` through the computed "${input.viaName}"` : '';
+	return {
+		code: 'MARKLESS_STATE_INITIAL_ASYNC_VALUE',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'A state cannot start from an async computed',
+		message: `state "${input.stateName}" starts from \`${input.source}\`, which reads the async computed "${input.asyncName}"${through}. An async value may still be loading when the state is created, and Markless does not define what the state would hold until it arrives.`,
+		why: 'An async computed is shown only inside @try, which waits for it. A state() initial value runs once when the component is created, outside any @try, so it has no settled value to start from.',
+		primarySpan: input.sourceSpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		statePath: input.stateName,
+		source: input.source,
+		suggestions: [
+			{
+				message: `Derive the value instead: \`const ${input.stateName} = computed(() => ${input.source})\`, and read it inside the @try that shows "${input.asyncName}".`,
+			},
+			{
+				message: `If the user edits the value, keep only the edits in state (for example \`let edited = state<T | undefined>(undefined)\`), write them from the event handler, and show \`computed(() => edited ?? ${input.source})\` inside the @try.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_INITIAL_ASYNC_VALUE',
 	};
 }
 
@@ -2061,6 +2134,31 @@ export function duplicateElementHandleDiagnostic(
 	};
 }
 
+export function rowHandleInsideBlockDiagnostic(
+	binding: SemanticElementHandleBinding,
+	block: string,
+): SemanticGraphDiagnostic {
+	const handle = `el={${binding.handleName}}`;
+	return {
+		code: 'MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED',
+		severity: 'error',
+		phase: 'semantic-graph',
+		title: 'This is not a row-ownable element() handle',
+		message: `Cannot bind ${handle} inside ${block} in a @for row: ${binding.handleName} would never hold this element. Put ${handle} on the row's own element, or on an element of the row around ${block}.`,
+		why: 'The browser finds the elements of a row by their place in the row, and that place is only fixed for elements every row has. An element inside @if, @switch, @try or the children of a component has none.',
+		primarySpan: binding.sourceSpan,
+		passId: 'tsrx-semantic-graph',
+		artifactKeys: ['semanticGraph'],
+		elementLocator: binding.hostNodeId,
+		suggestions: [
+			{
+				message: `Write <span ${handle}> around ${block} instead of inside it. To use only some of the rows, check the row's item in the handler.`,
+			},
+		],
+		docsUrl: 'https://markless.dev/errors/MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED',
+	};
+}
+
 export function unsupportedRowElementHandleDiagnostic(
 	binding: SemanticElementHandleBinding,
 ): SemanticGraphDiagnostic {
@@ -2523,7 +2621,7 @@ function attributeDisciplineDiagnostic(
 
 // TSRX parses `module server { ... }` blocks and identifier-source imports,
 // but this host has not implemented server/client splitting. Decision draft:
-// specs/framework/08-deferred-decisions.md "TSRX Submodule Host Boundary".
+// docs/specs/framework/08-deferred-decisions.md "TSRX Submodule Host Boundary".
 export function submoduleUnsupportedDiagnostic(
 	kind: 'module-block' | 'identifier-import',
 	name: string,
@@ -2546,7 +2644,7 @@ export function submoduleUnsupportedDiagnostic(
 		suggestions: [
 			{
 				message:
-					'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in specs/framework/08-deferred-decisions.md.',
+					'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in docs/specs/framework/08-deferred-decisions.md.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SUBMODULE_UNSUPPORTED',
