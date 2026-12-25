@@ -1092,14 +1092,17 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
-		// A module binding of the same name hides the gap: the copy would read that one instead.
+		// A module binding of the same name, or a local of the handler a method is copied into, hides the gap: the copy would read that one instead.
 		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
 			(name) =>
 				!functionLocals.has(name) &&
 				!graphNames.has(name) &&
 				!aliasNames.has(name) &&
 				!sharedInstanceNames.has(name) &&
-				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+				(free.has(name) ||
+					moduleDeclaredNames.has(name) ||
+					moduleImportNames.has(name) ||
+					copiesSharedMethods(symbol)),
 		);
 		if (factoryLocals.length > 0)
 			return [
@@ -1160,6 +1163,10 @@ function unresolvedGraphReferences(
 				.map((name) => mark(name, true)),
 		];
 	});
+}
+
+function copiesSharedMethods(symbol: PlannedSymbol | undefined): boolean {
+	return symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop' || symbol?.kind === 'behavior';
 }
 
 /** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed or start value of the factory. */
