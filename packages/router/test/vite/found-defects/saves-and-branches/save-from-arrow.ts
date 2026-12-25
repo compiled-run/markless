@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
-import type { FoundDefects, SharedAppWithDev } from './shared-app.ts';
+import type { FoundDefects, SharedAppWithDev } from '../shared-app.ts';
 
 const fixture = 'save-from-arrow-app';
 

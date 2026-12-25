@@ -114,7 +114,7 @@ components/docs/Nav.tsrx
 ## Exit codes and the environment
 
 - **Exit code 0:** the app was created, or you pressed Ctrl+C at a prompt.
-- **Exit code 1:** anything else. The CLI prints one line saying why: a Node.js it can't run on (it needs 22.18+, 24.11+ or 26+), an unknown option, a folder that isn't empty, a failed `install` or `git init`, or choosing Cancel.
+- **Exit code 1:** anything else. The CLI prints one line saying why: a Node.js it can't run on (it needs 22.22+, 24.11+ or 26+), an unknown option, a folder that isn't empty, a failed `install` or `git init`, or choosing Cancel.
 - **`npm_config_user_agent`:** the package manager that ran the CLI sets it. It decides which one installs the app.
 - **`TERM_PROGRAM`:** `vscode` or `zed` picks the default editor.
 
@@ -126,6 +126,8 @@ components/docs/Nav.tsrx
 - **Bun:** `bun create markless my-app --yes`. Add `--format bun` for a Bun app.
 
 Whichever one runs the CLI also installs the app. Run with `--yes` inside a workspace, the app stays out unless you pass `--workspace`. Bun and Yarn 1 can't install a member of their own workspace on its own, so if you keep a declared member out, the CLI skips the install and says so.
+
+npm before 11.6 stops with an error (`Cannot read properties of null (reading 'edgesOut')`) on the first install of Vite+ in a workspace. The CLI says so and runs that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as you keep `package-lock.json`. If you delete that file, run the same command again.
 
 ## Coding agents
 

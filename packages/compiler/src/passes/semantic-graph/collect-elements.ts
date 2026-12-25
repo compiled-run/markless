@@ -1752,6 +1752,7 @@ function collectAttribute(
 					: [];
 				state.graph.behaviors.push({
 					hostNodeId,
+					...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 					...parts,
 					...(catchResets.length > 0 ? { catchResets } : {}),
 					...(state.currentKeyedRepeatScopeIds.length > 0

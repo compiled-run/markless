@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { describe, expect, test } from 'vitest';
-import type { FoundDefects, SharedApp, SharedAppWithDev } from './shared-app.ts';
+import type { FoundDefects, SharedApp, SharedAppWithDev } from '../shared-app.ts';
 
 // An @if a prop decides, whose content only running it can produce, opens and closes as its caller changes the prop.
 
