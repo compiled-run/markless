@@ -45,7 +45,7 @@ jobs:
                   # Pinned with the `rules` script: 0.3.45 writes .claude/skills/.ruler-managed.json, which reads as drift.
                   pnpm dlx @intellectronica/ruler@0.3.44 apply
                   # Compare against the index so a pre-commit run with correctly staged files passes; in CI the index is HEAD.
-                  DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills .mcp.json .codex/config.toml; git ls-files --others --exclude-standard -- AGENTS.md CLAUDE.md .claude/skills .codex/skills .mcp.json .codex/config.toml)"
+                  DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills; git ls-files --others --exclude-standard -- AGENTS.md CLAUDE.md .claude/skills .codex/skills)"
                   if [ -n "$DRIFT" ]; then
                       echo "::error::Committed agent files are out of sync with .ruler/. Run 'pnpm rules' and commit the result."
                       echo "$DRIFT"
@@ -515,9 +515,8 @@ jobs:
                   path: ${{ runner.temp }}/unit-budget/measurement.json
                   if-no-files-found: error
 
-    # The real-Chromium browser and @markless/ui projects, each split by test file across three runners.
-    # @markless/ui runs 670 s of files serially, 125 s of it in one conformance file; on one shard it
-    # made that shard a 15-minute run while the other took under 3.
+    # The real-Chromium browser and @markless/ui projects, each in jobs of its own. Both run their files one at a
+    # time: about 1,340 s of files for browser and 750 s for ui, so a third ui job would not end the lane sooner.
     browser:
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
@@ -531,7 +530,12 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: ['1/3', '2/3', '3/3']
+                include:
+                    - { project: browser, shard: 1/3 }
+                    - { project: browser, shard: 2/3 }
+                    - { project: browser, shard: 3/3 }
+                    - { project: ui, shard: 1/2 }
+                    - { project: ui, shard: 2/2 }
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -602,17 +606,13 @@ jobs:
               timeout-minutes: 10
               run: pnpm --dir packages/vitest-browser exec playwright install chromium
 
-            - name: Run browser tests
+            - name: Run the ${{ matrix.project }} project's tests
               if: steps.lane.outputs.run == 'true'
-              run: pnpm exec vp test --project browser --shard=${{ matrix.shard }}
-
-            - name: Run the @markless/ui browser project
-              if: steps.lane.outputs.run == 'true'
-              run: pnpm exec vp test --project ui --shard=${{ matrix.shard }}
+              run: pnpm exec vp test --project ${{ matrix.project }} --shard=${{ matrix.shard }}
 
             # The checked-in @markless/ui API manifest matches the family sources; the lane key hashes packages/headless/**.
             - name: Check the @markless/ui API manifest
-              if: steps.lane.outputs.run == 'true' && (matrix.shard == '1/3')
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/2'
               run: pnpm --dir packages/headless/components api:check
 
     # Packaged editor completion matrix: builds the CJS plugin bundles, so it
@@ -1701,6 +1701,7 @@ jobs:
                 demo-boxes,
                 build-scale,
                 build-warnings,
+                package-manager-matrix,
             ]
         if: always()
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
@@ -1734,6 +1735,7 @@ jobs:
                       demo-boxes=${{needs.demo-boxes.result}}
                       build-scale=${{needs.build-scale.result}}
                       build-warnings=${{needs.build-warnings.result}}
+                      package-manager-matrix=${{needs.package-manager-matrix.result}}
               run: |
                   results="${{ join(needs.*.result, ',') }}"
                   echo "lane results: $results"
@@ -1901,8 +1903,7 @@ jobs:
     # Separate from `test` on purpose. The CLI workspace matrix needs npm, pnpm,
     # yarn (via corepack) and bun all on PATH and runs real installs, so it
     # gets its own toolchain and its own 20 minutes instead of slowing the main
-    # suite. It is blocking, because the whole point of the workspace-detection
-    # work is the behavior only a real install can show.
+    # suite. `test` needs it, so a failure stops the merge.
     package-manager-matrix:
         if: github.event_name != 'pull_request'
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}

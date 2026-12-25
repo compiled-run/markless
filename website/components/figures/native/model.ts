@@ -1,4 +1,4 @@
-// The iOS proof's real view hierarchy (poc/fixtures/proofs/ios-native-rendering-target), and what the figure's search finds.
+// The iOS proof's real view hierarchy (its Swift sources are in ./ios-proof), and what the figure's search finds.
 export const LAYERS = [
 	{ key: 'window', name: 'UIWindow', what: 'the app window' },
 	{ key: 'view', name: 'UIView', what: "the view controller's view" },

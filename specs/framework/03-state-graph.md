@@ -361,11 +361,9 @@ const item = computed(() => items[picked.id]);
 - On browser revalidation, a dependency-key change makes the boundary pending
   for the new key. The deadline-gated arm rules determine whether the prior
   settled content remains visible or the authored `@pending` arm commits.
-  Cross-navigation cache policy is specified separately.
 
-Deferred: development-time diagnostics for avoidable async waterfalls and
-router-derived prefetching are recorded follow-ups. They are observability and
-demand-planning features, not part of the composition semantics above.
+Deferred: development-time diagnostics for avoidable async waterfalls. They are
+an observability feature, not part of the composition semantics above.
 
 Internally, the compiler can lower the single author-facing function into a
 resource-shaped pair:
