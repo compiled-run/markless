@@ -1,8 +1,9 @@
-import { childNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { Node, NodeType } from 'yuku';
+import { is } from 'yuku/utils';
+import { isFunctionNode, returnedExpressions } from '../../ast/nodes.ts';
 
-const FUNCTION_TYPES = new Set<unknown>(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
 // Expressions whose value is never a promise, whatever their operands are.
-const NEVER_PROMISE = new Set<unknown>([
+const NEVER_PROMISE = [
 	'Literal',
 	'TemplateLiteral',
 	'UpdateExpression',
@@ -13,41 +14,20 @@ const NEVER_PROMISE = new Set<unknown>([
 	'ArrowFunctionExpression',
 	'FunctionExpression',
 	'AssignmentExpression',
-]);
+] as const satisfies readonly NodeType[];
 
-const WRAPPERS = new Set<unknown>([
+const WRAPPERS = [
 	'ParenthesizedExpression',
 	'TSAsExpression',
 	'TSSatisfiesExpression',
 	'TSNonNullExpression',
-]);
-
-export function isFunctionNode(node: AnyNode | undefined): boolean {
-	return !!node && FUNCTION_TYPES.has(node.type);
-}
+] as const satisfies readonly NodeType[];
 
 /** Whether a handler can hand a promise back: an async function, or one that returns a value that may be one. A promise it starts and does not return is not its result. */
-export function handlerMayReturnPromise(node: AnyNode | undefined): boolean {
-	if (!node || !FUNCTION_TYPES.has(node.type)) return false;
-	if (node.async === true) return true;
-	const body = node.body as AnyNode | undefined;
-	if (!body) return false;
-	if (body.type !== 'BlockStatement') return mayBePromise(body);
-	return ownReturns(body).some((argument) => mayBePromise(argument));
-}
+export const handlerMayReturnPromise = (node: Node | undefined): boolean =>
+	isFunctionNode(node) && (node.async || returnedExpressions(node).some(mayBePromise));
 
-function mayBePromise(expression: AnyNode): boolean {
-	if (WRAPPERS.has(expression.type)) return mayBePromise(expression.expression as AnyNode);
-	return !NEVER_PROMISE.has(expression.type);
-}
-
-function ownReturns(node: AnyNode): AnyNode[] {
-	const found: AnyNode[] = [];
-	const visit = (current: AnyNode) => {
-		if (FUNCTION_TYPES.has(current.type)) return;
-		if (current.type === 'ReturnStatement' && current.argument) found.push(current.argument as AnyNode);
-		for (const child of childNodes(current)) visit(child);
-	};
-	for (const child of childNodes(node)) visit(child);
-	return found;
+function mayBePromise(expression: Node): boolean {
+	if (is.oneOf(expression, WRAPPERS)) return mayBePromise(expression.expression);
+	return !is.oneOf(expression, NEVER_PROMISE);
 }

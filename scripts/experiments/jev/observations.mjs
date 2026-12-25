@@ -69,19 +69,19 @@ for (const faulty of [false, true]) {
   const readValue = () => faulty && graph.read('computed:record', ['status']) === 'pending' ? undefined : graph.read('computed:record', ['title']);
   const observe = settledBefore => ({ status: graph.read('computed:record', ['status']), settledBefore, title: readValue() ?? null });
   let observation = observe(false);
-  add('runtime', 'Before the first asynchronous result settles, pending status with no prior value is valid.', observation, decision(observation.status === 'pending' && observation.title === null), { source: 'packages/runtime/test/graph-async-latest.test.ts', execution: 'real runtime through reader adapter', fault: faulty ? 'reader drops prior value while pending' : null });
+  add('runtime', 'Before the first asynchronous result settles, pending status with no prior value is valid.', observation, decision(observation.status === 'pending' && observation.title === null), { source: 'packages/runtime/test/graph-async/latest.test.ts', execution: 'real runtime through reader adapter', fault: faulty ? 'reader drops prior value while pending' : null });
   resolvers[0]({ title: 'Earlier result' });
   await graph.flush();
   await tick();
   graph.write({ graphNodeId: 'state:revision', value: 1 });
   await graph.flush();
   observation = observe(true);
-  add('runtime', 'While refreshing after a result has settled, reads must retain the earlier settled title until the replacement result commits.', { ...observation, earlierTitle: 'Earlier result' }, decision(observation.status === 'pending' && observation.title === 'Earlier result'), { source: 'packages/runtime/test/graph-async-latest.test.ts', execution: 'real runtime through reader adapter', fault: faulty ? 'reader drops prior value while pending' : null });
+  add('runtime', 'While refreshing after a result has settled, reads must retain the earlier settled title until the replacement result commits.', { ...observation, earlierTitle: 'Earlier result' }, decision(observation.status === 'pending' && observation.title === 'Earlier result'), { source: 'packages/runtime/test/graph-async/latest.test.ts', execution: 'real runtime through reader adapter', fault: faulty ? 'reader drops prior value while pending' : null });
   resolvers[1]({ title: 'Later result' });
   await tick();
   await graph.flush();
   observation = observe(true);
-  add('runtime', 'After the replacement asynchronous result commits, reads must show its new title and fulfilled status.', { ...observation, replacementTitle: 'Later result' }, decision(observation.status === 'fulfilled' && observation.title === 'Later result'), { source: 'packages/runtime/test/graph-async-latest.test.ts', execution: 'real runtime through reader adapter', fault: faulty ? 'reader drops prior value while pending' : null });
+  add('runtime', 'After the replacement asynchronous result commits, reads must show its new title and fulfilled status.', { ...observation, replacementTitle: 'Later result' }, decision(observation.status === 'fulfilled' && observation.title === 'Later result'), { source: 'packages/runtime/test/graph-async/latest.test.ts', execution: 'real runtime through reader adapter', fault: faulty ? 'reader drops prior value while pending' : null });
 }
 
 const encoded = JSON.stringify(cases, null, 2);

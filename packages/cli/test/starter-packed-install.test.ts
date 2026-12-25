@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
+import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
 
 // Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
@@ -232,12 +233,10 @@ async function expectLintReadsPages(manager: Manager, app: string): Promise<void
 }
 
 async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): Promise<void> {
-	// The docs starter's tsconfig includes `components`, not `pages`, whose files are all MDX.
-	const folder = existsSync(join(app, 'components')) ? 'components' : 'pages';
 	const files = {
-		[`${folder}/probe-badge.tsrx`]:
+		'pages/probe-badge.tsrx':
 			'export function Badge({ label }: { label: string }) @{\n\t<b>{label}</b>\n}\n',
-		[`${folder}/probe.tsrx`]:
+		'pages/probe.tsrx':
 			"import { Badge } from './probe-badge.tsrx';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
 	};
 	for (const [file, text] of Object.entries(files)) await writeFile(join(app, file), text);
@@ -245,7 +244,7 @@ async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): P
 	for (const file of Object.keys(files)) await rm(join(app, file));
 	expect(typecheck.status, typecheck.output).not.toBe(0);
 	expect(typecheck.output).toContain(
-		`${folder}/probe.tsrx(4,9): error TS2322: Type 'number' is not assignable to type 'string'.`,
+		"pages/probe.tsrx(4,9): error TS2322: Type 'number' is not assignable to type 'string'.",
 	);
 }
 
@@ -283,6 +282,78 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 		const { app, install } = await create(manager, 'minimal', await hostWorkspace(manager));
 		if (manager === 'npm') await expectFirstInstallNote(install);
 		await useApp(manager, app);
+	},
+	STEP_TIMEOUT_MS * 3,
+);
+
+// CI installs nothing during a build, so what Nitro loads on demand has to come with @markless/router.
+test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
+	'%s: in CI a new app uses storage and a database, and its Worker imports a node: module Cloudflare lacks',
+	async (manager) => {
+		const { app } = await create(manager, 'minimal', join(root, 'optional', manager));
+		await mkdir(join(app, 'api'), { recursive: true });
+		await writeFile(
+			join(app, 'api/note.ts'),
+			[
+				"import { useStorage } from 'nitro/storage';",
+				'',
+				'export default async function note() {',
+				"\tawait useStorage().setItem('note', 'kept');",
+				"\treturn Response.json({ note: await useStorage().getItem('note') });",
+				'}',
+				'',
+			].join('\n'),
+		);
+		const manifest = await readFile(join(app, 'package.json'), 'utf8');
+		const ci = { ...visitorEnv(), CI: 'true' };
+		const build = (env = {}) => run(manager, ['run', 'build'], app, { ...ci, ...env });
+		const answer = async (path: string) => {
+			const server = await startBuiltServer(join(app, '.output/server/index.mjs'), {
+				cwd: app,
+				env: ci,
+			});
+			try {
+				return await (await fetch(server.origin + path)).json();
+			} finally {
+				await server.close();
+			}
+		};
+		await succeed('typecheck', run(manager, ['run', 'typecheck'], app, ci));
+		await succeed('build', build());
+		expect(await answer('/api/note')).toEqual({ note: 'kept' });
+
+		await writeFile(
+			join(app, 'api/repl.ts'),
+			"import * as repl from 'node:repl';\n\nexport default function names() {\n\treturn Response.json(Object.keys(repl));\n}\n",
+		);
+		await succeed('Cloudflare build', build({ NITRO_PRESET: 'cloudflare-module' }));
+
+		await writeFile(
+			join(app, 'api/rows.ts'),
+			[
+				"import { useDatabase } from 'nitro/database';",
+				'',
+				'export default async function rows() {',
+				'\tconst db = useDatabase();',
+				'\tawait db.sql`CREATE TABLE IF NOT EXISTS notes (text TEXT)`;',
+				"\tawait db.sql`INSERT INTO notes VALUES (${'kept'})`;",
+				'\treturn Response.json((await db.sql`SELECT text FROM notes`).rows);',
+				'}',
+				'',
+			].join('\n'),
+		);
+		const config = await readFile(join(app, 'vite.config.ts'), 'utf8');
+		await writeFile(
+			join(app, 'vite.config.ts'),
+			config.replace(
+				'\tplugins:',
+				'\tnitro: { experimental: { database: true } },\n\tplugins:',
+			),
+		);
+		await succeed('database typecheck', run(manager, ['run', 'typecheck'], app, ci));
+		await succeed('database build', build());
+		expect(await answer('/api/rows')).toEqual([{ text: 'kept' }]);
+		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
 	},
 	STEP_TIMEOUT_MS * 3,
 );

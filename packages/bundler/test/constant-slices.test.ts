@@ -2,7 +2,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { expect, test } from 'vitest';
-import { constantSliceId, constantSlicesPlugin, narrowConstantImports } from '../src/constant-slices.ts';
+import {
+	constantSliceId,
+	constantSlicesPlugin,
+	narrowConstantImports,
+} from '../src/constant-slices.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'markless-constant-slices-'));
 const dataFile = join(dir, 'drawing.ts');
@@ -38,11 +42,34 @@ test.each([
 	['the whole value', `export const s = (c) => [art, c];`],
 	['a write into it', `export const s = (c) => { art.note.file.left = c; };`],
 	['a mutating call on a slice', `export const s = (c) => art.note.arrows.push(c);`],
+	['a mutating call through parentheses', `export const s = (c) => (art.note.arrows).push(c);`],
+	['a write by destructuring', `export const s = (c) => { [art.note.file.left] = c; };`],
+	['a write by a loop', `export const s = (c) => { for (art.note.file.left of c); };`],
+	['a delete through an optional chain', `export const s = () => delete art?.note.file;`],
 	['a local of the same name', `export const s = (art) => art.views;`],
 ])('a constant read as %s stays whole', async (_label, body) => {
 	expect(
 		await narrowConstantImports(`import { art } from './drawing.ts';\n${body}`, resolve),
 	).toBeNull();
+});
+
+test('a read through parentheses is replaced with its parentheses', async () => {
+	const narrowed = await narrowConstantImports(
+		`import { art } from './drawing.ts';\nexport const read = () => ((art.note).file).left;`,
+		resolve,
+	);
+	expect(narrowed?.code).toContain('read = () => marklessConstantSlice0;');
+});
+
+test('another binding of the same name elsewhere does not stop the slices', async () => {
+	const narrowed = await narrowConstantImports(
+		`import { art } from './drawing.ts';
+export const read = () => art.note.file.left;
+export const other = (art) => art.push(art);`,
+		resolve,
+	);
+	expect(narrowed?.code).toContain('export const other = (art) => art.push(art);');
+	expect(narrowed?.code).toMatch(/read = \(\) => marklessConstantSlice0/);
 });
 
 test('an export that is not plain data, or a module that is not a script file, is left alone', async () => {
@@ -102,9 +129,13 @@ test('a constant whose slices would ship more bytes than the whole value stays w
 
 test('a constant too big for one chunk is sliced even when its slices cover all of it', async () => {
 	const wholeFile = join(dir, 'whole.ts');
-	writeFileSync(wholeFile, `export const art = { ink: '${'i'.repeat(600)}', views: ['${'v'.repeat(600)}'] };\n`);
+	writeFileSync(
+		wholeFile,
+		`export const art = { ink: '${'i'.repeat(600)}', views: ['${'v'.repeat(600)}'] };\n`,
+	);
 	const read = `import { art } from './whole.ts';\nexport const s = () => [art.ink, art.views];`;
-	const resolveWhole = async (specifier: string) => (specifier === './whole.ts' ? wholeFile : null);
+	const resolveWhole = async (specifier: string) =>
+		specifier === './whole.ts' ? wholeFile : null;
 	expect(await narrowConstantImports(read, resolveWhole)).toBeNull();
 	expect((await narrowConstantImports(read, resolveWhole, 1000))?.code).toContain(
 		JSON.stringify(constantSliceId(wholeFile, 'art', ['ink'])),

@@ -44,6 +44,7 @@ import {
 	markupWithTextRuns,
 	mintableSlotValue,
 	payloadRecordHosts,
+	readsChangingItem,
 	resolveRowComponentMint,
 	rowPlaceNames,
 	rowReadsBesidePatches,
@@ -62,6 +63,7 @@ import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
 import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
+import { mentionsName } from '../artifact-helpers/names.ts';
 import { showsAsyncChain } from './paired-async-values.ts';
 import { componentEdgeInstanceSegment, placedBoundSymbolIds } from '../component-edge-instance.ts';
 
@@ -76,7 +78,6 @@ export function createProtocolViewPayload(
 	input: ProtocolViewPayloadInput,
 ): ProtocolViewPayloadWithArmRecords {
 	const boundEventSymbols = boundEventSymbolIds(input);
-	const boundDomUpdateSymbols = boundDomUpdateSymbolIds(input);
 	const eventSymbols = new Map<string, string[]>();
 	const domUpdateSymbols = new Map<string, string>();
 	const asyncRunnerSymbols = new Map<string, string>();
@@ -95,7 +96,7 @@ export function createProtocolViewPayload(
 		if (symbol.kind === 'dom-update') {
 			domUpdateSymbols.set(
 				`${symbol.hostNodeId}:${domUpdateTargetKey(symbol.target)}:${symbol.graphNodeId}:${symbol.source}`,
-				boundDomUpdateSymbols.get(symbol.id) ?? symbol.id,
+				symbol.id,
 			);
 		}
 
@@ -857,7 +858,6 @@ function handlersRead(
 	name: string | undefined,
 ): boolean {
 	if (!name) return false;
-	const mention = new RegExp(`(^|[^\\w$.])${name}(?![\\w$])`);
 	return input.symbolResolver.symbols.some(
 		(symbol) =>
 			symbol.kind === 'event-handler' &&
@@ -865,7 +865,7 @@ function handlersRead(
 				(id) =>
 					id === symbol.id || id.startsWith(`bound:${encodeURIComponent(symbol.id)}:`),
 			) &&
-			mention.test(symbol.source ?? ''),
+			mentionsName(symbol.source ?? '', name),
 	);
 }
 
@@ -1658,6 +1658,15 @@ function rowChunkPlan(
 	const rowsDeciding = semanticRepeat ? rowsDecidedBy(semanticRepeat, graph) : null;
 	const plan = planRowChunk({
 		...payloadRecordHosts(input.payloadArena.view),
+		itemPicks: (slot) => {
+			const site = graph.branchSites.find((candidate) => candidate.id === slot.branchSiteId);
+			return (
+				!!site &&
+				!!semanticRepeat &&
+				rowsDeciding?.length !== 0 &&
+				readsChangingItem(site.armIndexSource ?? site.testSource, semanticRepeat)
+			);
+		},
 		propsDecideRows: rowsDeciding !== null,
 		placeNames: changingPlaceNames(graph, render.repeatId),
 		semanticGraph: graph,
@@ -2050,7 +2059,6 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 	if (!branch) return undefined;
 	const eventSymbols = new Map<string, string[]>();
 	const boundEventSymbols = boundEventSymbolIds(input);
-	const boundDomUpdateSymbols = boundDomUpdateSymbolIds(input);
 	const placedSymbolId = placedBoundSymbolIds(input.captureAnalysis);
 	const domUpdateSymbols = new Map<string, string>();
 	for (const symbol of input.symbolResolver.symbols) {
@@ -2071,9 +2079,9 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 	return branch.armChunkIds.map((chunkId) => {
 		const hostIds = branchArmHostPaths(input, chunkId);
 		const repeatParents = armRepeatParents(input, chunkId, hostIds, pageRepeats);
-		const symbolIdOn = (hostNodeId: string, symbolId: string, bound: ReadonlyMap<string, string>) =>
+		const eventSymbolIdOn = (hostNodeId: string, symbolId: string) =>
 			placedSymbolId(symbolId, hostIds.get(hostNodeId)!.componentEdgePath) ??
-			bound.get(symbolId) ??
+			boundEventSymbols.get(symbolId) ??
 			symbolId;
 		return {
 			...(repeatParents.length > 0 ? { repeatParents } : {}),
@@ -2084,7 +2092,7 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 					eventName: event.eventName,
 					syncPolicy: event.syncPolicy,
 					symbolIds: (eventSymbols.get(`${event.hostNodeId}:${event.eventName}`) ?? []).map(
-						(symbolId) => symbolIdOn(event.hostNodeId, symbolId, boundEventSymbols),
+						(symbolId) => eventSymbolIdOn(event.hostNodeId, symbolId),
 					),
 					...submitEventFacts(input, event),
 				})),
@@ -2104,7 +2112,7 @@ function branchArmRecords(input: ProtocolViewPayloadInput, branchSiteId: string)
 						...domUpdate,
 						...(live ? live : {}),
 						hostPath: placement.path,
-						symbolId: symbolId && symbolIdOn(domUpdate.hostNodeId, symbolId, boundDomUpdateSymbols),
+						symbolId,
 					};
 				}),
 			behaviors: withBehaviorSymbols(
@@ -2192,20 +2200,9 @@ function mergeForwardedEvents<
 }
 
 function boundEventSymbolIds(input: ProtocolViewPayloadInput): ReadonlyMap<string, string> {
-	return boundSymbolIds(input, new Set(['event-handler']));
-}
-
-function boundDomUpdateSymbolIds(input: ProtocolViewPayloadInput): ReadonlyMap<string, string> {
-	return boundSymbolIds(input, new Set(['dom-update']));
-}
-
-function boundSymbolIds(
-	input: ProtocolViewPayloadInput,
-	kinds: ReadonlySet<string>,
-): ReadonlyMap<string, string> {
 	const baseSymbolIds = new Set(
 		input.symbolResolver.symbols.flatMap((symbol) =>
-			kinds.has(symbol.kind) ? [symbol.id] : [],
+			symbol.kind === 'event-handler' ? [symbol.id] : [],
 		),
 	);
 	const rows = new Map<string, string[]>();

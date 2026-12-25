@@ -1,7 +1,10 @@
+import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
-import { componentExportNames, exportSpecifierName, renamedComponent } from '../../ast/component-exports.ts';
+import type { FunctionDeclaration, Node, Program, ProgramStatement } from 'yuku';
+import type { JSXCodeBlock } from '@tsrx/yuku';
+import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames, moduleExportName, renamedComponent } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleAsyncPlanes,
@@ -12,7 +15,7 @@ import type {
 	SemanticLocalDeclaration,
 } from '../../artifacts.ts';
 import { namesMutatedInModule } from './constant-values.ts';
-import { ownedModuleAst } from './shared-ast.ts';
+import { ownedProgram } from './shared-ast.ts';
 import { applyMarklessAllowDirectives, type SourceSpan } from '../../diagnostics.ts';
 import {
 	collectAsyncBoundary,
@@ -61,9 +64,12 @@ import {
 	projectionPlacementFields,
 } from './projection-placement.ts';
 import {
+	declarationOf,
 	getComponentFunction,
 	literalContainerText,
 	markupInterpolationExpression,
+	moduleComponents,
+	tsrxNode,
 } from '../../ast/tsrx.ts';
 import {
 	collectConditionalBranchText,
@@ -148,22 +154,22 @@ export async function buildSemanticGraph(
 
 /** The same pass, for a caller that cannot await: the editor and the type checker. */
 export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraphArtifact {
-	const ast = parseModule(input.source, input.filename) as unknown as AnyNode;
-	const statements = asNodes(ast.body);
+	const program = parseModule(input.source, input.filename);
+	const statements = program.body;
 	const moduleId = moduleIdOf(input);
 	const graph = createMutableSemanticGraphArtifact(input.filename, moduleId);
 	graph.diagnostics.push(
 		...collectUiImportShapeDiagnostics({
-			statements,
+			statements: program.body,
 			source: input.source,
 			filename: input.filename,
 		}),
-		...parameterPropertyDiagnostics(ast, input.source, input.filename),
+		...parameterPropertyDiagnostics(program, input.source, input.filename),
 	);
 	const apiSources = frameworkApiSources(input.additionalFrameworkApiSources);
-	graph.moduleImports.push(...collectModuleImports(statements, apiSources));
-	graph.importOrder = collectImportOrder(statements);
-	const frameworkApiImports = collectImports(statements, apiSources);
+	graph.moduleImports.push(...collectModuleImports(program.body, apiSources));
+	graph.importOrder = collectImportOrder(program.body);
+	const frameworkApiImports = collectImports(program.body, apiSources);
 	const state = createWalkState({
 		filename: input.filename,
 		moduleId,
@@ -192,23 +198,18 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		})
 	)
 		graph.pageQueryInPlace = true;
-	collectMemberTagTargets(statements, state);
+	collectMemberTagTargets(program, state);
 	for (const statement of statements) {
-		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? ((statement.declaration as AnyNode | undefined) ?? statement)
-				: statement;
-		if (declaration.type !== 'FunctionDeclaration') continue;
-		if (getComponentFunction(statement)) continue;
-		const name = getIdentifierName(declaration.id as AnyNode | undefined);
-		if (name) state.helperFunctions.set(name, declaration);
+		const declaration = declarationOf(statement);
+		if (declaration.type !== 'FunctionDeclaration' || getComponentFunction(statement)) continue;
+		if (declaration.id) state.helperFunctions.set(declaration.id.name, declaration);
 	}
 	if (NATIVE_FACTS && state.nativeFacts) {
 		const facts = nativeCollectors(state.nativeFacts);
-		graph.moduleFunctions = facts.moduleFunctions(statements as never, state.helperFunctions as never);
+		graph.moduleFunctions = facts.moduleFunctions(statements, state.helperFunctions);
 		graph.moduleConstants = facts.moduleConstants(
-			statements as never,
-			namesMutatedInModule(ownedModuleAst(state, state.source, state.filename)),
+			statements,
+			namesMutatedInModule(ownedProgram(state, state.source, state.filename)),
 			state.filename,
 		);
 	}
@@ -223,16 +224,15 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	collectSharedFactoryGraph(statements, state, walk);
 	collectSharedCallbackInvocations(statements, state);
 
-	const deviceObjects = state.deviceTarget?.collectDeviceObjects(statements as never, state as never) ?? [];
+	const deviceObjects = state.deviceTarget?.collectDeviceObjects(program, state) ?? [];
 	if (deviceObjects.length > 0) graph.deviceObjects = deviceObjects;
 	const absentComponents =
-		state.deviceTarget?.componentsAbsentOnTarget(statements as never, state as never) ?? new Set<string>();
+		state.deviceTarget?.componentsAbsentOnTarget(program, state) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
 	const laterExportNames = namesExportedLater(statements);
-	const componentNames = componentExportNames(statements);
-	for (const statement of statements) {
-		const componentFunction = getComponentFunction(statement);
-		if (!componentFunction || absentComponents.has(componentFunction.name)) continue;
+	const componentNames = componentExportNames(program);
+	for (const componentFunction of moduleComponents(program)) {
+		if (absentComponents.has(componentFunction.name)) continue;
 
 		const [exportName, ...otherNames] = componentNames.get(componentFunction.name) ?? [];
 		graph.components.push({
@@ -242,10 +242,9 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			...(NATIVE_FACTS && state.nativeFacts
 				? {
 						native: nativeCollectors(state.nativeFacts).component(
-							componentFunction.node as never,
-							((call: AnyNode, api: 'state') =>
-								getFrameworkApiForCall(call, state.frameworkApiImports) ===
-								api) as never,
+							componentFunction.node,
+							(call, api) =>
+								getFrameworkApiForCall(call, state.frameworkApiImports) === api,
 						),
 					}
 				: {}),
@@ -254,29 +253,20 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		const previousComponentId = state.currentComponentId;
 		const previousBodyStart = state.currentComponentBodyStart;
 		const previousStyleScopeClass = state.currentStyleScopeClass;
-		const componentSpan = sourceSpan(componentFunction.node, input.filename);
-		if (!componentSpan) {
-			throw new Error(
-				`TSRX parser omitted the source span for component "${componentFunction.name}".`,
-			);
-		}
+		const { node: component, block } = componentFunction;
 		state.currentComponentName = componentFunction.name;
-		state.currentComponentId = `component:${componentSpan.start}:${componentSpan.end}`;
-		state.currentComponentBodyStart = (componentFunction.node.body as AnyNode).start as number;
-		state.currentStyleScopeClass = componentStyleScopeClass(
-			componentFunction.node,
-			input.filename,
-			moduleId,
-		);
-		prepareComponentLocalBindings(componentFunction.node.body as AnyNode, state);
-		collectComponentProps(componentFunction.node, state);
-		collectDirectSharedReferences(componentFunction.node, state);
-		walk(componentFunction.node.body as AnyNode, state);
-		bodyStatementReads.push(...collectBodyStatementReads(componentFunction.node, state));
+		state.currentComponentId = `component:${component.start}:${component.end}`;
+		state.currentComponentBodyStart = block.start;
+		state.currentStyleScopeClass = componentStyleScopeClass(component, input.filename, moduleId);
+		prepareComponentLocalBindings(block, state);
+		collectComponentProps(componentFunction, state);
+		collectDirectSharedReferences(component, state);
+		walk(block, state);
+		bodyStatementReads.push(...collectBodyStatementReads(component, state));
 		graph.diagnostics.push(
 			...collectDirectEvalDiagnostics({
-				ast,
-				component: componentFunction.node,
+				program,
+				component,
 				componentName: componentFunction.name,
 				filename: input.filename,
 			}),
@@ -299,6 +289,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	});
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
+	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
@@ -339,13 +330,13 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		submitAriaDisabled: state.authoredSubmitAriaDisabled,
 	});
 	if (state.target === 'web')
-		graph.webDeviceEdits = state.deviceTarget?.collectWebDeviceAbsence(ast as never, state as never);
+		graph.webDeviceEdits = state.deviceTarget?.collectWebDeviceAbsence(program, state);
 	if (input.buildResults) {
-		graph.buildResultCalls = collectBuildResultCalls(ast, input.source, input.buildResults);
+		graph.buildResultCalls = collectBuildResultCalls(program, input.source, input.buildResults);
 		graph.moduleImports.push(...buildResultImports(graph.buildResultCalls));
 	}
 	graph.markup = collectSemanticMarkup({
-		ast,
+		ast: program,
 		source: input.source,
 		filename: input.filename,
 		moduleId,
@@ -590,24 +581,21 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	};
 }
 
-function prepareComponentLocalBindings(body: AnyNode, state: WalkState): void {
+function prepareComponentLocalBindings(body: JSXCodeBlock, state: WalkState): void {
 	state.componentLocalBindings = new Map();
 	state.resolvedComponentLocalBindingsBySpan = new Map();
 	const bodySpan = sourceSpan(body, state.filename);
-	if (!bodySpan || !state.currentComponentName) return;
+	if (!state.currentComponentName) return;
 	const lexicalScopeId = `scope:${bodySpan.start}:${bodySpan.end}`;
 
-	for (const statement of asNodes(body.body)) {
+	for (const statement of body.body) {
 		if (statement.type === 'VariableDeclaration') {
-			for (const declarator of asNodes(statement.declarations)) {
-				const id = declarator.id as AnyNode | undefined;
-				const name = getIdentifierName(id);
-				const declarationSpan = id ? sourceSpan(id, state.filename) : undefined;
-				if (!name || !declarationSpan) continue;
-				const initializerNode = declarator.init as AnyNode | undefined;
+			for (const { id, init: initializerNode } of statement.declarations) {
+				if (id.type !== 'Identifier') continue;
+				const declarationSpan = sourceSpan(id, state.filename);
 				const initializer = callbackInitializer(initializerNode, state);
 				const declaration: SemanticLocalDeclaration = {
-					name,
+					name: id.name,
 					scope: 'component',
 					componentName: state.currentComponentName,
 					bindingId: `binding:${declarationSpan.start}:${declarationSpan.end}`,
@@ -622,7 +610,7 @@ function prepareComponentLocalBindings(body: AnyNode, state: WalkState): void {
 				};
 				const binding = {
 					declaration,
-					...(initializer ? { initializerNode } : {}),
+					...(initializer && initializerNode ? { initializerNode } : {}),
 				};
 				state.componentLocalBindings.set(declaration.bindingId!, binding);
 			}
@@ -630,13 +618,12 @@ function prepareComponentLocalBindings(body: AnyNode, state: WalkState): void {
 		}
 
 		if (statement.type === 'FunctionDeclaration') {
-			const id = statement.id as AnyNode | undefined;
-			const name = getIdentifierName(id);
-			const declarationSpan = id ? sourceSpan(id, state.filename) : undefined;
+			const { id } = statement;
 			const initializer = callbackInitializer(statement, state);
-			if (!name || !declarationSpan || !initializer) continue;
+			if (!id || !initializer) continue;
+			const declarationSpan = sourceSpan(id, state.filename);
 			const declaration: SemanticLocalDeclaration = {
-				name,
+				name: id.name,
 				scope: 'component',
 				componentName: state.currentComponentName,
 				bindingId: `binding:${declarationSpan.start}:${declarationSpan.end}`,
@@ -655,20 +642,10 @@ function prepareComponentLocalBindings(body: AnyNode, state: WalkState): void {
 }
 
 function callbackInitializer(
-	node: AnyNode | undefined,
+	node: Node | null,
 	state: WalkState,
 ): SemanticLocalDeclaration['initializer'] | undefined {
-	if (
-		!node ||
-		(node.type !== 'ArrowFunctionExpression' &&
-			node.type !== 'FunctionExpression' &&
-			node.type !== 'FunctionDeclaration')
-	) {
-		return undefined;
-	}
-	const span = sourceSpan(node, state.filename);
-	if (!span) return undefined;
-	const body = node.body as AnyNode | undefined;
+	if (!isFunctionNode(node)) return undefined;
 	return {
 		kind:
 			node.type === 'ArrowFunctionExpression'
@@ -677,11 +654,9 @@ function callbackInitializer(
 					? 'function-expression'
 					: 'function-declaration',
 		source: expressionSource(node, state.source),
-		sourceSpan: span,
-		...(body ? { bodySpan: sourceSpan(body, state.filename) } : {}),
-		parameters: asNodes(node.params).map((parameter) =>
-			expressionSource(parameter, state.source),
-		),
+		sourceSpan: sourceSpan(node, state.filename),
+		...(node.body ? { bodySpan: sourceSpan(node.body, state.filename) } : {}),
+		parameters: node.params.map((parameter) => expressionSource(parameter, state.source)),
 	};
 }
 
@@ -699,16 +674,13 @@ function callbackInitializer(
 function resolveComponentLocalReferences(state: WalkState, bodySpan: SourceSpan): void {
 	const semantic = state.semantic();
 
-	for (let referenceId = 0; referenceId < semantic.references.length; referenceId += 1) {
-		const start = semantic.references[referenceId]!.node.start;
-		const end = semantic.references[referenceId]!.node.end;
+	for (const reference of semantic.references) {
+		const { start, end } = reference.node;
 		if (start < bodySpan.start || end > bodySpan.end) continue;
 		// A type-position use never reads or writes the value beside it.
-		if (semantic.references[referenceId]!.inTypePosition) continue;
+		if (reference.inTypePosition || !reference.binding) continue;
 
-		const symbolId = semantic.references[referenceId]!.binding?.id ?? null;
-		if (symbolId === null) continue;
-		const declaration = semantic.bindings[symbolId]!.declarations[0]!;
+		const declaration = reference.binding.declarations[0]!;
 		const binding = state.componentLocalBindings.get(
 			`binding:${declaration.start}:${declaration.end}`,
 		);
@@ -718,7 +690,7 @@ function resolveComponentLocalReferences(state: WalkState, bodySpan: SourceSpan)
 			`${start}:${end}`,
 			binding.declaration.bindingId!,
 		);
-		if (semantic.references[referenceId]!.isWrite) {
+		if (reference.isWrite) {
 			Object.assign(binding.declaration, {
 				writeCount: (binding.declaration.writeCount ?? 0) + 1,
 			});
@@ -740,26 +712,25 @@ function mergeComponentLocalDeclarations(state: WalkState): void {
 	}
 }
 
-function walk(node: AnyNode | null | undefined, state: WalkState): void {
-	if (!node || typeof node !== 'object') return;
+function walk(node: Node | null | undefined, state: WalkState): void {
+	if (!node) return;
 	if (state.handledTemplateValues.has(node)) {
 		for (const child of childNodes(node)) walk(child, state);
 		return;
 	}
 
 	switch (node.type) {
-		case 'Element':
 		case 'JSXElement':
 			collectElement(node, state, walk);
 			return;
 		case 'JSXExpressionContainer': {
 			if (literalContainerText(node) !== null) break;
-			const folded = state.deviceTarget?.foldedText(node as never, state as never);
+			const folded = state.deviceTarget?.foldedText(node, state);
 			if (folded !== undefined) {
 				state.foldedTexts.set(node, folded);
 				return;
 			}
-			collectTemplateExpression(node.expression as AnyNode | undefined, state);
+			collectTemplateExpression(node.expression, state);
 			break;
 		}
 		case 'VariableDeclaration':
@@ -769,15 +740,15 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 			collectUnboundSharedCall(node, state);
 			break;
 		case 'IfStatement':
-			walk(node.test as AnyNode | undefined, state);
+			walk(node.test, state);
 			withCreationSite(state, 'branch', () => {
-				walk(node.consequent as AnyNode | undefined, state);
-				walk(node.alternate as AnyNode | undefined, state);
+				walk(node.consequent, state);
+				walk(node.alternate, state);
 			});
 			return;
 		case 'JSXIfExpression': {
 			// Decided by target constants: the kept arm is ordinary markup and the others never existed.
-			const folded = state.deviceTarget?.foldedIfArm(node as never, state as never);
+			const folded = state.deviceTarget?.foldedIfArm(node, state);
 			if (folded !== undefined) {
 				if (folded !== null)
 					for (const statement of armStatements(ifChainOf(node).arms[folded])) walkMarkupStatement(statement, state);
@@ -803,26 +774,21 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 		case 'JSXSwitchExpression': {
 			collectBranchSite(node, state);
 			const site = lastBranchSiteId(state);
-			walk(node.discriminant as AnyNode | undefined, state);
-			const discriminant = node.discriminant as AnyNode | undefined;
-			const caseTests = asNodes(node.cases).flatMap((switchCase) =>
-				switchCase.test ? [switchCase.test as AnyNode] : [],
-			);
+			const { discriminant } = node;
+			walk(discriminant, state);
+			const caseTests = node.cases.flatMap(({ test }) => test ?? []);
 			withArmScope(state, site, () => {
-				for (const [arm, switchCase] of asNodes(node.cases).entries()) {
-					walk(switchCase.test as AnyNode | undefined, state);
+				for (const [arm, { test, consequent }] of node.cases.entries()) {
+					walk(test, state);
 					const caseBranchId = `branch:${state.nextBranchId++}`;
-					const caseTest = switchCase.test as AnyNode | undefined;
-					const guard: ArmGuard | undefined =
-						discriminant &&
-						(caseTest
-							? { kind: 'case', discriminant, test: caseTest }
-							: { kind: 'default', discriminant, tests: caseTests });
+					const guard: ArmGuard = test
+						? { kind: 'case', discriminant, test }
+						: { kind: 'default', discriminant, tests: caseTests };
 					state.currentBranchScopeIds.push(caseBranchId);
 					withArm(state, site, arm, () =>
-						withArmGuard(state, guard, () =>
+						withArmGuards(state, [guard], () =>
 							withCreationSite(state, 'arm', () => {
-								for (const caseChild of asNodes(switchCase.consequent)) {
+								for (const caseChild of consequent) {
 									state.armBodyStatements.add(caseChild);
 									walkMarkupStatement(caseChild, state);
 								}
@@ -839,12 +805,9 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 			const repeat = repeatIndex === null ? null : state.graph.keyedRepeats[repeatIndex];
 			if (repeat) {
 				state.currentKeyedRepeatScopeIds.push(repeat.id);
-				const left = node.left as AnyNode | undefined;
-				if (typeof left?.start === 'number' && typeof left.end === 'number')
-					state.keyedRepeatItemSpans.set(repeat.id, { start: left.start, end: left.end });
-				const index = node.index as AnyNode | undefined;
-				const collection = node.right as AnyNode | undefined;
-				if (index?.type === 'Identifier' && collection)
+				const { left, index, right: collection } = node;
+				state.keyedRepeatItemSpans.set(repeat.id, { start: left.start, end: left.end });
+				if (index?.type === 'Identifier')
 					state.keyedRepeatIndexes.set(repeat.id, { index, collection });
 			}
 			// A row's reads belong to the row template, not to any arm around it.
@@ -885,11 +848,11 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 			collectAssignment(node, state);
 			collectExpressionReads(node, state);
 			// `a = (b = 1)` writes twice, and a function in the value writes when it runs.
-			collectWritesIn(node.right as AnyNode | undefined, state);
+			collectWritesIn(node.right, state);
 			return;
 		case 'UpdateExpression':
 			collectUpdate(node, state);
-			collectExpressionReads(node.argument as AnyNode | undefined, state);
+			collectExpressionReads(node.argument, state);
 			return;
 		case 'UnaryExpression':
 			if (node.operator === 'delete') {
@@ -903,7 +866,7 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 			collectObjectAssign(node, state);
 			collectPassedStateWrites(node, state);
 			if (getFrameworkApiForCall(node, state.frameworkApiImports) === 'computed') {
-				const [body, ...rest] = asNodes(node.arguments);
+				const [body, ...rest] = node.arguments;
 				withFunctionSite(state, 'computed', () => {
 					withCreationSite(state, 'computed', () => walk(body, state));
 				});
@@ -911,7 +874,6 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 				return;
 			}
 			break;
-		case 'TryStatement':
 		case 'JSXTryExpression':
 			collectAsyncBoundary(node, state, walk);
 			return;
@@ -922,74 +884,60 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 	}
 }
 
-function exportedVariableNames(statements: ReadonlyArray<AnyNode>): ReadonlyArray<string> {
+function exportedVariableNames(statements: ReadonlyArray<ProgramStatement>): ReadonlyArray<string> {
 	return statements.flatMap((statement) =>
-		statement.type === 'ExportNamedDeclaration'
-			? asNodes((statement.declaration as AnyNode | undefined)?.declarations).flatMap(
-					(declarator) => getIdentifierName(declarator.id as AnyNode | undefined) ?? [],
-				)
+		statement.type === 'ExportNamedDeclaration' &&
+		statement.declaration?.type === 'VariableDeclaration'
+			? statement.declaration.declarations.flatMap(({ id }) => getIdentifierName(id) ?? [])
 			: [],
 	);
 }
 
 function namesExportedLater(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<ProgramStatement>,
 ): ReadonlyMap<string, ReadonlyArray<string>> {
 	const names = new Map<string, string[]>();
-	const add = (local: AnyNode | undefined, exported: string | null | undefined) => {
+	const add = (local: Node, exported: string | null | undefined) => {
 		const name = getIdentifierName(local);
 		if (name && exported) names.set(name, [...(names.get(name) ?? []), exported]);
 	};
 	for (const statement of statements) {
-		if (statement.type === 'ExportDefaultDeclaration')
-			add(statement.declaration as AnyNode | undefined, 'default');
+		if (statement.type === 'ExportDefaultDeclaration') add(statement.declaration, 'default');
 		if (statement.type !== 'ExportNamedDeclaration' || statement.source) continue;
-		for (const specifier of asNodes(statement.specifiers))
-			add(
-				specifier.local as AnyNode | undefined,
-				exportSpecifierName(specifier.exported as AnyNode | undefined),
-			);
+		for (const { local, exported } of statement.specifiers)
+			add(local, moduleExportName(exported));
 	}
 	return names;
 }
 
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
-function collectMemberTagTargets(statements: ReadonlyArray<AnyNode>, state: WalkState): void {
-	const components = new Set(statements.flatMap((statement) => getComponentFunction(statement)?.name ?? []));
-	for (const statement of statements) {
-		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? ((statement.declaration as AnyNode | undefined) ?? statement)
-				: statement;
+function collectMemberTagTargets(program: Program, state: WalkState): void {
+	const components = new Set(moduleComponents(program).map(({ name }) => name));
+	for (const statement of program.body) {
+		const declaration = declarationOf(statement);
 		if (declaration.type !== 'VariableDeclaration') continue;
 		const renamed = renamedComponent(declaration, components);
 		if (renamed) state.memberTagTargets.set(renamed.name, renamed.component);
 
-		for (const declarator of asNodes(declaration.declarations)) {
-			const objectName = getIdentifierName(declarator.id as AnyNode | undefined);
-			const init = declarator.init as AnyNode | undefined;
-			if (!objectName || init?.type !== 'ObjectExpression') continue;
-
-			for (const property of asNodes(init.properties)) {
-				if (property.type !== 'Property' && property.type !== 'ObjectProperty') continue;
-				const key = getIdentifierName(property.key as AnyNode | undefined);
-				const target = getIdentifierName(property.value as AnyNode | undefined);
-				if (key && target) state.memberTagTargets.set(`${objectName}.${key}`, target);
+		for (const { id, init } of declaration.declarations) {
+			if (id.type !== 'Identifier' || init?.type !== 'ObjectExpression') continue;
+			for (const property of init.properties) {
+				if (property.type !== 'Property') continue;
+				const key = getIdentifierName(property.key);
+				const target = getIdentifierName(property.value);
+				if (key && target) state.memberTagTargets.set(`${id.name}.${key}`, target);
 			}
 		}
 	}
 }
 
 // Fail-loud placeholder for TSRX submodules until the host boundary decision
-// in specs/framework/08-deferred-decisions.md is accepted and implemented.
-function collectSubmoduleDiagnostics(statement: AnyNode, state: WalkState): void {
-	const declaration =
-		statement.type === 'ExportNamedDeclaration'
-			? ((statement.declaration as AnyNode | undefined) ?? statement)
-			: statement;
+// in docs/specs/framework/08-deferred-decisions.md is accepted and implemented.
+function collectSubmoduleDiagnostics(statement: ProgramStatement, state: WalkState): void {
+	const declaration = declarationOf(statement);
 
 	if (declaration.type === 'TSModuleDeclaration') {
-		const name = getIdentifierName(declaration.id as AnyNode | undefined) ?? 'unknown';
+		const name = getIdentifierName(declaration.id) ?? 'unknown';
 		state.graph.diagnostics.push(
 			submoduleUnsupportedDiagnostic('module-block', name, declaration, state.filename),
 		);
@@ -997,13 +945,12 @@ function collectSubmoduleDiagnostics(statement: AnyNode, state: WalkState): void
 	}
 
 	if (statement.type === 'ImportDeclaration') {
-		const source = statement.source as AnyNode | undefined;
-		if (source?.type === 'Identifier') {
-			const name = getIdentifierName(source) ?? 'unknown';
+		const source = tsrxNode(statement.source);
+		if (source.type === 'Identifier') {
 			state.graph.diagnostics.push(
 				submoduleUnsupportedDiagnostic(
 					'identifier-import',
-					name,
+					source.name,
 					statement,
 					state.filename,
 				),
@@ -1012,13 +959,13 @@ function collectSubmoduleDiagnostics(statement: AnyNode, state: WalkState): void
 	}
 }
 
-function walkBranch(node: AnyNode | undefined, state: WalkState): void {
+function walkBranch(node: Node | undefined, state: WalkState): void {
 	if (!node) return;
 	const branchId = `branch:${state.nextBranchId++}`;
 	state.currentBranchScopeIds.push(branchId);
 	withCreationSite(state, 'arm', () => {
 		if (node.type === 'BlockStatement') {
-			for (const statement of asNodes(node.body)) {
+			for (const statement of node.body) {
 				state.armBodyStatements.add(statement);
 				walkMarkupStatement(statement, state);
 			}
@@ -1033,7 +980,7 @@ function walkBranch(node: AnyNode | undefined, state: WalkState): void {
 // the shape of a block holding one expression statement, while the same shape
 // inside a handler body is a real block. The spec spells such an arm with a
 // fragment, so recognising it here is how the refusal finds it.
-function walkMarkupStatement(node: AnyNode | undefined, state: WalkState): void {
+function walkMarkupStatement(node: Node | undefined, state: WalkState): void {
 	if (!node) return;
 	const interpolated = markupInterpolationExpression(node);
 	if (interpolated) {
@@ -1078,12 +1025,6 @@ function withArmGuards(state: WalkState, guards: ReadonlyArray<ArmGuard>, run: (
 	state.currentArmGuards.length -= guards.length;
 }
 
-function withArmGuard(state: WalkState, guard: ArmGuard | undefined, run: () => void): void {
-	if (guard) state.currentArmGuards.push(guard);
-	run();
-	if (guard) state.currentArmGuards.pop();
-}
-
 function withCreationSite(
 	state: WalkState,
 	site: NonNullable<WalkState['currentCreationSite']>,
@@ -1095,12 +1036,10 @@ function withCreationSite(
 	state.currentCreationSite = previous;
 }
 
-function collectBodyFunctionDeclaration(node: AnyNode, state: WalkState): void {
-	const id = node.id as AnyNode | undefined;
-	const name = getIdentifierName(id);
-	if (!id || !name) return;
+function collectBodyFunctionDeclaration({ id }: FunctionDeclaration, state: WalkState): void {
+	if (!id) return;
 	state.graph.localBindings.push({
-		name,
+		name: id.name,
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		kind: 'function',
 		sourceSpan: sourceSpan(id, state.filename),

@@ -3,14 +3,30 @@ import {
 	ENUMERATED_BOOLEAN_ATTRIBUTE,
 	marklessAttributeValue as attributeText,
 } from '@markless/web/dom-attribute';
+import type {
+	JSXCodeBlock,
+	JSXIfExpression,
+	JSXStyleElement,
+	JSXSwitchExpression,
+} from '@tsrx/yuku';
+import type {
+	JSXAttribute,
+	JSXAttributeItem,
+	JSXElement,
+	JSXSpreadAttribute,
+	Node,
+	NodeType,
+	Program,
+} from 'yuku';
+import { is, isIdentifierName } from 'yuku/utils';
+import { mentionsName } from '../../artifact-helpers/names.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	escapeAttribute,
 	escapeHtml,
-	getComponentFunction,
 	getDynamicTagExpression,
 	getElementAttributes,
 	getElementTagName,
@@ -21,6 +37,7 @@ import {
 	isStaticTextNode,
 	literalContainerText,
 	markupInterpolationExpression,
+	moduleComponents,
 	staticTextValue,
 	unwrapExpressionContainer,
 } from '../../ast/tsrx.ts';
@@ -54,6 +71,7 @@ import {
 	createStyleConstResolver,
 	lowerStyleObject,
 	type StyleConstResolver,
+	type StyleObjectLowering,
 } from './style-object.ts';
 import { componentMarkupRoot } from '../public-render/component-markup-root.ts';
 import { collectStyleScopes, takesStyleScopeClass } from '../public-render/style-scopes.ts';
@@ -112,11 +130,11 @@ type CollectionContext = {
 	restName: string | null;
 	// The value of the `<select>` being emitted, which its options are matched against.
 	selectValue: MarkupValue | null;
-	readonly nestedLocalSource: ((expression: AnyNode) => string | null) | null;
+	readonly nestedLocalSource: ((expression: Node) => string | null) | null;
 	readonly nativeFacts: NativeFactsHandle | null;
 	/** `@if` chains the build's target constants decide: the kept arm is emitted in place, the others not at all. */
-	readonly foldedIfs: ReadonlyMap<AnyNode, number | null>;
-	readonly foldedTexts: ReadonlyMap<AnyNode, string>;
+	readonly foldedIfs: ReadonlyMap<Node, number | null>;
+	readonly foldedTexts: ReadonlyMap<Node, string>;
 };
 
 type ChunkBuilder = {
@@ -154,16 +172,16 @@ export function isRepeatChunkId(chunkId: string): boolean {
 }
 
 export function collectSemanticMarkup(input: {
-	readonly ast: AnyNode;
+	readonly ast: Program;
 	readonly source: string;
 	readonly filename: string;
 	readonly moduleId: string;
 	readonly graph: MutableSemanticGraphArtifact;
 	readonly hostIds: WeakMap<object, string>;
-	readonly nestedLocalSource?: (expression: AnyNode) => string | null;
+	readonly nestedLocalSource?: (expression: Node) => string | null;
 	readonly nativeFacts?: NativeFactsHandle | null;
-	readonly foldedIfs?: ReadonlyMap<AnyNode, number | null>;
-	readonly foldedTexts?: ReadonlyMap<AnyNode, string>;
+	readonly foldedIfs?: ReadonlyMap<Node, number | null>;
+	readonly foldedTexts?: ReadonlyMap<Node, string>;
 	/** Components the build's target never renders (named only by removed arms): not collected. */
 	readonly absentComponents?: ReadonlySet<string>;
 	readonly scriptRenderedExports?: readonly string[];
@@ -193,24 +211,23 @@ export function collectSemanticMarkup(input: {
 	};
 	const components: Array<{
 		readonly name: string;
-		readonly node: AnyNode;
-		readonly root: AnyNode;
+		readonly node: FunctionNode;
+		readonly root: Node;
 		readonly exportNames: ReadonlyArray<string>;
 		readonly rootEligible: boolean;
 	}> = [];
 
-	const exportNames = componentExportNames(asNodes(input.ast.body));
-	for (const statement of asNodes(input.ast.body)) {
-		const component = getComponentFunction(statement);
-		if (!component || input.absentComponents?.has(component.name)) continue;
-		const root = componentMarkupRoot(component.node);
+	const exportNames = componentExportNames(input.ast);
+	for (const { name, node, block } of moduleComponents(input.ast)) {
+		if (input.absentComponents?.has(name)) continue;
+		const root = componentMarkupRoot(node);
 		if (!root) continue;
 		components.push({
-			name: component.name,
-			node: component.node,
+			name,
+			node,
 			root,
-			rootEligible: isPublicRoot(root) && isPublicComponentBody(component.node, root),
-			exportNames: exportNames.get(component.name) ?? [],
+			rootEligible: isPublicRoot(root) && isPublicComponentBody(block, root),
+			exportNames: exportNames.get(name) ?? [],
 		});
 	}
 
@@ -298,10 +315,8 @@ function append(builder: ChunkBuilder, value: string): void {
 
 // `overlay={false}` is the absent case and lowers to nothing; a non-literal never
 // reaches markup collection because the semantic pass refuses it first.
-function isElevated(attribute: AnyNode): boolean {
-	const value = attribute.value as AnyNode | undefined;
-	return overlayLiteralValue(value, unwrapExpressionContainer(value)) === true;
-}
+const isElevated = ({ value }: JSXAttribute): boolean =>
+	overlayLiteralValue(unwrapExpressionContainer(value)) === true;
 
 function writtenTo(builder: ChunkBuilder): SemanticTextRun['end'] {
 	return { staticIndex: builder.statics.length - 1, offset: builder.statics.at(-1)!.length };
@@ -374,13 +389,12 @@ function addAnchorSlot(
 }
 
 function emitTextSlot(
-	expression: AnyNode | undefined,
+	expression: Node,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): number {
-	if (!expression) return 0;
 	const residue = expressionResidue(expression, context, repeat, builder.componentName);
 	const raw =
 		getIdentifierName(expression) === PROJECTION_PROP_NAME ||
@@ -398,7 +412,7 @@ function emitTextSlot(
 			...(raw ? { raw: true } : {}),
 			...(NATIVE_FACTS && context.nativeFacts
 				? {
-						nativeExpression: nativeCollectors(context.nativeFacts).expression(expression as never),
+						nativeExpression: nativeCollectors(context.nativeFacts).expression(expression),
 						nativeSpan: sourceSpan(expression, context.filename),
 					}
 				: {}),
@@ -436,7 +450,7 @@ function readsOwnChildrenProp(
 }
 
 function emitNode(
-	node: AnyNode,
+	node: Node,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
@@ -444,17 +458,14 @@ function emitNode(
 ): number {
 	// The parser wraps the first of several sibling elements in a block as a statement.
 	if (node.type === 'ExpressionStatement') {
-		const expression = node.expression as AnyNode | undefined;
-		return expression?.type?.startsWith('JSX')
-			? emitNode(expression, path, builder, context, repeat)
+		return node.expression.type.startsWith('JSX')
+			? emitNode(node.expression, path, builder, context, repeat)
 			: 0;
 	}
 
 	// A nested `@{ ... }` renders its one node in place; its statements only declare what that node reads.
-	if (node.type === 'JSXCodeBlock') {
-		const rendered = node.render as AnyNode | undefined;
-		return rendered ? emitNode(rendered, path, builder, context, repeat) : 0;
-	}
+	if (node.type === 'JSXCodeBlock')
+		return node.render ? emitNode(node.render, path, builder, context, repeat) : 0;
 
 	if (isStaticTextNode(node)) {
 		const text = staticTextValue(node);
@@ -472,28 +483,23 @@ function emitNode(
 		return 1;
 	}
 
-	if (node.type === 'JSXExpressionContainer') {
-		return emitTextSlot(node.expression as AnyNode | undefined, path, builder, context, repeat);
-	}
+	if (node.type === 'JSXExpressionContainer')
+		return emitTextSlot(node.expression, path, builder, context, repeat);
 
 	const interpolated = markupInterpolationExpression(node);
 	if (interpolated) return emitTextSlot(interpolated, path, builder, context, repeat);
 
-	if (node.type === 'Fragment' || node.type === 'JSXFragment') {
-		return emitNodes(asNodes(node.children), path, builder, context, repeat);
-	}
+	if (node.type === 'JSXFragment')
+		return emitNodes(node.children, path, builder, context, repeat);
 
-	const folded = node.type === 'JSXIfExpression' ? context.foldedIfs.get(node) : undefined;
-	if (folded !== undefined)
-		return folded === null
-			? 0
-			: emitNodes(
-					armStatements(ifChainOf(node).arms[folded]),
-					path,
-					builder,
-					context,
-					repeat,
-				);
+	if (node.type === 'JSXIfExpression') {
+		const folded = context.foldedIfs.get(node);
+		if (folded === null) return 0;
+		if (folded !== undefined) {
+			const kept = armStatements(ifChainOf(node).arms[folded]);
+			return emitNodes(kept, path, builder, context, repeat);
+		}
+	}
 	if (node.type === 'JSXIfExpression' || node.type === 'JSXSwitchExpression') {
 		const branchSiteId = `branch-site:${context.branchIndex++}`;
 		const armTemplateIds = branchArms(node).map((arm, armIndex) => {
@@ -511,25 +517,24 @@ function emitNode(
 	if (node.type === 'JSXForExpression') {
 		const binding = repeatItemBinding(node);
 		const itemName = binding?.itemName ?? 'item';
-		const collection = node.right as AnyNode | undefined;
-		const key = node.key as AnyNode | undefined;
+		const collectionSource = expressionSource(node.right, context.source);
+		const keySource = node.key ? expressionSource(node.key, context.source) : '';
 		const semanticRepeat = context.graph.keyedRepeats.find(
 			(candidate) =>
 				!context.usedRepeatIds.has(candidate.id) &&
 				candidate.itemName === itemName &&
-				candidate.collectionSource ===
-					(collection ? expressionSource(collection, context.source) : '') &&
-				candidate.keySource === (key ? expressionSource(key, context.source) : ''),
+				candidate.collectionSource === collectionSource &&
+				candidate.keySource === keySource,
 		);
 		if (semanticRepeat) context.usedRepeatIds.add(semanticRepeat.id);
-		const repeatId = semanticRepeat?.id ?? `markup-repeat:${node.start ?? 'unknown'}`;
+		const repeatId = semanticRepeat?.id ?? `markup-repeat:${node.start}`;
 		const rowTemplateId = `repeat:${repeatId}:row`;
 		const rowBuilder = createChunk(rowTemplateId, 'repeat-row', builder.componentName, NATIVE_FACTS && builder.texts != null);
 		const row: RowNames = { id: repeatId, itemName, aliases: binding?.aliases ?? [] };
-		emitNodes(asNodes((node.body as AnyNode | undefined)?.body), [0], rowBuilder, context, row);
+		emitNodes(node.body.body, [0], rowBuilder, context, row);
 		context.chunks.push(finishChunk(rowBuilder));
 
-		const emptyNodes = asNodes((node.empty as AnyNode | undefined)?.body);
+		const emptyNodes = node.empty?.body ?? [];
 		const emptyTemplateId = emptyNodes.length > 0 ? `repeat:${repeatId}:empty` : undefined;
 		if (emptyTemplateId) {
 			const emptyBuilder = createChunk(
@@ -557,13 +562,17 @@ function emitNode(
 
 	if (node.type === 'JSXTryExpression') {
 		const boundaryId = `boundary:${context.boundaryIndex++}`;
-		const tryNodes = asNodes((node.block as AnyNode | undefined)?.body);
-		const pendingNodes = asNodes((node.pending as AnyNode | undefined)?.body);
-		const catchNodes = asNodes(
-			((node.handler as AnyNode | undefined)?.body as AnyNode | undefined)?.body,
-		);
+		const pendingNodes = node.pending?.body ?? [];
+		const catchNodes = node.handler?.body.body ?? [];
 		const armTemplateIds: { try: string; pending?: string; catch?: string } = {
-			try: emitAsyncArm('try', tryNodes, boundaryId, builder.componentName, context, repeat),
+			try: emitAsyncArm(
+				'try',
+				node.block.body,
+				boundaryId,
+				builder.componentName,
+				context,
+				repeat,
+			),
 		};
 		if (pendingNodes.length > 0) {
 			armTemplateIds.pending = emitAsyncArm(
@@ -597,7 +606,7 @@ function emitNode(
 		return 1;
 	}
 
-	if (node.type !== 'Element' && node.type !== 'JSXElement') return 0;
+	if (node.type !== 'JSXElement') return 0;
 	const dynamicTag = getDynamicTagExpression(node);
 	if (dynamicTag) {
 		const siblings = builder.pieces;
@@ -613,9 +622,7 @@ function emitNode(
 		const edge = context.graph.componentEdges.find(
 			(candidate) => candidate.sourceSpan?.start === span?.start,
 		);
-		const projected = asNodes(node.children).filter(
-			(child) => !isIgnorableStaticTextNode(child),
-		);
+		const projected = node.children.filter((child) => !isIgnorableStaticTextNode(child));
 		const projectionChunkId =
 			projected.length > 0
 				? `projection:${edge?.id ?? `${tagName}:${span?.start ?? 0}`}`
@@ -681,67 +688,54 @@ function emitNode(
 		});
 		append(builder, '"');
 	}
-	const declaredAttributeNames = elementAttributes.flatMap((candidate) => {
-		if (isSpreadAttribute(candidate)) return [];
-		const name = getIdentifierName(candidate.name as AnyNode | undefined);
-		return name ? [name] : [];
-	});
+	const declaredAttributeNames = attributeNames(elementAttributes);
 	// In a scoped module a spread may carry a caller's class. HTML keeps only the
 	// first of two class attributes, so the spread leaves `class` to one slot that
 	// writes the scope class beside whatever the caller passed.
 	const spreadCount = elementAttributes.filter(isSpreadAttribute).length;
 	let spreadClassResidue: SemanticMarkupResidue | null = null;
 	// A textarea ignores a value attribute: its text content is the value it shows.
-	let textareaValue: AnyNode | null = null;
+	let textareaValue: JSXAttribute | null = null;
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents)
 		append(builder, ` ${PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE}="${ownedGlobalEvents}"`);
 	for (const attribute of elementAttributes) {
 		if (isSpreadAttribute(attribute)) {
-			const expression = unwrapExpressionContainer(
-				(attribute.argument ?? attribute.value) as AnyNode | undefined,
+			const { spreadsRestBinding, excludeNames } = spreadExclusions(
+				attribute,
+				declaredAttributeNames,
+				context,
 			);
-			if (expression) {
-				// A name the part took out of its own props can never be inside the
-				// rest binding, so spreading `rest` must not write it. Any other
-				// object is one the author built: it keeps every key it carries.
-				const spreadsRestBinding =
-					context.restName !== null && getIdentifierName(expression) === context.restName;
-				const residue = expressionResidue(
-					expression,
-					context,
-					repeat,
-					builder.componentName,
-				);
-				const excludeNames = spreadsRestBinding
-					? [...new Set([...declaredAttributeNames, ...context.destructuredNames])]
-					: [...declaredAttributeNames];
-				if (
-					context.styleScopeClass &&
-					spreadCount === 1 &&
-					!declaredAttributeNames.includes('class')
-				) {
-					spreadClassResidue = memberResidue(residue, 'class');
-					if (spreadClassResidue && !excludeNames.includes('class'))
-						excludeNames.push('class');
-				}
-				addSlot(builder, {
-					kind: 'spread-attributes',
-					coordinate: { kind: 'child-index', path },
-					residue,
-					excludeNames,
-					...(spreadsRestBinding ? { carriesProps: true as const } : {}),
-					...(context.destructuredNames.length > 0
-						? { destructuredNames: context.destructuredNames }
-						: {}),
-					...(spreadClassResidue && context.styleScopeClass
-						? { leadingClass: context.styleScopeClass }
-						: {}),
-				});
+			const residue = expressionResidue(
+				attribute.argument,
+				context,
+				repeat,
+				builder.componentName,
+			);
+			if (
+				context.styleScopeClass &&
+				spreadCount === 1 &&
+				!declaredAttributeNames.includes('class')
+			) {
+				spreadClassResidue = memberResidue(residue, 'class');
+				if (spreadClassResidue && !excludeNames.includes('class')) excludeNames.push('class');
 			}
+			addSlot(builder, {
+				kind: 'spread-attributes',
+				coordinate: { kind: 'child-index', path },
+				residue,
+				excludeNames,
+				...(spreadsRestBinding ? { carriesProps: true as const } : {}),
+				...(context.destructuredNames.length > 0
+					? { destructuredNames: context.destructuredNames }
+					: {}),
+				...(spreadClassResidue && context.styleScopeClass
+					? { leadingClass: context.styleScopeClass }
+					: {}),
+			});
 			continue;
 		}
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const name = getIdentifierName(attribute.name);
 		// overlay lowers to one normalized valueless attribute, never to whatever
 		// staticAttributeValue would have made of the authored spelling: bare and
 		// `={true}` both write ` overlay=""`, `={false}` writes nothing, and a
@@ -783,14 +777,13 @@ function emitNode(
 			continue;
 		}
 		if (name === 'class') classSeen = true;
-		const value = attribute.value as AnyNode | undefined;
-		const expression = unwrapExpressionContainer(value);
+		const expression = unwrapExpressionContainer(attribute.value);
 		const styleCss = staticStyleObjectCss(name, expression, context);
 		if (styleCss !== null) {
 			if (styleCss !== '') append(builder, ` style="${escapeAttribute(styleCss)}"`);
 			continue;
 		}
-		const literal = staticAttributeValue(name, value, expression);
+		const literal = staticAttributeValue(name, expression);
 		if (literal) {
 			const text = attributeText(name, literal.value);
 			if (text !== null)
@@ -860,7 +853,7 @@ function emitNode(
 		const slotCount = builder.slots.length;
 		const siblings = builder.pieces;
 		builder.pieces = [];
-		const nodes = emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
+		const nodes = emitNodes(node.children, [...path, 0], builder, context, repeat);
 		const runs =
 			builder.kind === 'repeat-row' && builder.pieces.length === nodes
 				? textRunsOf(builder.pieces, path)
@@ -880,13 +873,44 @@ function emitNode(
 	return 1;
 }
 
-function emitDetachedStyle(node: AnyNode, builder: ChunkBuilder): void {
+const attributeNames = (attributes: ReadonlyArray<JSXAttributeItem>): string[] =>
+	attributes.flatMap((attribute) =>
+		isSpreadAttribute(attribute) ? [] : (getIdentifierName(attribute.name) ?? []),
+	);
+
+const attributeNamed = (
+	attributes: ReadonlyArray<JSXAttributeItem>,
+	name: string,
+): JSXAttribute | undefined =>
+	attributes.find(
+		(attribute): attribute is JSXAttribute =>
+			!isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === name,
+	);
+
+// A name the part took out of its own props can never be inside the rest binding, so spreading `rest` must not write it.
+// Any other object is one the author built: it keeps every key it carries.
+function spreadExclusions(
+	{ argument }: JSXSpreadAttribute,
+	declaredNames: ReadonlyArray<string>,
+	{ restName, destructuredNames }: CollectionContext,
+): { readonly spreadsRestBinding: boolean; readonly excludeNames: string[] } {
+	const spreadsRestBinding = restName !== null && getIdentifierName(argument) === restName;
+	return {
+		spreadsRestBinding,
+		excludeNames: spreadsRestBinding
+			? [...new Set([...declaredNames, ...destructuredNames])]
+			: [...declaredNames],
+	};
+}
+
+function emitDetachedStyle(node: JSXStyleElement, builder: ChunkBuilder): void {
 	append(builder, '<style');
 	for (const attribute of getElementAttributes(node)) {
 		if (isSpreadAttribute(attribute)) continue;
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
-		const value = attribute.value as AnyNode | undefined;
-		const literal = name ? staticAttributeValue(name, value, unwrapExpressionContainer(value)) : null;
+		const name = getIdentifierName(attribute.name);
+		const literal = name
+			? staticAttributeValue(name, unwrapExpressionContainer(attribute.value))
+			: null;
 		const text = name && literal ? attributeText(name, literal.value) : null;
 		if (text !== null) append(builder, ` ${name}="${escapeAttribute(text)}"`);
 	}
@@ -894,15 +918,14 @@ function emitDetachedStyle(node: AnyNode, builder: ChunkBuilder): void {
 }
 
 function emitTextareaValue(
-	attribute: AnyNode,
+	attribute: JSXAttribute,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 ): void {
-	const value = attribute.value as AnyNode | undefined;
-	const expression = unwrapExpressionContainer(value);
-	const literal = staticAttributeValue('value', value, expression);
+	const expression = unwrapExpressionContainer(attribute.value);
+	const literal = staticAttributeValue('value', expression);
 	if (literal) {
 		const text = attributeText('value', literal.value);
 		if (text === null || text === '') return;
@@ -927,20 +950,15 @@ type MarkupValue = { readonly native?: SemanticExpression } & (
 );
 
 function selectValue(
-	attributes: ReadonlyArray<AnyNode>,
+	attributes: ReadonlyArray<JSXAttributeItem>,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 	componentName: string,
 ): MarkupValue | null {
-	const attribute = attributes.find(
-		(candidate) =>
-			!isSpreadAttribute(candidate) &&
-			getIdentifierName(candidate.name as AnyNode | undefined) === 'value',
-	);
+	const attribute = attributeNamed(attributes, 'value');
 	if (!attribute) return null;
-	const value = attribute.value as AnyNode | undefined;
-	const expression = unwrapExpressionContainer(value);
-	const literal = staticAttributeValue('value', value, expression);
+	const expression = unwrapExpressionContainer(attribute.value);
+	const literal = staticAttributeValue('value', expression);
 	if (literal) {
 		const text = attributeText('value', literal.value);
 		return text === null ? null : literalValue(text, context);
@@ -949,7 +967,7 @@ function selectValue(
 }
 
 function markupValue(
-	expression: AnyNode,
+	expression: Node,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 	componentName: string,
@@ -957,7 +975,7 @@ function markupValue(
 	const residue = expressionResidue(expression, context, repeat, componentName);
 	return {
 		...(NATIVE_FACTS && context.nativeFacts
-			? { native: nativeCollectors(context.nativeFacts).expression(expression as never) }
+			? { native: nativeCollectors(context.nativeFacts).expression(expression) }
 			: {}),
 		source:
 			residue.kind === 'authored-expression'
@@ -970,16 +988,16 @@ function markupValue(
 
 // HTML names an option by its value attribute, else by its text with whitespace stripped and collapsed.
 function optionValue(
-	node: AnyNode,
-	attributes: ReadonlyArray<AnyNode>,
+	node: JSXElement,
+	attributes: ReadonlyArray<JSXAttributeItem>,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 	componentName: string,
 ): MarkupValue | null {
 	if (attributes.some(isSpreadAttribute)) return null;
-	if (attributes.some((candidate) => getIdentifierName(candidate.name as AnyNode | undefined) === 'value'))
+	if (attributeNamed(attributes, 'value'))
 		return selectValue(attributes, context, repeat, componentName);
-	const children = asNodes(node.children).filter((child) => !isIgnorableStaticTextNode(child));
+	const children = node.children.filter((child) => !isIgnorableStaticTextNode(child));
 	const texts = children.map((child) =>
 		isStaticTextNode(child) ? staticTextValue(child) : literalContainerText(child),
 	);
@@ -989,7 +1007,7 @@ function optionValue(
 	const expression =
 		children.length === 1 && only
 			? only.type === 'JSXExpressionContainer'
-				? (only.expression as AnyNode | undefined)
+				? only.expression
 				: markupInterpolationExpression(only)
 			: undefined;
 	return expression ? markupValue(expression, context, repeat, componentName) : null;
@@ -1006,8 +1024,8 @@ function valueSource(value: MarkupValue): string {
 }
 
 function emitSelectedOption(
-	node: AnyNode,
-	attributes: ReadonlyArray<AnyNode>,
+	node: JSXElement,
+	attributes: ReadonlyArray<JSXAttributeItem>,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
@@ -1048,7 +1066,7 @@ function emitSelectedOption(
 // The parser hands a script body over as raw JSXText, braces and all: literal
 // runs go out verbatim (escaping would corrupt the JS), each `{...}` run interpolates.
 function emitScriptBody(
-	node: AnyNode,
+	node: JSXElement,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
@@ -1083,11 +1101,11 @@ function emitScriptBody(
 	}
 }
 
-function scriptBodySpan(node: AnyNode): { readonly start: number; readonly end: number } | null {
-	const children = asNodes(node.children);
-	const start = children[0]?.start;
-	const end = children[children.length - 1]?.end;
-	return typeof start === 'number' && typeof end === 'number' ? { start, end } : null;
+function scriptBodySpan({
+	children,
+}: JSXElement): { readonly start: number; readonly end: number } | null {
+	const [first] = children;
+	return first ? { start: first.start, end: children.at(-1)!.end } : null;
 }
 
 type ScriptBodySegment = {
@@ -1174,7 +1192,7 @@ function skipScriptQuoted(source: string, open: number, end: number): number {
  */
 function elementHandleIdrefTarget(
 	context: CollectionContext,
-	node: AnyNode,
+	node: Node,
 	name: string,
 ): ReadonlyArray<string> | undefined {
 	if (!isIdrefAttribute(name)) return undefined;
@@ -1206,8 +1224,8 @@ function idrefOmittable(handles: ReadonlyArray<string>): boolean {
  */
 function mintedElementIdHandle(
 	context: CollectionContext,
-	node: AnyNode,
-	attributes: ReadonlyArray<AnyNode>,
+	node: Node,
+	attributes: ReadonlyArray<JSXAttributeItem>,
 ): string | undefined {
 	const hostNodeId = context.hostIds.get(node);
 	if (!hostNodeId) return undefined;
@@ -1215,11 +1233,7 @@ function mintedElementIdHandle(
 		(candidate) => candidate.boundHostNodeId === hostNodeId,
 	);
 	if (!idref) return undefined;
-	const authoredId = attributes.find(
-		(attribute) =>
-			!isSpreadAttribute(attribute) &&
-			getIdentifierName(attribute.name as AnyNode | undefined) === 'id',
-	);
+	const authoredId = attributeNamed(attributes, 'id');
 	if (authoredId) {
 		context.graph.diagnostics.push(
 			idrefElementHandleIdConflictDiagnostic({
@@ -1233,31 +1247,22 @@ function mintedElementIdHandle(
 }
 
 function directClassMatch(
-	expression: AnyNode,
+	expression: Node,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string },
 	componentName: string,
 	styleScopeClass: string | null,
 ) {
 	if (expression.type !== 'ConditionalExpression') return undefined;
-	const test = expression.test as AnyNode | undefined;
-	if (test?.type !== 'BinaryExpression' || (test.operator !== '===' && test.operator !== '==')) {
+	const { test, consequent, alternate } = expression;
+	if (test.type !== 'BinaryExpression' || (test.operator !== '===' && test.operator !== '==')) {
 		return undefined;
 	}
-	const left = expressionResidue(test.left as AnyNode, context, repeat, componentName);
-	const right = expressionResidue(test.right as AnyNode, context, repeat, componentName);
+	const left = expressionResidue(test.left, context, repeat, componentName);
+	const right = expressionResidue(test.right, context, repeat, componentName);
 	const graph = left.kind === 'graph-read' ? left : right.kind === 'graph-read' ? right : null;
 	const item = left.kind === 'repeat-item' ? left : right.kind === 'repeat-item' ? right : null;
-	const consequent = expression.consequent as AnyNode | undefined;
-	const alternate = expression.alternate as AnyNode | undefined;
-	if (
-		!graph ||
-		!item ||
-		consequent?.type !== 'Literal' ||
-		typeof consequent.value !== 'string' ||
-		alternate?.type !== 'Literal' ||
-		typeof alternate.value !== 'string'
-	)
+	if (!graph || !item || !is.StringLiteral(consequent) || !is.StringLiteral(alternate))
 		return undefined;
 	return {
 		stateGraphNodeId: graph.graphNodeId,
@@ -1269,8 +1274,8 @@ function directClassMatch(
 }
 
 function emitDynamicHost(
-	node: AnyNode,
-	tagExpression: AnyNode,
+	node: JSXElement,
+	tagExpression: Node,
 	path: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
@@ -1292,31 +1297,17 @@ function emitDynamicHost(
 	const elementAttributes = getElementAttributes(node);
 	const ownedGlobalEvents = globalEventOwnerValue(elementAttributes);
 	if (ownedGlobalEvents) staticAttributes[PROTOCOL_GLOBAL_EVENT_OWNER_ATTRIBUTE] = ownedGlobalEvents;
-	const declaredAttributeNames = elementAttributes.flatMap((candidate) => {
-		if (isSpreadAttribute(candidate)) return [];
-		const name = getIdentifierName(candidate.name as AnyNode | undefined);
-		return name ? [name] : [];
-	});
+	const declaredAttributeNames = attributeNames(elementAttributes);
 	for (const attribute of elementAttributes) {
 		if (isSpreadAttribute(attribute)) {
-			const expression = unwrapExpressionContainer(
-				(attribute.argument ?? attribute.value) as AnyNode | undefined,
-			);
-			if (expression) {
-				// The static-host rule: the rest binding can never hold what the signature took out of it.
-				const spreadsRestBinding =
-					context.restName !== null && getIdentifierName(expression) === context.restName;
-				attributeSlots.push({
-					kind: 'spread',
-					residue: expressionResidue(expression, context, repeat, builder.componentName),
-					excludeNames: spreadsRestBinding
-						? [...new Set([...declaredAttributeNames, ...context.destructuredNames])]
-						: [...declaredAttributeNames],
-				});
-			}
+			attributeSlots.push({
+				kind: 'spread',
+				residue: expressionResidue(attribute.argument, context, repeat, builder.componentName),
+				excludeNames: spreadExclusions(attribute, declaredAttributeNames, context).excludeNames,
+			});
 			continue;
 		}
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const name = getIdentifierName(attribute.name);
 		// Same normalized lowering as the static-host path above.
 		if (name === OVERLAY_DOM_ATTRIBUTE) {
 			if (isElevated(attribute)) staticAttributes[OVERLAY_DOM_ATTRIBUTE] = '';
@@ -1339,14 +1330,13 @@ function emitDynamicHost(
 			});
 			continue;
 		}
-		const value = attribute.value as AnyNode | undefined;
-		const expression = unwrapExpressionContainer(value);
+		const expression = unwrapExpressionContainer(attribute.value);
 		const styleCss = staticStyleObjectCss(name, expression, context);
 		if (styleCss !== null) {
 			if (styleCss !== '') staticAttributes[name] = styleCss;
 			continue;
 		}
-		const literal = staticAttributeValue(name, value, expression);
+		const literal = staticAttributeValue(name, expression);
 		if (literal) {
 			const text = attributeText(name, literal.value);
 			if (text !== null) staticAttributes[name] = text;
@@ -1387,7 +1377,7 @@ function emitDynamicHost(
 		builder.componentName,
 		NATIVE_FACTS && builder.texts != null,
 	);
-	emitNodes(asNodes(node.children), [0], childBuilder, context, repeat);
+	emitNodes(node.children, [0], childBuilder, context, repeat);
 	context.chunks.push(finishChunk(childBuilder));
 	const hostNodeId = context.hostIds.get(node);
 	if (!hostNodeId) {
@@ -1402,7 +1392,7 @@ function emitDynamicHost(
 			nullishTag: 'omit',
 			tag: expressionResidue(tagExpression, context, repeat, builder.componentName),
 			...(NATIVE_FACTS && context.nativeFacts
-				? { nativeTag: nativeCollectors(context.nativeFacts).expression(tagExpression as never) }
+				? { nativeTag: nativeCollectors(context.nativeFacts).expression(tagExpression) }
 				: {}),
 			staticAttributes,
 			attributeSlots,
@@ -1413,7 +1403,7 @@ function emitDynamicHost(
 }
 
 function emitNodes(
-	nodes: ReadonlyArray<AnyNode>,
+	nodes: ReadonlyArray<Node>,
 	startPath: ReadonlyArray<number>,
 	builder: ChunkBuilder,
 	context: CollectionContext,
@@ -1422,7 +1412,7 @@ function emitNodes(
 	const prefix = startPath.slice(0, -1);
 	const startIndex = startPath[startPath.length - 1] ?? 0;
 	let childIndex = startIndex;
-	let previous: AnyNode | null = null;
+	let previous: Node | null = null;
 	for (const [at, node] of nodes.entries()) {
 		if (isIgnorableStaticTextNode(node)) continue;
 		if (isCatchWithoutTry(node, nodes[at + 1])) {
@@ -1460,12 +1450,12 @@ function emitNodes(
  */
 const PLAIN_ELSE_TEXT = /^else$|^else\s+if\s*\(/;
 
-function isPlainElseSpelling(previous: AnyNode | null, node: AnyNode): boolean {
+function isPlainElseSpelling(previous: Node | null, node: Node): boolean {
 	if (!previous || previous.type !== 'JSXIfExpression') return false;
 	return isStaticTextNode(node) && PLAIN_ELSE_TEXT.test(staticTextValue(node).trim());
 }
 
-function isPendingAfterCatch(previous: AnyNode | null, node: AnyNode): boolean {
+function isPendingAfterCatch(previous: Node | null, node: Node): boolean {
 	if (!previous || previous.type !== 'JSXTryExpression' || !previous.handler) return false;
 	return isStaticTextNode(node) && staticTextValue(node).trim() === '@pending';
 }
@@ -1473,7 +1463,7 @@ function isPendingAfterCatch(previous: AnyNode | null, node: AnyNode): boolean {
 // A `@catch` not attached to an @try parses as this text, and its block as the expression after it.
 const CATCH_AS_TEXT = /^@catch(?:\s*\([^)]*\))?$/;
 
-function isCatchWithoutTry(node: AnyNode, next: AnyNode | undefined): boolean {
+function isCatchWithoutTry(node: Node, next: Node | undefined): boolean {
 	return (
 		next?.type === 'JSXExpressionContainer' &&
 		isStaticTextNode(node) &&
@@ -1483,7 +1473,7 @@ function isCatchWithoutTry(node: AnyNode, next: AnyNode | undefined): boolean {
 
 function emitAsyncArm(
 	name: 'try' | 'pending' | 'catch',
-	nodes: ReadonlyArray<AnyNode>,
+	nodes: ReadonlyArray<Node>,
 	boundaryId: string,
 	componentName: string,
 	context: CollectionContext,
@@ -1497,7 +1487,7 @@ function emitAsyncArm(
 }
 
 function expressionResidue(
-	expression: AnyNode,
+	expression: Node,
 	context: CollectionContext,
 	repeat: { readonly id: string; readonly itemName: string } | null,
 	componentName: string,
@@ -1535,14 +1525,14 @@ function sourceResidue(
 	if (repeat && (source === repeat.itemName || source.startsWith(`${repeat.itemName}.`))) {
 		const path =
 			source === repeat.itemName ? [] : source.slice(repeat.itemName.length + 1).split('.');
-		if (path.every((part) => /^[A-Za-z_$][\w$]*$/.test(part))) {
+		if (path.every(isIdentifierName)) {
 			return { kind: 'repeat-item', repeatId: repeat.id, path };
 		}
 	}
 	const aliased = repeat && 'aliases' in repeat ? aliasedItemPath(repeat.aliases, source) : null;
-	if (repeat && aliased && aliased.every((part) => /^[\w$]+$/.test(part)))
+	if (repeat && aliased && aliased.every((part) => /^\d+$/.test(part) || isIdentifierName(part)))
 		return { kind: 'repeat-item', repeatId: repeat.id, path: aliased };
-	const resolved = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(memberPath)
+	const resolved = memberPath.split('.').every(isIdentifierName)
 		? // Component scope only: a factory local and a component's shared-instance
 			// local routinely share a name, and the instance is what markup names.
 			// The declaring component narrows it further: two sibling parts may each
@@ -1594,7 +1584,7 @@ function readsSharedInstance(
 	return context.graph.sharedInstances.some(
 		(instance) =>
 			sharedInstanceVisibleFrom(instance, componentName) &&
-			new RegExp(`(^|[^\\w$.])${instance.localName}(?![\\w$])`).test(source),
+			mentionsName(source, instance.localName),
 	);
 }
 
@@ -1626,7 +1616,7 @@ function spendsRosterCount(
 
 /** The scope class every element of this component carries, or null when it declares no <style>. */
 export function componentStyleScopeClass(
-	component: AnyNode,
+	component: FunctionNode,
 	filename: string,
 	moduleId: string,
 ): string | null {
@@ -1635,93 +1625,59 @@ export function componentStyleScopeClass(
 	return collectStyleScopes(root, filename, moduleId).styleScopes[0]?.scopeId ?? null;
 }
 
-function isPublicRoot(node: AnyNode): boolean {
-	if (node.type === 'Element' || node.type === 'JSXElement') return true;
-	if (node.type !== 'Fragment' && node.type !== 'JSXFragment') return false;
-	const children = asNodes(node.children).filter((child) => !isIgnorableStaticTextNode(child));
+function isPublicRoot(node: Node): boolean {
+	if (node.type === 'JSXElement') return true;
+	if (node.type !== 'JSXFragment') return false;
+	const children = node.children.filter((child) => !isIgnorableStaticTextNode(child));
 	return (
 		children.length > 0 &&
 		children.every(
 			(child) =>
 				isConstantTextNode(child) ||
-				child.type === 'JSXIfExpression' ||
-				child.type === 'JSXSwitchExpression' ||
-				child.type === 'JSXForExpression' ||
-				child.type === 'JSXTryExpression' ||
-				child.type === 'JSXStyleElement' ||
-				((child.type === 'Element' || child.type === 'JSXElement') &&
-					!getDynamicTagExpression(child)),
+				is.oneOf(child, FRAGMENT_ROOT_BLOCKS) ||
+				(child.type === 'JSXElement' && !getDynamicTagExpression(child)),
 		)
 	);
 }
 
-function isPublicComponentBody(component: AnyNode, root: AnyNode): boolean {
-	const body = component.body as AnyNode | undefined;
-	if (!body) return false;
-	const templateReturns: AnyNode[] = [];
-	const allReturns: AnyNode[] = [];
-	const visit = (node: AnyNode): void => {
-		if (node !== body && isFunctionNode(node)) return;
-		if (node.type === 'ReturnStatement') {
-			allReturns.push(node);
-			const argument = node.argument as AnyNode | undefined;
-			if (argument && isPublicRoot(argument)) templateReturns.push(node);
-			return;
-		}
-		for (const child of childNodes(node)) visit(child);
-	};
-	visit(body);
-	if (templateReturns.length > 1) return false;
-	if (
-		allReturns.some((statement) => {
-			const argument = statement.argument as AnyNode | undefined;
-			return argument !== root && !isEmptyGuardReturn(argument);
-		})
-	)
-		return false;
+const FRAGMENT_ROOT_BLOCKS = [
+	'JSXIfExpression',
+	'JSXSwitchExpression',
+	'JSXForExpression',
+	'JSXTryExpression',
+	'JSXStyleElement',
+] as const satisfies readonly NodeType[];
 
-	for (const statement of childNodes(body)) {
-		if (statement.type !== 'VariableDeclaration') continue;
-		const declarations = asNodes(statement.declarations);
-		if (declarations.length === 1) continue;
-		if (
-			declarations.some((declaration) => {
-				const init = declaration.init as AnyNode | undefined;
-				const callee =
-					init?.type === 'CallExpression'
-						? getIdentifierName(init.callee as AnyNode | undefined)
-						: null;
-				return callee ? publicFrameworkCalls.has(callee) : false;
-			})
+function isPublicComponentBody(block: JSXCodeBlock, root: Node): boolean {
+	const returned = ownReturns(block).map(({ argument }) => argument);
+	return (
+		returned.filter((value) => value && isPublicRoot(value)).length <= 1 &&
+		returned.every((value) => value === root || isEmptyGuardReturn(value)) &&
+		!block.body.some(
+			(statement) =>
+				statement.type === 'VariableDeclaration' &&
+				statement.declarations.length > 1 &&
+				statement.declarations.some(({ init }) => isPublicFrameworkCall(init)),
 		)
-			return false;
-	}
-	return true;
+	);
 }
 
 const publicFrameworkCalls = new Set(['state', 'computed', 'element', 'handler']);
 
-function isEmptyGuardReturn(node: AnyNode | undefined): boolean {
-	return (
-		!node ||
-		(node.type === 'Literal' && node.value === null) ||
-		node.type === 'NullLiteral' ||
-		(node.type === 'Identifier' && node.name === 'undefined')
-	);
-}
+const isPublicFrameworkCall = (node: Node | null): boolean =>
+	node?.type === 'CallExpression' &&
+	node.callee.type === 'Identifier' &&
+	publicFrameworkCalls.has(node.callee.name);
 
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'ArrowFunctionExpression'
-	);
-}
+const isEmptyGuardReturn = (node: Node | null): boolean =>
+	!node ||
+	(node.type === 'Literal' && node.value === null) ||
+	(node.type === 'Identifier' && node.name === 'undefined');
 
-function branchArms(node: AnyNode): AnyNode[][] {
-	if (node.type === 'JSXIfExpression') return ifChainOf(node).arms.map(armStatements);
-	return asNodes(node.cases).map((switchCase) => asNodes(switchCase.consequent));
-}
+const branchArms = (node: JSXIfExpression | JSXSwitchExpression): ReadonlyArray<Node>[] =>
+	node.type === 'JSXIfExpression'
+		? ifChainOf(node).arms.map(armStatements)
+		: node.cases.map(({ consequent }) => consequent);
 
 // A literal-only style object owes the browser nothing: its CSS text is known
 // while compiling, so it belongs in the statics rather than in a slot. A
@@ -1729,45 +1685,40 @@ function branchArms(node: AnyNode): AnyNode[][] {
 // pass used, so both passes agree on what the attribute lowers to.
 function staticStyleObjectCss(
 	name: string,
-	expression: AnyNode | undefined,
+	expression: Node | undefined,
 	context: CollectionContext,
 ): string | null {
 	if (name !== 'style' || !expression) return null;
-	let objectNode = expression;
-	if (expression.type === 'Identifier') {
-		const identifier = getIdentifierName(expression);
-		const resolved = identifier
-			? markupStyleConstResolver(context).resolveObject(identifier, expression.start ?? 0)
-			: null;
-		if (!resolved?.object) return null;
-		objectNode = resolved.object;
-	} else if (expression.type !== 'ObjectExpression') {
-		return null;
-	}
-	const lowering = lowerStyleObject(objectNode, context.source, {
-		resolver: markupStyleConstResolver(context),
-		usagePos: expression.start ?? 0,
-		referenced: objectNode !== expression,
-	});
+	const lowering = styleObjectLowering(expression, context);
 	return lowering?.kind === 'static' ? lowering.css : null;
 }
 
-function styleObjectCssSource(expression: AnyNode, context: CollectionContext): string | null {
+function styleObjectCssSource(expression: Node, context: CollectionContext): string | null {
+	const lowering = styleObjectLowering(
+		expression,
+		context,
+		(value) => context.nestedLocalSource?.(value) ?? null,
+	);
+	return lowering?.kind === 'dynamic' ? lowering.expressionSource : null;
+}
+
+function styleObjectLowering(
+	expression: Node,
+	context: CollectionContext,
+	valueSource?: (value: Node) => string | null,
+): StyleObjectLowering | null {
+	const resolver = markupStyleConstResolver(context);
 	const objectNode =
 		expression.type === 'Identifier'
-			? markupStyleConstResolver(context).resolveObject(
-					getIdentifierName(expression) ?? '',
-					expression.start ?? 0,
-				)?.object
+			? resolver.resolveObject(expression.name, expression.start)?.object
 			: expression;
 	if (objectNode?.type !== 'ObjectExpression') return null;
-	const lowering = lowerStyleObject(objectNode, context.source, {
-		resolver: markupStyleConstResolver(context),
-		usagePos: expression.start ?? 0,
+	return lowerStyleObject(objectNode, context.source, {
+		resolver,
+		usagePos: expression.start,
 		referenced: objectNode !== expression,
-		valueSource: (value) => context.nestedLocalSource?.(value) ?? null,
+		...(valueSource && { valueSource }),
 	});
-	return lowering?.kind === 'dynamic' ? lowering.expressionSource : null;
 }
 
 function markupStyleConstResolver(context: CollectionContext): StyleConstResolver {
@@ -1780,37 +1731,24 @@ function markupStyleConstResolver(context: CollectionContext): StyleConstResolve
 // A bare attribute is true; names that do not spell their booleans keep the empty value pages already select on.
 function staticAttributeValue(
 	name: string,
-	value: AnyNode | undefined,
-	expression: AnyNode | undefined,
+	value: Node | undefined,
 ): { readonly value: unknown } | null {
 	if (!value) return { value: ENUMERATED_BOOLEAN_ATTRIBUTE.test(name) ? true : '' };
-	if (value.type === 'Literal' && typeof value.value !== 'object') return { value: value.value };
-	if (expression?.type === 'Literal' && typeof expression.value !== 'object') {
-		return { value: expression.value };
-	}
-	return null;
+	return value.type === 'Literal' && typeof value.value !== 'object'
+		? { value: value.value }
+		: null;
 }
 
 // Both arms of a literal conditional are strings, so the attribute is present
 // whichever one wins and its name can stay in the statics.
-function isAlwaysPresentValue(expression: AnyNode): boolean {
-	if (expression.type !== 'ConditionalExpression') return false;
-	return [expression.consequent, expression.alternate].every((arm) => {
-		const node = arm as AnyNode | undefined;
-		return (
-			node?.type === 'Literal' &&
-			(typeof node.value === 'string' || typeof node.value === 'number')
-		);
-	});
-}
+const isAlwaysPresentValue = (expression: Node): boolean =>
+	expression.type === 'ConditionalExpression' &&
+	[expression.consequent, expression.alternate].every(
+		(arm) => is.StringLiteral(arm) || is.NumericLiteral(arm),
+	);
 
 // The document and window records this element owns, as the owner attribute writes them.
-function globalEventOwnerValue(attributes: ReadonlyArray<AnyNode>): string {
-	const names = new Set<string>();
-	for (const attribute of attributes) {
-		if (isSpreadAttribute(attribute)) continue;
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
-		if (name && globalEventAttribute(name)) names.add(normalizeEventName(name));
-	}
-	return [...names].join(' ');
-}
+const globalEventOwnerValue = (attributes: ReadonlyArray<JSXAttributeItem>): string =>
+	[...new Set(attributeNames(attributes).filter(globalEventAttribute).map(normalizeEventName))].join(
+		' ',
+	);
