@@ -1335,6 +1335,27 @@ export function Guard() @{
 	expect(output.html).not.toContain('&amp;');
 });
 
+test('compileTsrxModule keeps character references in a script body as written', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Reference.tsrx',
+		source: `export function Reference() @{
+	<main>
+		<script>{"window.a = \\"&lt;\\";"}</script>
+		<script>window.b = "&lt;";</script>
+	</main>
+}
+`,
+		symbols: [],
+	});
+
+	expect(result.semanticGraph.diagnostics).toEqual([]);
+	const output = await renderTestSsr(result);
+
+	expect(output.html).toBe(
+		'<main><script>window.a = "&lt;";</script><script>window.b = "&lt;";</script></main>',
+	);
+});
+
 test('compileTsrxModule keeps literal and expression script children in order', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Mixed.tsrx',

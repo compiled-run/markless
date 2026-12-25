@@ -1,8 +1,9 @@
-import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { Browser, Page } from '@playwright/test';
 import { dirname, join, resolve } from 'pathe';
 import { expect } from 'vitest';
+import { runtimePartDefines, type RuntimeParts } from '../../../../bundler/src/build/runtime-parts.ts';
 import { buildFixture } from '../../support/fixture-build.ts';
 import type { FoundDefects } from './shared-app.ts';
 
@@ -16,18 +17,17 @@ import { router } from '@markless/router/vite';
 import { ui } from '@markless/ui/vite';
 
 // An app can build its browser code twice; the last build is the one served.
-const recordSwitches = {
-	name: 'record-runtime-switches',
-	enforce: 'post',
+let compiled;
+const recordRuntimeParts = {
+	name: 'record-runtime-parts',
 	applyToEnvironment: ({ config }) => config.consumer === 'client',
-	options: {
-		order: 'post',
-		handler: ({ transform }) =>
-			writeFileSync(import.meta.dirname + '/runtime-switches.json', JSON.stringify(transform?.define ?? {})),
+	configResolved({ plugins }) {
+		compiled = plugins.find(({ name }) => name === 'markless:late-runtime-parts').api.compiled;
 	},
+	generateBundle: () => writeFileSync(import.meta.dirname + '/runtime-parts.json', JSON.stringify(compiled())),
 };
 
-export default { plugins: [ui(), markless(), router(), recordSwitches] };
+export default { plugins: [ui(), markless(), router(), recordRuntimeParts] };
 `,
 	'document.tsrx': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
@@ -88,8 +88,12 @@ export async function buildProduction(root: string) {
 
 /** What the build compiled into the browser runtime, by switch: whether it kept the code each names. */
 export async function runtimeSwitches(root: string): Promise<Readonly<Record<string, string>>> {
-	return JSON.parse(await readFile(join(root, 'runtime-switches.json'), 'utf8')) as Record<string, string>;
+	const parts = JSON.parse(await readFile(join(root, 'runtime-parts.json'), 'utf8')) as RuntimeParts;
+	return runtimePartDefines((part) => parts[part]);
 }
+
+// Each page adds about 25 MB to the client build's peak; the build of 54 pages went over CI's memory ceiling.
+const PAGES_PER_APP = 40;
 
 /** Writes one app holding every set's pages, plus `files`, and returns its root for the caller to remove. */
 export async function writeSharedApp(
@@ -102,6 +106,11 @@ export async function writeSharedApp(
 		if (fixture)
 			await cp(resolve(import.meta.dirname, '../../fixtures', fixture), root, { recursive: true });
 	for (const each of [base, files, ...sets.map((set) => set.files ?? {})]) await writeFiles(root, each);
+	const pages = (await readdir(join(root, 'pages'), { recursive: true })).filter((file) => file.endsWith('.tsrx'));
+	if (pages.length > PAGES_PER_APP)
+		throw new Error(
+			`This app has ${pages.length} pages and may hold ${PAGES_PER_APP}: move a set to another found-defects app, or to a new test file with its own folder under found-defects/.`,
+		);
 	await linkPackages(root);
 	return root;
 }

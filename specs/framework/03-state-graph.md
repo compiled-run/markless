@@ -361,11 +361,9 @@ const item = computed(() => items[picked.id]);
 - On browser revalidation, a dependency-key change makes the boundary pending
   for the new key. The deadline-gated arm rules determine whether the prior
   settled content remains visible or the authored `@pending` arm commits.
-  Cross-navigation cache policy is specified separately.
 
-Deferred: development-time diagnostics for avoidable async waterfalls and
-router-derived prefetching are recorded follow-ups. They are observability and
-demand-planning features, not part of the composition semantics above.
+Deferred: development-time diagnostics for avoidable async waterfalls. They are
+an observability feature, not part of the composition semantics above.
 
 Internally, the compiler can lower the single author-facing function into a
 resource-shaped pair:
@@ -1108,6 +1106,10 @@ inside one `.tsrx` module:
   module scope, which has no place to be copied from, and for a module-scope
   value that can change (a `let`, or a `const` holding an object), because a
   copy in each handler module would give every handler its own.
+- **One handler may call methods of several definitions.** Their bodies share the
+  handler's scope, so a name two of them use for their own state, computed or
+  handle is respelled in the later one, its callback calls included, and each keeps reading
+  its own node (`packages/compiler/test/two-stores-one-handler.test.ts`).
 - **A method body may hold locals and several statements.** Every read in the
   body is rewritten to its graph node, not only the read on the right of an
   assignment, so `toggle() { const next = s.checked !== true; s.checked = next; }`

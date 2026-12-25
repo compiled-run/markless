@@ -17,7 +17,6 @@ export const STOPS = [
 export const SIDES = [
 	{ name: 'create-markless', at: 0, end: [1.3, 0.55] as P, does: 'create-markless makes a new app from one of four starters.' },
 	{ name: 'ui', at: 0, end: [4.2, 5.15] as P, does: '@markless/ui: headless, accessible components, built on core.' },
-	{ name: 'typescript-plugin', at: 1, end: [7.7, 0.55] as P, does: '@markless/typescript-plugin gives your editor .tsrx support, using the compiler.' },
 	{ name: 'vitest-browser', at: 5, end: [12.9, 9.6] as P, does: '@markless/vitest-browser renders components in browser tests, with core and web.' },
 	{ name: 'analyzer', at: 7, end: [2.9, 9.6] as P, does: '@markless/analyzer checks a running app in the browser: errors, requests and budgets.' },
 ];

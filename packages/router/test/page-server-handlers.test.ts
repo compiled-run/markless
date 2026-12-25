@@ -95,7 +95,7 @@ test("the app's own Nitro plugins are built by the page server; a library's and 
 		'/app/node_modules/some-lib/plugin.mjs',
 		'/app/node_modules/.nitro/markless-router/fragment-requests.mjs',
 		'/elsewhere/plugin.ts',
-		'virtual:markless-router/dev-app-close',
+		'virtual:markless-router/dev-server-modules',
 	];
 	expect(
 		appPluginFiles({

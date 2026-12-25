@@ -14,10 +14,6 @@ Read these in order:
    product contract and package map.
 4. The narrow split spec under `specs/framework/` for the behavior you are
    changing.
-5. [specs/state.md](./specs/state.md) for current progress and caveats.
-
-Treat `specs/framework/archive/` as historical context, not the current
-contract.
 
 ## Package Map
 
@@ -33,8 +29,6 @@ below says otherwise:
 - `packages/compiler` -> `@markless/compiler`, compiler passes and artifacts
   for `.tsrx` files.
 - `packages/bundler` -> `@markless/bundler`, Rolldown and Vite integration.
-- `packages/typescript-plugin` -> `@markless/typescript-plugin`, editor language
-  integration for `.tsrx` files.
 - `packages/vitest-browser` -> `@markless/vitest-browser`, browser-mode test
   helpers.
 
@@ -111,7 +105,3 @@ Ignore generated and local-output folders while scanning:
 - `.witness/`
 - `packages/bundler/.witness/`
 - `goals/`
-
-The `poc/` tree contains executable proof fixtures and earlier proof packages.
-Use it as design evidence and regression material, not as the production package
-surface.
