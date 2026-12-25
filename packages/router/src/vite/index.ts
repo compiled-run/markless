@@ -87,6 +87,7 @@ import { prefetches, prefetchPolicy, type RouterPrefetch } from './prefetch-poli
 import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
 import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
+import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import { requestContextModule } from './nitro-request-context.ts';
@@ -877,6 +878,7 @@ function createNitroConfig(
 
 	return {
 		...nitroConfig,
+		deps: { ...nitroConfig?.deps, paths: nitroPackagePaths(nitroConfig?.deps?.paths) },
 		apiDir: nitroConfig?.apiDir ?? 'api',
 		devServer: nitroConfig?.devServer,
 		// Vite's `base` names where browser files load from; pages answer at the addresses their files name.
