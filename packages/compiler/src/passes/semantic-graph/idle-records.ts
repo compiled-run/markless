@@ -1,6 +1,7 @@
 import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
+import { normalizeEventName } from '../../ast/events.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
 import { componentSharedSeedWrite } from './collect-shared.ts';
 
@@ -45,6 +46,33 @@ export function componentsWithIdleRecords(
 		(component) => component.idleRecords === true,
 	);
 }
+
+/**
+ * Components that handle `input` or `change` themselves, or render a component that does. A callback prop named
+ * like one of them that reads its event's field is meant for the child's element.
+ */
+export function componentsWithEditRecords(
+	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		[
+			...graph.events.flatMap((event) =>
+				event.componentName && isEditEvent(event.eventName) ? [event.componentName] : [],
+			),
+			...graph.componentEdges.flatMap((edge) =>
+				edge.props.some((prop) => prop.kind === 'callback' && prop.fieldReads?.length && isEditEvent(normalizeEventName(prop.name)))
+					? [edge.parentComponentName]
+					: [],
+			),
+		],
+		importedModuleInterfaces,
+		(component) => component.editRecords === true,
+	);
+}
+
+const isEditEvent = (eventName: string) => eventName === 'input' || eventName === 'change';
 
 /** Components that own an `attach` or `onVisible` themselves (the behavior runtime runs both), or render a component that does. */
 export function componentsWithBehaviors(

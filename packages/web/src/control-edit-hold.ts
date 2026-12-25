@@ -63,7 +63,7 @@ export function marklessNoteControlEdits(target: unknown, event?: object): () =>
 function noRelease(): void {}
 
 // Edit events no handler has read yet, per control: a write that changes the control would rewind their text, so it is held.
-const arrived = new WeakMap<object, ControlLike>();
+export const arrived = new WeakMap<object, ControlLike>();
 const unread = new WeakMap<ControlLike, Set<object>>();
 // What each control last took from a flush, which tells a person's edit from an event that replays nothing.
 const written = new WeakMap<ControlLike, Map<string, unknown>>();
@@ -73,8 +73,9 @@ export function marklessNoteArrivingControlEdits(event: {
 	readonly target?: unknown;
 }): () => void {
 	const element = /^(?:input|change)$/.test(event.type ?? '') && marklessEditableControl(event.target);
-	if (!element || !edited(element)) return noRelease;
+	if (!element) return noRelease;
 	arrived.set(event, element);
+	if (!edited(element)) return noRelease;
 	unread.set(element, (unread.get(element) ?? new Set()).add(event));
 	return () => marklessControlEditsRead(event);
 }
@@ -85,7 +86,7 @@ export function marklessControlEditsRead(event: object): void {
 	if (events?.delete(event) && !events.size) unread.delete(element!);
 }
 
-function edited(element: ControlLike): boolean {
+export function edited(element: ControlLike): boolean {
 	const last = written.get(element);
 	return EDITED_PROPERTIES.some((name) => {
 		const live = element[name];
@@ -105,8 +106,13 @@ function edited(element: ControlLike): boolean {
  * unless `savedEdits.lands` knows whose it is.
  */
 export function marklessControlWriteHeld(target: unknown, { name, value, graphNodeId }: PropertyWrite): boolean {
-	if (savedEdits.hold?.(target as object, name, graphNodeId) || heldForUnread(target as ControlLike, name, value)) return true;
 	const notes = noted.get(target as ControlLike);
+	if (
+		savedEdits.hold?.(target as object, name, graphNodeId) ||
+		savedEdits.queued?.(target as ControlLike, name, value, notes) ||
+		heldForUnread(target as ControlLike, name, value)
+	)
+		return true;
 	const lands = savedEdits.lands?.(target as object, name, notes);
 	if (lands === false) return true;
 	const newest = notes?.at(-1);
@@ -132,6 +138,8 @@ export const savedEdits: {
 	hold?: (target: object, name: string, graphNodeId: string | undefined) => boolean;
 	/** Filled by the code of handlers that read their field: whether a write lands, undefined when the notes here decide. */
 	lands?: (target: object, name: string, notes: ReadonlyArray<ControlNote> | undefined) => boolean | undefined;
+	/** Filled on a page that handles edits: whether the write would discard one that still waits in front of the runtime. */
+	queued?: (target: ControlLike, name: string, value: unknown, notes: ReadonlyArray<ControlNote> | undefined) => boolean;
 	/** Before a range is rebuilt: the call that hands the changes in it on to what takes its place. */
 	leaving?: (outgoing: Iterable<unknown>) => ((incoming: Iterable<unknown>) => void) | undefined;
 } = {};

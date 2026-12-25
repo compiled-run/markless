@@ -8,10 +8,10 @@ export const FIELD_SPECIFIERS: ReadonlyArray<string> = [
 
 let moduleIds: ReadonlySet<string | undefined> | undefined;
 
-/** Runtime that only pages whose handlers read their form field may load: no other page downloads or names it. */
+/** Runtime that only pages with a form field a handler answers may load: no other page downloads or names it. */
 export function isPageOwnRuntime(moduleId: string): boolean {
 	moduleIds ??= new Set(
-		[...FIELD_SPECIFIERS, '@markless/web/fns/field-capture'].map(
+		[...FIELD_SPECIFIERS, '@markless/web/fns/field-capture', '@markless/web/fns/queued-edits'].map(
 			marklessRuntimeSpecifierId,
 		),
 	);
