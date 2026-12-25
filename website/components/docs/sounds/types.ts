@@ -28,8 +28,8 @@ export type Check = {
 	readonly keys?: { readonly on: string; readonly press: readonly string[] };
 	/** A driver written in the box, by name, for a moment no plain press brings about. */
 	readonly driver?: string;
-	/** Sounds expected from one check; 1 when absent, 0 for a moment the check must not set off. */
-	readonly occurrences?: number;
+	/** Sounds expected from one check; 1 when absent, 0 for a moment the check must not set off, `'beats'` for one per beat `control`'s animation ran, at least one. */
+	readonly occurrences?: number | 'beats';
 };
 
 type Shared = {

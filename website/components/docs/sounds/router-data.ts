@@ -11,14 +11,14 @@ export default {
 			when: { attribute: 'data-held' },
 			loop: true,
 			fadeOut: 120,
-			check: { press: '.starhop .ship' },
+			check: { driver: 'starhop-tap' },
 		},
 		{
 			control: ".starhop:is([data-at='kettle'],[data-at='toadstool'],[data-at='hoop'],[data-at='lantern']) .scanning",
 			fx: 'router-data-planets-touchdown',
 			take: 'a',
 			when: { animation: ['starhop-dots'], at: 'start' },
-			check: { press: '.starhop .ship' },
+			check: { driver: 'starhop-tap' },
 		},
 		{
 			control: '.starhop .scanning',
@@ -26,14 +26,14 @@ export default {
 			take: 'a',
 			when: { animation: ['starhop-dots'] },
 			loop: true,
-			check: { press: '.starhop .ship' },
+			check: { driver: 'starhop-tap' },
 		},
 		{
 			control: '.starhop .life',
 			fx: 'router-data-planets-found',
 			take: 'a',
 			when: { animation: ['starhop-type'], at: 'start' },
-			check: { press: '.starhop .ship' },
+			check: { driver: 'starhop-tap' },
 		},
 		{
 			control: ".starhop[data-at='hoop'] .window",
@@ -41,7 +41,7 @@ export default {
 			take: 'a',
 			when: { animation: ['starhop-pop'], at: 'start', after: 250 },
 			motionOnly: true,
-			check: { press: '.starhop .ship' },
+			check: { driver: 'starhop-rings' },
 		},
 		// The cleaver: the heavy blade scraping round on its stand while you turn it, and each rune's own sound as it lights.
 		{

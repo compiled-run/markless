@@ -1,8 +1,8 @@
 import type { PageSound, PageSounds } from './types.ts';
 
 // Each sound is the thing in the picture, never a voice. Night by the fire adds crickets, a crackling fire, a flame's whoomph and an owl for the ghost, a hiss when rain puts the fire out, a rooster at sunrise. The island: a pop as an islander is plucked up, a slide whistle up for a throw and down for a drop, a splash and paddling, a thud on sand and twinkling stars, a soft step on landing, a boing on someone's head; rain from the cloud, the palm's leaves and a coconut's knock, a wave, the crab's snip.
-// Night by the fire, also on the Shared page.
-export const NIGHT_ISLE: PageSound[] = [
+// Night by the fire.
+const NIGHT_ISLE: PageSound[] = [
 	{ control: '.night-isle .body', fx: 'shared-god-hands-grab', take: 'a', keys: ['ArrowLeft', 'ArrowRight'] },
 	{ control: '.night-isle .islander[data-mode="fly"][data-arc="up"]', fx: 'shared-god-hands-up', take: 'a', when: { attribute: 'data-mode' }, check: { keys: { on: '.night-isle .body', press: ['ArrowLeft'] } } },
 	{ control: '.night-isle .islander[data-mode="fly"][data-arc="down"]', fx: 'shared-god-hands-down', take: 'a', when: { attribute: 'data-mode' } },

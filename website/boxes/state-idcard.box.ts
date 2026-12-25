@@ -2,14 +2,25 @@ import { box } from '@async/witness';
 import { chromium, expect } from '@playwright/test';
 
 interface Look {
-	field: string;
-	spot: string;
 	name: string;
+	oldName: string;
+	disguise: string | null;
+	age: string;
+	oldAge: string;
 }
+
+const START: Look = { name: 'Lalo', oldName: '', disguise: 'off', age: '41', oldAge: '' };
+const UNDERCOVER: Look = { ...START, name: 'Jorge de Guzman', oldName: 'Lalo', disguise: 'on' };
+
+const PRESSES: readonly { readonly button: string; readonly after: Look }[] = [
+	{ button: 'Go undercover', after: UNDERCOVER },
+	{ button: 'Birthday', after: { ...UNDERCOVER, age: '42', oldAge: '41' } },
+	{ button: 'Birthday', after: { ...UNDERCOVER, age: '43', oldAge: '42' } },
+];
 
 export default box(
 	{
-		name: 'website state page: the ID card birthday repaints the age field and the page spot in the same frame, and leaves the name alone',
+		name: 'website state page: a press on the ID card repaints every spot of its own field in the same frame, and leaves the other field alone',
 		tags: ['website', 'browser'],
 		modes: ['dev'],
 	},
@@ -17,21 +28,28 @@ export default box(
 		const server = await pipeline.dev({
 			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
 		});
+		const url = new URL('/concepts/state', server.url).href;
+		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
+		expect((await fetch(url)).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });
 		try {
 			const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 			const errors: string[] = [];
 			page.on('pageerror', (error) => errors.push(String(error)));
-			await page.goto(new URL('/concepts/state', server.url).href, { waitUntil: 'networkidle' });
-			const figure = page.locator('figure.idcard').first();
+			await page.goto(url, { waitUntil: 'networkidle' });
+			const figure = page.locator('figure.object[data-variant="alias-two"]');
 			await figure.scrollIntoViewIfNeeded();
 
-			for (const age of [25, 26, 27]) {
+			let before = START;
+			for (const { button, after } of PRESSES) {
 				await figure.evaluate((node) => {
+					const text = (selector: string) => node.querySelector(selector)!.textContent!.trim();
 					const look = () => ({
-						field: node.querySelector('.age-field .value')!.textContent!.trim(),
-						spot: node.querySelector('.age-spot')!.textContent!.trim(),
-						name: node.querySelector('.name-spot')!.textContent!.trim(),
+						name: text('.name-row .now'),
+						oldName: text('.name-row .old'),
+						disguise: node.querySelector('.disguise')!.getAttribute('data-cover'),
+						age: text('.age-row .now'),
+						oldAge: text('.age-row .old'),
 					});
 					const frames: Look[] = [];
 					const store = window as unknown as { cardFrames: Look[]; cardStop: boolean };
@@ -43,24 +61,24 @@ export default box(
 					};
 					requestAnimationFrame(sample);
 				});
-				await figure.getByRole('button', { name: 'Birthday: person.age++' }).click();
-				await expect(figure.locator('.age-spot')).toHaveText('Age ' + age);
-				await page.waitForTimeout(400);
+				await figure.locator('button', { hasText: button }).click();
+				await expect(figure.locator('.name-row .now')).toHaveText(after.name);
+				await expect(figure.locator('.age-row .now')).toHaveText(after.age);
+				// The card takes no second press until the first one's drawing has finished.
+				await page.waitForTimeout(1_100);
 				const frames = await page.evaluate(() => {
 					const store = window as unknown as { cardFrames: Look[]; cardStop: boolean };
 					store.cardStop = true;
 					return store.cardFrames;
 				});
-				const before = frames[0]!;
-				const after = frames.at(-1)!;
-				expect(after).toEqual({ field: String(age), spot: 'Age ' + age, name: 'Jack' });
-				const changed = frames.findIndex((frame) => frame.spot !== before.spot || frame.field !== before.field);
-				expect(changed, 'the age changed while frames were sampled').toBeGreaterThan(0);
-				for (const frame of frames.slice(changed)) expect(frame, 'every look after the age changed is already the final one').toEqual(after);
-				for (const frame of frames) expect(frame.name, 'the name spot never repaints').toBe('Jack');
+				expect(frames[0], 'the card before the press').toEqual(before);
+				const changed = frames.findIndex((frame) => JSON.stringify(frame) !== JSON.stringify(before));
+				expect(changed, 'the card changed while frames were sampled').toBeGreaterThan(0);
+				for (const frame of frames.slice(changed)) expect(frame, 'every look after the first change is already the final one').toEqual(after);
+				before = after;
 			}
 			expect(errors).toEqual([]);
-			await receipt.capture('Three birthdays: the card field and the page spot change in the same animation frame, the name stays Jack');
+			await receipt.capture('Go undercover changes the name, the struck-out name and the disguise in one frame and leaves the age; two birthdays change the age and the struck-out age in one frame and leave the name');
 		} finally {
 			await browser.close();
 		}

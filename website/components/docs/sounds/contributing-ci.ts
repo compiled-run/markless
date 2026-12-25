@@ -14,7 +14,7 @@ export default {
 		{ control: course('walk', 'cloud'), fx: 'contributing-ci-course-step-cloud', take: 'a', when: { attribute: 'data-step' } },
 		{ control: course('hop'), fx: 'contributing-ci-course-land', take: 'a', when: { attribute: 'data-step', after: 250, afterReduced: 0 } },
 		{ control: course('land'), fx: 'contributing-ci-course-land', take: 'a', when: { attribute: 'data-step', after: 620, afterReduced: 0 } },
-		{ control: course('bump'), fx: 'contributing-ci-course-bump', take: 'a', when: { attribute: 'data-step', after: 60, afterReduced: 0 }, check: { keys: { on: '.ci-course', press: ['ArrowLeft'] } } },
+		{ control: course('bump'), fx: 'contributing-ci-course-bump', take: 'a', when: { attribute: 'data-step', after: 60, afterReduced: 0 }, check: { keys: { on: '.ci-course', press: ['ArrowLeft', 'ArrowLeft'] } } },
 		{ control: course('stomp'), fx: 'contributing-ci-course-stomp', take: 'a', when: { attribute: 'data-step', after: 160, afterReduced: 0 } },
 		{ control: course('hurt'), fx: 'contributing-ci-course-hurt', take: 'a', when: { attribute: 'data-step' } },
 		{ control: '.ci-course .stamp[data-on="yes"]', fx: 'contributing-ci-course-stamp', take: 'a', when: { attribute: 'data-on', after: 200, afterReduced: 0 } },

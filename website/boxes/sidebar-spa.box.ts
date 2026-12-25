@@ -21,7 +21,13 @@ export default box(
 		for (const route of ['/', '/start/new-app']) await browser.request(route);
 		const page = await browser.visit('/');
 		await expect.page.text(page, 'h1', HOME_HEADING, WAIT);
-		await page.click('.sidebar-summary', WAIT);
+		// At the box's phone width the pages sit in a drawer, opened from the top bar.
+		const openDrawer = async () => {
+			await page.click('#mobile-sidebar-toggle', WAIT);
+			// A click is aimed at where the link is now, so the drawer must have stopped sliding.
+			await expect.page.computedStyle(page, '.sidebar-scroll', { translate: '0px' }, WAIT);
+		};
+		await openDrawer();
 		await page.click('.sidebar a[href="/start/new-app"]', WAIT);
 		await expect.page.text(page, 'h1', 'Create an app', WAIT);
 		const documents = (await page.networkRequests()).filter(
@@ -37,9 +43,15 @@ export default box(
 			'.sidebar .branch[aria-expanded="true"] a[aria-current="page"][href="/start/new-app"]',
 			WAIT,
 		);
-		await page.click('[data-theme-toggle="dark"]', WAIT);
-		await expect.page.exists(page, 'html.dark', WAIT);
+		// The page starts in the system's theme, so the button on show may offer either one.
+		const themeButton = (await page.controls()).find((control) => /^Switch to the (dark|light) theme$/.test(control.name));
+		if (!themeButton) throw new Error('No theme button is on show in the top bar.');
+		await page.click(themeButton.selector, WAIT);
+		await expect.page.exists(page, themeButton.name.includes('dark') ? 'html.dark' : 'html.light', WAIT);
 		await expect.page.exists(page, '.site-navbar', WAIT);
+		// Following a link closed the drawer; the reader opens it again on the page it brought.
+		await expect.page.exists(page, '.sidebar-disclosure:not([open])', WAIT);
+		await openDrawer();
 		for (let click = 0; click < 6; click++) {
 			await page.click('.mode-select-trigger', WAIT);
 			await expect.page.exists(
@@ -48,8 +60,11 @@ export default box(
 				WAIT,
 			);
 		}
+		await expect.page.exists(page, '.sidebar-disclosure[open]', WAIT);
 		await page.click('.mobile-bar .bar-brand', WAIT);
 		await expect.page.text(page, 'h1', HOME_HEADING, WAIT);
+		// The drawer must not lie over the page the bar's link brought.
+		await expect.page.exists(page, '.sidebar-disclosure:not([open])', WAIT);
 		if (
 			(await page.networkRequests()).filter((request) => request.resourceType === 'Document')
 				.length !== 1

@@ -250,7 +250,7 @@ No recording loads before the reader's first sounding press on a page. Then, whi
 
 ## Checks
 
-`../sound.test.ts` checks every entry's names, pages and takes. `../../../boxes/press-sounds.box.ts` presses and releases every control, and makes every moment happen on its page, then again after the example's Run again and after leaving the page and coming back.
+`../sound.test.ts` checks every entry's names, pages and takes. The boxes `../../../boxes/press-sounds-*.box.ts`, one per section of the site, share `press-sounds.ts`: it presses and releases every control, and makes every moment happen on its page, then again after the example's Run again and after leaving the page and coming back.
 
 A moment tells the box how to make it happen with `check`: a selector to click, keys to press on an element, or a driver written in the box by name; `occurrences` is how many sounds of that event and take one run of the checks should give (1 when absent). Entries sounding the same event and take are counted together, and identical checks run once. A moment with no `check` and no driver named for its event is skipped with a warning.
 

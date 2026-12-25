@@ -6,8 +6,8 @@ const fx = (name: string) => `build-shared-debug-${name}`;
 export const DEBUG_PANEL: PageSound[] = [
 	{ control: '.debug-scene .panel input[type="range"]', fx: fx('detent'), take: 'a', volume: 0.5, steps: true, check: { keys: { on: '.debug-scene .panel input[type="range"]', press: ['ArrowRight'] } } },
 	{ control: '.debug-scene .panel input[type="checkbox"]', silent: true },
-	{ control: '.debug-scene[data-wireframe="true"]', fx: fx('wire-on'), take: 'a', when: { attribute: 'data-wireframe' }, check: { press: '.debug-scene .panel input[type="checkbox"]' } },
-	{ control: '.debug-scene[data-wireframe="false"]', fx: fx('wire-off'), take: 'a', when: { attribute: 'data-wireframe', replaced: true } },
+	{ control: '.debug-scene[data-wireframe="true"]', fx: fx('wire-on'), take: 'a', when: { attribute: 'data-wireframe' }, check: { driver: 'wireframe-on' } },
+	{ control: '.debug-scene:not([data-wireframe])', fx: fx('wire-off'), take: 'a', when: { attribute: 'data-wireframe', replaced: true }, check: { driver: 'wireframe-off' } },
 ];
 
 export default { page: '/_shared-space-debug', sounds: DEBUG_PANEL } satisfies PageSounds;

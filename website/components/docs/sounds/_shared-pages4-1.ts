@@ -11,7 +11,7 @@ export const BOOMBOX: PageSounds['sounds'] = [
 			loop: true,
 			startAt: '.spages4 .counter',
 			fadeOut: 60,
-			check: { press: '.spages4 .play' },
+			check: { keys: { on: '.spages4 .play', press: ['Enter'] } },
 		},
 		{ control: '.spages4 .play[aria-pressed="false"]', fx: 'spages4-boombox-play', take: 'a', check: { press: '.spages4 .play' } },
 		{ control: '.spages4 .stop', fx: 'spages4-boombox-stop', take: 'a', check: { press: '.spages4 .stop' } },

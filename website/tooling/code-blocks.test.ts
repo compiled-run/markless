@@ -429,18 +429,15 @@ describe('the shared style.css tab', () => {
 		expect(module).not.toContain('sharedStyle');
 	});
 
-	// Rewrites and highlights every page's blocks: over 5 s on a CI runner.
-	it('names every page block by the key the prefetch manifest lists it under', async () => {
-		const listed = new Set(corpus.map((block) => codeBlockKey(block.files)));
-		const pages = fileURLToPath(new URL('../pages/', import.meta.url));
-		const unlisted: string[] = [];
-		for (const file of readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.mdx'))) {
-			const written = new Map<string, string>();
-			await rewriteCodeBlocks(readFileSync(join(pages, file), 'utf8'), join(pages, file), '/site', (path, text) => written.set(path, text));
-			for (const [path, module] of written)
-				if (path.endsWith('/block.tsrx') && !listed.has(codeBlockKey(filesOf(module)))) unlisted.push(path);
-		}
-		expect(unlisted).toEqual([]);
+	const pages = fileURLToPath(new URL('../pages/', import.meta.url));
+	const everyPage = readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.mdx'));
+	const listed = new Set(corpus.map((block) => codeBlockKey(block.files)));
+	// Rewrites and highlights a page's blocks: a page with many takes over 5 s on a CI runner.
+	it.each(everyPage)('names each block of %s by the key the prefetch manifest lists it under', async (file) => {
+		const written = new Map<string, string>();
+		await rewriteCodeBlocks(readFileSync(join(pages, file), 'utf8'), join(pages, file), '/site', (path, text) => written.set(path, text));
+		const unlisted = [...written].filter(([path, module]) => path.endsWith('/block.tsrx') && !listed.has(codeBlockKey(filesOf(module))));
+		expect(unlisted.map(([path]) => path)).toEqual([]);
 	}, 30_000);
 
 	it('confines the in-page copy to the result boxes of blocks without their own stylesheet, reading body as that box', () => {

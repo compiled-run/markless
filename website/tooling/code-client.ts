@@ -51,6 +51,12 @@ const BROWSER_ENTRIES: Readonly<Record<string, { readonly file: string; readonly
 		name: 'code-live',
 	},
 };
+/** Loaded only at a press, so without a scan at start the dev server finds their packages then, prepares them and reloads the page. */
+const PRESS_ENTRIES = [
+	...Object.values(BROWSER_ENTRIES).map(({ file }) => file),
+	`${CODE_DIR}compile-worker.ts`,
+	fileURLToPath(new URL('../components/docs/sound.ts', import.meta.url)),
+];
 /** The server render reads the prefetch lists from this module; the browser gets empty lists. */
 export const CODE_PREFETCH_MODULE = 'virtual:code-prefetch';
 /** Where the browser build writes the lists, in its output dir; the server build, which follows it, reads them from there. */
@@ -244,6 +250,7 @@ export function codeClient(): Plugin[] {
 			config() {
 				return {
 					define: COMPILE_WORKER_DEFINE,
+					optimizeDeps: { entries: PRESS_ENTRIES },
 					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps(), codeParserCore(parserUrl)] },
 				};
 			},

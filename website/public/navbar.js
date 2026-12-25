@@ -113,7 +113,10 @@
 		'click',
 		(event) => {
 			const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-			if (link && link.origin === location.origin && link.pathname !== location.pathname) leaving();
+			if (!link || link.origin !== location.origin) return;
+			if (link.pathname !== location.pathname) leaving();
+			// A link in the bar or the menu closes the phone's page drawer, as one inside it does.
+			if (!sidebar()?.contains(link)) sidebar()?.querySelector('.sidebar-disclosure')?.removeAttribute('open');
 		},
 		true,
 	);
