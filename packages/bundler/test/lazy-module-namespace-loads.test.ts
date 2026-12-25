@@ -142,6 +142,24 @@ test('a lazy load Rolldown writes as a namespace read gets the same loader a fac
 	expect(loads(namespaces.chunks)).toEqual(loads(facades.chunks));
 });
 
+test('a module with a namespace helper of its own leaves the pack the same loaders', async () => {
+	// A package Rolldown bundled carries the helper, so the pack holding it calls the build's own `__exportAll$1`.
+	const bundled = {
+		...lazySources,
+		second: `var __exportAll = (all) => Object.freeze({ ...all }); export const names = __exportAll({ a: 1 }); ${lazySources.second}`,
+	};
+	const { inputs, chunks } = await build(bundled, lazyPack);
+	expect(inputs.join('\n')).toMatch(/_exports = \/\* @__PURE__ \*\/ __exportAll\$1\(/);
+	const pack = chunks.find((chunk) => chunk.moduleIds.includes('first'))!;
+	expect(pack.code).toContain('$ml');
+	expect(pack.code).not.toMatch(/_exports\b|__exportAll\$1/);
+	const facades = await build(withTopLevelAwait(bundled), lazyPack, { minify: true });
+	const namespaces = await build(bundled, lazyPack, { minify: true });
+	expect(comparable(namespaces.chunks.filter((chunk) => !chunk.isEntry))).toEqual(
+		comparable(facades.chunks.filter((chunk) => !chunk.isEntry)),
+	);
+});
+
 test.each([undefined, '/workspace/app'])(
 	'a module is measured without the namespace object its collapsed lazy loads dropped (root %s)',
 	async (root) => {
