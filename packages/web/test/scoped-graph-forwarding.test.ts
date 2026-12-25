@@ -120,3 +120,21 @@ test('spread getter order, copied fields and late widget registry roots remain l
 		expect(registry.rootPaths.get(definition)).toBe(protocolIslandSegment(1));
 	}
 });
+
+test('two scopes of one instance share a view of its widgets until a root is added', () => {
+	const graph = { listSharedDefinitions: () => [], read: (id: string) => id } as unknown as RuntimeGraph;
+	const registry = marklessGraphWidgetRegistry(graph);
+	const island = protocolIslandSegment(1);
+	const viewOf = () => marklessGraphWidgetRegistry(marklessInstanceScopedGraph(graph, island));
+	marklessNoteWidgetRoot(registry, `${island}shared:panel`, island);
+	const first = viewOf();
+	expect(viewOf()).toBe(first);
+	marklessNoteWidgetRoot(registry, `${island}shared:panel`, island);
+	expect(viewOf()).toBe(first);
+	const row = island + protocolRowSegment('a');
+	marklessNoteWidgetRoot(registry, `${row}shared:menu`, row);
+	const next = viewOf();
+	expect([...next.rootPaths]).toEqual([['shared:panel', ''], [`${protocolRowSegment('a')}shared:menu`, protocolRowSegment('a')]]);
+	expect([...next.rowRooted]).toEqual(['shared:menu']);
+	expect([...first.rootPaths.keys()]).toEqual(['shared:panel']);
+});

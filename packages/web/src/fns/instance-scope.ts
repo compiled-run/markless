@@ -699,6 +699,8 @@ function composedWidgetRegistryView(
 	registry: MarklessWidgetRegistry,
 	instancePath: string,
 ): MarklessWidgetRegistry | undefined {
+	const held = composedViews.get(registry)?.get(instancePath);
+	if (held) return held;
 	let view: MarklessWidgetRegistry | undefined;
 	for (const [id, rootPath] of registry.rootPaths) {
 		if (!id.startsWith(instancePath) || !rootPath.startsWith(instancePath)) continue;
@@ -709,7 +711,10 @@ function composedWidgetRegistryView(
 			rootPath.slice(instancePath.length),
 		);
 	}
-	if (view) composedRegistryViews.add(view);
+	if (!view) return;
+	composedRegistryViews.add(view);
+	const views = composedViews.get(registry) ?? new Map<string, MarklessWidgetRegistry>();
+	composedViews.set(registry, views.set(instancePath, view));
 	return view;
 }
 
@@ -763,6 +768,9 @@ const graphRegistries = new WeakMap<object, MarklessWidgetRegistry>();
 // A view is spelled in a descendant's local space, not the page's, so nothing
 // may re-note the page's own definitions into one.
 const composedRegistryViews = new WeakSet<MarklessWidgetRegistry>();
+
+// The views taken of a registry since a root last changed in it: every symbol dispatch asks for its instance's again.
+const composedViews = new WeakMap<MarklessWidgetRegistry, Map<string, MarklessWidgetRegistry>>();
 
 // Nothing writes to this one. It is the answer for a lookup with no graph in
 // hand and no compose running: no rendered widget, so no id belongs to one.
@@ -846,6 +854,8 @@ export function marklessNoteWidgetRoot(
 	id: string,
 	rootPath: string,
 ): void {
+	if (registry.rootPaths.get(id) === rootPath) return;
+	composedViews.delete(registry);
 	registry.rootPaths.set(id, rootPath);
 	if (rootPath.includes('r:')) registry.rowRooted.add(id.slice(marklessInstancePath(id).length));
 }

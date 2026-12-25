@@ -18,12 +18,12 @@ export type OwningSurfaceReach = {
 	readonly edgePrefix?: string;
 };
 
-/** The surface whose own components hold `componentName`, and the prefixes the page reaches it under. */
-export function marklessOwningSurface(
-	surface: PrerenderDataSurface,
-	componentName: string,
-	ownerHostNodeId?: string,
-): OwningSurfaceReach | undefined {
+// A surface is compiled data and never changes, while every minted row asks for its owner.
+const surfaceReaches = new WeakMap<PrerenderDataSurface, ReadonlyArray<OwningSurfaceReach>>();
+
+function reachesOf(surface: PrerenderDataSurface): ReadonlyArray<OwningSurfaceReach> {
+	const held = surfaceReaches.get(surface);
+	if (held) return held;
 	const seen = new Set<PrerenderDataSurface>();
 	// Breadth-first, growing as it is walked: the shortest composition path is the one the page rendered.
 	const reaches: OwningSurfaceReach[] = [{ surface, hostPrefix: '', symbolPrefix: '' }];
@@ -41,7 +41,17 @@ export function marklessOwningSurface(
 						edgePrefix: reach.symbolPrefix,
 					});
 	}
-	const owners = reaches.filter((reach) => reach.surface.components[componentName]);
+	surfaceReaches.set(surface, reaches);
+	return reaches;
+}
+
+/** The surface whose own components hold `componentName`, and the prefixes the page reaches it under. */
+export function marklessOwningSurface(
+	surface: PrerenderDataSurface,
+	componentName: string,
+	ownerHostNodeId?: string,
+): OwningSurfaceReach | undefined {
+	const owners = reachesOf(surface).filter((reach) => reach.surface.components[componentName]);
 	// Modules can share the name and islands the surface; the host the owner rendered tells them apart.
 	return (
 		owners.findLast(

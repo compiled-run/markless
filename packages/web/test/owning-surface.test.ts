@@ -59,6 +59,8 @@ test('a list is owned by the module that rendered its host when two modules shar
 	const other = marklessOwningSurface(page, 'List', 'c1:h1');
 	expect(other?.surface).toBe(imported);
 	expect(other?.symbolPrefix).toBe('c1:');
+	// The page is walked once, not once for every row that asks.
+	expect(marklessOwningSurface(page, 'List', 'c1:h1')).toBe(other);
 });
 
 test('without a host that settles it, the shortest path owns the name', () => {
