@@ -422,11 +422,13 @@ function walkBarrels(input: {
 	readonly interfaces: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
 	/** The driver already resolved these `.tsrx` imports and asks for their re-exports. */
 	readonly followTsrxImports?: boolean;
+	/** Specifiers a dependency package's entry resolved to, already in `resolution`. */
+	readonly packageEntries?: ReadonlySet<string>;
 }) {
 	declaredFiles.clear();
 	for (const filename of Object.keys(input.interfaces)) declaredFiles.add(filename);
 	const resolution: Record<string, string | null> = {};
-	if (input.followTsrxImports)
+	if (input.followTsrxImports || input.packageEntries)
 		for (const { source } of input.moduleImports)
 			if (source.endsWith('.tsrx'))
 				resolution[moduleLinkResolutionKey(source, input.parent)] = input.resolve(source, input.parent);
@@ -439,6 +441,7 @@ function walkBarrels(input: {
 			moduleInterface: (filename) => read.get(filename),
 			rebase: (target) => `./${target.slice('/app/'.length)}`,
 			followTsrxImports: input.followTsrxImports,
+			packageEntries: input.packageEntries,
 		});
 	let artifact = call();
 	for (let round = 0; artifact.pendingResolutions.length + artifact.pendingInterfaces.length;) {
@@ -796,4 +799,35 @@ test('a .tsrx import the driver has not resolved is not followed', () => {
 	});
 	expect(requested).toEqual([]);
 	expect(artifact.interfaces).toEqual({});
+});
+
+test('linkBarrelComponents publishes the shared() of a package whose entry is a .tsrx file', () => {
+	const entry = './node_modules/@acme/state/cart.tsrx';
+	const cartInterface: ModuleGraphInterfaceArtifact = {
+		passId: 'module-graph-interface',
+		filename: '/app/node_modules/@acme/state/cart.tsrx',
+		exports: [],
+		sharedDefinitions: [
+			{ exportName: 'cart', definition: {} as never, graphBindings: [] },
+		],
+		render: { version: 1, components: [] },
+	};
+	const moduleImports = [{ source: entry, kind: 'named' as const, importedName: 'cart' }];
+	const interfaces = { '/app/node_modules/@acme/state/cart.tsrx': cartInterface };
+
+	const followed = walkBarrels({
+		parent: '/app/App.tsrx',
+		moduleImports,
+		resolve: joinResolve,
+		interfaces,
+		packageEntries: new Set([entry]),
+	});
+	expect(followed.interfaces[entry]).toBe(cartInterface);
+	expect(followed.children.map((child) => child.source)).toEqual([
+		'/app/node_modules/@acme/state/cart.tsrx',
+	]);
+
+	// A relative `.tsrx` import is a direct child the driver links on its own.
+	const relative = walkBarrels({ parent: '/app/App.tsrx', moduleImports, resolve: joinResolve, interfaces });
+	expect(relative.interfaces[entry]).toBeUndefined();
 });

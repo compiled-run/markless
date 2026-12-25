@@ -235,6 +235,7 @@ export async function linkBarrelComponentInterfaces(
 	for (const barrel of packageBarrels.values()) {
 		resolution[moduleLinkResolutionKey(barrel.specifier, parent)] = barrel.id;
 	}
+	const packageEntries = new Set([...packageBarrels.values()].map((barrel) => barrel.specifier));
 	const passInput = () => ({
 		parent,
 		moduleImports: passImports,
@@ -242,6 +243,7 @@ export async function linkBarrelComponentInterfaces(
 		moduleInterface: (filename: string) => interfacesByFile.get(filename),
 		rebase,
 		followTsrxImports: resolvedImports.length > 0,
+		packageEntries,
 	});
 
 	let artifact = linkBarrelComponents(passInput());
