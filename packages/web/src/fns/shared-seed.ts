@@ -8,6 +8,7 @@ import {
 } from '../prerender/shared-seed-slot.ts';
 import type { PrerenderDataDefinition, PrerenderDataSurface } from '../prerender/evaluator.ts';
 import {
+	childrenForwardChain,
 	childrenWidgetRootPath,
 	childSurfaceOf,
 	placedChildOf,
@@ -250,67 +251,6 @@ function composedScopeRead(
 			);
 		}),
 		() => read,
-	);
-}
-
-/**
- * Every composed link from a placed child's own template down to the slot that
- * renders its `children`, outermost first — untruncated.
- *
- * `childrenProjectionChain` answers a different question with the same walk: the
- * composition seam wants the innermost link that ROOTS a widget, so it cuts the
- * chain there and answers nothing when no link roots one. The seed forward wants
- * every link, rooting or not, because each one's body may write into the
- * instance already open. The compiler's twin is `childrenProjectionChain` in
- * public-render's shared-seed-pass, whose `seedForward` uses the whole chain.
- */
-function childrenForwardChain(
-	surface: PrerenderDataSurface,
-	componentName: string,
-	importSource?: string,
-): ChildrenProjectionLink[] {
-	const own = childSurfaceOf(surface, importSource);
-	const definition = own?.components[componentName];
-	if (!own || !definition) return [];
-	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
-	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
-	const edges = definition.edges ?? [];
-	const chain: ChildrenProjectionLink[] = [];
-	let found: ChildrenProjectionLink[] = [];
-	// A self-composing component's projection chunks reach themselves; how deep it
-	// unrolls is a render-time answer, so the build-time walk visits each once.
-	const walked = new Set<string>();
-	const walk = (chunkId: string): boolean => {
-		if (walked.has(chunkId)) return false;
-		walked.add(chunkId);
-		for (const slot of byId.get(chunkId)?.slots ?? []) {
-			if (slot.kind === 'text' && isOwnChildrenRead(slot.residue)) return true;
-			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
-			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
-			if (!edge || edge.materialized) continue;
-			// Every link is written in this component's own template, nested only by projection.
-			chain.push({ edge, surface: own, definition });
-			if (walk(slot.projectionChunkId)) {
-				found = [...chain];
-				return true;
-			}
-			chain.pop();
-		}
-		return false;
-	};
-	for (const chunk of chunks) if (chunk.kind === 'template' && walk(chunk.id)) break;
-	return found;
-}
-
-// Restates the one slot that renders a component's own `children` prop, raw —
-// the same shape `isOwnChildrenResidue` reads in prerender/children-projection.
-function isOwnChildrenRead(residue: { readonly kind: string; readonly [key: string]: unknown }) {
-	return (
-		residue.kind === 'graph-read' &&
-		residue.graphNodeId === 'prop:props' &&
-		Array.isArray(residue.path) &&
-		residue.path.length === 1 &&
-		residue.path[0] === 'children'
 	);
 }
 

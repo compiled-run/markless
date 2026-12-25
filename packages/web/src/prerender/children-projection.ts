@@ -233,40 +233,30 @@ export function childSurfaceOf(
 }
 
 /**
- * Where a component's own `children` land inside ITS composition: the composed
- * children that enclose the projection, outermost first, truncated at the
- * innermost one that roots a widget. Composition placed those children there, so
- * the parts written into them belong to that root, not to the component the
- * consumer wrote. The CSR twin of the compiler's `marklessChildrenWidgetRoot`
- * marker: both read build-time chunk data, neither senses a rendered tree.
+ * Every composed link from a component's own template down to the slot that
+ * renders its `children`, outermost first. The seed pass runs all of them,
+ * because each one's body may write into the instance already open.
  */
-export function childrenProjectionChain(
+export function childrenForwardChain(
 	surface: PrerenderDataSurface,
 	componentName: string,
 	importSource?: string,
-	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): ChildrenProjectionLink[] {
 	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
-	// How deep a component that places its children inside itself unrolls is a render-time answer.
-	if (!own || !definition || within.includes(definition)) return [];
+	if (!own || !definition) return [];
 	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 	const edges = definition.edges ?? [];
 	const chain: ChildrenProjectionLink[] = [];
-	let found: ChildrenProjectionLink[] = [];
-	const rootsWidget = ({ edge }: ChildrenProjectionLink) =>
-		widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0 ||
-		childrenProjectionChain(own, edge.childComponentName, edge.importSource, [...within, definition]).length > 0;
+	// A self-composing component's projection chunks reach themselves; how deep it
+	// unrolls is a render-time answer, so the build-time walk visits each once.
+	const walked = new Set<string>();
 	const walk = (chunkId: string): boolean => {
-		const chunk = byId.get(chunkId);
-		if (!chunk) return false;
-		for (const slot of chunk.slots) {
-			if (slot.kind === 'text' && isOwnChildrenResidue(slot.residue)) {
-				const rooted = chain.findLastIndex(rootsWidget);
-				found = chain.slice(0, rooted + 1);
-				return true;
-			}
+		if (walked.has(chunkId)) return false;
+		walked.add(chunkId);
+		for (const slot of byId.get(chunkId)?.slots ?? []) {
+			if (slot.kind === 'text' && isOwnChildrenResidue(slot.residue)) return true;
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
 			if (!edge || edge.materialized) continue;
@@ -278,7 +268,33 @@ export function childrenProjectionChain(
 		return false;
 	};
 	for (const chunk of chunks) if (chunk.kind === 'template' && walk(chunk.id)) break;
-	return found;
+	return chain;
+}
+
+/**
+ * Where a component's own `children` land inside ITS composition: that chain,
+ * truncated at the innermost link that roots a widget. Composition placed those
+ * children there, so the parts written into them belong to that root, not to the
+ * component the consumer wrote. The CSR twin of the compiler's
+ * `marklessChildrenWidgetRoot` marker: both read build-time chunk data, neither
+ * senses a rendered tree.
+ */
+export function childrenProjectionChain(
+	surface: PrerenderDataSurface,
+	componentName: string,
+	importSource?: string,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
+): ChildrenProjectionLink[] {
+	const chain = childrenForwardChain(surface, componentName, importSource);
+	// How deep a component that places its children inside itself unrolls is a render-time answer.
+	if (!chain[0] || within.includes(chain[0].definition)) return [];
+	const rooted = chain.findLastIndex(
+		({ edge, surface: own, definition }) =>
+			widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0 ||
+			childrenProjectionChain(own, edge.childComponentName, edge.importSource, [...within, definition])
+				.length > 0,
+	);
+	return chain.slice(0, rooted + 1);
 }
 
 /** That chain as the instance path it contributes, for the composition seam. */
