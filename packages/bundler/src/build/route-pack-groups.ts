@@ -409,6 +409,11 @@ export function planRoutePackGroups(input: {
 		}
 	}
 	for (const [id, pack] of alternativeDeferredPacks(input.modules, groups)) groups.set(id, pack);
+	// An entry that is no page and imports part of the deferred pack itself loads that part alone, not the whole pack.
+	const deferredIds = [...groups.keys()].filter((id) => groups.get(id) === MARKLESS_DEFERRED_PACK);
+	const outsideIds = deferredIds.filter((id) => reachedOutsideRoutes.has(id));
+	if (outsideIds.length > 0 && deferralPays(gzipKb(deferredIds.filter((id) => !reachedOutsideRoutes.has(id)))))
+		for (const id of outsideIds) groups.set(id, `${MARKLESS_DEFERRED_PACK}-outside`);
 	// Entry-rooted builds resolve symbols through their source's symbol chunk, so their packs stay whole.
 	return packStyleModulesInImportRuns(
 		splitOversizedLazyPacks(

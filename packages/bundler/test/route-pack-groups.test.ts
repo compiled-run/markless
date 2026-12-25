@@ -638,6 +638,31 @@ test("a tiny file the author imports with import() stays out of the landing, wha
 	for (const id of ['capability', 'made', 'both']) expect(isStartupPack(small.get(id)!), id).toBe(true);
 });
 
+test('an entry that is no page loads the one deferred module it imports, not the pack the pages share', () => {
+	const plan = (importsMount: boolean, rendererSize = 40_000) =>
+		planRoutePackGroups({
+			modules: new Map([
+				['page', { dependencies: ['runtime'], source: 'page', app: true, size: 4_000 }],
+				['runtime', { dependencies: [], dynamicDependencies: ['mount', 'renderer'], source: 'runtime', size: 4_000 }],
+				['mount', { dependencies: ['mount-part'], source: 'mount', size: 4_000 }],
+				['mount-part', { dependencies: [], source: 'mount-part', size: 400 }],
+				['renderer', { dependencies: ['mount-part'], source: 'renderer', size: rendererSize }],
+				['preview', { dependencies: importsMount ? ['mount'] : [], source: 'preview', app: true, size: 400 }],
+			]),
+			routes: new Map([['/page', ['page']]]),
+			pagesLoadOneRoute: true,
+			closures: [
+				{ route: '/page', consumers: [{ key: 'boot', kind: 'boot' as const, modules: ['page', 'runtime'] }] },
+			],
+		});
+	const shared = plan(true);
+	for (const id of ['mount', 'mount-part', 'renderer']) expect(isMarklessDeferredPack(shared.get(id)), id).toBe(true);
+	expect(shared.get('mount')).toBe(shared.get('mount-part'));
+	expect(shared.get('mount')).not.toBe(shared.get('renderer'));
+	// Without such an entry, or with too little left to be worth a file, the deferred code stays together.
+	for (const groups of [plan(false), plan(true, 100)]) expect(groups.get('mount')).toBe(groups.get('renderer'));
+});
+
 test('first-use code some routes share joins the shared pack when its bytes cost less than a file', () => {
 	const size = (id: string) => (id === 'large' ? 40_000 : 100);
 	const modules = new Map<string, TierModule>(
