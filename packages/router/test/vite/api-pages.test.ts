@@ -127,6 +127,17 @@ test('an address no endpoint answers stays 404 and a wrong method 405 once Nitro
 	}
 }, 120_000);
 
+test.each([undefined, { features: { websocket: true } }])(
+	'a .ws endpoint file stops the build and names the file, with nitro %o',
+	async (nitro) => {
+		const root = await app({ 'api/live.ws.ts': 'export default {};\n' });
+		await expect(buildFixture({ root, ...(nitro && { nitro }) })).rejects.toThrow(
+			'Markless does not support .ws files yet, so api/live.ws.ts cannot answer websockets.',
+		);
+	},
+	120_000,
+);
+
 test('a link to a page under /api navigates by fragment and the page resumes', async () => {
 	const tab = await browser!.newPage();
 	const errors: string[] = [];
