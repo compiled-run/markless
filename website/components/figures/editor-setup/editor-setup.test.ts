@@ -1,13 +1,19 @@
 import { readFileSync } from 'node:fs';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../../scripts/test-utils/typescript.ts';
 import { drawing, EXTENSION, HEADING, HINTS, LINES, MATCHES, TYPO } from './editor.ts';
 
 const art = drawing();
-const D = (ts as unknown as { Diagnostics: Record<string, { code: number; message: string }> }).Diagnostics;
 const recommended = JSON.parse(readFileSync(new URL('../../../../packages/cli/templates/common/.vscode/extensions.json', import.meta.url), 'utf8')) as { recommendations: string[] };
 const text = (runs: { t: string }[]) => runs.map((r) => r.t).join('');
 const texts = (part: { layers: { texts: { text: string }[] }[] }) => part.layers.flatMap((l) => l.texts.map((t) => t.text));
+
+/** What TypeScript itself says about one line of code. */
+const printed = (code: string) => {
+	const file = '/figure.ts';
+	const found = typeDiagnostics([file], STRICT_OPTIONS, new Map([[file, `${code}\nexport {};`]]));
+	return found.map((error, i) => ({ code: error.code, message: messages(found)[i] }));
+};
 
 describe('editor setup figure', () => {
 	it('draws the same scene twice', () => {
@@ -40,7 +46,7 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')
 
 	// TYPO came from running the type check on this profile.tsrx with {nmae}.
 	it('shows the message TypeScript prints for the typo', () => {
-		expect(TYPO).toEqual({ code: D.Cannot_find_name_0!.code, message: D.Cannot_find_name_0!.message.replace('{0}', 'nmae') });
+		expect(printed("let name = 'Ada'; void nmae;")).toEqual([TYPO]);
 		expect(text(HEADING.typo)).toContain('{nmae}');
 		expect(LINES.map(text).join('\n')).toContain("let name = state('Ada');");
 		expect(LINES.map(text).join('\n')).not.toMatch(/count|cart|weather/i);

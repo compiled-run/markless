@@ -29,8 +29,14 @@ export const htmlRender = {
 	},
 };
 
+type DelegateView = ReturnType<typeof createExternalDelegateView>;
+
 export const linkRender = {
-	renderCsr(props: LinkProps = {}) {
+	renderCsr(props: LinkProps = {}): {
+		root: HTMLAnchorElement;
+		view: DelegateView;
+		liveHostNodes: Map<string, HTMLAnchorElement>;
+	} {
 		const anchor = document.createElement('a');
 		for (const [name, value] of linkAnchorAttributes(props)) {
 			anchor.setAttribute(name, value);
@@ -42,7 +48,15 @@ export const linkRender = {
 			liveHostNodes: new Map([['router:link', anchor]]),
 		};
 	},
-	renderSsr(props: LinkProps = {}, renderContext?: { readonly idPrefix?: string }) {
+	renderSsr(
+		props: LinkProps = {},
+		renderContext?: { readonly idPrefix?: string },
+	): {
+		html: string;
+		elementCount: number;
+		structureTokens: ReturnType<typeof createExternalDelegateStructureTokens>;
+		view: DelegateView;
+	} {
 		const attributes = linkAnchorAttributes(props).map(([name, value]) =>
 			value === '' ? name : `${name}="${escapeHtml(value)}"`,
 		);
@@ -60,7 +74,7 @@ export const linkRender = {
 	},
 };
 
-function linkExternalDelegateView() {
+function linkExternalDelegateView(): DelegateView {
 	return createExternalDelegateView({
 		eventName: 'click',
 		hostNodeId: 'router:link',

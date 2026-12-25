@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { compileToVolarMappings } from '@markless/compiler/editor';
-import ts from 'typescript';
+import { API, type Diagnostic, JsxEmit } from 'typescript/sync';
 import { expect, test } from 'vitest';
+import { messages, typeDiagnostics } from '../../../scripts/test-utils/typescript.ts';
 
 type VolarResult = ReturnType<typeof compileToVolarMappings>;
 
@@ -152,9 +153,7 @@ export default function ControlPanel() @{
 		'Gauge.tsrx.tsx': gauge.code,
 	});
 	const propDiagnostic = diagnostics.find((diagnostic) =>
-		ts
-			.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
-			.includes("Type 'number' is not assignable to type 'boolean'"),
+		messages([diagnostic])[0].includes("Type 'number' is not assignable to type 'boolean'"),
 	);
 
 	expect(
@@ -165,8 +164,8 @@ export default function ControlPanel() @{
 	expect(exactMappingAt(panel, panelSource, expressionOffset, '42'.length)?.data).toMatchObject({
 		verification: true,
 	});
-	expect(propDiagnostic, formatDiagnostics(diagnostics).join('\n')).toBeDefined();
-	expect(mapGeneratedDiagnosticToSource(panel, propDiagnostic)?.start).toBe(propNameOffset);
+	expect(propDiagnostic, messages(diagnostics).join('\n')).toBeDefined();
+	expect(mapGeneratedDiagnosticToSource(panel, propDiagnostic!)?.start).toBe(propNameOffset);
 }, TYPE_CHECK_TIMEOUT_MS);
 
 test('alternate component shape preserves mapped TypeScript prop diagnostics', () => {
@@ -187,15 +186,13 @@ export default function Dashboard() @{
 	const result = compileToVolarMappings(source, 'Dashboard.tsrx', { loose: true });
 	const diagnostics = typeCheckGeneratedSource('Dashboard.tsrx', result.code);
 	const propDiagnostic = diagnostics.find((diagnostic) =>
-		ts
-			.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
-			.includes("Type 'string' is not assignable to type 'number'"),
+		messages([diagnostic])[0].includes("Type 'string' is not assignable to type 'number'"),
 	);
 
 	expect(result.code).toContain('<output class="meter">');
 	expect(result.code).toContain('<Meter amount="many" />');
-	expect(propDiagnostic, formatDiagnostics(diagnostics).join('\n')).toBeDefined();
-	expect(mapGeneratedDiagnosticToSource(result, propDiagnostic)?.start).toBe(
+	expect(propDiagnostic, messages(diagnostics).join('\n')).toBeDefined();
+	expect(mapGeneratedDiagnosticToSource(result, propDiagnostic!)?.start).toBe(
 		source.indexOf('amount="many"'),
 	);
 	expect(
@@ -531,72 +528,42 @@ function exactMappingAt(
 
 function mapGeneratedDiagnosticToSource(
 	result: VolarResult,
-	diagnostic: ts.Diagnostic,
+	diagnostic: Diagnostic,
 ): { start: number; length: number } | undefined {
-	if (diagnostic.start === undefined) return undefined;
-	const generatedEnd = diagnostic.start + (diagnostic.length ?? 1);
 	const mapping = result.mappings.find((candidate) => {
 		const mappingStart = candidate.generatedOffsets[0];
 		const mappingEnd = mappingStart + candidate.generatedLengths[0];
 		return (
 			candidate.data.verification &&
-			mappingStart <= diagnostic.start! &&
-			generatedEnd <= mappingEnd
+			mappingStart <= diagnostic.pos &&
+			diagnostic.end <= mappingEnd
 		);
 	});
 	if (!mapping) return undefined;
 
-	const delta = diagnostic.start - mapping.generatedOffsets[0];
+	const delta = diagnostic.pos - mapping.generatedOffsets[0];
 	return {
 		start: mapping.sourceOffsets[0] + Math.min(delta, mapping.lengths[0]),
-		length: Math.min(diagnostic.length ?? 1, mapping.lengths[0]),
+		length: Math.min(diagnostic.end - diagnostic.pos, mapping.lengths[0]),
 	};
 }
 
-function typeCheckGeneratedSource(fileName: string, source: string): readonly ts.Diagnostic[] {
+function typeCheckGeneratedSource(fileName: string, source: string): readonly Diagnostic[] {
 	return typeCheckGeneratedSources({ [`${fileName}.tsx`]: source });
 }
 
 function typeCheckGeneratedSources(
 	sources: Readonly<Record<string, string>>,
-): readonly ts.Diagnostic[] {
-	const configPath = ts.findConfigFile('.', ts.sys.fileExists, 'tsconfig.json');
-	if (!configPath) throw new Error('Expected root tsconfig.json.');
-	const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
-	const parsedConfig = ts.parseJsonConfigFileContent(
-		configFile.config,
-		ts.sys,
-		dirname(configPath),
-	);
+): readonly Diagnostic[] {
+	const configPath = join(import.meta.dirname, '../../../tsconfig.json');
+	using api = new API({});
+	const { options } = api.parseConfigFile(configPath);
 	const virtualSources = new Map(
-		Object.entries(sources).map(([fileName, source]) => [
-			join(process.cwd(), 'packages/compiler/test', fileName),
-			source,
-		]),
+		Object.entries(sources).map(([fileName, source]) => [join(import.meta.dirname, fileName), source]),
 	);
-	const host = ts.createCompilerHost(parsedConfig.options);
-	const fileExists = host.fileExists.bind(host);
-	const readFile = host.readFile.bind(host);
-	host.fileExists = (candidate) => virtualSources.has(candidate) || fileExists(candidate);
-	host.readFile = (candidate) => virtualSources.get(candidate) ?? readFile(candidate);
-
-	const program = ts.createProgram(
+	return typeDiagnostics(
 		[...virtualSources.keys()],
-		{
-			...parsedConfig.options,
-			jsx: ts.JsxEmit.Preserve,
-			noEmit: true,
-			strict: true,
-		},
-		host,
-	);
-	return ts
-		.getPreEmitDiagnostics(program)
-		.filter((diagnostic) => virtualSources.has(diagnostic.file?.fileName ?? ''));
-}
-
-function formatDiagnostics(diagnostics: readonly ts.Diagnostic[]): string[] {
-	return diagnostics.map((diagnostic) =>
-		ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-	);
+		{ ...options, jsx: JsxEmit.Preserve, noEmit: true, strict: true },
+		virtualSources,
+	).filter((diagnostic) => virtualSources.has(diagnostic.fileName ?? ''));
 }

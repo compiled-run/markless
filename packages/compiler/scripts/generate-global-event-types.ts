@@ -6,7 +6,9 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { createFileSystemLayer } from 'typescript/fs';
+import { API, isStringLiteralType, isUnionType } from 'typescript/sync';
+import type { TypeAliasDeclaration } from 'typescript/ast';
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const GLOBAL_EVENT_TYPES_DTS_FILE = resolve(
@@ -26,6 +28,7 @@ const ELEMENT_ONLY_EVENTS = [
 	'canplay',
 	'canplaythrough',
 	'close',
+	'command',
 	'contextlost',
 	'contextrestored',
 	'cuechange',
@@ -66,25 +69,21 @@ const WINDOW_UNREACHED_EVENTS = ['selectionchange'];
 
 function eventMapKeys(mapName: string): string[] {
 	const fileName = '/markless-global-events.ts';
-	const text = `type Keys = keyof ${mapName};`;
-	const host = ts.createCompilerHost({ lib: ['lib.dom.d.ts', 'lib.es2022.d.ts'], noEmit: true });
-	const readFile = host.getSourceFile.bind(host);
-	host.getSourceFile = (name, languageVersion) =>
-		name === fileName
-			? ts.createSourceFile(fileName, text, languageVersion)
-			: readFile(name, languageVersion);
-	const program = ts.createProgram(
-		[fileName],
-		{ lib: ['lib.dom.d.ts', 'lib.es2022.d.ts'], noEmit: true, types: [] },
-		host,
-	);
-	const checker = program.getTypeChecker();
-	const alias = program.getSourceFile(fileName)!.statements[0] as ts.TypeAliasDeclaration;
-	const keys = checker.getTypeFromTypeNode(alias.type);
-	const members = keys.isUnion() ? keys.types : [keys];
-	const names = members
-		.filter((member): member is ts.StringLiteralType => member.isStringLiteral())
-		.map((member) => member.value);
+	using api = new API({});
+	using snapshot = api.createSnapshot({
+		fileSystem: createFileSystemLayer([[fileName, `type Keys = keyof ${mapName};`]]),
+		createPrograms: [
+			{
+				rootFiles: [fileName],
+				compilerOptions: { lib: ['lib.dom.d.ts', 'lib.es2022.d.ts'], noEmit: true, types: [] },
+			},
+		],
+	});
+	const program = snapshot.operation.createdPrograms[0];
+	const alias = program.getSourceFile(fileName)!.statements[0] as TypeAliasDeclaration;
+	const keys = program.getProject().checker.getTypeFromTypeNode(alias.type)!;
+	const members = isUnionType(keys) ? keys.getTypes() : [keys];
+	const names = members.filter(isStringLiteralType).map((member) => member.value);
 	if (names.length < 50) throw new Error(`${mapName} resolved to ${names.length} keys; lib.dom did not load.`);
 	return names;
 }

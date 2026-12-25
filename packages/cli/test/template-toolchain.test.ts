@@ -9,7 +9,6 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const json = (path: string) => JSON.parse(read(path));
 
 const root = json('../../../package.json');
-const typescript7 = json('../../../scripts/typescript-7/package.json');
 
 interface Manifest {
 	name: string;
@@ -70,7 +69,7 @@ test('every starter format pins the vite-plus, vite alias, TypeScript 7 and cont
 		expect(manifest.devDependencies.vite, format).toBe(root.devDependencies.vite);
 		expect(manifest.dependencies.nitro, format).toBeUndefined();
 		expect(manifest.devDependencies.typescript, format).toBe(
-			typescript7.devDependencies.typescript,
+			root.devDependencies.typescript,
 		);
 		expect(manifest.devDependencies['@tsrx/content-mapper'], format).toBe(
 			root.devDependencies['@tsrx/content-mapper'],

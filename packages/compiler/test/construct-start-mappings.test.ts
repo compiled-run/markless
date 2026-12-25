@@ -1,5 +1,5 @@
-import ts from 'typescript';
 import { expect, test } from 'vitest';
+import { syntaxErrors } from '../../../scripts/test-utils/typescript.ts';
 import { compileToVolarMappings } from '../src/editor.ts';
 import { compileToVolarMappings as compileStrict } from '../src/editor-strict.ts';
 
@@ -24,17 +24,6 @@ function completionMappingsOver(mappings: readonly Mapping[], at: number): Mappi
 function isCompletionOnly(mapping: Mapping): boolean {
 	const { completion, verification, semantic, navigation, structure, format } = mapping.data;
 	return completion && !verification && !semantic && !navigation && !structure && !format;
-}
-
-function syntaxErrors(code: string): readonly string[] {
-	const output = ts.transpileModule(code, {
-		fileName: 'module.tsx',
-		reportDiagnostics: true,
-		compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2022 },
-	});
-	return (output.diagnostics ?? []).map((diagnostic) =>
-		ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
-	);
 }
 
 const sites = {

@@ -65,6 +65,8 @@ import path from 'node:path';
 import process from 'node:process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { serverFS } from 'typescript/fs';
+import { API, flattenDiagnosticMessage, ModuleKind, ModuleResolutionKind } from 'typescript/sync';
 
 import { resolveActiveRippleExtension, extractUpstreamFacts } from './report-upstream-extension.mjs';
 
@@ -111,11 +113,6 @@ function parseArgs(argv) {
 		throw new Error(`--expect must be one of ${OUTCOMES.join('|')} (got "${args.expect}")`);
 	}
 	return args;
-}
-
-/** TypeScript is the same JSONC parser and module resolver upstream uses. */
-function loadTypeScript() {
-	return repoRequire('typescript');
 }
 
 /** Port of `get_own_config_value` - a nested read where every segment must be an own property. */
@@ -171,53 +168,69 @@ function findNearestTsconfig(startDir) {
  * resolver on a synthetic one-edge config, which is what keeps relative, package,
  * optional-suffix and cycle semantics aligned with upstream.
  */
-function loadTsconfigLayers(ts, rootConfigPath) {
+function loadTsconfigLayers(rootConfigPath) {
 	const NO_INPUTS_FOUND = 18003;
 	const CIRCULARITY = 18000;
 	const layers = [];
 	const extendsFailures = [];
 	const activeStack = new Set();
-	const parseHost = {
-		useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
-		readDirectory: ts.sys.readDirectory,
-		fileExists: ts.sys.fileExists,
-		readFile: ts.sys.readFile,
-	};
+	/** While an edge is resolved: the config it starts from, its one-edge text, and the first other config TypeScript opens. */
+	let edge;
+	using api = new API({
+		fs: {
+			directoryExists: serverFS.useOS,
+			fileExists: serverFS.useOS,
+			getAccessibleEntries: serverFS.useOS,
+			realpath: serverFS.useOS,
+			stat: serverFS.useOS,
+			writeFile: serverFS.error,
+			removeFile: serverFS.error,
+			readFile: (filePath) => {
+				if (!edge) return serverFS.useOS;
+				if (filePath === edge.from) return edge.text;
+				if (path.basename(filePath) !== 'package.json' && fs.existsSync(filePath)) edge.target ??= filePath;
+				return serverFS.useOS;
+			},
+		},
+	});
 
 	const parseFile = (filePath) => {
 		const normalized = path.normalize(path.resolve(filePath));
-		const rawSource = ts.sys.readFile(normalized);
-		const sourceFile = ts.readJsonConfigFile(normalized, ts.sys.readFile);
-		const parseDiagnostics = [...sourceFile.parseDiagnostics];
-		const converted = ts.convertToObject(sourceFile, parseDiagnostics);
-		const config =
-			converted !== null && typeof converted === 'object' && !Array.isArray(converted) ? converted : {};
+		const rawSource = fs.readFileSync(normalized, 'utf8');
+		const { config: parsed, error } = api.parseConfigFileTextToJson(normalized, rawSource);
+		const config = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
 		const extendsValue = config.extends;
 		const extendsValues = Array.isArray(extendsValue)
 			? extendsValue
 			: extendsValue !== undefined
 				? [extendsValue]
 				: [];
-		return { path: normalized, dir: path.dirname(normalized), config, rawSource, parseDiagnostics, extendsValues };
+		return {
+			path: normalized,
+			dir: path.dirname(normalized),
+			config,
+			rawSource,
+			parseDiagnostics: error ? [error] : [],
+			extendsValues,
+		};
 	};
 
 	const resolveExtendsPath = (parsed, extendsValue) => {
-		const synthetic = JSON.stringify({ extends: extendsValue, files: [] });
-		const sourceFile = ts.readJsonConfigFile(parsed.path, () => synthetic);
-		const edgeDiagnostics = ts
-			.parseJsonSourceFileConfigFileContent(sourceFile, parseHost, parsed.dir, {}, parsed.path)
+		edge = { from: parsed.path, text: JSON.stringify({ extends: extendsValue, files: [] }), target: undefined };
+		const edgeDiagnostics = api
+			.parseConfigFile(parsed.path)
 			.errors.filter((diagnostic) => diagnostic.code !== NO_INPUTS_FOUND);
-		const resolvedPath = sourceFile.extendedSourceFiles?.[0];
+		const resolvedPath = edge.target;
+		edge = undefined;
 		const hasCycle = edgeDiagnostics.some((diagnostic) => diagnostic.code === CIRCULARITY);
-		const isUnresolved = resolvedPath === undefined || !ts.sys.fileExists(resolvedPath);
-		if (isUnresolved || hasCycle) {
+		if (resolvedPath === undefined || hasCycle) {
 			extendsFailures.push({
 				configPath: parsed.path,
 				extendsValue,
-				messages: edgeDiagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n')),
+				messages: edgeDiagnostics.map((diagnostic) => flattenDiagnosticMessage(diagnostic, '\n')),
 			});
 		}
-		return isUnresolved ? undefined : resolvedPath;
+		return resolvedPath;
 	};
 
 	const visit = (filePath) => {
@@ -248,26 +261,21 @@ function resolveInheritedDeclaration(layers) {
 }
 
 /** Port of `resolve_declared_compiler`, including the uncached Node16 retry. */
-function resolveDeclaredCompiler(ts, configPath, specifier, bareSpecifierPattern) {
+function resolveDeclaredCompiler(configPath, specifier, bareSpecifierPattern) {
 	if (!bareSpecifierPattern.test(specifier)) {
 		return { path: null, how: 'rejected-by-specifier-pattern' };
 	}
 	try {
 		return { path: createRequire(configPath).resolve(specifier), how: 'createRequire.resolve' };
 	} catch (error) {
-		const resolved = ts.resolveModuleName(
-			specifier,
-			configPath,
-			{
-				module: ts.ModuleKind.Node16,
-				moduleResolution: ts.ModuleResolutionKind.Node16,
-				noDtsResolution: true,
-			},
-			ts.sys,
-			undefined,
-			undefined,
-			ts.ModuleKind.CommonJS,
-		).resolvedModule?.resolvedFileName;
+		using api = new API({});
+		using resolver = api.createModuleResolver({
+			module: ModuleKind.Node16,
+			moduleResolution: ModuleResolutionKind.Node16,
+			noDtsResolution: true,
+		});
+		const resolved = resolver.resolveModuleName(specifier, path.dirname(configPath), ModuleKind.CommonJS)
+			.resolvedModule?.resolvedFileName;
 		if (resolved !== undefined) return { path: resolved, how: 'typescript.resolveModuleName (uncached retry)' };
 		return { path: null, how: 'unresolvable', error: String(error && error.message ? error.message : error) };
 	}
@@ -303,7 +311,6 @@ function checkMappingIntegrity(mappings, sourceLength, generatedLength) {
 }
 
 export function probe({ tsconfig, file, extensionDir }) {
-	const ts = loadTypeScript();
 	const filePath = path.resolve(file);
 	if (!fs.existsSync(filePath)) throw Object.assign(new Error(`file not found: ${filePath}`), { code: 'ENOENT' });
 
@@ -360,7 +367,7 @@ export function probe({ tsconfig, file, extensionDir }) {
 		throw Object.assign(new Error(`tsconfig not found: ${configPath}`), { code: 'ENOENT' });
 	}
 
-	const { layers, extendsFailures } = loadTsconfigLayers(ts, configPath);
+	const { layers, extendsFailures } = loadTsconfigLayers(configPath);
 	result.tsconfigLayers = layers.map((layer) => layer.path);
 
 	const malformed = layers.filter((layer) => layer.parseDiagnostics.length > 0);
@@ -393,7 +400,7 @@ export function probe({ tsconfig, file, extensionDir }) {
 		return result;
 	}
 
-	const resolution = resolveDeclaredCompiler(ts, declaration.configPath, declaration.value, facts.bareSpecifierPattern);
+	const resolution = resolveDeclaredCompiler(declaration.configPath, declaration.value, facts.bareSpecifierPattern);
 	result.resolvedHow = resolution.how;
 	if (resolution.path === null) {
 		result.outcome = 'hardstop';

@@ -101,9 +101,9 @@ const fences = text => [...text.matchAll(/^\x60\x60\x60tsrx\\n([\\s\\S]*?)^\x60\
 const grid = fences(source), state = fences(fs.readFileSync(statePath, 'utf8'));
 const prior = process.argv[1] === 'cups' ? state.find(text=>text.includes('function Cups()')) : grid.find(text=>text.includes('function Files()'));
 const service = createQuickInfoService();
-const priorInfo = service.queryFence(prior, 'tsrx');
+const priorInfo = await service.queryFence(prior, 'tsrx');
 const incomplete = grid.filter(text=>text.startsWith('<gridlist.root multiple')||text.startsWith('<gridlist.root wrap'));
-const infos = incomplete.map(text=>service.queryFence(text, 'tsrx'));
+const infos = await Promise.all(incomplete.map(text=>service.queryFence(text, 'tsrx')));
 const code = await transformMdxRoute(source,gridPath);
 const transformed = await highlightMdx().transform.handler(code,gridPath);
 process.stdout.write(JSON.stringify({priorInfo,infos,code:transformed.code}));

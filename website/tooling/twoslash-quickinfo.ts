@@ -1,42 +1,20 @@
-// Each fence resolves editor types at the site root through the installed Volar service.
+// Each fence is typed by TypeScript's own language server, in a project that holds only that fence.
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
+import {
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	renameSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { serverFS } from 'typescript/fs';
+import { API, type Snapshot } from 'typescript/sync';
 import { compileToVolarMappings } from '@markless/compiler/editor';
-
-const require = createRequire(import.meta.url);
-
-type VolarLanguage = {
-	readonly scripts: {
-		get(id: string): { readonly generated?: { readonly root: unknown } } | undefined;
-		set(id: string, snapshot: ts.IScriptSnapshot): unknown;
-		delete(id: string): void;
-	};
-};
-
-type VolarCore = {
-	createLanguage(
-		plugins: readonly unknown[],
-		scriptRegistry: Map<string, unknown>,
-		sync: (id: string, includeFsFiles: boolean, shouldRegister: boolean) => void,
-	): VolarLanguage;
-	FileMap: new (caseSensitive: boolean) => Map<string, unknown>;
-};
-
-type VolarTypeScript = {
-	decorateLanguageServiceHost(
-		tsModule: typeof ts,
-		language: VolarLanguage,
-		host: ts.LanguageServiceHost,
-	): void;
-	createProxyLanguageService(service: ts.LanguageService): {
-		proxy: ts.LanguageService;
-		initialize(language: VolarLanguage): void;
-	};
-	resolveFileLanguageId(path: string): string | undefined;
-};
+import { type Hover, TypeServer } from './type-server.ts';
 
 /** The editor compile marks an element `unclosed` when it closed the tag for the author. */
 function hasUnclosedElement(node: unknown, seen = new Set<unknown>()): boolean {
@@ -61,59 +39,63 @@ export type QuickInfo = {
 
 export type QuickInfoService = {
 	/** Every identifier in one fence that resolves to a type. Unknown languages give none. */
-	queryFence(code: string, language: string): readonly QuickInfo[];
+	queryFence(code: string, language: string): Promise<readonly QuickInfo[]>;
 };
 
 const SITE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-/** Fence language -> the extension its virtual file gets. Anything else is skipped. */
-const FENCE_EXTENSION: Readonly<Record<string, string>> = { tsrx: '.tsrx' };
-
 /** Whether a fence of this language has types to ask for, before paying for the program. */
 export function hasQuickInfo(language: string): boolean {
-	return language in FENCE_EXTENSION;
+	return language === 'tsrx';
 }
 
-const COMPILER_OPTIONS: ts.CompilerOptions = {
-	allowImportingTsExtensions: true,
-	// Volar supplies the parser for the non-TypeScript extension.
-	allowNonTsExtensions: true,
-	jsx: ts.JsxEmit.Preserve,
-	lib: ['lib.es2023.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
-	module: ts.ModuleKind.ESNext,
-	moduleResolution: ts.ModuleResolutionKind.Bundler,
-	noEmit: true,
-	skipLibCheck: true,
-	strict: true,
-	target: ts.ScriptTarget.ES2023,
-	types: [],
-};
+const PROJECT = join(SITE_ROOT, 'node_modules', '.cache', 'markless-hovers');
+const CONFIG_FILE = join(PROJECT, 'tsconfig.json');
+const FENCE_FILE = join(PROJECT, 'fence.tsrx');
 
-const SCRIPT_KINDS: Readonly<Record<string, ts.ScriptKind>> = {
-	'.js': ts.ScriptKind.JS,
-	'.json': ts.ScriptKind.JSON,
-	'.jsx': ts.ScriptKind.JSX,
-	'.mjs': ts.ScriptKind.JS,
-	'.ts': ts.ScriptKind.TS,
-	'.tsx': ts.ScriptKind.TSX,
-};
+const CONFIG = JSON.stringify({
+	contentMappers: [{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] }],
+	tsrx: { compiler: '@markless/compiler/editor' },
+	compilerOptions: {
+		allowImportingTsExtensions: true,
+		jsx: 'preserve',
+		lib: ['ES2023', 'DOM', 'DOM.Iterable'],
+		module: 'ESNext',
+		moduleResolution: 'Bundler',
+		noEmit: true,
+		// A relative import in a fence starts at the site root.
+		rootDirs: ['.', SITE_ROOT],
+		skipLibCheck: true,
+		strict: true,
+		target: 'ES2023',
+		types: [],
+	},
+	files: ['fence.tsrx'],
+});
+
+/** Several workers share the folder, so a file is swapped in whole and never rewritten. */
+function writeOnce(path: string, text: string): void {
+	try {
+		if (readFileSync(path, 'utf8') === text) return;
+	} catch {}
+	writeFileSync(`${path}.${process.pid}`, text);
+	renameSync(`${path}.${process.pid}`, path);
+}
+
+function prepareProject(): void {
+	mkdirSync(PROJECT, { recursive: true });
+	writeOnce(CONFIG_FILE, CONFIG);
+	writeOnce(FENCE_FILE, '');
+	// TypeScript looks for the content mapper only beside the config.
+	try {
+		symlinkSync(join(SITE_ROOT, 'node_modules'), join(PROJECT, 'node_modules'), 'dir');
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+	}
+}
 
 /** Identifier runs are the only positions worth asking the checker about. */
 const IDENTIFIER = /[A-Za-z_$][\w$]*/g;
-
-function extensionOf(fileName: string): string {
-	const at = fileName.lastIndexOf('.');
-	return at < 0 ? '' : fileName.slice(at);
-}
-
-function displayPartsToString(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
-	return (parts ?? []).map((part) => part.text).join('');
-}
-
-/** One line, the way a tooltip shows it. Quick info puts the signature on the first. */
-function signatureLine(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
-	return displayPartsToString(parts).split('\n', 1)[0].replace(/\s+/g, ' ').trim();
-}
 
 /** A doc comment as the plain sentences a tooltip reads: a closing link-only paragraph goes, other links keep their text, emphasis marks go, backticks stay. */
 export function plainDoc(text: string): string {
@@ -127,102 +109,6 @@ export function plainDoc(text: string): string {
 
 function flatten(text: string): string {
 	return text.replace(/\s+/g, ' ').trim();
-}
-
-const TSRX_LANGUAGE_ID = 'markless-tsrx';
-
-/** The TSX the editor compiler makes of one `.tsrx` file, in the shape Volar serves. */
-class TsrxVirtualCode {
-	readonly id = 'root';
-	readonly languageId = TSRX_LANGUAGE_ID;
-	snapshot = ts.ScriptSnapshot.fromString('');
-	mappings: ReturnType<typeof compileToVolarMappings>['mappings'] = [];
-	sourceAst: unknown;
-	readonly fileName: string;
-
-	constructor(fileName: string, source: ts.IScriptSnapshot) {
-		this.fileName = fileName;
-		this.update(source);
-	}
-
-	update(source: ts.IScriptSnapshot): void {
-		let compiled: ReturnType<typeof compileToVolarMappings>;
-		try {
-			compiled = compileToVolarMappings(source.getText(0, source.getLength()), this.fileName, {
-				loose: true,
-			});
-		} catch {
-			// A fence that does not compile gets no hovers.
-			return;
-		}
-		this.snapshot = ts.ScriptSnapshot.fromString(compiled.code);
-		this.mappings = compiled.mappings;
-		this.sourceAst = compiled.sourceAst;
-	}
-}
-
-function marklessLanguagePlugin(): unknown {
-	return {
-		getLanguageId: (scriptId: string) =>
-			scriptId.endsWith('.tsrx') ? TSRX_LANGUAGE_ID : undefined,
-		createVirtualCode: (scriptId: string, languageId: string, snapshot: ts.IScriptSnapshot) =>
-			languageId === TSRX_LANGUAGE_ID ? new TsrxVirtualCode(scriptId, snapshot) : undefined,
-		updateVirtualCode(
-			_scriptId: string,
-			virtualCode: TsrxVirtualCode,
-			snapshot: ts.IScriptSnapshot,
-		): TsrxVirtualCode {
-			virtualCode.update(snapshot);
-			return virtualCode;
-		},
-		typescript: {
-			extraFileExtensions: [
-				{ extension: 'tsrx', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
-			],
-			// Mapping offsets include Volar’s blanked authored-source prefix.
-			getServiceScript(root: unknown) {
-				return { code: root, extension: '.tsx', scriptKind: ts.ScriptKind.TSX };
-			},
-		},
-	};
-}
-
-type FenceFile = { readonly fileName: string; readonly text: string; readonly version: number };
-
-function createReusableDocumentRegistry(isFence: (path: string) => boolean): ts.DocumentRegistry {
-	const registry = ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, SITE_ROOT);
-	const released = new Map<string, () => void>();
-	const keyOf = (
-		path: string,
-		key: string,
-		kind: ts.ScriptKind | undefined,
-		mode: ts.ResolutionMode,
-	) => JSON.stringify([path, key, kind, mode]);
-	return {
-		...registry,
-		acquireDocumentWithKey(...args) {
-			const document = registry.acquireDocumentWithKey(...args);
-			const key = keyOf(args[1], args[3], args[6], document.impliedNodeFormat);
-			released.get(key)?.();
-			released.delete(key);
-			return document;
-		},
-		releaseDocumentWithKey(path, bucket, kind, mode?: ts.ResolutionMode) {
-			const release = () => registry.releaseDocumentWithKey(path, bucket, kind!, mode);
-			const key = keyOf(path, bucket, kind, mode);
-			if (isFence(path) || released.has(key)) {
-				release();
-				return;
-			}
-			// Retain parsed imports across isolated fence programs, with bounded inactive storage.
-			released.set(key, release);
-			if (released.size > 512) {
-				const [oldest, evict] = released.entries().next().value!;
-				evict();
-				released.delete(oldest);
-			}
-		},
-	};
 }
 
 /** What the service read from disk, so a cached answer can be checked against the disk later. */
@@ -241,225 +127,146 @@ export function recordQuickInfoInputs(next: QuickInfoInputRecorder | undefined):
 	recorder = next;
 }
 
-function readRecorded(path: string): string | undefined {
-	const text = ts.sys.readFile(path);
-	recorder?.read(path, text);
-	return text;
+/** Loads each fence through the 7.1 API too, whose file system calls say what the types came from. */
+class InputReader {
+	#fence = '';
+	#snapshot: Snapshot | undefined;
+	readonly #api = new API({
+		cwd: PROJECT,
+		runExternalCode: true,
+		fs: {
+			readFile: (path) => {
+				if (path === FENCE_FILE) return this.#fence;
+				let text: string | undefined;
+				try {
+					text = readFileSync(path, 'utf8');
+				} catch {}
+				recorder?.read(path, text);
+				return text;
+			},
+			fileExists: (path) => {
+				const found = statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+				recorder?.fileExists(path, found);
+				return found;
+			},
+			directoryExists: (path) => {
+				const found = statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+				recorder?.directoryExists(path, found);
+				return found;
+			},
+			realpath: (path) => {
+				let real: string = path;
+				try {
+					real = realpathSync(path);
+				} catch {}
+				recorder?.realpath(path, real);
+				return real;
+			},
+			getAccessibleEntries: () => {
+				recorder?.unrepeatable();
+				return serverFS.useOS;
+			},
+			stat: serverFS.useOS,
+			writeFile: serverFS.error,
+			removeFile: serverFS.error,
+		},
+	});
+
+	read(fence: string): void {
+		this.#fence = fence;
+		const previous = this.#snapshot;
+		this.#snapshot = previous
+			? previous.update({ fileNotifications: { changed: [FENCE_FILE] }, ensurePrograms: true })
+			: this.#api.createSnapshot({ openProjects: [CONFIG_FILE], ensurePrograms: true });
+		previous?.dispose();
+	}
 }
 
-function memoize<T>(read: (path: string) => T): (path: string) => T {
-	const seen = new Map<string, T>();
-	return (path) => {
-		if (seen.has(path)) return seen.get(path)!;
-		const value = read(path);
-		seen.set(path, value);
-		return value;
-	};
-}
-
-// Disk is treated as fixed for the service's lifetime, as the snapshot versions already are.
-function createDiskCache(): ts.ModuleResolutionHost & {
-	getDirectories(path: string): string[];
-	realpath(path: string): string;
-} {
+/** The first line of the signature and the doc under it, without its tags, out of a hover's markdown. */
+function readHover(hover: Hover): { readonly signature: string; readonly doc: string } | undefined {
+	const block = /^```\w*\n([\s\S]*?)\n```/.exec(hover.contents.value);
+	if (!block) return undefined;
 	return {
-		directoryExists: memoize((path) => {
-			const found = ts.sys.directoryExists(path);
-			recorder?.directoryExists(path, found);
-			return found;
-		}),
-		fileExists: memoize((path) => {
-			const found = ts.sys.fileExists(path);
-			recorder?.fileExists(path, found);
-			return found;
-		}),
-		getCurrentDirectory: () => SITE_ROOT,
-		getDirectories: memoize((path) => {
-			recorder?.unrepeatable();
-			return ts.sys.getDirectories(path);
-		}),
-		readFile: memoize(readRecorded),
-		realpath: memoize((path) => {
-			const real = ts.sys.realpath?.(path) ?? path;
-			recorder?.realpath(path, real);
-			return real;
-		}),
-		useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+		signature: flatten(block[1]!.split('\n', 1)[0]!),
+		doc: plainDoc(hover.contents.value.slice(block[0].length).split(/\n\*@\w/, 1)[0]!),
 	};
 }
 
-function createService(): {
-	readonly proxy: ts.LanguageService;
-	selectFence(key: string, extension: string, text: string): FenceFile;
-	closesAuthoredTag(fileName: string): boolean;
-} {
-	const core = require('@volar/language-core') as VolarCore;
-	const volarTs = require('@volar/typescript') as VolarTypeScript;
-
-	const fenceByName = new Map<string, FenceFile>();
-	let activeFence: FenceFile | undefined;
-	let projectVersion = 0;
-	const selectFence = (key: string, extension: string, text: string): FenceFile => {
-		const fileName = join(SITE_ROOT, `__twoslash_fence__${key}${extension}`);
-		let file = fenceByName.get(fileName);
-		if (!file) {
-			file = { fileName, text, version: 1 };
-			fenceByName.set(fileName, file);
-		}
-		if (activeFence !== file) {
-			activeFence = file;
-			projectVersion += 1;
-		}
-		return file;
-	};
-	const disk = createDiskCache();
-	const resolutionCache = ts.createModuleResolutionCache(
-		SITE_ROOT,
-		(fileName) => (ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase()),
-		COMPILER_OPTIONS,
+async function askFence(server: TypeServer, code: string): Promise<readonly QuickInfo[]> {
+	await server.show(code);
+	const lineStarts = [0, ...[...code.matchAll(/\n/g)].map((match) => match.index + 1)];
+	const offsetOf = (position: { line: number; character: number }) =>
+		lineStarts[position.line]! + position.character;
+	let line = 0;
+	const answers = await Promise.all(
+		[...code.matchAll(IDENTIFIER)].map(({ index }) => {
+			while (line + 1 < lineStarts.length && lineStarts[line + 1]! <= index) line += 1;
+			return server.hover({ line, character: index - lineStarts[line]! });
+		}),
 	);
-	const diskVersions = new Map<string, string>();
-	// Stable snapshots let Volar reuse unchanged imported family documents.
-	const snapshots = new Map<string, { version: string; snapshot: ts.IScriptSnapshot }>();
-
-	const versionOf = (fileName: string): string => {
-		const fence = fenceByName.get(fileName);
-		if (fence) return String(fence.version);
-		let version = diskVersions.get(fileName);
-		if (version === undefined) {
-			version = String(ts.sys.getModifiedTime?.(fileName)?.getTime() ?? 0);
-			diskVersions.set(fileName, version);
-		}
-		return version;
-	};
-
-	const readSnapshot = (fileName: string): ts.IScriptSnapshot | undefined => {
-		const version = versionOf(fileName);
-		const cached = snapshots.get(fileName);
-		if (cached && cached.version === version) return cached.snapshot;
-		const fence = fenceByName.get(fileName);
-		const text = fence ? fence.text : readRecorded(fileName);
-		if (text === undefined) return undefined;
-		const snapshot = ts.ScriptSnapshot.fromString(text);
-		snapshots.set(fileName, { snapshot, version });
-		return snapshot;
-	};
-
-	const host: ts.LanguageServiceHost = {
-		directoryExists: disk.directoryExists,
-		fileExists: (path) => fenceByName.has(path) || disk.fileExists(path),
-		getCompilationSettings: () => COMPILER_OPTIONS,
-		getCurrentDirectory: () => SITE_ROOT,
-		getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
-		getDirectories: disk.getDirectories,
-		getScriptFileNames: () => (activeFence ? [activeFence.fileName] : []),
-		getProjectVersion: () => String(projectVersion),
-		getScriptKind: (fileName) => SCRIPT_KINDS[extensionOf(fileName)] ?? ts.ScriptKind.TS,
-		getScriptSnapshot: readSnapshot,
-		getScriptVersion: versionOf,
-		readDirectory: (path, extensions, exclude, include, depth) => {
-			recorder?.unrepeatable();
-			return ts.sys.readDirectory(path, extensions, exclude, include, depth);
-		},
-		readFile: disk.readFile,
-		// Resolve pnpm aliases to one document-registry identity.
-		realpath: disk.realpath,
-		// Volar only decorates a resolver the host already has, and its `.tsrx`
-		// resolution is the whole point of this service, so a plain one is required.
-		resolveModuleNameLiterals: (literals, containingFile, redirected, options, containing) =>
-			literals.map((literal) =>
-				ts.resolveModuleName(
-					literal.text,
-					containingFile,
-					options,
-					disk,
-					resolutionCache,
-					redirected,
-					ts.getModeForUsageLocation(containing, literal, options),
-				),
-			),
-		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
-	};
-
-	const language: VolarLanguage = core.createLanguage(
-		[marklessLanguagePlugin(), { getLanguageId: volarTs.resolveFileLanguageId }],
-		new core.FileMap(ts.sys.useCaseSensitiveFileNames) as Map<string, unknown>,
-		(id: string) => {
-			const snapshot = readSnapshot(id);
-			if (snapshot) language.scripts.set(id, snapshot);
-			else language.scripts.delete(id);
-		},
-	);
-
-	volarTs.decorateLanguageServiceHost(ts, language, host);
-	const { proxy, initialize } = volarTs.createProxyLanguageService(
-		ts.createLanguageService(
-			host,
-			createReusableDocumentRegistry((path) => fenceByName.has(path)),
-		),
-	);
-	initialize(language);
-	const closesAuthoredTag = (fileName: string): boolean => {
-		const root = language.scripts.get(fileName)?.generated?.root as
-			| { readonly sourceAst?: unknown }
-			| undefined;
-		return hasUnclosedElement(root?.sourceAst);
-	};
-	return { selectFence, proxy, closesAuthoredTag };
+	const found = new Map<number, QuickInfo>();
+	for (const answer of answers) {
+		if (!answer?.range) continue;
+		const info = readHover(answer);
+		if (!info?.signature || info.signature.startsWith('module ')) continue;
+		const start = offsetOf(answer.range.start);
+		const length = offsetOf(answer.range.end) - start;
+		if (length <= 0 || found.has(start)) continue;
+		// A module's own signature is its path on the build machine.
+		const signature = info.signature.startsWith('(alias) module ')
+			? `import ${code.slice(start, start + length)}`
+			: info.signature;
+		found.set(start, { doc: info.doc, length, signature, start });
+	}
+	return [...found.values()];
 }
 
-let shared: ReturnType<typeof createService> | undefined;
+type Shared = {
+	readonly server: TypeServer;
+	inputs: InputReader | undefined;
+	/** The one open file holds one fence at a time. */
+	turn: Promise<unknown>;
+};
+
+let shared: Shared | undefined;
+
+function startShared(): Shared {
+	prepareProject();
+	return { server: new TypeServer(PROJECT, FENCE_FILE), inputs: undefined, turn: Promise.resolve() };
+}
+
+/** Whether the author left a tag open, or the fence does not compile at all. */
+function hasNoTypes(code: string): boolean {
+	try {
+		return hasUnclosedElement(compileToVolarMappings(code, FENCE_FILE, { loose: true }).sourceAst);
+	} catch {
+		return true;
+	}
+}
 
 export function createQuickInfoService(): QuickInfoService {
-	shared ??= createService();
-	const { selectFence, proxy, closesAuthoredTag } = shared;
-	const cache = new Map<string, readonly QuickInfo[]>();
+	shared ??= startShared();
+	const service = shared;
+	const cache = new Map<string, Promise<readonly QuickInfo[]>>();
 
 	return {
-		queryFence(code: string, language: string): readonly QuickInfo[] {
-			const extension = FENCE_EXTENSION[language];
-			if (extension === undefined) return [];
-			const key = createHash('sha256')
-				.update(language)
-				.update('\0')
-				.update(code)
-				.digest('hex');
-			const file = selectFence(key, extension, code);
-			const cached = cache.get(key);
-			if (cached) return cached;
-			// A docs snippet that opens a tag without closing it describes a prop, not code to type.
-			if (closesAuthoredTag(file.fileName)) {
-				const none: readonly QuickInfo[] = [];
-				cache.set(key, none);
-				return none;
+		queryFence(code: string, language: string): Promise<readonly QuickInfo[]> {
+			if (!hasQuickInfo(language)) return Promise.resolve([]);
+			const key = createHash('sha256').update(code).digest('hex');
+			let answer = cache.get(key);
+			if (!answer) {
+				// A docs snippet that opens a tag without closing it describes a prop, not code to type.
+				answer = hasNoTypes(code)
+					? Promise.resolve([])
+					: service.turn.then(async () => {
+							const asked = askFence(service.server, code);
+							if (recorder) (service.inputs ??= new InputReader()).read(code);
+							return asked;
+						});
+				service.turn = answer.catch(() => {});
+				cache.set(key, answer);
 			}
-
-			const seen = new Set<number>();
-			const found: QuickInfo[] = [];
-			IDENTIFIER.lastIndex = 0;
-			for (let match = IDENTIFIER.exec(code); match; match = IDENTIFIER.exec(code)) {
-				let info: ts.QuickInfo | undefined;
-				try {
-					info = proxy.getQuickInfoAtPosition(file.fileName, match.index);
-				} catch {
-					info = undefined;
-				}
-				// Module hovers expose build-machine paths.
-				if (!info || info.kind === ts.ScriptElementKind.moduleElement) continue;
-				const { length, start } = info.textSpan;
-				if (length <= 0 || start + length > code.length || seen.has(start)) continue;
-				const signature = signatureLine(info.displayParts);
-				if (!signature) continue;
-				seen.add(start);
-				found.push({
-					doc: plainDoc(displayPartsToString(info.documentation)),
-					length,
-					signature,
-					start,
-				});
-			}
-			cache.set(key, found);
-			return found;
+			return answer;
 		},
 	};
 }

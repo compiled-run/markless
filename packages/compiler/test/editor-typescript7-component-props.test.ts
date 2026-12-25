@@ -146,7 +146,7 @@ function buildDeclarations(): string {
 		join(build, 'src/index.ts'),
 		`export { Card, type CardProps } from './card.tsrx';\n`,
 	);
-	const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+	const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 	execFileSync(process.execPath, [tsc, '-p', '.', '--runExternalCode'], { cwd: build });
 	return build;
 }

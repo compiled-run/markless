@@ -57,6 +57,13 @@ const externalPackageImports = (packageName: string, options?: { devDependencies
 	];
 };
 
+// The packer picks TypeScript's own emitter only for a version that starts with 7.0, so it is named here.
+const DECLARATIONS = {
+	generator: 'tsgo',
+	tsgo: { path: pathResolve(rootDir, 'node_modules/typescript/bin/tsc') },
+	tsconfig: pathResolve(rootDir, 'tsconfig.pack.json'),
+} satisfies PackUserConfig['dts'];
+
 const buildToolImportPatterns = ['rolldown', 'vite', 'vitest'].map(packageImportPattern);
 
 const marklessPack = (options: {
@@ -65,7 +72,7 @@ const marklessPack = (options: {
 	entry: Record<string, string>;
 	platform?: 'neutral' | 'node';
 	devDependencies?: boolean;
-	dts?: PackUserConfig['dts'];
+	dts?: { eager: true };
 	copy?: PackUserConfig['copy'];
 	plugins?: PackUserConfig['plugins'];
 }): PackUserConfig => ({
@@ -78,7 +85,7 @@ const marklessPack = (options: {
 	// ESM-only output: keep plain .js/.d.ts extensions even for the node
 	// platform (cli) so publishConfig.exports stays uniform across packages.
 	fixedExtension: false,
-	dts: options.dts ?? true,
+	dts: { ...DECLARATIONS, ...options.dts },
 	clean: true,
 	...(options.copy ? { copy: options.copy } : {}),
 	...(options.plugins ? { plugins: options.plugins } : {}),

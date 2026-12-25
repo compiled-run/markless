@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { markdownToMdast, type MdastNode } from 'satteri';
-import ts from 'typescript';
 import { expect, test } from 'vitest';
+import { messages, STRICT_OPTIONS, typeDiagnostics } from '../../../scripts/test-utils/typescript.ts';
 import { collectTsrxModuleDiagnostics } from '../src/collect-diagnostics.ts';
 import { compileTsrxModule } from '../src/index.ts';
 
@@ -39,27 +39,12 @@ function codesOutsideUnion(codes: readonly string[]): string[] {
 type Code = SemanticGraphDiagnostic['code'] | StateLoweringDiagnostic['code'];
 ${codes.map((code, index) => `export const code${index}: Code = ${JSON.stringify(code)};`).join('\n')}
 `;
-	const options: ts.CompilerOptions = {
-		noEmit: true,
-		strict: true,
-		skipLibCheck: true,
-		target: ts.ScriptTarget.ESNext,
-		module: ts.ModuleKind.ESNext,
-		moduleResolution: ts.ModuleResolutionKind.Bundler,
-		allowImportingTsExtensions: true,
-	};
-	const host = ts.createCompilerHost(options);
-	const readFile = host.readFile.bind(host);
-	const getSourceFile = host.getSourceFile.bind(host);
-	host.readFile = (file) => (file === probe ? probeSource : readFile(file));
-	host.fileExists = (file) => file === probe || ts.sys.fileExists(file);
-	host.getSourceFile = (file, version) =>
-		file === probe ? ts.createSourceFile(file, probeSource, version) : getSourceFile(file, version);
-	const program = ts.createProgram({ rootNames: [probe, artifacts], options, host });
-	const probeFile = program.getSourceFile(probe)!;
-	return program
-		.getSemanticDiagnostics(probeFile)
-		.map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
+	const diagnostics = typeDiagnostics(
+		[probe, artifacts],
+		{ ...STRICT_OPTIONS, allowImportingTsExtensions: true },
+		new Map([[probe, probeSource]]),
+	);
+	return messages(diagnostics.filter((diagnostic) => diagnostic.fileName === probe));
 }
 
 test('every build error the page lists is a compiler code', { timeout: 60_000 }, () => {
