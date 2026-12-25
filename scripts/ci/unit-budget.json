@@ -172,7 +172,7 @@
 	"anchors": {
 		"calibrationS": 1.266,
 		"cpuS": 3737.1,
-		"peakRssMb": 3801,
+		"peakRssMb": 4030,
 		"models": {
 			"factors": {
 				"AMD EPYC 7763 64-Core Processor": 1.048,
@@ -3726,6 +3726,24 @@
 				"51775486735"
 			],
 			"reason": "derived again because the anchors now cover four shards: 178 landed merge-queue runs (2026-12-18 to 2026-12-25) with three shards, read by the anchors of that time"
+		},
+		{
+			"date": "2026-12-25",
+			"change": "memory anchor",
+			"from": {
+				"peakRssMb": 3801
+			},
+			"to": {
+				"peakRssMb": 4030
+			},
+			"runs": [
+				"51799946932",
+				"51799955306",
+				"51810683540",
+				"51819924696",
+				"51850235900"
+			],
+			"reason": "the three-shard memory anchor of 4,030 MB stays, so the ceiling stays main's 4,348 MB: 3,801 MB came from two runs at the low end of what four shards peak at. These five runs peaked at 3,790, 3,812, 3,890, 4,067 and 4,410 MB, by which files run at the same moment; the last run was before fixture builds and dev servers kept a small young generation"
 		}
 	],
 	"models": {
