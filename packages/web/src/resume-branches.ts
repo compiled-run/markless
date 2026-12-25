@@ -215,6 +215,8 @@ function createBranchRegistration(
 			// `resolved` means the module found this arm's parts, so empty text is a value.
 			if (
 				branchFragmentEmpty(fragment) &&
+				// An @switch no case matches stands on arm -1 and shows nothing.
+				update.arm !== -1 &&
 				update.resolved !== true &&
 				!branch.declaredEmptyArms?.includes(update.arm)
 			)
