@@ -190,8 +190,9 @@ this feature.
 
 ### Report
 
-The report is a build output, so it holds bytes, work counts, reasons and outcomes, never measured times. `build/build-time-setup.json` holds one entry per candidate, chosen or declined: the call and its place, every reason
-with its basis, the cost figures, the key, and the modules and files the key covers.
+The report is a build output, so it holds bytes, work counts, reasons and outcomes, never measured times. `build/build-time-setup.json` holds one entry per candidate, chosen or declined: the call and its place, its reasons
+with their basis, the cost figures, the key, and the modules and files the key covers. A declined call can have tens of thousands of proven reasons; the report lists the
+first 20, says in `reasonsLeftOut` how many more there are, and always lists every checked one.
 
 ### Engines
 
