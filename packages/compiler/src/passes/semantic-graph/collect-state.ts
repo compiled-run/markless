@@ -580,6 +580,28 @@ export function collectModuleGraphInterface(input: {
 	};
 }
 
+function exportedLocalNames(
+	statement: AnyNode,
+): ReadonlyArray<readonly [exportName: string | null, localName: string | null | undefined]> {
+	const declaration = statement.declaration as AnyNode | undefined;
+	return [
+		...asNodes(statement.specifiers).map(
+			(specifier) =>
+				[
+					exportSpecifierName(specifier.exported as AnyNode | undefined),
+					getIdentifierName(specifier.local as AnyNode | undefined),
+				] as const,
+		),
+		...(declaration?.kind === 'const' ? asNodes(declaration.declarations) : []).map(
+			(declarator) =>
+				[
+					getIdentifierName(declarator.id as AnyNode | undefined) ?? null,
+					getIdentifierName(declarator.init as AnyNode | undefined),
+				] as const,
+		),
+	];
+}
+
 // `export { default as root } from './x.tsrx'`, `import { Card } from './x.tsrx'; export { Card }`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
@@ -590,9 +612,7 @@ function collectModuleReexports(
 	for (const statement of statements) {
 		const source = (statement.source as { readonly value?: unknown } | undefined)?.value;
 		if (statement.type === 'ExportNamedDeclaration' && typeof source !== 'string')
-			for (const specifier of asNodes(statement.specifiers)) {
-				const exportName = exportSpecifierName(specifier.exported as AnyNode | undefined);
-				const localName = getIdentifierName(specifier.local as AnyNode | undefined);
+			for (const [exportName, localName] of exportedLocalNames(statement)) {
 				const imported = moduleImports.find((entry) => entry.localName === localName && !entry.typeOnly);
 				if (exportName && imported)
 					reexports.push({

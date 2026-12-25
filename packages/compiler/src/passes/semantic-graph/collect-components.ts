@@ -62,6 +62,7 @@ import {
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
 	componentTagUnresolvedDiagnostic,
+	componentValueTagDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
 import type { SemanticGraphWalk, WalkState } from './types.ts';
@@ -175,6 +176,17 @@ function tagNamesBinding(node: AnyNode, state: WalkState): boolean {
 	return resolvedSymbolAt(state.semantic(), tag.start) !== null;
 }
 
+/** Whether the tag names a constant of the module whose value is neither a component of this file nor another name for one. */
+function moduleValueTag(node: AnyNode, state: WalkState): boolean {
+	const tag = getElementTagNode(node);
+	const tagName = getElementTagName(node);
+	if (typeof tag?.start !== 'number' || !tagName) return false;
+	if (state.memberTagTargets.has(tagName) || state.moduleComponents.has(tagName)) return false;
+	const module = state.semantic();
+	const declared = module.rootScope.find(tagName)?.id;
+	return declared !== undefined && resolvedSymbolAt(module, tag.start) === declared;
+}
+
 /** Records the edge a component tag opens and returns its id; null for a host tag. */
 export function collectComponentEdge(
 	node: AnyNode,
@@ -203,6 +215,10 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
+	} else if (!importSource.importSource && moduleValueTag(node, state)) {
+		state.graph.diagnostics.push(
+			componentValueTagDiagnostic({ tagName, node, filename: state.filename }),
+		);
 	} else if (link.missingPart && (isMemberTagName(tagName) || link.missingPart.certain)) {
 		state.graph.diagnostics.push(
 			memberTagPartMissingDiagnostic({
@@ -210,6 +226,7 @@ export function collectComponentEdge(
 				partName: link.missingPart.partName,
 				importSource: link.missingPart.importSource,
 				served: link.missingPart.served,
+				isOtherValue: link.missingPart.isOtherValue,
 				node,
 				filename: state.filename,
 			}),
@@ -805,6 +822,8 @@ export function resolveImportedChildComponent(
 		readonly importSource: string;
 		readonly served: ReadonlyArray<string>;
 		readonly certain: boolean;
+		/** The module does export this name, as a value that is not a component it declares. */
+		readonly isOtherValue: boolean;
 	};
 	readonly nestedPart?: {
 		readonly surfacePath: ReadonlyArray<string>;
@@ -831,6 +850,18 @@ export function resolveImportedChildComponent(
 		};
 	}
 
+	const missingPart = (partName: string) => ({
+		partName,
+		importSource: importSource.importSource!,
+		served: servedComponentNames(moduleInterface),
+		isOtherValue:
+			moduleInterface.otherExports?.includes(exportPath.length > 1 ? 'default' : partName) === true,
+		// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
+		certain:
+			moduleInterface.render.components.length > 0 &&
+			!moduleInterface.exports.some((entry) => entry.exportName === partName) &&
+			!moduleInterface.reexports?.some((entry) => ['*', partName].includes(entry.exportName)),
+	});
 	if (exportPath.length !== 1) {
 		// The module surface IS the default export, so a default import spends its
 		// first segment reaching the surface rather than walking into it.
@@ -848,7 +879,11 @@ export function resolveImportedChildComponent(
 				},
 			};
 		}
-		return unresolved;
+		// `export default { Row: Card }` stands where the surface would, and names no component to the build.
+		const [partName] = surfacePath;
+		return surfacePath.length === 1 && moduleInterface.otherExports?.includes('default')
+			? { ...unresolved, missingPart: missingPart(partName!) }
+			: unresolved;
 	}
 	const declared = componentExportedAs(moduleInterface, exportPath[0]!);
 	if (declared)
@@ -864,17 +899,7 @@ export function resolveImportedChildComponent(
 	// rather than a link that has not happened yet.
 	return {
 		...unresolved,
-		missingPart: {
-			partName: exportPath[0]!,
-			importSource: importSource.importSource,
-			served: servedComponentNames(moduleInterface),
-			// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
-			certain:
-				moduleInterface.render.components.length > 0 &&
-				!moduleInterface.otherExports?.includes(exportPath[0]!) &&
-				!moduleInterface.exports.some((entry) => entry.exportName === exportPath[0]) &&
-				!moduleInterface.reexports?.some((entry) => ['*', exportPath[0]].includes(entry.exportName)),
-		},
+		missingPart: missingPart(exportPath[0]!),
 	};
 }
 

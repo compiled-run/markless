@@ -368,6 +368,13 @@ Each component edge records:
 - the local DOM locator root for the child instance
 - symbol IDs reachable through the child instance
 
+A tag links to a component by any name the component is declared, renamed or
+exported under, or through an object literal of components. Code may also hold a
+component as a value, in an array or a map for example. The server module
+declares such a component, exported or not, before the code that reads it, and
+fills it in at its end. A tag naming a value made by an expression is
+`MARKLESS_COMPONENT_TAG_UNRESOLVED`, because the build cannot link it.
+
 ### Multi-File App Composition
 
 A music-player-shaped app has `App.tsrx` importing `Nav`, `Song`, `Player`, and

@@ -4124,6 +4124,9 @@ export type PublicRenderModuleInput = {
 	readonly protocolView: ProtocolViewPayload;
 };
 
+/** Code of the module reads the component as a value under this name: one it exports, or one it keeps to itself. */
+export type SsrComponentValue = 'exported' | 'private';
+
 export type PublicRenderModuleArtifact = {
 	readonly passId: 'public-render-module';
 	readonly renderDataModuleSource: string;
@@ -4137,6 +4140,7 @@ export type PublicRenderModuleArtifact = {
 	readonly ssrComponentExports?: ReadonlyArray<{
 		readonly exportName: string;
 		readonly ssrFunctionName: string;
+		readonly asValue?: SsrComponentValue;
 	}>;
 	readonly componentDefinitions: ReadonlyArray<Readonly<Record<string, unknown>>>;
 	/** The render data a server-rendered page's browser loads; absent where there is no client render data. */

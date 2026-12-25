@@ -9,7 +9,8 @@ function Card({ name }: { readonly name: string }) @{
 	<button data-t={name} onClick={() => count++}>{name} {count}</button>
 }
 `;
-const names = ['list', 'default', 'const', 'namespace', 'barrel', 'star', 'handed', 'same'];
+const names = ['list', 'default', 'const', 'namespace', 'barrel', 'star', 'handed', 'same', 'parts', 'imported'];
+const values = ['array 1', 'map 1', 'record First,Card', 'route /card', 'function object', 'body 1'];
 
 export const exportedNames: FoundDefects = {
 	files: {
@@ -23,6 +24,29 @@ export function Zero() @{ <i>wrong</i> }
 export { Listed as Handed };`,
 		'lib/exported/same.tsrx': `${card}const Row = Card;
 export function Same() @{ <Row name="same" /> }`,
+		'lib/exported/parts.tsrx': `${card}const parts = { Row: Card };
+export function Parts() @{ <parts.Row name="parts" /> }`,
+		'lib/exported/imported.tsrx': `import { Listed } from './list.tsrx';
+const Row = Listed;
+export function Imported() @{ <Row name="imported" /> }`,
+		'lib/exported/values.tsrx': `${card}const list = [Card];
+const byName = new Map([['card', Card]]);
+const record: Record<string, unknown> = { First, Card };
+export const routes = [{ path: '/card', page: Card }];
+const pick = () => Card;
+export function Values() @{
+	const own = [Card];
+	<ul>
+		<li>array {list.length}</li>
+		<li>map {byName.size}</li>
+		<li>record {Object.keys(record).join()}</li>
+		<li>route {routes[0].path}</li>
+		<li>function {typeof pick()}</li>
+		<li>body {own.length}</li>
+	</ul>
+}`,
+		'pages/component-values.tsrx': `import { Values } from '../lib/exported/values.tsrx';
+export default function Page() @{ <main><Values /></main> }`,
 		'pages/exported-names.tsrx': `import { Listed } from '../lib/exported/list.tsrx';
 import Defaulted from '../lib/exported/default.tsrx';
 import { Renamed } from '../lib/exported/const.tsrx';
@@ -31,6 +55,8 @@ import { Barrel } from '../lib/exported/barrel.ts';
 import { Renamed as Starred } from '../lib/exported/star.ts';
 import { Handed } from '../lib/exported/handed.tsrx';
 import { Same } from '../lib/exported/same.tsrx';
+import { Parts } from '../lib/exported/parts.tsrx';
+import { Imported } from '../lib/exported/imported.tsrx';
 export default function Page() @{
 	<main>
 		<Listed name="list" />
@@ -41,10 +67,17 @@ export default function Page() @{
 		<Starred name="star" />
 		<Handed name="handed" />
 		<Same />
+		<Parts />
+		<Imported />
 	</main>
 }`,
 	},
 	tests({ visit }) {
+		test('a component held as a value is there when the code of its file runs', async () => {
+			await visit('/component-values', async (page) => {
+				expect(await page.locator('li').allInnerTexts()).toEqual(values);
+			});
+		});
 		test('a component exported after its declaration is the one a page draws, and its button works', async () => {
 			await visit('/exported-names', async (page) => {
 				expect(await page.locator('main > *').allInnerTexts()).toEqual(names.map((name) => `${name} 0`));

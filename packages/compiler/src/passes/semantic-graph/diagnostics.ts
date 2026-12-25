@@ -371,6 +371,25 @@ export function componentPropTagDiagnostic(input: {
 	});
 }
 
+export function componentValueTagDiagnostic(input: {
+	readonly tagName: string;
+	readonly exportedFrom?: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	const holder = input.exportedFrom ? `\`${input.exportedFrom}\`` : 'this file';
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name a component, not a value made from one',
+		message: `Cannot resolve \`<${input.tagName} />\` because ${holder} makes it with an expression, so the build cannot tell which component it is.`,
+		why: 'The compiler links each tag to one component at build time. The result of a function call, a choice or a lookup is only known when the code runs.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion:
+			'Name the component itself (`export { Card as Row }` or `const Row = Card`), or write a component that renders it: `export function Row(props) @{ <Card {...props} /> }`.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
 // The module behind a member tag is linked, and it does not serve the part the
 // tag names. Emitting the tag anyway would compile to a named read off a module
 // that publishes no such export, which surfaces as a bundler MISSING_EXPORT or a
@@ -380,9 +399,12 @@ export function memberTagPartMissingDiagnostic(input: {
 	readonly partName: string;
 	readonly importSource: string;
 	readonly served: ReadonlyArray<string>;
+	readonly isOtherValue: boolean;
 	readonly node: AnyNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
+	if (input.isOtherValue)
+		return componentValueTagDiagnostic({ ...input, exportedFrom: input.importSource });
 	const served = input.served.length
 		? input.served.map((name) => `\`${name}\``).join(', ')
 		: 'no components';
