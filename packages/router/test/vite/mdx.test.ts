@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import {
 	MDX_ROUTE_RUNTIME_SPECIFIER,
 	mdxTransformPlugin,

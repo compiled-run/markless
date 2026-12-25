@@ -30,8 +30,8 @@ export function compileToVolarMappings(
  * The same TSX the editor gets, minus the half-typed-file recovery.
  *
  * A checker must not accept what a recovery rung invented: inferring `</Foo>` for an
- * unclosed tag turns a real syntax error into a clean compile, so `markless-tsc` compiles
- * the authored source once and lets the failure stand.
+ * unclosed tag turns a real syntax error into a clean compile, so the check, which
+ * names `@markless/compiler/editor-strict`, compiles the authored source once and lets the failure stand.
  */
 export function compileToVolarMappingsWithoutRecovery(
 	source: string,

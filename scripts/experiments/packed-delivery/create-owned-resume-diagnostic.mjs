@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 
 const original = '/private/tmp/markless-docs-combined-demand-GSbudh/.output';
 const filename = '/public/build/chunk-DbCThnyc.js';
