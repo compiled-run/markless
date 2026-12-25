@@ -851,6 +851,8 @@ function lazySymbolReads(
 	if ('reads' in symbol && symbol.reads) return symbol.reads;
 
 	if (symbol.kind === 'dom-update') {
+		// Its record hands it the value, and the element it writes is another component's.
+		if (symbol.contentOfEdgeId) return [];
 		return propReadForLazySymbol(
 			{
 				source: symbol.source,

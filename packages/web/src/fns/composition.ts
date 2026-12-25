@@ -1034,6 +1034,11 @@ function composedRowTemplate(
 	return composed;
 }
 
+// A class or a title that reads the children is no place for their text, and a write with a prefix owns all the text of a <title>.
+function showsChildren(target: ComposeDomUpdate['target']): boolean {
+	return target?.kind === 'text' && !('prefix' in target) && !('trueValue' in target);
+}
+
 export function marklessCsrRemapChildDomUpdate(
 	update: ComposeDomUpdate,
 	graphProps: ComposeGraphProps,
@@ -1059,9 +1064,10 @@ export function marklessCsrRemapChildDomUpdate(
 	)
 		return { ...update, graphNodeId: marklessComposedGraphNodeId(update.graphNodeId, instancePath) };
 	if (binding === null) {
-		// The child's `{children}` write follows each text of mixed children, and keeps to its text node.
-		return update.path.length === +(update.graphNodeId === 'prop:props')
-			? ((graphProps!.find((prop) => prop.name === propName)!.texts as ComposeGraphRead[] | undefined) ?? null)
+		// Where the child shows its children as text, each text of mixed children is written there by the page that has it.
+		const texts = graphProps!.find((prop) => prop.name === propName)!.texts as ComposeGraphRead[] | undefined;
+		return texts && update.path.length === +(update.graphNodeId === 'prop:props')
+			? texts.filter((text) => !text.target || showsChildren(update.target))
 			: null;
 	}
 	// The route table lists every prop written at the invocation site, so a name

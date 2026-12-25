@@ -2870,15 +2870,8 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 	};
 
 	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target) : null;
-	const projected = input.symbol.projected === true;
-	// The page that wrote the content may keep a `{children}` write to one text of it, whatever stands beside `{children}` here.
-	const body = projected || isPlainTextUpdateLeaf(input.symbol.target)
-		? domTextLeafBody(
-				exportName,
-				input.symbol.hostNodeId,
-				projected ? 'marklessUpdateChildText' : 'marklessUpdateText',
-				projected ? '@markless/web/fns/update-child-text' : '@markless/web/fns/update-text',
-			)
+	const body = isPlainTextUpdateLeaf(input.symbol.target)
+		? domTextLeafBody(exportName, input.symbol.hostNodeId)
 		: [
 				...(finder
 					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
@@ -2953,14 +2946,13 @@ function textNodeFinder(
 	return null;
 }
 
-function domTextLeafBody(
-	exportName: string,
-	hostNodeId: string,
-	localName: string,
-	source: string,
-): EmissionNode[] {
+function domTextLeafBody(exportName: string, hostNodeId: string): EmissionNode[] {
 	return [
-		moduleImportNode({ kind: 'named', localName, source }),
+		moduleImportNode({
+			kind: 'named',
+			localName: 'marklessUpdateText',
+			source: '@markless/web/fns/update-text',
+		}),
 		withLeadingBlockComment(
 			exportNamedDeclarationNode(
 				functionDeclarationNode(
@@ -2968,7 +2960,7 @@ function domTextLeafBody(
 					['context'],
 					[
 						returnStatementNode(
-							callNode(identifierNode(localName), [
+							callNode(identifierNode('marklessUpdateText'), [
 								identifierNode('context'),
 								literalNode(hostNodeId),
 							]),

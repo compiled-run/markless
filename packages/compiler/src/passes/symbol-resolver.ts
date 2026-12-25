@@ -1,4 +1,3 @@
-import { readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { sharedDefinitionFilename } from './foreign-scope.ts';
 import { updateMomentWriteDiagnostics } from './update-moment-writes.ts';
 import type {
@@ -265,11 +264,21 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			source: domUpdate.source,
 			graphNodeId: domUpdate.graphNodeId,
 			target: domUpdate.target,
-			...(readsProjectedChildren(domUpdate)
-				? { projected: true as const }
-				: {}),
 		});
 	}
+
+	// A text of mixed children is written in the element of the child that shows it, by the page that knows its comment.
+	for (const edge of input.semanticGraph.componentEdges)
+		for (const text of edge.children.markedTexts ?? [])
+			symbols.push({
+				id: `symbol:${nextSymbolId++}`,
+				kind: 'dom-update',
+				hostNodeId: edge.id,
+				source: text.source,
+				graphNodeId: text.graphNodeId,
+				target: { kind: 'text', mark: text.mark },
+				contentOfEdgeId: edge.id,
+			});
 
 	[
 		...input.payloadArena.view.behaviors,

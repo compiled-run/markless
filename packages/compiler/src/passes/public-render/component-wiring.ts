@@ -28,7 +28,7 @@ export function emitSsrComponent(
 	const placement = {
 		hostPrefix: `c${childIndex}:`,
 		symbolPrefix: componentEdgeInstanceSegment(edge, context.componentEdges),
-		graphProps: componentEdgeGraphRoutes(edge, hasChildrenProjection(node)),
+		graphProps: componentEdgeGraphRoutes(edge, hasChildrenProjection(node), undefined, context.callbackSymbols),
 		boundSymbols: boundSymbolsForEdge(edge, context.callbackSymbols),
 	};
 
@@ -189,6 +189,7 @@ export function componentEdgeGraphRoutes(
 	edge: ComponentEdge | undefined,
 	hasProjection = false,
 	asyncGraphNodeIds?: ReadonlySet<string>,
+	symbols?: ReadonlyMap<string, string>,
 ) {
 	const routes = (edge?.props ?? []).map((prop) =>
 		prop.kind === 'graph-reference'
@@ -210,7 +211,7 @@ export function componentEdgeGraphRoutes(
 				},
 	);
 	if (!hasProjection || routes.some((route) => route.name === 'children')) return routes;
-	return [...routes, childrenRoute(edge)];
+	return [...routes, childrenRoute(edge, symbols)];
 }
 
 export function neverMoves(prop: ComponentEdge['props'][number]): boolean {
@@ -232,9 +233,9 @@ export function passedOnTexts(edge: ComponentEdge | undefined) {
 }
 
 // Text-only children are one text node the child follows like any prop; marked and passed-on texts ride the projection.
-function childrenRoute(edge: ComponentEdge | undefined) {
+function childrenRoute(edge: ComponentEdge | undefined, symbols?: ReadonlyMap<string, string>) {
 	const text = edge?.children.text;
-	const texts = passedOnTexts(edge) ?? edge?.children.markedTexts?.map(markedTextRoute);
+	const texts = passedOnTexts(edge) ?? (edge && markedTextRoutes(edge, symbols));
 	return text && !passedOnTexts(edge)
 		? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
 		: {
@@ -244,9 +245,14 @@ function childrenRoute(edge: ComponentEdge | undefined) {
 			};
 }
 
-// The value and the comment that finds the one text node the child's `{children}` write keeps to.
-export function markedTextRoute(text: NonNullable<ComponentEdge['children']['markedTexts']>[number]) {
-	return { graphNodeId: text.graphNodeId, path: text.path, target: { kind: 'text', mark: text.mark } };
+/** Each marked text's value, the comment that finds it in the child's element, and this module's own write of it. */
+export function markedTextRoutes(edge: ComponentEdge, symbols?: ReadonlyMap<string, string>) {
+	return edge.children.markedTexts?.map(({ graphNodeId, path, mark }) => ({
+		graphNodeId,
+		path,
+		target: { kind: 'text', mark },
+		writer: symbols?.get(`${edge.id}:text:${mark}`),
+	}));
 }
 
 function hasChildrenProjection(node: AnyNode): boolean {

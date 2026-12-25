@@ -419,7 +419,10 @@ function emitTextSlot(
 		builder,
 		{
 			kind: 'text',
-			residue,
+			residue:
+				raw && context.inDetachedContent && residue.kind === 'graph-read'
+					? { ...residue, textOnly: true as const }
+					: residue,
 			...(raw ? { raw: true } : {}),
 			...(NATIVE_FACTS && context.nativeFacts
 				? {

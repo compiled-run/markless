@@ -3,6 +3,7 @@ import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
 import { getComponentFunction, getElementTagName, isHostTagName } from '../../ast/tsrx.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
+import { shortHash } from '../../artifact-helpers/short-hash.ts';
 import { detachedContentMode } from '../semantic-graph/detached-content.ts';
 import { hyphenateStyleName } from '../semantic-graph/style-object.ts';
 import { componentMarkupRoot } from './component-markup-root.ts';
@@ -598,11 +599,5 @@ export function takesStyleScopeClass(tagName: string): boolean {
 function styleScopeId(moduleId: string, styleNodes: ReadonlyArray<AnyNode>): string | null {
 	const first = styleNodes.find((styleNode) => styleNode.closingElement);
 	if (!first) return null;
-	const key = `${moduleId}:${first.start as number}`;
-	let hash = 0x811c9dc5;
-	for (let index = 0; index < key.length; index++) {
-		hash ^= key.charCodeAt(index);
-		hash = Math.imul(hash, 0x01000193) >>> 0;
-	}
-	return `mk-${hash.toString(36)}`;
+	return `mk-${shortHash(`${moduleId}:${first.start as number}`)}`;
 }

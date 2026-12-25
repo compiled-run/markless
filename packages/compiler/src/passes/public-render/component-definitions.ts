@@ -34,7 +34,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, markedTextRoute, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
+import { collectSsrPropEvents, markedTextRoutes, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
@@ -103,7 +103,7 @@ export function collectPublicRenderComponentDefinitions(
 			const authored = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME);
 			const texts = authored
 				? undefined
-				: (passedOnTexts(edge) ?? edge.children.markedTexts?.map(markedTextRoute));
+				: (passedOnTexts(edge) ?? markedTextRoutes(edge, callbacks));
 			const text = authored || passedOnTexts(edge) ? undefined : edge.children.text;
 			const passedInputs = new Set([
 				...edge.props.map((prop) => prop.name),

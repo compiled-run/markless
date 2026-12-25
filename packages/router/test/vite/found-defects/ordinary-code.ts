@@ -16,10 +16,10 @@ export const ordinaryCode: FoundDefects = {
 		]),
 	),
 	tests({ visit }) {
-		for (const { id, says, shows, presses } of pages)
+		for (const { id, says, reads, shows, presses } of pages)
 			test(says, async () => {
 				await visit(`/ordinary/${id}`, async (page) => {
-					const read = async () => shown((await page.locator('main').textContent()) ?? '');
+					const read = async () => shown(await page.evaluate<string>(reads ?? `document.querySelector('main').textContent`));
 					expect(await read()).toBe(shown(shows));
 					for (const [press, after, at] of presses) {
 						await page.locator(`[data-t="${press}"]`).nth(at ?? 0).click();

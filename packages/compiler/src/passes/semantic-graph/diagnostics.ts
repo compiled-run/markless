@@ -318,6 +318,24 @@ export function textUnplacedDiagnostic(input: {
 	});
 }
 
+export function rawTextFixedPartDiagnostic(input: {
+	readonly tagName: string;
+	readonly fixed: string;
+	readonly changing: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+		title: `This text would lose \`${input.fixed}\` when it changes`,
+		message: `\`{${input.changing}}\` changes, and \`<${input.tagName}>\` holds one single text, so the browser writes all of it again. It cannot work out \`{${input.fixed}}\`, which the component's body worked out once.`,
+		why: `Every other element keeps the two texts apart, but \`<${input.tagName}>\` can only hold one.`,
+		span: sourceSpan(input.node, input.filename),
+		suggestion: `Write the value of \`${input.fixed}\` itself in place of \`{${input.fixed}}\`, so that it can be read again.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED',
+	});
+}
+
 export function componentSpreadUnsupportedDiagnostic(input: {
 	readonly source: string;
 	readonly childComponentName: string;

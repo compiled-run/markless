@@ -2232,6 +2232,8 @@ export type SemanticMarkupResidue =
 			readonly kind: 'graph-read';
 			readonly graphNodeId: string;
 			readonly path: ReadonlyArray<string>;
+			/** The children stand in a <title> or <textarea>, where a comment would show. */
+			readonly textOnly?: true;
 	  }
 	| {
 			readonly kind: 'repeat-item';
@@ -3049,8 +3051,8 @@ export type PlannedSymbol =
 			readonly source: string;
 			readonly graphNodeId: string;
 			readonly target: PayloadArenaArtifact['view']['domUpdates'][number]['target'];
-			/** Writes the `{children}` its component was given. */
-			readonly projected?: true;
+			/** The edge whose content holds this text: the child's element shows it, and the record says which one. */
+			readonly contentOfEdgeId?: string;
 	  }
 	| {
 			readonly id: string;

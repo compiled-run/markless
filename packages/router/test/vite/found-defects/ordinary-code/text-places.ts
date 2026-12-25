@@ -16,19 +16,32 @@ export function Lamp({ children, start }: Props & { readonly start?: boolean }) 
 export function PassedLamp({ children }: Props) @{ <Lamp>{children}</Lamp> }
 export function TwicePassedLamp({ children }: Props) @{ <PassedLamp>{children}</PassedLamp> }
 export function Icon() @{ <i>*</i> }
+export function Note({ children }: Props) @{ <p class={children ? 'full' : 'empty'}><Icon />{children}</p> }
+export function Marked({ children }: Props) @{ <p class={children ? 'full' : 'empty'}><span>{children}</span></p> }
+export function Hint({ children }: Props) @{ <abbr title={children}><Icon /></abbr> }
+export function Choice({ children }: Props) @{ <p>@if (children) { <b>Yes</b> } @else { <b>No</b> }</p> }
+export function Heading({ children }: Props) @{ <title>{children} | Site</title> }
+export function Headed({ children, title }: Props) @{ <Heading>{children} of {title}</Heading> }
+export function Entry({ children }: Props) @{ <textarea>{children} and more</textarea> }
+export function Twice({ children }: Props) @{ <p>{children}<b>x</b>{children}</p> }
+export function Bare({ children }: Props) @{ <><Icon />{children}</> }
 `;
 
 const page = (body: string) => `import { state } from '@markless/core';
-import { Has, Icon, PassedLamp, Plain, Seen, Through, TwicePassedLamp } from './parts.tsrx';
+import {
+	Bare, Choice, Entry, Has, Headed, Heading, Hint, Icon, Marked, Note, PassedLamp, Plain, Seen, Through, Twice, TwicePassedLamp,
+} from './parts.tsrx';
 
 export default function Page() @{
 	let word = state('a');
 	let count = state(1);
+	const { site } = { site: 'Home' };
 
 	<main>
 		${body}
 		<button type="button" data-t="word" onClick={() => (word += 'b')}></button>
 		<button type="button" data-t="count" onClick={() => count++}></button>
+		<button type="button" data-t="clear" onClick={() => (word = '')}></button>
 	</main>
 }
 `;
@@ -95,5 +108,91 @@ export const textPlaces: readonly OrdinaryPage[] = [
 			['lamp', 'one two three', 2],
 			['lamp', 'two three', 0],
 		],
+	},
+	{
+		id: 'children-in-attributes',
+		says: 'a component whose class, title or @if reads its children keeps its own markup when they change',
+		files: { 'parts.tsrx': parts },
+		page: page('<Note>{word}</Note><Hint>{word}</Hint><Choice>{word}</Choice>'),
+		reads: `[...document.querySelectorAll('main p, main abbr')].map((at) => at.className + '[' + at.title + ']' + at.textContent).join(' ')`,
+		shows: 'full[]*a [a]* []Yes',
+		presses: [
+			['word', 'full[]*ab [ab]* []Yes'],
+			['clear', 'empty[]* []* []No'],
+			['word', 'full[]*b [b]* []Yes'],
+		],
+	},
+	{
+		id: 'mixed-children-in-attributes',
+		says: 'a component whose class reads its children takes text beside a component as children',
+		files: { 'parts.tsrx': parts },
+		page: page('<Marked>{count} <Icon /></Marked><Note>{count} <Icon /></Note><p>{count}</p>'),
+		reads: `[...document.querySelectorAll('main p')].map((at) => at.className + at.textContent).join(' ')`,
+		shows: 'full1* full*1* 1',
+		presses: [['count', 'full2* full*2* 2']],
+	},
+	{
+		id: 'text-in-title',
+		says: 'text beside text in a title or a textarea is only text',
+		files: { 'parts.tsrx': parts },
+		page: page('<Heading>{word}</Heading><Entry>{word}</Entry><textarea>{site} (home)</textarea><title>{word} of {count}</title>'),
+		reads: `[...document.querySelectorAll('main title, main textarea')].map((at) => at.textContent).join(' / ')`,
+		shows: 'a | Site / a and more / Home (home) / a of 1',
+		presses: [
+			['word', 'ab | Site / ab and more / Home (home) / ab of 1'],
+			['count', 'ab | Site / ab and more / Home (home) / ab of 2'],
+		],
+	},
+	{
+		id: 'passed-on-into-title',
+		says: 'children that reach a title through components are only text there',
+		files: { 'parts.tsrx': parts },
+		page: page('<Headed title="Shop">{word}</Headed><Heading>{site} ({count})</Heading><p>{count}</p>'),
+		reads: `[...document.querySelectorAll('main title, main p')].map((at) => at.textContent).join(' / ')`,
+		shows: 'a of Shop | Site / Home (1) | Site / 1',
+		presses: [],
+	},
+	{
+		id: 'children-twice',
+		says: 'children shown twice in one element change in both places',
+		files: { 'parts.tsrx': parts },
+		page: `import { state } from '@markless/core';
+import { Icon, Twice } from './parts.tsrx';
+export default function Page() @{
+	let word = state('a');
+	<main>
+		<button type="button" data-t="word" onClick={() => (word += 'b')}></button>
+		<Twice>{word}</Twice> <Twice>{word}<Icon /></Twice>
+	</main>
+}
+`,
+		shows: 'axa a*xa*',
+		presses: [['word', 'abxab ab*xab*']],
+	},
+	{
+		id: 'root-children',
+		says: 'text in a component that is the whole page changes',
+		files: {
+			'parts.tsrx': parts,
+			'frame.tsrx': `import type { Children } from '@markless/core';
+export function Frame({ children }: { readonly children?: Children }) @{ <main>{children}</main> }
+`,
+		},
+		page: `import { state } from '@markless/core';
+import { Icon } from './parts.tsrx';
+import { Frame } from './frame.tsrx';
+const shout = (text: string) => text.toUpperCase();
+const list = ['x', 'y'];
+
+export default function Page() @{
+	let word = state('a');
+	<Frame>
+		<Icon />{shout(word)}<Icon />{list.join('+')} {new Date(0).getUTCFullYear()}
+		<button type="button" data-t="word" onClick={() => (word += 'b')}></button>
+	</Frame>
+}
+`,
+		shows: '*A*x+y 1970',
+		presses: [['word', '*AB*x+y 1970']],
 	},
 ];
