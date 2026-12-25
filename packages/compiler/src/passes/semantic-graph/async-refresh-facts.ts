@@ -1,3 +1,4 @@
+import { FIELD_PROPERTIES } from '@markless/web/fns/field-properties';
 import type {
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
@@ -15,6 +16,9 @@ import {
 import { asyncKeyInputs, asyncReach } from '../paired-async-values.ts';
 import { TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from '../public-render/boundary-runner.ts';
 import { asyncInputBesideValueDiagnostic, managedAriaBusyDiagnostic } from './diagnostics.ts';
+import { FIELD_TAGS, FOCUSED_FIELD_EVENTS, reachedFunctionSpans, writesEachRun } from './event-field-reads.ts';
+import { spreadHostsField } from './spread-hosts.ts';
+import type { ModuleSemantics } from './shared-ast.ts';
 import type { AuthoredAriaBusy, MutableSemanticGraphArtifact } from './types.ts';
 
 type RefreshGraph = Pick<
@@ -331,19 +335,132 @@ function boundaryReads(
 
 // The graph nodes the element's own event handlers write.
 function hostWrites(graph: RefreshGraph, hostNodeId: string): ReadonlySet<string> {
-	const written = new Set<string>();
-	for (const event of graph.events) {
-		const span = event.handlerSpan;
-		if (event.hostNodeId !== hostNodeId || !span) continue;
-		for (const write of graph.stateWrites) {
-			const at = write.targetSpan?.start;
-			if (at === undefined || at < span.start || at > span.end) continue;
-			const [root] = splitStaticGraphPath(write.target);
-			const binding = root
-				? graphBindingMap(graph, null, write.componentName).get(root)
-				: undefined;
-			if (binding) written.add(binding.id);
+	return new Set(
+		graph.events.flatMap((event) =>
+			event.hostNodeId === hostNodeId && event.handlerSpan ? writesWithin(graph, [event.handlerSpan]) : [],
+		),
+	);
+}
+
+function writesWithin(
+	graph: RefreshGraph,
+	spans: ReadonlyArray<{ readonly start: number; readonly end: number }>,
+): ReadonlyArray<string> {
+	return graph.stateWrites.flatMap((write) => {
+		const at = write.targetSpan?.start;
+		if (at === undefined || !spans.some((span) => at >= span.start && at <= span.end)) return [];
+		const node = writtenNode(graph, write);
+		return node ? [node] : [];
+	});
+}
+
+function writtenNode(graph: RefreshGraph, write: RefreshGraph['stateWrites'][number]): string | undefined {
+	const [root] = splitStaticGraphPath(write.target);
+	return root ? graphBindingMap(graph, null, write.componentName).get(root)?.id : undefined;
+}
+
+/** A handler that writes the state a field shows changes that field, as one that assigns to it does. */
+export function markBoundFieldWrites(
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events'>,
+	hostParents: ReadonlyMap<string, string>,
+	semantic: () => ModuleSemantics,
+): void {
+	const shown =graph.templateReads.filter(
+		(read) => read.target.kind === 'property' && (read.target.name === 'value' || read.target.name === 'checked'),
+	);
+	if (shown.length === 0) return;
+	const { readNodes, inputsOf, hostsById } = refreshContext(graph);
+	const fields = shown.flatMap((read) => {
+		if (!FIELD_TAGS.has(hostsById.get(read.hostNodeId)?.tagName ?? '')) return [];
+		const around = new Set<string>();
+		for (let host: string | undefined = read.hostNodeId; host; host = hostParents.get(host)) around.add(host);
+		const nodes = readNodes(read).flatMap((node) => [node, ...inputsOf(node)]);
+		return [{ property: (read.target as { readonly name: 'value' | 'checked' }).name, around, nodes: new Set(nodes) }];
+	});
+	graph.events = graph.events.map((event) => {
+		if (!FOCUSED_FIELD_EVENTS.has(event.eventName)) return event;
+		const near = fields.filter((field) => field.around.has(event.hostNodeId));
+		if (near.length === 0 || !event.handlerSpan) return event;
+		const writes = writesWithin(graph, reachedFunctionSpans(semantic(), event.handlerSpan));
+		const written = near.flatMap((field) => (writes.some((node) => field.nodes.has(node)) ? [field.property] : []));
+		return written.length === 0
+			? event
+			: { ...event, fieldReads: [...new Set([...(event.fieldReads ?? []), ...written])].sort() };
+	});
+}
+
+/**
+ * A handler notes what it writes unless each write to a state its field shows is made in its first run, every time: then
+ * what the field paints answers the handler that ran last. What a prop, a shared value or a spread brings is out of sight.
+ */
+export function markNotedFieldWrites(
+	graph: Omit<RefreshGraph, 'events'> & Pick<MutableSemanticGraphArtifact, 'events' | 'markup'>,
+	hostParents: ReadonlyMap<string, string>,
+	semantic: () => ModuleSemantics,
+): void {
+	if (!graph.events.some((event) => event.fieldReads)) return;
+	const { hostsById, bindingsById, readNodes, inputsOf } = refreshContext(graph);
+	const spreads = new Set(spreadHostsField(graph.markup.chunks).spreadHosts?.map((host) => host.hostNodeId));
+	const inSight = (node: string) => {
+		const binding = bindingsById.get(node);
+		return (
+			(binding?.kind === 'state' || (binding?.kind === 'computed' && !binding.async)) &&
+			!binding.sharedDefinitionId &&
+			!binding.storage
+		);
+	};
+	// What an expression over a keyed row names, which is not one graph path; a name from elsewhere leaves it out of sight.
+	const rowNodes = (read: SemanticTemplateRead): ReadonlyArray<string> | undefined => {
+		const span = read.sourceSpan;
+		if (read.computedGraphNodeId || !span || readNodes(read).length > 0) return undefined;
+		const bindings = graphBindingMap(graph, null, read.componentName);
+		const nodes: string[] = [];
+		for (const { node, binding } of semantic().references) {
+			if (node.start < span.start || node.end > span.end || !binding) continue;
+			const { name } = binding;
+			const { start } = binding.declarations[0]!;
+			if (start >= span.start && start < span.end) continue;
+			const listed = graph.keyedRepeats.filter((repeat) => repeat.itemName === name);
+			const named = bindings.get(name)?.id;
+			const found = named ? [named] : listed.flatMap((repeat) => {
+				const list = repeat.collectionGraphNodeId ?? bindings.get(splitStaticGraphPath(repeat.collectionSource)[0] ?? '')?.id;
+				return list ? [list] : [];
+			});
+			if (found.length !== Math.max(1, listed.length)) return [];
+			nodes.push(...found);
 		}
-	}
-	return written;
+		return nodes;
+	};
+	const runsAtOnce = (event: RefreshGraph['events'][number]): boolean => {
+		if (!FIELD_TAGS.has(hostsById.get(event.hostNodeId)?.tagName ?? '') || spreads.has(event.hostNodeId)) return false;
+		const shown = graph.templateReads.flatMap((read) =>
+			read.hostNodeId === event.hostNodeId &&
+			read.target.kind === 'property' &&
+			(FIELD_PROPERTIES as ReadonlyArray<string>).includes(read.target.name)
+				? [rowNodes(read) ?? readNodes(read)]
+				: [],
+		);
+		if (shown.length === 0) return true;
+		const nodes = new Set(shown.flatMap((read) => read.flatMap((node) => [node, ...inputsOf(node)])));
+		if (shown.some((read) => read.length === 0) || ![...nodes].every(inSight)) return false;
+		// An edit's dispatch lasts as long as each handler it reaches.
+		for (let host: string | undefined = event.hostNodeId; host; host = hostParents.get(host))
+			for (const heard of graph.events) {
+				if (heard.hostNodeId !== host || !FOCUSED_FIELD_EVENTS.has(heard.eventName)) continue;
+				if (!heard.handlerSpan || heard.handlerIsAsync) return false;
+				const spans = reachedFunctionSpans(semantic(), heard.handlerSpan);
+				if (spans.some((span) => span.async)) return false;
+				for (const write of graph.stateWrites) {
+					const at = write.targetSpan?.start;
+					if (at === undefined || !spans.some((span) => at >= span.start && at <= span.end)) continue;
+					const node = writtenNode(graph, write);
+					// A write without a node is one to a row's item.
+					if ((!node || nodes.has(node)) && !writesEachRun(semantic(), heard.handlerSpan, at)) return false;
+				}
+			}
+		return true;
+	};
+	graph.events = graph.events.map((event) =>
+		event.fieldReads && !runsAtOnce(event) ? { ...event, notesFieldWrites: true as const } : event,
+	);
 }

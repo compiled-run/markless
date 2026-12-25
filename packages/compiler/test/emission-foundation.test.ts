@@ -1,14 +1,7 @@
-/**
- * Foundation tests for the emission codegen module
- * (`specs/framework/14-emission-codegen-migration.md`, stage 1 unit 1).
- *
- * These re-run, in-repo and against the installed `@tsrx/yuku` printer, the
- * printer capabilities the campaign's audit recorded in an ephemeral
- * scratchpad, and they hold invariants 3, 4, 7, and 8 for the module the
- * per-site migrations build on. No emitter is migrated here.
- */
+// The printer behaviors `emit-codegen.ts` depends on, checked against the installed `@tsrx/yuku`.
 import { expect, test } from 'vitest';
 import { print } from '@tsrx/yuku';
+import { b, type Expression } from 'yuku';
 import { PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
 import {
 	EMISSION_CODEGEN_FAILED_CODE,
@@ -32,7 +25,6 @@ import {
 	printEmissionExpression,
 	printEmittedModule,
 	printJavaScript,
-	type EmissionNode,
 	type EmissionSite,
 } from '../src/passes/emit-codegen.ts';
 import { parseModule } from '../src/js-ast.ts';
@@ -44,11 +36,12 @@ const site: EmissionSite = {
 	symbolId: 'symbol:0',
 };
 
-function parseExpressionText(text: string): EmissionNode {
+function parseExpressionText(text: string): Expression {
 	const { program, errors } = parseEmissionSource(`(${text});`, 'expression.ts');
 	expect(errors).toEqual([]);
-	const statement = program.body[0] as { expression?: unknown };
-	return statement.expression as EmissionNode;
+	const [statement] = program.body;
+	if (statement?.type !== 'ExpressionStatement') throw new Error(`no expression in ${text}`);
+	return statement.expression;
 }
 
 function printModuleText(source: string, filename = 'emitted.ts'): string {
@@ -85,7 +78,7 @@ function collectNodeTypes(root: unknown): Set<string> {
 	return types;
 }
 
-// --- Printer options (invariant 8) -----------------------------------------
+// --- Printer options -----------------------------------------
 
 test('the print options are the ones the compiler depends on, stated once', () => {
 	// Unknown printer options are accepted silently upstream, so a misspelled
@@ -260,7 +253,7 @@ test('a `declare` statement is erased without a refusal', () => {
 	expect(printModuleText('declare const D: number;\nconst w = 1;')).toBe('const w = 1;');
 });
 
-// --- Source maps (invariant 3) ---------------------------------------------
+// --- Source maps ---------------------------------------------
 
 test('every printed module carries a non-null source map naming the authored file', () => {
 	const source = 'export function symbol_0(context) {\n  return context.key;\n}';
@@ -410,7 +403,7 @@ test('each write builder denotes the same call the current emitter text denotes'
 	// (symbol-modules.ts:1008-1080, de-indented by emitEventWriteExpression).
 	// Printing the parse of that text and printing the built node must agree,
 	// which pins the shape rather than the whitespace.
-	const cases: ReadonlyArray<readonly [EmissionNode, string]> = [
+	const cases: ReadonlyArray<readonly [Expression, string]> = [
 		[
 			graphWriteCall({
 				graphNodeId: 'state:count',
@@ -450,7 +443,7 @@ test('each write builder denotes the same call the current emitter text denotes'
 	}
 });
 
-// --- TSRX assertion (invariant 4) ------------------------------------------
+// --- TSRX assertion ------------------------------------------
 
 const TSRX_SOURCE =
 	'export function App({ value }: { value: string }) @{\n' +
@@ -514,7 +507,7 @@ test('the assertion does not fire on plain TypeScript or on plain JSX', () => {
 	expect(printJavaScript(jsx, EMISSION_PRINT_OPTIONS).diagnostics).toEqual([]);
 });
 
-// --- Determinism helper (invariant 7) --------------------------------------
+// --- Determinism helper --------------------------------------
 
 test('the determinism helper passes a stable tree and returns its emitted module', () => {
 	const source =
@@ -541,28 +534,17 @@ test('the determinism helper catches an injected nondeterminism', () => {
 	// A field computed on access: the printer encodes the tree on every call, so
 	// two prints of this one program disagree.
 	let counter = 0;
-	const flaky = {
-		type: 'Program',
+	const id = b.Identifier({ name: 'emitted' });
+	Object.defineProperty(id, 'name', { enumerable: true, get: () => `emitted_${counter++}` });
+	const flaky = b.Program({
 		sourceType: 'module',
 		body: [
-			{
-				type: 'VariableDeclaration',
+			b.VariableDeclaration({
 				kind: 'const',
-				declarations: [
-					{
-						type: 'VariableDeclarator',
-						id: {
-							type: 'Identifier',
-							get name() {
-								return `emitted_${counter++}`;
-							},
-						},
-						init: { type: 'Literal', value: 1 },
-					},
-				],
-			},
+				declarations: [b.VariableDeclarator({ id, init: b.Literal({ value: 1 }) })],
+			}),
 		],
-	} as unknown as EmissionNode;
+	});
 
 	let thrown: unknown;
 	try {

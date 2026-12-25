@@ -936,3 +936,52 @@ test('the registry still answers after finalize renames packs to the hash of the
 		await rm(directory, { recursive: true, force: true });
 	}
 });
+
+test('an import() assigned in parentheses inside a conditional is rewritten once', () => {
+	const chunk = (
+		fileName: string,
+		code: string,
+		imports: string[],
+		dynamicImports: string[],
+		exports: string[],
+	) => ({
+		type: 'chunk' as const,
+		fileName,
+		code,
+		imports,
+		dynamicImports,
+		exports,
+		moduleIds: [] as string[],
+	});
+	const bundle = {
+		'entry.js': {
+			...chunk(
+				'entry.js',
+				'let a;export const load=(b)=>b?(a=()=>import("./action.js")):0;',
+				[],
+				['action.js'],
+				['load'],
+			),
+			isEntry: true,
+		},
+		'pack.js': chunk(
+			'pack.js',
+			'let value=42;function init(){}export{init,value};',
+			[],
+			[],
+			['init', 'value'],
+		),
+		'action.js': chunk(
+			'action.js',
+			'import{init,value}from"./pack.js";init();export{value as a};',
+			['pack.js'],
+			[],
+			['a'],
+		),
+	};
+
+	expect(collapseLazyModuleFacades(bundle).removed).toEqual(['action.js']);
+	expect(bundle['entry.js'].code).toMatch(
+		/^let a;export const load=\(b\)=>b\?\(a=\(\)=>import\("\.\/pack\.js"\)\.then\(module=>module\.[\w$]+\(\)\)\):0;/,
+	);
+});

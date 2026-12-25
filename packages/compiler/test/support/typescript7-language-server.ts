@@ -16,13 +16,16 @@ export type LspPosition = { readonly line: number; readonly character: number };
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
+const upstreamMapper = { package: '@tsrx/content-mapper', extensions: ['.tsrx'] };
+
 /**
  * A throwaway project whose tsconfig hands `.tsrx` to `@tsrx/content-mapper`, which compiles it
- * through `@markless/compiler/editor`: the TypeScript 7.1 editor path a Markless app runs on.
+ * through `@markless/compiler/editor`, or whose only entry is the `contentMapper` it is given.
  */
 export function createEditorProject(
 	packages: Readonly<Record<string, string>> = {},
 	compilerOptions: Readonly<Record<string, unknown>> = {},
+	contentMapper: Readonly<Record<string, unknown>> = upstreamMapper,
 ): string {
 	const project = mkdtempSync(join(tmpdir(), 'markless-ts7-editor-'));
 	const links: Record<string, string> = {
@@ -38,8 +41,8 @@ export function createEditorProject(
 	writeFileSync(
 		join(project, 'tsconfig.json'),
 		JSON.stringify({
-			contentMappers: [{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] }],
-			tsrx: { compiler: '@markless/compiler/editor' },
+			contentMappers: [contentMapper],
+			...(contentMapper === upstreamMapper && { tsrx: { compiler: '@markless/compiler/editor' } }),
 			compilerOptions: {
 				allowImportingTsExtensions: true,
 				jsx: 'preserve',
@@ -106,7 +109,17 @@ export class TypeScript7LanguageServer {
 			capabilities: {
 				workspace: { configuration: true },
 				textDocument: {
-					completion: { completionItem: { snippetSupport: true } },
+					// What VS Code sends: without resolveSupport the server offers no automatic imports.
+					completion: {
+						contextSupport: true,
+						completionItem: {
+							snippetSupport: true,
+							labelDetailsSupport: true,
+							resolveSupport: { properties: ['documentation', 'detail', 'additionalTextEdits'] },
+						},
+						completionList: { itemDefaults: ['commitCharacters', 'editRange', 'data'] },
+					},
+					definition: { linkSupport: true },
 					hover: { contentFormat: ['markdown'] },
 				},
 			},
@@ -160,7 +173,7 @@ export class TypeScript7LanguageServer {
 	/** The file's diagnostics as the server reports them: code, message, severity and tags. */
 	async diagnostics(
 		file: string,
-	): Promise<Array<{ code: unknown; message: string; severity?: number; tags?: number[]; line: number }>> {
+	): Promise<Array<{ code: unknown; message: string; severity?: number; tags?: number[] } & LspPosition>> {
 		const result = await this.#request('textDocument/diagnostic', {
 			textDocument: { uri: pathToFileURL(file).href },
 		});
@@ -170,6 +183,7 @@ export class TypeScript7LanguageServer {
 			severity: item.severity,
 			tags: item.tags,
 			line: item.range.start.line,
+			character: item.range.start.character,
 		}));
 	}
 
@@ -216,6 +230,27 @@ export class TypeScript7LanguageServer {
 		if (!item) return '';
 		const resolved = await this.#request('completionItem/resolve', item);
 		return String(resolved?.detail ?? item.detail ?? '');
+	}
+
+	/** The text edits accepting the completion `label` makes elsewhere in the file, such as its import. */
+	async completionEdits(
+		file: string,
+		position: LspPosition,
+		label: string,
+	): Promise<Array<{ line: number; newText: string }>> {
+		const result = await this.#request('textDocument/completion', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			context: { triggerKind: 1 },
+		});
+		const items: any[] = Array.isArray(result) ? result : (result?.items ?? []);
+		const item = items.find((candidate) => candidate.label === label);
+		if (!item) return [];
+		const resolved = await this.#request('completionItem/resolve', item);
+		return (resolved?.additionalTextEdits ?? []).map((edit: any) => ({
+			line: edit.range.start.line,
+			newText: edit.newText,
+		}));
 	}
 
 	/** Where go to definition lands from `position`, as file path and LSP range start. */

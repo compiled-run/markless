@@ -30,6 +30,22 @@ export default function Page() @{
 	expect(handler).toContain('await (context.releaseQueue?.(), later())');
 });
 
+test('an await on the right of a state write releases the queue too', async () => {
+	const [handler] = await handlerModules(`import { state } from '@markless/core';
+const answer = Promise.resolve('found');
+export default function Page() @{
+	let phase = state('idle');
+	let seen = state<string[]>([]);
+	<button onClick={async () => {
+		phase = await answer;
+		seen = [...seen, (await answer).trim()];
+		phase = await fetch('/a').then((reply) => reply.text());
+	}}>{phase}{seen.length}</button>
+}`);
+	expect(handler!.match(/await /g)).toHaveLength(3);
+	expect(handler!.match(/await \(context\.releaseQueue\?\.\(\), /g)).toHaveLength(3);
+});
+
 test('a handler with no await of its own never releases the queue', async () => {
 	const handlers = await handlerModules(`import { state } from '@markless/core';
 export default function Page() @{

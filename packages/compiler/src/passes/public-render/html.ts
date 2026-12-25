@@ -3,12 +3,6 @@ import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts
 import { stripAuthoredExpression } from './authored-strip.ts';
 import { resolveBoundaryRunners, TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from './boundary-runner.ts';
 
-// Retained only as a type-compatible import for dead component-wiring helpers;
-// production module emission never calls the retired AST HTML renderer.
-export function emitHtmlChildren(..._retiredInputs: ReadonlyArray<unknown>): string {
-	throw new Error('AST HTML emission retired; use renderData chunks.');
-}
-
 // SSR still needs authored runner functions; HTML itself is emitted from
 // renderData chunks in ssr-module.ts.
 export function collectSsrAsyncRunners(
@@ -63,6 +57,8 @@ export function collectSsrAsyncRunnerDefinitions(
 	string,
 	{
 		readonly source: string;
+		/** Reads the values the browser keys this async value on, in record order. */
+		readonly key?: string;
 		readonly dependencies: ReadonlyArray<string>;
 		readonly async: boolean;
 	}
@@ -115,12 +111,57 @@ export function collectSsrAsyncRunnerDefinitions(
 										registeredGraphNodeIds.has(graphNodeId),
 									),
 								async: symbol.kind === 'async-computed-runner',
+								...(symbol.kind === 'async-computed-runner' && {
+									key: ssrAsyncKeySource(
+										symbol,
+										computedByGraphNode.get(symbol.graphNodeId)?.dependencies ?? [],
+										registeredGraphNodeIds,
+										sharedGraphNodeIds,
+									),
+								}),
 							},
 						] as const,
 					]
 				: [],
 		),
 	);
+}
+
+// The browser keys an async value on its record's dependencies; the server reads the same values through the locals its runner closes over.
+function ssrAsyncKeySource(
+	symbol: Extract<
+		PublicRenderModuleInput['symbolResolver']['symbols'][number],
+		{ readonly kind: 'async-computed-runner' }
+	>,
+	recordDependencies: ReadonlyArray<{ readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>,
+	registeredGraphNodeIds: ReadonlySet<string>,
+	stateGraphNodeIds: ReadonlySet<string>,
+): string | undefined {
+	if (recordDependencies.length === 0) return undefined;
+	const reads: string[] = [];
+	for (const { graphNodeId, path = [] } of recordDependencies) {
+		if (registeredGraphNodeIds.has(graphNodeId)) {
+			reads.push(`read(${JSON.stringify(graphNodeId)},${JSON.stringify(path)})`);
+			continue;
+		}
+		if (stateGraphNodeIds.has(graphNodeId)) {
+			reads.push(
+				`marklessSsrReadPublicPath(marklessSsrRenderStateValues.get(${JSON.stringify(graphNodeId)}),${JSON.stringify(path)})`,
+			);
+			continue;
+		}
+		const dependency = (symbol.dependencies ?? []).find(
+			(candidate) =>
+				candidate.graphNodeId === graphNodeId &&
+				candidate.path.length === path.length &&
+				candidate.path.every((segment, index) => segment === path[index]),
+		);
+		if (!dependency) return undefined;
+		const { name, members } = dependency.local;
+		reads.push(name + members.map((member) => `?.[${JSON.stringify(member)}]`).join(''));
+	}
+	// The browser's key shape (web async-plane.ts): one value as itself unless it is an object, else the list.
+	return reads.length > 1 ? `({read})=>[${reads.join(',')}]` : `({read})=>{const k=${reads[0]};return Object(k)===k?[k]:k}`;
 }
 
 function ssrAsyncRunnerSource(
@@ -156,7 +197,14 @@ function ssrAsyncRunnerSource(
 		}
 		const member = sourceMembers[0];
 		if (!member || entry.members.has(member)) continue;
-		entry.members.set(member, read(dependency.path));
+		// The authored expression reads the member's own fields itself, so the member is the whole value.
+		const readsFields = dependency.path
+			.slice(snapshotSegments)
+			.every((field, at) => field === sourceMembers[at + 1]);
+		entry.members.set(
+			member,
+			read(readsFields ? dependency.path.slice(0, snapshotSegments) : dependency.path),
+		);
 	}
 	const declarations = [...roots].flatMap(([name, entry]) => {
 		const members = [...entry.members].map(([key, read]) => `${JSON.stringify(key)}:${read}`);

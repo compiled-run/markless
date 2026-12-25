@@ -11,6 +11,7 @@ import Controlled from './scenarios/controlled.tsrx';
 import Deep from './scenarios/deep.tsrx';
 import Disabled from './scenarios/disabled.tsrx';
 import RadioItems from './scenarios/radio-items.tsrx';
+import SlowOpening from './scenarios/slow-opening.tsrx';
 import Submenu from './scenarios/submenu.tsrx';
 import { assistiveActivate } from '../../test-support/assistive-activation.ts';
 
@@ -566,6 +567,46 @@ for (const mode of MODES) {
 		expect(el('content').hasAttribute('hidden')).toBe(false);
 	});
 
+	test(`${mode}: a submenu opens beside its own item, not beside the trigger`, async () => {
+		if (mode === 'CSR') await render(Submenu);
+		else await renderSSR(Submenu);
+
+		await openByClick();
+		el('sub-item').focus();
+		keyOn(el('sub-item'), 'ArrowRight');
+		await expect.poll(() => el('sub-content').hasAttribute('hidden'), COLD_POLL).toBe(false);
+		const item = el('sub-item').getBoundingClientRect();
+		const surface = el('sub-content').getBoundingClientRect();
+		expect(Math.abs(surface.top - item.top)).toBeLessThan(2);
+		expect(Math.abs(surface.left - item.right)).toBeLessThan(2);
+	});
+
+	test(`${mode}: a pick made before the hover delay is over leaves nothing to open later`, async () => {
+		if (mode === 'CSR') await render(Submenu);
+		else await renderSSR(Submenu);
+
+		// One slow round first, so the quick one is not waiting for code.
+		await openByClick();
+		press(el('sub-item'));
+		await expect.poll(() => el('sub-content').hasAttribute('hidden'), COLD_POLL).toBe(false);
+		press(el('sub-email'));
+		await expect.poll(() => el('content').hasAttribute('hidden'), COLD_POLL).toBe(true);
+		await wait(QUIET_MS);
+
+		await openByClick();
+		el('sub-item').focus();
+		el('sub-item').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+		press(el('sub-item'));
+		await Promise.resolve();
+		press(el('sub-email'));
+		await wait(QUIET_MS);
+		expect(el('content').hasAttribute('hidden')).toBe(true);
+		expect(el('sub-content').hasAttribute('hidden')).toBe(true);
+
+		press(el('trigger'));
+		await expect.poll(() => el('content').hasAttribute('hidden'), COLD_POLL).toBe(false);
+	});
+
 	test(`${mode}: a screen reader's activation of a nesting item opens its submenu on the first item`, async () => {
 		if (mode === 'CSR') await render(Submenu);
 		else await renderSSR(Submenu);
@@ -575,6 +616,28 @@ for (const mode of MODES) {
 		assistiveActivate(el('sub-item'));
 		await expect.poll(() => el('sub-content').hasAttribute('hidden'), COLD_POLL).toBe(false);
 		await expectFocused('sub-email');
+	});
+
+	test(`${mode}: a submenu opened the moment the menu shows keeps the focus and stays open`, async () => {
+		if (mode === 'CSR') await render(SlowOpening);
+		else await renderSSR(SlowOpening);
+
+		const pressed = new Promise<void>((resolve) => {
+			const shown = new MutationObserver(() => {
+				if (el('content').hasAttribute('hidden')) return;
+				shown.disconnect();
+				el('sub-item').focus();
+				press(el('sub-item'));
+				resolve();
+			});
+			shown.observe(el('content'), { attributes: true, attributeFilter: ['hidden'] });
+		});
+		press(el('trigger'));
+		await pressed;
+		await expectFocused('sub-email');
+		await wait(QUIET_MS / 4);
+		expect(el('sub-content').hasAttribute('hidden')).toBe(false);
+		expect(document.activeElement).toBe(el('sub-email'));
 	});
 
 	test(`${mode}: Enter on a nesting item opens its submenu rather than activating it`, async () => {
@@ -999,6 +1062,24 @@ for (const mode of MODES) {
 		);
 		await wait(QUIET_MS);
 		expect(el('content').hasAttribute('hidden')).toBe(true);
+	});
+
+	test(`${mode}: a menu opened at the window's far corner turns back over the pointer instead of running past it`, async () => {
+		if (mode === 'CSR') await render(Context);
+		else await renderSSR(Context);
+		const { clientWidth, clientHeight } = document.documentElement;
+		const at = { clientX: clientWidth - 5, clientY: clientHeight - 5 };
+		el('area-text').dispatchEvent(
+			new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...at }),
+		);
+		await expect.poll(() => el('content').hasAttribute('hidden'), COLD_POLL).toBe(false);
+		const box = el('content').getBoundingClientRect();
+		expect({ right: Math.round(box.right), bottom: Math.round(box.bottom) }).toEqual({
+			right: at.clientX,
+			bottom: at.clientY,
+		});
+		expect(box.left).toBeGreaterThanOrEqual(0);
+		expect(box.top).toBeGreaterThanOrEqual(0);
 	});
 
 	// ── The accessibility bar ────────────────────────────────────────────────

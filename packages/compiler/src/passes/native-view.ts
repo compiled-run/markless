@@ -1753,7 +1753,7 @@ export function createNativeViewPayload(
 				: exported(target, direct.importedName, depth + 1);
 		}
 		for (const entry of reexports) {
-			if (entry.exportName !== '*' || entry.source.startsWith('@markless/icons')) continue;
+			if (entry.exportName !== '*') continue;
 			const target = moduleAt(module, entry.source);
 			const found = target && exported(target, name, depth + 1);
 			if (found) return found;

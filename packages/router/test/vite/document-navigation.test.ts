@@ -2,10 +2,32 @@ import { createServer } from 'node:http';
 import { chromium } from '@playwright/test';
 import type { Plugin } from 'vite';
 import { describe, expect, test } from 'vitest';
-import { documentHandlerError, documentNavigationFor } from '../../src/vite/document-navigation.ts';
+import { documentHandlerError, documentHeadCarriesText, documentNavigationFor } from '../../src/vite/document-navigation.ts';
 import { router } from '../../src/vite/index.ts';
 import { createServerEntry } from '../../src/vite/runtime/create-server-entry.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+
+describe('document head text detection', () => {
+	const head = (inside: string) =>
+		`export default function Document({ children }) @{ <Html><head>${inside}</head><body>{children}<script>{BODY}</script></body></Html> }`;
+	const long = 'x'.repeat(120);
+	const cases: ReadonlyArray<readonly [string, string | undefined, boolean]> = [
+		['no document file', undefined, false],
+		['no head text', head('<title>T</title><link rel="stylesheet" href={css} /><script src="/a.js"></script>'), false],
+		['a script shorter than its name', head('<script>window.a=1;</script>'), false],
+		['a long literal script', head(`<script>window.a="${long}";</script>`), true],
+		['a script from a value', head('<script>{BOOT}</script>'), true],
+		['a style from a value', head('<style>{STYLE}</style>'), true],
+		['a script on one branch', head('@if (on) { <script>{BOOT}</script> }'), true],
+		['a script whose text is an attribute', head('<script innerHTML={BOOT}></script>'), true],
+		['a component that may hold one', head('<SiteHead />'), true],
+		['a head another component writes', 'export default function Document() @{ <Shell /> }', true],
+		['a file that does not parse', 'export default function (', true],
+	];
+	test.each(cases)('%s', (_name, source, expected) => {
+		expect(documentHeadCarriesText(source)).toBe(expected);
+	});
+});
 
 describe('document navigation detection', () => {
 	const cases: ReadonlyArray<readonly [string, string | undefined, 'client' | 'document']> = [

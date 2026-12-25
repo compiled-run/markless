@@ -12,6 +12,7 @@ import type {
 	SemanticComponentPropDeclaration,
 	SemanticGraphBinding,
 	SemanticLocalBinding,
+	SemanticSharedCallbackInvocation,
 	SemanticSharedDefinition,
 	SemanticStateClassInstance,
 	SemanticStateRead,
@@ -30,9 +31,23 @@ import {
 	valueAlongPaths,
 } from '@markless/serializer';
 import { componentEdgeInstancePath, componentEdgePathsEndingAt } from '../component-edge-instance.ts';
-import { asNodes, childNodes, unwrapTypeAssertion, type AnyNode } from '../ast/nodes.ts';
+import type { Node } from 'yuku';
+import {
+	isFunctionNode,
+	memberKey,
+	propertyKey,
+	returnedExpressions,
+	unwrapTypeAssertion,
+} from '../ast/nodes.ts';
 import { isEventAttribute } from '../ast/events.ts';
-import { lineStarts, parseJavaScriptModule, sourcePosition } from '../js-ast.ts';
+import {
+	analyzeModule,
+	lineStarts,
+	parseJavaScriptModule,
+	sourcePosition,
+	unresolvedReferences,
+	type AnalyzedModule,
+} from '../js-ast.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import {
 	createSymbolSourceSemanticsReader,
@@ -42,7 +57,10 @@ import {
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { isIdentifierName } from 'yuku/utils';
+import { leadingName } from '../artifact-helpers/names.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
+import { unaskedAsyncValueDiagnostics } from './unasked-async-values.ts';
 
 // Capture analysis owns these diagnostic contract values. Tests and any other
 // reader import them from here rather than restating the strings, so the
@@ -89,7 +107,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		}),
 	);
 	const localSymbols = input.symbolResolver.symbols.map((symbol) => {
-		const captureSlots = symbolCaptureSlots(symbol, input, semantics);
+		const inOwnRow = writtenInOwnRow(symbol, input);
+		// The flip of an @if a caller opens reads props by the routes its branch record carries, never through an edge's binding.
+		const captureSlots = input.callerOpened?.has(symbol.id) ? [] : symbolCaptureSlots(symbol, inOwnRow ? { ...input, inOwnRow } : input, semantics);
 		const firstOwner = captureSlots[0]?.owner;
 		const start = handlerSourceStart(symbol, input);
 		return {
@@ -120,6 +140,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			...(symbolTouchesPageSpaceGraph(symbol, captureSlots)
 				? { touchesPageSpaceGraph: true as const }
 				: {}),
+			...(inOwnRow ? { inOwnRow } : {}),
 			captureSlots,
 		};
 	});
@@ -150,7 +171,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				semantics,
 			),
 		),
-		...extractedSymbols.flatMap((symbol) => {
+		...extractedSymbols.flatMap((symbol, index) => {
 			if (refusedByInliner.has(symbol.symbolId)) return [];
 			const { freeNames, analysisFailed } = semantics.read(
 				carriedSources.get(symbol.symbolId) ?? symbol.source,
@@ -165,11 +186,14 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			// returning here also cannot drop a name-based diagnostic.
 			if (analysisFailed) return [unsupportedCaptureDiagnostic(symbol, undefined)];
 
+			// A child's symbol was written in the child's own file.
+			if (index >= localSymbols.length) return [];
 			return componentScopeBindings.flatMap((binding) =>
-				freeNames.has(binding.name) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
+				freeNames.has(binding.name) && mayReach(symbol, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
+		...unaskedAsyncValueDiagnostics(input),
 	];
 
 	return {
@@ -177,6 +201,25 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		extractedSymbols,
 		diagnostics,
 	};
+}
+
+function writtenInOwnRow(symbol: PlannedSymbol, input: CaptureAnalysisInput): true | undefined {
+	if (symbol.kind === 'callback-prop') {
+		const edge = input.semanticGraph.componentEdges.find((each) => each.id === symbol.componentEdgeId);
+		return edge && edge.keyedRepeatScopeIds.length > 0 ? true : undefined;
+	}
+	return symbol.kind === 'event-handler'
+		? input.semanticGraph.events.find(
+				(event) => event.hostNodeId === symbol.hostNodeId && event.eventName === symbol.eventName,
+			)?.inKeyedRow
+		: undefined;
+}
+
+// A component's symbol cannot close over a local of another component's body.
+function mayReach(
+	symbol: CaptureAnalysisArtifact['extractedSymbols'][number], { componentName }: SemanticLocalBinding): boolean {
+	const owner = symbol.owner?.componentName;
+	return owner === undefined || componentName === undefined || owner === componentName;
 }
 
 /**
@@ -241,11 +284,13 @@ function symbolTouchesPageSpaceGraph(
 }
 
 function importedCaptureSymbols(
-	input: CaptureAnalysisInput,
+	moduleInput: CaptureAnalysisInput,
 	semantics: SymbolSourceSemanticsReader,
 ): CaptureAnalysisArtifact['extractedSymbols'] {
-	return (input.symbols ?? []).flatMap((symbol) => {
+	return (moduleInput.symbols ?? []).flatMap((symbol) => {
 		if (!symbol.captureSymbol || !symbol.componentEdgeId) return [];
+		const { inOwnRow } = symbol.captureSymbol;
+		const input = inOwnRow ? { ...moduleInput, inOwnRow } : moduleInput;
 		const edge = input.semanticGraph.componentEdges.find(
 			(candidate) => candidate.id === symbol.componentEdgeId,
 		);
@@ -261,7 +306,8 @@ function importedCaptureSymbols(
 		const edgePaths = componentEdgePathsEndingAt(edge, input.semanticGraph);
 		// An absent prop reads as undefined unless a handler calls it, or reads into it, with no guard.
 		const absentUse = (slot: CaptureSlot) =>
-			captureSymbol.kind !== 'event-handler' && captureSymbol.kind !== 'callback-prop'
+			slotKind(captureSymbol.kind, slot) !== 'event-handler' &&
+			slotKind(captureSymbol.kind, slot) !== 'callback-prop'
 				? null
 				: absentPropUse(semantics, captureSymbol.source, slot.source, slot.path, captureSymbol.sourceStart);
 		const absentPropIsUndefined = (slot: CaptureSlot) => absentUse(slot) === null;
@@ -305,22 +351,26 @@ function importedCaptureSymbols(
 						  slot.routes.some((route) => route.kind === 'passthrough-route')
 						? slot.routes.flatMap((route) =>
 								route.kind === 'passthrough-route'
-									? edgePaths.map((path) =>
-											propCaptureRoute(
+									? edgePaths.map((path) => {
+											// The forwarder's own field rides in the route; a passthrough re-applies only the slot's path when it reads.
+											const answered = propCaptureRoute(
 												path,
 												route.propName,
-												[...route.path, ...slot.path],
+												slot.path,
 												input,
 												absentPropIsUndefined(slot),
-											),
-										)
+												undefined,
+												route.path,
+											);
+											return republished ? placedAtOwner(answered, path, input) : answered;
+										})
 									: [],
 							)
 						: slot.propName && !republished
 							? keepConstantFields(
 									edgePaths.map((path) => {
 										const ownRead = captureSlotReadInContext(slot)
-											? ownPropRead(captureSymbol.kind, slot)
+											? ownPropRead(slotKind(captureSymbol.kind, slot), slot)
 											: undefined;
 										const route = withAbsentUse(
 											propCaptureRoute(
@@ -347,8 +397,12 @@ function importedCaptureSymbols(
 									slot.fieldPaths ?? [slot.path],
 								)
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
-									route.kind === 'graph-reference' ||
-									(republished && route.kind === 'compiler-known-constant')
+									republished && route.kind === 'callback-route'
+										? edgePaths.map((path) => republishedCallbackRoute(route, edge.id, path, input))
+										: route.kind === 'graph-reference' ||
+									(republished &&
+										(route.kind === 'compiler-known-constant' ||
+											route.kind === 'row-local'))
 										? edgePaths.map((path) => ({
 												...route,
 												...(route.kind === 'graph-reference' && republished
@@ -357,6 +411,9 @@ function importedCaptureSymbols(
 															path,
 															input,
 														)
+													: {}),
+												...(route.kind === 'row-local' && republished
+													? republishedRowRoute(route, path, input)
 													: {}),
 												componentEdgeId: edge.id,
 												componentEdgePath: path.map((step) => step.id),
@@ -367,23 +424,27 @@ function importedCaptureSymbols(
 			.filter((slot) => republished || !wasProjectedThroughComponentEdge(slot.propName, edge))
 			// An unrouted derive reads its own instance's props; a row's value rebuilds with the row, so only a callback needs it later.
 			.flatMap((slot) => {
-				if (
-					captureSymbol.kind === 'event-handler' ||
-					captureSymbol.kind === 'callback-prop'
-				)
-					return [slot];
+				const kind = slotKind(captureSymbol.kind, slot);
+				if (kind === 'event-handler' || kind === 'callback-prop') return [slot];
 				const routes = slot.routes.filter(
 					(route) =>
 						route.kind !== 'row-local' &&
 						(route.kind !== 'unsupported-opaque' ||
-							(captureSymbol.kind !== 'sync-computed-derive' &&
-								route.rowValue !== true &&
-								route.fixedValue !== true)),
+							(kind === 'behavior'
+								? behaviorCallsOpaque(kind, captureSymbol.source, slot, route, semantics)
+								: kind !== 'sync-computed-derive' &&
+									route.rowValue !== true &&
+									route.fixedValue !== true)),
 				);
 				return routes.length > 0 ? [{ ...slot, routes }] : [];
 			});
 		// A forwarded prop this module cannot route (a row's own value) leaves the claim to the child's binding, which reads it.
-		if (republished && captureSlots.length < captureSymbol.captureSlots.length) return [];
+		if (
+			republished &&
+			captureSymbol.kind !== 'behavior' &&
+			captureSlots.length < captureSymbol.captureSlots.length
+		)
+			return [];
 		return [
 			{
 				...symbol.captureSymbol,
@@ -396,6 +457,36 @@ function importedCaptureSymbols(
 		];
 	});
 }
+
+// The resolver takes a republished claim's node ids as they are, so a value another component of this module holds is named under that component's place here.
+function placedAtOwner(
+	route: CaptureSlotRoute,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): CaptureSlotRoute {
+	const placed = (graphNodeId: string, ownerEdgeCount: number) =>
+		protocolInstanceQualifies(graphNodeId) === true
+			? componentEdgeInstancePath(path.slice(0, ownerEdgeCount), input.semanticGraph.componentEdges) +
+				graphNodeId
+			: graphNodeId;
+	if (route.kind === 'graph-reference')
+		return {
+			...route,
+			graphNodeId: placed(route.graphNodeId, route.ownerEdgeCount ?? path.length - 1),
+		};
+	if (route.kind !== 'row-local' || !route.rows) return route;
+	const rowEdge = path.findIndex((edge) => edge.id === route.rowEdgeId);
+	return {
+		...route,
+		rows: route.rows.map((step) =>
+			step.graphNodeId ? { ...step, graphNodeId: placed(step.graphNodeId, rowEdge) } : step,
+		),
+	};
+}
+
+// What reads the slot: the symbol itself, or a computed's derive it runs.
+const slotKind = (kind: PlannedSymbol['kind'], slot: CaptureSlot): PlannedSymbol['kind'] =>
+	slot.deriveSymbolId ? 'sync-computed-derive' : kind;
 
 /** Whether a symbol's emitted body reads this slot through its capture context rather than straight from the graph. */
 export function captureSlotReadInContext(slot: CaptureSlot): boolean {
@@ -448,6 +539,40 @@ function republishedGraphNodeId(
 					graphNodeId,
 			}
 		: {};
+}
+
+// The callback stays the child module's symbol, asked for by its place under this module's edges.
+function republishedCallbackRoute(
+	route: Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>,
+	componentEdgeId: string,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): CaptureSlotRoute {
+	return {
+		kind: 'callback-route',
+		componentEdgeId,
+		componentEdgePath: path.map((step) => step.id),
+		callbackSymbolId:
+			componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
+			(route.composerPath ?? '') +
+			route.callbackSymbolId,
+	};
+}
+
+// A child counts a row's pieces from its own root, which sits below this path.
+function republishedRowRoute(
+	route: Extract<CaptureSlotRoute, { readonly kind: 'row-local' }>,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): Pick<typeof route, 'rowPiece' | 'rows'> {
+	if (route.rowPiece === undefined || !route.rows) return {};
+	return {
+		rowPiece: route.rowPiece + path.length,
+		rows: route.rows.map((step) => ({
+			...step,
+			...(step.graphNodeId ? republishedGraphNodeId(step.graphNodeId, path, input) : {}),
+		})),
+	};
 }
 
 /**
@@ -552,18 +677,88 @@ function symbolCaptureSlots(
 	const ordinals = new Map<string, number>();
 	const slots = reads.map((read) => captureSlot(read, symbol, input, semantics, ordinals));
 	if (symbol.kind === 'event-handler' || symbol.kind === 'callback-prop')
-		return [...slots, ...widgetCallbackSlots(symbol, input, semantics)];
+		return [
+			...deriveSlots(symbol, input, semantics),
+			...slots,
+			...widgetCallbackSlots(symbol, input, semantics),
+		];
 
 	// A non-callback lazy symbol does not need an opaque presentation value at
 	// resume time: it rendered once, and the value has no live graph route that
 	// could schedule it again. Keep callback captures fail-closed above, but drop
 	// opaque routes (and empty slots) for update-only symbols.
 	return slots.flatMap((slot) => {
-		const routes = slot.routes.filter(
-			(route) => route.kind !== 'unsupported-opaque' && route.kind !== 'row-local',
+		const routed = slot.routes.filter(
+			(route) =>
+				(route.kind !== 'unsupported-opaque' && route.kind !== 'row-local') ||
+				behaviorCallsOpaque(symbol.kind, symbolSource(symbol), slot, route, semantics),
 		);
-		return routes.length > 0 ? [{ ...slot, routes }] : [];
+		if (routed.length === 0) return [];
+		// One emitted body serves every use, so a use with no live route still answers the slot: from its own instance's props.
+		const ownRead = ownPropRead(symbol.kind, slot);
+		const routes = ownRead
+			? slot.routes.map((route) =>
+					routed.includes(route) || !route.componentEdgeId
+						? route
+						: ownInstancePropRoute(
+								route.componentEdgeId,
+								route.componentEdgePath ?? [route.componentEdgeId],
+								ownRead,
+							),
+				)
+			: routed;
+		return [{ ...slot, routes }];
 	});
+}
+
+// A behavior reads a value with no live route from its own instance's props; only one it calls cannot come from there.
+function behaviorCallsOpaque(
+	kind: PlannedSymbol['kind'],
+	source: string,
+	slot: CaptureSlot,
+	route: CaptureSlotRoute,
+	semantics: SymbolSourceSemanticsReader,
+): boolean {
+	return (
+		kind === 'behavior' &&
+		route.kind === 'unsupported-opaque' &&
+		semantics.read(source).invokes(slot.source)
+	);
+}
+
+// A computed the symbol derives after its writes reads its component's props through this symbol, as its own derive would.
+function deriveSlots(
+	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>,
+	input: CaptureAnalysisInput,
+	semantics: SymbolSourceSemanticsReader,
+): ReadonlyArray<CaptureSlot> {
+	return (symbol.readsAfterWrite ?? []).flatMap(({ deriveSymbolId }) => {
+		const derive = input.symbolResolver.symbols.find(({ id }) => id === deriveSymbolId);
+		return derive
+			? symbolCaptureSlots(derive, input, semantics).flatMap((slot) =>
+					slot.propName
+						? [{ ...slot, id: `${slot.id}@${deriveSymbolId}`, deriveSymbolId }]
+						: [],
+				)
+			: [];
+	});
+}
+
+/** How a symbol's source spells a `shared()` callback call. */
+export function callbackCalleeIn(
+	symbol: PlannedSymbol,
+	{ definitionId, calleeSource }: Pick<SemanticSharedCallbackInvocation, 'definitionId' | 'calleeSource'>,
+): string {
+	const respelled =
+		symbol.kind === 'behavior'
+			? symbol.graphAccess?.respelledCallbacks
+			: 'respelledCallbacks' in symbol
+				? symbol.respelledCallbacks
+				: undefined;
+	return (
+		respelled?.find((entry) => entry.definitionId === definitionId && entry.calleeSource === calleeSource)?.spelled ??
+		calleeSource
+	);
 }
 
 /**
@@ -583,7 +778,8 @@ function widgetCallbackSlots(
 
 	const invoked = semantics.read(symbolSource(symbol));
 	return invocations.flatMap((invocation) => {
-		if (!invoked.invokes(invocation.calleeSource)) return [];
+		const calleeSource = callbackCalleeIn(symbol, invocation);
+		if (!invoked.invokes(calleeSource)) return [];
 
 		const binding = (input.semanticGraph.sharedCallbackBindings ?? []).find(
 			(candidate) =>
@@ -596,7 +792,7 @@ function widgetCallbackSlots(
 			{
 				id: `capture-slot:widget-callback:${invocation.definitionId}:${invocation.slotName}:${symbol.id}`,
 				bindingId: `widget-callback:${invocation.definitionId}:${invocation.slotName}`,
-				source: invocation.calleeSource,
+				source: calleeSource,
 				...(invocation.sourceSpan ? { sourceSpan: invocation.sourceSpan } : {}),
 				owner: {},
 				path: [],
@@ -776,9 +972,13 @@ function lazySymbolReads(
 	}
 
 	if (symbol.kind === 'behavior') {
+		if (symbol.graphAccess && symbol.inputSources.length === 0) return symbol.graphAccess.reads;
+		const componentName = behaviorComponentName(symbol, input);
 		return symbol.inputSources.flatMap((source) => {
 			const read = input.semanticGraph.stateReads.find(
-				(candidate) => candidate.source === source,
+				(candidate) =>
+					candidate.source === source &&
+					(!componentName || candidate.componentName === componentName),
 			);
 			if (!read) return [];
 			const resolved = resolveGraphPath(
@@ -807,6 +1007,14 @@ function lazySymbolReads(
 	}
 
 	return [];
+}
+
+function behaviorComponentName(
+	symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>,
+	input: CaptureAnalysisInput,
+): string | undefined {
+	return input.semanticGraph.behaviors.find((behavior) => behavior.hostNodeId === symbol.hostNodeId)
+		?.componentName;
 }
 
 function domUpdatePath(
@@ -845,6 +1053,15 @@ function propReadForLazySymbol(
 	const semanticRead = semanticReadForSymbol(symbol, read.source, input);
 	// Only state reads name the authored prop binding; template reads are host-scoped.
 	const stateRead = semanticRead && !isTemplateRead(semanticRead) ? semanticRead : undefined;
+	const defaulted = defaultedPropDeclaration(symbol, input);
+	if (defaulted)
+		return [
+			{
+				...read,
+				componentName: defaulted.componentName,
+				...(samePath(read.path, defaulted.propPath) ? { bindingId: defaulted.bindingId } : {}),
+			},
+		];
 	const declaration =
 		templateComputedPropDeclaration(symbol, read.source, input) ??
 		componentPropDeclarationForSymbol(
@@ -867,21 +1084,32 @@ function propReadForLazySymbol(
 	];
 }
 
-// A computed minted for one markup expression or branch condition reads the props of the component that wrote it.
+// The computed that applies a destructured prop's default reads the props of the component that declared it.
+function defaultedPropDeclaration(
+	symbol: PlannedSymbol,
+	input: CaptureAnalysisInput,
+): SemanticComponentPropDeclaration | undefined {
+	if (symbol.kind !== 'sync-computed-derive') return undefined;
+	return input.semanticGraph.componentPropBindings.find(
+		(declaration) => declaration.defaultedGraphNodeId === symbol.graphNodeId,
+	);
+}
+
+function samePath(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
+	return left.length === right.length && left.every((part, index) => part === right[index]);
+}
+
+// A computed minted for one markup expression, component prop or branch condition reads the props of the component that wrote it.
 function templateComputedPropDeclaration(
 	symbol: PlannedSymbol,
 	source: string,
 	input: CaptureAnalysisInput,
 ): SemanticComponentPropDeclaration | undefined {
 	if (symbol.kind !== 'sync-computed-derive') return undefined;
-	const componentName =
-		input.semanticGraph.templateReads.find(
-			(read) => read.computedGraphNodeId === symbol.graphNodeId,
-		)?.componentName ??
-		input.semanticGraph.branchSites.find(
-			(site) => site.testComputedGraphNodeId === symbol.graphNodeId,
-		)?.componentName;
-	const name = rootIdentifierName(source);
+	const componentName = input.semanticGraph.graphBindings.find(
+		(binding) => binding.id === symbol.graphNodeId,
+	)?.componentName;
+	const name = leadingName(source);
 	if (!componentName || !name) return undefined;
 	return input.semanticGraph.componentPropBindings.find(
 		(declaration) =>
@@ -902,6 +1130,10 @@ function semanticReadForSymbol(symbol: PlannedSymbol, source: string, input: Cap
 		);
 	}
 	const reads = input.semanticGraph.stateReads.filter((read) => read.source === source);
+	if (symbol.kind === 'behavior') {
+		const componentName = behaviorComponentName(symbol, input);
+		return (componentName && reads.find((read) => read.componentName === componentName)) || reads[0];
+	}
 	// A name several components declare resolves to the read inside the component that declared the computed.
 	const componentId =
 		symbol.kind === 'sync-computed-derive' || symbol.kind === 'async-computed-runner'
@@ -936,9 +1168,9 @@ function componentPropDeclarationForSymbol(
 	const propName =
 		symbol.kind === 'dom-update' && symbol.graphNodeId.startsWith('prop:')
 			? symbol.graphNodeId === 'prop:props'
-				? rootIdentifierName(symbol.source)
+				? leadingName(symbol.source)
 				: symbol.graphNodeId.slice('prop:'.length)
-			: rootIdentifierName(symbolSource(symbol));
+			: leadingName(symbolSource(symbol));
 	return input.semanticGraph.componentPropBindings.find((declaration) => {
 		if (declaration.localName !== propName && declaration.propPath[0] !== propName)
 			return false;
@@ -951,10 +1183,6 @@ function componentPropDeclarationForSymbol(
 function componentSourceRange(componentId: string) {
 	const match = /^component:(\d+):(\d+)$/.exec(componentId);
 	return match ? { start: Number(match[1]), end: Number(match[2]) } : undefined;
-}
-
-function rootIdentifierName(source: string): string | undefined {
-	return /^\s*([A-Za-z_$][\w$]*)/.exec(source)?.[1];
 }
 
 /**
@@ -1006,6 +1234,7 @@ function captureSlot(
 			: null;
 	const absentPropIsUndefined =
 		symbol.kind === 'sync-computed-derive' ||
+		symbol.kind === 'behavior' ||
 		(absentUse === null &&
 			(symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'));
 	let routes = propName
@@ -1026,9 +1255,13 @@ function captureSlot(
 					path: read.path,
 				},
 			];
+	const { invokes, passesToCall } = semantics.read(symbolSource(symbol));
+	const behaviorMayCall =
+		symbol.kind === 'behavior' && (invokes(read.source) || passesToCall(read.source));
 	if (
 		routes.some((route) => route.kind === 'callback-route') &&
-		!semantics.read(symbolSource(symbol)).invokes(read.source)
+		!behaviorMayCall &&
+		!invokes(read.source)
 	) {
 		routes = routes.map((route) =>
 			route.kind === 'callback-route'
@@ -1062,6 +1295,12 @@ function captureSlot(
 			...(declaration?.sourceSpan ? { declarationSpan: declaration.sourceSpan } : {}),
 		},
 		...(propName ? { propName } : {}),
+		...(behaviorMayCall ? { mayCall: true as const } : {}),
+		...(propName &&
+		routes.some((route) => route.componentEdgeId !== undefined) &&
+		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.laterExportNames))
+			? { exportedOwner: true as const }
+			: {}),
 		path: routePath,
 		routes,
 		...(fieldPaths ? { fieldPaths } : {}),
@@ -1122,6 +1361,7 @@ function propCaptureRoute(
 	input: CaptureAnalysisInput,
 	absentPropIsUndefined = false,
 	deriveRead?: RowItemDeriveRead,
+	forwardedPath: ReadonlyArray<string> = [],
 ): CaptureSlotRoute {
 	const terminalEdge = componentEdgePath.at(-1);
 	if (!terminalEdge) {
@@ -1131,7 +1371,7 @@ function propCaptureRoute(
 		componentEdgePath,
 		componentEdgePath.length - 1,
 		propName,
-		[],
+		forwardedPath,
 		readPath,
 		terminalEdge.id,
 		input,
@@ -1245,7 +1485,7 @@ function resolvePropCaptureRoute(
 	}
 	if (prop.kind === 'callback' && forwardedPath.length === 0 && readPath.length === 0) {
 		const callbackSymbol = input.symbolResolver.symbols.find(
-			(symbol) =>
+			(symbol): symbol is CallbackPropSymbol =>
 				symbol.kind === 'callback-prop' &&
 				symbol.componentEdgeId === edge.id &&
 				symbol.propName === propName,
@@ -1261,6 +1501,10 @@ function resolvePropCaptureRoute(
 				componentEdgePath: edgePathIds,
 				callbackSymbolId: callbackSymbol.id,
 				...(composerPath ? { composerPath } : {}),
+				...(edge.keyedRepeatScopeIds.length > 0 && usesOwnInstance(callbackSymbol)
+					? { writerPieces: edgeIndex }
+					: {}),
+				...callbackRowItems(callbackSymbol.source, edge, input),
 			};
 		}
 	}
@@ -1269,10 +1513,10 @@ function resolvePropCaptureRoute(
 	if (rowItem && deriveRead && edgeIndex === componentEdgePath.length - 1)
 		return ownInstancePropRoute(terminalEdgeId, edgePathIds, deriveRead);
 	const rows =
-		rowItem && edge.keyedRepeatScopeIds.length > 1
+		rowItem && (edge.keyedRepeatScopeIds.length > 1 || input.inOwnRow)
 			? nestedRowSteps(rowItem.itemName, edge, input)
 			: undefined;
-	if (rowItem && (edge.keyedRepeatScopeIds.length < 2 || rows))
+	if (rowItem && ((edge.keyedRepeatScopeIds.length < 2 && !input.inOwnRow) || rows))
 		return {
 			kind: 'row-local',
 			componentEdgeId: terminalEdgeId,
@@ -1295,6 +1539,33 @@ function resolvePropCaptureRoute(
 	};
 }
 
+type CallbackPropSymbol = Extract<PlannedSymbol, { readonly kind: 'callback-prop' }>;
+
+function usesOwnInstance(symbol: CallbackPropSymbol): boolean {
+	return [...(symbol.reads ?? []), ...(symbol.writes ?? [])].some(
+		({ graphNodeId }) => protocolInstanceQualifies(graphNodeId) === true,
+	);
+}
+
+function callbackRowItems(
+	source: string,
+	edge: SemanticComponentEdge,
+	input: CaptureAnalysisInput,
+): Pick<Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>, 'rowItems' | 'rowEdgeId'> {
+	if (!input.inOwnRow || edge.keyedRepeatScopeIds.length === 0) return {};
+	const { freeNames } = rowLocalReader(input).read(source);
+	const names = new Set(
+		input.semanticGraph.keyedRepeats
+			.filter((repeat) => edge.keyedRepeatScopeIds.includes(repeat.id) && freeNames.has(repeat.itemName))
+			.map((repeat) => repeat.itemName),
+	);
+	const rowItems = [...names].flatMap((name) => {
+		const rows = nestedRowSteps(name, edge, input);
+		return rows ? [{ name, rows }] : [];
+	});
+	return rowItems.length > 0 ? { rowItems, rowEdgeId: edge.id } : {};
+}
+
 // An edge prop that is the item of a keyed row the edge renders in, or a static member path on it.
 function rowItemPath(
 	source: string | undefined,
@@ -1303,7 +1574,7 @@ function rowItemPath(
 ): { readonly itemName: string; readonly path: ReadonlyArray<string> } | undefined {
 	if (!source || edge.keyedRepeatScopeIds.length === 0) return undefined;
 	const segments = source.trim().split('.');
-	if (!segments.every((segment) => /^[A-Za-z_$][\w$]*$/.test(segment))) return undefined;
+	if (!segments.every(isIdentifierName)) return undefined;
 	const [itemName, ...path] = segments;
 	const enclosing = input.semanticGraph.keyedRepeats.filter((repeat) =>
 		edge.keyedRepeatScopeIds.includes(repeat.id),
@@ -1370,9 +1641,7 @@ function readsOnlyRowLocals(
 				: [],
 		),
 	);
-	let reader = rowLocalReaders.get(input);
-	if (!reader) rowLocalReaders.set(input, (reader = createSymbolSourceSemanticsReader()));
-	const semantics = reader.read(source);
+	const semantics = rowLocalReader(input).read(source);
 	return (
 		!semantics.analysisFailed &&
 		semantics.freeNames.size > 0 &&
@@ -1381,6 +1650,12 @@ function readsOnlyRowLocals(
 }
 
 const rowLocalReaders = new WeakMap<CaptureAnalysisInput, SymbolSourceSemanticsReader>();
+
+function rowLocalReader(input: CaptureAnalysisInput): SymbolSourceSemanticsReader {
+	let reader = rowLocalReaders.get(input);
+	if (!reader) rowLocalReaders.set(input, (reader = createSymbolSourceSemanticsReader()));
+	return reader;
+}
 
 function withAbsentUse(route: CaptureSlotRoute, use: RefusedAbsentUse | null): CaptureSlotRoute {
 	return route.kind === 'unsupported-opaque' && route.absentProp && use !== null
@@ -1448,60 +1723,26 @@ function propFieldPaths(
 	source: string,
 	localName: string,
 ): ReadonlyArray<ReadonlyArray<string>> | null {
-	let ast: AnyNode;
-	try {
-		ast = parseJavaScriptModule(`(${source});`, CAPTURE_SOURCE_PARSE_FILENAME) as AnyNode;
-	} catch {
-		return null;
-	}
-	const paths: string[][] = [];
-	const visit = (node: AnyNode, ancestors: AnyNode[]): void => {
-		if (
-			node.type === 'Identifier' &&
-			node.name === localName &&
-			!isNonReadName(node, ancestors.at(-1))
-		) {
-			paths.push(memberPathAbove(node, ancestors));
-		}
-		const next = [...ancestors, node];
-		for (const child of childNodes(node)) visit(child, next);
-	};
-	visit(ast, []);
-	return paths;
+	const semantic = analyzeModule(`(${source});`, { path: CAPTURE_SOURCE_PARSE_FILENAME });
+	if (semantic.diagnostics.some(({ severity }) => severity === 'error')) return null;
+	return unresolvedReferences(semantic).flatMap(({ name, node, inTypePosition }) =>
+		name === localName && !inTypePosition ? [memberPathAbove(node, semantic)] : [],
+	);
 }
 
-// A member name or object key spelled like the prop is not a read of it.
-function isNonReadName(identifier: AnyNode, parent: AnyNode | undefined): boolean {
-	if (parent?.type === 'MemberExpression')
-		return parent.property === identifier && parent.computed !== true;
-	if (parent?.type === 'Property')
-		return parent.key === identifier && parent.computed !== true && parent.shorthand !== true;
-	return false;
-}
-
-function memberPathAbove(identifier: AnyNode, ancestors: ReadonlyArray<AnyNode>): string[] {
+function memberPathAbove(identifier: Node, semantic: AnalyzedModule): string[] {
 	const path: string[] = [];
 	let current = identifier;
-	for (let index = ancestors.length - 1; index >= 0; index -= 1) {
-		const parent = ancestors[index]!;
+	for (const parent of [...semantic.ancestors(identifier)].slice(1)) {
 		if (unwrapTypeAssertion(parent) !== parent || parent.type === 'ChainExpression') {
 			current = parent;
 			continue;
 		}
 		if (parent.type !== 'MemberExpression' || parent.object !== current) break;
-		const property = parent.property as AnyNode | undefined;
-		const key =
-			parent.computed === true
-				? property?.type === 'Literal' &&
-					(typeof property.value === 'string' || typeof property.value === 'number')
-					? String(property.value)
-					: null
-				: typeof property?.name === 'string'
-					? property.name
-					: null;
+		const key = memberKey(parent);
 		if (key === null) break;
-		const grandparent = ancestors[index - 1];
-		if (grandparent?.type === 'CallExpression' && grandparent.callee === parent) break;
+		const above = semantic.parentOf(parent);
+		if (above?.type === 'CallExpression' && above.callee === parent) break;
 		path.push(key);
 		current = parent;
 	}
@@ -1569,15 +1810,8 @@ function lazySymbolRole(kind: string | undefined): string {
 	if (kind === 'dom-update') return 'a DOM update';
 	if (kind === 'sync-computed-derive') return 'a computed';
 	if (kind === 'async-computed-runner') return 'an async computed';
+	if (kind === 'behavior') return 'an attach behavior';
 	return 'code';
-}
-
-function asNode(value: unknown): AnyNode | undefined {
-	return typeof value === 'object' &&
-		value !== null &&
-		typeof (value as AnyNode).type === 'string'
-		? (value as AnyNode)
-		: undefined;
 }
 
 function opaqueSlotDiagnostics(
@@ -1961,37 +2195,10 @@ function classInstancePropertyShared(
 	};
 }
 
-/**
- * The expressions a factory returns: the body of an expression-bodied arrow, or
- * every `return` argument the function's own body spells. Nested functions are
- * not descended into — their returns belong to them, not to the factory.
- */
-function factoryReturnExpressions(factorySource: string): ReadonlyArray<AnyNode> {
+/** The expressions a factory returns, without the parentheses around them. */
+function factoryReturnExpressions(factorySource: string): ReadonlyArray<Node> {
 	const factory = parsedExpression(factorySource);
-	if (
-		factory?.type !== 'ArrowFunctionExpression' &&
-		factory?.type !== 'FunctionExpression' &&
-		factory?.type !== 'FunctionDeclaration'
-	) {
-		return [];
-	}
-	const body = asNode(factory.body);
-	if (!body) return [];
-	if (body.type !== 'BlockStatement') return [unwrapParens(body)];
-
-	const found: AnyNode[] = [];
-	const visit = (node: AnyNode): void => {
-		if (isFunctionLikeNode(node)) return;
-		if (node.type === 'ReturnStatement') {
-			const argument = asNode(node.argument);
-			if (argument) found.push(unwrapParens(argument));
-			return;
-		}
-		for (const child of childNodes(node)) visit(child);
-	};
-	for (const child of childNodes(body)) visit(child);
-
-	return found;
+	return isFunctionNode(factory) ? returnedExpressions(factory).map(unwrapParens) : [];
 }
 
 /**
@@ -2000,72 +2207,37 @@ function factoryReturnExpressions(factorySource: string): ReadonlyArray<AnyNode>
  * the same hole one level down — but arrays and function bodies do not, because
  * neither is a field the graph declares.
  */
-function classInstanceProperties(node: AnyNode, prefix = ''): ReadonlyArray<ClassInstanceProperty> {
-	const expression = unwrapParens(node);
-	if (expression.type !== 'ObjectExpression') return [];
+function classInstanceProperties(node: Node, prefix = ''): ReadonlyArray<ClassInstanceProperty> {
+	if (node.type !== 'ObjectExpression') return [];
 
-	return asNodes(expression.properties).flatMap((property) => {
-		if (property.type !== 'Property' && property.type !== 'ObjectProperty') return [];
-		const key = propertyKeyName(property);
-		if (key === undefined) return [];
-		const value = asNode(property.value);
-		if (!value) return [];
+	return node.properties.flatMap((property) => {
+		const key = property.type === 'Property' ? propertyKey(property) : null;
+		if (property.type !== 'Property' || key === null) return [];
 		const path = prefix ? `${prefix}.${key}` : key;
-		const unwrapped = unwrapParens(value);
-		if (isClassInstanceValue(unwrapped)) {
-			return [{ path, constructorName: constructorDisplayName(unwrapped) }];
-		}
-
-		return classInstanceProperties(unwrapped, path);
+		const value = unwrapParens(property.value);
+		return isClassInstanceValue(value)
+			? [{ path, constructorName: constructorDisplayName(value) }]
+			: classInstanceProperties(value, path);
 	});
 }
 
-function propertyKeyName(property: AnyNode): string | undefined {
-	if (property.computed === true) return undefined;
-	const key = asNode(property.key);
-	if (key?.type === 'Identifier' && typeof key.name === 'string') return key.name;
-	if (key?.type === 'Literal' && typeof key.value === 'string') return key.value;
-
-	return undefined;
-}
-
 /** How the message names the constructor. Display only — the classification is `isClassInstanceValue`. */
-function constructorDisplayName(node: AnyNode): string {
-	const callee = asNode(node.callee);
-	const name =
-		callee?.type === 'Identifier' && typeof callee.name === 'string' ? callee.name : '';
-	if (name.startsWith('new ')) return `a \`${name.slice('new '.length)}\` instance`;
+const constructorDisplayName = (node: Node): string =>
+	node.type === 'NewExpression' && node.callee.type === 'Identifier'
+		? `a \`new ${node.callee.name}()\``
+		: 'a class instance';
 
-	return name ? `a \`new ${name}()\`` : 'a class instance';
-}
+const unwrapParens = (node: Node): Node =>
+	node.type === 'ParenthesizedExpression' ? unwrapParens(node.expression) : node;
 
-function isFunctionLikeNode(node: AnyNode): boolean {
-	return (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'ClassDeclaration' ||
-		node.type === 'ClassExpression'
-	);
-}
-
-function unwrapParens(node: AnyNode): AnyNode {
-	return node.type === 'ParenthesizedExpression' ? (asNode(node.expression) ?? node) : node;
-}
-
-/** The single expression a source spells, or `undefined` when it does not parse as one. */
-function parsedExpression(source: string): AnyNode | undefined {
-	let ast: AnyNode;
+/** The single expression a source spells, or null when it does not parse as one. */
+function parsedExpression(source: string): Node | null {
 	try {
-		ast = parseJavaScriptModule(`(${source});`, CAPTURE_SOURCE_PARSE_FILENAME);
+		const [statement] = parseJavaScriptModule(`(${source});`, CAPTURE_SOURCE_PARSE_FILENAME).body;
+		return statement?.type === 'ExpressionStatement' ? unwrapParens(statement.expression) : null;
 	} catch {
-		return undefined;
+		return null;
 	}
-	const statement = asNodes(ast.body)[0];
-	if (statement?.type !== 'ExpressionStatement') return undefined;
-	const expression = asNode(statement.expression);
-
-	return expression ? unwrapParens(expression) : undefined;
 }
 
 const UNREADABLE_SOURCE_REASON =

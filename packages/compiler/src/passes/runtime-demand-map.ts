@@ -1,3 +1,4 @@
+import { isIdentifierName } from 'yuku/utils';
 import type {
 	CaptureAnalysisArtifact,
 	GeneratedSymbolModule,
@@ -40,13 +41,18 @@ import {
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
 } from '@markless/serializer';
-import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.ts';
-import { parseJavaScriptModule } from '../js-ast.ts';
+import type { Node } from 'yuku';
+import { is } from 'yuku/utils';
+import { getIdentifierName, isFunctionNode } from '../ast/nodes.ts';
+import { parseJavaScriptModule, type Program } from '../js-ast.ts';
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { LEAN_DISPATCH_MARKER_MODULES } from '../lean-dispatch-modules.ts';
+import { rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import { closureActionPlan } from './closure-action-plan.ts';
 import { moduleReachesStorageCells } from './link/storage-cells.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { drawsRowArms } from './row-chunk-plan.ts';
+import { isTextBesideNodes } from './row-mint.ts';
 import {
 	isSharedCallbackSlotGraphNodeId,
 	sharedCallbackSlotGraphNodeId,
@@ -148,10 +154,20 @@ const ROW_COMPONENT_MINT = ['web/fns/row-component-mint', ...ARM_COMMIT];
 const ROW_SLOT_MINT = ['web/fns/row-slot-mint'];
 // Per-enclosing-row wiring, folded only into a repeat written inside another's rows.
 const NESTED_REPEATS = ['web/fns/nested-repeats'];
+// The same wiring for component rows nested in a row the browser renders whole, which lands after its write.
+const NESTED_PART_ROWS = ['web/fns/nested-part-rows'];
+// Arms of a row's own @if that render a component, drawn when page state picks them.
+const ROW_ARM_MINT = ['web/fns/row-arm-mint'];
 // A nested list worked out per enclosing row from an expression, folded only into a repeat that has one.
 const NESTED_ROW_COLLECTION = ['web/fns/nested-row-collection'];
 // The per-row @if flip, folded only into a repeat whose row template carries one.
 const ROW_BRANCH_MINT = ['web/fns/row-branch-mint'];
+// Text beside other nodes in a row that is only patched, folded only into a repeat that has some.
+const ROW_TEXT_RUNS = ['web/fns/row-text-runs'];
+/** Whether a repeat's rows write text that stands beside other nodes, which only the text run module does. */
+export const rowsWriteTextRuns = (record: {
+	readonly rowTemplate?: { readonly textSlots?: ReadonlyArray<Parameters<typeof isTextBesideNodes>[0]> };
+}): boolean => !!record.rowTemplate?.textSlots?.some(isTextBesideNodes);
 // An @empty arm's live values, folded only into a repeat whose arm shows any.
 const EMPTY_ARM_SLOTS = ['web/fns/empty-arm-slots'];
 // Rows that are comment ranges, and rows an @if arm renders, each wired only for a repeat that has them.
@@ -163,6 +179,20 @@ const ARM_LISTS = ['web/resume-arm-lists'];
 export const emptyArmShowsValues = (record: {
 	readonly emptyArm?: { readonly textSlots?: unknown; readonly attributeSlots?: unknown };
 }): boolean => !!(record.emptyArm?.textSlots ?? record.emptyArm?.attributeSlots);
+type NestingRecord = {
+	readonly id: string;
+	readonly enclosingRow?: { readonly repeatId: string };
+	readonly rowComponent?: { readonly rowChunkId?: string };
+};
+/** Whether a repeat's component rows stand in rows the browser renders whole. */
+export const nestsPartRows = (
+	record: NestingRecord,
+	records: ReadonlyArray<NestingRecord>,
+): boolean =>
+	!!record.rowComponent &&
+	records.some(
+		(outer) => outer.id === record.enclosingRow?.repeatId && !!outer.rowComponent?.rowChunkId,
+	);
 const armsHoldLists = (branches: ReadonlyArray<Pick<ProtocolArmBranchRecord, 'armRecords'>>) =>
 	branches.some((branch) => branch.armRecords?.some((arm) => arm.repeatParents));
 const FULL_RESUME_CORE = ['web/resume-locators'];
@@ -238,6 +268,14 @@ export function createRuntimeDemandMap(
 		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
 		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
 		readonly rendersUpdateMoments?: boolean;
+		/** This module or a component it renders has async values the page asks its own address for after a save. */
+		readonly asksPageAfterSave?: boolean;
+		/** A @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
+		readonly asyncArmsSeedShared?: boolean;
+		/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
+		readonly loadsValues?: boolean;
+		/** Whether the handler that starts at this source offset can send a request. */
+		readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
 	},
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
@@ -286,25 +324,25 @@ export function createRuntimeDemandMap(
 		input.captureAnalysis,
 	);
 	const classRouting = RUNTIME_DEMAND_CLASSIFIER[demandClass];
-	// Update moments install only from full resume's start, which a closure or scalar dispatch never reaches; a rendered child's count.
-	const callsUpdateMoments = input.rendersUpdateMoments === true;
+	// Update moments and the save watch install only from full resume's start, which a closure or scalar dispatch never reaches.
+	const startsFromFullResume = input.rendersUpdateMoments === true || input.asksPageAfterSave === true;
 	// The overlay behaviour installs only from full resume's start, which a closure never reaches.
 	const closurePlans =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
-		!callsUpdateMoments &&
+		!startsFromFullResume &&
 		(input.overlays ?? []).length === 0
 			? closureEventPlans(input, scalarEventKeys, emittedModules)
 			: new Map<string, RuntimeDemandMapClosurePlan>();
 	const scalarEvents =
 		classRouting.scalarEvents &&
 		!storageRequiresFullResume &&
-		!callsUpdateMoments &&
+		!startsFromFullResume &&
 		(scalarEventKeys.size > 0 || closurePlans.size > 0);
 	const scalarRows =
 		classRouting.scalarRows &&
 		!storageRequiresFullResume &&
-		!callsUpdateMoments &&
+		!startsFromFullResume &&
 		isScalarOnlyKeyedRepeatModule(
 			input.symbolResolver,
 			input.protocolView,
@@ -325,12 +363,18 @@ export function createRuntimeDemandMap(
 		input.overlays ?? [],
 		fixedBranchSymbolIds(input.symbolModules),
 	);
+	const keyedRepeats = input.keyedRepeats ?? [];
 	const nestedRecords = nestedRecordDemand(
 		input.protocolView,
 		closedSymbolDemand,
 		renderRuntimeModuleIds,
 		dispatchCore,
 		fullTier,
+		new Set(
+			keyedRepeats
+				.filter((repeat) => rowsDecidedBy(repeat, { keyedRepeats, graphBindings: input.graphBindings ?? [] })?.length === 0)
+				.map((repeat) => repeat.id),
+		),
 	);
 	const scope: FirstUseScope = {
 		resolver: input.symbolResolver,
@@ -341,6 +385,10 @@ export function createRuntimeDemandMap(
 		captureAnalysis: input.captureAnalysis,
 		...firstUseComposition(input),
 	};
+	const escalated = input.symbolModules.armEscalationCandidates ?? [];
+	const armWidgets = [
+		...new Set(escalated.flatMap((candidate) => (candidate.rootsWidgets ? [candidate.componentName ?? ''] : []))),
+	];
 	return {
 		passId: 'runtime-demand-map',
 		version: 1,
@@ -355,6 +403,10 @@ export function createRuntimeDemandMap(
 		...((input.behaviors ?? []).some((behavior) => (behavior.keyedRepeatScopeIds?.length ?? 0) > 0)
 			? { rowBehaviors: true as const }
 			: {}),
+		...(input.asyncArmsSeedShared || escalated.some((candidate) => candidate.seedsShared)
+			? { freshSharedSeeds: true as const }
+			: {}),
+		...(armWidgets.length > 0 ? { armWidgets } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,
@@ -447,9 +499,13 @@ function staticRepeatIds(repeats: ReadonlyArray<SemanticKeyedRepeat>): ReadonlyS
 	return new Set(repeats.filter(isStatic).map((repeat) => repeat.id));
 }
 
-// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs.
+// The build refuses every caller that can change a prop-decided branch's props, so its flip, which ships no code, never runs; one linked to render in the browser does.
 function fixedBranchSymbolIds(symbolModules: SymbolModulesArtifact): ReadonlySet<string> {
-	return new Set((symbolModules.propDecidedBranches ?? []).map((branch) => branch.symbolId));
+	return new Set(
+		(symbolModules.propDecidedBranches ?? []).flatMap((branch) =>
+			branch.browserRender === 'linked' ? [] : [branch.symbolId],
+		),
+	);
 }
 
 /** The scope a module's own first-use answers are computed in, for publishing on its interface. */
@@ -501,7 +557,13 @@ function closureEventPlans(
 			},
 			event,
 		);
-		if (plan) plans.set(key, plan);
+		if (!plan) continue;
+		const handler = input.symbolResolver.symbols.find((symbol) => symbol.id === plan.symbolId);
+		const sends =
+			handler?.kind === 'event-handler' && input.sendsRequest?.(handler.sourceSpan?.start) === true;
+		// The save watch installs only from full resume's start, which a closure never reaches.
+		if (sends && input.loadsValues) continue;
+		plans.set(key, sends ? { ...plan, sends: true } : plan);
 	}
 	return plans;
 }
@@ -559,7 +621,8 @@ function nestedRecordDemand(
 	renderRuntimeModuleIds: ReadonlyArray<string>,
 	dispatchCore: ReadonlyArray<string>,
 	fullTier: ReadonlyArray<string>,
-): Pick<RuntimeDemandMapArtifact, 'nestedRecordModuleIds'> {
+	unchangingRepeatIds: ReadonlySet<string>,
+): Pick<RuntimeDemandMapArtifact, 'nestedRecordModuleIds' | 'unbuiltRows'> {
 	type Repeat = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
 	type Arm = ProtocolArmRecordSet | NonNullable<ProtocolArmBranchRecord['armRecords']>[number];
 	const nested = {
@@ -571,10 +634,18 @@ function nestedRecordDemand(
 		branches: [] as object[],
 		asyncBoundaries: [] as object[],
 	};
-	let rendersComponents = false;
+	let rendersComponents = false,
+		unbuiltRows = false;
 	const hostNodeId = 'nested';
 	const visitRepeat = (repeat: Repeat) => {
 		if (repeat.rowComponent) rendersComponents = true;
+		else if (
+			!repeat.rowTemplate &&
+			repeat.collectionGraphNodeId &&
+			!repeat.fixed &&
+			!unchangingRepeatIds.has(repeat.id)
+		)
+			unbuiltRows = true;
 		for (const event of repeat.rowEvents) nested.events.push({ ...event, hostNodeId });
 		for (const handle of repeat.rowElementHandles ?? [])
 			nested.elementHandles.push({ ...handle, hostNodeId });
@@ -619,7 +690,10 @@ function nestedRecordDemand(
 		fullTier,
 		[],
 	);
-	return { nestedRecordModuleIds: unique(records.flatMap((record) => record.runtimeModuleIds)) };
+	return {
+		nestedRecordModuleIds: unique(records.flatMap((record) => record.runtimeModuleIds)),
+		...(unbuiltRows ? { unbuiltRows: true as const } : {}),
+	};
 }
 
 function recordKindPhases(input: {
@@ -853,31 +927,30 @@ function eventHandlerBodyAllowsScalarLeaf(
 ): boolean {
 	const prefix = 'const __marklessHandler = ';
 	const wrapped = `${prefix}${symbol.source};`;
-	let program: AnyNode;
+	let program: Program;
 	try {
-		program = parseJavaScriptModule(wrapped, 'markless-handler.js') as unknown as AnyNode;
+		program = parseJavaScriptModule(wrapped, 'markless-handler.js');
 	} catch {
 		return false;
 	}
-	const declarator = asNodes(asNodes(program.body)[0]?.declarations)[0];
-	const fn = declarator?.init as AnyNode | undefined;
-	if (!fn || !isNode(fn.body)) return false;
-	const body = fn.body as AnyNode;
-	const statements = body.type === 'BlockStatement' ? asNodes(body.body) : [body];
-	const parameters = new Set(
-		asNodes(fn.params).flatMap((param) => getIdentifierName(param) ?? []),
-	);
+	const [declaration] = program.body;
+	const fn =
+		declaration?.type === 'VariableDeclaration' ? declaration.declarations[0]?.init : undefined;
+	if (!isFunctionNode(fn) || !fn.body) return false;
+	const { body } = fn;
+	const statements: ReadonlyArray<Node> = body.type === 'BlockStatement' ? body.body : [body];
+	const parameters = new Set(fn.params.flatMap((param) => getIdentifierName(param) ?? []));
 	let wrote = false;
 	return statements.every((statement) => {
 		if (statement.type === 'EmptyStatement') return true;
 		if (statement.type === 'ReturnStatement' && !statement.argument) return true;
 		const expression =
 			statement.type === 'ExpressionStatement'
-				? (statement.expression as AnyNode | undefined)
+				? statement.expression
 				: statement.type === 'ReturnStatement'
-					? (statement.argument as AnyNode | undefined)
+					? statement.argument
 					: body.type === 'BlockStatement'
-						? undefined
+						? null
 						: statement;
 		if (!expression) return false;
 		if (!wrote && isAuthoredWrite(expression, write)) return (wrote = true);
@@ -886,29 +959,26 @@ function eventHandlerBodyAllowsScalarLeaf(
 }
 
 // `<handler parameter>.preventDefault()` or `.stopPropagation()` as a statement of the handler's own body, where the name can only be the parameter.
-function parameterCancel(node: AnyNode, parameters: ReadonlySet<string>): boolean {
-	if (node.type !== 'CallExpression' || asNodes(node.arguments).length > 0) return false;
-	const callee = node.callee as AnyNode | undefined;
-	if (callee?.type !== 'MemberExpression' || callee.computed === true) return false;
-	const object = getIdentifierName(callee.object as AnyNode | undefined);
-	const method = getIdentifierName(callee.property as AnyNode | undefined);
+function parameterCancel(node: Node, parameters: ReadonlySet<string>): boolean {
+	if (node.type !== 'CallExpression' || node.arguments.length > 0) return false;
+	const { callee } = node;
 	return (
-		object !== null &&
-		parameters.has(object) &&
-		(method === 'preventDefault' || method === 'stopPropagation')
+		is.StaticMemberExpression(callee) &&
+		callee.object.type === 'Identifier' &&
+		parameters.has(callee.object.name) &&
+		(callee.property.name === 'preventDefault' || callee.property.name === 'stopPropagation')
 	);
 }
 
 // The handler's one recorded write, as the assignment or update node itself: the semantic pass already proved its target is the state cell.
 function isAuthoredWrite(
-	node: AnyNode,
+	node: Node,
 	write: NonNullable<
 		Extract<PlannedSymbol, { readonly kind: 'event-handler' }>['writes']
 	>[number],
 ): boolean {
 	let current = node;
-	while (current.type === 'ParenthesizedExpression' && isNode(current.expression))
-		current = current.expression as AnyNode;
+	while (current.type === 'ParenthesizedExpression') current = current.expression;
 	if (write.operation === 'assign') {
 		return (
 			current.type === 'AssignmentExpression' &&
@@ -925,11 +995,8 @@ function isAuthoredWrite(
 	);
 }
 
-function isIdentifierNamed(node: unknown, name: string): boolean {
-	return (
-		isNode(node) && (node as AnyNode).type === 'Identifier' && (node as AnyNode).name === name
-	);
-}
+const isIdentifierNamed = (node: Node, name: string): boolean =>
+	node.type === 'Identifier' && node.name === name;
 
 function literalValueSource(source: string | undefined): string | null {
 	if (!source) return null;
@@ -957,7 +1024,7 @@ function localPathValueSource(
 	localNames: ReadonlySet<string>,
 ): boolean {
 	const parts = source?.trim().split('.') ?? [];
-	return parts.length >= 2 && parts.every(isIdentifier) && localNames.has(parts[0] ?? '');
+	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '');
 }
 
 function localValuePath(
@@ -965,7 +1032,7 @@ function localValuePath(
 	localNames: ReadonlySet<string>,
 ): ReadonlyArray<string> | null {
 	const parts = source?.trim().split('.') ?? [];
-	return parts.length >= 2 && parts.every(isIdentifier) && localNames.has(parts[0] ?? '')
+	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '')
 		? parts
 		: null;
 }
@@ -1035,10 +1102,6 @@ function textDomUpdatesForWrites(
 					startsWithPath(update.path, write.path),
 			),
 	);
-}
-
-function isIdentifier(value: string): boolean {
-	return /^[A-Za-z_$][\w$]*$/.test(value);
 }
 
 function runtimeModuleIdsForSymbol(
@@ -1130,8 +1193,11 @@ function payloadDemandRecords(
 					? ROW_SLOT_MINT
 					: []),
 				...(record.rowTemplate?.branchSlots ? ROW_BRANCH_MINT : []),
+				...(rowsWriteTextRuns(record) ? ROW_TEXT_RUNS : []),
 				...(emptyArmShowsValues(record) ? EMPTY_ARM_SLOTS : []),
 				...(record.enclosingRow ? NESTED_REPEATS : []),
+				...(nestsPartRows(record, view.keyedRepeats ?? []) ? NESTED_PART_ROWS : []),
+				...(drawsRowArms(record) ? ROW_ARM_MINT : []),
 				...(record.enclosingRow?.collection ? NESTED_ROW_COLLECTION : []),
 				...(record.rowRange ? ROW_RANGES : []),
 				...(record.branchArm ? ARM_ROWS : []),

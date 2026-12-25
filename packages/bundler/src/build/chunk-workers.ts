@@ -5,7 +5,6 @@ import {
 } from './chunk-ast.ts';
 import type { ChunkTaskContext, ChunkTaskName, ChunkTaskResult } from './chunk-tasks.ts';
 import { runChunkTaskInline } from './chunk-tasks.ts';
-import { runChunkJob } from '../build-workers.ts';
 
 // Below this a chunk's analysis costs less than posting it to a worker and back.
 export const CHUNK_WORKER_MIN_CODE_LENGTH = 32 * 1024;
@@ -17,8 +16,9 @@ export function runChunkTask<T extends ChunkTaskName>(
 	code: string,
 	context?: ChunkTaskContext<T>,
 ): Promise<ChunkTaskResult<T>> {
+	// Imported on use: a worker loads this file with the tasks, and never the code that starts workers.
 	if (code.length >= CHUNK_WORKER_MIN_CODE_LENGTH)
-		return runChunkJob(task, fileName, code, context);
+		return import('../build-workers.ts').then(({ runChunkJob }) => runChunkJob(task, fileName, code, context));
 	try {
 		return Promise.resolve(runChunkTaskInline(task, fileName, code, context));
 	} catch (error) {

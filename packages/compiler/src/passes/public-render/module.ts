@@ -5,7 +5,7 @@ import {
 	withInertHostsFolded,
 } from '../../artifact-helpers/addressed-hosts.ts';
 import type { PublicRenderModuleArtifact, PublicRenderModuleInput } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
+import { browserChunk, servedChunk } from '../browser-markup.ts';
 import { collectServedRenderData } from './browser-rendered.ts';
 import { collectPublicRenderComponentDefinitions } from './component-definitions.ts';
 import { collectSsrDeriveSetDiagnostics } from './derive-set.ts';
@@ -16,7 +16,7 @@ import { collectSeedChildrenDiagnostics } from './seed-children-diagnostics.ts';
 import { collectPlainExports } from './plain-exports.ts';
 import { hasExecutableBodyStatements, sharedInstanceLocalNames } from './render-body.ts';
 import { sameModuleSsrComponentNames, ssrComponentFunctionName } from './same-module.ts';
-import { componentPropNames, isFragmentNode } from './shared.ts';
+import { componentPropNames } from './shared.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from '../semantic-graph/parameter-properties.ts';
 
 export { firstComponentRoot, planPublicRender, selectPublicRenderRoot } from './plan.ts';
@@ -26,7 +26,7 @@ export type { PublicRenderRoot } from './types.ts';
 // Emits the optional direct-DOM module used by public render() after the plan proves
 // the component shape can run through this specialized path.
 export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRenderModuleArtifact {
-	const ast = parseModule(input.source.source, input.source.filename) as unknown as AnyNode;
+	const ast = parseModule(input.source.source, input.source.filename);
 	if (
 		input.publicRenderPlan.diagnostics.some((diagnostic) => diagnostic.severity === 'error') ||
 		input.semanticGraph.diagnostics.some(
@@ -47,22 +47,16 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 			diagnostics: input.publicRenderPlan.diagnostics,
 		};
 	}
-	const rootSelection = selectPublicRenderRoot(ast);
+	const rootSelection = selectPublicRenderRoot(ast, input.source.scriptRenderedExports);
 	const rootComponentName = rootSelection?.componentName;
 	const componentCount = input.semanticGraph.components.length;
 	const root = rootSelection
-		? {
-				component: rootSelection.component,
-				componentName: rootSelection.componentName,
-				root: rootSelection.root,
-				propNames: componentPropNames(rootSelection.component),
-				moduleAst: ast,
-			}
+		? { ...rootSelection, propNames: componentPropNames(rootSelection.component) }
 		: null;
 	// Fragment roots use the standard CSR module (root = document fragment;
 	// the web render() entry adopts the mount target as container root per the
 	// ratified D3 decision). The direct module keeps its single-element shape.
-	const isFragmentRoot = !!root && isFragmentNode(root.root);
+	const isFragmentRoot = root?.root.type === 'JSXFragment';
 	const canUseDirectCsrModule =
 		!!root &&
 		!isFragmentRoot &&
@@ -121,9 +115,10 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 	const plainExports = collectPlainExports(input);
 	return {
 		passId: 'public-render-module',
-		renderDataModuleSource: root
-			? `export const marklessRenderData = ${jsonSourceWithNonFiniteNumbers(withInertHostsFolded(input.renderData, renderAddressedHostNodeIds(input))) ?? 'undefined'};`
-			: '',
+		renderDataModuleSource: root ? renderDataSource(input, servedChunk) : '',
+		...(root && input.renderData.chunks.some((chunk) => chunk.noscriptContents)
+			? { browserRenderDataModuleSource: renderDataSource(input, browserChunk) }
+			: {}),
 		moduleSource,
 		rootExportName: moduleSource ? (rootComponentName ?? null) : null,
 		ssrModuleSource,
@@ -138,4 +133,14 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 			...collectSeedChildrenDiagnostics(input),
 		],
 	};
+}
+
+type RenderChunk = PublicRenderModuleInput['renderData']['chunks'][number];
+
+function renderDataSource(
+	input: PublicRenderModuleInput,
+	chunk: (chunk: RenderChunk) => RenderChunk,
+): string {
+	const renderData = { ...input.renderData, chunks: input.renderData.chunks.map(chunk) };
+	return `export const marklessRenderData = ${jsonSourceWithNonFiniteNumbers(withInertHostsFolded(renderData, renderAddressedHostNodeIds(input))) ?? 'undefined'};`;
 }

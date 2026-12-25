@@ -222,3 +222,79 @@ test('rejected async snapshots serialize a durable error shape instead of failin
 		message: 'fetch failed',
 	});
 });
+
+// The key only lets the browser recognise an answer it already holds; one the payload cannot carry is left for the
+// browser to derive from the inputs the page was served with, as for any served answer stamped with no key.
+test('an async snapshot whose key the payload cannot carry is served with no key, and its value still is', () => {
+	class Filters {
+		constructor(readonly kind: string) {}
+	}
+	const keys: ReadonlyArray<unknown> = [
+		[new URLSearchParams('gate=open')],
+		[new Headers({ accept: 'text/plain' })],
+		[new Filters('open')],
+		['plain', new URLSearchParams('q=1')],
+		[() => 'run'],
+	];
+	for (const key of keys) {
+		const payload = createProtocolStatePayload({
+			cells: [],
+			computed: [
+				{
+					graphNodeId: 'computed:items',
+					name: 'items',
+					async: true,
+					dependencies: [{ graphNodeId: 'prop:props', path: ['url', 'searchParams'] }],
+					snapshot: { status: 'fulfilled', version: 1, key, value: ['first'] },
+				},
+			],
+		});
+		const snapshot = payload.computed[0]?.snapshot as { key: never; value: never };
+		expect(deserializeGraphValue(snapshot.key)).toBeNull();
+		expect(deserializeGraphValue(snapshot.value)).toEqual(['first']);
+	}
+});
+
+test('an async snapshot key the payload can carry keeps its served value', () => {
+	const at = new Date('2026-01-02T03:04:05Z');
+	const keys: ReadonlyArray<unknown> = [
+		'open',
+		['open', 2],
+		[new URL('https://example.com/list?gate=open')],
+		[at],
+		[new Map([['kind', 'open']])],
+	];
+	for (const key of keys) {
+		const payload = createProtocolStatePayload({
+			cells: [],
+			computed: [
+				{
+					graphNodeId: 'computed:items',
+					name: 'items',
+					async: true,
+					dependencies: [{ graphNodeId: 'state:filter', path: [] }],
+					snapshot: { status: 'pending', version: 1, key },
+				},
+			],
+		});
+		const snapshot = payload.computed[0]?.snapshot as { key: never };
+		expect(deserializeGraphValue(snapshot.key)).toEqual(key);
+	}
+});
+
+test('an async snapshot value the payload cannot carry still fails the render', () => {
+	expect(() =>
+		createProtocolStatePayload({
+			cells: [],
+			computed: [
+				{
+					graphNodeId: 'computed:items',
+					name: 'items',
+					async: true,
+					dependencies: [],
+					snapshot: { status: 'fulfilled', version: 1, key: 'open', value: new URLSearchParams('q=1') },
+				},
+			],
+		}),
+	).toThrow(ProtocolStateSerializationError);
+});

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { PAGE_VALUES_HEADER, pageValuesPath } from '../../../web/src/fns/page-values-protocol.ts';
 import { FRAGMENT_REGION_END, fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { urlKeyedCache } from '../support/url-keyed-cache.ts';
@@ -93,6 +94,13 @@ for (const isrRoute of ['/**', '/other']) {
 			await landedOn(page, 'other');
 			expect(errors).toEqual([]);
 			await page.close();
+		});
+
+		test('a page asking for its values reaches the server with its query, not the cached route', async () => {
+			const answer = await fetch(`${origin}${pageValuesPath(['computed:rows'], '/other')}?q=1`, {
+				headers: { [PAGE_VALUES_HEADER]: '1' },
+			});
+			expect(await answer.json()).toEqual({ address: '/other?q=1', values: [] });
 		});
 	});
 }

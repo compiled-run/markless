@@ -385,3 +385,63 @@ export function App() @{
 	expect(stored.publicRenderModule.rootExportName).toBeNull();
 	expect(stored.publicRenderModule.moduleSource).toBe('');
 });
+
+// The component a compile roots at, as each pass that chooses it reports: the emitted module, then the markup its render data is built from.
+const rootOf = async (source: string, scriptRenderedExports?: readonly string[]) => {
+	const result = await compileTsrxModule({
+		filename: 'src/page.tsrx',
+		source,
+		symbols: [],
+		...(scriptRenderedExports ? { scriptRenderedExports } : {}),
+	});
+	return [
+		...result.publicRenderModule.ssrComponentExports
+			.filter((component) => component.ssrFunctionName === 'marklessRenderSsr')
+			.map((component) => component.exportName),
+		result.semanticGraph.markup.root?.componentName,
+	];
+};
+
+const widgetAbovePage = `import { shared, state } from '@markless/core';
+
+const picksState = shared(() => state({ chosen: [] as string[] }), { scope: 'subtree' });
+
+export function PicksRoot({ chosen, children }: { readonly chosen: string[]; readonly children?: unknown }) @{
+	const picks = picksState();
+	picks.chosen = chosen;
+	<div>{children}</div>
+}
+
+export function PicksItem({ value }: { readonly value: string }) @{
+	const picks = picksState();
+	<span>{value}</span>
+}
+
+export function App() @{
+	<main>
+		<PicksRoot chosen={['one']}>
+			<PicksItem value="one" />
+		</PicksRoot>
+	</main>
+}
+`;
+
+const unrelatedAbovePage = `import { state } from '@markless/core';
+
+export function Banner({ text }: { readonly text: string }) @{
+	<header>{text}</header>
+}
+
+export function Counter() @{
+	let clicks = state(0);
+	<button onClick={() => clicks++}>{clicks}</button>
+}
+`;
+
+test('a module roots at its first exported component unless script code renders only other exports of it', async () => {
+	expect(await rootOf(widgetAbovePage)).toEqual(['PicksRoot', 'PicksRoot']);
+	expect(await rootOf(widgetAbovePage, ['PicksRoot', 'App'])).toEqual(['PicksRoot', 'PicksRoot']);
+	expect(await rootOf(widgetAbovePage, ['App'])).toEqual(['App', 'App']);
+	expect(await rootOf(unrelatedAbovePage, ['Counter'])).toEqual(['Counter', 'Counter']);
+	expect(await rootOf(unrelatedAbovePage, ['missing'])).toEqual(['Banner', 'Banner']);
+});

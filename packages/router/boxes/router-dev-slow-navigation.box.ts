@@ -35,7 +35,10 @@ export default box(
 		await expect.page.text(page, MDX_COUNTER, 'MDX Count 1', WAIT);
 		await page.click(MDX_COUNTER, WAIT);
 		await expect.page.text(page, MDX_COUNTER, 'MDX Count 2', WAIT);
-		await expect.page.outcome(page, { navigations: 1, consoleErrors: 0 }, WAIT);
+		const documents = (await page.networkRequests()).filter((request) => request.resourceType === 'Document');
+		if (documents.length !== 1) throw new Error(`The link loaded ${documents.length} documents instead of one.`);
+		// Two steps inside that one document: the entry the click adds at once, then its address once the page has arrived.
+		await expect.page.outcome(page, { navigations: 2, consoleErrors: 0 }, WAIT);
 		await receipt.capture('each press on the docs page counted once after a slow in-place navigation');
 	},
 );

@@ -4,7 +4,8 @@ import {
 	withInertHostsFolded,
 } from '../../artifact-helpers/addressed-hosts.ts';
 import type { PublicRenderModuleInput, ServedRenderDataArtifact } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
+import { browserChunk, servedChunk } from '../browser-markup.ts';
+import { rowRenderChunkIds } from '../row-chunk-plan.ts';
 import {
 	componentAstsForResidueReaders,
 	emitClientResidueReader,
@@ -56,7 +57,7 @@ export function browserRenderedParts(input: PublicRenderModuleInput): BrowserRen
 			case 'repeat': {
 				const rows =
 					rendered || repeats.get(slot.repeatId)?.collectionGraphNodeId !== undefined;
-				visit(slot.rowTemplateId, rows);
+				for (const chunkId of rowRenderChunkIds(slot.rowTemplateId)) visit(chunkId, rows);
 				visit(slot.emptyTemplateId, rows);
 				return;
 			}
@@ -98,6 +99,16 @@ export function browserRenderedParts(input: PublicRenderModuleInput): BrowserRen
 	return { chunkIds, edgeIds, componentNames };
 }
 
+// Only a render writes attributes, but a branch reads which elements outside it name an id inside it, and a projection with no slot at all counts as fixed text.
+function unrenderedSlots(chunk: RenderChunk): RenderChunk['slots'] {
+	const kept = chunk.slots.filter(
+		(slot) =>
+			slot.kind !== 'spread-attributes' &&
+			(slot.kind !== 'attribute' || slot.residue.kind === 'element-handle-id'),
+	);
+	return kept.length > 0 || chunk.kind !== 'component-projection' ? kept : chunk.slots.slice(0, 1);
+}
+
 export function collectServedRenderData(
 	input: PublicRenderModuleInput,
 	rootComponentName: string,
@@ -115,7 +126,7 @@ export function collectServedRenderData(
 			input,
 			componentName,
 			rootComponentName,
-			asts.get(componentName) as AnyNode | undefined,
+			asts.get(componentName),
 			scope,
 		);
 		if (reader) readers[componentName] = reader;
@@ -125,8 +136,8 @@ export function collectServedRenderData(
 		...input.renderData,
 		chunks: input.renderData.chunks.map((chunk) =>
 			parts.chunkIds.has(chunk.id)
-				? chunk
-				: { ...chunk, statics: chunk.statics.map(() => '') },
+				? browserChunk(chunk)
+				: { ...servedChunk(chunk), statics: chunk.statics.map(() => ''), slots: unrenderedSlots(chunk) },
 		),
 	};
 	return {

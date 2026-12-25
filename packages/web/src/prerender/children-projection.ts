@@ -13,7 +13,6 @@ export type ChildrenProjectionLink = {
 	readonly edge: ProjectionEdge;
 	readonly surface: PrerenderDataSurface;
 	readonly definition: PrerenderDataDefinition;
-	readonly rootsWidget: boolean;
 };
 
 /**
@@ -28,7 +27,7 @@ export function widgetRootsOf(
 	placement?: WidgetPlacement,
 	importSource?: string,
 ): string[] {
-	const child = childSurfaceOf(surface, componentName, importSource)?.components[componentName];
+	const child = childSurfaceOf(surface, importSource)?.components[componentName];
 	const state = child?.state;
 	if (!child || !state) return [];
 	const cellLess = child.cellLessWidgetRoots ?? [];
@@ -66,6 +65,13 @@ export type PlacedChild = {
 	/** Set when the placing edge crossed a module boundary; see `childSurfaceOf`. */
 	readonly importSource?: string;
 };
+
+export function placedChildOf(
+	surface: PrerenderDataSurface,
+	edge: { readonly childComponentName: string; readonly importSource?: string },
+): PlacedChild {
+	return { surface, componentName: edge.childComponentName, importSource: edge.importSource };
+}
 
 /**
  * Where one placed child STANDS among the other children placed around it: the
@@ -109,7 +115,7 @@ function widgetSiteOf(
 	definitionId: string,
 	path: string,
 ): MarklessWidgetSite | undefined {
-	const child = childSurfaceOf(placed.surface, placed.componentName, placed.importSource)
+	const child = childSurfaceOf(placed.surface, placed.importSource)
 		?.components[placed.componentName];
 	if (!child) return undefined;
 	if (!ownedCellIds(child).some((graphNodeId) => graphNodeId.startsWith(definitionId + '/')))
@@ -134,7 +140,7 @@ export function widgetFallbacksOf(
 	componentName: string,
 	importSource?: string,
 ): ReadonlyArray<string> | undefined {
-	return childSurfaceOf(surface, componentName, importSource)?.components[componentName]
+	return childSurfaceOf(surface, importSource)?.components[componentName]
 		?.widgetFallbacks;
 }
 
@@ -153,9 +159,13 @@ export function renderedWidgetRootsOf(
 	componentName: string,
 	placement?: WidgetPlacement,
 	importSource?: string,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): string[] {
-	const composed = childrenProjectionChain(surface, componentName, importSource).flatMap(
-		(link) => widgetRootsOf(link.surface, link.edge.childComponentName, undefined, link.edge.importSource),
+	const composed = childrenProjectionChain(surface, componentName, importSource, within).flatMap((link) =>
+		renderedWidgetRootsOf(link.surface, link.edge.childComponentName, undefined, link.edge.importSource, [
+			...within,
+			link.definition,
+		]),
 	);
 	return [
 		...new Set([...widgetRootsOf(surface, componentName, placement, importSource), ...composed]),
@@ -214,65 +224,77 @@ export function staticProjectionChildren(
 	return projectionTextContent(projection.statics);
 }
 
-// The surface that publishes a placed child: its own module, else the import its edge names.
+// The surface that publishes a placed child: the import its edge names, else its own module.
 export function childSurfaceOf(
 	surface: PrerenderDataSurface,
-	componentName: string,
 	importSource?: string,
 ): PrerenderDataSurface | undefined {
-	return surface.components[componentName]
-		? surface
-		: surface.imports[importSource ?? componentName];
+	return importSource ? surface.imports[importSource] : surface;
 }
 
 /**
- * Where a component's own `children` land inside ITS composition: the composed
- * children that enclose the projection, outermost first, truncated at the
- * innermost one that roots a widget. Composition placed those children there, so
- * the parts written into them belong to that root, not to the component the
- * consumer wrote. The CSR twin of the compiler's `marklessChildrenWidgetRoot`
- * marker: both read build-time chunk data, neither senses a rendered tree.
+ * Every composed link from a component's own template down to the slot that
+ * renders its `children`, outermost first. The seed pass runs all of them,
+ * because each one's body may write into the instance already open.
  */
-export function childrenProjectionChain(
+export function childrenForwardChain(
 	surface: PrerenderDataSurface,
 	componentName: string,
 	importSource?: string,
 ): ChildrenProjectionLink[] {
-	const own = childSurfaceOf(surface, componentName, importSource);
+	const own = childSurfaceOf(surface, importSource);
 	const definition = own?.components[componentName];
 	if (!own || !definition) return [];
 	const chunks = own.renderData.chunks.filter((chunk) => chunk.componentName === componentName);
 	const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
 	const edges = definition.edges ?? [];
 	const chain: ChildrenProjectionLink[] = [];
-	let found: ChildrenProjectionLink[] = [];
+	// A self-composing component's projection chunks reach themselves; how deep it
+	// unrolls is a render-time answer, so the build-time walk visits each once.
+	const walked = new Set<string>();
 	const walk = (chunkId: string): boolean => {
-		const chunk = byId.get(chunkId);
-		if (!chunk) return false;
-		for (const slot of chunk.slots) {
+		if (walked.has(chunkId)) return false;
+		walked.add(chunkId);
+		for (const slot of byId.get(chunkId)?.slots ?? []) {
 			if (slot.kind === 'text' && isOwnChildrenResidue(slot.residue)) return true;
 			if (slot.kind !== 'child-component' || !slot.projectionChunkId) continue;
 			const edge = edges.find((candidate) => candidate.id === slot.componentEdgeId);
 			if (!edge || edge.materialized) continue;
 			// Every link is written in this component's own template, nested only by projection.
-			chain.push({
-				edge,
-				surface: own,
-				definition,
-				rootsWidget:
-					widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0,
-			});
-			if (walk(slot.projectionChunkId)) {
-				const rooted = chain.map((link) => link.rootsWidget).lastIndexOf(true);
-				if (rooted >= 0) found = chain.slice(0, rooted + 1);
-				return true;
-			}
+			chain.push({ edge, surface: own, definition });
+			if (walk(slot.projectionChunkId)) return true;
 			chain.pop();
 		}
 		return false;
 	};
 	for (const chunk of chunks) if (chunk.kind === 'template' && walk(chunk.id)) break;
-	return found;
+	return chain;
+}
+
+/**
+ * Where a component's own `children` land inside ITS composition: that chain,
+ * truncated at the innermost link that roots a widget. Composition placed those
+ * children there, so the parts written into them belong to that root, not to the
+ * component the consumer wrote. The CSR twin of the compiler's
+ * `marklessChildrenWidgetRoot` marker: both read build-time chunk data, neither
+ * senses a rendered tree.
+ */
+export function childrenProjectionChain(
+	surface: PrerenderDataSurface,
+	componentName: string,
+	importSource?: string,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
+): ChildrenProjectionLink[] {
+	const chain = childrenForwardChain(surface, componentName, importSource);
+	// How deep a component that places its children inside itself unrolls is a render-time answer.
+	if (!chain[0] || within.includes(chain[0].definition)) return [];
+	const rooted = chain.findLastIndex(
+		({ edge, surface: own, definition }) =>
+			widgetRootsOf(own, edge.childComponentName, undefined, edge.importSource).length > 0 ||
+			childrenProjectionChain(own, edge.childComponentName, edge.importSource, [...within, definition])
+				.length > 0,
+	);
+	return chain.slice(0, rooted + 1);
 }
 
 /** That chain as the instance path it contributes, for the composition seam. */
@@ -280,8 +302,16 @@ export function childrenWidgetRootPath(
 	surface: PrerenderDataSurface,
 	componentName: string,
 	importSource?: string,
+	within: ReadonlyArray<PrerenderDataDefinition> = [],
 ): string {
-	return childrenProjectionChain(surface, componentName, importSource).at(-1)?.edge.symbolPrefix ?? '';
+	const root = childrenProjectionChain(surface, componentName, importSource, within).at(-1);
+	return root
+		? root.edge.symbolPrefix +
+				childrenWidgetRootPath(root.surface, root.edge.childComponentName, root.edge.importSource, [
+					...within,
+					root.definition,
+				])
+		: '';
 }
 
 // The one slot that renders the component's own `children` prop, raw.

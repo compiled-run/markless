@@ -1,17 +1,20 @@
+import type { Expression, Node, VariableDeclarator } from 'yuku';
 import { jsonSourceWithNonFiniteNumbers, STORAGE_RENDER_CONTEXT_READER } from '@markless/serializer';
 import type {
 	PublicRenderModuleInput,
 	SemanticElementRosterCount,
 	SemanticElementRosterPosition,
 } from '../../artifacts.ts';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { leadingName, namesIn } from '../../artifact-helpers/names.ts';
+import { childNodes, getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource } from '../../ast/source.ts';
 import {
 	stripAuthoredExpression,
 	stripAuthoredStatements,
 	strippedExpressionSource,
 } from './authored-strip.ts';
-import { isIgnorableJsxTextNode as isIgnorableTextNode } from '../../ast/tsrx.ts';
+import { codeBlockOf, isIgnorableJsxTextNode as isIgnorableTextNode } from '../../ast/tsrx.ts';
 import {
 	findSharedInstance,
 	resolveSharedInstanceGraphPath,
@@ -29,7 +32,8 @@ type GraphBinding = PublicRenderModuleInput['semanticGraph']['graphBindings'][nu
 const loweredFrameworkCalls = new Set(['computed', 'element', 'handler', 'storage']);
 
 // Same-named cells in sibling parts are distinct bindings, so a rendering
-// component only ever sees its own declaration plus the module-scope ones.
+// component only ever sees its own declaration plus the module-scope ones, never
+// what a shared() factory declares inside itself.
 function componentBindingMap(
 	input: PublicRenderModuleInput,
 	kind: GraphBinding['kind'],
@@ -37,7 +41,7 @@ function componentBindingMap(
 ): Map<string, GraphBinding> {
 	const bindings = new Map<string, GraphBinding>();
 	for (const binding of input.semanticGraph.graphBindings) {
-		if (binding.kind !== kind) continue;
+		if (binding.kind !== kind || binding.sharedDefinitionId !== undefined) continue;
 		if (binding.componentName !== undefined && binding.componentName !== componentName) continue;
 		bindings.set(binding.name, binding);
 	}
@@ -54,7 +58,7 @@ export function renderBodyLines(
 	bodySharedComputedLines: ReadonlyArray<string> = [],
 ): string[] {
 	const stateBindings = componentBindingMap(input, 'state', rootInfo.componentName);
-	const body = rootInfo.component.body as AnyNode | undefined;
+	const body = codeBlockOf(rootInfo.component);
 	const bodyNames = new Set(body ? childNodes(body).flatMap(declaredNames) : []);
 	// A module-scope storage() cell is read per request, so each render shadows the module's fallback local.
 	const moduleStorageLines = [
@@ -100,7 +104,7 @@ export function renderBodyLines(
 	);
 	for (const statement of childNodes(body)) {
 		if (isIgnorableTextNode(statement)) continue;
-		if (responseStatementStarts.has(statement.start as number)) continue;
+		if (responseStatementStarts.has(statement.start)) continue;
 		if (rootStatements.includes(statement)) {
 			if (statement !== rootStatements.at(-1)) continue;
 			if (!derivedSharedComputed) {
@@ -202,7 +206,7 @@ export function renderBodyLines(
 // instance: the assigned value replaces the factory initial for this render, so
 // the emitted body sets the graph node instead of an absent local.
 function sharedStateSeedLine(
-	statement: AnyNode,
+	statement: Node,
 	input: PublicRenderModuleInput,
 	stateValueFunctionName: string,
 	stateValuesName: string,
@@ -210,10 +214,10 @@ function sharedStateSeedLine(
 	componentName: string,
 ): string | null {
 	if (statement.type !== 'ExpressionStatement') return null;
-	const assignment = statement.expression as AnyNode | undefined;
-	if (assignment?.type !== 'AssignmentExpression' || assignment.operator !== '=') return null;
+	const assignment = statement.expression;
+	if (assignment.type !== 'AssignmentExpression' || assignment.operator !== '=') return null;
 
-	const target = expressionSource(assignment.left as AnyNode, input.source.source);
+	const target = expressionSource(assignment.left, input.source.source);
 	const resolved = resolveSharedInstanceGraphPath(target, input.semanticGraph, componentName);
 	if (!resolved) {
 		return callbackSlotSeedLine(
@@ -226,7 +230,7 @@ function sharedStateSeedLine(
 		);
 	}
 
-	const value = strippedExpressionSource(assignment.right as AnyNode, input.source.source, {
+	const value = strippedExpressionSource(assignment.right,input.source.source, {
 		filename: input.source.filename,
 		what: 'a shared-state seed value',
 	});
@@ -286,17 +290,21 @@ function callbackSlotSeedLine(
 }
 
 function isSharedInstanceAssignment(
-	statement: AnyNode,
+	statement: Node,
 	input: PublicRenderModuleInput,
 	sharedInstanceNames: ReadonlySet<string>,
 ): boolean {
 	if (statement.type !== 'ExpressionStatement' || sharedInstanceNames.size === 0) return false;
-	const assignment = statement.expression as AnyNode | undefined;
-	if (assignment?.type !== 'AssignmentExpression') return false;
+	const assignment = statement.expression;
+	if (assignment.type !== 'AssignmentExpression') return false;
 
-	const target = expressionSource(assignment.left as AnyNode, input.source.source);
-	const root = /^\s*([$A-Z_a-z][$\w]*)\s*[.[]/.exec(target ?? '')?.[1];
-	return !!root && sharedInstanceNames.has(root);
+	const target = expressionSource(assignment.left, input.source.source);
+	const root = leadingName(target);
+	return (
+		!!root &&
+		sharedInstanceNames.has(root) &&
+		/^\s*[.[]/.test(target.trimStart().slice(root.length))
+	);
 }
 
 function seedValueSource(
@@ -315,24 +323,21 @@ function seedValueSource(
 }
 
 function computedDeclarationLine(
-	statement: AnyNode,
+	statement: Node,
 	computedBindings: ReadonlyMap<string, GraphBinding>,
 	input: PublicRenderModuleInput,
 	stateValuesName: string,
 	componentName: string,
 ): string | null {
-	if (statement.type !== 'VariableDeclaration') return null;
-	const declarations = asNodes(statement.declarations);
-	if (declarations.length !== 1) return null;
-	const declaration = declarations[0]!;
-	const name = getIdentifierName(declaration.id as AnyNode | undefined);
+	const declaration = soleDeclarator(statement);
+	const name = getIdentifierName(declaration?.id);
 	const binding = name ? computedBindings.get(name) : undefined;
 	if (
 		!binding ||
 		binding.async === true ||
 		binding.asyncCapable === true ||
 		!binding.functionSource ||
-		!isFrameworkCall(declaration.init as AnyNode | undefined, 'computed')
+		!isFrameworkCall(declaration?.init, 'computed')
 	) {
 		return null;
 	}
@@ -407,20 +412,17 @@ function rosterCountDeclarationLine(
 }
 
 function stateDeclarationLine(
-	statement: AnyNode,
+	statement: Node,
 	stateBindings: ReadonlyMap<string, GraphBinding>,
 	stateValueFunctionName: string,
 	stateValuesName: string,
 	statePayloadName: string,
 	filename: string,
 ): string | null {
-	if (statement.type !== 'VariableDeclaration') return null;
-	const declarations = asNodes(statement.declarations);
-	if (declarations.length !== 1) return null;
-	const declaration = declarations[0]!;
-	const name = getIdentifierName(declaration.id as AnyNode | undefined);
+	const declaration = soleDeclarator(statement);
+	const name = getIdentifierName(declaration?.id);
 	const binding = name ? stateBindings.get(name) : undefined;
-	const init = declaration.init as AnyNode | undefined;
+	const init = declaration?.init;
 	if (
 		!binding ||
 		(!isFrameworkCall(init, 'state') && !(binding.storage && isFrameworkCall(init, 'storage')))
@@ -448,7 +450,7 @@ function stateDeclarationLine(
 // `const count = counterPair()` names the cell the helper's state() made for this
 // component: the render declares that cell, and never calls the helper.
 function helperStateDeclarationLine(
-	statement: AnyNode,
+	statement: Node,
 	componentName: string,
 	aliases: ReadonlyArray<{ readonly name: string; readonly target: string }>,
 	stateBindings: ReadonlyMap<string, GraphBinding>,
@@ -457,13 +459,9 @@ function helperStateDeclarationLine(
 	statePayloadName: string,
 	filename: string,
 ): string | null {
-	if (statement.type !== 'VariableDeclaration') return null;
-	const declarations = asNodes(statement.declarations);
-	if (declarations.length !== 1) return null;
-	const declaration = declarations[0]!;
-	const name = getIdentifierName(declaration.id as AnyNode | undefined);
-	const init = declaration.init as AnyNode | undefined;
-	const helperName = init?.type === 'CallExpression' ? frameworkCallName(init) : null;
+	const declaration = soleDeclarator(statement);
+	const name = getIdentifierName(declaration?.id);
+	const helperName = frameworkCallName(declaration?.init);
 	if (!name || !helperName) return null;
 	// The cell a helper call creates is named for the component, the local and the helper.
 	const prefix = `${componentName}_${name}_${helperName}_`;
@@ -485,12 +483,15 @@ function helperStateDeclarationLine(
 	return `let ${binding.name} = ${stateValueFunctionName}(${args.join(', ')});`;
 }
 
-function declaredNames(statement: AnyNode): string[] {
+function soleDeclarator(statement: Node): VariableDeclarator | undefined {
+	return statement.type === 'VariableDeclaration' && statement.declarations.length === 1
+		? statement.declarations[0]
+		: undefined;
+}
+
+function declaredNames(statement: Node): string[] {
 	if (statement.type !== 'VariableDeclaration') return [];
-	return asNodes(statement.declarations).flatMap((declaration) => {
-		const name = getIdentifierName(declaration.id as AnyNode | undefined);
-		return name ? [name] : [];
-	});
+	return statement.declarations.flatMap((declaration) => getIdentifierName(declaration.id) ?? []);
 }
 
 // A server render with a request, or a client render, reads the saved value; otherwise the fallback.
@@ -515,14 +516,12 @@ export function sharedInstanceLocalNames(
 }
 
 export function isSharedInstanceDeclaration(
-	statement: AnyNode,
+	statement: Node,
 	sharedInstanceNames: ReadonlySet<string>,
 ): boolean {
 	if (statement.type !== 'VariableDeclaration' || sharedInstanceNames.size === 0) return false;
-	const declarators = asNodes(statement.declarations);
-	if (declarators.length === 0) return false;
-	return declarators.every((declarator) => {
-		const name = getIdentifierName(declarator.id as AnyNode | undefined);
+	return statement.declarations.every((declarator) => {
+		const name = getIdentifierName(declarator.id);
 		return !!name && sharedInstanceNames.has(name);
 	});
 }
@@ -534,7 +533,7 @@ export function isSharedInstanceDeclaration(
  * a graph node id, so the declaration goes with it.
  */
 export function isSharedInstancePathAliasDeclaration(
-	statement: AnyNode,
+	statement: Node,
 	aliases: ReadonlyArray<{
 		readonly name: string;
 		readonly target: string;
@@ -545,48 +544,48 @@ export function isSharedInstancePathAliasDeclaration(
 	componentName?: string,
 ): boolean {
 	if (statement.type !== 'VariableDeclaration' || sharedInstanceNames.size === 0) return false;
-	const declarators = asNodes(statement.declarations);
-	if (declarators.length === 0) return false;
-	return declarators.every((declarator) => {
-		const name = getIdentifierName(declarator.id as AnyNode | undefined);
-		if (!name) return false;
-		return aliases.some(
-			(alias) =>
-				alias.name === name &&
-				alias.sharedDefinitionId === undefined &&
-				alias.componentName !== undefined &&
-				alias.componentName === componentName &&
-				sharedInstanceNames.has(splitStaticGraphPath(alias.target)[0] ?? ''),
+	return statement.declarations.every((declarator) => {
+		const names = patternIdentifiers(declarator.id).map((local) => local.name);
+		return (
+			names.length > 0 &&
+			names.every((name) =>
+				aliases.some(
+					(alias) =>
+						alias.name === name &&
+						alias.sharedDefinitionId === undefined &&
+						alias.componentName !== undefined &&
+						alias.componentName === componentName &&
+						sharedInstanceNames.has(splitStaticGraphPath(alias.target)[0] ?? ''),
+				),
+			)
 		);
 	});
 }
 
-function isStateDeclaration(statement: AnyNode): boolean {
+function isStateDeclaration(statement: Node): boolean {
 	return (
 		statement.type === 'VariableDeclaration' &&
-		asNodes(statement.declarations).some((declaration) => {
-			const init = declaration.init as AnyNode | undefined;
-			return isFrameworkCall(init, 'state') || isFrameworkCall(init, 'storage');
-		})
+		statement.declarations.some(
+			({ init }) => isFrameworkCall(init, 'state') || isFrameworkCall(init, 'storage'),
+		)
 	);
 }
 
-function isLoweredFrameworkDeclaration(statement: AnyNode): boolean {
-	if (statement.type !== 'VariableDeclaration') return false;
-	return asNodes(statement.declarations).some((declaration) => {
-		const init = declaration.init as AnyNode | undefined;
-		return !!frameworkCallName(init) && loweredFrameworkCalls.has(frameworkCallName(init)!);
-	});
+function isLoweredFrameworkDeclaration(statement: Node): boolean {
+	return (
+		statement.type === 'VariableDeclaration' &&
+		statement.declarations.some(({ init }) =>
+			loweredFrameworkCalls.has(frameworkCallName(init) ?? ''),
+		)
+	);
 }
 
-function isFrameworkCall(node: AnyNode | null | undefined, name: string): boolean {
+function isFrameworkCall(node: Expression | null | undefined, name: string): boolean {
 	return frameworkCallName(node) === name;
 }
 
-function frameworkCallName(node: AnyNode | null | undefined): string | null {
-	return node?.type === 'CallExpression'
-		? getIdentifierName(node.callee as AnyNode | undefined)
-		: null;
+function frameworkCallName(node: Expression | null | undefined): string | null {
+	return node?.type === 'CallExpression' ? getIdentifierName(node.callee) : null;
 }
 
 function indentLines(lines: ReadonlyArray<string>): string[] {
@@ -594,12 +593,12 @@ function indentLines(lines: ReadonlyArray<string>): string[] {
 }
 
 export function hasExecutableBodyStatements(
-	component: AnyNode,
-	root: AnyNode,
+	component: FunctionNode,
+	root: Node,
 	source: string,
 	sharedInstanceNames: ReadonlySet<string> = new Set(),
 ): boolean {
-	const body = component.body as AnyNode | undefined;
+	const body = codeBlockOf(component);
 	if (!body) return false;
 	for (const statement of childNodes(body)) {
 		if (isIgnorableTextNode(statement)) continue;
@@ -620,7 +619,7 @@ export function renderValuePreludeLines(
 	rootInfo: PublicRenderRoot,
 	demandedSources: ReadonlyArray<string>,
 ): string[] {
-	const body = rootInfo.component.body as AnyNode | undefined;
+	const body = codeBlockOf(rootInfo.component);
 	if (!body) return [];
 	const stateBindings = componentBindingMap(input, 'state', rootInfo.componentName);
 	const computedBindings = componentBindingMap(input, 'computed', rootInfo.componentName);
@@ -631,21 +630,20 @@ export function renderValuePreludeLines(
 	});
 	const demandedText = new Set(demandedSources);
 	const demandedNames = new Set<string>();
+	const declaresDemanded = (statement: Node) =>
+		declaredNames(statement).some((name) => demandedNames.has(name));
 	for (const source of demandedSources)
-		for (const match of source.matchAll(/\b[$A-Z_a-z][$\w]*\b/g)) demandedNames.add(match[0]);
+		for (const name of namesIn(source)) demandedNames.add(name);
 	let changed = true;
 	while (changed) {
 		changed = false;
 		for (const statement of statements) {
 			const source = expressionSource(statement, input.source.source);
 			if (!source) continue;
-			const identifiers = [...source.matchAll(/\b[$A-Z_a-z][$\w]*\b/g)].map((match) => match[0]);
+			const identifiers = namesIn(source);
 			const demanded =
 				statement.type === 'VariableDeclaration'
-					? asNodes(statement.declarations).some((declaration) => {
-							const name = getIdentifierName(declaration.id as AnyNode | undefined);
-							return !!name && demandedNames.has(name);
-						})
+					? declaresDemanded(statement)
 					: identifiers.some((name) => demandedNames.has(name));
 			if (!demanded || demandedText.has(source)) continue;
 			demandedText.add(source);
@@ -661,14 +659,11 @@ export function renderValuePreludeLines(
 	for (const statement of statements) {
 		if (isIgnorableTextNode(statement)) continue;
 		if (statement.type === 'VariableDeclaration') {
-			const declarations = asNodes(statement.declarations);
-			if (declarations.length === 1) {
-				const name = getIdentifierName(declarations[0]?.id as AnyNode | undefined);
-				const binding = name ? stateBindings.get(name) ?? computedBindings.get(name) : undefined;
-				if (binding) {
-					lines.push(`${binding.declarationKind ?? 'const'} ${binding.name}=read(${JSON.stringify(binding.id)},[]);`);
-					continue;
-				}
+			const name = getIdentifierName(soleDeclarator(statement)?.id);
+			const binding = name ? stateBindings.get(name) ?? computedBindings.get(name) : undefined;
+			if (binding) {
+				lines.push(`${binding.declarationKind ?? 'const'} ${binding.name}=read(${JSON.stringify(binding.id)},[]);`);
+				continue;
 			}
 			if (isLoweredFrameworkDeclaration(statement)) continue;
 			if (isSharedInstanceDeclaration(statement, sharedInstanceNames)) continue;
@@ -677,10 +672,7 @@ export function renderValuePreludeLines(
 		if (
 			source &&
 			(statement.type === 'VariableDeclaration'
-				? asNodes(statement.declarations).some((declaration) => {
-						const name = getIdentifierName(declaration.id as AnyNode | undefined);
-						return !!name && demandedNames.has(name);
-					})
+				? declaresDemanded(statement)
 				: [...demandedNames].some((name) => new RegExp(`\\b${name.replace(/[$]/g, '\\$&')}\\b`).test(source)))
 		)
 			lines.push(source);

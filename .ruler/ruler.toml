@@ -1,6 +1,6 @@
-# .ruler/ is the single source for agent rules, skills, and MCP servers.
-# `pnpm rules` (ruler apply) generates AGENTS.md, CLAUDE.md, skill copies,
-# and MCP configs. Generated files are COMMITTED (per ruler's team guidance)
+# .ruler/ is the single source for agent rules and skills.
+# `pnpm rules` (ruler apply) generates AGENTS.md, CLAUDE.md, and skill
+# copies. Generated files are COMMITTED (per ruler's team guidance)
 # so fresh clones and crew worktrees have guidance immediately; CI and the
 # pre-commit hook fail on drift between .ruler/ sources and generated files.
 default_agents = ["claude", "codex"]
@@ -10,17 +10,6 @@ enabled = false
 
 [skills]
 enabled = true
-
-[mcp]
-enabled = true
-merge_strategy = "merge"
-
-[mcp_servers.grep]
-url = "https://mcp.grep.app"
-
-[mcp_servers.chrome-devtools]
-command = "npx"
-args = ["-y", "chrome-devtools-mcp@1.5.0", "--headless", "--isolated"]
 
 [agents.claude]
 enabled = true

@@ -1,0 +1,204 @@
+import { protocolGlobalEvent } from '@markless/serializer/protocol-global-events';
+import {
+	FIELD_PROPERTIES,
+	type FieldProperty,
+	type FieldReads,
+} from '@markless/web/fns/field-properties';
+import type { Node } from 'yuku';
+import { isFunctionNode, staticKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
+import { bindingDeclaredAt, usedAs, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
+import type { WalkState } from './types.ts';
+
+type Reads = Set<FieldProperty>;
+
+export const FIELD_TAGS: ReadonlySet<string> = new Set(['input', 'textarea', 'select']);
+// The browser raises these on a field for every edit, so a handler that hands the event on is taken to read it.
+const EDIT_EVENTS = new Set(['input', 'change']);
+export const FOCUSED_FIELD_EVENTS: ReadonlySet<string> = new Set([
+	...EDIT_EVENTS,
+	'beforeinput',
+	'keydown',
+	'keypress',
+	'keyup',
+	'paste',
+]);
+// Raised at the form itself, whose value never changes under the visitor.
+const FORM_EVENTS: ReadonlySet<string> = new Set(['submit', 'reset', 'formdata']);
+const HANDED_ON: ReadonlyArray<FieldProperty> = ['value', 'checked'];
+// The value stays inside the expression: a test, a comparison or a discarded result.
+const KEEPS_VALUE: ReadonlySet<Node['type']> = new Set<Node['type']>([
+	'BinaryExpression',
+	'ExpressionStatement',
+	'IfStatement',
+	'UnaryExpression',
+	'WhileStatement',
+]);
+
+/**
+ * The properties of the event's own form field that a handler reads or writes: through `event.target` or
+ * `event.currentTarget`, a local that holds one, or an `element()` handle while the field has focus.
+ * Later typing changes them before a handler whose code arrives late has run.
+ */
+export function eventFieldReads(
+	semantic: ModuleSemantics,
+	handler: Node,
+	eventName: string,
+	hostTagName?: string,
+): ReadonlyArray<FieldProperty> {
+	const reads: Reads = new Set();
+	// What a component calls its own callback with need not be an event, so only a member read says it is one.
+	const handOn = () => {
+		if (hostTagName !== undefined && EDIT_EVENTS.has(eventName))
+			for (const property of HANDED_ON) reads.add(property);
+	};
+	if (!isFunctionNode(handler)) {
+		handOn();
+		return [...reads];
+	}
+	const hostMayBeField = hostTagName === undefined || FIELD_TAGS.has(hostTagName);
+	const seen = new Set<ModuleBinding>();
+
+	const eachUse = (name: Node, use: (node: Node) => void) => {
+		const binding = bindingDeclaredAt(semantic, name.start);
+		if (!binding || seen.has(binding)) return;
+		seen.add(binding);
+		for (const reference of binding.references)
+			if (!reference.inTypePosition && !reference.isWrite) use(reference.node);
+	};
+	const property = (name: string | null) => {
+		if (name === null) handOn();
+		else if ((FIELD_PROPERTIES as ReadonlyArray<string>).includes(name))
+			reads.add(name as FieldProperty);
+	};
+	// A pattern or a name that takes a value: destructured members, or the value under another name.
+	const taken = (
+		target: Node,
+		member: (name: string | null, into: Node) => void,
+		use: (node: Node) => void,
+	) => {
+		const pattern: Node = target.type === 'AssignmentPattern' ? target.left : target;
+		if (pattern.type === 'Identifier') return eachUse(pattern, use);
+		if (pattern.type !== 'ObjectPattern') return handOn();
+		for (const entry of pattern.properties) {
+			if (entry.type !== 'Property') handOn();
+			else member(staticKey(entry.key, entry.computed), entry.value);
+		}
+	};
+	const used = (
+		node: Node,
+		member: (name: string | null, at: Node) => void,
+		destructured: (name: string | null, into: Node) => void,
+		use: (node: Node) => void,
+	) => {
+		const { value, parent } = usedAs(semantic, node, true);
+		if (parent?.type === 'MemberExpression' && parent.object === value)
+			return member(staticKey(parent.property, parent.computed), parent);
+		if (parent?.type === 'VariableDeclarator' && parent.init === value)
+			return taken(parent.id, destructured, use);
+		if (parent?.type === 'CallExpression') {
+			const called = functionNamed(semantic, parent.callee);
+			const given = called?.params[parent.arguments.findIndex((argument) => argument === value)];
+			if (given && given.type !== 'RestElement') return taken(given, destructured, use);
+		}
+		if (parent && !KEEPS_VALUE.has(parent.type)) handOn();
+	};
+
+	const fieldMember = (name: string | null) => property(name);
+	const fieldUse = (node: Node): void => used(node, fieldMember, fieldMember, fieldUse);
+	const holdsField = (name: string | null) =>
+		name === 'target' || (name === 'currentTarget' && hostMayBeField);
+	const eventTaken = (name: string | null, into: Node) => {
+		if (holdsField(name)) taken(into, fieldMember, fieldUse);
+	};
+	const eventUse = (node: Node): void =>
+		used(node, (name, at) => holdsField(name) && fieldUse(at), eventTaken, eventUse);
+
+	const [event] = handler.params;
+	if (event) taken(event, eventTaken, eventUse);
+	const spans = FOCUSED_FIELD_EVENTS.has(eventName) ? reachedFunctionSpans(semantic, handler) : [];
+	for (const span of spans)
+		for (const { node, binding } of referencesWithin(semantic, span)) {
+			if (binding && holdsElementHandle(semantic, binding)) {
+				const { value, parent } = usedAs(semantic, node, true);
+				if (parent?.type === 'MemberExpression' && parent.object === value)
+					property(staticKey(parent.property, parent.computed));
+			}
+		}
+	return [...reads].sort();
+}
+
+/** `async` is set on a function another one names. */
+type Span = { readonly start: number; readonly end: number; readonly async?: boolean };
+
+function referencesWithin(semantic: ModuleSemantics, span: Span) {
+	return semantic.references.filter(
+		({ node }) => node.start >= span.start && node.end <= span.end,
+	);
+}
+
+/** A handler's own code and that of each function of this file it names, directly or through another. */
+export function reachedFunctionSpans(semantic: ModuleSemantics, handler: Span): ReadonlyArray<Span> {
+	const spans: Span[] = [handler];
+	for (const span of spans)
+		for (const { node } of referencesWithin(semantic, span)) {
+			const named = functionNamed(semantic, node);
+			if (named && !spans.some((seen) => seen.start <= named.start && named.end <= seen.end)) spans.push(named);
+		}
+	return spans;
+}
+
+/** Whether a handler's own run always makes the assignment whose target starts at `target`. */
+export function writesEachRun(semantic: ModuleSemantics, handler: Span, target: number): boolean {
+	let node: Node | undefined = semantic.references.find((reference) => reference.node.start === target)?.node;
+	let parent = node && semantic.parentOf(node);
+	while (parent?.type === 'MemberExpression' && parent.object === node) {
+		node = parent;
+		parent = semantic.parentOf(node);
+	}
+	if (parent?.type !== 'AssignmentExpression' || parent.left !== node) return false;
+	let run = usedAs(semantic, parent, true).parent;
+	if (run?.type === 'ExpressionStatement') run = semantic.parentOf(run);
+	if (
+		run?.type === 'BlockStatement' &&
+		run.body.every(({ type }) => type === 'ExpressionStatement' || type === 'VariableDeclaration')
+	)
+		run = semantic.parentOf(run);
+	return isFunctionNode(run) && run.start === handler.start && run.end === handler.end && !run.async;
+}
+
+// The function a name stands for: declared once in this file and never given another value.
+function functionNamed(semantic: ModuleSemantics, name: Node): FunctionNode | null {
+	if (name.type !== 'Identifier') return null;
+	const binding = semantic.referenceOf(name)?.binding;
+	const [declared, ...others] = binding?.declarations ?? [];
+	if (!binding || !declared || others.length > 0 || binding.references.some((reference) => reference.isWrite))
+		return null;
+	const parent = semantic.parentOf(declared);
+	if (parent?.type === 'VariableDeclarator') {
+		const held = unwrapTypeAssertion(parent.init);
+		return isFunctionNode(held) ? held : null;
+	}
+	return isFunctionNode(parent) && parent.id === declared ? parent : null;
+}
+
+function holdsElementHandle(semantic: ModuleSemantics, binding: ModuleBinding): boolean {
+	const [name] = binding.declarations;
+	const declarator = name && semantic.parentOf(name);
+	const call = declarator?.type === 'VariableDeclarator' ? unwrapTypeAssertion(declarator.init) : null;
+	if (call?.type !== 'CallExpression' || call.callee.type !== 'Identifier') return false;
+	const imported = semantic.referenceOf(call.callee)?.binding?.import;
+	return imported?.name === 'element' && imported.specifier === '@markless/core';
+}
+
+/** The `fieldReads` entry of an event record or a callback prop; a document or window event has no field of its own. */
+export function eventFieldReadsField(
+	handler: Node | undefined,
+	eventName: string,
+	hostTagName: string | undefined,
+	state: Pick<WalkState, 'semantic' | 'target'>,
+): FieldReads {
+	if (!handler || (state.target && state.target !== 'web')) return {};
+	if (protocolGlobalEvent(eventName) || FORM_EVENTS.has(eventName)) return {};
+	const fieldReads = eventFieldReads(state.semantic(), handler, eventName, hostTagName);
+	return fieldReads.length ? { fieldReads } : {};
+}

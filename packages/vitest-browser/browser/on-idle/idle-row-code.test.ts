@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../../src/index.ts';
 import { App as BranchRows } from './idle-branch-rows.tsrx';
+import { App as NestedList } from './idle-nested-list.tsrx';
 import { App } from './idle-wakes-list.tsrx';
 
 type MintLoad = (...args: unknown[]) => Promise<unknown>;
@@ -115,4 +116,18 @@ test('rows holding an @if leave their row code until the reader acts after an id
 	expect(container.querySelector('[data-task="x"] [data-badge]')).toBe(first);
 	expect(shown(container, 'data-group')).toEqual(['βGuide', 'Other']);
 	expect(rowCode!.loads).toBeGreaterThan(0);
+});
+
+test('a list inside a row an onIdle write adds shows its rows before the reader acts', async () => {
+	idle = holdIdle();
+	const container = (await renderSSR(NestedList)).container as HTMLElement;
+	await expect
+		.poll(() => {
+			idle!.release();
+			return container.querySelector('[data-shelf]');
+		})
+		.not.toBeNull();
+	await expect
+		.poll(() => Array.from(container.querySelectorAll('[data-book]'), (book) => book.textContent))
+		.toEqual(['Emma', 'Dune']);
 });

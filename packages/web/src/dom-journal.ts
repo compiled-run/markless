@@ -117,7 +117,7 @@ export function applyDomJournalEntries(
 		}
 
 		if (entry.type === 'setProp') {
-			setProp(target, entry.name, entry.value);
+			if (!marklessControlWriteHeld(target, entry)) (target as unknown as Record<string, unknown>)[entry.name] = entry.value;
 			continue;
 		}
 
@@ -169,11 +169,6 @@ function setAttr(target: unknown, name: string, value: unknown): void {
 function readAttribute(element: DomJournalApplyTarget, name: string): string | null | undefined {
 	const read = (element as { getAttribute?: (name: string) => string | null }).getAttribute;
 	return typeof read === 'function' ? read.call(element, name) : undefined;
-}
-
-function setProp(target: unknown, name: string, value: unknown): void {
-	if (marklessControlWriteHeld(target, name, value)) return;
-	(target as Record<string, unknown>)[name] = value;
 }
 
 function insertRange(anchor: unknown, fragment: unknown): void {

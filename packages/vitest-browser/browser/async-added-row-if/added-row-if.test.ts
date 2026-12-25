@@ -4,6 +4,8 @@ import ImportedRows from './imported-rows.tsrx';
 import LocalRows from './local-rows.tsrx';
 import PlainRows from './plain-rows.tsrx';
 import PropFixedRows from './prop-fixed-rows.tsrx';
+import PropHandlerRows from './prop-handler-rows.tsrx';
+import PropItemRows from './prop-item-rows.tsrx';
 import PropRows from './prop-rows.tsrx';
 
 // Component rows in a keyed @for over an async value inside @try, each row holding @if blocks:
@@ -155,15 +157,70 @@ test('SSR: rows from a plain state list (control)', async () => {
 	await rowsOpenTheirBlocks('own');
 });
 
-// A child given changing open state as a prop, whose open block holds a nested @if, cannot be rebuilt when the
-// prop changes. Dev refuses it with the build's message instead of serving a page whose first press throws.
-test('the dev server refuses rows whose child @if a changing prop decides, with the build message', async () => {
-	const response = await fetch(`${new URL('./prop-handler-rows.tsrx', import.meta.url).href}?import`);
-	expect(response.status).toBe(500);
-	expect(await response.text()).toMatch(
-		/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*prop-handler-rows\.tsrx: \\u003cNoteBlock>: this @if \(open\) cannot be rebuilt when open changes because it holds a branch binding\. Its test reads the prop `open`, and \\u003cRow> in .*prop-handler-rows\.tsrx passes it `note`, which changes\./,
-	);
-	await expect(import('./prop-handler-rows.tsrx')).rejects.toThrow(/Failed to fetch dynamically imported module/);
+// The nested block's state belongs to the child, so it outlives the outer block closing.
+async function nestedBlockOpensAndCloses(index: number) {
+	press(index, '[data-expand]');
+	await expect.poll(markAt(index)).toBe('n');
+	press(index, '[data-deeper]');
+	await expect.poll(markAt(index)).toBe('nd');
+	press(index, '[data-close]');
+	await expect.poll(markAt(index)).toBe('c');
+	press(index, '[data-expand]');
+	await expect.poll(markAt(index)).toBe('nd');
+	press(index, '[data-deeper]');
+	await expect.poll(markAt(index)).toBe('n');
+	press(index, '[data-expand]');
+	await expect.poll(markAt(index)).toBe('c');
+}
+
+async function handlerRowsOpenTheirBlocks() {
+	await expect.poll(marks(3)).toBe(closedRows(3));
+	await nestedBlockOpensAndCloses(0);
+	press(0, '[data-expand]');
+	await expect.poll(markAt(0)).toBe('n');
+	pressPage('[data-add]');
+	await expect.poll(marks(4)).toBe(closedRows(4, 'n'));
+	await nestedBlockOpensAndCloses(3);
+	press(1, '[data-like]');
+	await expect.poll(() => row(1).querySelector('[data-likes]')!.textContent).toBe('1');
+	await nestedBlockOpensAndCloses(1);
+	expect(markAt(0)()).toBe('n');
+	expect(pageErrors).toEqual([]);
+}
+
+test('CSR: rows from an async list, nested blocks drawn by a child given the open state as a prop', async () => {
+	await render(PropHandlerRows);
+	await handlerRowsOpenTheirBlocks();
+});
+
+test('SSR: rows from an async list, nested blocks drawn by a child given the open state as a prop', async () => {
+	await renderSSR(PropHandlerRows);
+	await handlerRowsOpenTheirBlocks();
+});
+
+// A child given a value off its own row's item opens its block in the row it stands in, and keeps what it holds.
+async function itemOpensTheBlock() {
+	await expect.poll(marks(3)).toBe('c c c (3 of 3)');
+	const block = row(0).querySelector('p');
+	pressPage('[data-like]');
+	await expect.poll(marks(3)).toBe('n c c (3 of 3)');
+	press(0, '[data-deeper]');
+	await expect.poll(markAt(0)).toBe('nd');
+	pressPage('[data-like]');
+	await expect.poll(() => row(0).querySelector('[data-note]')!.getAttribute('data-likes')).toBe('2');
+	expect(markAt(0)()).toBe('nd');
+	expect(row(0).querySelector('p')).toBe(block);
+	expect(pageErrors).toEqual([]);
+}
+
+test('CSR: rows whose child @if a value off the row item decides open their block in place', async () => {
+	await render(PropItemRows);
+	await itemOpensTheBlock();
+});
+
+test('SSR: rows whose child @if a value off the row item decides open their block in place', async () => {
+	await renderSSR(PropItemRows);
+	await itemOpensTheBlock();
 });
 
 async function fixedRowsOpen() {

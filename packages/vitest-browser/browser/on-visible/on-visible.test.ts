@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
 import VisibleArmOpen from './visible-arm-open.tsrx';
 import VisibleArm from './visible-arm.tsrx';
+import VisibleCallback from './visible-callback.tsrx';
 import VisiblePage from './visible-page.tsrx';
 import VisibleRows from './visible-rows.tsrx';
 
@@ -19,6 +20,8 @@ for (const mode of ['csr', 'ssr'] as const) {
 			mode === 'csr' ? csr(VisibleArm) : (await renderSSR(VisibleArm)).container,
 		open: async () =>
 			mode === 'csr' ? csr(VisibleArmOpen) : (await renderSSR(VisibleArmOpen)).container,
+		callback: async () =>
+			mode === 'csr' ? csr(VisibleCallback) : (await renderSSR(VisibleCallback)).container,
 		rows: async () =>
 			mode === 'csr' ? csr(VisibleRows) : (await renderSSR(VisibleRows)).container,
 	};
@@ -28,6 +31,11 @@ for (const mode of ['csr', 'ssr'] as const) {
 		await expect.poll(() => container.querySelector('[data-visible]')?.textContent).toBe('yes');
 		await settle();
 		expect(seen(container)).toBe('1');
+	});
+
+	test(`${mode}: onVisible given a callback prop by name calls the parent's function`, async () => {
+		const container = await mount.callback();
+		await expect.poll(() => seen(container)).toBe('1');
 	});
 
 	test(`${mode}: onVisible inside an @if arm runs once the arm mounts, and again when it remounts`, async () => {

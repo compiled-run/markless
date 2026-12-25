@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { ASYNC_PROTOCOL_VERSION, STORAGE_PROTOCOL_VERSION } from '@markless/serializer';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
 import { marklessWriteScalar } from '../../web/src/fns/write-scalar.ts';
 import { marklessUpdateText } from '../../web/src/fns/update-text.ts';
 import { marklessWhenLoaded } from '../../web/src/fns/resident-load.ts';
@@ -92,6 +93,34 @@ test('a full-resume wake whose page an in-place navigation swapped while its cod
 	expect(await wake()).toEqual({ resumed: 1, adopted: 1 });
 	expect(await wake('@markless/core/web/resume')).toEqual({ resumed: 0, adopted: 1 });
 	expect(await wake('@markless/web/fns/streamed-arms')).toEqual({ resumed: 0, adopted: 0 });
+});
+
+test('a wake whose page was swapped while the code of its records loaded writes none of them into the next page', async () => {
+	const source = emitResumeModule({ ...baseInput, needsFullResume: true, linkedRowComponents: true, renderDataId: 'virtual:render', compiledRecordsId: 'virtual:records' })
+		.replace(/^import .*;$/gm, '')
+		.replace(/export /g, '')
+		.replace(/\bimport\(/g, 'loadModule(');
+	const written = async (swaps: boolean) => {
+		const root: Record<string, unknown> = {
+			__mL: {},
+			querySelector: () => ({ textContent: COMPILED_RECORDS_MARK }),
+		};
+		const pages: unknown[] = [];
+		const loadModule = async (id: string) => {
+			if (swaps && id === 'virtual:records') root.__mL = {};
+			return {
+				marklessWriteRecords: () => pages.push(root.__mL),
+				resumeFromPayloadDocument: async () => ({ runtime: { dispatch: async () => undefined } }),
+			};
+		};
+		const resume = new Function('loadModule', `${source}\nreturn resumeContainerEvent;`)(loadModule) as (
+			input: unknown,
+		) => Promise<void>;
+		await resume({ root, event: { type: 'click' } });
+		return pages.length;
+	};
+	expect(await written(false)).toBe(1);
+	expect(await written(true)).toBe(0);
 });
 
 // The execution log forwards a click that leaves the page only to record it; booting the runtime then fetches its code for a page about to go.
@@ -545,6 +574,17 @@ test('emitSourceModule carries compiled inline variants only on server artifacts
 	expect(server).toContain('inlineResumerSources:');
 	expect(server).toContain(JSON.stringify(inlineResumerSources));
 	expect(client).not.toContain('inlineResumerSources:');
+});
+
+test('only a page placing a component with an @if, @switch or @try loads the code that gives its records an instance', () => {
+	const composed = { ...baseInput, symbolRoutes: [{ prefix: 'c0:', importSource: './child.tsrx' }] };
+	const install = 'installMarklessComposedArmRecords();';
+
+	expect(emitResumeModule({ ...composed, placedBlocks: true })).toContain(install);
+	expect(emitResumeModule(composed)).not.toContain(install);
+
+	expect(emitSourceModule({ ...composed, directCsr: true, placedBlocks: true })).toContain(install);
+	expect(emitSourceModule({ ...composed, directCsr: true })).not.toContain(install);
 });
 
 test('composed pages resolve scalar hosts only through served locators', () => {
@@ -1010,9 +1050,8 @@ test('a CSR mount installs the reconcile plane only when the payload carries com
 // sync computed's re-derive) run on every resumed page, so if either wrote
 // `import('@markless/web/fns/roster-resume')` every app would emit its chunk -
 // and, because the preload planner is exhaustive over dynamic edges, fetch it.
-// Writing the specifier here instead keeps it out of a build whose payload has
-// no computed nodes, which is exactly a payload that can hold no roster
-// derivation. Measured on the music-player-ssr fixture: naming it from the
+// Writing the specifier here instead keeps it out of a build in which no
+// computed reads an element() roster, however many other computeds it has. Measured on the music-player-ssr fixture: naming it from the
 // runtime cost 1,423 gzip on page-load download, almost none of it code.
 test('the live-roster loader is named only where a roster derivation can exist', () => {
 	const withComputed = emitResumeModule({
@@ -1023,9 +1062,8 @@ test('the live-roster loader is named only where a roster derivation can exist',
 			computed: [{ graphNodeId: 'computed:rows', dependencies: [] }],
 		},
 	});
-	expect(withComputed).toContain(
-		"globalThis.__marklessRosterResume ??= () => import('@markless/web/fns/roster-resume');",
-	);
+	expect(withComputed).toContain('installMarklessDerivedReconcile();');
+	expect(withComputed).not.toContain('roster-resume');
 
 	expect(
 		emitResumeModule({
@@ -1052,14 +1090,14 @@ test('the live-roster loader is named only where a roster derivation can exist',
 
 	// A CSR mount evaluates no resume module, so its rows would never be
 	// renumbered without the same line on the client source module.
-	expect(emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: true })).toContain(
+	expect(emitSourceModule({ ...baseInput, directCsr: true, rosterDerivation: true })).toContain(
 		"globalThis.__marklessRosterResume ??= () => import('@markless/web/fns/roster-resume');",
 	);
 	expect(
-		emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: false }),
+		emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: true }),
 	).not.toContain('roster-resume');
 	expect(
-		emitSourceModule({ ...baseInput, environment: 'server', hasComputedState: true }),
+		emitSourceModule({ ...baseInput, environment: 'server', rosterDerivation: true }),
 	).not.toContain('roster-resume');
 });
 
@@ -1141,6 +1179,23 @@ test('only rows holding an @if of their own install the row-branch loader', () =
 	expect(
 		emitResumeModule({ ...baseInput, runtimeDemandMap: building, linkedRowBranches: true }),
 	).toContain(loader);
+});
+
+test('only rows holding text beside other nodes install the row-text loader, beside any row @if', () => {
+	const loader = "import('@markless/web/fns/row-text-runs')";
+	const building = ['web/repeat-runtime', 'web/resume-keyed-repeats', 'web/fns/row-mint'];
+	const runs = repeatDemandMap([...building, 'web/fns/row-text-runs']);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: runs })).toContain(loader);
+	expect(emitSourceModule({ ...baseInput, environment: 'client', runtimeDemandMap: runs })).toContain(loader);
+	expect(emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building) })).not.toContain(loader);
+	expect(
+		emitResumeModule({ ...baseInput, runtimeDemandMap: repeatDemandMap(building), linkedRowTextRuns: true }),
+	).toContain(loader);
+	const both = emitResumeModule({
+		...baseInput,
+		runtimeDemandMap: repeatDemandMap([...building, 'web/fns/row-text-runs', 'web/fns/row-branch-mint']),
+	});
+	expect(rowPartNames(both)).toEqual(['branches', 'textRuns']);
 });
 
 test('only a repeat whose @empty arm shows a live value installs the empty-arm loader, beside any row @if', () => {

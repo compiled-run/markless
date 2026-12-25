@@ -1,6 +1,24 @@
 import { expect, test } from 'vitest';
-import { cleanup, renderSSR } from '../src/index.ts';
+import { cleanup, render, renderSSR } from '../src/index.ts';
 import App from './fixtures/component-wrapped-rows.tsrx';
+import CardPage from './fixtures/rows-in-a-card.tsrx';
+
+// A dropped row leaves from its own place, whatever the card draws around its children.
+async function dropsTheRightRow({ container }: { readonly container: ParentNode }) {
+	const cards = () => [...container.querySelectorAll('section')].map((card) => [...card.children].map((child) => child.textContent));
+	const click = (name: string) => container.querySelector<HTMLElement>(`[data-${name}]`)!.click();
+	click('drop');
+	await expect.poll(cards).toEqual([['heading', 'b', 'c', 'foot'], ['heading', 'b', 'c', 'foot']]);
+	click('heading');
+	await expect.poll(cards).toEqual([['b', 'c', 'foot'], ['heading', 'b', 'c', 'foot']]);
+	click('drop');
+	await expect.poll(cards).toEqual([['c', 'foot'], ['heading', 'c', 'foot']]);
+	await cleanup();
+}
+
+test('CSR: rows passed to a card leave from their own place', async () => dropsTheRightRow(await render(CardPage)));
+
+test('SSR: rows passed to a card leave from their own place', async () => dropsTheRightRow(await renderSSR(CardPage)));
 
 // Ledger need 6, link 4 (dashboard-migration): pages that compose ANY component
 // must still SSR keyed-repeat rows and dispatch row events after resume.

@@ -4,6 +4,7 @@ import {
 	componentEdgeSymbolRoutes,
 	importedSymbolRoutes,
 } from '../src/component-edge-instance.ts';
+import { parseModule } from '../src/js-ast.ts';
 import { sameModuleSsrComponentNames } from '../src/passes/public-render/same-module.ts';
 
 // T055: a PLAIN component (no shared(), no widget) that composes ITSELF behind a
@@ -88,7 +89,7 @@ export default function Page() @{
 	<main><Node depth={3} /></main>
 }
 
-export function Node({ depth }) @{
+function Node({ depth }) @{
 	<div data-node data-depth={depth}>
 		@if (depth > 1) {
 			<Leaf depth={depth - 1} />
@@ -136,9 +137,9 @@ test('the semantic graph plans the self edge, and no pass refuses the cycle', as
 });
 
 test.each([
-	['tree', selfComposing],
-	['alternate', alternateSelfComposing],
-])('public render binds the root as its own child surface (%s)', async (_name, source) => {
+	['TreeNode', selfComposing],
+	['Crumb', alternateSelfComposing],
+])('public render binds the root as its own child surface (%s)', async (rootName, source) => {
 	const compiled = await compile(source);
 	const emitted = compiled.publicRenderModule.ssrModuleSource ?? '';
 
@@ -153,7 +154,11 @@ test.each([
 	// The root is still not one of the module's same-module CHILD components: it
 	// is reached as itself, not emitted a second time under a child name.
 	expect(
-		sameModuleSsrComponentNames(compiled as never, { type: 'Program' } as never, 'TreeNode'),
+		sameModuleSsrComponentNames(
+			compiled as never,
+			parseModule(source, 'src/tree-node.tsrx'),
+			rootName,
+		),
 	).toEqual([]);
 });
 
@@ -248,6 +253,16 @@ test('one call site with no recursion still folds its constant', async () => {
 
 	expect(slot?.routes.map((route) => route.kind)).toEqual(['compiler-known-constant']);
 	expect(derive?.source).toContain('3 > 1');
+});
+
+test('an exported component folds no constant: another module may place it with its own value', async () => {
+	const compiled = await compile(foldableNoRecursion.replace('function Node', 'export function Node'), 'src/page.tsrx');
+	const derive = compiled.symbolModules.modules.find(
+		(candidate) => candidate.kind === 'sync-computed-derive',
+	);
+
+	expect(depthSlot(compiled, 'sync-computed-derive')?.exportedOwner).toBe(true);
+	expect(derive?.source).toContain('context.capture.read(');
 });
 
 test('the non-recursive derive keeps its folded bytes exactly', async () => {

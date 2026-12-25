@@ -1,20 +1,30 @@
-import { getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import type { Node } from 'yuku';
+import { getIdentifierName, walkNode } from '../../ast/nodes.ts';
 import type { SemanticComponentRowRead } from '../../artifacts.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import type { WalkState } from './types.ts';
 
+/** Whether an expression reads an enclosing `@for` row's item or index anywhere in it. */
+export function readsRowItem(expression: Node, state: WalkState): boolean {
+	let reads = rowItemRead(expression, state) !== null;
+	walkNode(expression, (child) => {
+		if (!reads && child.type === 'Identifier' && rowItemRead(child, state)) reads = true;
+	});
+	return reads;
+}
+
 /** The enclosing `@for` row an expression reads as a plain member path (`row`, `row.id`, `row?.owner.name`), or null. */
-export function rowItemRead(expression: AnyNode, state: WalkState): SemanticComponentRowRead | null {
+export function rowItemRead(expression: Node, state: WalkState): SemanticComponentRowRead | null {
 	const path: string[] = [];
-	let current: AnyNode | undefined = expression.type === 'ChainExpression' ? (expression.expression as AnyNode) : expression;
-	while (current?.type === 'MemberExpression') {
-		const property = current.computed === true ? null : getIdentifierName(current.property as AnyNode);
+	let current: Node = expression.type === 'ChainExpression' ? expression.expression : expression;
+	while (current.type === 'MemberExpression') {
+		const property = current.computed ? null : getIdentifierName(current.property);
 		if (!property) return null;
 		path.unshift(property);
-		current = current.object as AnyNode;
+		current = current.object;
 	}
-	const root = current?.type === 'Identifier' ? getIdentifierName(current) : null;
-	if (!root || typeof current?.start !== 'number') return null;
+	if (current.type !== 'Identifier') return null;
+	const root = current.name;
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, current.start);
 	if (symbolId === null) return null;

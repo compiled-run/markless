@@ -1,5 +1,9 @@
-import { asNodes, isNode, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
+import type { ForInStatement, ForOfStatement, Identifier, Node, VariableDeclarator } from 'yuku';
+import { is } from 'yuku/utils';
+import { memberStep } from '../../artifact-helpers/names.ts';
+import { asNodes, isFunctionNode, memberKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { codeBlockOf } from '../../ast/tsrx.ts';
 import {
 	graphBindingMap,
 	resolveGraphPath,
@@ -7,12 +11,10 @@ import {
 	splitStaticGraphPath,
 } from '../../artifact-helpers/graph-paths.ts';
 import type { SemanticWriteThrough } from '../../artifacts.ts';
-import { resolvedSymbolAt } from './collect-expressions.ts';
-import type { ModuleSemantics } from './shared-ast.ts';
+import { readRoot, resolvedSymbolAt } from './collect-expressions.ts';
+import type { ModuleBinding as Binding, ModuleSemantics } from './shared-ast.ts';
 import { stateValueShape } from './state-value-shape.ts';
 import type { WalkState } from './types.ts';
-
-type Binding = ModuleSemantics['bindings'][number];
 
 /** What a local declared inside a handler, callback or attach body holds. */
 type LocalOrigin =
@@ -75,7 +77,7 @@ export const COPYING_METHODS = new Set([
 
 // Decided by the binding the root resolves to; undefined leaves component-scoped and module names to the name-based rules.
 export function writeThroughLocal(
-	target: AnyNode,
+	target: Node,
 	state: WalkState,
 	operation: 'assign' | 'update' | 'call' | 'delete',
 ): SemanticWriteThrough | undefined {
@@ -84,11 +86,14 @@ export function writeThroughLocal(
 	if (!root) return undefined;
 
 	const semantic = state.semantic();
-	const binding = bindingAt(semantic, root.start as number);
+	const binding = bindingAt(semantic, root.start);
 	if (!binding || !isNestedFunctionLocal(binding, state)) return undefined;
+	// Naming a local again changes no value it was read from.
+	if (target.type === 'Identifier' && (operation === 'assign' || operation === 'update'))
+		return { kind: 'local', local: binding.name };
 
 	const origin = originOfBinding(binding, state, new Set());
-	const segments = staticMemberSegments(target, state.source);
+	const segments = staticMemberSegments(target);
 	if (origin.kind === 'plain') return { kind: 'local', local: binding.name };
 	if (origin.kind === 'container') {
 		const ownMember = (segments?.length ?? 0) <= (operation === 'call' ? 0 : 1);
@@ -150,12 +155,12 @@ export function writeThroughLocal(
 // The write finds each enclosing element again by name, so the name must still mean that unreassigned local there.
 function lostEnclosingStep(
 	enclosing: ReadonlyArray<EnclosingElement>,
-	writeRoot: AnyNode,
+	writeRoot: Node,
 	state: WalkState,
 ): EnclosingElement | undefined {
 	if (enclosing.length === 0) return undefined;
 	const semantic = state.semantic();
-	const node = semantic.nodeAt(writeRoot.start as number);
+	const node = semantic.nodeAt(writeRoot.start);
 	const from = node ? semantic.scopeOf(node) : null;
 	return enclosing.find((step) => {
 		const binding = from && from.lookup(step.anchor);
@@ -163,55 +168,22 @@ function lostEnclosingStep(
 	});
 }
 
-function rootIdentifier(target: AnyNode): AnyNode | null {
-	let cursor: AnyNode | undefined = target;
-	while (cursor) {
-		if (cursor.type === 'Identifier') return typeof cursor.start === 'number' ? cursor : null;
-		if (cursor.type === 'MemberExpression') cursor = cursor.object as AnyNode | undefined;
-		else if (cursor.type === 'ChainExpression')
-			cursor = cursor.expression as AnyNode | undefined;
-		else {
-			const unwrapped = unwrapTypeAssertion(cursor);
-			if (unwrapped === cursor) return null;
-			cursor = unwrapped;
-		}
-	}
-	return null;
+function rootIdentifier(target: Node): Identifier | null {
+	const root = readRoot(target);
+	return root.type === 'Identifier' ? root : null;
 }
 
 // The property names after the root, or null when one of them is computed at runtime.
-function staticMemberSegments(target: AnyNode, source: string): string[] | null {
+function staticMemberSegments(target: Node): string[] | null {
 	const segments: string[] = [];
-	let cursor: AnyNode | undefined = target;
-	while (cursor && cursor.type !== 'Identifier') {
-		if (cursor.type === 'MemberExpression') {
-			const key = staticMemberKey(cursor, source);
-			if (key === null) return null;
-			segments.unshift(key);
-			cursor = cursor.object as AnyNode | undefined;
-		} else if (cursor.type === 'ChainExpression') {
-			cursor = cursor.expression as AnyNode | undefined;
-		} else {
-			const unwrapped = unwrapTypeAssertion(cursor);
-			if (unwrapped === cursor) return null;
-			cursor = unwrapped;
-		}
+	let cursor = unwrapExpression(target);
+	while (cursor.type === 'MemberExpression') {
+		const key = memberKey(cursor);
+		if (key === null) return null;
+		segments.unshift(key);
+		cursor = unwrapExpression(cursor.object);
 	}
-	return segments;
-}
-
-function staticMemberKey(member: AnyNode, source: string): string | null {
-	const property = member.property as AnyNode | undefined;
-	if (!property) return null;
-	if (member.computed !== true) return typeof property.name === 'string' ? property.name : null;
-	if (
-		property.type === 'Literal' &&
-		(typeof property.value === 'string' || typeof property.value === 'number')
-	) {
-		return String(property.value);
-	}
-	const text = expressionSource(property, source);
-	return /^\d+$/.test(text) ? text : null;
+	return cursor.type === 'Identifier' ? segments : null;
 }
 
 function bindingAt(semantic: ModuleSemantics, offset: number): Binding | null {
@@ -224,7 +196,7 @@ function isNestedFunctionLocal(binding: Binding, state: WalkState): boolean {
 	let innermost = true;
 	for (const scope of binding.scope.ancestors()) {
 		if (scope.kind !== 'function') continue;
-		const component = isComponentFunction(scope.node as unknown as AnyNode);
+		const component = isComponentFunction(scope.node);
 		if (innermost) {
 			if (component) return false;
 			innermost = false;
@@ -235,14 +207,13 @@ function isNestedFunctionLocal(binding: Binding, state: WalkState): boolean {
 	return false;
 }
 
-export function isComponentFunction(node: AnyNode): boolean {
-	return (node.body as AnyNode | undefined)?.type === 'JSXCodeBlock';
+export function isComponentFunction(node: Node): boolean {
+	return isFunctionNode(node) && codeBlockOf(node) !== null;
 }
 
 // A destructured alias recorded for this very declaration already resolves through the graph.
 function isRecordedAlias(binding: Binding, state: WalkState): boolean {
-	const declaration = binding.declarations[0] as unknown as AnyNode | undefined;
-	const start = declaration?.start;
+	const start = binding.declarations[0]?.start;
 	return state.graph.aliases.some(
 		(alias) => alias.name === binding.name && alias.sourceSpan?.start === start,
 	);
@@ -252,27 +223,17 @@ function originOfBinding(binding: Binding, state: WalkState, seen: Set<number>):
 	if (seen.has(binding.id)) return { kind: 'plain' };
 	seen.add(binding.id);
 	const semantic = state.semantic();
-	const declaration = binding.declarations[0] as unknown as AnyNode | undefined;
+	const declaration = binding.declarations[0];
 	if (!declaration) return { kind: 'plain' };
-	const parent = semantic.parentOf(declaration as never) as unknown as AnyNode | null;
+	const parent = semantic.parentOf(declaration);
 	if (!parent) return { kind: 'plain' };
-	if (PATTERN_NODES.has(parent.type ?? ''))
-		return destructuredOrigin(parent, binding, state, seen);
+	if (is.oneOf(parent, PATTERN_NODES)) return destructuredOrigin(parent, binding, state, seen);
 
 	if (parent.type === 'VariableDeclarator' && parent.id === declaration) {
-		const init = parent.init as AnyNode | undefined;
-		const declarationNode = semantic.parentOf(parent as never) as unknown as AnyNode | null;
-		const loop =
-			declarationNode &&
-			(semantic.parentOf(declarationNode as never) as unknown as AnyNode | null);
-		if (
-			loop &&
-			(loop.type === 'ForOfStatement' || loop.type === 'ForInStatement') &&
-			loop.left === declarationNode
-		) {
-			if (loop.type === 'ForInStatement') return { kind: 'plain' };
-			return elementOrigin(loop.right as AnyNode | undefined, binding, state, seen);
-		}
+		const { init } = parent;
+		const loop = loopDeclaring(parent, semantic);
+		if (loop?.type === 'ForInStatement') return { kind: 'plain' };
+		if (loop) return elementOrigin(loop.right, binding, state, seen);
 		if (!init) return { kind: 'plain' };
 		const origin = originOfExpression(init, state, seen);
 		if (origin.kind === 'plain') return storedStateOrigin(binding, state, seen);
@@ -286,78 +247,75 @@ function originOfBinding(binding: Binding, state: WalkState, seen: Set<number>):
 	}
 
 	if (isFunctionNode(parent)) {
-		const params = asNodes(parent.params);
-		const index = params.indexOf(declaration);
-		const call = semantic.parentOf(parent as never) as unknown as AnyNode | null;
-		if (index < 0 || call?.type !== 'CallExpression') return { kind: 'plain' };
-		if (asNodes(call.arguments)[0] !== parent) return { kind: 'plain' };
-		const callee = unwrapTypeAssertion(call.callee as AnyNode | undefined);
-		if (callee?.type !== 'MemberExpression' || callee.computed === true)
-			return { kind: 'plain' };
-		const method = (callee.property as AnyNode | undefined)?.name;
+		const called = methodCallingBack(parent, semantic);
+		if (!called) return { kind: 'plain' };
+		const { method, receiver } = called;
 		const elementIndex = method === 'reduce' || method === 'reduceRight' ? 1 : 0;
-		if (typeof method !== 'string' || index !== elementIndex) return { kind: 'plain' };
+		if (parent.params[elementIndex] !== declaration) return { kind: 'plain' };
 		if (!ELEMENT_CALLBACK_METHODS.has(method) && elementIndex === 0) return { kind: 'plain' };
-		return elementOrigin(callee.object as AnyNode | undefined, binding, state, seen);
+		return elementOrigin(receiver, binding, state, seen);
 	}
 
 	return { kind: 'plain' };
 }
 
-const PATTERN_NODES = new Set([
+/** The `for (const x of ...)` or `for (const x in ...)` whose head holds this declarator. */
+function loopDeclaring(
+	declarator: VariableDeclarator,
+	semantic: ModuleSemantics,
+): ForOfStatement | ForInStatement | null {
+	const declaration = semantic.parentOf(declarator);
+	const loop = declaration && semantic.parentOf(declaration);
+	return is.oneOf(loop, ['ForOfStatement', 'ForInStatement']) && loop.left === declaration
+		? loop
+		: null;
+}
+
+/** `rows` and `map` for the function `fn` of `rows.map(fn)`. */
+function methodCallingBack(
+	fn: FunctionNode,
+	semantic: ModuleSemantics,
+): { readonly receiver: Node; readonly method: string } | null {
+	const call = semantic.parentOf(fn);
+	if (call?.type !== 'CallExpression' || call.arguments[0] !== fn) return null;
+	const callee: Node = unwrapTypeAssertion(call.callee);
+	return is.StaticMemberExpression(callee)
+		? { receiver: callee.object, method: callee.property.name }
+		: null;
+}
+
+const PATTERN_NODES = [
 	'ArrayPattern',
 	'AssignmentPattern',
 	'ObjectPattern',
 	'Property',
 	'RestElement',
-]);
+] as const;
 
 // A name destructured out of state holds a piece of it no write-through path follows.
 function destructuredOrigin(
-	pattern: AnyNode,
+	pattern: Node,
 	binding: Binding,
 	state: WalkState,
 	seen: Set<number>,
 ): LocalOrigin {
 	const semantic = state.semantic();
-	let cursor: AnyNode | null = pattern;
-	let child: AnyNode = pattern;
-	while (cursor && PATTERN_NODES.has(cursor.type ?? '')) {
+	let cursor: Node | null = pattern;
+	let child: Node = pattern;
+	while (is.oneOf(cursor, PATTERN_NODES)) {
 		child = cursor;
-		cursor = semantic.parentOf(cursor as never) as unknown as AnyNode | null;
+		cursor = semantic.parentOf(cursor);
 	}
-	if (!cursor) return { kind: 'plain' };
 	let holder: LocalOrigin = { kind: 'plain' };
-	if (cursor.type === 'VariableDeclarator' && cursor.id === child) {
-		const declarationNode = semantic.parentOf(cursor as never) as unknown as AnyNode | null;
-		const loop =
-			declarationNode &&
-			(semantic.parentOf(declarationNode as never) as unknown as AnyNode | null);
-		if (loop?.type === 'ForOfStatement' && loop.left === declarationNode) {
-			holder = elementOrigin(loop.right as AnyNode | undefined, binding, state, seen);
-		} else if (cursor.init) {
-			holder = originOfExpression(cursor.init as AnyNode, state, seen);
-		}
-	} else if (isFunctionNode(cursor)) {
-		const params = asNodes(cursor.params);
-		const index = params.indexOf(child);
-		const call = semantic.parentOf(cursor as never) as unknown as AnyNode | null;
-		const callee =
-			call?.type === 'CallExpression'
-				? unwrapTypeAssertion(call.callee as AnyNode | undefined)
-				: undefined;
-		const method =
-			callee?.type === 'MemberExpression'
-				? (callee.property as AnyNode | undefined)?.name
-				: undefined;
-		if (
-			index === 0 &&
-			asNodes(call?.arguments)[0] === cursor &&
-			typeof method === 'string' &&
-			ELEMENT_CALLBACK_METHODS.has(method)
-		) {
-			holder = elementOrigin(callee!.object as AnyNode | undefined, binding, state, seen);
-		}
+	if (cursor?.type === 'VariableDeclarator' && cursor.id === child) {
+		const loop = loopDeclaring(cursor, semantic);
+		if (loop?.type === 'ForOfStatement')
+			holder = elementOrigin(loop.right, binding, state, seen);
+		else if (cursor.init) holder = originOfExpression(cursor.init, state, seen);
+	} else if (isFunctionNode(cursor) && cursor.params[0] === child) {
+		const called = methodCallingBack(cursor, semantic);
+		if (called && ELEMENT_CALLBACK_METHODS.has(called.method))
+			holder = elementOrigin(called.receiver, binding, state, seen);
 	}
 	if (holder.kind === 'plain') return holder;
 	return { kind: 'untracked', reason: 'destructured', source: originSource(holder) };
@@ -369,23 +327,21 @@ const STORING_METHODS = new Set(['push', 'unshift', 'splice', 'set', 'add', 'fil
 function storedStateOrigin(binding: Binding, state: WalkState, seen: Set<number>): LocalOrigin {
 	const semantic = state.semantic();
 	for (const reference of binding.references) {
-		const member = semantic.parentOf(reference.node as never) as unknown as AnyNode | null;
+		const member = semantic.parentOf(reference.node);
 		if (member?.type !== 'MemberExpression' || member.object !== reference.node) continue;
-		const outer = semantic.parentOf(member as never) as unknown as AnyNode | null;
-		const method =
-			member.computed === true ? null : (member.property as AnyNode | undefined)?.name;
+		const outer = semantic.parentOf(member);
 		const stored =
 			outer?.type === 'CallExpression' &&
 			outer.callee === member &&
-			typeof method === 'string' &&
-			STORING_METHODS.has(method)
-				? asNodes(outer.arguments)
+			is.StaticMemberExpression(member) &&
+			STORING_METHODS.has(member.property.name)
+				? outer.arguments
 				: outer?.type === 'AssignmentExpression' && outer.left === member
-					? [outer.right as AnyNode]
+					? [outer.right]
 					: [];
 		for (const value of stored) {
 			const origin = originOfExpression(
-				value.type === 'SpreadElement' ? (value.argument as AnyNode) : value,
+				value.type === 'SpreadElement' ? value.argument : value,
 				state,
 				seen,
 			);
@@ -402,21 +358,13 @@ function originSource(origin: Exclude<LocalOrigin, { readonly kind: 'plain' }>):
 	return origin.source;
 }
 
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	);
-}
-
 function isReassigned(binding: Binding): boolean {
 	return binding.references.some((reference) => reference.isWrite);
 }
 
 // The local holds one element of the collection `collectionNode` evaluates to.
 function elementOrigin(
-	collectionNode: AnyNode | undefined,
+	collectionNode: Node | undefined,
 	binding: Binding,
 	state: WalkState,
 	seen: Set<number>,
@@ -475,7 +423,7 @@ function innerElement(
 // The array a nested element is found in must be an array by its starting value or its type: a Map, a Set or an unknown value has no index to write at.
 function innerNotArray(
 	outer: ElementOrigin,
-	innerNode: AnyNode,
+	innerNode: Node,
 	state: WalkState,
 ): LocalOrigin | null {
 	if (outer.anchorId < 0) return null;
@@ -505,9 +453,8 @@ function copyReason(method: string): 'copy' | 'flattened' {
 	return method === 'flat' ? 'flattened' : 'copy';
 }
 
-function originOfExpression(node: AnyNode, state: WalkState, seen: Set<number>): LocalOrigin {
+function originOfExpression(node: Node, state: WalkState, seen: Set<number>): LocalOrigin {
 	const expression = unwrapExpression(node);
-	if (!expression) return { kind: 'plain' };
 
 	if (expression.type === 'Identifier' || expression.type === 'MemberExpression') {
 		const member = memberOrigin(expression, state, seen);
@@ -515,63 +462,49 @@ function originOfExpression(node: AnyNode, state: WalkState, seen: Set<number>):
 	}
 
 	if (expression.type === 'CallExpression') {
-		const callee = unwrapExpression(expression.callee as AnyNode | undefined);
-		if (callee?.type === 'MemberExpression' && callee.computed !== true) {
-			const method = (callee.property as AnyNode | undefined)?.name;
-			const receiver = callee.object as AnyNode | undefined;
-			if (typeof method === 'string' && receiver) {
-				const owner = originOfExpression(receiver, state, seen);
-				if (owner.kind === 'path') {
-					const keyed = isMapOrSetPath(owner.target, state);
-					if (
-						keyed &&
-						(method === 'get' || method === 'values' || method === 'entries')
-					) {
-						return { kind: 'untracked', reason: 'map-entry', source: owner.target };
-					}
-					if (!keyed && ELEMENT_RETURNING_METHODS.has(method)) {
-						return {
-							kind: 'element',
-							anchor: '',
-							anchorId: -1,
-							collection: owner.target,
-							itemPath: [],
-							enclosing: [],
-						};
-					}
-					if (!keyed && method === 'values') return owner;
-					if (COPYING_METHODS.has(method) || method === 'entries') {
-						return {
-							kind: 'container',
-							reason: copyReason(method),
-							source: owner.target,
-						};
-					}
-				}
-				if (owner.kind !== 'plain' && owner.kind !== 'path') {
-					if (ELEMENT_RETURNING_METHODS.has(method)) {
-						const notArray =
-							owner.kind === 'element' ? innerNotArray(owner, receiver, state) : null;
-						if (notArray) return notArray;
-						const inner = owner.kind === 'element' ? innerElement(owner, '', -1) : null;
-						if (inner) return inner;
-						return {
-							kind: 'untracked',
-							reason:
-								owner.kind === 'untracked' || owner.kind === 'container'
-									? owner.reason
-									: 'nested-element',
-							source: originSource(owner),
-						};
-					}
-					if (COPYING_METHODS.has(method))
-						return {
-							kind: 'container',
-							reason: copyReason(method),
-							source: originSource(owner),
-						};
-				}
+		const callee = unwrapExpression(expression.callee);
+		if (!is.StaticMemberExpression(callee)) return { kind: 'plain' };
+		const method = callee.property.name;
+		const receiver = callee.object;
+		const owner = originOfExpression(receiver, state, seen);
+		if (owner.kind === 'path') {
+			const keyed = isMapOrSetPath(owner.target, state);
+			if (keyed && (method === 'get' || method === 'values' || method === 'entries')) {
+				return { kind: 'untracked', reason: 'map-entry', source: owner.target };
 			}
+			if (!keyed && ELEMENT_RETURNING_METHODS.has(method)) {
+				return {
+					kind: 'element',
+					anchor: '',
+					anchorId: -1,
+					collection: owner.target,
+					itemPath: [],
+					enclosing: [],
+				};
+			}
+			if (!keyed && method === 'values') return owner;
+			if (COPYING_METHODS.has(method) || method === 'entries') {
+				return { kind: 'container', reason: copyReason(method), source: owner.target };
+			}
+		} else if (owner.kind !== 'plain') {
+			if (ELEMENT_RETURNING_METHODS.has(method)) {
+				const notArray =
+					owner.kind === 'element' ? innerNotArray(owner, receiver, state) : null;
+				if (notArray) return notArray;
+				const inner = owner.kind === 'element' ? innerElement(owner, '', -1) : null;
+				if (inner) return inner;
+				return {
+					kind: 'untracked',
+					reason: owner.kind === 'element' ? 'nested-element' : owner.reason,
+					source: originSource(owner),
+				};
+			}
+			if (COPYING_METHODS.has(method))
+				return {
+					kind: 'container',
+					reason: copyReason(method),
+					source: originSource(owner),
+				};
 		}
 		return { kind: 'plain' };
 	}
@@ -580,12 +513,11 @@ function originOfExpression(node: AnyNode, state: WalkState, seen: Set<number>):
 		const members =
 			expression.type === 'ArrayExpression'
 				? asNodes(expression.elements)
-				: asNodes(expression.properties).map((property) =>
-						property.type === 'Property' ? (property.value as AnyNode) : property,
+				: expression.properties.map((property) =>
+						property.type === 'Property' ? property.value : property,
 					);
 		for (const member of members) {
-			const value = member.type === 'SpreadElement' ? (member.argument as AnyNode) : member;
-			if (!isNode(value)) continue;
+			const value = member.type === 'SpreadElement' ? member.argument : member;
 			const origin = originOfExpression(value, state, seen);
 			if (origin.kind !== 'plain')
 				return { kind: 'container', reason: 'copy', source: originSource(origin) };
@@ -599,7 +531,6 @@ function originOfExpression(node: AnyNode, state: WalkState, seen: Set<number>):
 				? [expression.left, expression.right]
 				: [expression.consequent, expression.alternate];
 		for (const branch of branches) {
-			if (!isNode(branch)) continue;
 			const origin = originOfExpression(branch, state, seen);
 			if (origin.kind !== 'plain') {
 				return {
@@ -614,25 +545,19 @@ function originOfExpression(node: AnyNode, state: WalkState, seen: Set<number>):
 	return { kind: 'plain' };
 }
 
-function unwrapExpression(node: AnyNode | undefined): AnyNode | undefined {
-	let current = node;
-	for (;;) {
-		const unwrapped = unwrapTypeAssertion(current);
-		if (unwrapped?.type === 'ChainExpression') {
-			current = unwrapped.expression as AnyNode | undefined;
-			continue;
-		}
-		return unwrapped;
-	}
+function unwrapExpression(node: Node): Node {
+	let current: Node = unwrapTypeAssertion(node);
+	while (current.type === 'ChainExpression') current = unwrapTypeAssertion(current.expression);
+	return current;
 }
 
 // `user.profile`, `rows[i]`, `p.tags`, `r.items` - a name, then member steps.
-function memberOrigin(node: AnyNode, state: WalkState, seen: Set<number>): LocalOrigin | null {
+function memberOrigin(node: Node, state: WalkState, seen: Set<number>): LocalOrigin | null {
 	const root = rootIdentifier(node);
 	if (!root) return null;
 	const semantic = state.semantic();
-	const binding = bindingAt(semantic, root.start as number);
-	const segments = staticMemberSegments(node, state.source);
+	const binding = bindingAt(semantic, root.start);
+	const segments = staticMemberSegments(node);
 
 	if (binding && isNestedFunctionLocal(binding, state)) {
 		const base = originOfBinding(binding, state, seen);
@@ -668,53 +593,31 @@ function memberOrigin(node: AnyNode, state: WalkState, seen: Set<number>): Local
 
 // `rows[i]` - the element of a state collection read under a key known only at runtime.
 function dynamicElement(
-	node: AnyNode,
+	node: Node,
 	base: LocalOrigin | null,
 	state: WalkState,
 	seen: Set<number>,
 ): LocalOrigin | null {
-	if (node.type !== 'MemberExpression' || node.computed !== true) {
-		return base
-			? {
-					kind: 'untracked',
-					reason: 'dynamic-key',
-					source: expressionSource(node, state.source),
-				}
-			: null;
-	}
-	const object = node.object as AnyNode | undefined;
-	if (!object) return null;
-	const owner = originOfExpression(object, state, seen);
-	if (owner.kind === 'plain') return null;
-	if (owner.kind === 'path' && !isMapOrSetPath(owner.target, state)) {
-		return {
-			kind: 'untracked',
-			reason: 'dynamic-key',
-			source: expressionSource(node, state.source),
-		};
-	}
-	return {
-		kind: 'untracked',
-		reason: 'dynamic-key',
-		source: expressionSource(node, state.source),
-	};
+	const holdsState =
+		node.type === 'MemberExpression' && node.computed
+			? originOfExpression(node.object, state, seen).kind !== 'plain'
+			: base !== null;
+	return holdsState
+		? { kind: 'untracked', reason: 'dynamic-key', source: expressionSource(node, state.source) }
+		: null;
 }
 
 // The item a keyed @for row renders: a write through it lowers only under its own name.
 function isRowItem(binding: Binding, state: WalkState): boolean {
-	const declaration = binding.declarations[0] as unknown as AnyNode | undefined;
-	if (typeof declaration?.start !== 'number') return false;
+	const declaration = binding.declarations[0];
+	if (!declaration) return false;
 	for (const span of state.keyedRepeatItemSpans.values()) {
-		if (declaration.start >= span.start && (declaration.end as number) <= span.end) return true;
+		if (declaration.start >= span.start && declaration.end <= span.end) return true;
 	}
 	return false;
 }
 
-function appendSegment(base: string, segment: string): string {
-	return /^[A-Za-z_$][\w$]*$/.test(segment)
-		? `${base}.${segment}`
-		: `${base}[${JSON.stringify(segment)}]`;
-}
+const appendSegment = (base: string, segment: string): string => base + memberStep(segment);
 
 function resolvesToGraph(text: string, state: WalkState): boolean {
 	const scope = state.currentSharedDefinitionId ?? null;

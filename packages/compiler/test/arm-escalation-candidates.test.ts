@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { compileTsrxModule } from '../src/index.ts';
+import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 import { linkedRenderDataBoundarySymbols } from '../src/passes/link/interface-link.ts';
 import { UNLINKED_RENDER } from './support/unlinked-render.ts';
 
@@ -378,22 +378,11 @@ export function Finder() @{
 }
 `;
 
-test('an @if holding a @try block escalates and says the @try block renders in the browser', async () => {
+test('an @if holding a @try block escalates, with no warning: the value it waits on lives outside it', async () => {
 	const compiled = await compilePage(ASYNC_LIST_IN_IF, 'src/Finder.tsrx');
 	const candidates = compiled.symbolModules.armEscalationCandidates ?? [];
 	expect(candidates).toHaveLength(1);
-	const warning = compiled.symbolModules.diagnostics.find(
-		(candidate) => candidate.code === 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER',
-	);
-	expect(warning).toMatchObject({ severity: 'warning' });
-	expect(warning?.message).toBe(
-		"when shown changes, the browser renders this @if's content by running the @try block it holds, instead of rebuilding it from compiled markup. Each time the content appears, the @try block it holds starts fresh: anything it kept from the last time it was shown is gone.",
-	);
-	expect(
-		compiled.symbolModules.diagnostics.find(
-			(candidate) => candidate.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
-		),
-	).toBeUndefined();
+	expect(compiled.symbolModules.diagnostics).toEqual([]);
 	const unlinked = await compilePage(ASYNC_LIST_IN_IF + UNLINKED_RENDER, 'src/Finder.tsrx');
 	expect(
 		unlinked.symbolModules.diagnostics.find(
@@ -407,6 +396,24 @@ test('an @if holding a @try block escalates and says the @try block renders in t
 	expect(
 		symbols.find((symbol) => symbol.manifest.kind === 'branch-update')?.branchSiteId,
 	).toBe(candidates[0]?.branchSiteId);
+});
+
+const PRESSES_IN_TRY = ASYNC_LIST_IN_IF.replace('<li>{hit.title}</li>', '<li><Presses /></li>');
+
+test('a component inside the @try block of an @if keeps the warning, at the @if, and markless-allow quiets it', async () => {
+	const warnings = async (source: string) =>
+		(await compilePage(source + PRESSES, 'src/Finder.tsrx')).symbolModules.diagnostics.filter(
+			(candidate) => candidate.code === 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER',
+		);
+	const [warning, ...others] = await warnings(PRESSES_IN_TRY);
+	expect(others).toEqual([]);
+	expect(warning?.primarySpan?.start).toBe(PRESSES_IN_TRY.indexOf('@if (shown)'));
+	const allowed = PRESSES_IN_TRY.replace(
+		'@if (shown)',
+		'// markless-allow MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER: each search starts over\n\t\t@if (shown)',
+	);
+	const compiled = await compilePage(allowed + PRESSES, 'src/Finder.tsrx');
+	expect(collectTsrxModuleDiagnostics(compiled)).toEqual([expect.objectContaining({ suppressed: true })]);
 });
 
 const CHECKED_ROWS_IN_IF = `
@@ -453,18 +460,29 @@ export function Filters() @{
 }
 `;
 
+const PRESSES = `
+function Presses() @{
+	let presses = state(0);
+	<button type="button" onClick={() => presses++}>{presses}</button>
+}
+`;
+const RESET = '<button type="button" onClick={() => picks = []}>Reset</button>';
+const COMPONENT_IN_NESTED_IF = NESTED_IF_IN_IF.replace(RESET, '<Presses />') + PRESSES;
+const COMPONENT_BESIDE_ROWS = CHECKED_ROWS_IN_IF.replace('</menu>', '<Presses /></menu>') + PRESSES;
+const COMPONENT_BESIDE_NESTED_IF = NESTED_IF_IN_IF.replace('</fieldset>', '<Presses /></fieldset>') + PRESSES;
+
 for (const [shape, source, filename, test_, runs, refusal] of [
 	[
-		'rows whose attribute reads state from outside the row',
-		CHECKED_ROWS_IN_IF,
+		'rows whose attribute reads state from outside the row, beside a component',
+		COMPONENT_BESIDE_ROWS,
 		'src/ThemeMenu.tsrx',
 		'open',
 		'the @for block it holds',
 		'a repeated row inside it holds an attribute binding',
 	],
 	[
-		'a nested @if',
-		NESTED_IF_IN_IF,
+		'a nested @if beside a component',
+		COMPONENT_BESIDE_NESTED_IF,
 		'src/Filters.tsrx',
 		'visible',
 		'the @if it holds',
@@ -501,6 +519,37 @@ for (const [shape, source, filename, test_, runs, refusal] of [
 			symbols.find((symbol) => symbol.manifest.kind === 'branch-update')?.branchSiteId,
 		).toBe(candidates[0]?.branchSiteId);
 	});
+
+const SHAPES_IN_NESTED_IF = {
+	elements: RESET,
+	'a further @if': '<p>@if (count > 1) { <b>many</b> } @else { <i>one</i> }</p>',
+	'a list': '<ul>@for (const pick of picks; key pick) { <li>{pick}</li> }</ul>',
+};
+
+for (const [shape, content] of Object.entries(SHAPES_IN_NESTED_IF))
+	test(`an @if holding a nested @if of ${shape} still escalates, with no warning: nothing in it can start fresh`, async () => {
+		const compiled = await compilePage(NESTED_IF_IN_IF.replace(RESET, content), 'src/Filters.tsrx');
+		expect(compiled.symbolModules.armEscalationCandidates).toContainEqual(
+			expect.objectContaining({ branchSiteId: 'branch-site:0' }),
+		);
+		expect(compiled.symbolModules.diagnostics).toEqual([]);
+	});
+
+test('an @if holding rows that read state from outside the row still escalates, with no warning', async () => {
+	const compiled = await compilePage(CHECKED_ROWS_IN_IF, 'src/ThemeMenu.tsrx');
+	expect(compiled.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
+	expect(compiled.symbolModules.diagnostics).toEqual([]);
+});
+
+test('a component inside a nested @if keeps the warning on both', async () => {
+	const compiled = await compilePage(COMPONENT_IN_NESTED_IF, 'src/Filters.tsrx');
+	expect(
+		compiled.symbolModules.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.source]).sort(),
+	).toEqual([
+		['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'count > 0'],
+		['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'visible'],
+	]);
+});
 
 const NESTED_ARM_DERIVE = `
 import { computed, state } from '@markless/core';
@@ -552,3 +601,66 @@ test('a linked render loads a same-file symbol through nested component edge pre
 	for (const outer of prefixes) for (const inner of prefixes) load(`${outer}${inner}symbol:7`);
 	expect(new Set(loaded)).toEqual(new Set(['symbol:7']));
 });
+
+const visitsPage = (declared: string, arm: string) => `
+import { computed, shared, state } from '@markless/core';
+import { load } from './load.ts';
+
+const visits = shared(() => {
+	const count = computed(async () => await load());
+	return { count };
+}, { key: 'visits' });
+
+function SharedCount() @{
+	const seen = visits();
+	@try { <em>{seen.count}</em> } @pending { <em>Loading</em> }
+}
+
+function OwnCount() @{
+	const count = computed(async () => await load());
+	@try { <em>{count}</em> } @pending { <em>Loading</em> }
+}
+
+function Hits() @{
+	let hits = state(0);
+	<em onClick={() => hits = hits + 1}>{hits}</em>
+}
+
+export function App() @{
+	let open = state(false);
+	${declared}
+
+	<main>
+		<button type="button" onClick={() => open = !open}>Open</button>
+		@if (open) { ${arm} }
+	</main>
+}
+`;
+
+// A component starts over each time it opens, so only a value that outlives the arm can be left with an old answer.
+for (const [shape, declared, arm, asks] of [
+	[
+		'a @try over a value the page keeps',
+		'const total = computed(async () => await load());',
+		'@try { <p>{total}</p> } @pending { <p>Loading</p> }',
+		true,
+	],
+	[
+		'that @try inside a nested @if',
+		'let more = state(true); const total = computed(async () => await load());',
+		'<div>@if (more) { @try { <p>{total}</p> } @pending { <p>Loading</p> } }</div>',
+		true,
+	],
+	['a component that shows a shared value', '', '<SharedCount />', true],
+	['a component that keeps its own value', '', '<OwnCount />', false],
+	['a component with no async value', '', '<Hits />', false],
+] as const)
+	test(`a flip ${asks ? 'asks again after a save for' : 'carries no re-ask code for'} ${shape}`, async () => {
+		const compiled = await compilePage(visitsPage(declared, arm));
+		const flips = linkedRenderDataBoundarySymbols({
+			...linkInput(compiled),
+			branchExportName: (index: number) => `branchUpdate${String(index)}`,
+		} as never).filter((symbol) => symbol.manifest.kind === 'branch-update');
+		expect(flips.length).toBeGreaterThan(0);
+		for (const flip of flips) expect(flip.module.source.includes('fns/ask-when-shown')).toBe(asks);
+	});

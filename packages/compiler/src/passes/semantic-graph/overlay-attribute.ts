@@ -1,4 +1,4 @@
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { Node } from 'yuku';
 
 /**
  * The DOM spelling of the `overlay` mark.
@@ -23,11 +23,8 @@ export const OVERLAY_DOM_ATTRIBUTE = 'overlay';
  * than lower.
  */
 export function overlayLiteralValue(
-	value: AnyNode | undefined,
-	expression: AnyNode | undefined,
+	value: Node | undefined,
 ): boolean | null {
 	if (!value) return true;
-	const literal = expression ?? value;
-	if (literal.type === 'Literal' && typeof literal.value === 'boolean') return literal.value;
-	return null;
+	return value.type === 'Literal' && typeof value.value === 'boolean' ? value.value : null;
 }

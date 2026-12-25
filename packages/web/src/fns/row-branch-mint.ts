@@ -31,7 +31,7 @@ type ArmRange = {
 };
 
 /** Per branch in the row: the arm it shows, then that arm's slot values, text slots first. */
-function branchValues(
+export function branchValues(
 	repeat: ResumeKeyedRepeatRecord,
 	item: unknown,
 	index: number,
@@ -60,7 +60,7 @@ function branchValue(
 	return [arm, ...[...(shown?.textSlots ?? []), ...(shown?.attributeSlots ?? [])].map(value)];
 }
 
-const flatCount = (template: Template) =>
+export const flatCount = (template: Template) =>
 	(template.textSlots?.length ?? 0) + (template.attributeSlots?.length ?? 0);
 
 // The row's whole markup is the one branch: its shown arm is the row root, so a flip is a new row.
@@ -268,7 +268,7 @@ function patchBranches(
 }
 
 // Where a branch's shown arm stands in a live row: between its anchor pair in the marker's element, or the row itself.
-function armRange(
+export function armRange(
 	row: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,
 	branch: BranchSlot,
@@ -296,7 +296,7 @@ function isAnchor(node: ResumeDomNode, data: string): boolean {
 	return node.nodeType === 8 && (node as { readonly data?: string }).data === data;
 }
 
-function replaceArm(row: ResumeDomElement, range: ArmRange, nodes: ReadonlyArray<ResumeDomNode>): void {
+export function replaceArm(row: ResumeDomElement, range: ArmRange, nodes: ReadonlyArray<ResumeDomNode>): void {
 	type Mutable = ResumeDomNode & { remove?: () => void; before?: (...nodes: ResumeDomNode[]) => void };
 	for (const node of range.childNodes) (node as Mutable).remove?.();
 	(range.end as Mutable).before?.(...nodes);

@@ -28,7 +28,7 @@ export function List({ items, emptyLabel }: { items: { id: string; tag: string; 
 	expect(result.errors).toEqual([]);
 	expect(result.code).toContain("import { state } from '@markless/core';");
 	expect(result.code).toContain("import { Row } from './Row.tsrx';");
-	expect(result.code).toContain('/** @jsxImportSource @markless/typescript-plugin */');
+	expect(result.code).toContain('/** @jsxImportSource @markless/compiler */');
 	expect(result.code).toContain('return <section>');
 	expect(result.code).toContain('void (item.id)');
 	expect(result.code).toContain('class={item.active ? "on" : "off"}');

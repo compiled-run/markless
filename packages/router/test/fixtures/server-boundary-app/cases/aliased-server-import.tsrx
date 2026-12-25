@@ -1,5 +1,5 @@
 import { computed, state } from '@markless/core';
-import { quoteTotal } from '@/server/vendors.ts';
+import { quoteTotal } from '@/server/by-tsconfig-path.ts';
 
 export default function Jobs() @{
 	let jobs = state(1);

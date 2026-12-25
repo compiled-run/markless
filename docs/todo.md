@@ -4,16 +4,22 @@ Open work parked on 2026-09-25, when the focus moved to compiling to native.
 The detailed goal board lives in `docs/goals/packed-delivery-performance/`
 (gitignored, local only); this file is the durable summary.
 
-## Publish @markless/ui, @markless/icons and @markless/ui-tools
+## After 0.19.0 (released 2026-12-18)
 
-0.5.0 shipped without these three: `@markless/icons` and `@markless/ui-tools`
-have never been published, and the release workflow cannot claim a new name
-(it has no npm token by design). They are marked `"private": true` in their
-`package.json` until then; their `publishConfig` stays, so
-`verify-packed-manifests.mjs` still checks their tarballs on every run.
+These fixes missed 0.19.0 and go in the next minor once they are green:
 
-To release them (needs the owner's npm login and 2FA), follow "Bringing back
-the held packages" in `docs/ci-process.md`.
+- The cold dev server answering 500 when two compiles of one page race
+  (`MARKLESS_RESOLVER_CLAIMS_DIVERGED`). 0.19.0 ships only the dev retry of a
+  failed page-module import (#1716); the race fix was taken out of that PR
+  because it broke two `lift-parity` browser tests.
+- A tab left open across a framework change loads its next page as a document
+  instead of throwing (#1708): over its byte budgets.
+- A served async value not loaded again when the browser first derives a key
+  input (#1703): adds 52 B gzip to docs pages that do not use it.
+- Focus after an in-place navigation (#1698): over its byte budgets.
+- The changelog generator wrote "No user-facing changes" for 0.19.0, because
+  tonight's commit subjects have no conventional-commit type. The 0.19.0 section
+  was written by hand.
 
 ## Finish the packed-delivery goal
 
@@ -97,8 +103,6 @@ Lower priority or parked:
 - A page component placed inside a library component's children gets mismatched paths: with `CodeFiles` inside `resizable.item`, its elements are located under `m4:c0:c2:r:<file>:...` but its state and click handlers under `m4:c0:c0:p1:p2:r:<file>:...`, so clicks cannot find their state (the docs playground's file tab blanked the editor). Worked around in `website/components/docs/code.tsrx` by keeping the tabs outside the split.
 
 - A keyed `@for` over a computed list does not re-render when the state it derives from changes, while a second list built the same way does (found building the Walkthrough's create figure, 2026-10-15; repro in goals/walkthrough-page/notes/for-computed-bug.md). Looping over frozen art and indexing a computed is rejected with `MARKLESS_REPEAT_ROWS_FROZEN` and `MARKLESS_STATE_DYNAMIC_PATH_READ`, so the anatomy skill's advice no longer works either. Worked around with fixed slots.
-
-- On a fresh page, the first Escape or Enter in a figure's input is handled late (about 140 ms in dev) because event replay waits for the handler to load, and its `input.value = ''` then wipes keys typed in that gap (Escape then `npm create markless` became `create markless` in the Walkthrough's create terminal, 2026-10-15). Fix belongs in the early-event replay, not the figure.
 
 ## Bundle growth accepted on 2026-10-15
 

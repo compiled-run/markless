@@ -61,6 +61,33 @@ test("before the list is wired the handle holds the parent's elements as served"
 	expect(handleOf([x!, tail!])()).toEqual(['x', 'tail']);
 });
 
+test('two copies of a widget each hold their own rows, and the id with no copy named holds both', () => {
+	const handleId = 'shared:box.tsrx#box/element:rows';
+	const lists = ['c0:', 'c1:'].map((copy) => ({
+		parent: { nodeType: 1, tagName: 'OL', childNodes: [element(copy)] } as unknown as ResumeDomElement,
+		repeat: {
+			...repeat,
+			parentHostNodeId: copy,
+			rowElementHandles: [{ hostPath: [], handleId: copy + handleId, name: 'rows', plural: true }],
+		},
+	}));
+	const root = {
+		nodeType: 1,
+		tagName: 'MAIN',
+		childNodes: lists.map((list) => list.parent),
+	} as unknown as ResumeDomElement;
+	const handles = materializeElementHandles(
+		root,
+		new Map(lists.map((list) => [list.repeat.parentHostNodeId, list.parent])),
+		[],
+		lists.map((list) => list.repeat),
+	);
+	const ids = (id: string) =>
+		((handles.get(id) ?? []) as ResumeDomElement[]).map((member) => (member as unknown as { id: string }).id);
+	expect(['c0:', 'c1:'].map((copy) => ids(copy + handleId))).toEqual([['c0:'], ['c1:']]);
+	expect(ids(handleId)).toEqual(['c0:', 'c1:']);
+});
+
 // A list with no row code takes leaving rows out of the page but keeps them in its map.
 test('a row the list took out of the page is not in the handle', () => {
 	const [x, gone] = ['x', 'gone'].map(element);

@@ -17,6 +17,8 @@ export interface MarklessRouterClientAssetRoutes {
 	readonly styles: Record<string, readonly string[]>;
 	// Code a landing preloads low priority after its markup: the templates its branch flips render.
 	readonly idle?: Record<string, readonly string[]>;
+	// Server only: what fills in a page that names its compiled records, preloaded with a page moved to in place.
+	readonly records?: Record<string, readonly string[]>;
 	// Server only: files a landing's first-render code needs, preloaded after its code.
 	readonly files?: Record<string, readonly TrackedFilePreload[]>;
 	// Server only: files a page's controls read, fetched at idle when the connection allows ([href, bytes]).
@@ -72,6 +74,9 @@ export function createClientAssetsManifest(input: {
 			styles: sortRouteMap(input.routes.styles),
 			...(input.routes.idle && Object.keys(input.routes.idle).length
 				? { idle: sortRouteMap(input.routes.idle) }
+				: {}),
+			...(input.routes.records && Object.keys(input.routes.records).length
+				? { records: sortRouteMap(input.routes.records) }
 				: {}),
 			...(input.routes.files && Object.keys(input.routes.files).length
 				? { files: input.routes.files }
@@ -288,6 +293,9 @@ async function validateClientAssetsManifest(
 		...(input.routes.idle !== undefined
 			? { idle: routeMap(input.routes.idle, 'routes.idle') }
 			: {}),
+		...(input.routes.records !== undefined
+			? { records: routeMap(input.routes.records, 'routes.records') }
+			: {}),
 		...(input.routes.files !== undefined ? { files: routeFiles(input.routes.files) } : {}),
 		...(input.routes.idleFiles !== undefined ? { idleFiles: routeIdleFiles(input.routes.idleFiles) } : {}),
 	};
@@ -307,6 +315,7 @@ async function validateClientAssetsManifest(
 		...Object.values(routes.ssr).flat(),
 		...Object.values(routes.styles).flat(),
 		...Object.values(routes.idle ?? {}).flat(),
+		...Object.values(routes.records ?? {}).flat(),
 		...Object.values(routes.files ?? {}).flatMap((files) => files.map(({ href }) => href)),
 		...Object.values(routes.idleFiles ?? {}).flatMap((files) => files.map(([href]) => href)),
 		...Object.values(importMap?.imports ?? {}),

@@ -37,6 +37,7 @@ describe('browser debug channel compile gate', () => {
 		expect(config.define).toEqual({
 			__MARKLESS_DEBUG_ENABLED__: expected,
 			__MARKLESS_DEV_ENABLED__: name === 'serve' ? 'true' : 'false',
+			__MARKLESS_PAGE_SAVES__: 'false',
 		});
 	});
 

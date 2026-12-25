@@ -20,6 +20,9 @@ beforeEach(() => {
 	failing.add('balance');
 });
 
+// The first press on a component loads its handler, its @catch and its updates in turn, so a cold server needs more than the default second.
+const poll = <Value>(read: () => Value) => expect.poll(read, { timeout: 5_000 });
+
 const text = (container: ParentNode, selector: string) =>
 	container.querySelector(selector)?.textContent ?? null;
 
@@ -47,12 +50,12 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		const errors = uncaught();
 		try {
 			const { container } = await (mode === 'CSR' ? render(SharedValue) : renderSSR(SharedValue));
-			await expect.poll(() => text(container, '[data-days]'), { timeout: 5_000 }).toBe('7');
-			await expect.poll(() => text(container, '[data-other-days]')).toBe('7');
+			await poll(() => text(container, '[data-days]')).toBe('7');
+			await poll(() => text(container, '[data-other-days]')).toBe('7');
 			const fetchedBefore = fetches.report;
 
 			click(container, '[data-save]');
-			await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 7');
+			await poll(() => text(container, '[data-failed]')).toBe('could not save 7');
 			const first = container.querySelector('[data-first]')!;
 			expect(text(first, '[data-days]')).toBe('7');
 			expect(text(first, '[data-note]')).toBe('saving');
@@ -61,7 +64,7 @@ for (const mode of ['CSR', 'SSR'] as const) {
 			expect(container.querySelector('[data-other-failed]')).toBeNull();
 
 			click(container, '[data-retry]');
-			await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+			await poll(() => container.querySelector('[data-failed]')).toBeNull();
 			expect(text(container, '[data-days]')).toBe('7');
 			expect(text(container, '[data-note]')).toBe('saving');
 			expect(fetches.report).toBe(fetchedBefore);
@@ -75,17 +78,17 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		const errors = uncaught();
 		try {
 			const { container } = await (mode === 'CSR' ? render(CallbackProp) : renderSSR(CallbackProp));
-			await expect.poll(() => text(container, '[data-days]'), { timeout: 5_000 }).toBe('30');
+			await poll(() => text(container, '[data-days]')).toBe('30');
 
 			click(container, '[data-save]');
-			await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 30');
+			await poll(() => text(container, '[data-failed]')).toBe('could not save 30');
 			expect(text(container, '[data-range]')).toBe('May-June');
 			expect(text(container, '[data-days]')).toBe('30');
 			expect(text(container, '[data-note]')).toBe('saving');
 			expect(errors.reasons).toEqual([]);
 
 			click(container, '[data-retry]');
-			await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+			await poll(() => container.querySelector('[data-failed]')).toBeNull();
 			expect(text(container, '[data-days]')).toBe('30');
 			expect(text(container, '[data-note]')).toBe('saving');
 		} finally {
@@ -95,12 +98,12 @@ for (const mode of ['CSR', 'SSR'] as const) {
 
 	test(`${mode}: reset handed down two components re-runs the failed value from the grandchild's handler`, async () => {
 		const { container } = await (mode === 'CSR' ? render(ResetChild) : renderSSR(ResetChild));
-		await expect.poll(() => text(container, '[data-failed]'), { timeout: 5_000 }).toBe('Account closed');
+		await poll(() => text(container, '[data-failed]')).toBe('Account closed');
 		const fetchedBefore = fetches.balance;
 
 		failing.delete('balance');
 		click(container, '[data-retry]');
-		await expect.poll(() => text(container, '[data-amount]')).toBe('10');
+		await poll(() => text(container, '[data-amount]')).toBe('10');
 		expect(container.querySelector('[data-failed]')).toBeNull();
 		expect(fetches.balance).toBe(fetchedBefore + 1);
 	});
@@ -109,15 +112,15 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		const errors = uncaught();
 		try {
 			const { container } = await (mode === 'CSR' ? render(ChildOwn) : renderSSR(ChildOwn));
-			await expect.poll(() => text(container, '[data-days]'), { timeout: 5_000 }).toBe('7');
+			await poll(() => text(container, '[data-days]')).toBe('7');
 
 			click(container, '[data-save]');
-			await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 7');
+			await poll(() => text(container, '[data-failed]')).toBe('could not save 7');
 			expect(text(container, '[data-note]')).toBe('saving');
 			expect(errors.reasons).toEqual([]);
 
 			click(container, '[data-retry]');
-			await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+			await poll(() => container.querySelector('[data-failed]')).toBeNull();
 			expect(text(container, '[data-days]')).toBe('7');
 			expect(text(container, '[data-note]')).toBe('saving');
 		} finally {
@@ -129,15 +132,15 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		const errors = uncaught();
 		try {
 			const { container } = await (mode === 'CSR' ? render(NoAsyncRead) : renderSSR(NoAsyncRead));
-			await expect.poll(() => text(container, '[data-note]'), { timeout: 5_000 }).toBe('idle');
+			await poll(() => text(container, '[data-note]')).toBe('idle');
 
 			click(container, '[data-save]');
-			await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 3');
+			await poll(() => text(container, '[data-failed]')).toBe('could not save 3');
 			expect(text(container, '[data-note]')).toBe('saving');
 			expect(errors.reasons).toEqual([]);
 
 			click(container, '[data-retry]');
-			await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+			await poll(() => container.querySelector('[data-failed]')).toBeNull();
 			expect(text(container, '[data-note]')).toBe('saving');
 		} finally {
 			errors.stop();
@@ -155,15 +158,15 @@ for (const mode of ['CSR', 'SSR'] as const) {
 				const { container } = await (mode === 'CSR'
 					? render(ReturnedPromise)
 					: renderSSR(ReturnedPromise));
-				await expect.poll(() => text(container, '[data-days]'), { timeout: 5_000 }).toBe('14');
+				await poll(() => text(container, '[data-days]')).toBe('14');
 
 				click(container, selector);
-				await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 14');
+				await poll(() => text(container, '[data-failed]')).toBe('could not save 14');
 				expect(text(container, '[data-note]')).toBe(note);
 				expect(errors.reasons).toEqual([]);
 
 				click(container, '[data-retry]');
-				await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+				await poll(() => container.querySelector('[data-failed]')).toBeNull();
 				expect(text(container, '[data-note]')).toBe(note);
 			} finally {
 				errors.stop();
@@ -176,10 +179,10 @@ for (const mode of ['CSR', 'SSR'] as const) {
 			const { container } = await (mode === 'CSR'
 				? render(ReturnedPromise)
 				: renderSSR(ReturnedPromise));
-			await expect.poll(() => text(container, '[data-days]'), { timeout: 5_000 }).toBe('14');
+			await poll(() => text(container, '[data-days]')).toBe('14');
 
 			click(container, '[data-floating]');
-			await expect.poll(() => errors.reasons.length).toBe(1);
+			await poll(() => errors.reasons.length).toBe(1);
 			expect((errors.reasons[0] as Error).message).toBe('could not save 14');
 			expect(text(container, '[data-note]')).toBe('floating');
 			expect(container.querySelector('[data-failed]')).toBeNull();
@@ -199,20 +202,22 @@ for (const mode of ['CSR', 'SSR'] as const)
 			const errors = uncaught();
 			try {
 				const { container } = await (mode === 'CSR' ? render(Nested) : renderSSR(Nested));
-				await expect.poll(() => text(container, '[data-days]'), { timeout: 5_000 }).toBe('9');
+				await poll(() => text(container, '[data-days]')).toBe('9');
+				// The inner @try's code can arrive after the outer one shows.
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 
 				click(container, selector);
-				await expect.poll(() => text(container, '[data-inner-failed]')).toBe('could not save 9');
+				await poll(() => text(container, '[data-inner-failed]')).toBe('could not save 9');
 				expect(container.querySelector('[data-outer-failed]')).toBeNull();
 				expect(text(container, '[data-days]')).toBe('9');
 				expect(errors.reasons).toEqual([]);
 
 				click(container, '[data-inner-retry]');
-				await expect.poll(() => container.querySelector('[data-inner-failed]')).toBeNull();
+				await poll(() => container.querySelector('[data-inner-failed]')).toBeNull();
 				expect(text(container, noteSelector)).toBe(note);
 
 				click(container, '[data-outer-save]');
-				await expect.poll(() => text(container, '[data-outer-failed]')).toBe('could not save 9');
+				await poll(() => text(container, '[data-outer-failed]')).toBe('could not save 9');
 				expect(errors.reasons).toEqual([]);
 			} finally {
 				errors.stop();
@@ -231,15 +236,16 @@ for (const mode of ['CSR', 'SSR'] as const)
 				const { container } = await (mode === 'CSR'
 					? render(UnknownHandlers)
 					: renderSSR(UnknownHandlers));
-				await expect.poll(() => text(container, '[data-days]'), { timeout: 5_000 }).toBe('9');
+				await poll(() => text(container, '[data-days]')).toBe('9');
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 
 				click(container, selector);
-				await expect.poll(() => text(container, failed)).toBe('could not save 9');
+				await poll(() => text(container, failed)).toBe('could not save 9');
 				expect(container.querySelectorAll('[data-outer-failed], [data-inner-failed], [data-relay-failed]')).toHaveLength(1);
 				expect(errors.reasons).toEqual([]);
 
 				click(container, retry);
-				await expect.poll(() => container.querySelector(failed)).toBeNull();
+				await poll(() => container.querySelector(failed)).toBeNull();
 				expect(container.querySelector(selector)).not.toBeNull();
 			} finally {
 				errors.stop();
@@ -258,35 +264,35 @@ for (const mode of ['CSR', 'SSR'] as const)
 					: name === 'a row component'
 						? renderSSR(RowComponents)
 						: renderSSR(RowWrapped));
-			await expect.poll(() => container.querySelectorAll('[data-row]').length, { timeout: 5_000 }).toBe(2);
+			await poll(() => container.querySelectorAll('[data-row]').length).toBe(2);
 			const row = (id: string) => container.querySelector(`[data-row="${id}"]`)!;
 
 			click(row('month') as HTMLElement, '[data-save]');
-			await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 30');
+			await poll(() => text(container, '[data-failed]')).toBe('could not save 30');
 			expect(text(row('month'), '[data-note]')).toBe('saving');
 			expect(text(row('week'), '[data-note]')).toBe('idle');
 			expect(errors.reasons).toEqual([]);
 
 			click(container, '[data-retry]');
-			await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+			await poll(() => container.querySelector('[data-failed]')).toBeNull();
 			expect(container.querySelectorAll('[data-row]')).toHaveLength(2);
 			expect(text(row('month'), '[data-note]')).toBe('saving');
 			expect(text(row('week'), '[data-note]')).toBe('idle');
 
 			click(row('week') as HTMLElement, '[data-save]');
-			await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 7');
+			await poll(() => text(container, '[data-failed]')).toBe('could not save 7');
 			expect(text(row('week'), '[data-note]')).toBe('saving');
 			expect(text(row('month'), '[data-note]')).toBe('saving');
 
 			click(container, '[data-retry]');
-			await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+			await poll(() => container.querySelector('[data-failed]')).toBeNull();
 			click(container, '[data-add]');
-			await expect.poll(() => container.querySelectorAll('[data-row]').length).toBe(3);
+			await poll(() => container.querySelectorAll('[data-row]').length).toBe(3);
 			expect(text(row('week'), '[data-note]')).toBe('saving');
 			click(row('year') as HTMLElement, '[data-save]');
-			await expect.poll(() => text(container, '[data-failed]')).toBe('could not save 365');
+			await poll(() => text(container, '[data-failed]')).toBe('could not save 365');
 			click(container, '[data-retry]');
-			await expect.poll(() => container.querySelector('[data-failed]')).toBeNull();
+			await poll(() => container.querySelector('[data-failed]')).toBeNull();
 			expect(text(row('year'), '[data-note]')).toBe('saving');
 			expect(text(row('week'), '[data-note]')).toBe('saving');
 			expect(text(row('month'), '[data-note]')).toBe('saving');

@@ -57,6 +57,8 @@ import {
 import { branchArmIdrefResolution } from '../ssr-data/branch-arm-idrefs.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
+declare const __MARKLESS_FRESH_SHARED_SEEDS__: boolean;
+
 // This evaluator is the seam where a SERIALIZED protocol payload meets the
 // mutable draft the SSR composer works on. They describe the same records; the
 // protocol types arm record sets coarsely (opaque bags), so the two shapes do
@@ -125,6 +127,8 @@ export type PrerenderDataDefinition = {
 			readonly symbolId?: string;
 			readonly source?: string;
 			readonly excludeNames?: ReadonlyArray<string>;
+			/** The row's item under its key: the child's own prop cell follows it when it changes. */
+			readonly rowItem?: true;
 		}>;
 		readonly materialized?: SsrRenderOutput & {
 			// Render-data children carry the full ssr-data structure, not just anchors.
@@ -152,15 +156,14 @@ export type PrerenderDataDefinition = {
 		readonly eventName: string;
 		readonly propName: string;
 	}>;
-	// Attached only to a component whose keyed rows project elements.
+	// Attached only to a component whose keyed rows project elements or pass their values to a child.
 	readonly rowHosts?: {
-		readonly qualify: <V extends SsrComposableView>(
-			structure: SsrDataStructure,
-			view: V,
-			idPrefix?: string,
-		) => V;
-		readonly segment: NonNullable<RenderSsrDataInput['projectionSegment']>;
+		readonly compose: typeof marklessSsrComposeView;
+		readonly follow?: typeof import('../fns/row-value-arms.ts').marklessSsrFollowRowValues;
+		readonly segment?: NonNullable<RenderSsrDataInput['projectionSegment']>;
 	};
+	// Attached only to a component that spreads props on another one.
+	readonly spreadRoutes?: typeof import('../fns/spread-routes.ts').marklessSpreadRoutes;
 	// Compiled by the same producer as the server module's reader; the browser
 	// never parses or evaluates authored source itself.
 	readonly readResidue?: (
@@ -204,7 +207,7 @@ export type PrerenderDataSurface = {
 	readonly imports: Readonly<Record<string, PrerenderDataSurface>>;
 };
 
-export { childEdgeSurface, surfaceImportKey } from './owning-surface.ts';
+export { childEdgeSurface } from './owning-surface.ts';
 
 export type PrerenderLoadSymbol = (symbolId: string) => unknown | Promise<unknown>;
 
@@ -356,18 +359,20 @@ export async function renderPrerenderBoundary(
 	graph: RuntimeGraph,
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBoundaryId?: string,
+	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
+	ownerFilePath?: string,
 ): Promise<{
 	readonly html: string;
 	readonly armRecords: ResumeArmRecordSet;
 	readonly computed: ProtocolStatePayload['computed'];
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	readonly moduleRootPath?: string;
 }> {
 	if (isPrerenderDataSurface(page)) {
 		if (!isPrerenderLoadSymbol(propsOrLoadSymbol)) {
 			throw new TypeError('Prerender render data requires a symbol loader.');
 		}
-		const freshCellIds = new Set<string>();
 		const ownerName = Object.keys(page.components).find(
 			(name) => !!page.components[name]?.boundaries?.some((boundary) => boundary.boundaryId === boundaryId),
 		);
@@ -375,26 +380,29 @@ export async function renderPrerenderBoundary(
 		const prefix = marklessInstanceSegments(pagePrefix(pageBoundaryId, boundaryId));
 		const rows = prefix.slice(prefix.length - ownRowDepth(page.renderData.chunks, boundaryId)).join('');
 		const drawnAt = pagePrefix(pageBoundaryId, rows + boundaryId);
-		const owner = branchOwnerPlacement(page, ownerName, graph);
+		const owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBoundaryId ?? boundaryId);
+		const settled = pageBoundaryId && status !== 'rejected';
+		const arm = armRender(page, graph, owner, {
+			rootName: owner && ownerName,
+			drawnAt,
+			keepsShown: status === 'rejected',
+			settling: pageBoundaryId && boundaryId,
+			settlesFirst: !!settled && settlesFirst(graph, drawnAt + boundaryId),
+			// A @try around this one draws the arm the page shows, whatever its own value is doing now.
+			shownAsyncArm,
+		});
 		const output = await evaluatePrerenderDataSurface(
 			page,
 			propsOrLoadSymbol,
 			graph,
 			true,
 			servedPageProps(graph, page, ownerName),
-			{
-				cellIds: freshCellIds,
-				rootName: owner && ownerName,
-				drawnAt,
-				...(owner && { owner }),
-				...(status === 'rejected' && { keepsShown: true as const }),
-				...(pageBoundaryId && { settling: boundaryId }),
-			},
+			arm,
 		);
-		const settled = await settledBoundaryResult(output, drawnAt + rows + boundaryId, rows + boundaryId);
-		const cells = freshArmCells(output, freshCellIds);
-		return { ...settled, ...(cells.length > 0 && { cells }), ...(owner && { moduleRootPath: owner.moduleRootPath }) };
+		const result = await settledBoundaryResult(output, drawnAt + rows + boundaryId, rows + boundaryId);
+		const cells = freshArmCells(output, arm.cellIds);
+		return { ...result, ...(cells.length > 0 && { cells }), ...(owner && { moduleRootPath: owner.moduleRootPath }) };
 	}
 	const output = await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } });
 	return settledBoundaryResult(output, pageBoundaryId ?? boundaryId, pageBoundaryId ?? boundaryId);
@@ -410,13 +418,23 @@ function pagePrefix(pageId: string | undefined, localId: string): string {
 	return pageId?.endsWith(localId) ? pageId.slice(0, pageId.length - localId.length) : '';
 }
 
-// How many keyed rows of its owner's own template enclose a @try, read off the render data.
-function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string): number {
-	const parents = new Map<string, { readonly chunkId: string; readonly row: boolean }>();
+type ChunkHolder = {
+	readonly chunkId: string;
+	readonly row: boolean;
+	/** The @if or @switch that shows the chunk, and the arm it is. */
+	readonly branch?: { readonly id: string; readonly arm: number };
+};
+
+// Which chunk holds each nested one, and the chunk whose own slot matches.
+function chunkHolders(
+	chunks: PrerenderRenderData['chunks'],
+	matches: (slot: PrerenderRenderData['chunks'][number]['slots'][number]) => boolean,
+): { readonly holders: ReadonlyMap<string, ChunkHolder>; readonly holder: string | undefined } {
+	const holders = new Map<string, ChunkHolder>();
 	let holder: string | undefined;
 	for (const chunk of chunks)
 		for (const slot of chunk.slots) {
-			if (slot.kind === 'async' && slot.boundaryId === boundaryId) holder = chunk.id;
+			if (matches(slot)) holder = chunk.id;
 			const nested =
 				slot.kind === 'repeat'
 					? [slot.rowTemplateId, slot.emptyTemplateId]
@@ -429,20 +447,60 @@ function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string):
 								: slot.kind === 'child-component'
 									? [slot.projectionChunkId]
 									: [];
-			for (const id of nested)
-				if (id) parents.set(id, { chunkId: chunk.id, row: slot.kind === 'repeat' && id === slot.rowTemplateId });
+			nested.forEach((id, arm) => {
+				if (id)
+					holders.set(id, {
+						chunkId: chunk.id,
+						row: slot.kind === 'repeat' && id === slot.rowTemplateId,
+						...(slot.kind === 'branch' && { branch: { id: slot.branchSiteId, arm } }),
+					});
+			});
 		}
+	return { holders, holder };
+}
+
+// How many keyed rows of its owner's own template enclose a @try, read off the render data.
+function ownRowDepth(chunks: PrerenderRenderData['chunks'], boundaryId: string): number {
+	const { holders, holder } = chunkHolders(chunks, (slot) => slot.kind === 'async' && slot.boundaryId === boundaryId);
 	let depth = 0;
-	for (let at = holder && parents.get(holder); at; at = parents.get(at.chunkId)) if (at.row) depth++;
+	for (let at = holder && holders.get(holder); at; at = holders.get(at.chunkId)) if (at.row) depth++;
 	return depth;
 }
+
+// One write may close an @if and change the @if inside it: the outer one's new content replaces both, so the inner has nothing to draw.
+export function outerArmLeft(
+	chunks: PrerenderRenderData['chunks'],
+	anchors: ReadonlyArray<StructureAnchor>,
+	branchSiteId: string,
+	drawnAt: string,
+): boolean {
+	const { holders, holder } = chunkHolders(chunks, (slot) => slot.kind === 'branch' && slot.branchSiteId === branchSiteId);
+	for (let at = holder && holders.get(holder); at; at = holders.get(at.chunkId)) {
+		const { branch } = at;
+		const shown = branch && anchors.find((anchor) => anchor.id === drawnAt + branch.id)?.arm;
+		if (shown !== undefined && shown !== branch!.arm) return true;
+	}
+	return false;
+}
+
+type PrerenderedBranch = {
+	readonly html: string;
+	readonly armRecords: ResumeArmRecordSet;
+	readonly computed: ProtocolStatePayload['computed'];
+	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
+	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
+	// Bound symbol ids are spelled from the module root, which stands here on the page.
+	readonly moduleRootPath?: string;
+};
 
 /**
  * Re-render the page and hand back one branch's markup with arm-relative
  * records. The graph the flip already wrote decides the arm, so the render
  * takes the new arm and RUNS the component it holds under that component's own
  * instance identity — the identity a parent rebuilding markup could never
- * spell. `commitArm` registers what comes back against the fresh DOM.
+ * spell. `commitArm` registers what comes back against the fresh DOM. Without
+ * markup there is nothing to commit: an outer branch no longer shows this one.
  */
 export async function renderPrerenderBranch(
 	page: SsrRenderable | PrerenderDataSurface,
@@ -451,18 +509,11 @@ export async function renderPrerenderBranch(
 	propsOrLoadSymbol?: unknown | PrerenderLoadSymbol,
 	pageBranchId?: string,
 	shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined,
-): Promise<{
-	readonly html: string;
-	readonly armRecords: ResumeArmRecordSet;
-	readonly computed: ProtocolStatePayload['computed'];
-	readonly cells: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
-	readonly sharedDefinitions?: ProtocolStatePayload['sharedDefinitions'];
-	// Bound symbol ids are spelled from the module root, which stands here on the page.
-	readonly moduleRootPath?: string;
-}> {
+	ownerFilePath?: string,
+): Promise<PrerenderedBranch | { readonly [K in keyof PrerenderedBranch]?: undefined }> {
 	let output: SsrRenderOutput;
 	let owner: BranchOwnerPlacement | undefined;
-	const freshCellIds = new Set<string>();
+	let cellIds: ReadonlySet<string> = new Set();
 	const drawnAt = isPrerenderDataSurface(page) ? pagePrefix(pageBranchId, branchSiteId) : '';
 	// A whole-page render spells every id from the page root, as the boundary render reads it.
 	const siteId = isPrerenderDataSurface(page) ? branchSiteId : (pageBranchId ?? branchSiteId);
@@ -471,33 +522,46 @@ export async function renderPrerenderBranch(
 			throw new TypeError('Prerender render data requires a symbol loader.');
 		}
 		const ownerName = branchOwnerName(page, branchSiteId);
-		owner = branchOwnerPlacement(page, ownerName, graph);
+		owner = branchOwnerPlacement(page, ownerName, graph, ownerFilePath);
 		if (!owner && ownerName && ownerName !== page.rootComponentName) throw unplacedOwnerError(pageBranchId ?? branchSiteId);
+		const arm = armRender(page, graph, owner, { rootName: ownerName, branchSiteId, drawnAt, shownAsyncArm });
+		cellIds = arm.cellIds;
 		output = await evaluatePrerenderDataSurface(
 			page,
 			propsOrLoadSymbol,
 			graph,
 			true,
 			servedPageProps(graph, page, ownerName),
-			{ branchSiteId, cellIds: freshCellIds, drawnAt, ...(owner && { owner }), shownAsyncArm },
+			arm,
 		);
 	} else {
 		output = await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } });
 	}
+	const anchors = (output.structure as SsrDataStructure | undefined)?.anchors ?? [];
+	if (
+		isPrerenderDataSurface(page) &&
+		!anchors.some((anchor) => anchor.id === drawnAt + siteId) &&
+		outerArmLeft(page.renderData.chunks, anchors, siteId, drawnAt)
+	)
+		return {};
 	const records = await prepareSsrResumeRecords(output);
 	const inArm = armBranchRange(output, records.view, siteId, drawnAt);
 	// The widgets this render rooted, which a flip whose arm can root one files before its records register.
-	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), sharedDefinitions: records.state.sharedDefinitions };
+	const { computed, sharedDefinitions, sharedSeeds } = records.state;
+	const placed = { ...(owner && { moduleRootPath: owner.moduleRootPath }), computed, sharedDefinitions, sharedSeeds };
 	if (inArm)
 		return {
 			...inArm,
-			computed: records.state.computed,
-			cells: freshArmCells(output, freshCellIds),
+			cells: freshArmCells(output, cellIds),
 			...placed,
 		};
+	const range = records.view.branches?.find((candidate) => candidate.id === siteId);
+	const nested = range ? boundariesInside(records.view, range) : [];
+	const flips = range ? branchesInside(records.view, range) : [];
 	const arm = prerenderBranchArm({
 		structure: output.structure,
 		branchSiteId: drawnAt + siteId,
+		inside: flips,
 		// The structure's element ranges count the render's own elements; the
 		// prepared view has already shifted for the container root, so the range
 		// has to be read off the render's own locators.
@@ -510,19 +574,23 @@ export async function renderPrerenderBranch(
 			| ReadonlyArray<{ readonly id: string; readonly servedArmRecords?: ResumeArmRecordSet }>
 			| undefined
 	)?.find((branch) => branch.id === siteId)?.servedArmRecords;
-	const range = records.view.branches?.find((candidate) => candidate.id === siteId);
-	const nested = range ? boundariesInside(records.view, range) : [];
-	const flips = range ? branchesInside(records.view, range) : [];
 	const armRecords = served ?? arm.armRecords;
+	// The lists of the branches inside stayed in the page's view, where a flip finds nothing: they go with this arm.
+	const lists = [
+		...(armRecords.keyedRepeats ?? []),
+		...(served ? (arm.armRecords.keyedRepeats ?? []) : []).filter(
+			(list) => !served?.keyedRepeats?.some((own) => own.id === list.id),
+		),
+	];
 	return {
 		...arm,
 		armRecords: {
 			...armRecords,
+			...(lists.length > 0 && { keyedRepeats: lists }),
 			...(flips.length > 0 && { branches: [...(armRecords.branches ?? []), ...flips] }),
 			...(nested.length > 0 && { asyncBoundaries: nested }),
 		},
-		computed: records.state.computed,
-		cells: freshArmCells(output, freshCellIds),
+		cells: freshArmCells(output, cellIds),
 		...placed,
 	};
 }
@@ -554,9 +622,15 @@ function armBranchRange(
 	if (!owner || !served || Array.isArray(served))
 		throw new Error(`MARKLESS_PRERENDER_BRANCH_MISSING: ${branchSiteId}`);
 	const set = served as ResumeArmRecordSet;
+	// Branches the range's markup holds flip inside it, so the commit wires them again.
+	const outer = new Map(anchors.map((anchor) => [anchor.id, anchor.outer]));
+	const inRange = (id: string | undefined): boolean =>
+		id !== undefined && (outer.get(id) === range.id || inRange(outer.get(id)));
+	const branches = (set.branches ?? []).filter((branch) => inRange(drawnAt + branch.id));
 	const arm = prerenderBranchArm({
 		structure: { anchors: [{ ...range, kind: 'branch' }] },
 		branchSiteId: range.id,
+		inside: branches,
 		view: {
 			...set,
 			locators: set.locators.map((locator) => ({
@@ -583,11 +657,6 @@ function armBranchRange(
 				index: boundary.endAnchor.index - range.startIndex,
 			},
 		}));
-	// Branches the range's markup holds flip inside it, so the commit wires them again.
-	const outer = new Map(anchors.map((anchor) => [anchor.id, anchor.outer]));
-	const inRange = (id: string | undefined): boolean =>
-		id !== undefined && (outer.get(id) === range.id || inRange(outer.get(id)));
-	const branches = (set.branches ?? []).filter((branch) => inRange(drawnAt + branch.id));
 	return {
 		...arm,
 		armRecords: {
@@ -631,19 +700,26 @@ const caughtErrors = new WeakMap<ReadonlySet<string>, Map<string, unknown>>();
 function freshArmCells(
 	output: SsrRenderOutput,
 	freshCellIds: ReadonlySet<string>,
-): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }> {
-	return (output.state?.cells ?? []).flatMap((cell) =>
-		freshCellIds.has(cell.graphNodeId)
+): ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true; readonly callback?: boolean }> {
+	const derived = (output.state?.computed ?? []).flatMap((computed) =>
+		freshCellIds.has(computed.graphNodeId) && 'directValue' in computed
+			? [{ graphNodeId: computed.graphNodeId, value: computed.directValue, derived: true as const }]
+			: [],
+	);
+	const own: ReadonlyArray<{ readonly graphNodeId: string; readonly directValue?: unknown }> =
+		output.state?.cells ?? [];
+	const cells = own.flatMap(({ graphNodeId, directValue }) =>
+		freshCellIds.has(graphNodeId)
 			? [
 					{
-						graphNodeId: cell.graphNodeId,
-						value:
-							caughtErrors.get(freshCellIds)?.get(cell.graphNodeId) ??
-							(cell as { readonly directValue?: unknown }).directValue,
+						graphNodeId,
+						value: caughtErrors.get(freshCellIds)?.get(graphNodeId) ?? directValue,
+						callback: freshCellIds.has(directValue as string),
 					},
 				]
 			: [],
 	);
+	return [...cells, ...derived];
 }
 
 // Composition routes read the live graph, where an async value is its snapshot's `value`.
@@ -659,6 +735,15 @@ export function runtimeEdgeProps<P extends { readonly kind?: string; readonly gr
 	);
 }
 
+/** The routes a placed child's composition reads its props by. */
+export function edgeRoutes(
+	definition: PrerenderDataDefinition,
+	edge: NonNullable<PrerenderDataDefinition['edges']>[number],
+	read: PrerenderRead,
+) {
+	return runtimeEdgeProps(definition.spreadRoutes?.(edge.props, read) ?? edge.props, definition.state.computed);
+}
+
 function isPrerenderDataSurface(value: unknown): value is PrerenderDataSurface {
 	return !!value && typeof value === 'object' && 'renderData' in value && 'components' in value;
 }
@@ -669,61 +754,26 @@ async function evaluatePrerenderDataSurface(
 	graph: RuntimeGraph | undefined,
 	requireHtml: boolean,
 	props: Readonly<Record<string, unknown>> = {},
-	fresh?: {
-		readonly rootName?: string | undefined;
-		readonly branchSiteId?: string;
-		readonly owner?: BranchOwnerPlacement;
-		readonly cellIds: Set<string>;
-		readonly settling?: string;
-		// Where the render root stands on the page, so its ids are spelled as the server spelled them.
-		readonly drawnAt?: string;
-		// A @catch drawn after shown @try content: the instances that content placed stay on the page.
-		readonly keepsShown?: true;
-		readonly shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined;
-	},
+	arm?: ArmRender,
 ): Promise<SsrRenderOutput & { readonly structure?: SsrDataStructure }> {
-	const rootName =
-		fresh?.rootName ?? branchOwnerName(surface, fresh?.branchSiteId) ?? surface.rootComponentName;
+	const rootName = arm?.rootName ?? surface.rootComponentName;
 	if (!rootName) throw new Error('MARKLESS_PRERENDER_DATA_ROOT_MISSING');
-	const ownerPath = fresh?.owner?.ownerPath;
-	const ownerModule: PrerenderBoundModule | undefined = ownerPath
-		? { rootPrefix: '', instanceReads: new Map(), ownerPath }
-		: undefined;
-	const placed =
-		ownerModule &&
-		graph &&
-		fresh?.owner?.chain &&
-		(await import('./owner-rooted.ts')).ownerRootedRender(surface, fresh.owner, ownerModule, graph);
 	const sharedSeeds = marklessRosterPositionSeeds();
-	const mountedNow = new Set<string>();
 	const rendered = await evaluatePrerenderDataComponent({
 		surface,
 		componentName: rootName,
 		props,
-		idPrefix: fresh?.drawnAt ?? '',
+		idPrefix: arm?.drawnAt ?? '',
 		...(surface.elementIdScope ? { elementIdScope: surface.elementIdScope } : {}),
 		symbolPrefix: '',
-		...(ownerModule && { module: ownerModule }),
-		...placed,
+		...(await arm?.rooted?.()),
 		loadSymbol,
 		graph,
 		requireHtml,
 		sharedSeeds,
-		...(fresh?.branchSiteId
-			? { freshBranchSiteId: fresh.branchSiteId, placingBranchSiteId: fresh.branchSiteId }
-			: {}),
-		...(fresh ? { freshCellIds: fresh.cellIds, mountedInstances: mountedNow } : {}),
-		...(fresh?.settling && { settling: fresh.settling }),
-		...(fresh?.shownAsyncArm && { shownAsyncArm: fresh.shownAsyncArm }),
+		...(arm && { arm, freshBranchSiteId: arm.branchSiteId }),
 	});
-	if (fresh && graph) {
-		const shown = mountedInstances.get(graph);
-		if (!fresh.keepsShown) {
-			mountedInstances.set(graph, mountedNow);
-			mintedRows.delete(pageGraphOf(graph));
-		}
-		else if (shown) for (const instance of mountedNow) shown.add(instance);
-	}
+	arm?.drawn();
 	// A count is asked before the members it counts have rendered, so the page
 	// this render produced is where it becomes a number.
 	const positions = marklessRosterPositions(sharedSeeds);
@@ -856,6 +906,8 @@ function marklessPlacedInstanceRead(
 
 // Per live graph, the component instances its last re-render placed on the page.
 const mountedInstances = new WeakMap<RuntimeGraph, Set<string>>();
+// Instances a render of the flush pass still running drew afresh: on the page, their cells perhaps not written yet.
+const drawnThisPass = new WeakMap<RuntimeGraph, Set<string>>();
 // Rows the browser built after the last re-render, by page-space row path: what they hold is on the page too.
 const mintedRows = new WeakMap<RuntimeGraph, Set<string>>();
 const pageGraphOf = (graph: RuntimeGraph) =>
@@ -868,28 +920,44 @@ export function marklessNoteMintedRow(graph: RuntimeGraph, rowSegment: string): 
 	rows.add(rowSegment);
 }
 
+const onPage = (graph: RuntimeGraph, instancePrefix: string) =>
+	(graph as MarklessScopedGraph).marklessQualifyGraphNodeId?.(instancePrefix) ?? instancePrefix;
+
+// Per page, the instances an arm placed afresh, by page path, each with its @trys that have settled since: what one shows
+// the first time starts fresh, whatever the graph still holds from the last time the arm was open.
+const placedAfresh = new WeakMap<RuntimeGraph, Map<string, Set<string>>>();
+
+function settlesFirst(graph: RuntimeGraph, boundaryId: string): boolean {
+	const settled = placedAfresh.get(pageGraphOf(graph))?.get(onPage(graph, ''));
+	return !!settled && !settled.has(boundaryId) && !!settled.add(boundaryId);
+}
+
 function inMintedRow(graph: RuntimeGraph, instancePrefix: string): boolean {
 	const rows = mintedRows.get(pageGraphOf(graph));
 	if (!rows) return false;
-	const qualify = (graph as MarklessScopedGraph).marklessQualifyGraphNodeId;
-	const pagePrefix = qualify ? qualify(instancePrefix) : instancePrefix;
+	const pagePrefix = onPage(graph, instancePrefix);
 	for (const row of rows) if (pagePrefix.startsWith(row)) return true;
 	return false;
 }
 
 // An instance the last re-render did not place (or, before any, whose cells the graph holds nothing for) starts fresh.
 function marklessChildNotYetLive(
-	graph: RuntimeGraph | undefined | false,
+	graph: RuntimeGraph,
 	surface: PrerenderDataSurface,
 	definition: PrerenderDataDefinition | undefined,
 	instancePrefix: string,
 ): boolean {
-	if (!graph || !definition) return false;
+	if (!definition) return false;
 	const mounted = mountedInstances.get(graph);
-	if (mounted && (mounted.has(instancePrefix) || !inMintedRow(graph, instancePrefix)))
-		return !mounted.has(instancePrefix);
+	if (mounted && !mounted.has(instancePrefix) && !inMintedRow(graph, instancePrefix)) return true;
+	// Another @if the same press opens may have drawn it and not written its cells yet; any other placed instance is live, whatever it holds.
+	if (mounted && !drawnThisPass.get(pageGraphOf(graph))?.has(onPage(graph, instancePrefix))) return false;
 	const ids = instanceCellIds(surface, definition, instancePrefix, new Set());
-	return ids.length > 0 && ids.every((id) => graph.read(id) === undefined);
+	const page = pageGraphOf(graph);
+	return (
+		ids.length > 0 &&
+		ids.every((id) => graph.read(id) === undefined && (!!mounted || !page.holds?.(onPage(graph, id))))
+	);
 }
 
 // An instance's own cells and those of the components it renders: one with no state of its own is live while a child's is.
@@ -929,6 +997,93 @@ function settlesInside(
 		!settling ||
 		(!parentPath && (edge.asyncBoundaryId === settling || !!enclosingBoundaryIds?.includes(settling)))
 	);
+}
+
+type ArmParts = {
+	readonly rootName: string | undefined;
+	/** The branch site whose arm the render brings in: the commit of an escalated one feeds the props of what it places. */
+	readonly branchSiteId?: string;
+	/** Where the render root stands on the page, so its ids are spelled as the server spelled them. */
+	readonly drawnAt: string;
+	/** A @catch drawn after shown @try content: the instances that content placed stay on the page. */
+	readonly keepsShown?: boolean;
+	readonly settling?: string | undefined;
+	/** The @try settling now has not shown anything since an arm placed its owner. */
+	readonly settlesFirst?: boolean;
+	/** The arm the live page shows for a @try, by its page id. */
+	readonly shownAsyncArm?: ((boundaryId: string) => ShownAsyncArm | undefined) | undefined;
+};
+
+/** One render of an arm onto a live page, handed to every component it draws. Its code comes with the renders that need it. */
+type ArmRender = ArmParts & {
+	readonly cellIds: Set<string>;
+	/** What a render rooted at an owner its own file places reads and binds past it. */
+	readonly rooted?: () => Promise<Partial<Parameters<typeof evaluatePrerenderDataComponent>[0]>>;
+	readonly mounted: Set<string>;
+	readonly startsFresh: (
+		surface: PrerenderDataSurface,
+		edge: { readonly childComponentName: string; readonly asyncBoundaryId?: string },
+		instancePrefix: string,
+		parentPath: string,
+		enclosingBoundaryIds: ReadonlyArray<string> | undefined,
+	) => boolean;
+	readonly place: (definition: PrerenderDataDefinition, ownCellIds: Iterable<string>, symbolPrefix: string) => void;
+	readonly drawn: () => void;
+};
+
+export function armRender(
+	surface: PrerenderDataSurface,
+	graph: RuntimeGraph,
+	owner: BranchOwnerPlacement | undefined,
+	parts: ArmParts,
+): ArmRender {
+	const cellIds = new Set<string>();
+	const mounted = new Set<string>();
+	return {
+		...parts,
+		cellIds,
+		mounted,
+		...(owner?.ownerPath && {
+			async rooted() {
+				const module: PrerenderBoundModule = { rootPrefix: '', instanceReads: new Map(), ownerPath: owner.ownerPath };
+				return {
+					module,
+					...(owner.chain && (await import('./owner-rooted.ts')).ownerRootedRender(surface, owner, module, graph)),
+				};
+			},
+		}),
+		startsFresh: (childSurface, edge, instancePrefix, parentPath, enclosingBoundaryIds) =>
+			(parts.settlesFirst ||
+				marklessChildNotYetLive(graph, childSurface, childSurface.components[edge.childComponentName], instancePrefix)) &&
+			settlesInside(parts.settling, edge, parentPath, enclosingBoundaryIds),
+		place(definition, ownCellIds, symbolPrefix) {
+			const page = pageGraphOf(graph);
+			const drawn = drawnThisPass.get(page) ?? new Set();
+			drawnThisPass.set(page, drawn.add(onPage(graph, symbolPrefix)));
+			const landed = () => drawn.delete(onPage(graph, symbolPrefix));
+			void Promise.resolve(page.pendingFlush?.()).then(landed, landed);
+			if (parts.branchSiteId) {
+				if (!placedAfresh.has(page)) placedAfresh.set(page, new Map());
+				placedAfresh.get(page)!.set(onPage(graph, symbolPrefix), new Set());
+			}
+			// Composition merges a child's nodes under its instance path, which is the
+			// prefix its symbols already carry; the commit writes composed ids.
+			const pageCellIds = pageSpaceCellIds(definition);
+			for (const id of ownCellIds) cellIds.add(pageCellIds.has(id) ? id : symbolPrefix + id);
+			// A sync value it works out replaces the one the last showing left, or a change back to that one looks like no change.
+			for (const computed of ownedComputed(definition))
+				if (computed.async === false) cellIds.add(symbolPrefix + computed.graphNodeId);
+			// Its derives read props off the graph, where nothing has written them yet.
+			if (definition.propCellId) cellIds.add(symbolPrefix + definition.propCellId);
+		},
+		drawn() {
+			const shown = mountedInstances.get(graph);
+			if (!parts.keepsShown) {
+				mountedInstances.set(graph, mounted);
+				mintedRows.delete(pageGraphOf(graph));
+			} else if (shown) for (const instance of mounted) shown.add(instance);
+		},
+	};
 }
 
 // The cells this component declares, as against the module's whole list: the
@@ -1009,18 +1164,13 @@ export function evaluatePrerenderDataComponent(input: {
 	// This component is being created by the render, not re-rendered: its own
 	// state starts from its declaration, and the commit seeds it into the graph.
 	readonly freshInstance?: true;
-	readonly freshCellIds?: Set<string>;
-	readonly mountedInstances?: Set<string>;
-	readonly settling?: string;
+	readonly arm?: ArmRender;
 	// The branch site whose arm this render brings in, forwarded to the renderer
 	// so it can mark that arm's subtree.
-	readonly freshBranchSiteId?: string;
-	// Set through the whole render when it brings in an escalated arm, whose commit feeds the props of what it places.
-	readonly placingBranchSiteId?: string;
+	readonly freshBranchSiteId?: string | undefined;
 	// Set on a render rooted at a flip's owner its own file places.
 	readonly placedAbove?: OwnerRootedRender['placedAbove'];
-	// The arm the live page shows for a @try, by its page id.
-	readonly shownAsyncArm?: (boundaryId: string) => ShownAsyncArm | undefined;
+	readonly placeBranches?: OwnerRootedRender['placeBranches'];
 }): Awaitable<
 	SsrRenderOutput & {
 		// The render-data path emits the full ssr-data structure, not just anchors.
@@ -1052,13 +1202,7 @@ export function evaluatePrerenderDataComponent(input: {
 	const freshOwnCellIds = input.freshInstance
 		? new Set(ownCellIds.filter((id) => !pageCellIds.has(id) || input.graph?.read(id) === undefined))
 		: undefined;
-	// Composition merges a child's nodes under its instance path, which is the
-	// prefix its symbols already carry; the commit writes composed ids.
-	for (const id of freshOwnCellIds ?? [])
-		input.freshCellIds?.add(pageCellIds.has(id) ? id : input.symbolPrefix + id);
-	// Its derives read props off the graph, where nothing has written them yet.
-	if (input.freshInstance && definition.propCellId)
-		input.freshCellIds?.add(input.symbolPrefix + definition.propCellId);
+	if (freshOwnCellIds) input.arm?.place(definition, freshOwnCellIds, input.symbolPrefix);
 	const liveCellIds = input.graph
 		? new Set(
 				definition.state.cells
@@ -1114,6 +1258,14 @@ export function evaluatePrerenderDataComponent(input: {
 				: input.symbolPrefix && graphNodeId.startsWith('shared:')
 					? marklessComposedGraphNodeId(graphNodeId, input.symbolPrefix, marklessGraphWidgetRegistry(graph))
 					: graphNodeId;
+			// The live graph has no node yet for a widget this render roots, so its parts read the seed its root just wrote.
+			if (
+				(typeof __MARKLESS_FRESH_SHARED_SEEDS__ === 'undefined' || __MARKLESS_FRESH_SHARED_SEEDS__) &&
+				input.freshInstance &&
+				input.sharedSeeds?.has(graphNodeId) &&
+				graph.read(id) === undefined
+			)
+				return readPath(input.sharedSeeds.get(graphNodeId), path);
 			// Markup lands on the page, so it reads a state a save's hold shows as the page paints it.
 			const hold = graph.paintHold?.();
 			return hold ? hold.asShown(() => graph.read(id, graphPath)) : graph.read(id, graphPath);
@@ -1145,8 +1297,7 @@ export function evaluatePrerenderDataComponent(input: {
 	const rosterPositionContext = marklessRosterRenderContext(positions, input.sharedSeeds);
 	const initials = definition.initialValues ?? [];
 	const derived = marklessWalk(initials.length, (index) => {
-		const initial = initials[index]!;
-		const symbolValue = initial.value;
+		const { graphNodeId, value: symbolValue } = initials[index]!;
 		if (symbolValue.kind !== 'symbol-function') return undefined;
 		// A constant initial value is seed data every same-module component may
 		// read, so the producer hands the whole list to each of them. Running a
@@ -1154,17 +1305,20 @@ export function evaluatePrerenderDataComponent(input: {
 		// declared it, and only that component's evaluation carries the edge
 		// binding the symbol was compiled against. A page that runs its child's
 		// derive reaches it unbound and dies on the capture context it never got.
-		if (!marklessOwnsDerivedNode(input.surface, input.componentName, initial.graphNodeId))
+		if (!marklessOwnsDerivedNode(input.surface, input.componentName, graphNodeId))
 			return undefined;
 		// Component-body code: a live cell's initializer never runs again.
-		if (liveCellIds?.has(initial.graphNodeId)) return undefined;
-		if (asyncPlanes.awaits?.(definition.state, initial.graphNodeId, symbolRead))
+		if (
+			liveCellIds?.has(graphNodeId) ||
+			(pageCellIds.has(graphNodeId) && input.sharedSeeds?.has(graphNodeId)) ||
+			asyncPlanes.awaits?.(definition.state, graphNodeId, symbolRead)
+		)
 			return undefined;
 		const symbolId = symbolValue.symbolId;
 		const initializer = definition.initializerResidues?.[symbolId];
 		if (initializer && definition.readResidue) {
 			values.set(
-				initial.graphNodeId,
+				graphNodeId,
 				definition.readResidue(
 					{ kind: 'authored-expression', source: initializer },
 					{ read },
@@ -1254,7 +1408,7 @@ export function evaluatePrerenderDataComponent(input: {
 							})
 						: loaded()) as Awaitable<unknown>,
 					(value) => {
-						values.set(initial.graphNodeId, value);
+						values.set(graphNodeId, value);
 					},
 				);
 			},
@@ -1314,7 +1468,7 @@ export function evaluatePrerenderDataComponent(input: {
 									...computed,
 									// An instance an arm places has not loaded: the graph still holds the closed one's at this path.
 									snapshot: input.graph
-										? input.freshInstance && input.placingBranchSiteId
+										? input.freshInstance && input.arm?.branchSiteId
 											? undefined
 											: (input.graph.read(input.symbolPrefix + computed.graphNodeId, []) as never)
 										: {
@@ -1323,7 +1477,7 @@ export function evaluatePrerenderDataComponent(input: {
 												key: SERIALIZED_NULL_GRAPH_PAYLOAD,
 											},
 								}
-							: servedComputed.has(computed.graphNodeId) &&
+							: (servedComputed.has(computed.graphNodeId) || (input.freshInstance && input.arm)) &&
 								  values.has(computed.graphNodeId)
 								? { ...computed, directValue: values.get(computed.graphNodeId) }
 								: computed,
@@ -1467,14 +1621,14 @@ export function evaluatePrerenderDataComponent(input: {
 								const shown =
 									input.freshInstance || context.freshInstances
 										? undefined
-										: input.shownAsyncArm?.(input.idPrefix + slot.boundaryId);
+										: input.arm?.shownAsyncArm?.(input.idPrefix + slot.boundaryId);
 								if (shown !== undefined) return shown;
 								status = runnerStatus(runner!, state.computed, true);
 							}
 							if (status === 'rejected') {
 								const error = runnerError(boundary!.runnerGraphNodeId!, state.computed);
 								const shown = boundary!.errorGraphNodeId;
-								const fresh = input.freshCellIds;
+								const fresh = input.arm?.cellIds;
 								if (shown && fresh) {
 									fresh.add(input.symbolPrefix + shown);
 									caughtErrors.set(fresh, (caughtErrors.get(fresh) ?? new Map()).set(input.symbolPrefix + shown, error));
@@ -1526,7 +1680,7 @@ export function evaluatePrerenderDataComponent(input: {
 									output: materialized as SsrComposableChildOutput,
 									hostPrefix,
 									symbolPrefix,
-									graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+									graphProps: edgeRoutes(definition, edge, read),
 									...asyncArmPlacement(edge),
 									boundSymbols: boundSymbols ?? {},
 									callbackProps: {},
@@ -1580,8 +1734,11 @@ export function evaluatePrerenderDataComponent(input: {
 								} else if (prop.kind === 'callback') {
 									const symbolId =
 										edge.boundSymbols?.[prop.name] ?? prop.symbolId;
-									if (symbolId)
+									if (symbolId) {
 										callbacks[prop.name] = input.symbolPrefix + symbolId;
+										// Spelled from this render's root, so the slot that holds it is placed with the arm.
+										if (input.symbolPrefix) input.arm?.cellIds.add(callbacks[prop.name]!);
+									}
 								} else if (prop.source !== undefined && definition.readResidue) {
 									childProps[prop.name] = readDecision(prop.source, context);
 								} else {
@@ -1601,7 +1758,7 @@ export function evaluatePrerenderDataComponent(input: {
 									`MARKLESS_PRERENDER_DATA_COMPONENT_MISSING: ${edge.childComponentName}`,
 								);
 							}
-							input.mountedInstances?.add(input.symbolPrefix + symbolPrefix);
+							input.arm?.mounted.add(input.symbolPrefix + symbolPrefix);
 							return marklessThen(
 								evaluatePrerenderDataComponent({
 									surface: childSurface,
@@ -1624,7 +1781,7 @@ export function evaluatePrerenderDataComponent(input: {
 									...(childSurface === input.surface
 										? { module: ownModule }
 										: {}),
-									graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+									graphProps: edgeRoutes(definition, edge, read),
 									loadSymbol: input.loadSymbol,
 									graph: input.graph,
 									requireHtml: input.requireHtml,
@@ -1637,38 +1794,23 @@ export function evaluatePrerenderDataComponent(input: {
 									),
 									...(input.freshInstance ||
 									context.freshInstances ||
-									(marklessChildNotYetLive(
-										input.freshCellIds && input.graph,
+									input.arm?.startsFresh(
 										childSurface,
-										childSurface.components[edge.childComponentName],
+										edge,
 										input.symbolPrefix + symbolPrefix,
-									) &&
-										settlesInside(
-											input.settling,
-											edge,
-											input.symbolPrefix,
-											context.enclosingBoundaryIds,
-										))
+										input.symbolPrefix,
+										context.enclosingBoundaryIds,
+									)
 										? { freshInstance: true as const }
 										: {}),
-									...(input.settling && { settling: input.settling }),
-									...(input.freshCellIds
-										? { freshCellIds: input.freshCellIds }
-										: {}),
-									...(input.placingBranchSiteId && {
-										placingBranchSiteId: input.placingBranchSiteId,
-									}),
-									...(input.shownAsyncArm && { shownAsyncArm: input.shownAsyncArm }),
-									...(input.mountedInstances
-										? { mountedInstances: input.mountedInstances }
-										: {}),
+									...(input.arm && { arm: input.arm }),
 								}),
 								(output) => {
 									children.push({
 										output: output as SsrComposableChildOutput,
 										hostPrefix,
 										symbolPrefix,
-										graphProps: runtimeEdgeProps(edge.props, definition.state.computed),
+										graphProps: edgeRoutes(definition, edge, read),
 										...asyncArmPlacement(edge),
 										boundSymbols: boundSymbols ?? {},
 										callbackProps: callbacks,
@@ -1690,13 +1832,10 @@ export function evaluatePrerenderDataComponent(input: {
 					}),
 					(rendered) => {
 						const view = structuredClone(definition.view) as SsrComposableView;
-						const composition = marklessSsrComposeView(
+						input.placeBranches?.(view as never);
+						const composition = (definition.rowHosts?.compose ?? marklessSsrComposeView)(
 							rendered.structure,
-							definition.rowHosts?.qualify(
-								rendered.structure,
-								view,
-								input.idPrefix,
-							) ?? view,
+							view,
 							children,
 							asyncSnapshots,
 							input.idPrefix,
@@ -1785,6 +1924,7 @@ async function settledBoundaryResult(output: SsrRenderOutput, anchorId: string, 
 		html: anchor.html,
 		armRecords: nested.length > 0 ? { ...set, asyncBoundaries: nested } : set,
 		computed: records.state.computed,
+		sharedSeeds: records.state.sharedSeeds,
 	};
 }
 
