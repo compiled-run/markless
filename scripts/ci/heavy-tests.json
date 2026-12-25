@@ -273,6 +273,7 @@
 		"packages/router/test/vite/stream-arm-adopted.test.ts",
 		"packages/router/test/vite/stream-settle-failure.test.ts",
 		"packages/router/test/vite/streamed-select-after-navigation.test.ts",
+		"packages/router/test/vite/submit-arm-wiring.test.ts",
 		"packages/router/test/vite/submit-hold-preload.test.ts",
 		"packages/router/test/vite/tabs-streamed-arm-built.test.ts",
 		"packages/router/test/vite/top-level-control-flow.test.ts",

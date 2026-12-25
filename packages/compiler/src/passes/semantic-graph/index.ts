@@ -72,6 +72,7 @@ import {
 	collectMaybeAbsentElementHandles,
 	collectTemplateExpression,
 } from './collect-elements.ts';
+import { blockCancelFacts } from './block-cancels.ts';
 import { childrenAlwaysFacts } from './children-always.ts';
 import {
 	collectAssignment,
@@ -423,6 +424,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		input.importedModuleInterfaces,
 	);
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
+	const blockCancels = blockCancelFacts(graph, childrenAlways, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
@@ -458,6 +460,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
+		...(blockCancels.inBlock ? { blockCancels: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
 		render: {
 			version: 1,
@@ -527,6 +530,8 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
+						...(blockCancels.cancels.has(component.name) ? { cancels: true as const } : {}),
+						...(blockCancels.relays.has(component.name) ? { blockRelays: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),

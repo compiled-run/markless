@@ -286,6 +286,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_BEHAVIOR_SYMBOL_EMIT_UNSUPPORTED.ts'),
 	},
+	MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE: {
+		description: 'A Markless build tooling warning from @markless/bundler.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE.ts'),
+	},
 	MARKLESS_BLOCK_SIBLING_NODES: {
 		description: 'A block holds two or more nodes side by side.',
 		internal: false,

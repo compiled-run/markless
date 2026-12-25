@@ -151,6 +151,26 @@ export function App() @{
 }
 `;
 
+const cancellingForm = `<form method="post" action="/x" onSubmit={skip}><button type="submit">send</button></form>`;
+const formPage = (outside: string, inside: string) => `import { state } from '@markless/core';
+
+export function App() @{
+	let open = state(false);
+	let last = state('');
+	async function skip(event: SubmitEvent) {
+		event.preventDefault();
+		last = 'skipped';
+	}
+	<main>
+		<button onClick={() => (open = !open)}>{last}</button>
+		${outside}
+		@if (open) { <section><p>open</p>${inside}</section> }
+	</main>
+}
+`;
+export const formInBlock = formPage('', cancellingForm);
+export const formOutsideBlocks = formPage(cancellingForm, '');
+
 // The same @if in a component of its own, handed `note` by its caller.
 export const notedPanel = (arm: string, note: string) =>
 	panel('Plain').replace('export function App()', `function Panel({ note }) @{

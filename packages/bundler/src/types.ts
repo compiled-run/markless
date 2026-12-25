@@ -354,6 +354,7 @@ export type MarklessRolldownPluginApi = {
 	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
+	blockCancels: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;

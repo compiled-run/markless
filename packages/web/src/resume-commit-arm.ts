@@ -10,6 +10,7 @@ import {
 	spliceDomOrderCensus,
 } from './resume-locators.ts';
 import type {
+	LateCancel,
 	ResumeArmBranchRecord,
 	ResumeArmRegistration,
 	ResumeArmRecordSet,
@@ -26,6 +27,8 @@ import type {
 } from './resume-types.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID, type ProtocolStatePayload } from '@markless/serializer';
 import type { PaintSnapshot } from './resume-keyed-repeats.ts';
+
+declare const __MARKLESS_BLOCK_CANCELS__: boolean;
 
 // D1 tier 4: commitArm replaces the DOM range between an async boundary's
 // comment-anchor pair with freshly rendered arm content and re-registers the
@@ -138,6 +141,8 @@ export function createArmCommitter(
 		) => Promise<void>;
 		readonly asyncBoundaryWiring?: () => Promise<AsyncBoundaryWiring> | undefined;
 		readonly documentHost?: CommitDocument;
+		// Present only where the arm holds a cancel that wires late.
+		readonly lateCancels?: (range: ResumeArmRange, update: ArmCommitUpdate) => LateCancel;
 	},
 	installEventType: (eventType: string) => void,
 ) {
@@ -184,6 +189,8 @@ export function createArmCommitter(
 			),
 			holds: (node) => inRange().has(node as ResumeDomElement),
 		};
+		if ((typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__) && deps.lateCancels)
+			entry.cancelAt = deps.lateCancels(boundary, update);
 		pending.add(entry);
 		void entry.settled.then(() => pending.delete(entry));
 		const materialized = await registering;
@@ -617,7 +624,7 @@ function announceArm(root: ResumeDomElement, boundary: ResumeArmRange, arm: numb
 }
 
 // The page comment census restricted to the range, so indexes count from the arm start.
-function commentsBetween(start: ResumeDomComment, end: ResumeDomComment): ResumeDomComment[] {
+export function commentsBetween(start: ResumeDomComment, end: ResumeDomComment): ResumeDomComment[] {
 	const comments: ResumeDomComment[] = [];
 	type Linked = ResumeDomNode & { readonly nextSibling?: Linked | null };
 	const visit = (node: Linked): void => {

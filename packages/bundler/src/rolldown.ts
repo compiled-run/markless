@@ -197,6 +197,13 @@ export function createMarklessRolldownPlugin(input: {
 		return linksNext && propFlow.changingPropsBranches().some((branch) => branch.rootsWidgets);
 	}
 
+	// Some @if, @try or row of this build holds a handler that cancels, or a form the runtime sends.
+	function blockCancels() {
+		for (const manifest of state.moduleMetadata.symbolClaimManifests())
+			if (manifest.runtimeDemandMap?.blockCancels) return true;
+		return false;
+	}
+
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -273,6 +280,7 @@ export function createMarklessRolldownPlugin(input: {
 			freshSharedSeeds,
 			unbuiltRows,
 			armWidgets,
+			blockCancels,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>

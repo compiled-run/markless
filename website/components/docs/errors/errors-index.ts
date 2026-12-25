@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
+	total: 370,
 	guided: 68,
 	groups: [
 		{
@@ -1898,6 +1898,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'a file’s code was read before it finished building markless_source_symbol_claims_unsealed a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE',
+					title: 'A form in an @if, a @try or a list row needs Vite’s app builder',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'a form in an @if, a @try or a list row needs vite’s app builder markless_block_cancels_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_RESUME_DISPATCH_EXPORT_MISSING',

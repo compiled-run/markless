@@ -269,6 +269,8 @@ export function createRuntimeDemandMap(
 		readonly asksPageAfterSave?: boolean;
 		/** A @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
 		readonly asyncArmsSeedShared?: boolean;
+		/** A block of this module holds a handler that cancels (the analyzer's `blockCancels`). */
+		readonly blockCancels?: boolean;
 		/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
 		readonly loadsValues?: boolean;
 		/** Whether the handler that starts at this source offset can send a request. */
@@ -404,6 +406,7 @@ export function createRuntimeDemandMap(
 			? { freshSharedSeeds: true as const }
 			: {}),
 		...(armWidgets.length > 0 ? { armWidgets } : {}),
+		...(input.blockCancels ? { blockCancels: true as const } : {}),
 		recordKinds: recordKindPhases({ scalarEvents, scalarRows }),
 		symbols,
 		payloadRecords,

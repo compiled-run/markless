@@ -9,7 +9,10 @@ export type ResumeDomNode = {
 export type ResumeArmRegistration = {
 	readonly settled: Promise<boolean>;
 	readonly holds: (node: unknown) => boolean;
+	/** What a handler not wired yet cancels at this press: one in a row or a nested block of that content. */
+	cancelAt?: LateCancel;
 };
+export type LateCancel = (target: ResumeDomElement, eventName: string) => ResumeEventRecord['syncPolicy'];
 // `element<T[]>()` answers every live element it is bound to, in document
 // order; every other handle answers the one element or undefined.
 export type ResumeElementHandleValue =

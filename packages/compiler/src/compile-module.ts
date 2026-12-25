@@ -650,6 +650,8 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 							inputs.semanticGraph as SemanticGraphArtifact,
 							(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
 						),
+						blockCancels:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface.blockCancels === true,
 						loadsValues:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.asyncPlanes?.async === true,

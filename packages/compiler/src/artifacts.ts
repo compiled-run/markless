@@ -817,6 +817,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
+	/** An `@if`, `@try` or `@for` row of this module holds a handler that cancels or a form the runtime sends, its own or a component's. */
+	readonly blockCancels?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
 	readonly render: {
@@ -865,6 +867,10 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
+			/** This component or one it renders has a handler that cancels or a form the runtime sends. */
+			readonly cancels?: true;
+			/** This component hands a prop to an event inside an `@if`, `@try` or `@for` row, itself or through a component it renders. */
+			readonly blockRelays?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
@@ -3751,6 +3757,8 @@ export type RuntimeDemandMapArtifact = {
 	readonly unbuiltRows?: true;
 	/** The components of this module with an `@if` arm that the browser renders and that can root a component with `shared()` state: where a caller hands one a value it follows, the flip must still reach the page's graph; absent otherwise. */
 	readonly armWidgets?: ReadonlyArray<string>;
+	/** An `@if`, `@try` or `@for` row of this module holds a handler that cancels, so the app's browser runtime must find that cancel before the block is wired; absent otherwise. */
+	readonly blockCancels?: true;
 };
 
 export type RuntimeDemandMapsArtifact = Record<RuntimeDemandClass, RuntimeDemandMapArtifact>;

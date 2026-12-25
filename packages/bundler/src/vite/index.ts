@@ -144,6 +144,7 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
 	armWidgets?: boolean;
+	blockCancels?: boolean;
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	joinedKeysRebuild?: boolean;
 	graphChunkEmitted?: (id: string) => void;
@@ -157,6 +158,8 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	clientBuildRunsAgain?: () => boolean;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
+const BLOCK_CANCELS_REBUILD_WARNING =
+	'MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE: a handler that cancels, or a form, sits in an @if, a @try or a @for row here. A press before that block is wired is not cancelled, so a form can be sent twice, unless a second client build adds the runtime that finds it, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const ROW_SKIP_REBUILD_WARNING =
 	'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: a @for here can change but cannot build a new row in the browser. Once a new item arrives, that list stops removing and reordering its other rows, unless a second client build adds the runtime that keeps them updating, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
@@ -298,6 +301,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		freshSharedSeeds: basePlugin.api.freshSharedSeeds(true),
 		unbuiltRows: basePlugin.api.unbuiltRows(),
 		armWidgets: basePlugin.api.armWidgets(true),
+		blockCancels: basePlugin.api.blockCancels(),
 	});
 	const lateParts = lateRuntimeParts(
 		neededRuntimeParts,
@@ -475,6 +479,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				this.error(
 					'MARKLESS_ROW_BEHAVIORS_REBUILD_UNAVAILABLE: an element in a @for row here has attach, which needs a second client build with the runtime that runs row behaviors, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).',
 				);
+			if (rebuildMissing && !rolldownOptions.blockCancels && basePlugin.api.blockCancels())
+				this.warn(BLOCK_CANCELS_REBUILD_WARNING);
 			if (rebuildMissing && !rolldownOptions.unbuiltRows && basePlugin.api.unbuiltRows())
 				this.warn(ROW_SKIP_REBUILD_WARNING);
 		},
