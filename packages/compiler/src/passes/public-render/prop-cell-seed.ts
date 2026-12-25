@@ -349,6 +349,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 			...rowSlotPropReads(input, componentName),
 			...drawnRowPropReads(input, componentName),
 			...openedArmPropReads(input, componentName),
+			...collectionPropReads(input, componentName),
 		]);
 	}
 	for (let grew = true; grew;) {
@@ -464,6 +465,26 @@ function repeatCollectionPropKeys(
 		}
 	}
 	return { keys, staticKeys: new Set([...keys].filter((key) => !live.has(key))) };
+}
+
+// A handler, handle or attach of a row finds its item in the list, so the prop the list walks is read back wherever the caller routed it.
+function collectionPropReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<PropRead> {
+	const records = input.protocolView.keyedRepeats ?? [];
+	const runsInRows = (record: (typeof records)[number]): boolean =>
+		record.rowEvents.length > 0 ||
+		!!record.rowBehaviors?.length ||
+		!!record.rowElementHandles?.length ||
+		records.some((other) => other.enclosingRow?.repeatId === record.id && runsInRows(other));
+	return records.flatMap((record) => {
+		const render = input.renderData.repeats.find((entry) => entry.repeatId === record.id);
+		const rowChunk = input.renderData.chunks.find((chunk) => chunk.id === render?.rowChunkId);
+		return rowChunk?.componentName === componentName && record.collectionGraphNodeId && runsInRows(record)
+			? [{ graphNodeId: record.collectionGraphNodeId, path: record.collectionPath }]
+			: [];
+	});
 }
 
 /**

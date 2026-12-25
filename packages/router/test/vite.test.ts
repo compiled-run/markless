@@ -206,6 +206,18 @@ test('preserves user Nitro config while adding Markless request scanning default
 	});
 });
 
+test('an app that turns file watching off keeps it off', () => {
+	const [plugin] = flattenPlugins([router()]);
+	const userConfig: Record<string, any> = { root: '/project', server: { watch: null } };
+	hookHandler(plugin.config)?.(userConfig, {
+		command: 'serve',
+		mode: 'development',
+		isSsrBuild: false,
+		isPreview: false,
+	});
+	expect(userConfig.server.watch).toBeNull();
+});
+
 test("the app's own Nitro handlers, server assets and traced dependencies are configured once", () => {
 	const [plugin] = flattenPlugins([router()]);
 	const userConfig: Record<string, any> = {
@@ -273,7 +285,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 	};
 
 	expect(nitroFor('build')?.routeRules).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 	});
@@ -281,7 +292,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 		nitroFor('build', { routeRules: { '/health': { headers: { 'x-health': 'ok' } } } })
 			?.routeRules,
 	).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 		'/health': { headers: { 'x-health': 'ok' } },

@@ -513,7 +513,22 @@ export function liftRenderLocalComposite(
 }
 
 // `label(count)` naming a function declared in the component body: the call runs its spliced definition.
-function callsBodyFunction(expression: AnyNode, state: WalkState): boolean {
+/** Markup values and writes each have their own diagnostic. */
+export function holdsMarkupOrWrite(expression: AnyNode): boolean {
+	let holds = false;
+	walkNode(expression, (node) => {
+		if (
+			/^(?:JSX|Element$|Fragment$|TSRX|AssignmentExpression$|UpdateExpression$)/.test(
+				String(node.type),
+			) ||
+			(node.type === 'UnaryExpression' && node.operator === 'delete')
+		)
+			holds = true;
+	});
+	return holds;
+}
+
+export function callsBodyFunction(expression: AnyNode, state: WalkState): boolean {
 	const semantic = state.semantic();
 	let found = false;
 	walkNode(expression, (candidate) => {
@@ -576,7 +591,7 @@ function namesNestedTemplateLocal(expression: AnyNode, state: WalkState): boolea
 	);
 }
 
-function readsGraphRoot(source: string, state: WalkState): boolean {
+export function readsGraphRoot(source: string, state: WalkState): boolean {
 	const root = /^[^.?[(\s]+/.exec(source)?.[0];
 	return Boolean(root && readsGraph(root, state));
 }
@@ -774,8 +789,8 @@ function readsGraph(name: string, state: WalkState): boolean {
 	return Boolean(
 		resolveGraphPath(
 			name,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		) ??
 		resolveSharedInstanceGraphPath(name, state.graph, state.currentComponentName) ??
 		findSharedInstance(name, state.graph, state.currentComponentName),
@@ -811,7 +826,13 @@ function classifyLocal(
 		(isFunctionNode(declared.init) || (inlineFunctions && declared.init.type === 'Identifier'))
 	)
 		return declared;
-	if (state.graph.localBindings.some((binding) => binding.name === name))
+	if (
+		state.graph.localBindings.some(
+			(binding) =>
+				binding.name === name &&
+				(!binding.componentName || binding.componentName === state.currentComponentName),
+		)
+	)
 		return { kind: 'capture-owned' };
 	return declared;
 }

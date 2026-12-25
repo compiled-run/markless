@@ -25,8 +25,8 @@ export function collectDestructuredAliases(
 
 	const resolved = resolveGraphPath(
 		expressionSource(init, state.source),
-		graphBindingMap(state.graph, currentGraphScope(state)),
-		semanticAliasMap(state.graph, currentGraphScope(state)),
+		graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
+		semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
 	);
 	if (!resolved) {
 		const base = sharedInstanceSource(init, state);
@@ -98,8 +98,8 @@ export function collectWholeBindingAlias(
 	const initSource = expressionSource(init, state.source);
 	const resolved = resolveGraphPath(
 		initSource,
-		graphBindingMap(state.graph, currentGraphScope(state)),
-		semanticAliasMap(state.graph, currentGraphScope(state)),
+		graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
+		semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
 	);
 	if (!resolved) {
 		collectSharedInstancePathAlias(local, initSource, declarationKind, state);
@@ -122,6 +122,7 @@ export function collectWholeBindingAlias(
 	state.graph.aliases.push({
 		name: local.name,
 		target: graphPathSource(resolved.binding, resolved.path),
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		...sharedScope(state),
 		declarationKind,
 		sourceSpan: sourceSpan(local, state.filename),
@@ -213,6 +214,7 @@ export function collectObjectPatternAliases(
 			state.graph.aliases.push({
 				name: local.name,
 				target: targetBase,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				...(propOwner
 					? {
 							bindingId,
@@ -290,6 +292,7 @@ export function collectObjectPatternAliases(
 		state.graph.aliases.push({
 			name: local.name,
 			target,
+			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...(ownedProp
 				? {
 						bindingId,
@@ -366,6 +369,7 @@ export function collectArrayPatternAliases(
 		state.graph.aliases.push({
 			name: local.name,
 			target,
+			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...(ownedProp
 				? {
 						bindingId,
