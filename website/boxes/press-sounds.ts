@@ -41,17 +41,25 @@ async function find(page: Page, selector: string): Promise<Locator> {
 	}
 	return page.locator(`${selector}:not([data-code-stage][hidden] *)`).first();
 }
+/** The part once its document listens: an example's own frame starts listening once the frame is seen, and the part itself may do something the moment it is. */
+async function listening(page: Page, selector: string): Promise<Locator> {
+	const target = await find(page, selector);
+	await target.evaluate(async ({ ownerDocument }) => {
+		ownerDocument.defaultView?.frameElement?.scrollIntoView({ behavior: 'instant', block: 'center' });
+		for (let tries = 0; tries < 50 && !('__soundPresses' in ownerDocument); tries++) await new Promise((done) => setTimeout(done, 100));
+	});
+	return target;
+}
 const click = async (page: Page, selector: string) =>
-	(await find(page, selector)).evaluate(async (element) => {
-		// An example off the screen is silent, and a figure's own frame starts listening once the figure is seen.
+	(await listening(page,selector)).evaluate((element) => {
+		// An example off the screen is silent.
 		element.scrollIntoView({ behavior: 'instant', block: 'center' });
-		for (let tries = 0; tries < 50 && !('__soundPresses' in element.ownerDocument); tries++) await new Promise((done) => setTimeout(done, 100));
 		if ('click' in element && typeof element.click === 'function') (element as HTMLElement).click();
 		else element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 	});
 /** Drags the camper on the left by a share of the scene's width and lets go after `rest` ms. */
 const dragCamper = async (page: Page, by: { readonly x: number; readonly y: number }, rest: number) => {
-	const scene = await find(page, '.night-isle');
+	const scene = await listening(page,'.night-isle');
 	await scene.evaluate((element) => {
 		element.scrollIntoView({ behavior: 'instant', block: 'center' });
 		element.ownerDocument.defaultView?.frameElement?.scrollIntoView({ behavior: 'instant', block: 'center' });
@@ -68,7 +76,7 @@ const dragCamper = async (page: Page, by: { readonly x: number; readonly y: numb
 	await page.mouse.up();
 };
 const keys = async (page: Page, selector: string, ...pressed: string[]) => {
-	const target = await find(page, selector);
+	const target = await listening(page,selector);
 	await target.scrollIntoViewIfNeeded();
 	await target.focus();
 	for (const key of pressed) await page.keyboard.press(key);
@@ -176,7 +184,7 @@ const drivers: Record<string, (page: Page) => Promise<void>> = {
 			},
 		]),
 	),
-	'starhop-tap': async (page) => (await find(page, '.starhop .ship')).click(),
+	'starhop-tap': async (page) => (await listening(page,'.starhop .ship')).click(),
 	'starhop-rings': async (page) => {
 		const at = async () => (await find(page, '.starhop')).getAttribute('data-at');
 		for (let from = await at(), hop = 0; hop < 4; hop++, from = await at()) {
@@ -248,6 +256,20 @@ const listen = (page: Page) =>
 		document.addEventListener('soundpress', (event) => heard.push((event as CustomEvent<Heard>).detail), true);
 	});
 
+type Beating = Window & { __beats?: Record<string, number> };
+/** Counts, from now on, the beats the animations of elements matching `control` run. */
+const countBeats = (page: Page, control: string) =>
+	page.evaluate((selector) => {
+		const beats: Record<string, number> = ((window as Beating).__beats ??= {});
+		const counted = selector in beats;
+		beats[selector] = 0;
+		if (counted) return;
+		const frames = [...document.querySelectorAll<HTMLIFrameElement>('iframe.code-frame')].flatMap((frame) => frame.contentDocument ?? []);
+		for (const each of [document, ...frames])
+			each.addEventListener('animationiteration', (event) => (event.target as Element).matches(selector) && beats[selector]!++, true);
+	}, control);
+const beatsOf = (page: Page, control: string) => page.evaluate((selector) => (window as Beating).__beats![selector]!, control);
+
 const heardSoFar = (page: Page) => page.evaluate(() => (window as Window & { __heard?: Heard[] }).__heard?.length ?? 0);
 
 /** Presses and releases each control with a pointer and returns every sound it started, its delayed release sounds included. */
@@ -298,7 +320,8 @@ const pressAll = (page: Page, selectors: readonly (readonly [string, string | un
 
 /** The moments the box can make happen, by the event and take they sound, with how many sounds each group expects; a group with an entry it cannot drive is left out with a warning. */
 function groupsOf(path: string, moments: readonly SoundEntry[]) {
-	const groups = new Map<string, Map<string, { readonly check: Check; expected: number }>>();
+	type Expected = { readonly check: Check; expected: number; readonly beats?: string };
+	const groups = new Map<string, Map<string, Expected>>();
 	const unchecked = new Set<string>();
 	for (const entry of moments) {
 		if (!('fx' in entry)) continue;
@@ -308,10 +331,12 @@ function groupsOf(path: string, moments: readonly SoundEntry[]) {
 			unchecked.add(name);
 			continue;
 		}
-		const group = groups.get(name) ?? new Map<string, { readonly check: Check; expected: number }>();
+		const group = groups.get(name) ?? new Map<string, Expected>();
 		const same = group.get(actionOf(check));
-		if (!same) group.set(actionOf(check), { check, expected: check.occurrences ?? 1 });
-		else if (entry.check) same.expected += check.occurrences ?? 1;
+		const beats = check.occurrences === 'beats' ? entry.control : undefined;
+		const expected = check.occurrences === 'beats' ? 1 : (check.occurrences ?? 1);
+		if (!same) group.set(actionOf(check), { check, expected, beats });
+		else if (entry.check) same.expected += expected;
 		groups.set(name, group);
 	}
 	for (const name of unchecked) {
@@ -343,7 +368,8 @@ async function momentsSound(page: Page, path: string, moments: readonly SoundEnt
 	};
 	for (const [action, check] of checks) {
 		if (passive(check)) continue;
-		const wanted = [...groups].flatMap(([name, group]) => (group.has(action) ? [[name, group.get(action)!.expected] as const] : []));
+		const wanted = [...groups].flatMap(([name, group]) => (group.has(action) ? [[name, group.get(action)!.expected, group.get(action)!.beats] as const] : []));
+		for (const [, , beats] of wanted) if (beats) await countBeats(page, beats);
 		const before = (await rung()).length;
 		await run(page, check);
 		// A cold example loads its code at the first press; scrolling on before it is heard would silence it.
@@ -354,13 +380,12 @@ async function momentsSound(page: Page, path: string, moments: readonly SoundEnt
 		}
 		await quiet(page);
 		const heard = (await rung()).slice(before);
-		for (const [name, expected] of wanted) compare(name, expected, heard, action);
+		for (const [name, expected, beats] of wanted) compare(name, beats ? Math.max(expected, await beatsOf(page, beats)) : expected, heard, action);
 	}
-	await page.waitForTimeout(3500);
+	const overall = [...groups].filter(([, group]) => [...group.values()].some(({ check }) => passive(check)));
+	if (overall.length > 0) await page.waitForTimeout(3500);
 	const all = await rung();
-	for (const [name, group] of groups)
-		if ([...group.values()].some(({ check }) => passive(check)))
-			compare(name, [...group.values()].reduce((sum, { expected }) => sum + expected, 0), all, 'the whole page');
+	for (const [name, group] of overall) compare(name, [...group.values()].reduce((sum, { expected }) => sum + expected, 0), all, 'the whole page');
 	expect(wrong, `${path} ${when}`).toEqual([]);
 }
 

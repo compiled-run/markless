@@ -32,9 +32,21 @@ export default box(
 			page.on('pageerror', (error) => errors.push(String(error)));
 			const requested: string[] = [];
 			page.on('request', (request) => requested.push(request.url()));
+			// Which module or script asked for each file, so a file that comes too early names what fetched it.
+			const askedBy = new Map<string, string>();
+			const network = await page.context().newCDPSession(page);
+			await network.send('Network.enable');
+			network.on('Network.requestWillBeSent', ({ request, initiator }) => {
+				askedBy.set(request.url, initiator.stack?.callFrames[0]?.url || initiator.url || initiator.type);
+			});
+			const trail = (url: string) => {
+				const files = [url];
+				for (let by = askedBy.get(url); by && !files.includes(by); by = askedBy.get(by)) files.push(by);
+				return files.join('\n    asked for by ');
+			};
 			await page.goto(new URL('/concepts/state', server.url).href, { waitUntil: 'networkidle' });
 
-			expect(requested.filter((url) => OPEN_COST.test(url)), 'no dialog code runs and no index is fetched with the page').toEqual([]);
+			expect(requested.filter((url) => OPEN_COST.test(url)).map(trail), 'no dialog code runs and no index is fetched with the page').toEqual([]);
 			await expect(dialog(page)).toBeHidden();
 
 			await page.keyboard.press('ControlOrMeta+k');
