@@ -17,7 +17,7 @@
 import { parseModule } from '../../js-ast.ts';
 import { createSourceMemo } from '../semantic-graph/shared-ast.ts';
 import { EMISSION_PARSE_OPTIONS, EMISSION_PRINT_OPTIONS, printJavaScript } from '../emit-codegen.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { Node } from 'yuku';
 
 export const SSR_STRIP_FAILED_CODE = 'MARKLESS_SSR_STRIP_FAILED';
 
@@ -181,10 +181,9 @@ export function stripAuthoredPattern(span: string, site: StripSite): string {
 
 /** The authored text of a node, stripped of TypeScript, for an expression span. */
 export function strippedExpressionSource(
-	node: AnyNode | undefined,
+	node: Node,
 	source: string,
 	site: StripSite,
 ): string {
-	if (!node || typeof node.start !== 'number' || typeof node.end !== 'number') return '';
 	return stripAuthoredExpression(source.slice(node.start, node.end).trim(), site);
 }

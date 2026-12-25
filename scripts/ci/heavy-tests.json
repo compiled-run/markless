@@ -65,6 +65,7 @@
 		"packages/bundler/test/dev-build-route-verdict.test.ts",
 		"packages/bundler/test/dev-edit-during-compile.test.ts",
 		"packages/bundler/test/dev-edit-shared-helper.test.ts",
+		"packages/bundler/test/dev-edit-without-hot-reload.test.ts",
 		"packages/bundler/test/dev-error-client-browser.test.ts",
 		"packages/bundler/test/direct-late-writes.test.ts",
 		"packages/bundler/test/direct-render-startup.test.ts",
@@ -151,6 +152,7 @@
 		"packages/router/test/vite/css-pack-order.test.ts",
 		"packages/router/test/vite/css-repeats.test.ts",
 		"packages/router/test/vite/destructured-rows.test.ts",
+		"packages/router/test/vite/dev-assets-folder.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
 		"packages/router/test/vite/dev-worker-gap.test.ts",
 		"packages/router/test/vite/dev-worker-start.test.ts",
@@ -235,6 +237,7 @@
 		"packages/router/test/vite/route-css.test.ts",
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
+		"packages/router/test/vite/rows-of-asked-values.test.ts",
 		"packages/router/test/vite/rows-rendered-in-browser.test.ts",
 		"packages/router/test/vite/same-address.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
@@ -433,6 +436,12 @@
 				"why": "builds through execFile, outside the build slot"
 			},
 			{
+				"test": "packages/bundler/test/compiler-warnings-own-process.test.ts",
+				"peakMb": 1406,
+				"run": "51749073626",
+				"why": "builds through spawnSync, outside the build slot: two builds at once, one in each process"
+			},
+			{
 				"test": "packages/bundler/test/computed-chain-growth.test.ts",
 				"peakMb": 1278,
 				"run": "44711088992",
@@ -461,6 +470,12 @@
 				"peakMb": 1745,
 				"run": "44705540466",
 				"why": "builds the music-player demo under its own demo lock, not the build slot, and serves it"
+			},
+			{
+				"test": "packages/bundler/test/prerender-wake-try.test.ts",
+				"peakMb": 1413,
+				"run": "51698889999",
+				"why": "builds through execFile, outside the build slot"
 			},
 			{
 				"test": "packages/bundler/test/render-order-sweep.test.ts",

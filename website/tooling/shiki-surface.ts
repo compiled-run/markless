@@ -2,6 +2,8 @@
 import type { ThemeRegistration } from 'shiki/core';
 import githubDark from 'shiki/themes/github-dark.mjs';
 
+/** Shiki leaves the rest of a line uncoloured after 500 ms, so a busy machine would draw other colours. */
+export const NO_TIME_LIMIT = { tokenizeTimeLimit: 0 };
 export const LIGHT_THEME = 'github-light';
 export const DARK_THEME = 'markless-dark';
 

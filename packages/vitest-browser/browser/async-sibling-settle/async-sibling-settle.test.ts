@@ -144,6 +144,26 @@ for (const shape of shapes) {
 		expect(stop()).toEqual([allPending(shape), allSettled(shape)]);
 	});
 
+	test(`streamed page removed while it starts, ${shape.name}: it asks for nothing after that`, async () => {
+		const { shell, appends } = await shape.stream();
+		const { container, unmount } = renderServerHTML(shell);
+		for (const chunk of appends) appendStreamed(container, chunk);
+		// A warm start is over within one task, so the page goes the moment its start is recorded on the root.
+		let starting: Promise<unknown> | undefined;
+		Object.defineProperty(container.querySelector('[data-async-container]')!, '__mStart', {
+			configurable: true,
+			get: () => starting,
+			set(start: Promise<unknown>) {
+				starting = start;
+				unmount();
+			},
+		});
+		await expect.poll(() => starting !== undefined, { timeout: 2_000 }).toBe(true);
+		await starting;
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		expect(shape.blocks.filter((block) => asked(block.key))).toEqual([]);
+	});
+
 	test(`client navigation, ${shape.name}: both loads start before either answers, and both blocks show their content in one step`, async () => {
 		const routeDocument = createRouteDocument();
 		const stop = watchStates(routeDocument.documentElement, () => blockStates(routeDocument, shape));

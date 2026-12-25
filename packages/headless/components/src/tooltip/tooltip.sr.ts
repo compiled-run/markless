@@ -37,7 +37,7 @@ function content() {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 	// The overlay stack is page-wide, so a row that leaves a surface enlisted leaves the next row's page inert.
 	for (let unwind = 0; unwind < 4; unwind++) {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

@@ -1,5 +1,8 @@
-import { asNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { Node, NodeType } from 'yuku';
+import { is } from 'yuku/utils';
+import type { FunctionNode } from '../../ast/nodes.ts';
 import { sourceSpan } from '../../ast/source.ts';
+import { codeBlockOf } from '../../ast/tsrx.ts';
 import type { SemanticGraphDependency } from '../../artifacts.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import { collectGraphDependencies } from './collect-async.ts';
@@ -17,7 +20,7 @@ export type BodyStatementReads = {
 };
 
 // Statements the render runs in place; declarations and the template are lowered elsewhere.
-const runningStatementTypes = new Set([
+const RUNNING_STATEMENTS = [
 	'ExpressionStatement',
 	'IfStatement',
 	'SwitchStatement',
@@ -30,9 +33,9 @@ const runningStatementTypes = new Set([
 	'BlockStatement',
 	'LabeledStatement',
 	'ThrowStatement',
-]);
+] as const satisfies readonly NodeType[];
 
-export function collectBodyStatementReads(component: AnyNode, state: WalkState): BodyStatementReads[] {
+export function collectBodyStatementReads(component: FunctionNode, state: WalkState): BodyStatementReads[] {
 	const componentName = state.currentComponentName;
 	if (!componentName) return [];
 	const exportName = state.graph.components.find(
@@ -41,12 +44,12 @@ export function collectBodyStatementReads(component: AnyNode, state: WalkState):
 	const serverOnlyPropName = state.serverOnlyProps.find(
 		(declared) => declared.exportName === exportName,
 	)?.propName;
-	return asNodes((component.body as AnyNode | undefined)?.body).flatMap((statement) => {
-		if (!runningStatementTypes.has(statement.type ?? '')) return [];
-		if (statement.type === 'ExpressionStatement' && isTemplate(statement.expression as AnyNode)) return [];
+	const statements: readonly Node[] = codeBlockOf(component)?.body ?? [];
+	return statements.flatMap((statement) => {
+		if (!is.oneOf(statement, RUNNING_STATEMENTS)) return [];
+		if (statement.type === 'ExpressionStatement' && statement.expression.type.startsWith('JSX')) return [];
 		const span = sourceSpan(statement, state.filename);
-		if (!span) return [];
-		const dependencies = collectGraphDependencies(statement, state, componentName);
+		const dependencies = collectGraphDependencies(statement,state, componentName);
 		if (dependencies.length === 0) return [];
 		return [
 			{
@@ -59,11 +62,6 @@ export function collectBodyStatementReads(component: AnyNode, state: WalkState):
 			},
 		];
 	});
-}
-
-function isTemplate(expression: AnyNode | undefined): boolean {
-	const type = expression?.type ?? '';
-	return type.startsWith('JSX') || type === 'Element' || type === 'Fragment';
 }
 
 // A body statement runs once, before any async value has settled, so it may read one only to decide the response.

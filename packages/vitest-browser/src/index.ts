@@ -1,4 +1,5 @@
 import {
+	CONTAINER_RETIRE_PROPERTY,
 	render as renderCsrContainer,
 	disposeResumedPayload,
 	type CsrRenderable,
@@ -327,6 +328,10 @@ function createRenderResult(
 function destroyContainer(mounted: MountedContainer): void {
 	(mounted.runtime?.runtime as { readonly dispose?: () => void } | undefined)?.dispose?.();
 	for (const root of serverRuntimeRoots(mounted.container)) {
+		// A page still starting is not filed as resumed yet; it ends as the router ends a page it leaves.
+		const page = root as unknown as { [CONTAINER_RETIRE_PROPERTY]?: () => void; __mL?: object };
+		page[CONTAINER_RETIRE_PROPERTY]?.();
+		page.__mL = {};
 		disposeResumedPayload(root);
 	}
 	mounted.container.replaceChildren?.();

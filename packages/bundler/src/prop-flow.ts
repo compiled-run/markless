@@ -831,6 +831,19 @@ export class PropFlowRegistry {
 		return changing;
 	}
 
+	/** Whether what this module compiles to still depends on what its callers pass. */
+	callersDecide(source: string): boolean {
+		return (
+			this.#modules.get(source)?.flow.decided.some(({ browserRender }) => browserRender === 'available') === true ||
+			this.#clientReads.get(source)?.reads.some((read) => read.needs) === true
+		);
+	}
+
+	/** Drops the server reads of a module about to compile again, which may record none. */
+	forgetServerReads(source: string): void {
+		this.#clientReads.delete(source);
+	}
+
 	/** The @if blocks that `changingProps` would link. */
 	changingPropsBranches(): ReadonlyArray<ModulePropFlow['decided'][number]> {
 		const changing = this.changingProps();

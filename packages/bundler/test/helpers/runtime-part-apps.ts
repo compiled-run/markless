@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { createBuilder, type Plugin } from 'vite';
 import { marklessBuildManifestPath } from '../../src/build/build-manifests.ts';

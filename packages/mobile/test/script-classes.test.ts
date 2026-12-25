@@ -132,6 +132,44 @@ export const secret = () => new Secret().show();
 }
 export const stepped = () => new Steps().step();
 `,
+	'app/typed.ts': `class Price {
+	declare note: string;
+	label: string;
+	constructor(amount: number);
+	constructor(amount: string, currency: string);
+	constructor(amount: number | string, currency = 'USD') {
+		this.label = amount + ' ' + currency;
+	}
+	show(): string;
+	show(prefix: string): string;
+	show(prefix = '') { return prefix + this.label; }
+}
+class Sale extends Price {
+	declare label: string;
+	constructor(amount: number);
+	constructor(amount: number, off: number);
+	constructor(amount: number, off = 1) { super(amount - off); }
+}
+abstract class Shape {
+	[extra: string]: unknown;
+	abstract name: string;
+	abstract area(): number;
+	describe() { return this.name + ' ' + this.area(); }
+}
+class Square extends Shape {
+	name = 'square';
+	area() { return 4; }
+}
+class Tag {
+	constructor(text: string);
+	constructor(text: string, mark: string);
+	constructor(private text: string, readonly mark = '#') {}
+	read() { return this.mark + this.text; }
+}
+export function typed(): string {
+	return [new Tag('new').read(), new Price(3).show('$'), new Price('4', 'EUR').show(), 'note' in new Price(1), new Sale(5).show(), new Square().describe()].join(',');
+}
+`,
 };
 const readModule = (specifier: string) => {
 	const filename = `app/${specifier.replace('./', '')}`;
@@ -191,6 +229,14 @@ describe('classes in a phone script', () => {
 		expect(source).toMatch(/\bclass\s+AppError\s+extends\s+Error/);
 		expect(source).not.toContain('__base');
 		expect(textsAfterTap(built)).toEqual([EXPECTED]);
+	});
+
+	it('leaves out the members only TypeScript reads: overloads, `declare` fields, abstract members and index signatures', async () => {
+		for (const target of ['android', 'ios'] as const) {
+			const built = await build('text = typed();', "import { typed } from './typed.ts';", target);
+			expect(built.diagnostics).toEqual([]);
+			expect(textsAfterTap(built)).toEqual(['#new,$3 USD,4 EUR,false,4 USD,square 4']);
+		}
 	});
 
 	it('refuses by name, for Android only, a private method it does not lower', async () => {

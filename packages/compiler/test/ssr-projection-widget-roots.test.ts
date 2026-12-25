@@ -81,7 +81,7 @@ test('every same-module component that composes a widget root around its own chi
 
 	// The module root (ChecklistRoot) composes CheckboxRoot at `c0:`.
 	expect(source).toMatch(
-		/marklessRenderSsr\.marklessChildrenWidgetRoot = marklessSsrWidgetRoots\(\w+,"CheckboxRoot"\)\.length\?"c0:":'';/,
+		/marklessRenderSsr\.marklessChildrenWidgetRoot = marklessSsrWidgetRoots\(\w+,"CheckboxRoot"\)\.length\?"c0:"\+marklessSsrChildrenWidgetRoot\(\w+,"CheckboxRoot"\):'';/,
 	);
 	// A non-root part composes one too, and is stamped on its own function.
 	for (const [componentName, declaredName] of [
@@ -91,7 +91,7 @@ test('every same-module component that composes a widget root around its own chi
 	] as const)
 		expect(source).toMatch(
 			new RegExp(
-				`marklessRenderSsr${componentName}\\.marklessChildrenWidgetRoot = marklessSsrWidgetRoots\\(\\w+,"${declaredName}"\\)\\.length\\?"c\\d+:":'';`,
+				`marklessRenderSsr${componentName}\\.marklessChildrenWidgetRoot = marklessSsrWidgetRoots\\(\\w+,"${declaredName}"\\)\\.length\\?"c\\d+:"\\+marklessSsrChildrenWidgetRoot\\(\\w+,"${declaredName}"\\):'';`,
 			),
 		);
 	// A non-root part that composes a ROOT is itself a root of that family, so it
@@ -118,4 +118,41 @@ test('a composing page hands the projecting child surface and its declared name 
 	expect(source).toMatch(
 		/marklessSsrSeeds\.set\("markless:widget-instance",marklessSsrIdPrefix\+"c0:"\+marklessSsrChildrenWidgetRoot\(\w+,"ChecklistRoot"\)\)/,
 	);
+});
+
+const wrappers = `import { shared, state } from '@markless/core';
+const box = shared(() => { let size = state(0); return { size }; }, { scope: 'subtree' });
+export default function Page() @{ <main><Outer size={3}><Item /></Outer></main> }
+function Outer({ size, children }) @{ <section><Inner size={size}>{children}</Inner></section> }
+function Inner({ size, children }) @{ <Root size={size}>{children}</Root> }
+function Root({ size, children }) @{ const b = box(); b.size = size; <div>{children}</div> }
+function Item() @{ const b = box(); <i>{b.size}</i> }`;
+
+test('a component that hands its children to another of the same file is set up before they render', async () => {
+	const [module] = await compileTsrxModulesWithInterfaces([{ filename: 'src/page.tsrx', source: wrappers }]);
+	const source = module!.publicRenderModule.ssrModuleSource ?? '';
+
+	expect(source).toMatch(/await marklessSsrSeedChild\(\w+,undefined,marklessSsrChildProps/);
+	// The inner component answers first, whatever order the file declares them in.
+	const answered = [...source.matchAll(/marklessRenderSsr(\w*)\.marklessChildrenWidgetRoot =/g)].map(([, name]) => name);
+	expect(answered.indexOf('Inner')).toBeGreaterThanOrEqual(0);
+	expect(answered.indexOf('Inner')).toBeLessThan(answered.indexOf('Outer'));
+	expect(source.lastIndexOf('marklessRenderSsrInner.marklessWidgetRoots =')).toBeLessThan(
+		source.lastIndexOf('marklessRenderSsrOuter.marklessWidgetRoots ='),
+	);
+});
+
+test('components that hand their children on run once where no shared state is set', async () => {
+	const [module] = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/page.tsrx',
+			source: `export default function Page() @{ <main><Outer><i>x</i></Outer></main> }
+function Outer({ children }) @{ <section><Inner>{children}</Inner></section> }
+function Inner({ children }) @{ <Plain>{children}</Plain> }
+function Plain({ children }) @{ <div>{children}</div> }`,
+		},
+	]);
+	const source = module!.publicRenderModule.ssrModuleSource ?? '';
+	expect(source).not.toContain('marklessSsrSeedChild(');
+	expect(source).not.toContain('marklessSeedsShared');
 });

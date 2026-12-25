@@ -26,6 +26,7 @@
 		"packages/*/test",
 		"packages/headless/*/test",
 		"packages/bundler/fixtures",
+		"packages/vscode",
 		"packages/headless/*/test-support/vitest.config.ts",
 		"packages/headless/*/test-support/playwright.config.ts",
 		"packages/headless/*/chaos/vitest.config.ts"

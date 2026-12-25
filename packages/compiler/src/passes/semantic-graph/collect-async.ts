@@ -1,5 +1,9 @@
-import { asNodes, childNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXTryExpression } from '@tsrx/yuku';
+import { walk, type AwaitExpression, type Node } from 'yuku';
+import { is } from 'yuku/utils';
+import { forEachChildNode, isFunctionNode, walkNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { leadingName } from '../../artifact-helpers/names.ts';
 import type {
 	SemanticGraphAlias,
 	SemanticGraphBinding,
@@ -19,10 +23,9 @@ import { readLocal } from './composite-reads.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
-	readRegion,
+	readRoot,
 	resolvedSymbolAt,
 	rootBindsInsideRegion,
-	rootIdentifierOffset,
 	type ReadRegion,
 } from './collect-expressions.ts';
 import {
@@ -34,55 +37,43 @@ import {
 import type { MutableSemanticGraphArtifact, SemanticGraphWalk, WalkState } from './types.ts';
 
 export function collectAsyncBoundary(
-	node: AnyNode,
+	node: JSXTryExpression,
 	state: WalkState,
 	walk: SemanticGraphWalk,
 ): void {
-	if (node.type !== 'JSXTryExpression') {
-		for (const child of childNodes(node)) {
-			walk(child, state);
-		}
-		return;
-	}
-
 	const boundaryId = `boundary:${state.nextBoundaryId++}`;
 	const previousBoundaryId = state.currentAsyncBoundaryId;
 	const previousArm = state.currentAsyncBoundaryArm;
 	const previousArmHost = state.currentAsyncArmHostNodeId;
 	const previousCatchBoundaryId = state.currentCatchBoundaryId;
-	// Arm index inside this boundary: 0 = @try, 1 = @pending, 2 = @catch.
-	const armByNode = new Map<unknown, number>([
-		[node.block, 0],
-		[node.pending, 1],
-		[node.handler, 2],
-	]);
-
-	const handler = node.handler as AnyNode | null | undefined;
-	const errorParam = handler?.param as AnyNode | null | undefined;
+	const { block, handler, pending } = node;
+	const errorParam = handler?.param;
 	state.graph.asyncBoundaries.push({
 		id: boundaryId,
 		anchorOrder: state.nextAnchorOrder++,
 		...(previousBoundaryId ? { parentBoundaryId: previousBoundaryId } : {}),
 		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-		...(errorParam?.type === 'Identifier' && typeof errorParam.name === 'string'
-			? { errorName: errorParam.name }
-			: {}),
-		...(typeof node.start === 'number'
-			? { keywordSpan: { filename: state.filename, start: node.start, end: node.start + '@try'.length } }
-			: {}),
+		...(errorParam?.type === 'Identifier' ? { errorName: errorParam.name } : {}),
+		keywordSpan: {
+			filename: state.filename,
+			start: node.start,
+			end: node.start + '@try'.length,
+		},
 	});
 	state.currentAsyncBoundaryId = boundaryId;
 	state.currentAsyncArmHostNodeId = state.currentHostNodeId;
-	const resetParam = handler?.resetParam as AnyNode | null | undefined;
-	if (resetParam?.type === 'Identifier' && typeof resetParam.start === 'number')
+	const resetParam = handler?.resetParam;
+	if (resetParam?.type === 'Identifier')
 		state.catchResetBoundaries.set(resetParam.start, boundaryId);
-	if (errorParam?.type === 'Identifier' && typeof errorParam.start === 'number')
+	if (errorParam?.type === 'Identifier')
 		state.catchErrorBoundaries.set(errorParam.start, boundaryId);
 
-	for (const child of asNodes([node.block, node.handler, node.pending])) {
-		state.currentAsyncBoundaryArm = armByNode.get(child) ?? previousArm;
+	// Arm index inside this boundary: 0 = @try, 1 = @pending, 2 = @catch.
+	for (const [arm, child] of [[0, block], [2, handler], [1, pending]] as const) {
+		if (!child) continue;
+		state.currentAsyncBoundaryArm = arm;
 		state.currentCatchBoundaryId =
-			handler && child === node.block ? boundaryId : previousCatchBoundaryId;
+			handler && child === block ? boundaryId : previousCatchBoundaryId;
 		placeAsyncArmText(node, child, state);
 		walk(child, state);
 	}
@@ -213,7 +204,7 @@ export function finalizeComputedDependencies(state: WalkState): void {
  * `componentId` carries that component's span.
  */
 export function pendingDeriveOwner(
-	pending: { readonly graphNodeId: string; readonly body: AnyNode | undefined },
+	pending: { readonly graphNodeId: string; readonly body: Node | undefined },
 	state: WalkState,
 ): SemanticGraphBinding | undefined {
 	const candidates = state.graph.graphBindings.filter(
@@ -352,7 +343,7 @@ export function collectAsyncBoundaryDiagnostics(
 }
 
 export function collectGraphDependencies(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 	componentName: string | undefined = state.currentComponentName ?? undefined,
 ): ReadonlyArray<SemanticGraphDependency> {
@@ -360,63 +351,38 @@ export function collectGraphDependencies(
 	// A name resolves in the component reading it: a same-file component's prop of that name is another binding.
 	const bindings = graphBindingMap(state.graph, currentGraphScope(state), componentName);
 	const aliases = semanticAliasMap(state.graph, currentGraphScope(state), componentName);
-	const bodyRegion = readRegion(node);
 
-	const visit = (candidate: AnyNode | undefined): void => {
-		if (!candidate) return;
-
-		if (
-			candidate.type === 'ArrowFunctionExpression' ||
-			candidate.type === 'FunctionExpression' ||
-			candidate.type === 'FunctionDeclaration'
-		) {
-			visit(candidate.body as AnyNode | undefined);
+	const visit = (candidate: Node): void => {
+		if (isFunctionNode(candidate)) {
+			if (candidate.body) visit(candidate.body);
 			return;
 		}
 
-		if (candidate.type === 'CallExpression') {
-			const callee = candidate.callee as AnyNode | undefined;
-			if (callee?.type === 'MemberExpression') {
-				visit(callee.object as AnyNode | undefined);
-				for (const argument of asNodes(candidate.arguments)) {
-					visit(argument);
-				}
-				return;
-			}
+		if (candidate.type === 'CallExpression' && candidate.callee.type === 'MemberExpression') {
+			visit(candidate.callee.object);
+			candidate.arguments.forEach(visit);
+			return;
 		}
 
 		if (candidate.type === 'Property') {
-			if (candidate.computed === true) visit(candidate.key as AnyNode | undefined);
-			visit(candidate.value as AnyNode | undefined);
+			if (candidate.computed) visit(candidate.key);
+			visit(candidate.value);
 			return;
 		}
 
-		if (candidate.type === 'MemberExpression') {
-			const dependency = graphDependency(candidate, state, bindings, aliases, bodyRegion);
-			if (dependency) {
-				dependencies.push(dependency);
-				return;
-			}
-
-			visit(candidate.object as AnyNode | undefined);
-			if (candidate.computed === true) {
-				visit(candidate.property as AnyNode | undefined);
-			}
-			return;
-		}
-
-		if (candidate.type === 'Identifier') {
-			const dependency = graphDependency(candidate, state, bindings, aliases, bodyRegion);
+		if (candidate.type === 'MemberExpression' || candidate.type === 'Identifier') {
+			const dependency = graphDependency(candidate, state, bindings, aliases, node ?? null);
 			if (dependency) dependencies.push(dependency);
+			if (dependency || candidate.type === 'Identifier') return;
+			visit(candidate.object);
+			if (candidate.computed) visit(candidate.property);
 			return;
 		}
 
-		for (const child of childNodes(candidate)) {
-			visit(child);
-		}
+		forEachChildNode(candidate, visit);
 	};
 
-	visit(node);
+	if (node) visit(node);
 
 	return uniqueBy(
 		dependencies,
@@ -427,11 +393,11 @@ export function collectGraphDependencies(
 
 export function collectAsyncComputedPostAwaitReads(
 	computedName: string,
-	body: AnyNode | undefined,
+	body: Node | undefined,
 	state: WalkState,
 ): void {
 	const firstAwait = findFirstAwait(body);
-	if (firstAwait === null) return;
+	if (!body || !firstAwait) return;
 
 	// A static-path read is already a dependency, so it is in the key and the runner binds it before run().
 	for (const read of postAwaitGraphReads(body, firstAwait, state)) {
@@ -443,7 +409,7 @@ export function collectAsyncComputedPostAwaitReads(
 }
 
 function graphDependency(
-	node: AnyNode,
+	node: Node,
 	state: WalkState,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
 	aliases: ReadonlyMap<string, SemanticGraphAlias>,
@@ -452,7 +418,7 @@ function graphDependency(
 	if (!namesGraphBinding(node, state, bodyRegion)) return null;
 
 	const source = expressionSource(node, state.source);
-	const root = /^[A-Za-z_$][\w$]*/.exec(source)?.[0];
+	const root = leadingName(source);
 	if (root && repeatRowBindsName(root, state)) return null;
 	// Own scope first: a factory local and the instance local naming it routinely collide.
 	const resolved =
@@ -483,15 +449,12 @@ function graphDependency(
  * dependency and the graph then reports a legal derive as a cycle on itself.
  */
 function namesGraphBinding(
-	node: AnyNode,
+	node: Node,
 	state: WalkState,
 	bodyRegion: ReadRegion | null,
 ): boolean {
-	const offset = rootIdentifierOffset(node, state.source);
-	if (offset === null) return false;
-
 	// A declaration site has no reference row at all, so it reads nothing.
-	if (resolvedSymbolAt(state.semantic(), offset) === null) return false;
+	if (resolvedSymbolAt(state.semantic(), readRoot(node).start) === null) return false;
 
 	// A binding the derive body declares itself - a `const`, a callback
 	// parameter - shadows any graph binding of the same name.
@@ -500,17 +463,16 @@ function namesGraphBinding(
 
 type AwaitSpan = { readonly start: number; readonly end: number };
 
-function findFirstAwait(node: AnyNode | undefined): AwaitSpan | null {
-	let first: AwaitSpan | null = null;
-
-	walkNode(node, (candidate) => {
-		if (candidate.type !== 'AwaitExpression') return;
-		if (typeof candidate.start !== 'number' || typeof candidate.end !== 'number') return;
-		if (first !== null && candidate.start >= first.start) return;
-
-		first = { start: candidate.start, end: candidate.end };
-	});
-
+/** The await written first: a walk meets nodes in the order they start. */
+function findFirstAwait(node: Node | undefined): AwaitSpan | null {
+	let first: AwaitExpression | null = null;
+	if (node)
+		walk(node, {
+			AwaitExpression(found, path) {
+				first = found;
+				path.stop();
+			},
+		});
 	return first;
 }
 
@@ -521,27 +483,25 @@ type PostAwaitRead = {
 };
 
 function postAwaitGraphReads(
-	node: AnyNode | undefined,
+	node: Node,
 	firstAwait: AwaitSpan,
 	state: WalkState,
 ): PostAwaitRead[] {
 	const reads: PostAwaitRead[] = [];
 	const bindings = graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined);
 	const aliases = semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined);
-	const bodyRegion = readRegion(node);
-	const locals = bodyLocals(node, firstAwait, state, bodyRegion);
-	const readAt = (candidate: AnyNode): SemanticStateRead | null =>
+	const bodyRegion = node;
+	const locals = bodyLocals(node, firstAwait, state);
+	const readAt = (candidate: Node): SemanticStateRead | null =>
 		postAwaitRead(candidate, firstAwait.end, state, bindings, aliases, bodyRegion);
 	// `items[await key()]` reads `items` only once its own key's await resolves.
-	const readAnywhere = (candidate: AnyNode): SemanticStateRead | null =>
+	const readAnywhere = (candidate: Node): SemanticStateRead | null =>
 		postAwaitRead(candidate, -1, state, bindings, aliases, bodyRegion);
 
-	const visit = (candidate: AnyNode | undefined): void => {
-		if (!candidate) return;
-
+	const visit = (candidate: Node): void => {
 		if (candidate.type === 'Property') {
-			if (candidate.computed === true) visit(candidate.key as AnyNode | undefined);
-			visit(candidate.value as AnyNode | undefined);
+			if (candidate.computed) visit(candidate.key);
+			visit(candidate.value);
 			return;
 		}
 
@@ -552,9 +512,8 @@ function postAwaitGraphReads(
 				return;
 			}
 
-			if (candidate.computed === true) {
-				const object = candidate.object as AnyNode;
-				const property = candidate.property as AnyNode;
+			if (candidate.computed) {
+				const { object, property } = candidate;
 				const keyAwaits = containsAwait(property);
 				const objectRead = staticPrefixRead(object, keyAwaits ? readAnywhere : readAt);
 				if (objectRead) {
@@ -563,8 +522,7 @@ function postAwaitGraphReads(
 						read: {
 							...objectRead,
 							source: expressionSource(candidate, state.source),
-							sourceSpan:
-								sourceSpan(candidate, state.filename) ?? objectRead.sourceSpan,
+							sourceSpan: sourceSpan(candidate, state.filename),
 						},
 						...(awaited
 							? { awaitedSegment: expressionSource(property, state.source) }
@@ -573,7 +531,7 @@ function postAwaitGraphReads(
 				}
 				visit(property);
 			}
-			visit(candidate.object as AnyNode | undefined);
+			visit(candidate.object);
 			return;
 		}
 
@@ -583,9 +541,7 @@ function postAwaitGraphReads(
 			return;
 		}
 
-		for (const child of childNodes(candidate)) {
-			visit(child);
-		}
+		forEachChildNode(candidate, visit);
 	};
 
 	visit(node);
@@ -595,32 +551,16 @@ function postAwaitGraphReads(
 
 /** The graph read a computed member hangs off: `items` in `items[k]`, `a.b` in `a.b[k].c`. */
 function staticPrefixRead(
-	node: AnyNode,
-	readAt: (candidate: AnyNode) => SemanticStateRead | null,
+	node: Node,
+	readAt: (candidate: Node) => SemanticStateRead | null,
 ): SemanticStateRead | null {
 	const direct = readAt(node);
 	if (direct) return direct;
-	if (node.type === 'MemberExpression') return staticPrefixRead(node.object as AnyNode, readAt);
-	if (node.type && transparentWrappers.has(node.type))
-		return staticPrefixRead(node.expression as AnyNode, readAt);
-	return null;
+	if (node.type === 'MemberExpression') return staticPrefixRead(node.object, readAt);
+	return is.Wrapper(node) ? staticPrefixRead(node.expression, readAt) : null;
 }
 
-const transparentWrappers = new Set([
-	'ParenthesizedExpression',
-	'TSAsExpression',
-	'TSSatisfiesExpression',
-	'TSNonNullExpression',
-	'TSTypeAssertion',
-]);
-
-function containsAwait(node: AnyNode): boolean {
-	let found = false;
-	walkNode(node, (candidate) => {
-		if (candidate.type === 'AwaitExpression') found = true;
-	});
-	return found;
-}
+const containsAwait = (node: Node): boolean => findFirstAwait(node) !== null;
 
 type BodyLocals = { readonly all: ReadonlySet<number>; readonly settled: ReadonlySet<number> };
 
@@ -629,68 +569,43 @@ type BodyLocals = { readonly all: ReadonlySet<number>; readonly settled: Readonl
  * first await starts: declared with their initializer before it and never
  * written after it. Parameters count as settled.
  */
-function bodyLocals(
-	body: AnyNode | undefined,
-	firstAwait: AwaitSpan,
-	state: WalkState,
-	bodyRegion: ReadRegion | null,
-): BodyLocals {
+function bodyLocals(body: Node, firstAwait: AwaitSpan, state: WalkState): BodyLocals {
 	const all = new Set<number>();
 	const settled = new Set<number>();
-	if (!bodyRegion) return { all, settled };
 	const semantic = state.semantic();
-	const declaratorEndById = new Map<number, number>();
-	// A write lands when its whole assignment finishes, so `key = await x` writes after the await.
-	const writeEndByTarget = new Map<number, number>();
-	walkNode(body, (candidate) => {
+	// Where the value of a name lands: at the end of its declaration or of the whole assignment, so `key = await x` lands after the await.
+	const landsAt = (name: Node): number => {
+		const holder = [...semantic.ancestors(name)].find((node) =>
+			is.oneOf(node, ['VariableDeclarator', 'AssignmentExpression', 'UpdateExpression']),
+		);
 		const target =
-			candidate.type === 'VariableDeclarator'
-				? candidate.id
-				: candidate.type === 'AssignmentExpression'
-					? candidate.left
-					: candidate.type === 'UpdateExpression'
-						? candidate.argument
-						: null;
-		if (!target) return;
-		walkNode(target as AnyNode, (pattern) => {
-			if (pattern.type !== 'Identifier' || typeof pattern.start !== 'number') return;
-			writeEndByTarget.set(pattern.start, candidate.end as number);
-			if (candidate.type === 'VariableDeclarator')
-				declaratorEndById.set(pattern.start, candidate.end as number);
-		});
-	});
-	const writtenAfterAwait = new Set<number>();
-	for (const reference of semantic.references) {
-		const start = reference.node.start;
-		if (!reference.isWrite || (writeEndByTarget.get(start) ?? start) <= firstAwait.start)
-			continue;
-		const id = reference.binding?.id;
-		if (typeof id === 'number') writtenAfterAwait.add(id);
-	}
-	for (let id = 0; id < semantic.bindings.length; id += 1) {
-		const binding = semantic.bindings[id]!;
-		const scope = semantic.scopes[binding.scope.id]!.node;
-		if (scope.start < bodyRegion.start || scope.end > bodyRegion.end) continue;
+			holder?.type === 'VariableDeclarator'
+				? holder.id
+				: holder?.type === 'AssignmentExpression'
+					? holder.left
+					: null;
+		if (!holder || (target && (name.start < target.start || name.end > target.end)))
+			return name.start;
+		return holder.end;
+	};
+	for (const { id, scope, declarations, references } of semantic.bindings) {
+		if (scope.node.start < body.start || scope.node.end > body.end) continue;
 		all.add(id);
-		const declared = binding.declarations[0]?.start;
-		if (typeof declared !== 'number') continue;
-		const settledAt = declaratorEndById.get(declared) ?? declared;
-		if (settledAt <= firstAwait.start && !writtenAfterAwait.has(id)) settled.add(id);
+		const [declared] = declarations;
+		if (!declared || landsAt(declared) > firstAwait.start) continue;
+		if (!references.some(({ isWrite, node }) => isWrite && landsAt(node) > firstAwait.start))
+			settled.add(id);
 	}
 	return { all, settled };
 }
 
 /** Whether a computed member key can hold a value produced by awaited work. */
-function dependsOnAwaitedValue(node: AnyNode, state: WalkState, locals: BodyLocals): boolean {
+function dependsOnAwaitedValue(node: Node, state: WalkState, locals: BodyLocals): boolean {
 	const semantic = state.semantic();
 	let awaited = false;
 	walkNode(node, (candidate) => {
-		if (awaited) return;
-		if (candidate.type === 'AwaitExpression') {
-			awaited = true;
-			return;
-		}
-		if (candidate.type !== 'Identifier' || typeof candidate.start !== 'number') return;
+		if (candidate.type === 'AwaitExpression') awaited = true;
+		if (awaited || candidate.type !== 'Identifier') return;
 		const id = resolvedSymbolAt(semantic, candidate.start);
 		if (id !== null && locals.all.has(id) && !locals.settled.has(id)) awaited = true;
 	});
@@ -698,7 +613,7 @@ function dependsOnAwaitedValue(node: AnyNode, state: WalkState, locals: BodyLoca
 }
 
 function postAwaitRead(
-	node: AnyNode,
+	node: Node,
 	firstAwaitEnd: number,
 	state: WalkState,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
@@ -706,7 +621,7 @@ function postAwaitRead(
 	bodyRegion: ReadRegion | null,
 ): SemanticStateRead | null {
 	const span = sourceSpan(node, state.filename);
-	if (!span || span.start <= firstAwaitEnd) return null;
+	if (span.start <= firstAwaitEnd) return null;
 
 	// A binding the derive body declares itself is a local value, not graph
 	// state, even when an identically named alias exists elsewhere in the

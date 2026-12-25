@@ -39,6 +39,7 @@ export function fragmentRequestModule() {
 					"\t\theaders.set('range', 'bytes=0-');",
 					'\t\tevent.req = new Request(req, { headers });',
 					'\t\tif (req.runtime) event.req.runtime = req.runtime;',
+					'\t\tif (req.ip) event.req.ip = req.ip;',
 					"\t\tif (typeof req.waitUntil === 'function') event.req.waitUntil = req.waitUntil.bind(req);",
 					'\t}',
 					'}',

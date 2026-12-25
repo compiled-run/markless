@@ -19,7 +19,8 @@ export type NamespaceLoad = {
 	readonly namespace: string;
 };
 
-const DECLARATION = /^var ([A-Za-z_$][\w$]*) = \/\* @__PURE__ \*\/ __exportAll\(\{/gm;
+// Rolldown numbers the helper (`__exportAll$1`) in a chunk holding a module with a helper of its own, as every package it bundled has.
+const DECLARATION = /^var ([A-Za-z_$][\w$]*) = \/\* @__PURE__ \*\/ __exportAll(?:\$\d+)?\(\{/gm;
 const IDENTIFIER = '[A-Za-z_$][\\w$]*';
 const PURE = '(?:/\\* @__PURE__ \\*/ )?';
 const CROSS_CHUNK_LOAD = new RegExp(

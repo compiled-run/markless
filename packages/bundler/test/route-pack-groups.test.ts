@@ -504,6 +504,32 @@ test('a closed arm moves only when the bytes it takes off the landing outweigh w
 	expect(isStartupPack(importing.get('a-arm')!)).toBe(true);
 });
 
+test('weighing a closed arm compresses the end of a large landing, not all of it', () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	const large = Array.from({ length: 20 }, (_, index) => `large-${index}`);
+	for (const id of large) modules.set(id, { dependencies: [], source: id, size: 20_000 });
+	modules.set('a', { ...modules.get('a')!, dependencies: large });
+	const [a, ...others] = input.closures;
+	const closures = [
+		{ ...a!, consumers: [...a!.consumers, { key: 'boot', kind: 'boot' as const, modules: large }] },
+		...others,
+	];
+	const weighed: string[][] = [];
+	planRoutePackGroups({
+		...input,
+		modules,
+		closures,
+		compressedBytes: (ids) => {
+			weighed.push([...ids]);
+			return 0;
+		},
+	});
+	const beside = weighed.filter((ids) => ids.length > 1 && ids.includes('a-arm'));
+	// Two modules of 20,000 bytes fill gzip's window of 32 kB.
+	expect(beside.map((ids) => ids.length)).toEqual([3]);
+});
+
 test("a closed arm's code another route's first use needs lands on both routes, as when arms rode their actions", () => {
 	const input = revealInput(20_000);
 	const modules = new Map(input.modules);

@@ -49,6 +49,8 @@ for (const mode of ['CSR', 'SSR'] as const) {
 		await settle('row1', 1);
 		click('[data-back]');
 		await expect.poll(() => panel('row2')).toBe('Loading');
+		// The aborted load still counts as waiting, so the second one is the row's own.
+		await expect.poll(() => waitingFor('row2', 1)).toBe(2);
 		await settle('row2', 1);
 		await expect.poll(() => panel('row2')).toBe('row2 1');
 		await passes();

@@ -102,6 +102,17 @@ test('a derived class writes its parameter properties after its super() statemen
 	});
 });
 
+test('a class writes its parameter properties when its constructor has overloads', () => {
+	const source =
+		'class Tag {\n  constructor(text: string);\n  constructor(text: string, mark: string);\n  constructor(private text: string, readonly mark = "#") {}\n}';
+	const file = parseTsrx(source, { path: 'module.ts' });
+	expect(printJavaScript(file.program, EMISSION_PRINT_OPTIONS)).toEqual({
+		code: 'class Tag {\n  text;\n  mark;\n  constructor(text, mark = "#") {\n    this.text = text;\n    this.mark = mark;\n  }\n}',
+		map: null,
+		diagnostics: [],
+	});
+});
+
 test('a derived constructor whose super() is inside another statement keeps the refusal', () => {
 	const source = 'class Dog extends Animal {\n  constructor(public name: string) {\n    if (name) super(name);\n    else super();\n  }\n}';
 	const printed = printJavaScript(parseTsrx(source, { path: 'module.ts' }).program, EMISSION_PRINT_OPTIONS);

@@ -1,6 +1,6 @@
 import type { Plugin } from 'rolldown';
 import type { RuntimeDemandMapManifest } from '../types.ts';
-import { entryReachableModuleIds, runtimeModuleIdFromOrigin } from './bundle-graph.ts';
+import { entryReachableModuleIds, runtimeModuleIdsOf } from './bundle-graph.ts';
 import { dynamicImportersOf, isPlannedCoLocation } from './planned-co-location.ts';
 import { MARKLESS_DEFERRED_PACK } from './route-pack-groups.ts';
 import {
@@ -59,7 +59,7 @@ export function deferredRuntimePacks(input: {
 	for (const target of [...undemanded].sort()) {
 		// Never import()ed and statically behind another undemanded module: it packs with that importer.
 		if (behindUndemanded.has(target) && !dynamicTargets.has(target)) continue;
-		const label = runtimeModuleIdFromOrigin(target.split('?')[0]!) ?? 'runtime';
+		const label = runtimeModuleIdsOf(target.split('?')[0]!)[0] ?? 'runtime';
 		for (const id of reach([target], false)) {
 			if (!input.modules.has(id) || (kept.has(id) && !undemanded.has(id))) continue;
 			const labels = reachedBy.get(id) ?? [];

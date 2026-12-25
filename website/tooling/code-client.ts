@@ -76,6 +76,7 @@ const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	vite: `${CODE_DIR}bundler-shims.ts`,
 	'vite/module-runner': `${CODE_DIR}bundler-shims.ts`,
 	'rolldown/experimental': `${CODE_DIR}oxc-transform.ts`,
+	'rolldown/utils': `${CODE_DIR}oxc-transform.ts`,
 };
 
 // Every source the swap answers; any other import never leaves rolldown.

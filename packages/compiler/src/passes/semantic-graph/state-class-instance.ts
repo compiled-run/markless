@@ -1,28 +1,28 @@
-import { asNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
+import type { NewExpression, Node } from 'yuku';
+import { asNodes, getIdentifierName, staticKey, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding, SemanticStateClassInstance } from '../../artifacts.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import { isClassInstanceValue } from './collect-state.ts';
 import { rowItemRead } from './row-item-read.ts';
+import { bindingDeclaredAt } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
 /** The class instances a state() initializer spells: the whole value, root array elements, and object fields. */
 export function stateClassInstances(
-	initial: AnyNode | undefined,
+	initial: Node | undefined,
 	state: WalkState,
 ): SemanticStateClassInstance[] {
 	const found: SemanticStateClassInstance[] = [];
-	const visit = (node: AnyNode | undefined, path: ReadonlyArray<string>, element: boolean) => {
+	const visit = (node: Node, path: ReadonlyArray<string>, element: boolean) => {
 		const value = constantInitializer(unwrapTypeAssertion(node), state);
-		if (!value) return;
-		if (isClassInstanceValue(value, state.semantic)) {
-			const span = sourceSpan(value, state.filename);
+		if (value.type === 'NewExpression' && isClassInstanceValue(value, state.semantic)) {
 			found.push({
 				path,
 				...(element ? { element: true as const } : {}),
 				constructorName: constructorName(value, state),
 				source: expressionSource(value, state.source),
-				...(span ? { sourceSpan: span } : {}),
+				sourceSpan: sourceSpan(value, state.filename),
 			});
 			return;
 		}
@@ -33,19 +33,19 @@ export function stateClassInstances(
 			return;
 		}
 		if (value.type !== 'ObjectExpression' || element) return;
-		for (const property of asNodes(value.properties)) {
-			if (property.type !== 'Property' || property.computed === true) continue;
-			const key = propertyKey(property.key as AnyNode | undefined);
-			if (key !== null) visit(property.value as AnyNode | undefined, [...path, key], false);
+		for (const property of value.properties) {
+			if (property.type !== 'Property') continue;
+			const key = staticKey(property.key, property.computed);
+			if (key !== null) visit(property.value, [...path, key], false);
 		}
 	};
-	visit(initial, [], false);
+	if (initial) visit(initial, [], false);
 	return found;
 }
 
 /** The state binding and class instance a receiver names: a state path, or the item of a row over a state array. */
 export function stateClassInstanceAt(
-	receiver: AnyNode | undefined,
+	receiver: Node,
 	state: WalkState,
 ): { readonly binding: SemanticGraphBinding; readonly instance: SemanticStateClassInstance } | null {
 	const held = stateClassValueAt(receiver, state);
@@ -64,7 +64,7 @@ export function stateClassInstanceAt(
  * `member` is what the expression reads below the value at `path` (or below the row item).
  */
 export function stateClassValueAt(
-	expression: AnyNode | undefined,
+	expression: Node,
 	state: WalkState,
 ): {
 	readonly binding: SemanticGraphBinding;
@@ -74,7 +74,7 @@ export function stateClassValueAt(
 } | null {
 	if (state.stateClassBindings.size === 0) return null;
 	const value = unwrapTypeAssertion(expression);
-	if (value?.type !== 'Identifier' && value?.type !== 'MemberExpression') return null;
+	if (value.type !== 'Identifier' && value.type !== 'MemberExpression') return null;
 	const row = rowItemRead(value, state);
 	if (row) {
 		if (row.index) return null;
@@ -84,15 +84,15 @@ export function stateClassValueAt(
 		return { binding, path: repeat?.collectionPath ?? [], row: true, member: row.path };
 	}
 	const path: string[] = [];
-	let root: AnyNode | undefined = value;
-	while (root?.type === 'MemberExpression') {
-		if (root.computed === true) return null;
-		const property = getIdentifierName(root.property as AnyNode | undefined);
+	let root: Node = value;
+	while (root.type === 'MemberExpression') {
+		if (root.computed) return null;
+		const property = getIdentifierName(root.property);
 		if (!property) return null;
 		path.unshift(property);
-		root = root.object as AnyNode | undefined;
+		root = root.object;
 	}
-	if (root?.type !== 'Identifier' || typeof root.start !== 'number') return null;
+	if (root.type !== 'Identifier') return null;
 	const symbol = resolvedSymbolAt(state.semantic(), root.start);
 	const bindingId = symbol === null ? undefined : state.stateClassBindings.get(symbol);
 	const binding = stateBindingWithId(bindingId, state);
@@ -107,29 +107,26 @@ export function stateClassValueAt(
 
 /** Records the analyzer symbol a state() declaration binds, when its initializer holds a class instance. */
 export function rememberStateClassBinding(
-	declared: AnyNode,
+	declared: Node,
 	binding: SemanticGraphBinding,
 	state: WalkState,
 ): void {
-	if (!binding.classInstances || typeof declared.start !== 'number') return;
-	const semantic = state.semantic();
-	const symbol = semantic.bindings.find(
-		(candidate) => candidate.declarations[0]?.start === declared.start,
-	);
+	if (!binding.classInstances) return;
+	const symbol = bindingDeclaredAt(state.semantic(), declared.start);
 	if (symbol) state.stateClassBindings.set(symbol.id, binding.id);
 }
 
 // `const inst = new Cart(); state(inst)`: a name declared once and never reassigned stands for its initializer.
-function constantInitializer(node: AnyNode | undefined, state: WalkState): AnyNode | undefined {
-	if (node?.type !== 'Identifier' || typeof node.start !== 'number') return node;
+function constantInitializer(node: Node, state: WalkState): Node {
+	if (node.type !== 'Identifier') return node;
 	const semantic = state.semantic();
 	const symbol = resolvedSymbolAt(semantic, node.start);
 	const binding = symbol === null ? undefined : semantic.bindings[symbol];
 	if (!binding || binding.declarations.length !== 1) return node;
 	if (binding.references.some((reference) => reference.isWrite)) return node;
-	const declarator = semantic.parentOf(binding.declarations[0]!) as unknown as AnyNode | null;
+	const declarator = semantic.parentOf(binding.declarations[0]!);
 	if (declarator?.type !== 'VariableDeclarator' || declarator.id !== binding.declarations[0]) return node;
-	const init = unwrapTypeAssertion(declarator.init as AnyNode | undefined);
+	const init = unwrapTypeAssertion(declarator.init);
 	return init?.type === 'NewExpression' ? init : node;
 }
 
@@ -147,15 +144,6 @@ function samePath(left: ReadonlyArray<string>, right: ReadonlyArray<string>): bo
 	return left.length === right.length && left.every((segment, index) => segment === right[index]);
 }
 
-function constructorName(node: AnyNode, state: WalkState): string {
-	const callee = node.callee as AnyNode | undefined;
-	const name = getIdentifierName(callee);
-	if (name) return name.startsWith('new ') ? name.slice('new '.length) : name;
-	return (callee && expressionSource(callee, state.source)) || 'class';
-}
-
-function propertyKey(key: AnyNode | undefined): string | null {
-	if (key?.type === 'Identifier') return getIdentifierName(key);
-	if (key?.type === 'Literal' && typeof key.value === 'string') return key.value;
-	return null;
+function constructorName({ callee }: NewExpression, state: WalkState): string {
+	return getIdentifierName(callee) ?? expressionSource(callee, state.source);
 }

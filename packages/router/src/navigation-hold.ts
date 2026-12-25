@@ -1,4 +1,4 @@
-// Spec D8 (specs/framework/12-arm-rendering.md): the navigation-hold state
+// Spec D8 (docs/specs/framework/12-arm-rendering.md): the navigation-hold state
 // machine, extracted pure so its timing semantics are property-tested under a
 // fake clock (test/navigation-hold.test.ts). A client route swap holds the
 // OUTGOING page live and interactive while the destination page renders

@@ -36,6 +36,7 @@ import {
 	sourceForTriggerGroupVirtualImporter,
 	virtualModuleSourceForLoad,
 } from '../virtual-ids.ts';
+import { awaitCallers } from './caller-decided.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 
 export async function resolveIdHook(
@@ -50,6 +51,8 @@ export async function resolveIdHook(
 		return (
 			(await optimizedRuntimeImport(pluginContext, source, runtimeCatalogId)) ?? {
 				id: runtimeCatalogId,
+				// As @markless/web's package.json says: its own relative imports carry that flag, and Rolldown keeps the first one it hears.
+				moduleSideEffects: false,
 			}
 		);
 	const normalized = normalizeVirtualId(source);
@@ -155,6 +158,8 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			publishingSource,
 		);
 	}
+	if (ctx.internalOptions.callerDecided)
+		await awaitCallers(ctx, pluginContext, id, marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot()));
 	if (
 		resolverSource &&
 		ctx.getEnvironment(pluginContext) === 'client' &&

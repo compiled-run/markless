@@ -1,12 +1,24 @@
 import { DEVICE_MODULE, targetConstants } from '@markless/serializer/native-device';
 import { PLATFORM_PIECES_NAMESPACE } from '@markless/serializer/native-view';
-import { getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXIfExpression } from '@tsrx/yuku';
+import {
+	walk,
+	type CallExpression,
+	type FunctionDeclaration,
+	type JSXMemberExpression,
+	type MemberExpression,
+	type Node,
+	type Program,
+} from 'yuku';
+import { is } from 'yuku/utils';
+import { getIdentifierName, memberKey } from '../../ast/nodes.ts';
 import { isEventAttribute } from '../../ast/events.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { declarationOf, unwrapExpressionContainer } from '../../ast/tsrx.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
-import { ifChainOf } from './if-chain.ts';
+import { armStatements, ifChainOf } from './if-chain.ts';
 import { applyWebDeviceEdits } from './web-device-edits.ts';
-import type { DeviceTargetFacts } from '../../artifacts.ts';
+import type { DeviceTargetFacts, SemanticDeviceObject } from '../../artifacts.ts';
 import type { WalkState } from './types.ts';
 
 // What `@markless/device` and `platform` are at build time for the target being built: an `@if` they decide keeps one
@@ -19,13 +31,8 @@ export type TargetValue =
 const UNKNOWN: TargetValue = { known: false };
 
 /** The export of `@markless/device` an identifier names, when it resolves to that module-scope import. */
-export function deviceExportOf(node: AnyNode | undefined, state: WalkState): string | null {
-	if (
-		(node?.type !== 'Identifier' && node?.type !== 'JSXIdentifier') ||
-		typeof node.name !== 'string' ||
-		typeof node.start !== 'number'
-	)
-		return null;
+export function deviceExportOf(node: Node, state: WalkState): string | null {
+	if (node.type !== 'Identifier' && node.type !== 'JSXIdentifier') return null;
 	const semantic = state.semantic();
 	const symbol = resolvedSymbolAt(semantic, node.start);
 	if (symbol !== null && semantic.scopes[semantic.bindings[symbol]!.scope.id]!.kind !== 'module')
@@ -41,54 +48,39 @@ const importsDevice = (state: WalkState): boolean =>
 	state.graph.moduleImports.some((entry) => entry.source === DEVICE_MODULE && !entry.typeOnly);
 
 /** The root identifier of a member chain or call (`network` in `network.online`, `haptics` in `haptics.tap()`). */
-export function deviceRootOf(node: AnyNode | undefined): AnyNode | undefined {
-	let root = node;
-	while (
-		root?.type === 'MemberExpression' ||
-		root?.type === 'CallExpression' ||
-		root?.type === 'ChainExpression'
-	)
-		root = (
-			root.type === 'MemberExpression'
-				? root.object
-				: root.type === 'CallExpression'
-					? root.callee
-					: root.expression
-		) as AnyNode | undefined;
-	return root;
+export function deviceRootOf(node: Node): Node {
+	if (node.type === 'MemberExpression') return deviceRootOf(node.object);
+	if (node.type === 'CallExpression') return deviceRootOf(node.callee);
+	return node.type === 'ChainExpression' ? deviceRootOf(node.expression) : node;
 }
 
 /** The value of an expression on the build's target, when only literals and target constants decide it. */
-export function targetValue(node: AnyNode | undefined, state: WalkState): TargetValue {
-	if (!node) return UNKNOWN;
+export function targetValue(node: Node, state: WalkState): TargetValue {
+	if (is.Wrapper(node)) return targetValue(node.expression, state);
 	switch (node.type) {
-		case 'ParenthesizedExpression':
 		case 'ChainExpression':
-		case 'TSAsExpression':
-		case 'TSNonNullExpression':
-		case 'TSSatisfiesExpression':
-			return targetValue(node.expression as AnyNode | undefined, state);
+			return targetValue(node.expression, state);
 		case 'Literal':
 			return typeof node.value === 'object' && node.value !== null
 				? UNKNOWN
 				: { known: true, value: node.value };
 		case 'MemberExpression': {
-			const property = (node.property as AnyNode | undefined)?.name;
-			const exported = deviceExportOf(node.object as AnyNode | undefined, state);
-			if (node.computed || typeof property !== 'string' || exported === null) return UNKNOWN;
+			const property = memberKey(node);
+			const exported = deviceExportOf(node.object, state);
+			if (property === null || exported === null) return UNKNOWN;
 			const fields = targetConstants(state.target)[exported];
 			return fields && Object.hasOwn(fields, property)
 				? { known: true, value: fields[property] }
 				: UNKNOWN;
 		}
 		case 'UnaryExpression': {
-			const operand = targetValue(node.argument as AnyNode | undefined, state);
+			const operand = targetValue(node.argument, state);
 			return node.operator === '!' && operand.known
 				? { known: true, value: !operand.value }
 				: UNKNOWN;
 		}
 		case 'LogicalExpression': {
-			const left = targetValue(node.left as AnyNode | undefined, state);
+			const left = targetValue(node.left, state);
 			if (!left.known) return UNKNOWN;
 			const decided =
 				node.operator === '&&'
@@ -96,12 +88,12 @@ export function targetValue(node: AnyNode | undefined, state: WalkState): Target
 					: node.operator === '||'
 						? !!left.value
 						: left.value != null;
-			return decided ? left : targetValue(node.right as AnyNode | undefined, state);
+			return decided ? left : targetValue(node.right, state);
 		}
 		case 'BinaryExpression': {
 			if (node.operator !== '===' && node.operator !== '!==') return UNKNOWN;
-			const left = targetValue(node.left as AnyNode | undefined, state);
-			const right = targetValue(node.right as AnyNode | undefined, state);
+			const left = targetValue(node.left, state);
+			const right = targetValue(node.right, state);
 			if (!left.known || !right.known) return UNKNOWN;
 			return {
 				known: true,
@@ -109,12 +101,10 @@ export function targetValue(node: AnyNode | undefined, state: WalkState): Target
 			};
 		}
 		case 'ConditionalExpression': {
-			const test = targetValue(node.test as AnyNode | undefined, state);
-			if (!test.known) return UNKNOWN;
-			return targetValue(
-				(test.value ? node.consequent : node.alternate) as AnyNode | undefined,
-				state,
-			);
+			const test = targetValue(node.test, state);
+			return test.known
+				? targetValue(test.value ? node.consequent : node.alternate, state)
+				: UNKNOWN;
 		}
 		default:
 			return UNKNOWN;
@@ -122,33 +112,23 @@ export function targetValue(node: AnyNode | undefined, state: WalkState): Target
 }
 
 /** True when an expression reads a `@markless/device` constant: only those fold, so literal-only tests keep today's meaning. */
-export function readsTargetConstant(node: AnyNode | undefined, state: WalkState): boolean {
-	if (!node || typeof node !== 'object') return false;
-	if (
-		node.type === 'MemberExpression' &&
-		deviceExportOf(node.object as AnyNode | undefined, state) !== null
-	)
-		return true;
-	for (const [key, child] of Object.entries(node)) {
-		if (key === 'parent' || key === 'loc' || key === 'range') continue;
-		if (
-			Array.isArray(child)
-				? child.some((item) => readsTargetConstant(item as AnyNode, state))
-				: child &&
-					typeof child === 'object' &&
-					typeof (child as AnyNode).type === 'string' &&
-					readsTargetConstant(child as AnyNode, state)
-		)
-			return true;
-	}
-	return false;
+export function readsTargetConstant(node: Node, state: WalkState): boolean {
+	let reads = false;
+	walk(node, {
+		MemberExpression({ object }, path) {
+			if (deviceExportOf(object, state) === null) return;
+			reads = true;
+			path.stop();
+		},
+	});
+	return reads;
 }
 
 /**
  * The arm an `@if` chain shows on this target when target constants decide it (null: none), recorded so markup
  * collection folds the same sites; undefined when the chain stays a live branch.
  */
-export function foldedIfArm(node: AnyNode, state: WalkState): number | null | undefined {
+export function foldedIfArm(node: JSXIfExpression, state: WalkState): number | null | undefined {
 	if (state.foldedIfs.has(node)) return state.foldedIfs.get(node);
 	if (!importsDevice(state)) return undefined;
 	const chain = ifChainOf(node);
@@ -170,19 +150,14 @@ export function foldedIfArm(node: AnyNode, state: WalkState): number | null | un
 /** A change a web build makes to authored handler code: remove a device call, or write a constant in place of a read. */
 export type WebDeviceEdit = { readonly start: number; readonly end: number; readonly text: string };
 
-const isDeviceCallOf = (node: AnyNode | undefined, state: WalkState): boolean =>
-	node?.type === 'CallExpression' && deviceExportOf(deviceRootOf(node), state) !== null;
+const isDeviceCallOf = (node: Node, state: WalkState): boolean =>
+	node.type === 'CallExpression' && deviceExportOf(deviceRootOf(node), state) !== null;
 
 /** True when a statement always leaves its block (`return`, `throw`, or a block ending in one). */
-function exits(node: AnyNode | undefined): boolean {
-	if (!node) return false;
-	if (node.type === 'ReturnStatement' || node.type === 'ThrowStatement') return true;
-	if (node.type === 'BlockStatement') {
-		const body = (node.body as AnyNode[] | undefined) ?? [];
-		return exits(body.at(-1));
-	}
-	return false;
-}
+const exits = (node: Node | null | undefined): boolean =>
+	node?.type === 'BlockStatement'
+		? exits(node.body.at(-1))
+		: node?.type === 'ReturnStatement' || node?.type === 'ThrowStatement';
 
 /**
  * On the web every `@markless/device` feature is absent. Walks the module as the web will run it (skipping what a
@@ -190,175 +165,132 @@ function exits(node: AnyNode | undefined): boolean {
  * constant is written as that constant; anything else needs an answer the web cannot give and is refused with
  * `MARKLESS_DEVICE_WEB_ABSENT`.
  */
-export function collectWebDeviceAbsence(ast: AnyNode, state: WalkState): WebDeviceEdit[] {
+export function collectWebDeviceAbsence(program: Program, state: WalkState): WebDeviceEdit[] {
 	const edits: WebDeviceEdit[] = [];
 	if (!importsDevice(state)) return edits;
-	const at = (node: AnyNode) => ({ start: node.start as number, end: node.end as number });
+	const write = ({ start, end }: Node, text: string) => edits.push({ start, end, text });
 	// Names the kept code mentions: a module function only they name runs on the web at all.
 	const named = new Set<string>();
-	const visitStatements = (statements: ReadonlyArray<AnyNode>) => {
+	const visitStatements = (statements: ReadonlyArray<Node>) => {
 		for (const statement of statements) {
 			visit(statement);
-			if (statement.type === 'IfStatement') {
-				const test = targetValue(statement.test as AnyNode | undefined, state);
-				if (
-					test.known &&
-					exits(
-						(test.value ? statement.consequent : statement.alternate) as
-							| AnyNode
-							| undefined,
-					)
-				)
-					return;
-			}
+			if (statement.type !== 'IfStatement') continue;
+			const test = targetValue(statement.test, state);
+			if (test.known && exits(test.value ? statement.consequent : statement.alternate)) return;
 		}
 	};
-	const visit = (node: AnyNode | undefined): void => {
-		if (!node || typeof node !== 'object') return;
+	/** Records what one node needs on the web; true when that answers for everything inside it. */
+	const settles = (node: Node): boolean => {
 		switch (node.type) {
 			case 'ImportDeclaration':
-				return;
+				return true;
 			case 'Identifier':
-				if (typeof node.name === 'string') named.add(node.name);
-				return;
 			case 'JSXIdentifier':
-				if (typeof node.name === 'string') named.add(node.name);
-				return;
+				named.add(node.name);
+				return true;
 			case 'JSXElement': {
-				const tag = (node.openingElement as AnyNode | undefined)?.name as AnyNode | undefined;
+				const tag = node.openingElement.name;
 				if (
-					tag?.type === 'JSXMemberExpression' &&
-					deviceExportOf(tag.object as AnyNode | undefined, state) === PLATFORM_PIECES_NAMESPACE
-				) {
-					refuseNativeOnWeb(tag, state);
-					return;
-				}
-				break;
+					tag.type !== 'JSXMemberExpression' ||
+					deviceExportOf(tag.object, state) !== PLATFORM_PIECES_NAMESPACE
+				)
+					return false;
+				refuseNativeOnWeb(tag, state);
+				return true;
 			}
 			case 'JSXIfExpression': {
 				const folded = state.foldedIfs.get(node);
-				if (folded === undefined) break;
-				if (folded !== null) visitStatements(armStatementsOf(node, folded));
-				return;
+				if (folded === undefined) return false;
+				if (folded !== null) visitStatements(armStatements(ifChainOf(node).arms[folded]));
+				return true;
 			}
 			case 'JSXExpressionContainer':
-				if (state.foldedTexts.has(node)) return;
-				break;
+				return state.foldedTexts.has(node);
 			case 'BlockStatement':
 			case 'Program':
-				visitStatements((node.body as AnyNode[] | undefined) ?? []);
-				return;
+				visitStatements(node.body);
+				return true;
 			case 'IfStatement':
 			case 'ConditionalExpression': {
-				const test = targetValue(node.test as AnyNode | undefined, state);
-				if (!test.known) break;
-				edits.push({ ...at(node.test as AnyNode), text: JSON.stringify(test.value) });
-				visit((test.value ? node.consequent : node.alternate) as AnyNode | undefined);
-				return;
+				const test = targetValue(node.test, state);
+				if (!test.known) return false;
+				write(node.test, JSON.stringify(test.value));
+				const taken = test.value ? node.consequent : node.alternate;
+				if (taken) visit(taken);
+				return true;
 			}
 			case 'ExpressionStatement': {
-				const expression = node.expression as AnyNode | undefined;
-				const call =
-					expression?.type === 'AwaitExpression'
-						? (expression.argument as AnyNode | undefined)
-						: expression;
-				if (isDeviceCallOf(call, state)) {
-					edits.push({ ...at(node), text: ';' });
-					return;
-				}
-				break;
+				const { expression } = node;
+				const call = expression.type === 'AwaitExpression' ? expression.argument : expression;
+				if (!isDeviceCallOf(call, state)) return false;
+				write(node, ';');
+				return true;
 			}
-			case 'Attribute':
 			case 'JSXAttribute': {
 				// An event handler's result is never used, so `onClick={() => haptics.tap()}` loses its call.
-				const name = getIdentifierName(node.name as AnyNode | undefined);
-				let handler = node.value as AnyNode | undefined;
-				if (handler?.type === 'JSXExpressionContainer')
-					handler = handler.expression as AnyNode | undefined;
-				const body =
-					handler?.type === 'ArrowFunctionExpression'
-						? (handler.body as AnyNode | undefined)
-						: undefined;
+				const name = getIdentifierName(node.name);
+				const handler = unwrapExpressionContainer(node.value);
 				if (
-					name &&
-					isEventAttribute(name) &&
-					body &&
-					body.type !== 'BlockStatement' &&
-					isDeviceCallOf(body, state)
-				) {
-					edits.push({ ...at(body), text: 'void 0' });
-					return;
-				}
-				break;
+					!name ||
+					!isEventAttribute(name) ||
+					handler?.type !== 'ArrowFunctionExpression' ||
+					!isDeviceCallOf(handler.body, state)
+				)
+					return false;
+				write(handler.body, 'void 0');
+				return true;
 			}
 			case 'MemberExpression':
 			case 'CallExpression': {
-				if (deviceExportOf(deviceRootOf(node), state) === null) break;
+				if (deviceExportOf(deviceRootOf(node), state) === null) return false;
 				const value = targetValue(node, state);
-				if (value.known) {
-					edits.push({ ...at(node), text: JSON.stringify(value.value) });
-					return;
-				}
-				refuseOnWeb(node, state);
-				return;
+				if (value.known) write(node, JSON.stringify(value.value));
+				else refuseOnWeb(node, state);
+				return true;
 			}
-		}
-		for (const [key, child] of Object.entries(node)) {
-			if (key === 'parent' || key === 'loc' || key === 'range') continue;
-			if (Array.isArray(child)) for (const item of child) visit(item as AnyNode);
-			else if (
-				child &&
-				typeof child === 'object' &&
-				typeof (child as AnyNode).type === 'string'
-			)
-				visit(child as AnyNode);
+			default:
+				return false;
 		}
 	};
-	// Module functions run only when kept code names them (a component rendered from a kept arm); exported ones always.
-	const functions = new Map<string, AnyNode>();
-	for (const statement of (ast.body as AnyNode[] | undefined) ?? []) {
-		const declaration = statement.type === 'FunctionDeclaration' ? statement : undefined;
-		const name = (declaration?.id as AnyNode | undefined)?.name;
-		if (typeof name === 'string') functions.set(name, statement);
+	const visit = (from: Node): void =>
+		walk(from, {
+			enter(node, path) {
+				if (settles(node)) path.skip();
+			},
+		});
+	visitNamedFunctions(program, named, visit);
+	return edits;
+}
+
+/**
+ * Visits a module's statements, and each of its functions once `named` holds its name: one nothing names never runs.
+ * Returns the functions left out.
+ */
+function visitNamedFunctions(
+	program: Program,
+	named: ReadonlySet<string>,
+	visit: (node: Node) => void,
+): string[] {
+	const waiting = new Map<string, FunctionDeclaration>();
+	for (const statement of program.body) {
+		if (statement.type === 'FunctionDeclaration' && statement.id)
+			waiting.set(statement.id.name, statement);
 		else visit(statement);
 	}
-	const visited = new Set<string>();
 	for (let changed = true; changed;) {
 		changed = false;
-		for (const [name, declaration] of functions) {
-			if (visited.has(name) || !(named.has(name) || exported(name, ast))) continue;
-			visited.add(name);
+		for (const [name, declaration] of waiting) {
+			if (!named.has(name)) continue;
+			waiting.delete(name);
 			changed = true;
 			visit(declaration);
 		}
 	}
-	return edits;
-}
-
-function exported(name: string, ast: AnyNode): boolean {
-	return ((ast.body as AnyNode[] | undefined) ?? []).some((statement) => {
-		if (
-			statement.type === 'ExportDefaultDeclaration' ||
-			statement.type === 'ExportNamedDeclaration'
-		) {
-			const declaration = statement.declaration as AnyNode | undefined;
-			if ((declaration?.id as AnyNode | undefined)?.name === name) return true;
-			return ((statement.specifiers as AnyNode[] | undefined) ?? []).some(
-				(specifier) => (specifier.local as AnyNode | undefined)?.name === name,
-			);
-		}
-		return false;
-	});
-}
-
-function armStatementsOf(node: AnyNode, arm: number): AnyNode[] {
-	const body = ifChainOf(node).arms[arm];
-	if (!body) return [];
-	return body.type === 'BlockStatement' ? ((body.body as AnyNode[] | undefined) ?? []) : [body];
+	return [...waiting.keys()];
 }
 
 /** Every `native.*` element: the platform's own piece, which a web build does not have. */
-function refuseNativeOnWeb(tag: AnyNode, state: WalkState): void {
+function refuseNativeOnWeb(tag: JSXMemberExpression, state: WalkState): void {
 	const name = expressionSource(tag, state.source);
 	state.graph.diagnostics.push({
 		code: 'MARKLESS_DEVICE_WEB_ABSENT',
@@ -377,7 +309,7 @@ function refuseNativeOnWeb(tag: AnyNode, state: WalkState): void {
 			"`platform` comes from @markless/device. `modal` or a plain `<dialog>` also work for the web.",
 		].join('\n'),
 		why: 'Everything under native.* is drawn by iOS or Android; a web build removes a guarded use and has nothing to draw for any other.',
-		primarySpan: { filename: state.filename, start: tag.start as number, end: tag.end as number },
+		primarySpan: { filename: state.filename, start: tag.start, end: tag.end },
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
@@ -390,16 +322,15 @@ function refuseNativeOnWeb(tag: AnyNode, state: WalkState): void {
 	});
 }
 
-function refuseOnWeb(node: AnyNode, state: WalkState): void {
-	const start = node.start as number;
+function refuseOnWeb(node: MemberExpression | CallExpression, state: WalkState): void {
+	const { start, end } = node;
 	if (
 		state.graph.diagnostics.some(
 			(d) => d.code === 'MARKLESS_DEVICE_WEB_ABSENT' && d.primarySpan?.start === start,
 		)
 	)
 		return;
-	const root = deviceRootOf(node);
-	const name = deviceExportOf(root, state) ?? 'a device feature';
+	const name = deviceExportOf(deviceRootOf(node), state) ?? 'a device feature';
 	state.graph.diagnostics.push({
 		code: 'MARKLESS_DEVICE_WEB_ABSENT',
 		severity: 'error',
@@ -407,7 +338,7 @@ function refuseOnWeb(node: AnyNode, state: WalkState): void {
 		title: 'A device feature is absent on the web',
 		message: `\`${expressionSource(node, state.source)}\` needs an answer from \`${name}\`, which a web build does not have; put it inside a \`platform\` check, such as \`@if (!platform.web)\`, in the component that uses it (a check in a parent in another file does not cover it)`,
 		why: 'On the web, @markless/device features are absent: there is no value to show or wait for.',
-		primarySpan: { filename: state.filename, start, end: node.end as number },
+		primarySpan: { filename: state.filename, start, end },
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
@@ -424,147 +355,83 @@ function refuseOnWeb(node: AnyNode, state: WalkState): void {
  * Components this target never renders: not exported, never named by code the target keeps, and named by an arm the
  * target's constants removed. The analysis skips them, so no output carries their markup or code.
  */
-export function componentsAbsentOnTarget(
-	statements: ReadonlyArray<AnyNode>,
-	state: WalkState,
-): ReadonlySet<string> {
+export function componentsAbsentOnTarget(program: Program, state: WalkState): ReadonlySet<string> {
 	if (!importsDevice(state)) return new Set();
 	const kept = new Set<string>();
 	const removed = new Set<string>();
-	const names = (node: AnyNode | undefined, into: Set<string>): void => {
-		if (!node || typeof node !== 'object') return;
-		if (
-			(node.type === 'Identifier' || node.type === 'JSXIdentifier') &&
-			typeof node.name === 'string'
-		)
-			into.add(node.name);
-		if (node.type === 'JSXIfExpression' && into === kept) {
-			const folded = foldedIfArm(node, state);
-			if (folded !== undefined) {
+	const names = (from: Node, into: Set<string>): void =>
+		walk(from, {
+			enter(node, path) {
+				if (node.type === 'ImportDeclaration') path.skip();
+				if (node.type === 'Identifier' || node.type === 'JSXIdentifier') into.add(node.name);
+				if (node.type !== 'JSXIfExpression' || into !== kept) return;
+				const folded = foldedIfArm(node, state);
+				if (folded === undefined) return;
 				const chain = ifChainOf(node);
-				chain.arms.forEach((arm, index) => names(arm, index === folded ? kept : removed));
+				for (const [index, arm] of chain.arms.entries())
+					if (arm) names(arm, index === folded ? kept : removed);
 				for (const test of chain.tests) names(test, kept);
-				return;
-			}
-		}
-		for (const [key, child] of Object.entries(node)) {
-			if (key === 'parent' || key === 'loc' || key === 'range') continue;
-			if (Array.isArray(child)) for (const item of child) names(item as AnyNode, into);
-			else if (
-				child &&
-				typeof child === 'object' &&
-				typeof (child as AnyNode).type === 'string'
-			)
-				names(child as AnyNode, into);
-		}
-	};
-	const functions = new Map<string, AnyNode>();
-	for (const statement of statements) {
-		if (statement.type === 'ImportDeclaration') continue;
-		const name =
-			statement.type === 'FunctionDeclaration'
-				? (statement.id as AnyNode | undefined)?.name
-				: undefined;
-		if (typeof name === 'string') functions.set(name, statement);
-		else names(statement, kept);
-	}
-	const visited = new Set<string>();
-	for (let changed = true; changed;) {
-		changed = false;
-		for (const [name, declaration] of functions)
-			if (!visited.has(name) && kept.has(name)) {
-				visited.add(name);
-				changed = true;
-				names(declaration, kept);
-			}
-	}
-	return new Set([...functions.keys()].filter((name) => !visited.has(name) && removed.has(name)));
+				path.skip();
+			},
+		});
+	const unnamed = visitNamedFunctions(program, kept, (node) => names(node, kept));
+	return new Set(unnamed.filter((name) => removed.has(name)));
 }
 
-/** What a Node build passes as `deviceTargetFacts`; the browser's in-page compiler does not, so it never bundles this. */
 /** True when an assignment target is a field of a device object a component made (`cam.facing`). */
-function writesDeviceObject(target: AnyNode, state: WalkState): boolean {
+function writesDeviceObject(target: Node, state: WalkState): boolean {
 	const objects = state.graph.deviceObjects;
 	if (!objects?.length || target.type !== 'MemberExpression') return false;
-	let root = target.object as AnyNode | undefined;
-	while (root?.type === 'MemberExpression') root = root.object as AnyNode | undefined;
-	if (root?.type !== 'Identifier' || typeof root.start !== 'number') return false;
+	let root: Node = target;
+	while (root.type === 'MemberExpression') root = root.object;
+	if (root.type !== 'Identifier') return false;
 	const semantic = state.semantic();
 	const symbol = resolvedSymbolAt(semantic, root.start);
 	const declared = symbol === null ? undefined : semantic.bindings[symbol]?.declarations[0]?.start;
 	return declared !== undefined && objects.some((object) => object.bindingStart === declared);
 }
 
+/** What a Node build passes as `deviceTargetFacts`; the browser's in-page compiler does not, so it never bundles this. */
 export const DEVICE_TARGET_FACTS: DeviceTargetFacts = {
-	foldedIfArm: foldedIfArm as DeviceTargetFacts['foldedIfArm'],
-	foldedText: ((node: AnyNode, state: WalkState) => {
+	foldedIfArm,
+	foldedText({ expression }, state) {
 		if (!importsDevice(state)) return undefined;
-		const expression = node.expression as AnyNode | undefined;
 		const value = targetValue(expression, state);
 		return value.known && readsTargetConstant(expression, state)
-			? value.value == null
-				? ''
-				: String(value.value)
+			? String(value.value ?? '')
 			: undefined;
-	}) as DeviceTargetFacts['foldedText'],
-	componentsAbsentOnTarget:
-		componentsAbsentOnTarget as DeviceTargetFacts['componentsAbsentOnTarget'],
-	collectWebDeviceAbsence:
-		collectWebDeviceAbsence as DeviceTargetFacts['collectWebDeviceAbsence'],
-	deviceObjectOf: deviceObjectOf as DeviceTargetFacts['deviceObjectOf'],
-	collectDeviceObjects: collectDeviceObjects as DeviceTargetFacts['collectDeviceObjects'],
-	writesDeviceObject: writesDeviceObject as DeviceTargetFacts['writesDeviceObject'],
+	},
+	componentsAbsentOnTarget,
+	collectWebDeviceAbsence,
+	deviceObjectOf,
+	collectDeviceObjects,
+	writesDeviceObject,
 	applyWebDeviceEdits,
 };
 
-/** A device object a component makes (`const cam = camera()`): owned by that component, never rebuilt by a handler. */
-export type DeviceObjectFact = {
-	readonly name: string;
-	readonly componentName: string;
-	/** The `@markless/device` export that made it: `camera`. */
-	readonly device: string;
-	readonly bindingStart: number;
-};
-
 /** The device export a declarator's initializer calls to make a device object, or null. */
-export function deviceObjectOf(init: AnyNode | undefined, state: WalkState): string | null {
-	if (init?.type !== 'CallExpression') return null;
-	const callee = init.callee as AnyNode | undefined;
-	return callee?.type === 'Identifier' ? deviceExportOf(callee, state) : null;
+export function deviceObjectOf(init: Node | null, state: WalkState): string | null {
+	return init?.type === 'CallExpression' && init.callee.type === 'Identifier'
+		? deviceExportOf(init.callee, state)
+		: null;
 }
 
 /** Every component's device objects, from its body's `const name = device()` declarations. */
-export function collectDeviceObjects(
-	statements: ReadonlyArray<AnyNode>,
-	state: WalkState,
-): DeviceObjectFact[] {
-	const facts: DeviceObjectFact[] = [];
+export function collectDeviceObjects(program: Program, state: WalkState): SemanticDeviceObject[] {
+	const facts: SemanticDeviceObject[] = [];
 	if (!importsDevice(state)) return facts;
-	for (const statement of statements) {
+	for (const statement of program.body) {
 		const declaration =
-			statement.type === 'ExportNamedDeclaration' ||
 			statement.type === 'ExportDefaultDeclaration'
-				? (statement.declaration as AnyNode | undefined)
-				: statement;
-		const componentName = (declaration?.id as AnyNode | undefined)?.name;
-		const body = (declaration?.body as AnyNode | undefined)?.body as AnyNode[] | undefined;
-		if (
-			declaration?.type !== 'FunctionDeclaration' ||
-			typeof componentName !== 'string' ||
-			!body
-		)
-			continue;
-		for (const inner of body) {
+				? statement.declaration
+				: declarationOf(statement);
+		if (declaration.type !== 'FunctionDeclaration' || !declaration.id) continue;
+		const componentName = declaration.id.name;
+		for (const inner of declaration.body?.body ?? []) {
 			if (inner.type !== 'VariableDeclaration' || inner.kind !== 'const') continue;
-			for (const declarator of (inner.declarations as AnyNode[] | undefined) ?? []) {
-				const id = declarator.id as AnyNode | undefined;
-				const device = deviceObjectOf(declarator.init as AnyNode | undefined, state);
-				if (
-					device &&
-					id?.type === 'Identifier' &&
-					typeof id.name === 'string' &&
-					typeof id.start === 'number'
-				)
+			for (const { id, init } of inner.declarations) {
+				const device = deviceObjectOf(init, state);
+				if (device && id.type === 'Identifier')
 					facts.push({ name: id.name, componentName, device, bindingStart: id.start });
 			}
 		}

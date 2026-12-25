@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import type { ArtifactChildMaterialization, LinkedArtifactChild } from '../src/artifacts.ts';
+import { artifactChildCandidates, compileTsrxModule } from '../src/index.ts';
 import { linkCompilerPasses } from '../src/pass-registry.ts';
 import {
 	DELEGATE_CHILDREN_PASS_ID,
@@ -193,6 +194,42 @@ test('build-known props and a static projection become the render props', () => 
 		}),
 	);
 	expect(plan).toEqual({ ok: true, props: { label: 'Ready', children: '<b>Hi</b>' } });
+});
+
+const compiledChild = async (children: string) => {
+	const compiled = await compileTsrxModule({
+		filename: 'src/Page.tsrx',
+		source: `import { Frame } from '@acme/frame';
+import { Icon } from './Icon.tsrx';
+export default function Page({ open, tone }) @{ <main><Frame>${children}</Frame></main> }`,
+		symbols: [],
+	});
+	return artifactChildCandidates(compiled).find((child) => child.componentName === 'Frame')!;
+};
+
+test('children written as plain HTML reach a build-time render as that HTML', async () => {
+	const markup = '<b class="lead" hidden>Hi</b> there';
+	expect((await compiledChild(markup)).projection).toEqual({
+		kind: 'static-markup',
+		markup,
+		elementCount: 1,
+	});
+});
+
+test.each([
+	['an @if', '@if (open) { <b>yes</b> }'],
+	['an @for', '@for (const n of [1, 2]; key n) { <b>{n}</b> }'],
+	['an @switch', "@switch (tone) { @case 'a': { <b>a</b> } @default: { <b>b</b> } }"],
+	['a block inside an element', '<p>@if (open) { <b>yes</b> }</p>'],
+	['an attribute expression', '<b class={tone}>Hi</b>'],
+	['another component', '<p><Icon /></p>'],
+])('%s in the children is refused, not printed as template source', async (_, children) => {
+	const child = await compiledChild(children);
+	expect(child.hasChildren).toBe(true);
+	expect(delegateChildRenderPlan(child)).toMatchObject({
+		ok: false,
+		diagnostic: { code: 'MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN' },
+	});
 });
 
 test('a delegate output without static HTML is a refusal, and a full output keeps its payloads', () => {

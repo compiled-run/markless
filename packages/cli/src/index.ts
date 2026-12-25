@@ -879,11 +879,16 @@ async function starterFiles(
 const TYPE_CHECKED_FILE = /\.(?:ts|tsrx)$/;
 
 // tsconfig `include` lists the template's own entry, then each top-level file or folder the starter writes TypeScript into, and nothing it does not write.
+// `pages` counts even when every page is MDX: nothing imports a page, so one added later is checked only from here.
 function withTypeCheckedPaths(tsconfig: string, files: readonly StarterFile[]): string {
 	const array = findNodeAtLocation(parseTree(tsconfig)!, ['include'])!;
 	const listed = (JSON.parse(tsconfig) as { include: string[] }).include;
 	const written = files
-		.filter((file) => TYPE_CHECKED_FILE.test(file.path) && !file.path.startsWith('scripts/'))
+		.filter(
+			(file) =>
+				file.path.startsWith('pages/') ||
+				(TYPE_CHECKED_FILE.test(file.path) && !file.path.startsWith('scripts/')),
+		)
 		.map((file) => file.path.split('/')[0]!);
 	const include = [...new Set(written)].toSorted((left, right) => left.localeCompare(right));
 	const items = [...listed, ...include].map((path) => JSON.stringify(path));

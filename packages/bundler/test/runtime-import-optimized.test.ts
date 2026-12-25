@@ -37,6 +37,7 @@ test('a runtime import the optimizer left out resolves to its own file', async (
 	const { context } = pluginContext(false);
 	expect(await resolveIdHook(hookContext, context, SPECIFIER, '/app/pages/a.tsrx')).toEqual({
 		id: marklessRuntimeSpecifierId(SPECIFIER),
+		moduleSideEffects: false,
 	});
 });
 
@@ -44,6 +45,7 @@ test('without a dev optimizer a runtime import resolves to its own file', async 
 	const context = { resolve: () => Promise.reject(new Error('not asked')) } as never;
 	expect(await resolveIdHook(hookContext, context, SPECIFIER, '/app/pages/a.tsrx')).toEqual({
 		id: marklessRuntimeSpecifierId(SPECIFIER),
+		moduleSideEffects: false,
 	});
 });
 
@@ -52,6 +54,7 @@ test('a runtime import the optimizer can never hold is not resolved through it',
 	const { asked, context } = pluginContext(true);
 	expect(await resolveIdHook(hookContext, context, inline, '/app/pages/a.tsrx')).toEqual({
 		id: marklessRuntimeSpecifierId(inline),
+		moduleSideEffects: false,
 	});
 	expect(asked).toEqual([]);
 });

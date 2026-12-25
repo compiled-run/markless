@@ -71,3 +71,10 @@ it('the docs in-browser compiler builds in no parser binary', async () => {
 	expect(graph.has(at('website/components/docs/code/parser-wasm.ts'))).toBe(true);
 	expect(reached(graph, parsers)).toEqual([]);
 }, 120_000);
+
+// A bundler import the site does not swap loads silently, so the page would ship Rolldown and its native parser.
+it('the docs in-browser compiler loads the stand-in for Rolldown and no Rolldown module', async () => {
+	const graph = await compileWorkerGraph();
+	expect(graph.has(at('website/components/docs/code/oxc-transform.ts'))).toBe(true);
+	expect([...graph.keys()].filter((id) => /[\\/]node_modules[\\/](?:@rolldown[\\/]|rolldown[\\/])/.test(id))).toEqual([]);
+}, 120_000);

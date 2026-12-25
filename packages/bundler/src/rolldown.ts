@@ -60,6 +60,7 @@ import type {
 	MarklessTransformManifest,
 } from './types.ts';
 import { clientSymbolEntries } from './virtual-ids.ts';
+import { relinkCallerDecided } from './hooks/caller-relink.ts';
 import type { BuiltPrerenderRecords } from './build/prerender.ts';
 
 export type {
@@ -274,6 +275,8 @@ export function createMarklessRolldownPlugin(input: {
 			armWidgets,
 			changingProps,
 			unreachableChildren,
+			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
+				relinkCallerDecided(context, busy, prepare),
 			refusedChildReads: (graph: ChildReadGraph) =>
 				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot()),
 			styleOrder: (source: string) => state.styleClosures.get(source),
@@ -319,6 +322,7 @@ export function createMarklessRolldownPlugin(input: {
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
 				changingProps: [...(internalOptions.changingProps ?? [])],
+				printedWarnings: state.compilerWarnings.printed(),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
 				const fill = (
@@ -348,6 +352,7 @@ export function createMarklessRolldownPlugin(input: {
 				// The server's records must say which arms the client renders in the browser.
 				if (handoff.changingProps.length)
 					internalOptions.changingProps = new Map(handoff.changingProps);
+				state.compilerWarnings.adopt(handoff.printedWarnings);
 			},
 		},
 		name,
@@ -445,11 +450,13 @@ export function createMarklessRolldownPlugin(input: {
 			}
 		},
 		async buildEnd(error) {
+			state.compilerWarnings.flush(this);
 			const hook = packing?.buildEnd;
 			await (typeof hook === 'function' ? hook : hook?.handler)?.call(this, error);
 			// Kept only to reuse a compile within the module graph; render and later environments never read it.
 			if (internalOptions.dev !== true) {
 				state.linkedTransformCache.clear();
+				internalOptions.callerDecided?.compiles.clear();
 				releaseTransformMemos();
 				await retireCompileWorkers();
 			}
@@ -485,7 +492,7 @@ export function createMarklessRolldownPlugin(input: {
 					context,
 					this,
 					bundle,
-					output.hashCharacters,
+					{ hashCharacters: output.hashCharacters, assetFileNames: output.assetFileNames },
 					packing?.api ?? declaredPacks,
 				);
 				// Each cached tree holds its parser's native buffer; a large site's chunks outgrew the heap held together.
@@ -506,6 +513,7 @@ export function createMarklessRolldownPlugin(input: {
 				);
 			const stale = await staleContentHashNames(bundle, {
 				hashCharacters: output.hashCharacters,
+				assetFileNames: output.assetFileNames,
 			});
 			if (stale.length > 0) this.error(staleChunkNamesMessage(stale));
 			const unmapped = unmappedChunkSpecifiers(bundle);

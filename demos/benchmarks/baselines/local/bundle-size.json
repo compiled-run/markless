@@ -251,27 +251,27 @@
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-collections",
+								"key": "runtime/graph/collections",
 								"bytes": 4270
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-computed",
+								"key": "runtime/graph/computed",
 								"bytes": 2303
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-core",
+								"key": "runtime/graph/core",
 								"bytes": 2223
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-scheduler",
+								"key": "runtime/graph/scheduler",
 								"bytes": 567
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-shared",
+								"key": "runtime/graph/shared",
 								"bytes": 3646
 							},
 							{
@@ -792,27 +792,27 @@
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-collections",
+								"key": "runtime/graph/collections",
 								"bytes": 4270
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-computed",
+								"key": "runtime/graph/computed",
 								"bytes": 2303
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-core",
+								"key": "runtime/graph/core",
 								"bytes": 2223
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-scheduler",
+								"key": "runtime/graph/scheduler",
 								"bytes": 567
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-shared",
+								"key": "runtime/graph/shared",
 								"bytes": 3646
 							},
 							{
@@ -1303,27 +1303,27 @@
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-collections",
+								"key": "runtime/graph/collections",
 								"bytes": 4270
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-computed",
+								"key": "runtime/graph/computed",
 								"bytes": 2303
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-core",
+								"key": "runtime/graph/core",
 								"bytes": 2223
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-scheduler",
+								"key": "runtime/graph/scheduler",
 								"bytes": 567
 							},
 							{
 								"category": "runtime",
-								"key": "runtime/graph-shared",
+								"key": "runtime/graph/shared",
 								"bytes": 3646
 							},
 							{

@@ -60,6 +60,21 @@ export function App() @{
 		});
 	});
 
+	it('counts the places an array pattern or an array leaves empty', async () => {
+		const { payload, diagnostics } = await nativeView(`const PLANS = ['Basic', 'Pro', 'Team'];
+const [, SECOND, , FOURTH = 'none'] = PLANS;
+const SPARSE = ['a', , 'c'];
+export function App() @{
+	<main><p>{SECOND}</p><p>{SPARSE[2]}</p><p>{SPARSE.length}</p></main>
+}`);
+		expect(diagnostics).toEqual([]);
+		expect(texts(payload)).toEqual([
+			['h1:text0', [{ expr: { literal: 'Pro' } }]],
+			['h2:text0', [{ expr: { literal: 'c' } }]],
+			['h3:text0', [{ expr: { literal: 3 } }]],
+		]);
+	});
+
 	it('follows an imported constant and a JSON default export, and indexes data by a fixed key at build time', async () => {
 		const { payload, diagnostics } = await withModules(
 			`import { LABELS } from './labels.ts';

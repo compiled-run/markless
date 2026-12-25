@@ -17,6 +17,21 @@ function Shelf({ label, bins }: { readonly label: string; readonly bins: Readonl
 	</section>
 }
 
+// Its row and the page's are both called `shelf`.
+function Rack({ label, bins }: { readonly label: string; readonly bins: ReadonlyArray<string> }) @{
+	let picked = state('-');
+	<section>
+		<div>
+			@for (const shelf of bins; key shelf) {
+				<toggle.root onChange={(on) => (picked = label + '/' + shelf + '=' + on)}>
+					<toggle.trigger data-hook={shelf}>{shelf}</toggle.trigger>
+				</toggle.root>
+			}
+		</div>
+		<output data-hung={label}>{picked}</output>
+	</section>
+}
+
 export default function RowCallbackSlotShapes() @{
 	let flips = state([{ code: 'x1' }, { code: 'y2' }]);
 	let flipped = state('-');
@@ -46,6 +61,11 @@ export default function RowCallbackSlotShapes() @{
 		<div>
 			@for (const shelf of SHELVES; key shelf.label) {
 				<Shelf label={shelf.label} bins={shelf.bins} />
+			}
+		</div>
+		<div>
+			@for (const shelf of SHELVES; key shelf.label) {
+				<Rack label={shelf.label} bins={shelf.bins} />
 			}
 		</div>
 	</div>

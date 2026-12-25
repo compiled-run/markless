@@ -1,10 +1,12 @@
+import type { Node, NodeType } from 'yuku';
+import { is } from 'yuku/utils';
 import type {
 	LoweredStateWrite,
 	PlannedSymbol,
 	ReadAfterWriteDerive,
 	SymbolResolverInput,
 } from '../artifacts.ts';
-import { isNode, walkNode, type AnyNode } from '../ast/nodes.ts';
+import { isFunctionNode, walkNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import type { SymbolSourceSemanticsReader } from './capture-semantics.ts';
 
@@ -98,19 +100,14 @@ function sharesValue(written: ReadonlyArray<string>, read: ReadonlyArray<string>
 	return at < 0 || at >= read.length || read[at] === 'length';
 }
 
-const LOOPS: ReadonlySet<string> = new Set([
+const LOOPS = [
 	'ForStatement',
 	'ForInStatement',
 	'ForOfStatement',
 	'WhileStatement',
 	'DoWhileStatement',
-]);
-const LEAVES: ReadonlySet<string> = new Set(['ReturnStatement', 'ThrowStatement']);
-const FUNCTIONS: ReadonlySet<string> = new Set([
-	'ArrowFunctionExpression',
-	'FunctionExpression',
-	'FunctionDeclaration',
-]);
+] as const satisfies readonly NodeType[];
+const LEAVES = ['ReturnStatement', 'ThrowStatement'] as const satisfies readonly NodeType[];
 
 // The code a handler runs, an inlined body in place of its call, so source order is run order outside a loop or a function kept for later.
 function ownReadsAfterWrite(
@@ -174,14 +171,14 @@ function runsAfter(read: number, write: number, order: HandlerOrder): boolean {
 
 function handlerOrder(source: string): HandlerOrder | undefined {
 	const code = `(${source});`;
-	let handler: AnyNode | undefined;
+	let handler: Node | undefined;
 	try {
-		const program = parseJavaScriptModule(code, 'handler.ts') as unknown as AnyNode;
-		handler = unwrapped((program.body as AnyNode[])[0]?.expression);
+		const [statement] = parseJavaScriptModule(code, 'handler.ts').body;
+		if (statement?.type === 'ExpressionStatement') handler = unwrapped(statement.expression);
 	} catch {
 		return undefined;
 	}
-	if (!handler || !isNode(handler.body)) return undefined;
+	if (!isFunctionNode(handler) || !handler.body) return undefined;
 	const writes = new Map<string, number[]>();
 	const calls = new Map<string, number[]>();
 	const reads = new Map<string, number[]>();
@@ -192,47 +189,42 @@ function handlerOrder(source: string): HandlerOrder | undefined {
 	// A jump out of an arm, or a `try` around it, may still run what follows.
 	const jumps: Span[] = [];
 	const tries: Span[] = [];
-	const runAtOnce = new Set<AnyNode>();
-	const awaited = new Set<AnyNode | undefined>();
-	const note = (places: Map<string, number[]>, node: unknown, at: number) => {
-		if (!isNode(node)) return;
-		const spelling = code.slice(node.start as number, node.end as number);
+	const runAtOnce = new Set<Node>();
+	const awaited = new Set<Node>();
+	const note = (places: Map<string, number[]>, node: Node, at: number) => {
+		const spelling = code.slice(node.start, node.end);
 		places.set(spelling, [...(places.get(spelling) ?? []), at]);
 	};
-	walkNode(handler.body, (node) => {
-		const end = node.end as number;
-		if (FUNCTIONS.has(String(node.type))) functions.push(spanOf(node));
+	walkNode(handler.body, (node: Node) => {
+		const { start, end } = node;
+		if (isFunctionNode(node)) functions.push(spanOf(node));
 		if (node.type === 'TryStatement') tries.push(spanOf(node));
 		if (node.type === 'BreakStatement' || node.type === 'ContinueStatement') jumps.push(spanOf(node));
 		if (node.type === 'IfStatement')
 			for (const arm of [node.consequent, node.alternate])
-				if (isNode(arm) && LEAVES.has(String((arm.body as AnyNode[] | undefined)?.at?.(-1)?.type)))
+				if (arm?.type === 'BlockStatement' && is.oneOf(arm.body.at(-1), LEAVES))
 					arms.push(spanOf(arm));
-		if (LOOPS.has(String(node.type)) || (FUNCTIONS.has(String(node.type)) && !runAtOnce.has(node)))
-			regions.push({
-				start: node.start as number,
-				end,
-				loop: LOOPS.has(String(node.type)),
-				hoisted: node.type === 'FunctionDeclaration',
-			});
+		const loop = is.oneOf(node, LOOPS);
+		if (loop || (isFunctionNode(node) && !runAtOnce.has(node)))
+			regions.push({ start, end, loop, hoisted: node.type === 'FunctionDeclaration' });
 		if (node.type === 'AwaitExpression') awaited.add(unwrapped(node.argument));
 		else if (node.type === 'AssignmentExpression') note(writes, node.left, end);
 		else if (node.type === 'UpdateExpression' || (node.type === 'UnaryExpression' && node.operator === 'delete'))
 			note(writes, node.argument, end);
 		else if (node.type === 'CallExpression') {
 			const callee = unwrapped(node.callee);
-			if (callee && FUNCTIONS.has(String(callee.type)) && (!callee.async || awaited.has(node))) {
+			if (isFunctionNode(callee) && (!callee.async || awaited.has(node))) {
 				runAtOnce.add(callee);
 				calledInPlace.push({
 					body: spanOf(callee),
-					args: { start: (callee.end as number) + 1, end: end - 1 },
+					args: { start: callee.end + 1, end: end - 1 },
 				});
 			}
 			note(calls, callee, end);
-			note(writes, callee?.object, end);
-			for (const argument of node.arguments as AnyNode[]) note(writes, argument, end);
+			if (callee.type === 'MemberExpression') note(writes, callee.object, end);
+			for (const argument of node.arguments) note(writes, argument, end);
 		} else if (node.type === 'Identifier' || node.type === 'MemberExpression')
-			note(reads, node, node.start as number);
+			note(reads, node, start);
 	});
 	const inside = (inner: Span, outer: Span) => holds(outer, inner.start) && holds(outer, inner.end);
 	const leaving = arms.flatMap((arm) => {
@@ -246,13 +238,13 @@ function handlerOrder(source: string): HandlerOrder | undefined {
 	return { writes, calls, reads, regions, calledInPlace, leaving };
 }
 
-const spanOf = (node: AnyNode): Span => ({ start: node.start as number, end: node.end as number });
+const spanOf = ({ start, end }: Node): Span => ({ start, end });
 
-function unwrapped(node: unknown): AnyNode | undefined {
+function unwrapped(node: Node): Node {
 	let inner = node;
-	while (isNode(inner) && (inner.type === 'ParenthesizedExpression' || inner.type === 'ChainExpression'))
+	while (inner.type === 'ParenthesizedExpression' || inner.type === 'ChainExpression')
 		inner = inner.expression;
-	return isNode(inner) ? inner : undefined;
+	return inner;
 }
 
 // A child given a callback may read what the same element passes it, and the next handler of a list what this one wrote.

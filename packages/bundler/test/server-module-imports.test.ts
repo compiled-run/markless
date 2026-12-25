@@ -54,7 +54,7 @@ test('an import reaches server code through app modules, never through a dynamic
 			{ localName: 'Shape', source: '../lib/env.ts', kind: 'named', typeOnly: true },
 			{ localName: 'Child', source: './Child.tsrx', kind: 'default' },
 		],
-		{ root, envDir: root, packages: new Map() },
+		{ root, envDir: root, packages: new Map(), targets: new Map() },
 	);
 	expect(found.toSorted()).toEqual(['../.env', '../lib/node.ts', '../lib/through.ts']);
 });
@@ -81,7 +81,7 @@ test('a package that needs Node in the browser makes the module importing it ser
 			{ localName: 'wait', source: '../lib/later.ts', kind: 'named' },
 			{ localName: 'ask', source: 'host', kind: 'named' },
 		],
-		{ root, envDir: root, packages: new Map() },
+		{ root, envDir: root, packages: new Map(), targets: new Map() },
 	);
 	expect(found.toSorted()).toEqual(['../server/who.ts', 'host']);
 });
@@ -95,6 +95,7 @@ test('a package is read once for a whole build, and again only when a workspace 
 	});
 	const app = join(root, 'app');
 	const packages = new Map();
+	const targets = new Map();
 	const ask = async (source: string) => {
 		const resolved: string[] = [];
 		const watched: string[] = [];
@@ -112,7 +113,7 @@ test('a package is read once for a whole build, and again only when a workspace 
 			},
 			join(app, 'pages/index.tsrx'),
 			[{ localName: 'x', source, kind: 'named' }],
-			{ root: app, envDir: app, packages },
+			{ root: app, envDir: app, packages, targets },
 		);
 		return { found, resolved, watched };
 	};
@@ -127,4 +128,52 @@ test('a package is read once for a whole build, and again only when a workspace 
 		"import { AsyncLocalStorage } from 'node:async_hooks';\nexport const ask = () => new AsyncLocalStorage();\n",
 	);
 	expect((await ask('../lib/b.ts')).found).toEqual(['../lib/b.ts']);
+});
+
+test('app modules many imports share are resolved once, and again when one is edited or an import was missing', async () => {
+	const root = await project({
+		'lib/a.ts': "import './shared.ts';\n",
+		'lib/b.ts': "import './shared.ts';\nimport './a.ts';\n",
+		'lib/shared.ts': "import './a.ts';\nimport './env.ts';\n",
+	});
+	const targets = new Map();
+	const written = new Set<string>();
+	const ask = async (page: string) => {
+		const resolved: string[] = [];
+		const found = await serverModuleImports(
+			{
+				resolve: async (specifier: string, importer?: string) => {
+					resolved.push(specifier);
+					return specifier === './env.ts' && !written.has(specifier)
+						? null
+						: { id: resolve(dirname(importer!), specifier) };
+				},
+			},
+			join(root, page),
+			['../lib/a.ts', '../lib/b.ts'].map((source) => ({
+				localName: 'x',
+				source,
+				kind: 'named' as const,
+			})),
+			{ root, envDir: root, packages: new Map(), targets },
+		);
+		return { found, resolved };
+	};
+	const own = ['../lib/a.ts', '../lib/b.ts'];
+	expect(await ask('pages/one.tsrx')).toEqual({
+		found: [],
+		resolved: [...own, './shared.ts', './a.ts', './env.ts', './shared.ts', './a.ts'],
+	});
+	expect(await ask('pages/two.tsrx')).toEqual({
+		found: [],
+		resolved: [...own, './a.ts', './env.ts'],
+	});
+	written.add('./env.ts');
+	await writeFile(join(root, 'lib/env.ts'), 'export const rows = 3;\n');
+	expect((await ask('pages/three.tsrx')).resolved).toEqual([...own, './a.ts', './env.ts']);
+	expect((await ask('pages/four.tsrx')).resolved).toEqual(own);
+	await writeFile(join(root, 'lib/env.ts'), 'export const key = process.env.API_KEY;\n');
+	expect(await ask('pages/five.tsrx')).toEqual({ found: own, resolved: own });
+	await writeFile(join(root, 'lib/shared.ts'), "import './a.ts';\n");
+	expect(await ask('pages/six.tsrx')).toEqual({ found: [], resolved: [...own, './a.ts'] });
 });

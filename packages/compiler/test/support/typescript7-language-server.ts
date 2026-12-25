@@ -16,13 +16,16 @@ export type LspPosition = { readonly line: number; readonly character: number };
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
+const upstreamMapper = { package: '@tsrx/content-mapper', extensions: ['.tsrx'] };
+
 /**
  * A throwaway project whose tsconfig hands `.tsrx` to `@tsrx/content-mapper`, which compiles it
- * through `@markless/compiler/editor`: the TypeScript 7.1 editor path a Markless app runs on.
+ * through `@markless/compiler/editor`, or whose only entry is the `contentMapper` it is given.
  */
 export function createEditorProject(
 	packages: Readonly<Record<string, string>> = {},
 	compilerOptions: Readonly<Record<string, unknown>> = {},
+	contentMapper: Readonly<Record<string, unknown>> = upstreamMapper,
 ): string {
 	const project = mkdtempSync(join(tmpdir(), 'markless-ts7-editor-'));
 	const links: Record<string, string> = {
@@ -38,8 +41,8 @@ export function createEditorProject(
 	writeFileSync(
 		join(project, 'tsconfig.json'),
 		JSON.stringify({
-			contentMappers: [{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] }],
-			tsrx: { compiler: '@markless/compiler/editor' },
+			contentMappers: [contentMapper],
+			...(contentMapper === upstreamMapper && { tsrx: { compiler: '@markless/compiler/editor' } }),
 			compilerOptions: {
 				allowImportingTsExtensions: true,
 				jsx: 'preserve',
@@ -170,7 +173,7 @@ export class TypeScript7LanguageServer {
 	/** The file's diagnostics as the server reports them: code, message, severity and tags. */
 	async diagnostics(
 		file: string,
-	): Promise<Array<{ code: unknown; message: string; severity?: number; tags?: number[]; line: number }>> {
+	): Promise<Array<{ code: unknown; message: string; severity?: number; tags?: number[] } & LspPosition>> {
 		const result = await this.#request('textDocument/diagnostic', {
 			textDocument: { uri: pathToFileURL(file).href },
 		});
@@ -180,6 +183,7 @@ export class TypeScript7LanguageServer {
 			severity: item.severity,
 			tags: item.tags,
 			line: item.range.start.line,
+			character: item.range.start.character,
 		}));
 	}
 

@@ -30,6 +30,7 @@ interface HandlerScanningNitro {
 			readonly routes: Record<string, { readonly data: RoutedHandler }>;
 		};
 		readonly globalMiddleware: readonly RoutedHandler[];
+		readonly webSocketRoutes?: { readonly routes: readonly { readonly data: RoutedHandler }[] };
 	};
 }
 
@@ -93,6 +94,18 @@ export function pageServerHandlerFiles(nitro: HandlerScanningNitro | undefined):
 		.map((handler) => handler.handler);
 }
 
+/** The scanned .ws files this server would route. */
+function webSocketFiles(nitro: HandlerScanningNitro | undefined): string[] {
+	const scanned = new Set(nitro?.scannedHandlers.map((handler) => handler.handler));
+	return (nitro?.routing.webSocketRoutes?.routes ?? [])
+		.map((route) => route.data.handler)
+		.filter((file) => scanned.has(file));
+}
+
+export function webSocketFileMessage(files: readonly string[]): string {
+	return `Markless does not support .ws files yet, so ${files.join(', ')} cannot answer websockets.\nFix: remove the file, or rename it without .ws if it answers ordinary requests.`;
+}
+
 const REQUEST_HANDLER_PREFIX = 'virtual:markless-router/request-handler:';
 
 /** What the page server imports for a scanned handler: an api/ or middleware/ file through the router's handler around it. */
@@ -152,6 +165,9 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				return `export { default } from ${JSON.stringify(handlerModule(state, file))};`;
 			}
 			if (id !== RESOLVED_PAGE_SERVER_HANDLERS_ID) return null;
+			const sockets = build ? webSocketFiles(state.nitro) : [];
+			if (sockets.length > 0)
+				this.error(webSocketFileMessage(sockets.map((file) => relative(state.nitro?.options?.rootDir ?? '', file))));
 			const files = build
 				? [...pageServerHandlerFiles(state.nitro), ...appPluginFiles(state.nitro)]
 				: [];
