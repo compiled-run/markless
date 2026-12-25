@@ -10,6 +10,8 @@ import { bundleRunFile } from '../src/build-time-setup/run-file.ts';
 import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.ts';
 import { WORK_COUNT_EXPORT, workCountExport } from '../src/build-time-setup/work-count.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 import { packedCircles } from './fixtures/work-count/packing.ts';
 import { settledRope } from './fixtures/work-count/rope.ts';
 import { relaxedPoints } from './fixtures/work-count/stipple.ts';
@@ -21,7 +23,12 @@ const fixtures = join(import.meta.dirname, 'fixtures', 'work-count');
 const app = mkdtempSync(join(tmpdir(), 'markless-work-count-'));
 const publicDir = join(app, 'public');
 mkdirSync(publicDir, { recursive: true });
-const options = { publicDir, workDir: join(app, 'work'), display: (path: string) => path };
+const options = {
+	publicDir,
+	workDir: join(app, 'work'),
+	display: (path: string) => path,
+	sources: createModuleSources(runtimeHost),
+};
 
 // Resolves as a build does for these fixtures: relative files, and packages from the importer's own node_modules.
 const context = {

@@ -8,6 +8,7 @@ import {
 	planDelegateChildren,
 } from '@markless/compiler';
 import { materializeDelegateChildren } from '../src/link-driver.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'markless-delegate-'));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -30,6 +31,7 @@ test('a delegate this runtime cannot import fails open instead of crashing the l
 
 	const result = await materializeDelegateChildren(
 		{ resolve: async () => source },
+		runtimeHost,
 		'/workspace/app/src/App.tsrx',
 		[child('edge-1'), child('edge-2')],
 	);

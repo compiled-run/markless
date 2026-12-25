@@ -11,6 +11,7 @@ import type { MarklessHookContext } from '../../../../packages/bundler/src/hooks
 import { loadHook, resolveIdHook } from '../../../../packages/bundler/src/hooks/resolve-load.ts';
 import { transformHook } from '../../../../packages/bundler/src/hooks/transform-hook.ts';
 import { createPluginState } from '../../../../packages/bundler/src/plugin-state.ts';
+import { runtimeHost } from '../../../../packages/bundler/src/runtime-host.ts';
 import { stripEmittedTypes } from '../../../../packages/bundler/src/transform.ts';
 import { isMarklessVirtualId } from '../../../../packages/bundler/src/virtual-ids.ts';
 import { importSites } from './import-sites.ts';
@@ -123,6 +124,12 @@ export function createBlockBuilder(host: SourceHost, buildId: string): BlockBuil
 		state,
 		internalOptions: { rootDir: root, buildId, executionLog: 'never', packing: false },
 		dev: createMarklessDevGraph(),
+		sources: {
+			host: runtimeHost,
+			textOf: (_context, file) => host.read(file),
+			changed() {},
+			forget() {},
+		},
 		environment: 'client',
 		linkedChildren: state.importedChildren as MarklessHookContext['linkedChildren'],
 		getEnvironment: () => 'client',

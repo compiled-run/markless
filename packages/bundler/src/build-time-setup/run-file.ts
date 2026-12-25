@@ -30,7 +30,7 @@ export async function bundleRunFile(
 		logLevel: 'silent',
 		transform: { define: { 'import.meta.env': JSON.stringify(input.env) } },
 		plugins: [
-			workCountPlugin(input.virtualSources),
+			workCountPlugin(),
 			virtualSourcesPlugin(input.virtualSources),
 			appResolverPlugin(context),
 		],

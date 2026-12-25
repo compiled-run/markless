@@ -3,6 +3,8 @@ import { dirname, resolve } from 'pathe';
 import { existsSync, readFileSync } from 'node:fs';
 import { marklessClient } from '../src/rolldown.ts';
 import { moduleIdFor } from '../src/module-id.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 import { callBuildStart, callLoad, callTransform } from './helpers.ts';
 
 // A headless component package ships its parts through a barrel, and an app may
@@ -207,6 +209,7 @@ test('static barrel reads are watched per importing transform including cached l
 	const context = { resolve: fileResolve(), addWatchFile };
 	const result = await linkBarrelComponentInterfaces(
 		context,
+		createModuleSources(runtimeHost),
 		appFilename,
 		[{ source: './throwing-barrel.ts' }],
 		artifacts,
@@ -223,6 +226,7 @@ test('static barrel reads are watched per importing transform including cached l
 	addWatchFile.mockClear();
 	await linkBarrelComponentInterfaces(
 		context,
+		createModuleSources(runtimeHost),
 		appFilename,
 		[{ source: './mixed-barrel.ts' }],
 		artifacts,

@@ -4,6 +4,8 @@ import { join } from 'pathe';
 import type { TransformPluginContext } from 'rolldown';
 import { afterEach, expect, test } from 'vitest';
 import { resolvePageScript, scriptRenderedExportsOf } from '../src/hooks/script-rendered-exports.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 
 const roots: string[] = [];
 afterEach(() =>
@@ -39,7 +41,7 @@ async function graph(
 	return {
 		root,
 		context,
-		read: (name: string) => scriptRenderedExportsOf(context, join(root, name), { entries: [], imports: new Map(), componentPages: new Map() }),
+		read: (name: string) => scriptRenderedExportsOf(context, createModuleSources(runtimeHost), join(root, name), { entries: [], imports: new Map(), componentPages: new Map() }),
 	};
 }
 
@@ -102,7 +104,7 @@ test('counts the scripts an HTML entry names before the build has loaded them', 
 		}),
 	} as unknown as TransformPluginContext;
 	expect(
-		await scriptRenderedExportsOf(early, join(root, 'parts.tsrx'), {
+		await scriptRenderedExportsOf(early, createModuleSources(runtimeHost), join(root, 'parts.tsrx'), {
 			entries: [join(root, 'index.html')],
 			imports: new Map(),
 			componentPages: new Map(),
@@ -118,7 +120,7 @@ test('a page that names a component in a script tag is not waited for, since the
 	const page = join(root, 'index.html');
 	const scripts = { entries: ['./index.html'], imports: new Map(), componentPages: new Map() };
 	const waiting = { ...context, load: () => new Promise(() => {}) } as unknown as TransformPluginContext;
-	const read = scriptRenderedExportsOf(waiting, join(root, 'page.tsrx'), scripts);
+	const read = scriptRenderedExportsOf(waiting, createModuleSources(runtimeHost), join(root, 'page.tsrx'), scripts);
 	await resolvePageScript(waiting, './page.tsrx', page, scripts);
 	expect(await read).toBeUndefined();
 });

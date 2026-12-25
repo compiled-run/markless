@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createBuilder } from 'vite';
 import { callReachOf, moduleCallReachOf } from '../../packages/bundler/src/hooks/call-reach.ts';
+import { createModuleSources } from '../../packages/bundler/src/module-sources.ts';
+import { runtimeHost } from '../../packages/bundler/src/runtime-host.ts';
 import { markless } from '../../packages/core/src/vite.ts';
 import { router } from '../../packages/router/src/vite/index.ts';
 import { generateBuildScaleApp } from './build-scale/generate.mjs';
@@ -18,6 +20,7 @@ const { values } = parseArgs({
 });
 const SCRIPT = /\.(?:[cm]?[jt]sx?|tsrx)$/;
 const measured = {};
+const sources = createModuleSources(runtimeHost);
 const costPlugin = {
 	name: 'call-reach-cost',
 	buildEnd: {
@@ -33,7 +36,7 @@ const costPlugin = {
 			for (const id of ids) {
 				const file = id.replace(/[?#].*$/, '');
 				bytes += readFileSync(file, 'utf8').length;
-				moduleCallReachOf(file);
+				await moduleCallReachOf(this, sources, file);
 			}
 			const factsMs = performance.now() - factsStart;
 			let exports = 0;
@@ -42,9 +45,11 @@ const costPlugin = {
 			const linkStart = performance.now();
 			for (const id of app) {
 				const file = id.replace(/[?#].*$/, '');
-				for (const name of Object.keys(moduleCallReachOf(file)?.exports ?? {})) {
+				for (const name of Object.keys(
+					(await moduleCallReachOf(this, sources, file))?.exports ?? {},
+				)) {
 					const started = performance.now();
-					const result = await callReachOf(this, file, name);
+					const result = await callReachOf(this, sources, file, name);
 					const ms = performance.now() - started;
 					exports++;
 					modulesReachedMax = Math.max(modulesReachedMax, result.modules.length);
