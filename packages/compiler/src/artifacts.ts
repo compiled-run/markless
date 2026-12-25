@@ -593,10 +593,10 @@ export type SemanticComponentEdge = SemanticAsyncArmPlacement & {
 			readonly graphBindingKind: SemanticGraphBinding['kind'];
 			readonly path: ReadonlyArray<string>;
 		};
-		/** Mixed children that open (`start`) or close (`end`) with text beside a component: the graph value of that one text node. */
-		readonly endText?: NonNullable<SemanticComponentEdge['children']['text']> & {
-			readonly at: 'start' | 'end';
-		};
+		/** Texts of mixed children with no element beside them: the graph value of each, and the comment in front of its text node. */
+		readonly markedTexts?: ReadonlyArray<
+			NonNullable<SemanticComponentEdge['children']['text']> & { readonly mark: string }
+		>;
 	};
 	readonly branchScopeIds: ReadonlyArray<string>;
 	/** The `branch-site:` ids of the @if/@switch blocks the edge sits in, outermost first. */
@@ -2281,6 +2281,8 @@ export type SemanticMarkupResidue =
 			readonly kind: 'graph-read';
 			readonly graphNodeId: string;
 			readonly path: ReadonlyArray<string>;
+			/** The children stand in a <title> or <textarea>, where a comment would show. */
+			readonly textOnly?: true;
 	  }
 	| {
 			readonly kind: 'repeat-item';
@@ -3112,6 +3114,8 @@ export type PlannedSymbol =
 			readonly source: string;
 			readonly graphNodeId: string;
 			readonly target: PayloadArenaArtifact['view']['domUpdates'][number]['target'];
+			/** The edge whose content holds this text: the child's element shows it, and the record says which one. */
+			readonly contentOfEdgeId?: string;
 	  }
 	| {
 			readonly id: string;

@@ -1,4 +1,5 @@
 import type { Node } from 'yuku';
+import { readsProjectedChildren } from './shared-seed-pass.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
@@ -32,6 +33,7 @@ export function componentEdgeGraphRoutes(
 	edge: ComponentEdge | undefined,
 	hasProjection = false,
 	asyncGraphNodeIds?: ReadonlySet<string>,
+	symbols?: ReadonlyMap<string, string>,
 ) {
 	const routes = (edge?.props ?? []).map((prop) =>
 		prop.kind === 'graph-reference'
@@ -53,7 +55,7 @@ export function componentEdgeGraphRoutes(
 				},
 	);
 	if (!hasProjection || routes.some((route) => route.name === 'children')) return routes;
-	return [...routes, childrenRoute(edge)];
+	return [...routes, childrenRoute(edge, symbols)];
 }
 
 export function neverMoves(prop: ComponentEdge['props'][number]): boolean {
@@ -68,26 +70,33 @@ export function rowItemProp(prop: ComponentEdge['props'][number]): boolean {
 	return prop.kind === 'opaque' && (!!prop.rowRead || !!prop.readsRow) && !prop.fixedValue;
 }
 
-// Text-only children are one text node the child follows like any prop; text opening or closing mixed children rides the projection.
-function childrenRoute(edge: ComponentEdge | undefined) {
+/** Children this component was given and passes on: the child keeps its served copy, and its text follows this component's. */
+export function passedOnTexts(edge: ComponentEdge | undefined) {
 	const text = edge?.children.text;
-	const end = edge?.children.endText;
-	return text
+	return text && readsProjectedChildren(text) ? [{ graphNodeId: text.graphNodeId, path: text.path }] : undefined;
+}
+
+// Text-only children are one text node the child follows like any prop; marked and passed-on texts ride the projection.
+function childrenRoute(edge: ComponentEdge | undefined, symbols?: ReadonlyMap<string, string>) {
+	const text = edge?.children.text;
+	const texts = passedOnTexts(edge) ?? (edge && markedTextRoutes(edge, symbols));
+	return text && !passedOnTexts(edge)
 		? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
 		: {
 				name: 'children',
 				kind: 'projection',
-				...(end ? { text: endTextRoute(end) } : {}),
+				...(texts ? { texts } : {}),
 			};
 }
 
-// The value and the one text node the child's `{children}` write keeps to.
-export function endTextRoute(end: NonNullable<ComponentEdge['children']['endText']>) {
-	return {
-		graphNodeId: end.graphNodeId,
-		path: end.path,
-		target: { kind: 'text', textNode: end.at === 'start' ? 0 : -1 },
-	};
+/** Each marked text's value, the comment that finds it in the child's element, and this module's own write of it. */
+export function markedTextRoutes(edge: ComponentEdge, symbols?: ReadonlyMap<string, string>) {
+	return edge.children.markedTexts?.map(({ graphNodeId, path, mark }) => ({
+		graphNodeId,
+		path,
+		target: { kind: 'text', mark },
+		writer: symbols?.get(`${edge.id}:text:${mark}`),
+	}));
 }
 
 export function collectSsrPropEvents(

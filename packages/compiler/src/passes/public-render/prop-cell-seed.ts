@@ -83,6 +83,10 @@ function derivePropReads(
 	const queue = input.protocolView.domUpdates.flatMap((update) =>
 		hosts.has(update.hostNodeId) ? [update.graphNodeId] : [],
 	);
+	// Text this component puts straight into another one is written there, but re-derives from here.
+	for (const { parentComponentName, children } of input.semanticGraph.componentEdges)
+		if (parentComponentName === componentName)
+			for (const text of [children.text, ...(children.markedTexts ?? [])]) if (text) queue.push(text.graphNodeId);
 	while (queue.length > 0) {
 		const id = queue.pop()!;
 		if (!edges.has(id) || reachable.has(id)) continue;

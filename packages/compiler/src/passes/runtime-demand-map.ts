@@ -890,7 +890,8 @@ function isScalarTextUpdateSymbol(
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
 		target.textNode === undefined &&
-		target.sibling === undefined
+		target.sibling === undefined &&
+		target.mark === undefined
 	);
 }
 

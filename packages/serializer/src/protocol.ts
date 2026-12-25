@@ -32,6 +32,8 @@ export {
 	protocolRowSegment,
 } from './protocol-constants.ts';
 export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol-page-markers.ts';
+// The comment in front of a text: it keeps `{children}` and the text beside it two text nodes, and one with a name finds its text again.
+export const protocolTextMark = (mark = ''): string => `<!--${mark}-->`;
 export {
 	PROTOCOL_STATE_PATCH_SCRIPT_TYPE,
 	PROTOCOL_STREAMED_ARM_SCRIPT_TYPE,
@@ -522,6 +524,8 @@ export type ProtocolViewPayload = {
 					 * component's element and this module has no element around the text.
 					 */
 					readonly sibling?: 'previous' | 'next';
+					/** The comment in front of the text this write owns, among the host's own child nodes. */
+					readonly mark?: string;
 			  }
 			| {
 					readonly kind: 'attribute';

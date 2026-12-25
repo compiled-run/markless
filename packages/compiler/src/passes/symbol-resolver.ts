@@ -285,6 +285,19 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 		});
 	}
 
+	// A text of mixed children is written in the element of the child that shows it, by the page that knows its comment.
+	for (const edge of input.semanticGraph.componentEdges)
+		for (const text of edge.children.markedTexts ?? [])
+			symbols.push({
+				id: `symbol:${nextSymbolId++}`,
+				kind: 'dom-update',
+				hostNodeId: edge.id,
+				source: text.source,
+				graphNodeId: text.graphNodeId,
+				target: { kind: 'text', mark: text.mark },
+				contentOfEdgeId: edge.id,
+			});
+
 	[
 		...input.payloadArena.view.behaviors,
 		...input.payloadArena.view.keyedRepeats.flatMap((repeat) => repeat.rowBehaviors ?? []),

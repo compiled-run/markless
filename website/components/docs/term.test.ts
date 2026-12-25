@@ -89,7 +89,7 @@ describe('Term', () => {
 describe('Subtitle', () => {
 	it('keeps a plain text line as a paragraph', async () => {
 		const html = await render(Subtitle, { text: 'Stacked sections.' });
-		expect(html).toMatch(/<p class="page-subtitle[^"]*">Stacked sections\.<\/p>/);
+		expect(html.replace(/<!--.*?-->/g, '')).toMatch(/<p class="page-subtitle[^"]*">Stacked sections\.<\/p>/);
 	});
 
 	it('turns listed words into terms and leaves the wording as written', async () => {

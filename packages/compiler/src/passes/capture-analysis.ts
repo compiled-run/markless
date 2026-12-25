@@ -56,7 +56,7 @@ import {
 } from './capture-semantics.ts';
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
-import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { PROJECTION_PROP_NAME, readsProjectedChildren } from './public-render/shared-seed-pass.ts';
 import { isIdentifierName } from 'yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
@@ -640,11 +640,13 @@ function edgePropBinding(
 	propName: string,
 ): SemanticComponentEdge['props'][number] | undefined {
 	const prop = edge.props.find((candidate) => candidate.name === propName);
-	if (prop || propName !== PROJECTION_PROP_NAME || !edge.children.text) return prop;
+	const text = edge.children.text;
+	// Children passed on ride the projection, so no value of the composer's stands for them.
+	if (prop || propName !== PROJECTION_PROP_NAME || !text || readsProjectedChildren(text)) return prop;
 	return {
 		name: propName,
 		kind: 'graph-reference',
-		...edge.children.text,
+		...text,
 	};
 }
 
@@ -956,6 +958,8 @@ function lazySymbolReads(
 	if ('reads' in symbol && symbol.reads) return symbol.reads;
 
 	if (symbol.kind === 'dom-update') {
+		// Its record hands it the value, and the element it writes is another component's.
+		if (symbol.contentOfEdgeId) return [];
 		return propReadForLazySymbol(
 			{
 				source: symbol.source,

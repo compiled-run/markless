@@ -57,7 +57,9 @@ export function callbackSymbolIds(input: PublicRenderModuleInput): ReadonlyMap<s
 		...input.symbolResolver.symbols.flatMap((symbol) =>
 			symbol.kind === 'callback-prop'
 				? [[`${symbol.componentEdgeId}:${symbol.propName}`, symbol.id] as const]
-				: [],
+				: symbol.kind === 'dom-update' && symbol.contentOfEdgeId && symbol.target.kind === 'text'
+					? [[`${symbol.contentOfEdgeId}:text:${symbol.target.mark}`, symbol.id] as const]
+					: [],
 		),
 		...componentEdgeBoundSymbolEntries(input.captureAnalysis).map(
 			(entry) => [`bound:${entry.edgeId}:${entry.key}`, entry.rowId] as const,
