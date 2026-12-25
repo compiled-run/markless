@@ -5,6 +5,12 @@ import {
 import { parseModule } from '../../js-ast.ts';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import { asNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import {
+	getElementAttributes,
+	getElementTagName,
+	isHostTagName,
+	isStaticTextNode,
+} from '../../ast/tsrx.ts';
 import { firstComponentRoot } from './plan.ts';
 import { sharedCallbackSlotGraphNodeId } from '../semantic-graph/collect-shared.ts';
 import {
@@ -585,28 +591,34 @@ function childComponentInputs(
 
 function projectionProp(source: string, node: AnyNode | undefined): Record<string, unknown> {
 	const children = asNodes(node?.children);
-	if (children.length === 0) return {};
-	let dynamic = false;
+	if (children.length === 0 || !children.every(isAuthoredHtml)) return {};
 	let elementCount = 0;
-	for (const child of children) {
+	for (const child of children)
 		walkNode(child, (candidate) => {
 			if (candidate.type === 'JSXElement') elementCount++;
-			if (
-				candidate.type === 'JSXExpressionContainer' ||
-				candidate.type === 'TSRXIfStatement' ||
-				candidate.type === 'TSRXForOfStatement' ||
-				candidate.type === 'TSRXTryStatement'
-			) {
-				dynamic = true;
-			}
 		});
-	}
 	const start = children[0]?.start;
 	const end = children.at(-1)?.end;
-	if (dynamic || typeof start !== 'number' || typeof end !== 'number') return {};
+	if (typeof start !== 'number' || typeof end !== 'number') return {};
 	return {
 		projection: { kind: 'static-markup', markup: source.slice(start, end), elementCount },
 	};
+}
+
+/** Whether the source of this child is already its HTML: text, and host elements whose attributes are all text. */
+function isAuthoredHtml(node: AnyNode): boolean {
+	if (isStaticTextNode(node)) return true;
+	if (node.type !== 'JSXElement') return false;
+	const tagName = getElementTagName(node);
+	return (
+		!!tagName &&
+		isHostTagName(tagName) &&
+		getElementAttributes(node).every(
+			({ type, value }) =>
+				type === 'JSXAttribute' && (!value || (value as AnyNode).type === 'Literal'),
+		) &&
+		asNodes(node.children).every(isAuthoredHtml)
+	);
 }
 
 /**
