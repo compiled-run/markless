@@ -11,7 +11,6 @@ const frameworkPackages = [
 	'packages/compiler/package.json',
 	'packages/bundler/package.json',
 	'packages/core/package.json',
-	'packages/typescript-plugin/package.json',
 	'packages/vitest-browser/package.json',
 ] as const;
 
@@ -24,6 +23,7 @@ const retiredPackageManifests = [
 	'packages/adapter-mobile-ios/package.json',
 	'packages/adapter-mobile-android/package.json',
 	'packages/adapter-desktop-macos/package.json',
+	'packages/typescript-plugin/package.json',
 ] as const;
 
 describe('package metadata', () => {
@@ -233,7 +233,7 @@ describe('package metadata', () => {
 		).rejects.toThrow();
 	});
 
-	test('workspace test script includes packaged completion matrix and Witness boxes', async () => {
+	test('workspace test script includes the Witness boxes', async () => {
 		const workspace = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8')) as {
 			readonly scripts?: Record<string, string>;
 		};
@@ -251,7 +251,7 @@ describe('package metadata', () => {
 		expect(bundler.scripts?.['test:boxes']).toBe('witness run');
 		expect(router.scripts?.['test:boxes']).toBe('witness run');
 		expect(workspace.scripts?.test).toBe(
-			'pnpm --dir packages/typescript-plugin test:completion-matrix && vp test && pnpm bench:jsfb:guard && pnpm --dir packages/bundler test:boxes && pnpm --dir packages/router test:boxes && pnpm --dir demos/music-player test:boxes && pnpm --dir demos/music-player-ssr test:boxes && pnpm perf:guard',
+			'vp test && pnpm bench:jsfb:guard && pnpm --dir packages/bundler test:boxes && pnpm --dir packages/router test:boxes && pnpm --dir demos/music-player test:boxes && pnpm --dir demos/music-player-ssr test:boxes && pnpm perf:guard',
 		);
 	});
 

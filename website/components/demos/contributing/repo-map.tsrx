@@ -15,7 +15,6 @@ export default function RepoMap() @{
 						<div class="pkgs">
 							<button type="button" class="pkg compiler" aria-pressed={picked === 'compiler' ? 'true' : 'false'} onClick={() => (picked = 'compiler')}>compiler</button>
 							<button type="button" class="pkg bundler" aria-pressed={picked === 'bundler' ? 'true' : 'false'} onClick={() => (picked = 'bundler')}>bundler</button>
-							<button type="button" class="pkg ts" aria-pressed={picked === 'ts' ? 'true' : 'false'} onClick={() => (picked = 'ts')}>typescript-plugin</button>
 						</div>
 					</div>
 					<div class="group">
@@ -56,8 +55,6 @@ export default function RepoMap() @{
 						? '@markless/compiler'
 						: picked === 'bundler'
 						? '@markless/bundler'
-						: picked === 'ts'
-						? '@markless/typescript-plugin'
 						: picked === 'web'
 						? '@markless/web'
 						: picked === 'runtime'
@@ -78,8 +75,6 @@ export default function RepoMap() @{
 					? 'Reads each .tsrx file before your app runs and plans the state, the updates and the event code.'
 					: picked === 'bundler'
 					? 'Runs the compiler inside Vite or Rolldown, and packs the output for production.'
-					: picked === 'ts'
-					? 'Gives editors .tsrx completions and errors, and holds the checker behind pnpm run typecheck.'
 					: picked === 'web'
 					? 'Runs the compiled plan for the web: render() in a browser, renderToString() and renderToStream() for HTML.'
 					: picked === 'runtime'
@@ -98,8 +93,6 @@ export default function RepoMap() @{
 					? 'serializer'
 					: picked === 'bundler'
 					? 'compiler, serializer, web'
-					: picked === 'ts'
-					? 'compiler'
 					: picked === 'web'
 					? 'runtime, serializer'
 					: picked === 'runtime'
@@ -115,11 +108,9 @@ export default function RepoMap() @{
 					: 'core, web'}
 				{'. Imported by: '}
 				{picked === 'compiler'
-					? 'bundler, typescript-plugin'
+					? 'bundler'
 					: picked === 'bundler'
 					? 'core, router'
-					: picked === 'ts'
-					? 'none'
 					: picked === 'web'
 					? 'bundler, core, router, vitest-browser'
 					: picked === 'runtime'
@@ -219,7 +210,7 @@ export default function RepoMap() @{
 				background: var(--mark);
 				color: var(--on-mark);
 			}
-			.board[data-picked='compiler'] :is(.bundler, .ts) {
+			.board[data-picked='compiler'] :is(.bundler) {
 				border-style: dashed;
 				text-decoration: underline dashed var(--pink);
 				text-underline-offset: 0.2em;
@@ -240,18 +231,6 @@ export default function RepoMap() @{
 				border-style: dashed;
 				text-decoration: underline dashed var(--pink);
 				text-underline-offset: 0.2em;
-			}
-			.board[data-picked='ts'] .ts {
-				background: color-mix(in srgb, var(--purple) 26%, var(--cream));
-
-				html.dark & {
-					--ink: var(--on-accent);
-					color: var(--on-accent);
-				}
-			}
-			.board[data-picked='ts'] :is(.compiler) {
-				background: var(--mark);
-				color: var(--on-mark);
 			}
 			.board[data-picked='web'] .web {
 				background: color-mix(in srgb, var(--purple) 26%, var(--cream));
