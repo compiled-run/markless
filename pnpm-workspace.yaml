@@ -1,5 +1,7 @@
 packages:
   - packages/*
+  # Built and packed with npm in its own folder, so nobody else installs an editor's tools.
+  - '!packages/vscode'
   - packages/*/fixtures/*
   - packages/headless/*
   - apps/*
@@ -25,6 +27,7 @@ catalogs:
     acorn: ^8.15.0
     adm-zip: ^0.5.16
     csstype: ^3.2.3
+    db0: ^0.4.2
     esrap: ^2.2.8
     hast-util-to-html: ^9.0.5
     is-reference: ^3.0.3
@@ -45,5 +48,3 @@ overrides:
   vitest: 5.0.5
   # One Vite for the whole workspace: scripts/typescript-7 would otherwise give some projects a second one.
   "@voidzero-dev/vite-plus-core>typescript": 5.9.3
-patchedDependencies:
-  '@guidepup/virtual-screen-reader@0.32.1': patches/@guidepup__virtual-screen-reader@0.32.1.patch
