@@ -797,6 +797,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly moduleId?: string;
 	readonly exports: ReadonlyArray<ModuleGraphInterfaceExport>;
 	readonly reexports?: ReadonlyArray<ModuleGraphInterfaceReexport>;
+	/** Exported names nothing else here lists, such as those of `export { Card }` or `export const Row = Card`. */
+	readonly otherExports?: ReadonlyArray<string>;
 	readonly linkedComponents?: ReadonlyArray<ModuleGraphInterfaceLinkedComponent>;
 	readonly sharedDefinitions?: ReadonlyArray<ModuleGraphInterfaceSharedDefinition>;
 	/** This module or one it imports serves async computeds; `held` when a reader pairs one with an input of its key. */
@@ -2194,6 +2196,8 @@ export type SemanticOverlay = {
 
 export type SemanticLocalBinding = {
 	readonly name: string;
+	/** The component whose body declares it; absent at module scope. */
+	readonly componentName?: string;
 	readonly kind: 'function' | 'class-instance' | 'dom-node' | 'non-serializable-constant';
 	readonly declarationKind?: SemanticGraphBinding['declarationKind'];
 	readonly sourceSpan?: SourceSpan;
@@ -3414,6 +3418,8 @@ export type ExtractedCaptureSymbol = {
 	readonly touchesPageSpaceGraph?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
 	readonly innerInstancePath?: string;
+	/** The same place as a bound row's pieces, for a composer whose edge sits in a keyed repeat. */
+	readonly innerRowPieces?: BoundSymbolResolverRow['rowPieces'];
 	/** A claim the child passed on from one of its own children: its id is that grandchild's, not one the child declared. */
 	readonly forwarded?: true;
 	readonly captureSlots: ReadonlyArray<CaptureSlot>;

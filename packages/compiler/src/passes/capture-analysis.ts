@@ -152,7 +152,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				semantics,
 			),
 		),
-		...extractedSymbols.flatMap((symbol) => {
+		...extractedSymbols.flatMap((symbol, index) => {
 			if (refusedByInliner.has(symbol.symbolId)) return [];
 			const { freeNames, analysisFailed } = semantics.read(
 				carriedSources.get(symbol.symbolId) ?? symbol.source,
@@ -167,8 +167,10 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			// returning here also cannot drop a name-based diagnostic.
 			if (analysisFailed) return [unsupportedCaptureDiagnostic(symbol, undefined)];
 
+			// A child's symbol was written in the child's own file.
+			if (index >= localSymbols.length) return [];
 			return componentScopeBindings.flatMap((binding) =>
-				freeNames.has(binding.name) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
+				freeNames.has(binding.name) && mayReach(symbol, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
@@ -180,6 +182,13 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		extractedSymbols,
 		diagnostics,
 	};
+}
+
+// A component's symbol cannot close over a local of another component's body.
+function mayReach(
+	symbol: CaptureAnalysisArtifact['extractedSymbols'][number], { componentName }: SemanticLocalBinding): boolean {
+	const owner = symbol.owner?.componentName;
+	return owner === undefined || componentName === undefined || owner === componentName;
 }
 
 /**
@@ -367,6 +376,9 @@ function importedCaptureSymbols(
 															input,
 														)
 													: {}),
+												...(route.kind === 'row-local' && republished
+													? republishedRowRoute(route, path, input)
+													: {}),
 												componentEdgeId: edge.id,
 												componentEdgePath: path.map((step) => step.id),
 											}))
@@ -465,6 +477,22 @@ function republishedGraphNodeId(
 					graphNodeId,
 			}
 		: {};
+}
+
+// A child counts a row's pieces from its own root, which sits below this path.
+function republishedRowRoute(
+	route: Extract<CaptureSlotRoute, { readonly kind: 'row-local' }>,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): Pick<typeof route, 'rowPiece' | 'rows'> {
+	if (route.rowPiece === undefined || !route.rows) return {};
+	return {
+		rowPiece: route.rowPiece + path.length,
+		rows: route.rows.map((step) => ({
+			...step,
+			...(step.graphNodeId ? republishedGraphNodeId(step.graphNodeId, path, input) : {}),
+		})),
+	};
 }
 
 /**

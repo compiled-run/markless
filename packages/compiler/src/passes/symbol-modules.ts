@@ -77,6 +77,7 @@ import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
+import { rootIdentifierOffset } from './semantic-graph/collect-expressions.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
 import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
@@ -4500,6 +4501,14 @@ function rewriteDeriveReads(
 ): void {
 	if (dependencies.length === 0 && !rosterPosition && !rosterCount) return;
 
+	let bound: ReadonlySet<number> | undefined;
+	const namesLocal = (node: AnyNode) => {
+		const root = rootIdentifierOffset(node, wrappedSource);
+		if (root === null) return false;
+		bound ??= localNameStarts(wrappedSource);
+		return bound.has(root);
+	};
+
 	const visit = (
 		node: AnyNode,
 		parent: AnyNode | undefined,
@@ -4517,7 +4526,7 @@ function rewriteDeriveReads(
 			}
 		}
 		const dependency = matchingDependency(node, parent, dependencies, wrappedSource);
-		if (dependency && replace) {
+		if (dependency && replace && !namesLocal(node)) {
 			replace(deriveReadNode(dependency, captureSlots));
 			return;
 		}
@@ -4578,6 +4587,18 @@ function visitPropertyChildren(
 		(property as Record<string, unknown>).value = next;
 		(property as Record<string, unknown>).shorthand = false;
 	});
+}
+
+/** Where the derive declares and uses the names it binds itself, which a state of the same name does not reach. */
+function localNameStarts(wrappedSource: string): ReadonlySet<number> {
+	const module = moduleSemantics(wrappedSource, DERIVE_SOURCE_FILENAME);
+	return new Set(
+		module.bindings.flatMap((binding) =>
+			binding.scope === module.rootScope
+				? []
+				: [...binding.declarations, ...binding.references.map(({ node }) => node)].map(({ start }) => start),
+		),
+	);
 }
 
 function matchingDependency(

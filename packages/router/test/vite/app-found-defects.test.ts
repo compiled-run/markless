@@ -15,6 +15,7 @@ import { ordinaryCode } from './found-defects/ordinary-code.ts';
 import { port } from './found-defects/port.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
+import { twoListsOneWrite } from './found-defects/two-lists-one-write.ts';
 import { buildProduction, runtimeSwitches, visitPage, writeApp, writeSharedApp } from './found-defects/write-shared-app.ts';
 
 // Defects an app author worked around, each reduced to a neutral page on a production build. A `test.fails` pins one that
@@ -31,6 +32,7 @@ const alsoFound: readonly FoundDefects[] = [
 	ordinaryCode,
 	port,
 	saveReload,
+	twoListsOneWrite,
 ];
 
 let root: string;
