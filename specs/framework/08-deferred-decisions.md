@@ -7,23 +7,16 @@ Known out-of-scope or later decisions. This file is not an implementation target
 Deliberately out of scope for the first implementation plan, to be designed when
 their prerequisites exist:
 
-- A possible `onHidden` variant of `onVisible`. Keeping imperative third-party
-  state in sync (the `chart.update` problem) is no longer deferred: a behavior
-  returns `{ update, cleanup }`, specified in "Element behaviors" in
-  [04-events-symbols-behaviors.md](./04-events-symbols-behaviors.md). The idle
-  trigger is no longer deferred either: it is `onIdle`, specified there too.
+- A possible `onHidden` variant of `onVisible`.
 - Refusing a state write inside a behavior's `update`. The rule is specified in
   "Element behaviors"; the build diagnostic and development guard are shared
   with the element update moments (`onBeforeUpdate`/`onAfterUpdate`) and land
   with them.
-- Async caching policy beyond "current dependency key". Router prefetch policy
-  is no longer deferred: see "Fetching ahead of a click" in
-  [../router/routing.md](../router/routing.md).
-  Stale-while-revalidate on refresh is specified in
-  [13-resume-cache.md](./13-resume-cache.md), parked 2026-11-07; manual
-  refresh/invalidation stays deferred there as `revalidate(computed)`
-  (void-returning, no status reads), with the bump-a-state alias idiom as the
-  documented interim.
+- Async caching policy beyond "current dependency key", including
+  stale-while-revalidate on refresh and a manual `revalidate(computed)`
+  (void-returning, no status reads). Until then the documented interim is the
+  bump-a-state alias idiom.
+- Resume cache (settled async values kept in the browser across reloads): tried and dropped by the owner on 2026-11-08, because it only won on reloads of slow-data or client-rendered pages and some Back navigations, and cost lasting complexity in five packages.
 - Writable `computed()` (optimistic state).
 - Handing the update itself to `onBeforeUpdate` (an `applyUpdate` second
   argument, for wrapping APIs and view transitions). Built as research and
@@ -34,9 +27,7 @@ their prerequisites exist:
 - Explicit sibling reveal ordering beyond independent async boundary streaming.
   The deferred coordination direction is documented below; default streaming
   boundary behavior is specified in [12-arm-rendering.md](./12-arm-rendering.md).
-- Server functions / RPC story. See "TSRX Submodule Host Boundary (Decision
-  Draft)" below for the submodule-shaped slice of this decision.
-- Scoped `<style>` blocks: ACCEPTED 2026-07-02, see `01-tsrx-host-contract.md`.
+- Server functions / RPC story. See "TSRX Submodule Host Boundary" below for the submodule-shaped slice of this decision.
 - Ingress sources (external world → readonly graph cell): `media()` for
   `matchMedia`-backed cells and a constrained generic bridge primitive. Until
   then, the documented recipe is an `attach` behavior writing a `state()`
@@ -48,30 +39,15 @@ their prerequisites exist:
   replace runtime capability gating; size walls tighten accordingly. Includes
   migrating compiler-inlined helper strings in emitted modules to runtime
   imports. See 06-runtime-resumer.md "Progressive runtime execution".
-- Execution visibility for developers (owner-designed 2026-07-05, build next
-  after the progressive-execution goal): per-interaction collapsed console
-  groups — "click [data-counter] · woke 2 modules (1.4 KB) · 8 untouched" —
-  whose expanded lines show record-level causality ("woke web/event-dispatch
-  <- click matched event record h1"), plus a one-line resume summary ("resumed:
-  0.6 KB executed, 9 modules preloaded (0 executed)"). MUST work on PRODUCTION
-  bundles (owner ruling: dev serves unbundled modules; the question is what the
-  real chunk graph executes): registration ships dormant as
-  `globalThis.__mxLog?.add(id)` (one property read when disabled, ~200-300 B gz
-  total), the logger is a lazy chunk loaded only when enabled. Enablement:
-  local origins (localhost/127.0.0.1/[::1]) auto-on — so `vite preview` logs
-  out of the box — plus `?markless-log` / localStorage flag for deployed
-  sites; build options `executionLog: 'never' | 'always'` strip or force.
-  v2: dev overlay for aggregates. Until built: Chrome Coverage tab.
+- A development overlay with the execution log's totals. The console log itself is
+  built (`packages/bundler/src/execution-log.ts`).
 - Devtools (graph visualization).
-- Editor support on TypeScript 7. Until TypeScript 7.1 is stable, auto-import
-  into `.tsrx` works there (microsoft/TypeScript#64119), and Markless decides
-  how to deliver `@` block suggestions and part hints without a plugin API,
-  the editor stays on the TypeScript 5.9 plugin. CI type-checks on both
-  TypeScript 5.9 (`typecheck`) and 7.1 (`typecheck-ts7`); the 5.9 job is
-  retired only after 7.1 is stable and both have agreed over time. Also
-  deferred: `markless-tsc` running the native TypeScript 7 compiler when that
-  is the installed `typescript`, as `tsrx-tsc` does. Known gaps:
-  tsrx-org/tsrx#136.
+- Editor features TypeScript 7.1 does not give `.tsrx` yet: Markless compiler
+  warnings in the editor and the check (the content mapper reports errors
+  only), part hints, go to definition from an `href` to its page, and an
+  auto-import that adds an `import` line (microsoft/TypeScript#64119). Each
+  belongs in `@markless/compiler/editor` or the content mapper; there is no
+  plugin API. Known gaps: tsrx-org/tsrx#136.
 - Strict no-inline CSP mode for the resumer, including external bootstrap
   emission, hash/nonce automation beyond caller-provided `renderToString`
   nonces, and the tradeoff between extra requests and per-container
@@ -134,89 +110,18 @@ semantic graph, async computed versions, reveal group records, state arena, and
 view/wiring arena. Unsupported browsers and hosts can use a framework patch
 transport or fall back to non-streaming initial render.
 
-## Scoped Style Blocks (Decision Draft)
+## TSRX Submodule Host Boundary
 
-Status: ACCEPTED (Option A, 2026-07-02) — the accepted contract lives in
-`01-tsrx-host-contract.md` "Scoped style blocks"; this draft is retained for
-the rejected alternatives. TSRX parses `<style>` blocks into CSS AST but
-explicitly leaves scoping semantics to the host. Today the compiler drops
-`<style>` content from rendered HTML and emits
-`MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT`, so authors get a loud signal
-instead of silent style loss. Accepting one option below moves the accepted
-text into `01-tsrx-host-contract.md` and unlocks the first implementation
-slice.
+Today `module server { ... }` blocks and identifier-source imports
+(`import { loadData } from server;`) are refused with
+`MARKLESS_SUBMODULE_UNSUPPORTED` (accepted 2026-07-02; see
+`01-tsrx-host-contract.md` "Submodules"). The recorded target semantics, not
+built:
 
-Non-negotiables that bind every option: CSS must ship without executing app
-JavaScript (server HTML arrives already wired), shared packages stay runtime-agnostic ESM,
-and stylesheet emission goes through the Rolldown/Vite CSS pipeline only.
-
-- **Option A (recommended): compile-time scope class.** Each component with a
-  `<style>` block gets a stable scope class derived from the build-hashed
-  component identity (for example `mk-a1b2c3`). Every selector in the block is
-  compiled to require the scope class (`.card` becomes `.card.mk-a1b2c3`), and
-  every host element the component renders gains the scope class in emitted
-  HTML (SSR string and CSR/direct paths alike). The compiled CSS is emitted as
-  a virtual CSS module owned by the bundler so Vite/Rolldown handle bundling,
-  dedupe, and delivery. Selectors that cannot be scope-compiled (for example
-  `:global(...)`-style escapes, `@keyframes` name collisions) get focused
-  diagnostics until they are specified.
-- **Option B: attribute-based scoping.** Same compilation model but scoping
-  through `[data-mk-a1b2c3]` attribute selectors instead of a class. Avoids
-  colliding with author class semantics, costs slightly larger HTML and
-  slightly slower selector matching; class merging logic is not needed but
-  attribute stamping is.
-- **Option C: runtime constructable stylesheets.** Rejected as primary: it
-  requires JavaScript execution before styles apply, which breaks SSR-first
-  rendering where server HTML arrives already wired.
-
-First implementation slice once accepted: compiler collects the style block
-into a `styleScope` artifact (scope id, compiled CSS text, selector
-diagnostics), host elements gain the scope class in emitted HTML, and the
-bundler emits the CSS through a virtual module — proven by a fixture test that
-renders scoped HTML and emits the compiled stylesheet. Style composition
-metadata (`style-composition` records across components) stays deferred.
-
-## TSRX Submodule Host Boundary (Decision Draft)
-
-Status: ACCEPTED (Option A, 2026-07-02) — the fail-loud diagnostic ships; the
-accepted host behavior lives in `01-tsrx-host-contract.md` "Submodules".
-Option B remains the recorded target semantics. TSRX parses
-`module server { ... }` blocks
-and identifier-source imports (`import { loadData } from server;`), but this
-host defines no boundary semantics. Today the constructs parse as plain
-TypeScript namespaces with no splitting, no diagnostics, and no ledger entry —
-the only fully untracked construct gap. Whatever is decided, the first slice
-should make the current non-support loud.
-
-- **Option A (recommended as the immediate step): fail-loud placeholder.**
-  The compiler emits `MARKLESS_SUBMODULE_UNSUPPORTED` when a module contains a
-  TSRX submodule block or identifier-source import, stating that server/client
-  splitting is not implemented and code will run wherever the importing module
-  runs. This is honest, small, and reversible; it does not choose the eventual
-  semantics.
-- **Option B: server-boundary contract.** `module server { }` contents never
-  reach client chunks. Client-side references to server exports compile to
-  async server-function calls through generated endpoints, with arguments and
-  results crossing the serializer tiers, capture analysis extended to forbid
-  non-serializable values at the boundary, and symbol-resolver-style codegen
-  owning the endpoint wiring. This is the full "server functions / RPC story"
-  and needs its own design pass (request identity, auth context, error
-  routing, dev-server integration) before any code.
-- **Option C: reject the construct.** Diagnose submodules as unsupported by
-  this host permanently. Cheap, but forfeits a TSRX language feature the
-  parser already ships.
-
-Recommendation: accept Option A now (one diagnostic slice, TDD-able), record
-Option B as the target semantics to be designed under the existing "server
-functions / RPC" deferred decision, and revisit C only if B proves unwanted.
-
-## Build Order (high level)
-
-1. Reactive runtime core (graph + object state + async node status/versioning) —
-   pure TS, testable standalone.
-2. Compiler in JS/TS on `@tsrx/yuku`: pass-boundary artifacts for TSRX semantic
-   graph collection, state rewriting, template/view lowering, and diagnostics
-   before any end-to-end demo path.
-3. Async computed lowering + `@try`/`@pending`/`@catch` boundary lowering.
-4. Closure extraction + capture analysis + diagnostics.
-5. Unified render/resume runtime + serialization; e2e resumability harness.
+`module server { }` contents never reach client chunks. Client-side references
+to server exports compile to async server-function calls through generated
+endpoints, with arguments and results crossing the serializer tiers, capture
+analysis extended to forbid non-serializable values at the boundary, and
+symbol-resolver-style codegen owning the endpoint wiring. This is the full
+"server functions / RPC story" and needs its own design pass (request identity,
+auth context, error routing, dev-server integration) before any code.

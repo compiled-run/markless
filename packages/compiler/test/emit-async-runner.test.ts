@@ -1,23 +1,4 @@
-/**
- * Parity for `emitAsyncComputedRunnerModule`, the third low-risk emitter in
- * stage 1 of `specs/framework/14-emission-codegen-migration.md`.
- *
- * Both paths run here: the spliced string the compiler emits today, and the tree
- * the additive emitter builds and prints through `emit-codegen.ts`. The string
- * path is still the wired one — this unit builds and proves, it does not swap —
- * so this file's job is to measure which kind of parity the site gets and to
- * record the exact difference, so the owner's re-baseline decision (invariant 2)
- * rests on evidence rather than on a claim.
- *
- * The answer these fixtures give: the printed module is never byte-equal to the
- * spliced one, and the difference is pure layout. Three normalizations account
- * for all of it — dropped blank lines, tabs becoming two spaces, and the dropped
- * trailing newline — each a printer behavior the spec already records. Strip all
- * three and the two paths are byte-equal at every fixture, which is what
- * `no fixture diverges beyond layout` asserts. Indentation is only one of the
- * three, so normalizing indentation alone does not close the gap; that too is
- * asserted rather than assumed.
- */
+// The async runner module the compiler ships is the printed one: same bytes, same behavior, deterministic, with a source map.
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 import {
@@ -488,8 +469,7 @@ test('emission is deterministic and reaches a reparse fixpoint at this site', as
 	for (const fixture of FIXTURES) {
 		const paths = await bothPaths(fixture);
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(buildAsyncComputedRunnerEmission(paths.input));
 
 		expect(emitted.code, `${fixture.name}: determinism helper disagreed with the emitter`).toBe(

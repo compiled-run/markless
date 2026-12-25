@@ -361,11 +361,9 @@ const item = computed(() => items[picked.id]);
 - On browser revalidation, a dependency-key change makes the boundary pending
   for the new key. The deadline-gated arm rules determine whether the prior
   settled content remains visible or the authored `@pending` arm commits.
-  Cross-navigation cache policy is specified separately.
 
-Deferred: development-time diagnostics for avoidable async waterfalls and
-router-derived prefetching are recorded follow-ups. They are observability and
-demand-planning features, not part of the composition semantics above.
+Deferred: development-time diagnostics for avoidable async waterfalls. They are
+an observability feature, not part of the composition semantics above.
 
 Internally, the compiler can lower the single author-facing function into a
 resource-shaped pair:
@@ -1104,14 +1102,16 @@ inside one `.tsrx` module:
   with `authClient` imported beside the definition works from any page. When
   the calling file binds that name to something else, one module cannot hold
   both, and the compile fails with `MARKLESS_SHARED_METHOD_CROSS_MODULE`; it
-  also fails for a name declared inside the `shared()` callback that is neither
-  a function nor a written-out primitive, which has no copy that stays the same
-  value, and for a module-scope value that can change (a `let`, or a `const`
+  also fails for a module-scope value that can change (a `let`, or a `const`
   holding an object), because a copy in each handler module would give every
   handler its own.
-- **A factory is written like any other function.** Its `const` functions,
-  `function` declarations and written-out primitives travel inside each method or
-  computed that uses them. It may return one of them by name, a function of the
+- **A factory is written like any other function.** Its functions and its
+  constant data (written-out values, arrays and objects, and expressions over
+  those and over the file's own constants) travel inside each method or computed
+  that uses them. A local whose copy would be another value (the result of a call,
+  an expression over state, a list or object some code changes) stops the build when
+  a method or computed the page runs uses it
+  (`packages/compiler/test/shared-factory-local.test.ts`). It may return one of them by name, a function of the
   file by name, or a local object holding them. A getter, or an expression over
   state in the returned object, is a computed; an expression over nothing that
   changes is a constant. These forms have no meaning a page could follow and stop
@@ -1122,6 +1122,10 @@ inside one `.tsrx` module:
   `return` (`MARKLESS_SHARED_RETURNS_TWICE`). A `shared()` call used in place,
   without a name of its own, is `MARKLESS_SHARED_CALL_UNBOUND`
   (`packages/compiler/test/shared-factory-forms.test.ts`).
+- **One handler may call methods of several definitions.** Their bodies share the
+  handler's scope, so a name two of them use for their own state, computed or
+  handle is respelled in the later one, its callback calls included, and each keeps reading
+  its own node (`packages/compiler/test/two-stores-one-handler.test.ts`).
 - **A method body may hold locals and several statements.** Every read in the
   body is rewritten to its graph node, not only the read on the right of an
   assignment, so `toggle() { const next = s.checked !== true; s.checked = next; }`
@@ -1141,7 +1145,7 @@ inside one `.tsrx` module:
   another file runs it from a copy of its authored function that brings the
   imports and module-scope declarations of the definition's file it names,
   before the page is shown and in the browser. A name the copy cannot bring,
-  such as an object declared inside the `shared()` callback, fails the compile
+  such as a component's own local, fails the compile
   with `MARKLESS_SHARED_COMPUTED_CROSS_MODULE`.
 - **A returned `element()` handle is a handle through the instance.** A factory
   may declare `const triggerEl = element()` and return it; `el={s.triggerEl}` on

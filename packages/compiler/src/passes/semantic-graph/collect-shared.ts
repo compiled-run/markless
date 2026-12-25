@@ -46,11 +46,11 @@ import {
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
 import { collectGraphDependencies } from './collect-async.ts';
-import { collectComputedBinding, declareComputed } from './collect-state.ts';
+import { collectComputedBinding, declareComputed, enclosingFunctionLocals } from './collect-state.ts';
 import {
 	factoryLocals,
 	hidesNamesOf,
-	isFixedValue,
+	isConstantValue,
 	isFunctionValue,
 	localsUsedBy,
 	methodSource,
@@ -1279,6 +1279,7 @@ export function collectSharedFactoryGraph(
 
 		const previousSharedDefinitionId = state.currentSharedDefinitionId;
 		state.currentSharedDefinitionId = definition.id;
+		state.currentFactoryLocals = factoryLocals(declaration.factory, state);
 		walk(body, state);
 		// An inline `computed()` in the returned literal declares a factory-scoped
 		// node, so the definition stays current through return collection too.
@@ -1288,6 +1289,7 @@ export function collectSharedFactoryGraph(
 			state,
 		});
 		state.currentSharedDefinitionId = previousSharedDefinitionId;
+		state.currentFactoryLocals = new Map();
 		giveWidgetIdentityCell(definition, state);
 		reportUnnamedSharedReturn({ factory: declaration.factory, definition, state });
 		reportUnresolvedSharedSeeds({ factory: declaration.factory, definition, state });
@@ -1959,7 +1961,7 @@ function collectSharedReturnProperties(input: {
 	}
 
 	const seeds = factorySeedObjects(input.factory, input.state);
-	const locals = factoryLocals(input.factory, input.state);
+	const locals = input.state.currentFactoryLocals;
 	const properties: SemanticSharedReturnProperty[] = [];
 	for (const argument of returns) {
 		const named = locals.get(getIdentifierName(argument) ?? '');
@@ -2288,14 +2290,18 @@ function collectReturnedObjectProperties(input: {
 			// in its body must resolve to a graph node. The generic walk only
 			// records reads at assignment sites, which leaves a method local
 			// (`const next = s.checked !== true`) closing over the factory local.
-			for (const node of [value, ...used.map((entry) => entry.node)])
-				if (isFunctionValue(node) || node.type === 'FunctionDeclaration')
-					collectExpressionReads(node.body as AnyNode | undefined, input.state);
+			const reads = [value, ...used.map((entry) => entry.node)];
+			for (const node of reads)
+				collectExpressionReads(
+					isFunctionValue(node) || node.type === 'FunctionDeclaration' ? (node.body as AnyNode | undefined) : node,
+					input.state,
+				);
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
 			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value as never) : undefined;
 			const globalNames = [
-				...new Set([value, ...used.map((entry) => entry.node)].flatMap((node) => unboundReferenceNames(input.state, node))),
+				...new Set(reads.flatMap((node) => unboundReferenceNames(input.state, node))),
 			].sort();
+			const unreachable = enclosingFunctionLocals(reads, input.state, used);
 			const usedSpans = used.flatMap((entry) => sourceSpan(entry.node, input.state.filename) ?? []);
 			properties.push({
 				kind: 'method',
@@ -2305,6 +2311,7 @@ function collectReturnedObjectProperties(input: {
 				...(usedSpans.length > 0 ? { usedSpans } : {}),
 				...(value.async === true ? { async: true as const } : {}),
 				...(globalNames.length > 0 ? { globalNames } : {}),
+				...(unreachable.length > 0 ? { factoryLocals: unreachable } : {}),
 				...(nativeStatements
 					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value as never) }
 					: {}),
@@ -2348,7 +2355,7 @@ function collectReturnedObjectProperties(input: {
 
 		const resolved = resolveGraphPath(valueSource, bindings, aliases);
 		if (!resolved) {
-			if (isFixedValue(value) || collectGraphDependencies(value, input.state).length > 0)
+			if (isConstantValue(value, input.locals, input.state) || collectGraphDependencies(value, input.state).length > 0)
 				properties.push(derivedProperty(name, value, input));
 			continue;
 		}
@@ -2406,6 +2413,7 @@ function derivedProperty(
 					: `() => (${text})`,
 		declarationKind: 'const',
 		reads: [value, ...used.map((entry) => entry.node)],
+		held: used,
 		state,
 	});
 	return {

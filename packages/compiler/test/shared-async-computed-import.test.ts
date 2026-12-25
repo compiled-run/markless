@@ -83,17 +83,14 @@ export default function Home() @{
 	expect(errors(compiled)).toEqual([]);
 });
 
-test('a copy naming a helper declared inside the shared() callback is refused at build time', async () => {
+test('a helper declared inside the shared() callback travels with the copy', async () => {
 	const compiled = await compilePage(
 		'account.name',
 		account(`const shout = (text: string) => text.toUpperCase();
 	const name = computed(async () => shout(await loadAccountName()));`),
 	);
-	const refusals = errors(compiled).filter(
-		(item) => item.code === 'MARKLESS_SHARED_COMPUTED_CROSS_MODULE',
-	);
-	expect(refusals.length).toBeGreaterThan(0);
-	expect(refusals.map((item) => item.message).join('\n')).toContain('"shout"');
+	expect(errors(compiled)).toEqual([]);
+	expect(compiled.symbolModules.modules.map(({ source }) => source).join('\n')).toContain('const shout = (text) =>');
 });
 
 test('an async computed that reads its own factory state still carries only the import', async () => {

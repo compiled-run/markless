@@ -30,7 +30,8 @@ type GraphBinding = PublicRenderModuleInput['semanticGraph']['graphBindings'][nu
 const loweredFrameworkCalls = new Set(['computed', 'element', 'handler', 'storage']);
 
 // Same-named cells in sibling parts are distinct bindings, so a rendering
-// component only ever sees its own declaration plus the module-scope ones.
+// component only ever sees its own declaration plus the module-scope ones, never
+// what a shared() factory declares inside itself.
 function componentBindingMap(
 	input: PublicRenderModuleInput,
 	kind: GraphBinding['kind'],
@@ -38,7 +39,7 @@ function componentBindingMap(
 ): Map<string, GraphBinding> {
 	const bindings = new Map<string, GraphBinding>();
 	for (const binding of input.semanticGraph.graphBindings) {
-		if (binding.kind !== kind) continue;
+		if (binding.kind !== kind || binding.sharedDefinitionId !== undefined) continue;
 		if (binding.componentName !== undefined && binding.componentName !== componentName) continue;
 		bindings.set(binding.name, binding);
 	}

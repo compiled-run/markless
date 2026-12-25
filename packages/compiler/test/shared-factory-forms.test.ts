@@ -19,7 +19,7 @@ async function compilePage(
 		});
 	const box = await compile(
 		'box.tsrx',
-		`import { shared, state } from '@markless/core';
+		`import { computed, shared, state } from '@markless/core';
 import { LIMIT, stop } from './limits.ts';
 function log(value: number) { console.log(value); }
 export const box = shared(() => { ${factory} });
@@ -161,4 +161,35 @@ test('a method with an argument in markup is not told to become a getter', async
 	);
 	expect(page.errors).toEqual(['MARKLESS_SHARED_METHOD_IN_MARKUP']);
 	expect(JSON.stringify(page.refused[0])).not.toContain('getter');
+});
+
+test.each([
+	['an array', "const pages = ['a', 'b'];", 'pages.length'],
+	['an object', 'const by = { one: 1 };', 'by.one'],
+	['a value made of another', 'const pages = [1]; const last = pages.length - 1;', 'last'],
+	['a value of the file', 'const most = LIMIT + 1;', 'most'],
+	['a let nothing writes', 'let step = 2;', 'step'],
+])('%s declared beside the state travels with a method and a computed', async (_, declared, read) => {
+	const method = await compilePage(`${declared} let count = state(1); return { count, go() { count = count + ${read}; } };`);
+	expect(method.errors).toEqual([]);
+	expect(method.handler).toContain(declared.split(';')[0]!.replace(/^(let|const) /, 'const ').split(' = ')[0]);
+	const derived = await compilePage(
+		`${declared} let count = state(1); const shown = computed(() => count + ${read}); return { shown, go() { count++; } };`,
+		'{a.shown}',
+	);
+	expect(derived.errors).toEqual([]);
+	expect(derived.derived).toContain(declared.split(';')[0]!.replace(/^(let|const) /, 'const ').split(' = ')[0]);
+});
+
+test.each([
+	['what a call returned', 'const id = Math.random();', 'id'],
+	['an expression over state', 'const start = count * 2;', 'start'],
+	['a new object', 'const seen = new Map();', 'seen.size'],
+	['a pattern that remembers its place', 'const next = /a/g;', 'next.lastIndex'],
+])('%s is refused in a method, because a copy would be another value', async (_, declared, read) => {
+	const page = await compilePage(`let count = state(1); ${declared} return { count, go() { count = count + ${read}; } };`);
+	expect(page.refused.length).toBeGreaterThan(0);
+	expect(page.refused[0]!.message).toContain(declared.split(' ')[1]!);
+	const unused = await compilePage(`let count = state(1); ${declared} return { count, go() { count++; } };`);
+	expect(unused.errors).toEqual([]);
 });

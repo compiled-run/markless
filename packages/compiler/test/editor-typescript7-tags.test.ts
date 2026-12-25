@@ -15,7 +15,6 @@ let server: TypeScript7LanguageServer;
 beforeAll(async () => {
 	project = createEditorProject({
 		'@markless/ui': join(repoRoot, 'packages/headless/components'),
-		'@markless/typescript-plugin': join(repoRoot, 'packages/typescript-plugin'),
 	});
 	server = await TypeScript7LanguageServer.start(project);
 }, 30_000);

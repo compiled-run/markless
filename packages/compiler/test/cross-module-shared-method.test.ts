@@ -851,3 +851,38 @@ export default function Bar() @{
 	const handler = bar.symbolModules.modules.find((item) => item.kind === 'event-handler')?.source ?? '';
 	expect(handler).toContain('import { link as URL } from "./links.ts";');
 });
+
+test('a type both files import is no clash: it is gone before the copy runs', async () => {
+	const typed = `
+import { shared, state } from '@markless/core';
+import { keep } from './keep.ts';
+import type { Note } from './note.ts';
+
+export const notes = shared(() => {
+	const s = state({ note: null as Note | null });
+	return {
+		...s,
+		show(note: Note) {
+			s.note = keep<Note | null>(note, null);
+		},
+	};
+}, { scope: 'app' });
+`;
+	const consumer = `
+import { notes } from './notes.tsrx';
+import type { Note } from './note.ts';
+
+export default function Page({ first }: { readonly first: Note }) @{
+	const s = notes();
+	<button onClick={() => s.show(first)}>{s.note?.title}</button>
+}
+`;
+	const results = await compileTsrxModulesWithInterfaces([
+		{ filename: 'src/keep.ts', source: 'export function keep<T>(value: T, otherwise: T): T { return value ?? otherwise; }', importSource: './keep.ts' },
+		{ filename: 'src/note.ts', source: 'export interface Note { readonly title: string }', importSource: './note.ts' },
+		{ filename: 'src/notes.tsrx', source: typed, importSource: './notes.tsrx' },
+		{ filename: 'src/page.tsrx', source: consumer },
+	]);
+
+	expect(errors(results.at(-1)!)).toEqual([]);
+});

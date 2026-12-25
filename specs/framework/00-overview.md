@@ -5,8 +5,6 @@ High-level product contract and index. Use this as the entry point before loadin
 **Original title:** Markless TSRX Framework — Design
 
 **Date:** 2026-06-12
-**Status:** Approved direction; production implementation started. See
-`../state.md` for current worktree progress.
 **Tagline:** A resumable UI framework for async-first apps.
 **Package:** `@markless/core`
 
@@ -146,11 +144,6 @@ Protocol and payload contract types live with serializer until implementation
 tests prove a separate public protocol package is needed; until then, do not
 document or rely on deep package APIs as public framework surface.
 
-The proof implementation lives under `poc/packages/*` and proof fixtures live
-under `poc/fixtures/proofs/*`. That POC tree is executable evidence that the
-design is possible, but it is not the production source tree. Real framework
-implementation begins in root `packages/*` using the same boundaries.
-
 Initial internal production package map:
 
 - `packages/core` — main authoring package for `@markless/core`;
@@ -168,17 +161,15 @@ Initial internal production package map:
   `@markless/compiler/editor` (`tsrx.compiler`, with half-typed-file recovery)
   and `@markless/compiler/editor-strict`, the entry TypeScript 7.1 runs
   through `@tsrx/content-mapper` (`tsc --runExternalCode`). The strict entry is
-  the editor's TSX without that recovery, so it reports the same errors as
-  `markless-tsc` at the same authored positions;
-  `packages/typescript-plugin/test/markless-tsc.test.ts` compares the two on
-  every fixture project.
+  the editor's TSX without that recovery, so a file that does not compile
+  fails the check; `packages/compiler/test/typecheck-typescript7.test.ts` runs
+  it over every fixture project. The compiler also owns the JSX contract
+  (`@markless/compiler/jsx-runtime`) its generated TSX names as
+  `jsxImportSource`.
 - `packages/bundler` — Qwik-bundler-shaped build package containing the
   Rolldown-first plugin, virtual modules, symbol chunks, compact resolver table
   finalization, bundle-graph metadata, and Vite adapter
   dev/HMR/HTML integration.
-- `packages/typescript-plugin` — editor language integration for `.tsrx` files
-  on TypeScript 5.9 and the `markless-tsc` command-line checker, both
-  compiling through `@markless/compiler/editor`.
 - `packages/vitest-browser` — CSR-only Vitest browser-mode support for targeted
   real-browser DOM/runtime mechanics. It should provide framework-specific
   browser render helpers, cleanup, and Vitest browser `page` integration modeled
@@ -262,10 +253,8 @@ that is a framework bug.
 - [Runtime Render/Resume](./06-runtime-resumer.md)
 - [Diagnostics](./07-diagnostics.md)
 - [Deferred Decisions](./08-deferred-decisions.md)
-- [Compiler Module Split Plan](./09-compiler-module-split-plan.md)
 - [Render Architecture](./10-render-architecture.md)
 - [Platform Organization](./11-platform-organization.md)
 - [Static Assets](./15-static-assets.md) (draft for owner review)
-- [Archived design thread](./archive/design-thread.md)
 
-The split files are the implementation-facing specs. The archive preserves the design conversation as a single document for historical context.
+The split files are the implementation-facing specs.

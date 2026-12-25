@@ -40,6 +40,62 @@ export const box = shared(() => {
 		],
 	},
 	{
+		id: 'shared-local-data',
+		says: 'the lists and objects a shared() declares beside its state are there in its methods and computed values',
+		files: {
+			'box.tsrx': `import { computed, shared, state } from '@markless/core';
+import { LIMIT } from './limits.ts';
+
+export const box = shared(() => {
+	const pages = ['a', 'b', 'c'];
+	const last = pages.length - 1;
+	const names: Record<string, string> = { a: 'first', b: 'second', c: 'third' };
+	const wide = { by: LIMIT };
+	let at = state(0);
+	const name = computed(() => names[pages[at]]);
+	return {
+		at,
+		name,
+		add() { at = at === last ? 0 : at + 1; },
+		reset() { at = pages.indexOf('b') + wide.by; },
+	};
+});
+`,
+			'limits.ts': 'export const LIMIT = 1;\n',
+		},
+		page: page('{a.at}/{a.name}'),
+		shows: 'add reset 0/first',
+		presses: [
+			['add', 'add reset 1/second'],
+			['reset', 'add reset 2/third'],
+			['add', 'add reset 0/first'],
+		],
+	},
+	{
+		id: 'shared-local-helper-async',
+		says: 'an async computed of a shared() uses a function and a list declared beside it',
+		files: {
+			'box.tsrx': `import { computed, shared, state } from '@markless/core';
+import { load } from './load.ts';
+
+export const box = shared(() => {
+	const names = ['ada', 'bob'];
+	const shout = (text: string) => text.toUpperCase();
+	let at = state(0);
+	const name = computed(async () => shout(await load(names[at])));
+	return { name, add() { at = at + 1; }, reset() { at = 0; } };
+});
+`,
+			'load.ts': 'export const load = async (name: string) => `${name}!`;\n',
+		},
+		page: page('@try { <i>{a.name}</i> } @pending { <i>wait</i> } @catch (error) { <i>{String(error)}</i> }'),
+		shows: 'add reset ADA!',
+		presses: [
+			['add', 'add reset BOB!'],
+			['reset', 'add reset ADA!'],
+		],
+	},
+	{
 		id: 'shared-getters',
 		says: 'a getter and an expression in what a shared() returns follow its state',
 		files: {

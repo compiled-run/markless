@@ -1,0 +1,135 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import { build as viteBuild, createLogger, type Plugin } from 'vite';
+import { markless } from '../src/vite/index.ts';
+import { marklessSourceAliases } from './helpers.ts';
+import {
+	build,
+	builtOnce,
+	notedPanel,
+	page,
+	panel,
+	passedPanel,
+	picks,
+	repoRoot,
+	shipsWhatItWasTold,
+	unbuildable,
+	withoutRowSkip,
+	writeApp,
+} from './helpers/runtime-part-apps.ts';
+
+// An app that needs no optional runtime part ships none, and one whose need shows too late builds its client again.
+const plainApp = builtOnce(() => build(page('seat.row')));
+const cuts: string[] = [];
+// One folder for both builds: the names chunks export to each other come from file paths.
+const plainAppWithoutRowSkip = builtOnce(async () =>
+	build(page('seat.row'), { root: (await plainApp()).root, plugins: [withoutRowSkip(cuts)] }),
+);
+// A chunk a plugin adds once the runtime is already compiled: too late for the parts this build decided.
+const lateChunk = (root: () => string): Plugin => {
+	let added = false;
+	return {
+		name: 'late-chunk',
+		buildStart: () => void (added = false),
+		moduleParsed(module) {
+			if (added || !module.id.endsWith('/resume-keyed-repeats.ts')) return;
+			added = true;
+			this.emitFile({ type: 'chunk', id: join(root(), 'src/late.ts') });
+		},
+	};
+};
+const lateChunkApp = builtOnce(async () => {
+	const root = await writeApp(page('seat.row'));
+	await writeFile(join(root, 'src/late.tsrx'), unbuildable);
+	await writeFile(join(root, 'src/late.ts'), `import { render } from '@markless/core';\nimport { App } from './late.tsrx';\nrender(App, { target: document.body });\n`);
+	const plugins = [lateChunk(() => root)];
+	return { decided: await build([], { root, plugins }), told: await build([], { root, plugins, told: ['unbuiltRows'] }) };
+});
+const brokenScript = builtOnce(async () => {
+	const root = await writeApp(unbuildable);
+	await writeFile(join(root, 'src/picks.ts'), 'const = ;');
+	await writeFile(join(root, 'src/main.ts'), `import './picks.ts';\n${await readFile(join(root, 'src/main.ts'), 'utf8')}`);
+	return build([], { root }).then(() => 'built', (error: Error) => error.message);
+});
+const joined = page('`${seat.row}${seat.n}`');
+const externalScript = builtOnce(async () => {
+	const root = await writeApp(joined);
+	await writeFile(join(root, 'src/main.ts'), `import 'https://example.test/x.js';\n${await readFile(join(root, 'src/main.ts'), 'utf8')}`);
+	return { decided: await build([], { root }), told: await build([], { root, told: ['joinedRepeatKeys'] }) };
+});
+const warningsOfOneBuild = builtOnce(async () => {
+	const warnings: string[] = [];
+	const customLogger = createLogger('silent');
+	customLogger.warn = (message) => void warnings.push(message);
+	await viteBuild({
+		configFile: false,
+		root: await writeApp(unbuildable),
+		customLogger,
+		plugins: [markless({ executionLog: 'never' })],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		build: { write: false },
+	});
+	return warnings;
+});
+// A flag any one of these apps needed would be 'true' for all of them.
+const onceApps = builtOnce(() =>
+	build([
+		picks('<Note />'),
+		notedPanel('Plain', 'open'),
+		panel('Plain'),
+		panel('Tally'),
+		notedPanel('Tally', "'fixed'"),
+		passedPanel('true'),
+	]),
+);
+const followedPanelInOneBuild = builtOnce(() => build(notedPanel('Tally', 'open'), { oneBuild: true }));
+const otherPanelsInOneBuild = builtOnce(() => build([notedPanel('Plain', 'open'), panel('Tally')], { oneBuild: true }));
+const changedPropApp = builtOnce(() => build(passedPanel('open')));
+const changedPropInOneBuild = builtOnce(() => build(passedPanel('open'), { oneBuild: true }));
+
+test('an app that needs no runtime part builds once and ships none', async () => {
+	for (const app of [plainApp, onceApps]) {
+		const { root, shipped, builds } = await app();
+		expect(builds).toBe(1);
+		expect(shipped).toEqual((await build([], { root, told: [] })).shipped);
+	}
+}, 60_000);
+
+test('a chunk a plugin adds after the parts are decided builds the client again, with the part it needs', async () => {
+	const pair = await lateChunkApp();
+	expect(pair.decided.builds).toBe(2);
+	shipsWhatItWasTold(pair);
+});
+
+test('a script with a syntax error fails the build with that error instead of waiting for the script', async () => {
+	expect(await brokenScript()).toContain('picks.ts');
+});
+
+test('an import the build leaves external does not keep the runtime waiting', async () => {
+	const pair = await externalScript();
+	expect(pair.decided.builds).toBe(1);
+	shipsWhatItWasTold(pair);
+});
+
+test('an app whose lists can all build their rows ships the same bytes as a runtime without the row skip', async () => {
+	const { shipped } = await plainApp();
+	const without = await plainAppWithoutRowSkip();
+	expect(cuts).not.toEqual([]);
+	expect(shipped.size).toBeGreaterThan(0);
+	expect(shipped).toEqual(without.shipped);
+});
+
+test('a build that cannot run its client again warns about such a list and still finishes', async () => {
+	expect((await warningsOfOneBuild()).join('\n')).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
+});
+
+test('a single client build refuses an @if holding a component with shared() state in a component handed a value it follows, and takes any other', async () => {
+	await expect(followedPanelInOneBuild()).rejects.toThrow('MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE');
+	expect((await otherPanelsInOneBuild()).builds).toBe(1);
+});
+
+test('an @if a prop decides builds the client again once a caller changes the prop, and a single build refuses it', async () => {
+	expect((await changedPropApp()).builds).toBe(2);
+	await expect(changedPropInOneBuild()).rejects.toThrow('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
+});
