@@ -388,4 +388,5 @@ export type ClientBuildHandoff = {
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
 };

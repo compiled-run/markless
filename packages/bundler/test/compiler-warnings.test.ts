@@ -1,9 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { createBuilder, createLogger, createServer, type Logger } from 'vite';
 import { markless } from '../src/vite/index.ts';
+import { formatCompilerWarnings } from '../src/compiler-warnings.ts';
 import { marklessSourceAliases } from './helpers.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -81,6 +83,161 @@ test('a production build prints each compiler warning once, at its file and line
 	expect(printed[0]).toContain('MARKLESS_REPEAT_KEY_IS_INDEX src/root.tsrx:8:');
 	expect(printed[0]).toContain('key i identifies each row of rows by its position');
 	expect(printed[0]).toContain('https://markless.dev/errors/MARKLESS_REPEAT_KEY_IS_INDEX');
+});
+
+const FIELDS_SOURCE = `import { state } from '@markless/core';
+
+export function Fields() @{
+	let names = state(['a']);
+	let ages = state([1]);
+	<section>
+		@for (const name of names; index i; key i) {
+			<p>{name}</p>
+		}
+		@for (const age of ages; index i; key i) {
+			<p>{age}</p>
+		}
+		<button onClick={() => { names.push('z'); ages.push(2); }}>add</button>
+	</section>
+}
+`;
+
+const withFields = (source: string) =>
+	source
+		.replace("'@markless/core';\n", "'@markless/core';\nimport { Fields } from './fields.tsrx';\n")
+		.replace('<main>', '<main>\n\t\t<Fields />');
+
+test('a production build prints one warning for a kind, with every place it was found under it', async () => {
+	const root = await createFixture();
+	await writeFile(join(root, 'src/fields.tsrx'), FIELDS_SOURCE);
+	await writeFile(join(root, 'src/root.tsrx'), withFields(ROOT_SOURCE));
+	const { logger, warnings } = capturingLogger();
+	const builder = await createBuilder({
+		configFile: false,
+		root,
+		customLogger: logger,
+		plugins: [markless({ executionLog: 'never' })],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		build: { write: false },
+	});
+	await builder.buildApp();
+
+	const printed = keyedByIndex(warnings);
+	expect(printed).toHaveLength(1);
+	expect(printed[0]).toContain('MARKLESS_REPEAT_KEY_IS_INDEX: Keying by index makes row identity follow the position (3 places)');
+	for (const place of ['src/fields.tsrx:7:3', 'src/fields.tsrx:10:3', 'src/root.tsrx:10:4'])
+		expect(printed[0]!.split(place), place).toHaveLength(2);
+	expect(printed[0]!.split('https://markless.dev/errors/')).toHaveLength(2);
+});
+
+// The client build runs in its own process here, which prints to the same terminal.
+test('a warning the client build printed in its own process is not printed again by the server build', { timeout: 120_000 }, async () => {
+	const root = await createFixture();
+	const plugin = JSON.stringify(resolve(import.meta.dirname, '../src/vite/index.ts'));
+	const aliases = `[${marklessSourceAliases(repoRoot)
+		.map(({ find, replacement }) => `{ find: ${typeof find === 'string' ? `/^${find.replaceAll('/', '\\/')}$/` : String(find)}, replacement: ${JSON.stringify(replacement)} }`)
+		.join(', ')}]`;
+	await writeFile(
+		join(root, 'vite.config.mts'),
+		`import { markless } from ${plugin};
+export default {
+	logLevel: 'warn',
+	plugins: [
+		markless({ executionLog: 'never' }),
+		{ name: 'say-process', buildStart() { console.log('building ' + this.environment.name + ' in ' + process.pid); } },
+	],
+	resolve: { alias: ${aliases} },
+	environments: { ssr: { build: { outDir: 'dist/server', rolldownOptions: { input: './src/root.tsrx' } } } },
+	builder: {},
+};
+`,
+	);
+	const script = join(root, 'build.mjs');
+	await writeFile(
+		script,
+		`import { createBuilder } from ${JSON.stringify(import.meta.resolve('vite'))};
+const builder = await createBuilder({ root: ${JSON.stringify(root)}, configFile: ${JSON.stringify(join(root, 'vite.config.mts'))} });
+await builder.buildApp();
+`,
+	);
+	const { stdout, stderr, status } = spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8' });
+	const output = stdout + stderr;
+	expect(status, output).toBe(0);
+	const processes = new Set([...output.matchAll(/building \w+ in (\d+)/g)].map((match) => match[1]));
+	expect(processes.size, output).toBe(2);
+	expect(output.split('MARKLESS_REPEAT_KEY_IS_INDEX src/root.tsrx:8:'), output).toHaveLength(2);
+});
+
+test('a kind whose title names what each place holds says it beside the place', () => {
+	const warning = (place: string, shown: string) => ({
+		code: 'MARKLESS_EXAMPLE',
+		title: `This @if renders ${shown}`,
+		message: `${shown} starts fresh`,
+		why: 'Running a component makes a new one.',
+		suggestion: `Hide ${shown} instead.`,
+		docsUrl: 'https://markless.dev/errors/MARKLESS_EXAMPLE',
+		place,
+	});
+	expect(formatCompilerWarnings([warning('a.tsrx:1:1', '<Lamp>'), warning('b.tsrx:2:2', '<Rug>')])).toEqual([
+		[
+			'MARKLESS_EXAMPLE (2 places)',
+			'a.tsrx:1:1 This @if renders <Lamp>',
+			'b.tsrx:2:2 This @if renders <Rug>',
+			'Running a component makes a new one.',
+			'https://markless.dev/errors/MARKLESS_EXAMPLE',
+		].join('\n  '),
+	]);
+	expect(formatCompilerWarnings([warning('a.tsrx:1:1', '<Lamp>')])).toEqual([
+		[
+			'MARKLESS_EXAMPLE a.tsrx:1:1: <Lamp> starts fresh',
+			'Hide <Lamp> instead.',
+			'https://markless.dev/errors/MARKLESS_EXAMPLE',
+		].join('\n  '),
+	]);
+});
+
+test('the dev server prints one warning for a kind in a file, with its places', async () => {
+	const root = await createFixture();
+	await writeFile(join(root, 'src/fields.tsrx'), FIELDS_SOURCE);
+	const { logger, warnings } = capturingLogger();
+	const server = await createServer({
+		configFile: false,
+		root,
+		customLogger: logger,
+		plugins: [markless({ executionLog: 'never' })],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		server: { middlewareMode: true, ws: false },
+	});
+	try {
+		await server.environments.client.transformRequest('/src/fields.tsrx');
+	} finally {
+		await server.close();
+	}
+	const printed = keyedByIndex(warnings);
+	expect(printed).toHaveLength(1);
+	expect(printed[0]).toContain('src/fields.tsrx:7:3');
+	expect(printed[0]).toContain('src/fields.tsrx:10:3');
+});
+
+test('a build that fails still prints the warnings found before it', async () => {
+	const root = await createFixture();
+	const { logger, warnings } = capturingLogger();
+	const stop = {
+		name: 'stop',
+		moduleParsed({ id }: { id: string }) {
+			if (id.endsWith('/src/root.tsrx')) throw new Error('stopped on purpose');
+		},
+	};
+	const builder = await createBuilder({
+		configFile: false,
+		root,
+		customLogger: logger,
+		plugins: [markless({ executionLog: 'never' }), stop],
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		build: { write: false },
+	});
+	await expect(builder.buildApp()).rejects.toThrow('stopped on purpose');
+	expect(keyedByIndex(warnings)).toHaveLength(1);
 });
 
 // A server build that evaluates the app's config again makes a second markless() in the same build.
@@ -257,8 +414,11 @@ const PAGE_SOURCE = (name: string) => `export default function ${name}({ params,
 }
 `;
 
+// The places the one stale-read message lists.
 const staleRead = (warnings: ReadonlyArray<string>) =>
-	warnings.filter((message) => message.includes('MARKLESS_TEMPLATE_EXPRESSION_STATIC'));
+	warnings
+		.filter((message) => message.includes('MARKLESS_TEMPLATE_EXPRESSION_STATIC'))
+		.flatMap((message) => message.match(/^ {2}src\/\S+:\d+:\d+$/gm) ?? [message]);
 
 test('the dev server prints no stale-read warning for a page reading its own props, and still does for a component', async () => {
 	const root = await createFixture();
