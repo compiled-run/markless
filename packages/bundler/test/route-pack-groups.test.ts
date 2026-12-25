@@ -530,6 +530,78 @@ test("a closed arm's templates that code outside the routes reaches stay in the 
 	expect(isStartupPack(groups.get('a-arm')!)).toBe(true);
 });
 
+test("navigation code that imports a closed arm's pack rides that pack, so the landing never loads the arm", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	for (const id of ['a-draw', 'b-draw', 'chrome', 'a-chrome'])
+		modules.set(id, { ...modules.get(id)!, size: 50 });
+	modules.set('a', {
+		...modules.get('a')!,
+		dynamicDependencies: [...modules.get('a')!.dynamicDependencies!, 'a-facade'],
+	});
+	modules.set('a-facade', { dependencies: ['a-arm'], source: 'a-facade', size: 50 });
+	const [a, b] = input.closures;
+	const closures = [
+		{
+			...a!,
+			consumers: a!.consumers.map((consumer) =>
+				consumer.kind === 'render'
+					? { ...consumer, modules: [...consumer.modules, 'a-facade'] }
+					: consumer,
+			),
+		},
+		b!,
+	];
+	const groups = planRoutePackGroups({ ...input, modules, closures });
+	expect(isMarklessNavigationPack(groups.get('a-arm'))).toBe(true);
+	expect(groups.get('a-facade')).toBe(groups.get('a-arm'));
+	expect(isStartupPack(groups.get('a-draw')!)).toBe(true);
+});
+
+test("an arm an unbounded click reveals leaves the landing only where no other route's bounded click reveals it", () => {
+	const plan = (otherRouteReveals: boolean) => {
+		const input = revealInput(20_000);
+		const modules = new Map(input.modules);
+		modules.set('b', {
+			...modules.get('b')!,
+			dynamicDependencies: [...modules.get('b')!.dynamicDependencies!, 'a-arm'],
+		});
+		const [a, b] = input.closures;
+		const closures = [
+			{
+				...a!,
+				consumers: a!.consumers.map((consumer) =>
+					consumer.kind === 'reveal'
+						? { ...consumer, conservative: 'unknown-first-use' }
+						: consumer,
+				),
+			},
+			otherRouteReveals
+				? {
+						...b!,
+						consumers: [
+							...b!.consumers,
+							{ key: 'reveal:open', kind: 'reveal' as const, modules: ['a-arm'] },
+						],
+					}
+				: b!,
+		];
+		return planRoutePackGroups({ ...input, modules, closures });
+	};
+	expect(isMarklessNavigationPack(plan(false).get('a-arm'))).toBe(true);
+	expect(isStartupPack(plan(true).get('a-arm')!)).toBe(true);
+});
+
+test("navigation code with packs of its own keeps them when it imports a closed arm's pack", () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	modules.set('a-draw', { ...modules.get('a-draw')!, dependencies: ['chrome', 'a-chrome', 'a-arm'] });
+	const groups = planRoutePackGroups({ ...input, modules });
+	expect(isMarklessNavigationPack(groups.get('a-arm'))).toBe(true);
+	expect(groups.get('a-draw')).not.toBe(groups.get('a-arm'));
+	expect(isMarklessNavigationPack(groups.get('a-draw'))).toBe(true);
+});
+
 test('code no boot, first use or render needs is deferred', () => {
 	const groups = planRoutePackGroups(tierInput());
 	expect(groups.get('a-idle')).toBe(MARKLESS_DEFERRED_PACK);
