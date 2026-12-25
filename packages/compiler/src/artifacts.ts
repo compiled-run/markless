@@ -1623,6 +1623,8 @@ export type SemanticStateWrite = {
 	readonly objectAssign?: true;
 	/** `target` is the path a function call writes below the state passed to it. */
 	readonly passedTo?: PassedStateWrite;
+	/** The target is in a browser object such as `document`, and nothing that could show it reads it. */
+	readonly unshownBrowserObject?: true;
 };
 
 /**

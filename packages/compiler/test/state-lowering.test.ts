@@ -1055,11 +1055,6 @@ test('lowerStateAccess warns for unresolved member-expression host writes', asyn
 			severity: 'warning',
 			source: '(event.target as HTMLButtonElement).dataset.remaining',
 		}),
-		expect.objectContaining({
-			code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
-			severity: 'warning',
-			source: 'document.body.dataset.cleanup',
-		}),
 	]);
 });
 

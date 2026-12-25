@@ -263,7 +263,7 @@ export function lowerStateAccess(input: StateLoweringInput): StateLoweringArtifa
 				continue;
 			}
 
-			if (isAllowedPlainLocalWrite(write, input.semanticGraph)) continue;
+			if (write.unshownBrowserObject || isAllowedPlainLocalWrite(write, input.semanticGraph)) continue;
 
 			diagnostics.push(unresolvedWriteDiagnostic(write, input.semanticGraph.filename));
 			continue;
