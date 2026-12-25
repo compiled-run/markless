@@ -459,7 +459,6 @@ describe('path rules', () => {
 			'.githooks/pre-commit',
 			'scripts/ci/local.mjs',
 			'scripts/test-utils/browser.ts',
-			'packages/typescript-plugin/src/index.ts',
 		]) {
 			const selection = await select({ files }, [path]);
 			expect(selection.runAll, path).toContain(path);
@@ -477,7 +476,7 @@ describe('path rules', () => {
 		expect(
 			await select({ files }, [
 				'docs/ci-process.md',
-				'specs/12-arm-rendering.md',
+				'docs/specs/12-arm-rendering.md',
 				'CHANGELOG.md',
 				'packages/web/README.md',
 				'.agents/skills/x/SKILL.md',

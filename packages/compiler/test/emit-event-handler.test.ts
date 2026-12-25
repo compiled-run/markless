@@ -1,28 +1,4 @@
-/**
- * Parity for `emitEventHandlerModule`, stage 1's largest and riskiest emitter in
- * `specs/framework/14-emission-codegen-migration.md` (sketch item 5).
- *
- * Both paths run here: the spliced string the compiler emits today, and the tree
- * the additive band builds and prints through `emit-codegen.ts`. Nothing swaps
- * the wired path — `emitEventHandlerModule` still produces the bytes the
- * compiler ships, and `SYMBOL_MODULE_AST_KINDS` still does not list these two
- * kinds. What this file produces is the evidence the owner's re-baseline
- * decision (invariant 2) needs: where the two paths agree, where their bytes
- * differ and by which named class, and that the difference is layout rather than
- * behavior.
- *
- * It also settles the one question the specification assigns to this unit:
- * **comment migration across a move**. See `comment classes survive the move
- * into a synthesized module` below. Short answer: they do — three authored
- * positions carried across the move, and the two comments the emitter writes
- * itself — and the one place a comment changes the *shape* of the emitted
- * module, the scalar-leaf gate, was matched to the string path deliberately
- * rather than left to diverge.
- *
- * The last band of tests covers guarded and optional callback invocations, where
- * the captured prop sits in callee position and a rewrite that took one node too
- * many would delete the author's guard.
- */
+// The event-handler module the compiler ships is the printed one, comments and guarded callback calls included.
 import { expect, test } from 'vitest';
 import type { GeneratedSymbolModule, PlannedSymbol } from '../src/artifacts.ts';
 import { compileTsrxModule } from '../src/compile-module.ts';
@@ -33,8 +9,8 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import {
 	buildEventHandlerEmission,
 	emitEventHandlerModuleNodes,
@@ -318,8 +294,7 @@ type Recorder = {
  * A stub runtime context that records what the handler asked it to do.
  *
  * Both modules run against a fresh recorder and the two call logs are compared;
- * that is the behavior-equality half of the spec's per-site acceptance, which is
- * what matters at a site whose bytes are not equal.
+ * that is what matters where the bytes are not equal.
  *
  * `captureValue` decides what a capture slot resolves to. The default stands in
  * for a captured string prop; the guarded-callback tests pass a function, or
@@ -565,8 +540,7 @@ test('emission is deterministic and reaches a reparse fixpoint at this site', as
 		expect(emission, `${fixture.name}: no emission`).not.toBeNull();
 
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(emission!);
 
 		expect(emitted.code).toBe(paths.printed);
@@ -584,7 +558,7 @@ test('every printed handler module carries a non-null source map naming the auth
 		segmented[fixture.name] = paths.mappings.length > 0;
 	}
 
-	// A map is present and names the authored file everywhere (invariant 3), but
+	// A map is present and names the authored file everywhere, but
 	// it only carries segments where an authored node survived into the printed
 	// tree. A synthesized-whole module has no honest mapping to carry, which is
 	// the same answer the DOM-binding band records for its own. `guarded-scalar-leaf`
@@ -611,14 +585,7 @@ test('the TSRX-node assertion is live at this site', async () => {
 
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {
