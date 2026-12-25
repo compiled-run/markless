@@ -5,6 +5,7 @@ const SETUP = 'node -e "import(\'@tsrx/oxc/compat\').then((oxc) => oxc.setupComp
 type Manifest = {
 	scripts: Record<string, string>;
 	devDependencies: Record<string, string>;
+	engines: Record<string, string>;
 	overrides?: Record<string, string>;
 	resolutions?: Record<string, string>;
 };
@@ -21,7 +22,7 @@ export function withTsrxLinters(
 	contents: string,
 	app: { readonly manager: PackageManager; readonly standsAlone: boolean },
 ): string {
-	const { overrides, ...manifest } = JSON.parse(contents) as Manifest;
+	const { overrides, engines, ...manifest } = JSON.parse(contents) as Manifest;
 	const linters = tsrxLinters(contents);
 	// Every manager reads overrides from the workspace root only, which belongs to someone else.
 	if (!app.standsAlone) manifest.scripts.postinstall = SETUP;
@@ -29,6 +30,6 @@ export function withTsrxLinters(
 	const readsOverrides = app.manager === 'npm' || app.manager === 'bun';
 	const merged = app.standsAlone && readsOverrides ? { ...linters, ...overrides } : overrides;
 	// Keys in the order the app's own `vp fmt` sorts them, so `check` passes on a fresh app.
-	const written = merged ? { ...manifest, overrides: merged } : manifest;
+	const written = { ...manifest, ...(merged && { overrides: merged }), engines };
 	return `${JSON.stringify(written, null, '\t')}\n`;
 }
