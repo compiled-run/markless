@@ -1,4 +1,5 @@
 // An arm that changes is redrawn from fixed HTML, so children a caller projects into it stop responding; a build joins both sides.
+import { isIdentifierName } from 'yuku/utils';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, PROTOCOL_PROPS_GRAPH_NODE_ID } from '@markless/serializer';
 import { propsDeciding, rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import type {
@@ -300,7 +301,7 @@ function edgeProps(
 // The authored name behind a read; a computed the compiler wrote for a text run is named by what it reads.
 function bindingName(graphNodeId: string, graph: SemanticGraphArtifact, seen = new Set<string>()): string {
 	const binding = graph.graphBindings.find((candidate) => candidate.id === graphNodeId);
-	if (binding && /^[A-Za-z_$][\w$]*$/.test(binding.name)) return binding.name;
+	if (binding && isIdentifierName(binding.name)) return binding.name;
 	seen.add(graphNodeId);
 	const next = binding?.dependencies?.find((dependency) => !seen.has(dependency.graphNodeId));
 	return next ? bindingName(next.graphNodeId, graph, seen) : 'state';

@@ -1,28 +1,27 @@
-import { childNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { Node, NodeType } from 'yuku';
+import { is } from 'yuku/utils';
+import { childNodes, type FunctionNode } from '../../ast/nodes.ts';
+import { codeBlockOf } from '../../ast/tsrx.ts';
 import { implicitFragmentRoot } from './template.ts';
+
+const MARKUP_ROOTS = [
+	'JSXElement',
+	'JSXFragment',
+	'JSXIfExpression',
+	'JSXSwitchExpression',
+	'JSXForExpression',
+	'JSXTryExpression',
+] as const satisfies readonly NodeType[];
 
 // The one markup root per component: markup collection, scope-class minting,
 // and style shipping must all agree on it or a component's CSS goes nowhere.
-export function componentMarkupRoot(component: AnyNode): AnyNode | null {
+export function componentMarkupRoot(component: FunctionNode): Node | null {
 	const implicit = implicitFragmentRoot(component);
 	if (implicit) return implicit;
-	const body = component.body as AnyNode | undefined;
-	for (const node of body ? childNodes(body) : []) {
-		if (
-			node.type === 'Element' ||
-			node.type === 'JSXElement' ||
-			node.type === 'Fragment' ||
-			node.type === 'JSXFragment' ||
-			node.type === 'JSXIfExpression' ||
-			node.type === 'JSXSwitchExpression' ||
-			node.type === 'JSXForExpression' ||
-			node.type === 'JSXTryExpression'
-		)
-			return node;
-		if (node.type === 'ReturnStatement') {
-			const argument = node.argument as AnyNode | undefined;
-			if (argument) return argument;
-		}
+	const block = codeBlockOf(component);
+	for (const node of block ? childNodes(block) : []) {
+		if (is.oneOf(node, MARKUP_ROOTS)) return node;
+		if (node.type === 'ReturnStatement' && node.argument) return node.argument;
 	}
 	return null;
 }

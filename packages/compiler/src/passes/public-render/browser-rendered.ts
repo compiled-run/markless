@@ -6,7 +6,6 @@ import {
 import type { PublicRenderModuleInput, ServedRenderDataArtifact } from '../../artifacts.ts';
 import { browserChunk, servedChunk } from '../browser-markup.ts';
 import { rowRenderChunkIds } from '../row-chunk-plan.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
 import {
 	componentAstsForResidueReaders,
 	emitClientResidueReader,
@@ -100,6 +99,16 @@ export function browserRenderedParts(input: PublicRenderModuleInput): BrowserRen
 	return { chunkIds, edgeIds, componentNames };
 }
 
+// Only a render writes attributes, but a branch reads which elements outside it name an id inside it, and a projection with no slot at all counts as fixed text.
+function unrenderedSlots(chunk: RenderChunk): RenderChunk['slots'] {
+	const kept = chunk.slots.filter(
+		(slot) =>
+			slot.kind !== 'spread-attributes' &&
+			(slot.kind !== 'attribute' || slot.residue.kind === 'element-handle-id'),
+	);
+	return kept.length > 0 || chunk.kind !== 'component-projection' ? kept : chunk.slots.slice(0, 1);
+}
+
 export function collectServedRenderData(
 	input: PublicRenderModuleInput,
 	rootComponentName: string,
@@ -117,7 +126,7 @@ export function collectServedRenderData(
 			input,
 			componentName,
 			rootComponentName,
-			asts.get(componentName) as AnyNode | undefined,
+			asts.get(componentName),
 			scope,
 		);
 		if (reader) readers[componentName] = reader;
@@ -128,7 +137,7 @@ export function collectServedRenderData(
 		chunks: input.renderData.chunks.map((chunk) =>
 			parts.chunkIds.has(chunk.id)
 				? browserChunk(chunk)
-				: { ...servedChunk(chunk), statics: chunk.statics.map(() => '') },
+				: { ...servedChunk(chunk), statics: chunk.statics.map(() => ''), slots: unrenderedSlots(chunk) },
 		),
 	};
 	return {

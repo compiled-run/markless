@@ -1,7 +1,14 @@
+import type { JSXStyleElement } from '@tsrx/yuku';
+import { walk, type BinaryOperator, type JSXAttribute, type Node, type ObjectProperty, type Program } from 'yuku';
 import { parse as parseCss } from 'yuku-css';
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { getIdentifierName } from '../../ast/nodes.ts';
 import { rawElementText } from '../../ast/raw-text.ts';
-import { getComponentFunction, getElementTagName, isHostTagName } from '../../ast/tsrx.ts';
+import {
+	getElementTagName,
+	isHostTagName,
+	moduleComponents,
+	unwrapExpressionContainer,
+} from '../../ast/tsrx.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
 import { shortHash } from '../../artifact-helpers/short-hash.ts';
 import { detachedContentMode } from '../semantic-graph/detached-content.ts';
@@ -24,7 +31,7 @@ type StyleScopeCollection = {
 type CompiledStyles = StyleScopeCollection & { readonly keyframes: ReadonlySet<string> };
 
 export function collectStyleScopes(
-	root: AnyNode,
+	root: Node,
 	filename: string,
 	moduleId: string,
 ): StyleScopeCollection {
@@ -34,16 +41,14 @@ export function collectStyleScopes(
 // Every component's sheet ships with the module, not only the render root's: a component mints its own
 // hash class onto its elements, so a sheet left behind here paints nothing while the class is stamped.
 export function collectModuleStyleScopes(
-	ast: AnyNode,
+	ast: Program,
 	filename: string,
 	moduleId: string,
 ): StyleScopeCollection {
 	const styleScopes: PublicRenderStyleScope[] = [];
 	const diagnostics: CompilerDiagnostic[] = [];
-	const covered = new Set<AnyNode>();
-	for (const statement of asNodes(ast.body)) {
-		const component = getComponentFunction(statement);
-		if (!component) continue;
+	const covered = new Set<JSXStyleElement>();
+	for (const component of moduleComponents(ast)) {
 		const root = componentMarkupRoot(component.node);
 		if (!root) continue;
 		const own = findStyleNodes(root).filter((styleNode) => !covered.has(styleNode));
@@ -75,68 +80,45 @@ export function collectModuleStyleScopes(
 const STYLESHEET_REQUEST = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
 
 // A stylesheet imported for its effect ships with the module, ahead of the module's own blocks.
-export function collectStylesheetImports(ast: AnyNode): ReadonlyArray<string> {
-	return asNodes(ast.body).flatMap((statement) => {
+export function collectStylesheetImports(ast: Program): ReadonlyArray<string> {
+	return ast.body.flatMap((statement) => {
 		if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type') return [];
-		if (asNodes(statement.specifiers).length > 0) return [];
-		const request = (statement.source as AnyNode | undefined)?.value;
-		return typeof request === 'string' && STYLESHEET_REQUEST.test(request) ? [request] : [];
+		const request = statement.source.value;
+		return statement.specifiers.length === 0 && STYLESHEET_REQUEST.test(request) ? [request] : [];
 	});
 }
 
 // One compile asks for the same subtrees' style blocks from the semantic graph, the markup collector and the
 // render plan; walking each tree once per ask was the pass's whole cost on a docs site.
-const styleNodesByRoot = new WeakMap<AnyNode, ReadonlyArray<AnyNode>>();
+const styleNodesByRoot = new WeakMap<Node, ReadonlyArray<JSXStyleElement>>();
 
-function findStyleNodes(root: AnyNode): ReadonlyArray<AnyNode> {
+function findStyleNodes(root: Node): ReadonlyArray<JSXStyleElement> {
 	const cached = styleNodesByRoot.get(root);
 	if (cached) return cached;
-	const styleNodes: AnyNode[] = [];
-	const visit = (node: AnyNode): void => {
-		if (node.type === 'JSXStyleElement') {
+	const styleNodes: JSXStyleElement[] = [];
+	walk(root, {
+		JSXStyleElement(node, path) {
 			styleNodes.push(node);
-			return;
-		}
-		if (keepsStylesAsWritten(node)) return;
-		const known = node === root ? undefined : styleNodesByRoot.get(node);
-		if (known) {
-			for (const styleNode of known) styleNodes.push(styleNode);
-			return;
-		}
-		for (const value of Object.values(node)) {
-			if (Array.isArray(value)) {
-				for (const item of value) {
-					if (
-						item &&
-						typeof item === 'object' &&
-						typeof (item as AnyNode).type === 'string'
-					) {
-						visit(item as AnyNode);
-					}
-				}
-			} else if (
-				value &&
-				typeof value === 'object' &&
-				typeof (value as AnyNode).type === 'string'
-			) {
-				visit(value as AnyNode);
-			}
-		}
-	};
-	visit(root);
+			path.skip();
+		},
+		// A `<style>` in `<noscript>` or `<template>` content is markup emitted as written, never the component's sheet.
+		JSXElement(node, path) {
+			const tagName = getElementTagName(node);
+			if (tagName && isHostTagName(tagName) && detachedContentMode(tagName) !== null) path.skip();
+		},
+		enter(node, path) {
+			const known = node.type === 'JSXStyleElement' ? undefined : styleNodesByRoot.get(node);
+			if (!known) return;
+			styleNodes.push(...known);
+			path.skip();
+		},
+	});
 	styleNodesByRoot.set(root, styleNodes);
 	return styleNodes;
 }
 
-// A `<style>` in `<noscript>` or `<template>` content is markup emitted as written, never the component's sheet.
-function keepsStylesAsWritten(node: AnyNode): boolean {
-	if (node.type !== 'Element' && node.type !== 'JSXElement') return false;
-	const tagName = getElementTagName(node);
-	return !!tagName && isHostTagName(tagName) && detachedContentMode(tagName) !== null;
-}
-
 function compileStyleNodes(
-	styleNodes: ReadonlyArray<AnyNode>,
+	styleNodes: ReadonlyArray<JSXStyleElement>,
 	filename: string,
 	moduleId: string,
 ): CompiledStyles {
@@ -175,9 +157,9 @@ function compileStyleNodes(
 
 type ScopedSheet = { readonly cssText: string; readonly keyframes: ReadonlySet<string> };
 
-const scopedByStyleNode = new WeakMap<AnyNode, Map<string, ScopedSheet | null>>();
+const scopedByStyleNode = new WeakMap<JSXStyleElement, Map<string, ScopedSheet | null>>();
 
-function scopedStyleElement(styleNode: AnyNode, scopeId: string): ScopedSheet | null {
+function scopedStyleElement(styleNode: JSXStyleElement, scopeId: string): ScopedSheet | null {
 	let byScope = scopedByStyleNode.get(styleNode);
 	if (!byScope) scopedByStyleNode.set(styleNode, (byScope = new Map()));
 	if (byScope.has(scopeId)) return byScope.get(scopeId)!;
@@ -187,7 +169,7 @@ function scopedStyleElement(styleNode: AnyNode, scopeId: string): ScopedSheet | 
 }
 
 // Until @tsrx/yuku returns each `<style>` with its parsed sheet, the sheet is parsed here, once per block.
-function scopeStyleElement(styleNode: AnyNode, scopeId: string): ScopedSheet | null {
+function scopeStyleElement(styleNode: JSXStyleElement, scopeId: string): ScopedSheet | null {
 	const css = rawElementText(styleNode);
 	if (css === null) return null;
 	const { ast, diagnostics } = parseCss(css, { parseValue: false, parseAtrulePrelude: false });
@@ -337,12 +319,12 @@ const GLOBAL_KEYFRAMES_PREFIX = '-global-';
 
 // Style attributes and script are not renamed with the block, so naming a scoped keyframe there silently misses.
 function keyframeNameUseDiagnostics(
-	component: AnyNode,
+	component: Node,
 	keyframes: ReadonlySet<string>,
 	filename: string,
 ): CompilerDiagnostic[] {
 	const diagnostics: CompilerDiagnostic[] = [];
-	const report = (node: AnyNode, label: string, message: string, suggestion: string): void => {
+	const report = (node: Node, label: string, message: string, suggestion: string): void => {
 		diagnostics.push(
 			unsupportedRenderConstructDiagnostic({
 				label,
@@ -355,14 +337,14 @@ function keyframeNameUseDiagnostics(
 		);
 	};
 	const globalHint = `declare the keyframes as \`@keyframes ${GLOBAL_KEYFRAMES_PREFIX}name\` to keep the name global`;
-	const reportStyle = (node: AnyNode, message: string): void =>
+	const reportStyle = (node: Node, message: string): void =>
 		report(
 			node,
 			'An animation in a style attribute',
 			message,
 			`Set the animation from a rule in the component's <style> block, or ${globalHint}.`,
 		);
-	const reportScript = (node: AnyNode, name: string): void =>
+	const reportScript = (node: Node, name: string): void =>
 		report(
 			node,
 			'A script reading an animation name',
@@ -373,7 +355,7 @@ function keyframeNameUseDiagnostics(
 		animationNamesOf(property, value, 0)
 			.map(cssNameOf)
 			.filter((name) => keyframes.has(name));
-	const checkCssText = (node: AnyNode, cssText: string): void => {
+	const checkCssText = (node: Node, cssText: string): void => {
 		const { ast } = parseCss(cssText, { context: 'declarationList' });
 		for (const declaration of ((ast as CssParent).children ?? []) as CssDeclaration[]) {
 			if (declaration.type !== 'Declaration') continue;
@@ -382,23 +364,22 @@ function keyframeNameUseDiagnostics(
 				reportStyle(node, scopedInlineMessage(name));
 		}
 	};
-	const checkStyleAttribute = (attribute: AnyNode): void => {
-		const value = attribute.value as AnyNode | null | undefined;
-		const expression =
-			value?.type === 'JSXExpressionContainer' ? (value.expression as AnyNode) : value;
+	const checkStyleAttribute = (attribute: JSXAttribute): void => {
+		const expression = unwrapExpressionContainer(attribute.value);
 		const text = staticString(expression);
 		if (text !== null) {
 			checkCssText(attribute, text);
 			return;
 		}
 		if (expression?.type !== 'ObjectExpression') return;
-		for (const property of asNodes(expression.properties)) {
-			const key = property.type === 'Property' ? styleObjectKey(property) : null;
+		for (const property of expression.properties) {
+			if (property.type !== 'Property') continue;
+			const key = styleObjectKey(property);
 			if (key === null) continue;
 			const cssName = hyphenateStyleName(key);
 			if (unprefixed(cssName) !== 'animation' && unprefixed(cssName) !== 'animation-name')
 				continue;
-			const literal = staticString(property.value as AnyNode);
+			const literal = staticString(property.value);
 			if (literal === null) {
 				reportStyle(
 					property,
@@ -410,62 +391,52 @@ function keyframeNameUseDiagnostics(
 				reportStyle(property, scopedInlineMessage(name));
 		}
 	};
-	const visit = (node: AnyNode): void => {
-		if (node.type === 'JSXStyleElement') return;
-		if (node.type === 'JSXAttribute' && getIdentifierName(node.name as AnyNode) === 'style')
-			checkStyleAttribute(node);
-		if (node.type === 'BinaryExpression' && EQUALITY_OPERATORS.has(node.operator as string)) {
-			const left = node.left as AnyNode;
-			const right = node.right as AnyNode;
+	walk(component, {
+		JSXStyleElement: (_, path) => path.skip(),
+		JSXAttribute(node) {
+			if (getIdentifierName(node.name) === 'style') checkStyleAttribute(node);
+		},
+		BinaryExpression(node) {
+			if (!EQUALITY_OPERATORS.has(node.operator)) return;
+			const { left, right } = node;
 			const literal = readsAnimationName(left)
 				? staticString(right)
 				: readsAnimationName(right)
 					? staticString(left)
 					: null;
 			if (literal !== null && keyframes.has(literal)) reportScript(node, literal);
-		}
-		if (node.type === 'AssignmentExpression' && readsAnimationName(node.left as AnyNode)) {
-			const literal = staticString(node.right as AnyNode);
+		},
+		AssignmentExpression(node) {
+			const literal = readsAnimationName(node.left) ? staticString(node.right) : null;
 			for (const name of literal === null ? [] : scopedNamesIn('animation-name', literal))
 				reportScript(node, name);
-		}
-		for (const value of Object.values(node)) {
-			for (const item of Array.isArray(value) ? value : [value]) {
-				if (item && typeof item === 'object' && typeof (item as AnyNode).type === 'string')
-					visit(item as AnyNode);
-			}
-		}
-	};
-	visit(component);
+		},
+	});
 	return diagnostics;
 }
 
-const EQUALITY_OPERATORS = new Set(['===', '!==', '==', '!=']);
+const EQUALITY_OPERATORS: ReadonlySet<BinaryOperator> = new Set(['===', '!==', '==', '!='] as const);
 
-function readsAnimationName(node: AnyNode): boolean {
-	if (node.type !== 'MemberExpression' && node.type !== 'OptionalMemberExpression') return false;
-	const property = node.property as AnyNode;
+function readsAnimationName(node: Node): boolean {
+	if (node.type !== 'MemberExpression') return false;
 	return node.computed
-		? staticString(property) === 'animationName'
-		: property.type === 'Identifier' && property.name === 'animationName';
+		? staticString(node.property) === 'animationName'
+		: node.property.type === 'Identifier' && node.property.name === 'animationName';
 }
 
 function scopedInlineMessage(name: string): string {
 	return `\`${name}\` is a keyframe name scoped to this component's <style> block, so a style attribute that names it finds no keyframes.`;
 }
 
-function staticString(node: AnyNode | null | undefined): string | null {
+function staticString(node: Node | undefined): string | null {
 	if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
-	if (node?.type !== 'TemplateLiteral' || asNodes(node.expressions).length > 0) return null;
-	const cooked = (asNodes(node.quasis)[0]?.value as { cooked?: string } | undefined)?.cooked;
-	return typeof cooked === 'string' ? cooked : null;
+	if (node?.type !== 'TemplateLiteral' || node.expressions.length > 0) return null;
+	return node.quasis[0]?.value.cooked ?? null;
 }
 
-function styleObjectKey(property: AnyNode): string | null {
-	if (property.computed) return null;
-	const key = property.key as AnyNode | undefined;
-	if (key?.type === 'Identifier') return key.name as string;
-	return staticString(key);
+function styleObjectKey({ computed, key }: ObjectProperty): string | null {
+	if (computed) return null;
+	return key.type === 'Identifier' ? key.name : staticString(key);
 }
 
 function isGlobalBlockRule(rule: CssRule): boolean {
@@ -596,8 +567,8 @@ export function takesStyleScopeClass(tagName: string): boolean {
 }
 
 // FNV-1a over the module id and the offset of the first block with a body; null when every block is self-closing.
-function styleScopeId(moduleId: string, styleNodes: ReadonlyArray<AnyNode>): string | null {
+function styleScopeId(moduleId: string, styleNodes: ReadonlyArray<JSXStyleElement>): string | null {
 	const first = styleNodes.find((styleNode) => styleNode.closingElement);
 	if (!first) return null;
-	return `mk-${shortHash(`${moduleId}:${first.start as number}`)}`;
+	return `mk-${shortHash(`${moduleId}:${first.start}`)}`;
 }

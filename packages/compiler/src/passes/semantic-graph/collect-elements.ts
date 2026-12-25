@@ -1,3 +1,14 @@
+import type { JSXIfExpression } from '@tsrx/yuku';
+import type {
+	JSXAttribute,
+	JSXAttributeItem,
+	JSXElement,
+	JSXExpressionContainer,
+	JSXSpreadAttribute,
+	Node,
+	ObjectExpression,
+} from 'yuku';
+import { is } from 'yuku/utils';
 import { shortHash } from '../../artifact-helpers/short-hash.ts';
 import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
@@ -11,17 +22,21 @@ import {
 	isGlobalEventType,
 	normalizeEventName,
 } from '../../ast/events.ts';
-import { ownedModuleAst } from './shared-ast.ts';
+import { declaredValue } from './shared-ast.ts';
 import {
 	asNodes,
 	getIdentifierName,
+	isFunctionExpressionNode,
+	isFunctionNode,
+	propertyKey,
 	unwrapTypeAssertion,
 	walkNode,
-	type AnyNode,
+	type FunctionNode,
 } from '../../ast/nodes.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
-import { handlerMayReturnPromise, isFunctionNode } from './handler-returns-promise.ts';
+import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { NAME } from '../../artifact-helpers/names.ts';
 import {
 	getElementAttributes,
 	getDynamicTagExpression,
@@ -32,6 +47,7 @@ import {
 	literalContainerText,
 	staticTextValue,
 	trimmedStaticTextValue,
+	tsrxNode,
 	unwrapExpressionContainer,
 } from '../../ast/tsrx.ts';
 import type {
@@ -134,7 +150,7 @@ import {
 	stateClassMethodUnboundDiagnostic,
 	rowBehaviorInputUnsupportedDiagnostic,
 } from './diagnostics.ts';
-import { rowItemRead } from './row-item-read.ts';
+import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import type { ChildrenAlwaysFacts } from './children-always.ts';
 import { stateClassValueAt } from './state-class-instance.ts';
 import { acceptsIdrefList, isCssAnchorAttribute, isIdrefAttribute } from './idref-attributes.ts';
@@ -161,7 +177,6 @@ import {
 	type StyleConstResolver,
 	type StyleObjectLowering,
 } from './style-object.ts';
-import { styleTextTree } from './storage-lookup.ts';
 import type {
 	MutableSemanticGraphArtifact,
 	PendingElementHandleIdref,
@@ -198,16 +213,15 @@ const BEHAVIOR_INPUT_READ_OPTIONS: CompositeReadOptions = {
 	readsIntoProps: true,
 };
 
-export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGraphWalk): void {
-	const elementTagName = getElementTagName(node);
-	if (elementTagName && isDeclarativeShadowRoot(node, elementTagName)) {
-		refuseDynamicDetachedContent(node, elementTagName, state);
+export function collectElement(node: JSXElement, state: WalkState, walk: SemanticGraphWalk): void {
+	const tagName = getElementTagName(node);
+	if (tagName && isDeclarativeShadowRoot(node, tagName)) {
+		refuseDynamicDetachedContent(node, tagName, state);
 		return;
 	}
 	const componentEdgeId = collectComponentEdge(node, state, walk);
 	if (componentEdgeId) routeProjectedText(node, componentEdgeId, state);
 
-	const tagName = getElementTagName(node);
 	const previousHost = state.currentHostNodeId;
 	// Dynamic <{expr}> elements are host elements whose tag is only known at
 	// render time; '*' marks that in host records and planned locators.
@@ -265,7 +279,7 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 
 	if (isHostElement) {
 		joinHostText(node, state);
-		if (hostNodeId) collectAttachDefaultStart(node, hostNodeId, state);
+		if (hostNodeId) collectAttachDefaultStart(node,hostNodeId, state);
 	}
 	const previousTextTarget = state.currentTextTarget;
 	const previousProjectionScope = state.currentProjectionScope;
@@ -280,7 +294,7 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 	}
 	const firstRead = state.graph.templateReads.length;
 	const detached = isHostElement && tagName ? detachedContentMode(tagName) : null;
-	for (const child of asNodes(node.children).flatMap(withoutFragments)) {
+	for (const child of node.children.flatMap(withoutFragments)) {
 		if (detached && isDetachedChild(detached, child)) {
 			refuseDynamicDetachedContent(child, tagName!, state);
 			continue;
@@ -305,7 +319,7 @@ function armRebuildsFromGraph(state: WalkState): boolean {
 }
 
 function liftTemplateExpression(
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): { readonly graphNodeId: string; readonly splicedSource?: string } | null {
 	return (
@@ -321,7 +335,7 @@ function rowScope(state: WalkState): { readonly keyedRepeatId?: string } {
 	return id ? { keyedRepeatId: id } : {};
 }
 
-export function collectTemplateExpression(expression: AnyNode | undefined, state: WalkState): void {
+export function collectTemplateExpression(expression: Node | undefined, state: WalkState): void {
 	if (!expression) return;
 	// Children of a component that is itself the root have no element around them here; the child brings it.
 	const childrenOfRoot =
@@ -380,7 +394,7 @@ export function collectTemplateExpression(expression: AnyNode | undefined, state
 }
 
 function rowAsyncGateReads(
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): Pick<SemanticTemplateRead, 'asyncGateReads'> {
 	if (!state.currentAsyncBoundaryId || state.currentKeyedRepeatScopeIds.length === 0) return {};
@@ -402,13 +416,13 @@ function rowAsyncGateReads(
 
 // What a read with no route names, so state lowering can say which binding it leaves stale.
 function unroutedReadNames(
-	expression: AnyNode,
+	expression: Node,
 	composite: { readonly graphNodeId: string } | null | undefined,
 	state: WalkState,
 ): Pick<SemanticTemplateRead, 'readNames' | 'globalReadNames'> {
 	if (composite) return {};
 	const unwrapped =
-		expression.type === 'ChainExpression' ? (expression.expression as AnyNode) : expression;
+		expression.type === 'ChainExpression' ? (expression.expression) : expression;
 	if (isDottedPath(unwrapped)) return {};
 	const names = expressionReadNames(expression, state);
 	if (names.length === 0) return {};
@@ -421,7 +435,7 @@ function unroutedReadNames(
 
 function templateReadSource(
 	composite: { readonly graphNodeId: string; readonly splicedSource?: string } | null,
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): { readonly source: string; readonly authoredSource?: string; readonly pathSource?: string } {
 	const authored = expressionSource(expression, state.source);
@@ -432,7 +446,7 @@ function templateReadSource(
 
 // The first interpolation carries the joined text's computed; the rest carry null and ship nothing.
 const joinedTextExpressions = new WeakMap<
-	AnyNode,
+	Node,
 	{
 		readonly graphNodeId: string;
 		readonly source: string;
@@ -441,7 +455,7 @@ const joinedTextExpressions = new WeakMap<
 >();
 
 // A text write replaces the host's whole text, so several interpolations update as one joined derive.
-function joinHostText(host: AnyNode, state: WalkState): void {
+function joinHostText(host: JSXElement, state: WalkState): void {
 	const children = hostChildren(host, state);
 	const shapes = children.map(hostChildShape);
 	if (shapes.some((shape) => shape === 'node' || shape === 'dynamic')) {
@@ -483,12 +497,12 @@ function joinHostText(host: AnyNode, state: WalkState): void {
 }
 
 // Where a text run that no child count finds sits beside an element of the same children: the element and the target beside it.
-const textBesideElement = new WeakMap<AnyNode, TextBesideElement>();
+const textBesideElement = new WeakMap<Node, TextBesideElement>();
 
 // Projected text has no element of its own here, but beside a projected element it is that element's sibling text node.
-function placeProjectedTextBeside(node: AnyNode, state: WalkState): void {
+function placeProjectedTextBeside(node: JSXElement, state: WalkState): void {
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
-	const children = asNodes(node.children).flatMap(withoutFragments);
+	const children = node.children.flatMap(withoutFragments);
 	const shapes = children.map(hostChildShape);
 	for (const run of textRuns(shapes)) {
 		const beside = elementBeside(children, shapes, run);
@@ -500,14 +514,14 @@ function placeProjectedTextBeside(node: AnyNode, state: WalkState): void {
 		const holes = parts.filter(isTemplateExpressionChild);
 		if (run.holes > 1) {
 			if (!joinTextParts(parts, state)) continue;
-			textBesideElement.set(holes[0]!.expression as AnyNode, {
+			textBesideElement.set(holes[0]!.expression, {
 				element,
 				target: { kind: 'text', sibling },
 			});
 			continue;
 		}
 		const hole = holes[0]!;
-		textBesideElement.set(hole.expression as AnyNode, {
+		textBesideElement.set(hole.expression, {
 			element,
 			target: { kind: 'text', ...holeAffixes(parts, hole), sibling },
 		});
@@ -516,8 +530,8 @@ function placeProjectedTextBeside(node: AnyNode, state: WalkState): void {
 
 // The static text before and after a run's one hole.
 function holeAffixes(
-	parts: ReadonlyArray<AnyNode>,
-	hole: AnyNode,
+	parts: ReadonlyArray<Node>,
+	hole: Node,
 ): { readonly prefix?: string; readonly suffix?: string } {
 	let prefix = '';
 	let suffix = '';
@@ -531,7 +545,7 @@ function holeAffixes(
 }
 
 type TextBesideElement = {
-	readonly element: AnyNode;
+	readonly element: Node;
 	readonly target: SemanticTemplateBindingTarget;
 };
 
@@ -550,14 +564,14 @@ function hostTextBesideElement(firstRead: number, state: WalkState): void {
 
 // Text-only children render as one text node the child writes with its `{children}`
 // update, so the edge hands the child that text's live value.
-function routeProjectedText(node: AnyNode, edgeId: string, state: WalkState): void {
+function routeProjectedText(node: JSXElement, edgeId: string, state: WalkState): void {
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
-	const children = asNodes(node.children).flatMap(withoutFragments);
+	const children = node.children.flatMap(withoutFragments);
 	const values = children.filter(isTemplateExpressionChild);
 	if (values.length === 0) return;
-	const expression = values[0]!.expression as AnyNode | undefined;
+	const expression = values[0]!.expression;
 	const route =
-		children.length === 1 && expression
+		children.length === 1
 			? directTextRoute(expression, state)
 			: null;
 	const text = route ?? joinTextParts(children, state, 1);
@@ -572,7 +586,7 @@ function routeProjectedText(node: AnyNode, edgeId: string, state: WalkState): vo
 
 // Text with no element of these children beside it is found by the comment in front of it, in whatever element the child puts `{children}`.
 function markProjectedTexts(
-	node: AnyNode,
+	node: JSXElement,
 	state: WalkState,
 ): NonNullable<SemanticComponentEdge['children']['markedTexts']> {
 	const children = hostChildren(node, state);
@@ -582,22 +596,24 @@ function markProjectedTexts(
 		if (!mark) return [];
 		const hole = children[at + 1]!;
 		if (projectsChildren(hole)) {
-			const read = directTextRoute(hole.expression as AnyNode, state);
+			const read = directTextRoute(hole.expression, state);
 			return read ? [{ ...read, mark }] : [];
 		}
 		const run = textRuns(shapes).find((candidate) => candidate.start === at + 1)!;
 		const parts = children.slice(run.start, run.end).filter((_, part) => shapes[run.start + part] !== 'none');
-		const lone = parts.length === 1 ? (parts[0]!.expression as AnyNode | undefined) : undefined;
-		const text = (lone && directTextRoute(lone, state)) ?? joinTextParts(parts, state, 1);
+		const lone = parts.length === 1 ? parts[0]! : null;
+		const text =
+			(lone && isTemplateExpressionChild(lone) && directTextRoute(lone.expression, state)) ||
+			joinTextParts(parts, state, 1);
 		if (text) return [{ ...text, mark }];
-		for (const part of parts) if (isTemplateExpressionChild(part)) refuseUnplacedText(part.expression as AnyNode, state);
+		for (const part of parts) if (isTemplateExpressionChild(part)) refuseUnplacedText(part.expression, state);
 		return [];
 	});
 }
 
 // A lone interpolation naming a graph node is that node, as the same value in an attribute would be.
 function directTextRoute(
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): NonNullable<SemanticComponentEdge['children']['text']> | null {
 	const source = expressionSource(expression, state.source);
@@ -619,7 +635,7 @@ function directTextRoute(
 }
 
 // A value beside others in one text, written so the browser can work it out again; null when it cannot.
-function joinedValue(value: AnyNode, state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
+function joinedValue(value: Node,state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
 	const opaque = !pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
 	if (opaque && holdsMarkupOrWrite(value)) return null;
 	const inlineFunctions = opaque && callsBodyFunction(value, state);
@@ -633,26 +649,26 @@ function joinedValue(value: AnyNode, state: WalkState): ReturnType<typeof inline
 
 // Several interpolations that render into one text node update as one joined derive.
 function joinTextParts(
-	children: ReadonlyArray<AnyNode>,
+	children: ReadonlyArray<Node>,
 	state: WalkState,
 	minimumHoles = 2,
 ): NonNullable<SemanticComponentEdge['children']['text']> | null {
 	const values = children
 		.filter(isTemplateExpressionChild)
-		.map((child) => child.expression as AnyNode | undefined);
+		.map((child) => tsrxNode(child.expression));
 	if (values.length < minimumHoles) return null;
 	if (!children.every((child) => isTemplateExpressionChild(child) || isStaticTextPart(child)))
 		return null;
-	if (values.some((value) => !value || value.type === 'JSXEmptyExpression')) return null;
-	if (values.some(isProjectedChildren)) return null;
+	if (values.some((value) => value.type === 'JSXEmptyExpression')) return null;
+	if (values.some((value) => isProjectedChildren(value))) return null;
 	// A shared() factory's locals are carried by the factory scope, not recomputed here.
 	const shared = Boolean(state.currentSharedDefinitionId);
 	const inlined = new Map<
-		AnyNode,
-		{ readonly source: string; readonly definitions: AnyNode[] } & Pick<CaughtErrorPart, 'instanceofs' | 'fields'>
+		Node,
+		{ readonly source: string; readonly definitions: Node[] } & Pick<CaughtErrorPart, 'instanceofs' | 'fields'>
 	>();
 	const catchErrors = new Map<string, string>();
-	for (const value of values as AnyNode[]) {
+	for (const value of values) {
 		const entry = shared
 			? {
 					kind: 'inlined' as const,
@@ -683,15 +699,15 @@ function joinTextParts(
 	if (catchErrors.size > 0 && !caught) return null;
 	const scope = caught?.scope ?? baseScope;
 	const definitions = [...inlined.values()].flatMap((entry) => entry.definitions);
-	const valueSources = new Map<AnyNode, ReadonlySet<string>>();
+	const valueSources = new Map<Node, ReadonlySet<string>>();
 	const readSources = joinReadSources([
 		...values.map((value) => {
 			const sources =
 				pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS) ??
 				(shared
 					? null
-					: collectGraphDependencies(value as AnyNode, state).filter((read) => readsGraphRoot(read.source, state)));
-			valueSources.set(value as AnyNode, new Set(sources?.map((read) => read.source)));
+					: collectGraphDependencies(value, state).filter((read) => readsGraphRoot(read.source, state)));
+			valueSources.set(value, new Set(sources?.map((read) => read.source)));
 			return shared
 				? sources
 				: (sources?.filter(
@@ -706,7 +722,7 @@ function joinTextParts(
 	if (asyncReads.length > 0 && !state.currentAsyncBoundaryId) return null;
 	const parts = children.map((child) =>
 		isTemplateExpressionChild(child)
-			? `\${(${inlined.get(child.expression as AnyNode)!.source}) ?? ''}`
+			? `\${(${inlined.get(child.expression)!.source}) ?? ''}`
 			: textPartValue(child).replace(/[\\`]|\$\{/g, (match) => `\\${match}`),
 	);
 	const source = `\`${parts.join('')}\``;
@@ -724,7 +740,7 @@ function joinTextParts(
 	if (
 		caught &&
 		!caught.keep(
-			(values as AnyNode[]).map((value) => ({
+			(values).map((value) => ({
 				node: value,
 				reads: compositeReads.filter((read) => valueSources.get(value)!.has(read.source)),
 				instanceofs: inlined.get(value)!.instanceofs,
@@ -734,10 +750,10 @@ function joinTextParts(
 	)
 		return null;
 	for (const definition of definitions) collectDefinitionReads(definition, state);
-	const [first, ...rest] = values as AnyNode[];
+	const [first, ...rest] = values;
 	// A flipped arm rebuilds each interpolation from graph reads alone, so a composite one needs its own computed.
 	const armHoles = armRebuildsFromGraph(state)
-		? (values as AnyNode[]).flatMap((value) => {
+		? (values).flatMap((value) => {
 				const span = sourceSpan(value, state.filename);
 				const lifted = span ? liftTemplateExpression(value, state) : null;
 				return span && lifted
@@ -776,11 +792,11 @@ function readsAsyncComputed(source: string, state: WalkState): boolean {
 }
 
 // Fail-closed: a state read no route can follow would render once and go stale silently.
-function refuseUnroutedExpression(expression: AnyNode, target: string, state: WalkState): boolean {
+function refuseUnroutedExpression(expression: Node, target: string, state: WalkState): boolean {
 	if (state.currentKeyedRepeatScopeIds.length > 0) return false;
 	if (expression.type === 'Identifier') return false;
 	const member =
-		expression.type === 'ChainExpression' ? (expression.expression as AnyNode) : expression;
+		expression.type === 'ChainExpression' ? (expression.expression) : expression;
 	if (
 		member.type === 'MemberExpression' &&
 		!isCompositeTemplateExpression(member) &&
@@ -815,18 +831,21 @@ function refuseUnroutedExpression(expression: AnyNode, target: string, state: Wa
 	return true;
 }
 
-function isTemplateExpressionChild(node: AnyNode): boolean {
+function isTemplateExpressionChild(node: Node): node is JSXExpressionContainer {
 	return node.type === 'JSXExpressionContainer' && literalContainerText(node) === null;
 }
 
-function textPartValue(node: AnyNode): string {
+const renderedChildren = ({ children }: { readonly children: ReadonlyArray<Node> }): Node[] =>
+	children.filter((child) => !isIgnorableJsxTextNode(child));
+
+function textPartValue(node: Node): string {
 	return literalContainerText(node) ?? staticTextValue(node);
 }
 
 // A prefix, even an empty one, says that the write owns all the text there.
 function childrenInRawText(
-	host: AnyNode,
-	child: AnyNode,
+	host: JSXElement,
+	child: Node,
 	target: SemanticTemplateBindingTarget,
 ): SemanticTemplateBindingTarget {
 	return target.kind === 'text' && isRawTextHost(host) && projectsChildren(child)
@@ -835,8 +854,8 @@ function childrenInRawText(
 }
 
 function textExpressionTarget(
-	host: AnyNode,
-	expressionChild: AnyNode,
+	host: JSXElement,
+	expressionChild: Node,
 	state: WalkState,
 ): SemanticTemplateBindingTarget {
 	const children = hostChildren(host, state);
@@ -874,19 +893,16 @@ function textExpressionTarget(
 // How one host child renders: static text, a text hole, exactly one static node, or a count only the render knows.
 type HostChildShape = 'text' | 'hole' | 'none' | 'node' | 'dynamic';
 
-function hostChildShape(child: AnyNode): HostChildShape {
+function hostChildShape(child: Node): HostChildShape {
 	if (isTextSeparator(child)) return 'node';
 	if (isStaticTextPart(child)) return textPartValue(child) ? 'text' : 'none';
 	if (isTemplateExpressionChild(child)) {
-		const expression = child.expression as AnyNode | undefined;
-		if (!expression || expression.type === 'JSXEmptyExpression') return 'none';
-		return isProjectedChildren(expression) ? 'dynamic' : 'hole';
+		if (child.expression.type === 'JSXEmptyExpression') return 'none';
+		return isProjectedChildren(child.expression) ? 'dynamic' : 'hole';
 	}
-	if (child.type === 'ExpressionStatement') {
-		const expression = child.expression as AnyNode | undefined;
-		return expression?.type?.startsWith('JSX') ? hostChildShape(expression) : 'none';
-	}
-	if (child.type !== 'Element' && child.type !== 'JSXElement') return 'dynamic';
+	if (child.type === 'ExpressionStatement')
+		return child.expression.type.startsWith('JSX') ? hostChildShape(child.expression) : 'none';
+	if (child.type !== 'JSXElement') return 'dynamic';
 	const tagName = getElementTagName(child);
 	if (!tagName || !isHostTagName(tagName) || getDynamicTagExpression(child)) return 'dynamic';
 	return tagName === 'style' || tagName === 'script' ? 'dynamic' : 'node';
@@ -907,13 +923,13 @@ function staticNodeCount(shapes: ReadonlyArray<HostChildShape>): number | null {
 
 // Static nodes before and after a @try among its host's children; null where only the render knows the count.
 const asyncBoundaryPlacements = new WeakMap<
-	AnyNode,
+	Node,
 	{ readonly before: number | null; readonly after: number | null }
 >();
 
-const asyncArmTextTargets = new WeakMap<AnyNode, SemanticTemplateBindingTarget>();
+const asyncArmTextTargets = new WeakMap<Node, SemanticTemplateBindingTarget>();
 
-function placeAsyncBoundary(host: AnyNode, boundary: AnyNode, state: WalkState): void {
+function placeAsyncBoundary(host: JSXElement, boundary: Node, state: WalkState): void {
 	const children = hostChildren(host, state);
 	const at = children.indexOf(boundary);
 	if (at < 0) return;
@@ -925,12 +941,13 @@ function placeAsyncBoundary(host: AnyNode, boundary: AnyNode, state: WalkState):
 }
 
 /** Text written straight into a @try arm owns its own text node past the anchor comment, so a refresh rewrites it in place. Call inside the arm. */
-export function placeAsyncArmText(boundary: AnyNode, arm: AnyNode, state: WalkState): void {
+export function placeAsyncArmText(boundary: Node, arm: Node, state: WalkState): void {
 	const placement = asyncBoundaryPlacements.get(boundary);
-	const body = asNodes(arm.body).filter((child) => !isIgnorableJsxTextNode(child));
+	if (!placement || arm.type !== 'BlockStatement') return;
+	const body = arm.body.map(tsrxNode).filter((child) => !isIgnorableJsxTextNode(child));
 	const fragment = body.length === 1 ? body[0] : undefined;
-	if (!placement || fragment?.type !== 'JSXFragment') return;
-	const children = asNodes(fragment.children).filter((child) => !isIgnorableJsxTextNode(child));
+	if (fragment?.type !== 'JSXFragment') return;
+	const children = renderedChildren(fragment);
 	const shapes = children.map(hostChildShape);
 	for (const run of textRuns(shapes)) {
 		const armBefore = staticNodeCount(shapes.slice(0, run.start));
@@ -948,11 +965,11 @@ export function placeAsyncArmText(boundary: AnyNode, arm: AnyNode, state: WalkSt
 		const holes = parts.filter(isTemplateExpressionChild);
 		if (run.holes > 1) {
 			if (!joinTextParts(parts, state)) continue;
-			asyncArmTextTargets.set(holes[0]!.expression as AnyNode, { kind: 'text', textNode });
+			asyncArmTextTargets.set(holes[0]!.expression, { kind: 'text', textNode });
 			continue;
 		}
 		const hole = holes[0]!;
-		asyncArmTextTargets.set(hole.expression as AnyNode, {
+		asyncArmTextTargets.set(hole.expression, {
 			kind: 'text',
 			...holeAffixes(parts, hole),
 			textNode,
@@ -962,7 +979,7 @@ export function placeAsyncArmText(boundary: AnyNode, arm: AnyNode, state: WalkSt
 
 // A text hole beside other children owns only its text node; the whole-element write would delete them.
 function textNodeTarget(
-	children: ReadonlyArray<AnyNode>,
+	children: ReadonlyArray<Node>,
 	shapes: ReadonlyArray<HostChildShape>,
 	index: number,
 	state: WalkState,
@@ -970,8 +987,9 @@ function textNodeTarget(
 	const run = textRuns(shapes).find(
 		(candidate) => candidate.start <= index && index < candidate.end,
 	);
-	if (!run) return { kind: 'text' };
-	const expression = children[index]!.expression as AnyNode;
+	const hole = run && children[index]!;
+	if (!hole || !isTemplateExpressionChild(hole)) return { kind: 'text' };
+	const { expression } = hole;
 	// The joined derive already spells the run's static text.
 	if (run.holes > 1 && !joinedTextExpressions.has(expression)) return { kind: 'text' };
 	const target = {
@@ -980,7 +998,7 @@ function textNodeTarget(
 			? {}
 			: holeAffixes(
 					children.slice(run.start, run.end).filter((_, at) => shapes[run.start + at] !== 'none'),
-					children[index]!,
+					hole,
 				)),
 	};
 	const textNode = runPosition(shapes, run);
@@ -1000,7 +1018,7 @@ function textNodeTarget(
 }
 
 // The page would have to guess which of the element's texts to write.
-function refuseUnplacedText(expression: AnyNode, state: WalkState): void {
+function refuseUnplacedText(expression: Node, state: WalkState): void {
 	const scope = {
 		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
@@ -1017,10 +1035,10 @@ function refuseUnplacedText(expression: AnyNode, state: WalkState): void {
 
 // The element right beside a run of text, which finds the text whatever else its parent holds.
 function elementBeside(
-	children: ReadonlyArray<AnyNode>,
+	children: ReadonlyArray<Node>,
 	shapes: ReadonlyArray<HostChildShape>,
 	run: TextRun,
-): { readonly element: AnyNode; readonly sibling: 'previous' | 'next' } | null {
+): { readonly element: Node; readonly sibling: 'previous' | 'next' } | null {
 	for (const [at, sibling] of [
 		[run.end, 'previous'],
 		[run.start - 1, 'next'],
@@ -1028,22 +1046,29 @@ function elementBeside(
 		const child = shapes[at] === 'node' ? children[at]! : null;
 		if (!child || isTextSeparator(child)) continue;
 		return {
-			element: child.type === 'ExpressionStatement' ? (child.expression as AnyNode) : child,
+			element: child.type === 'ExpressionStatement' ? child.expression : child,
 			sibling,
 		};
 	}
 	return null;
 }
 
-const TEXT_SEPARATOR = 'TextSeparator';
+// A comment put between two children stands in the list as an empty expression of its own.
+const textSeparators = new WeakMap<Node, { readonly mark?: string }>();
 
-const placedChildren = new WeakMap<AnyNode, AnyNode[]>();
+function textSeparator({ start, end }: Node, mark?: string): Node {
+	const separator: Node = { type: 'JSXEmptyExpression', start, end };
+	textSeparators.set(separator, { mark });
+	return separator;
+}
+
+const placedChildren = new WeakMap<Node, Node[]>();
 
 /** An element's or component's children, with a comment wherever text would run into `{children}` or could not be found again. */
-export function hostChildren(host: AnyNode, state?: WalkState): AnyNode[] {
+export function hostChildren(host: JSXElement, state?: WalkState): Node[] {
 	const placed = placedChildren.get(host);
 	if (placed) return placed;
-	const children = asNodes(host.children).flatMap(withoutFragments);
+	const children = host.children.flatMap(withoutFragments);
 	// The parser reads a comment in a <title> as text, and all its text is one node.
 	if (!state || isRawTextHost(host)) return children;
 	const separated = separateFixedText(separateProjectedText(children), state);
@@ -1060,27 +1085,27 @@ export function hostChildren(host: AnyNode, state?: WalkState): AnyNode[] {
 }
 
 // A fragment adds no node of its own, so what it holds stands straight in the element around it.
-function withoutFragments(child: AnyNode): AnyNode[] {
-	if (child.type === 'JSXFragment' || child.type === 'Fragment') return asNodes(child.children).flatMap(withoutFragments);
+function withoutFragments(child: Node): Node[] {
+	if (child.type === 'JSXFragment') return child.children.flatMap(withoutFragments);
 	return isIgnorableJsxTextNode(child) ? [] : [child];
 }
 
-function isRawTextHost(node: AnyNode): boolean {
+function isRawTextHost(node: JSXElement): boolean {
 	const tagName = getElementTagName(node);
 	return !!tagName && isHostTagName(tagName) && detachedContentMode(tagName) === 'elements';
 }
 
-function isComponentNode(node: AnyNode): boolean {
+function isComponentNode(node: JSXElement): boolean {
 	const tagName = getElementTagName(node);
 	return !!tagName && !isHostTagName(tagName);
 }
 
-function isHostNode(node: AnyNode): boolean {
+function isHostNode(node: JSXElement): boolean {
 	const tagName = getElementTagName(node);
 	return tagName ? isHostTagName(tagName) : !!getDynamicTagExpression(node);
 }
 
-function separateProjectedText(children: AnyNode[]): AnyNode[] {
+function separateProjectedText(children: Node[]): Node[] {
 	if (!children.some(projectsChildren)) return children;
 	const crowded = textRuns(children.map(runShape)).filter(
 		(run) => run.holes > 1 || children.slice(run.start, run.end).some(isStaticTextPart),
@@ -1088,18 +1113,19 @@ function separateProjectedText(children: AnyNode[]): AnyNode[] {
 	return children.flatMap((child, at) => {
 		const apart = projectsChildren(child) || projectsChildren(children[at - 1]);
 		return apart && crowded.some((run) => at > run.start && at < run.end)
-			? [{ type: TEXT_SEPARATOR }, child]
+			? [textSeparator(child), child]
 			: [child];
 	});
 }
 
 function fixedBesideChanging(
-	children: ReadonlyArray<AnyNode>,
+	children: ReadonlyArray<Node>,
 	state: WalkState,
-): { readonly fixed: AnyNode; readonly changing: AnyNode } | null {
+): { readonly fixed: Node; readonly changing: Node } | null {
 	const values = children
-		.filter((child) => isTemplateExpressionChild(child) && !projectsChildren(child))
-		.map((child) => child.expression as AnyNode);
+		.filter(isTemplateExpressionChild)
+		.map((child) => child.expression)
+		.filter((value) => !isProjectedChildren(value));
 	const fixed = values.find(
 		(value) => (joinedValue(value, state) ?? inlineRenderLocals(value, state, { catchErrors: true })).kind === 'render-local',
 	);
@@ -1108,7 +1134,7 @@ function fixedBesideChanging(
 }
 
 // The props these texts read, when nothing else in them can change.
-function readsOnlyProps(children: ReadonlyArray<AnyNode>, state: WalkState): string[] | null {
+function readsOnlyProps(children: ReadonlyArray<Node>, state: WalkState): string[] | null {
 	const names = children.flatMap((child) =>
 		collectGraphDependencies(child, state).map(({ graphNodeId, path }) =>
 			graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
@@ -1122,7 +1148,7 @@ function readsOnlyProps(children: ReadonlyArray<AnyNode>, state: WalkState): str
 }
 
 // What the body worked out once cannot be spelled again in the browser, so text that changes beside it gets a node of its own.
-function separateFixedText(children: AnyNode[], state: WalkState): AnyNode[] {
+function separateFixedText(children: Node[], state: WalkState): Node[] {
 	if (state.currentSharedDefinitionId || state.currentKeyedRepeatScopeIds.length > 0) return children;
 	const mixed = textRuns(children.map(runShape)).filter((run) => {
 		if (run.holes < 2) return false;
@@ -1130,42 +1156,42 @@ function separateFixedText(children: AnyNode[], state: WalkState): AnyNode[] {
 	});
 	return children.flatMap((child, at) => {
 		const between = mixed.some((run) => at > run.start && at < run.end);
-		const holds = (node: AnyNode | undefined) => !!node && isTemplateExpressionChild(node);
-		return between && (holds(child) || holds(children[at - 1])) ? [{ type: TEXT_SEPARATOR }, child] : [child];
+		const holds = (node: Node | undefined) => !!node && isTemplateExpressionChild(node);
+		return between && (holds(child) || holds(children[at - 1])) ? [textSeparator(child), child] : [child];
 	});
 }
 
 // Texts of several files can stand in one element, so a mark is named by its file too.
-function markUnplacedText(children: AnyNode[], isHost: boolean, moduleId: string): AnyNode[] {
+function markUnplacedText(children: Node[], isHost: boolean, moduleId: string): Node[] {
 	const shapes = children.map(hostChildShape);
 	if (!shapes.includes('dynamic')) return children;
-	const marks = new Map<AnyNode, string>();
+	const marks = new Map<Node, string>();
 	for (const run of textRuns(children.map(runShape))) {
 		const own = shapes.map((shape, at) => (at >= run.start && at < run.end ? runShape(children[at]!) : shape));
 		if ((isHost && runPosition(own, run) !== null) || elementBeside(children, own, run)) continue;
 		if (children.length === run.end - run.start) continue;
-		marks.set(children[run.start]!, `t:${shortHash(`${moduleId}:${children[run.start]!.start as number}`)}`);
+		marks.set(children[run.start]!, `t:${shortHash(`${moduleId}:${children[run.start]!.start}`)}`);
 	}
 	return children.flatMap((child) =>
-		marks.has(child) ? [{ type: TEXT_SEPARATOR, mark: marks.get(child)! }, child] : [child],
+		marks.has(child) ? [textSeparator(child, marks.get(child)), child] : [child],
 	);
 }
 
-function projectsChildren(node: AnyNode | undefined): boolean {
-	return node?.type === 'JSXExpressionContainer' && isProjectedChildren(node.expression as AnyNode);
+function projectsChildren(node: Node | undefined): node is JSXExpressionContainer {
+	return node?.type === 'JSXExpressionContainer' && isProjectedChildren(node.expression);
 }
 
-function runShape(node: AnyNode): HostChildShape {
+function runShape(node: Node): HostChildShape {
 	return projectsChildren(node) ? 'hole' : hostChildShape(node);
 }
 
-export function isTextSeparator(node: AnyNode): boolean {
-	return node.type === TEXT_SEPARATOR;
+export function isTextSeparator(node: Node): boolean {
+	return textSeparators.has(node);
 }
 
 /** The comment text that finds the text behind it. */
-export function textMark(node: AnyNode): string | undefined {
-	return isTextSeparator(node) ? (node.mark as string | undefined) : undefined;
+export function textMark(node: Node): string | undefined {
+	return textSeparators.get(node)?.mark;
 }
 
 type TextRun = { readonly start: number; readonly end: number; readonly holes: number };
@@ -1196,18 +1222,16 @@ function runPosition(shapes: ReadonlyArray<HostChildShape>, run: TextRun): numbe
 	return after === null ? null : -(after + 1);
 }
 
-function isStaticTextPart(node: AnyNode): boolean {
+function isStaticTextPart(node: Node): boolean {
 	return (
 		node.type === 'JSXText' || node.type === 'Literal' || literalContainerText(node) !== null
 	);
 }
 
-export function collectConditionalBranchText(node: AnyNode, state: WalkState): void {
-	const test = node.test as AnyNode | undefined;
-	if (!test) return;
-
-	const consequent = sameHostStaticTextBranch(node.consequent as AnyNode | undefined, state);
-	const alternate = sameHostStaticTextBranch(node.alternate as AnyNode | undefined, state);
+export function collectConditionalBranchText(node: JSXIfExpression, state: WalkState): void {
+	const { test } = node;
+	const consequent = sameHostStaticTextBranch(node.consequent, state);
+	const alternate = sameHostStaticTextBranch(node.alternate, state);
 	if (!consequent || !alternate) return;
 	if (consequent.tagName !== alternate.tagName) return;
 	if (consequent.staticAttributesKey !== alternate.staticAttributesKey) return;
@@ -1603,7 +1627,7 @@ function elementHandleAbsence(state: WalkState): { readonly absentWhen?: Element
  * instance. Nothing with a call, an index, or a deeper path — those do not name
  * one compiler-proven row-owned slot, which is what the row refusal protects.
  */
-const HANDLE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?$/;
+const HANDLE_PATH = new RegExp(`^${NAME}(?:\\.${NAME})?$`, 'u');
 
 /**
  * The handle expressions one `el=` binds. An array LITERAL is a list of handles
@@ -1612,9 +1636,9 @@ const HANDLE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?$/;
  * A hole (`[a, , b]`) is nothing at all and is skipped; a spread is kept as its
  * own entry so it reaches the handle refusal by name instead of vanishing.
  */
-function elementHandleBindingExpressions(value: AnyNode): ReadonlyArray<AnyNode> {
+function elementHandleBindingExpressions(value: Node): ReadonlyArray<Node> {
 	if (value.type !== 'ArrayExpression') return [value];
-	return asNodes(value.elements).filter((entry): entry is AnyNode => Boolean(entry));
+	return asNodes(value.elements);
 }
 
 /**
@@ -1625,9 +1649,9 @@ function elementHandleBindingExpressions(value: AnyNode): ReadonlyArray<AnyNode>
  * An attribute with no value at all stays one absent handler, which is the
  * record shape `onClick` written bare has always produced.
  */
-function eventHandlerExpressions(value: AnyNode | undefined): ReadonlyArray<AnyNode | undefined> {
+function eventHandlerExpressions(value: Node | undefined): ReadonlyArray<Node | undefined> {
 	if (value?.type !== 'ArrayExpression') return [value];
-	return asNodes(value.elements).filter((entry): entry is AnyNode => Boolean(entry));
+	return asNodes(value.elements);
 }
 
 /**
@@ -1712,7 +1736,7 @@ function moduleScopeElementName(message: string): string | null {
 }
 
 function collectAttribute(
-	attribute: AnyNode,
+	attribute: JSXAttributeItem,
 	state: WalkState,
 	walk: SemanticGraphWalk,
 	hostNodeId: string | null,
@@ -1724,10 +1748,10 @@ function collectAttribute(
 		return;
 	}
 
-	const attributeName = getIdentifierName(attribute.name as AnyNode | undefined);
+	const attributeName = getIdentifierName(attribute.name);
 	if (!attributeName) return;
 
-	const value = attribute.value as AnyNode | undefined;
+	const value = attribute.value;
 	const expressionValue = unwrapExpressionContainer(value);
 
 	if (attributeName === 'attach' && !isHostElement) {
@@ -1787,7 +1811,7 @@ function collectAttribute(
 					attributeName,
 					...global,
 					tagName: ownerTagName ?? '',
-					span: sourceSpan(attribute.name as AnyNode, state.filename),
+					span: sourceSpan(attribute.name, state.filename),
 				}),
 			);
 			if (expressionValue) walk(expressionValue, state);
@@ -1798,7 +1822,7 @@ function collectAttribute(
 				globalEventInRowDiagnostic({
 					attributeName,
 					target: global.target,
-					span: sourceSpan(attribute.name as AnyNode, state.filename),
+					span: sourceSpan(attribute.name, state.filename),
 				}),
 			);
 		// `onClick={[a, b]}` runs both handlers on one event, in the order they are
@@ -1854,7 +1878,7 @@ function collectAttribute(
 				state.graph.diagnostics.push(
 					unextractableSyncPolicyDiagnostic(
 						attributeName,
-						value,
+						value ?? undefined,
 						handler ? [handler.node] : [],
 						state,
 					),
@@ -1884,7 +1908,7 @@ function collectAttribute(
 			const factory = factoryCall
 				? factoryHandlerSource(
 						factoryCall,
-						asNodes(handler!.node.params).length,
+						isFunctionNode(handler!.node) ? handler!.node.params.length : 0,
 						state,
 						attributeName,
 					)
@@ -1902,6 +1926,7 @@ function collectAttribute(
 				hostNodeId,
 				eventName: normalizeEventName(attributeName),
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
+				...(state.currentKeyedRepeatScopeIds.length > 0 ? { inKeyedRow: true as const } : {}),
 				...(handler
 					? {
 							handlerSource: moduleCall?.source ?? relayed?.source ?? inlined?.source ?? handler.source,
@@ -1948,7 +1973,7 @@ function collectAttribute(
 						: [],
 				hasSyncPolicyCandidate,
 				syncPolicy,
-				...eventFieldReadsField(handler?.node, normalizeEventName(attributeName), ownerTagName ?? undefined, state),
+				...eventFieldReadsField(handler?.node,normalizeEventName(attributeName), ownerTagName ?? undefined, state),
 				...(NATIVE_FACTS
 					? handlerStatementsField(handler && !factoryCall ? handler.node : undefined, state)
 					: {}),
@@ -2023,7 +2048,7 @@ function collectAttribute(
 					keyedRepeatScopeIds: [...state.currentKeyedRepeatScopeIds],
 					...elementHandleAbsence(state),
 					...(NATIVE_FACTS && state.nativeFacts
-						? { nativeHandle: nativeCollectors(state.nativeFacts).expression(entry as never) }
+						? { nativeHandle: nativeCollectors(state.nativeFacts).expression(entry) }
 						: {}),
 				});
 		}
@@ -2034,25 +2059,21 @@ function collectAttribute(
 	// overlay falls through and becomes a real DOM attribute binding named
 	// "overlay", which is exactly the silent lowering the diagnostic exists to stop.
 	if (attributeName === 'overlay') {
-		const elevated = overlayLiteralValue(value, expressionValue);
-		if (elevated === null) {
-			const invalid = expressionValue ?? (value as AnyNode);
+		if (expressionValue && overlayLiteralValue(expressionValue) === null) {
 			state.graph.diagnostics.push(
 				overlayValueUnsupportedDiagnostic({
-					source: expressionSource(invalid, state.source),
+					source: expressionSource(expressionValue, state.source),
 					carrier: 'attribute',
-					span: sourceSpan(invalid, state.filename),
+					span: sourceSpan(expressionValue, state.filename),
 				}),
 			);
-			if (expressionValue) {
-				collectExpressionReads(expressionValue, state);
-				walk(expressionValue, state);
-			}
+			collectExpressionReads(expressionValue, state);
+			walk(expressionValue, state);
 			return;
 		}
 
 		// overlay={false} is the absent case: no record, no diagnostic, no attribute.
-		if (elevated) {
+		if (overlayLiteralValue(expressionValue)) {
 			state.graph.overlays.push({
 				hostNodeId,
 				componentName: state.currentComponentName ?? undefined,
@@ -2103,7 +2124,8 @@ function collectAttribute(
 	}
 
 	if (attributeName === 'style' && expressionValue?.type === 'ObjectExpression') {
-		collectStyleObjectAttribute(expressionValue, expressionValue, state, walk, hostNodeId);
+		const written = expressionValue;
+		collectStyleObjectAttribute(written, written, state, walk, hostNodeId);
 		return;
 	}
 
@@ -2187,22 +2209,23 @@ function collectAttribute(
  * same expression.
  */
 function collectStyleObjectAttribute(
-	objectNode: AnyNode,
-	usageNode: AnyNode,
+	objectNode: ObjectExpression,
+	usage: Node,
 	state: WalkState,
 	walk: SemanticGraphWalk,
 	hostNodeId: string,
 ): void {
 	// A row renders from its item alone, so its consts stay for the row template to splice.
-	const definitions: AnyNode[] = [];
+	const definitions: Node[] = [];
 	const inlinedNames = new Set<string>();
 	const inlineLocals = state.currentKeyedRepeatScopeIds.length === 0;
+	const usageNode = usage;
 	const lowering = lowerStyleObject(objectNode, state.source, {
 		resolver: styleConstResolver(state),
-		usagePos: usageNode.start ?? 0,
-		referenced: objectNode !== usageNode,
+		usagePos: usage.start,
+		referenced: objectNode !== usage,
 		...(inlineLocals && {
-			valueSource: (value: AnyNode) => {
+			valueSource: (value: Node) => {
 				const inlined = inlineRenderLocals(value, state, {
 					leaveCaptureOwned: true,
 					leaveRowItems: true,
@@ -2214,16 +2237,16 @@ function collectStyleObjectAttribute(
 			},
 		}),
 	});
-	if (lowering?.kind === 'static') return;
+	if (lowering.kind === 'static') return;
 
 	const composite =
-		lowering?.kind === 'dynamic'
+		lowering.kind === 'dynamic'
 			? mintStyleObjectComputed(lowering, definitions, inlinedNames, state)
 			: null;
 	if (composite)
 		for (const definition of new Set(definitions)) collectDefinitionReads(definition, state);
 	if (
-		lowering?.kind === 'dynamic' &&
+		lowering.kind === 'dynamic' &&
 		(composite || lowering.valueExpressions.every((value) => rendersStyleValue(value, state)))
 	) {
 		state.graph.templateReads.push({
@@ -2245,7 +2268,7 @@ function collectStyleObjectAttribute(
 		styleObjectUnsupportedDiagnostic({
 			valueSource: expressionSource(usageNode, state.source),
 			reason:
-				lowering?.kind === 'unsupported'
+				lowering.kind === 'unsupported'
 					? lowering.reason
 					: 'a value that calls a function or reads state in a way the compiler cannot follow',
 			node: usageNode,
@@ -2256,7 +2279,7 @@ function collectStyleObjectAttribute(
 }
 
 // A row's template rewrites its values; elsewhere a pure value must read nothing that changes before a re-render.
-function rendersStyleValue(value: AnyNode, state: WalkState): boolean {
+function rendersStyleValue(value: Node, state: WalkState): boolean {
 	if (!pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS)) return false;
 	return (
 		state.currentKeyedRepeatScopeIds.length > 0 ||
@@ -2280,7 +2303,7 @@ function styleConstResolver(state: WalkState): StyleConstResolver {
 
 function mintStyleObjectComputed(
 	lowering: Extract<StyleObjectLowering, { readonly kind: 'dynamic' }>,
-	definitions: ReadonlyArray<AnyNode>,
+	definitions: ReadonlyArray<Node>,
 	inlinedNames: ReadonlySet<string>,
 	state: WalkState,
 ): { readonly graphNodeId: string } | null {
@@ -2307,21 +2330,21 @@ function mintStyleObjectComputed(
 		false,
 		false,
 		undefined,
-		definitions.length === 0 && inlinedNames.size === 0 ? styleTextTree(lowering.pieces) : undefined,
+		definitions.length === 0 && inlinedNames.size === 0 ? lowering.pieces : undefined,
 	);
 }
 
 function collectDuplicateAttributeDiagnostics(
-	node: AnyNode,
+	node: JSXElement,
 	state: WalkState,
 	tagName: string | null,
 	isHostElement: boolean,
 ): void {
 	if (!isHostElement) return;
-	const seen = new Map<string, AnyNode>();
+	const seen = new Map<string, JSXAttribute>();
 	for (const attribute of getElementAttributes(node)) {
 		if (isSpreadAttribute(attribute)) continue;
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const name = getIdentifierName(attribute.name);
 		// overlay is deliberately absent from this skip list: <div overlay overlay>
 		// is still a duplicate attribute and should keep firing MARKLESS_ATTRIBUTE_DUPLICATE.
 		if (!name || isEventAttribute(name) || name === 'attach' || name === 'el') continue;
@@ -2331,8 +2354,8 @@ function collectDuplicateAttributeDiagnostics(
 				duplicateAttributeDiagnostic({
 					tagName,
 					attributeName: name,
-					spellings: [previous, attribute].map((written) =>
-						authoredAttributeName(written, state.source),
+					spellings: [previous, attribute].map(({ name: written }) =>
+						state.source.slice(written.start, written.end),
 					),
 					duplicate: attribute,
 					filename: state.filename,
@@ -2345,7 +2368,7 @@ function collectDuplicateAttributeDiagnostics(
 }
 
 function collectAuthoredAriaMarks(
-	node: AnyNode,
+	node: JSXElement,
 	tagName: string | null | undefined,
 	hostNodeId: string,
 	state: WalkState,
@@ -2353,7 +2376,7 @@ function collectAuthoredAriaMarks(
 	const submits = submitsItsForm(node, tagName);
 	for (const attribute of getElementAttributes(node)) {
 		if (isSpreadAttribute(attribute)) continue;
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const name = getIdentifierName(attribute.name);
 		if (name === 'aria-busy')
 			state.authoredAriaBusy.push({ hostNodeId, sourceSpan: sourceSpan(attribute, state.filename) });
 		else if (name === 'aria-disabled' && submits)
@@ -2366,13 +2389,12 @@ function collectAuthoredAriaMarks(
 
 // A written method of "post", or one an expression decides at render; a spread may hide the method, so it is left to the browser.
 // What a form's written method may be when it is sent: undefined when a spread may hide it. A missing or unknown method is get.
-function formMethods(node: AnyNode): { readonly mayPost: boolean; readonly mayGet: boolean } | undefined {
+function formMethods(node: JSXElement): { readonly mayPost: boolean; readonly mayGet: boolean } | undefined {
 	let methods = { mayPost: false, mayGet: true };
 	for (const attribute of getElementAttributes(node)) {
 		if (isSpreadAttribute(attribute)) return undefined;
-		if (getIdentifierName(attribute.name as AnyNode | undefined) !== 'method') continue;
-		const value = attribute.value as AnyNode | undefined;
-		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
+		if (getIdentifierName(attribute.name) !== 'method') continue;
+		const literal = unwrapExpressionContainer(attribute.value);
 		if (literal?.type !== 'Literal') {
 			methods = { mayPost: !!literal, mayGet: true };
 			continue;
@@ -2383,22 +2405,21 @@ function formMethods(node: AnyNode): { readonly mayPost: boolean; readonly mayGe
 	return methods;
 }
 
-function hasWrittenAttribute(node: AnyNode, name: string): boolean {
+function hasWrittenAttribute(node: JSXElement,name: string): boolean {
 	return getElementAttributes(node).some(
 		(attribute) =>
-			!isSpreadAttribute(attribute) && getIdentifierName(attribute.name as AnyNode | undefined) === name,
+			!isSpreadAttribute(attribute) && getIdentifierName(attribute.name) === name,
 	);
 }
 
 // The form's own attributes send it elsewhere: a target, rel="external", or an action on another site.
-function formLeavesByDesign(node: AnyNode): boolean {
+function formLeavesByDesign(node: JSXElement): boolean {
 	for (const attribute of getElementAttributes(node)) {
 		if (isSpreadAttribute(attribute)) continue;
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const name = getIdentifierName(attribute.name);
 		if (name === 'target') return true;
 		if (name !== 'rel' && name !== 'action') continue;
-		const value = attribute.value as AnyNode | undefined;
-		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
+		const literal = unwrapExpressionContainer(attribute.value);
 		if (literal?.type !== 'Literal' || typeof literal.value !== 'string') continue;
 		if (name === 'rel' && literal.value.split(/\s+/).includes('external')) return true;
 		if (name === 'action' && (URL.canParse(literal.value) || literal.value.startsWith('//'))) return true;
@@ -2407,16 +2428,15 @@ function formLeavesByDesign(node: AnyNode): boolean {
 }
 
 // Only a control whose written attributes make it submit its enclosing form: a static submit type, no form= and no spread.
-function submitsItsForm(node: AnyNode, tagName: string | null | undefined): boolean {
+function submitsItsForm(node: JSXElement,tagName: string | null | undefined): boolean {
 	if (tagName !== 'button' && tagName !== 'input') return false;
 	let type: unknown = tagName === 'button' ? 'submit' : 'text';
 	for (const attribute of getElementAttributes(node)) {
 		if (isSpreadAttribute(attribute)) return false;
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		const name = getIdentifierName(attribute.name);
 		if (name === 'form') return false;
 		if (name !== 'type') continue;
-		const value = attribute.value as AnyNode | undefined;
-		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
+		const literal = unwrapExpressionContainer(attribute.value);
 		if (literal?.type !== 'Literal') return false;
 		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
 	}
@@ -2424,34 +2444,26 @@ function submitsItsForm(node: AnyNode, tagName: string | null | undefined): bool
 }
 
 // A hidden input or a button carries its value attribute as its value, which a form reset never changes.
-function resetLeavesValue(node: AnyNode, tagName: string | null | undefined): boolean {
+function resetLeavesValue(node: JSXElement,tagName: string | null | undefined): boolean {
 	if (tagName === 'button') return true;
 	if (tagName !== 'input') return false;
 	let type: unknown;
 	for (const attribute of getElementAttributes(node)) {
 		if (isSpreadAttribute(attribute)) return false;
-		if (getIdentifierName(attribute.name as AnyNode | undefined) !== 'type') continue;
-		const value = attribute.value as AnyNode | undefined;
-		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
+		if (getIdentifierName(attribute.name) !== 'type') continue;
+		const literal = unwrapExpressionContainer(attribute.value);
 		if (literal?.type !== 'Literal') return false;
 		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
 	}
 	return type === 'hidden' || type === 'submit' || type === 'reset' || type === 'button' || type === 'image';
 }
 
-function authoredAttributeName(attribute: AnyNode, source: string): string {
-	const name = attribute.name as AnyNode;
-	return source.slice(name.start ?? 0, name.end ?? 0);
-}
-
 function collectSpreadAttribute(
-	attribute: AnyNode,
+	{ argument }: JSXSpreadAttribute,
 	state: WalkState,
 	walk: SemanticGraphWalk,
 	hostNodeId: string | null,
 ): void {
-	const argument = attribute.argument as AnyNode | undefined;
-	if (!argument) return;
 	if (!hostNodeId) {
 		walk(argument, state);
 		return;
@@ -2507,11 +2519,11 @@ function collectSpreadAttribute(
 
 function attributeValueDiagnostic(
 	attributeName: string,
-	expressionValue: AnyNode,
+	expressionValue: Node,
 	state: WalkState,
 ): SemanticGraphDiagnostic | null {
 	const valueSource = expressionSource(expressionValue, state.source);
-	if (isLowercaseEventAttributeName(attributeName) && isFunctionExpressionLike(expressionValue)) {
+	if (isLowercaseEventAttributeName(attributeName) && isFunctionExpressionNode(expressionValue)) {
 		return attributeObjectValueDiagnostic({
 			attributeName,
 			valueSource,
@@ -2676,7 +2688,7 @@ type IdrefValueClassification =
  */
 function collectIdrefAttribute(
 	attributeName: string,
-	expressionValue: AnyNode | undefined,
+	expressionValue: Node | undefined,
 	state: WalkState,
 	walk: SemanticGraphWalk,
 	hostNodeId: string | null,
@@ -2731,7 +2743,7 @@ function collectIdrefAttribute(
 }
 
 function classifyIdrefValue(
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): IdrefValueClassification | null {
 	const handle = resolvedElementHandle(expression, state);
@@ -2755,21 +2767,17 @@ function classifyIdrefValue(
  * whole value composite, because the list would then be a guess about order.
  */
 function staticHandleList(
-	expression: AnyNode,
+	expression: Node,
 	state: WalkState,
 ): ReadonlyArray<SemanticGraphBinding> | null {
 	if (expression.type !== 'ArrayExpression') return null;
-	const raw = expression.elements;
-	if (!Array.isArray(raw)) return null;
-	const entries = asNodes(raw);
-	if (entries.length === 0 || entries.length !== raw.length) return null;
 	const handles: SemanticGraphBinding[] = [];
-	for (const entry of entries) {
-		const handle = resolvedElementHandle(entry, state);
+	for (const entry of expression.elements) {
+		const handle = entry && resolvedElementHandle(entry, state);
 		if (!handle) return null;
 		handles.push(handle);
 	}
-	return handles;
+	return handles.length > 0 ? handles : null;
 }
 
 /** The handle's identity scope, as the duplicate check keys it: its factory, else its component. */
@@ -2786,11 +2794,11 @@ function elementHandlePath(
 	return resolved;
 }
 
-function resolvedElementHandleName(expression: AnyNode, state: WalkState): string | null {
+function resolvedElementHandleName(expression: Node, state: WalkState): string | null {
 	return resolvedElementHandle(expression, state)?.name ?? null;
 }
 
-function resolvedElementHandle(expression: AnyNode, state: WalkState): SemanticGraphBinding | null {
+function resolvedElementHandle(expression: Node, state: WalkState): SemanticGraphBinding | null {
 	const source = expressionSource(expression, state.source);
 	if (!source) return null;
 	// `checkbox.triggerEl` names a handle the shared factory declared; the same
@@ -2808,7 +2816,7 @@ function resolvedElementHandle(expression: AnyNode, state: WalkState): SemanticG
 	return resolved?.binding ?? null;
 }
 
-function mentionsElementHandle(expression: AnyNode, state: WalkState): boolean {
+function mentionsElementHandle(expression: Node, state: WalkState): boolean {
 	let found = false;
 	walkNode(expression, (node) => {
 		if (found || node.type !== 'Identifier') return;
@@ -2822,23 +2830,22 @@ function mentionsElementHandle(expression: AnyNode, state: WalkState): boolean {
 // toggle strips the scope and every scoped rule stops matching.
 function conditionalClassTarget(
 	attributeName: string,
-	expressionValue: AnyNode | undefined,
+	expressionValue: Node | undefined,
 	styleScopeClass: string | null,
 ): {
-	readonly test: AnyNode;
+	readonly test: Node;
 	readonly target: SemanticTemplateBindingTarget;
 } | null {
 	if (attributeName !== 'class' || expressionValue?.type !== 'ConditionalExpression') {
 		return null;
 	}
 
-	const test = expressionValue.test as AnyNode | undefined;
-	const trueValue = stringLiteral(expressionValue.consequent as AnyNode | undefined);
-	const falseValue = stringLiteral(expressionValue.alternate as AnyNode | undefined);
-	if (!test || trueValue === null || falseValue === null) return null;
+	const trueValue = stringLiteral(expressionValue.consequent);
+	const falseValue = stringLiteral(expressionValue.alternate);
+	if (trueValue === null || falseValue === null) return null;
 
 	return {
-		test,
+		test: expressionValue.test,
 		target: {
 			kind: 'class',
 			trueValue: scopedClassValue(trueValue, styleScopeClass),
@@ -2852,12 +2859,10 @@ export function scopedClassValue(value: string, styleScopeClass: string | null):
 	return value ? `${value} ${styleScopeClass}` : styleScopeClass;
 }
 
-function stringLiteral(node: AnyNode | undefined): string | null {
-	return node?.type === 'Literal' && typeof node.value === 'string' ? node.value : null;
-}
+const stringLiteral = (node: Node): string | null => (is.StringLiteral(node) ? node.value : null);
 
 function sameHostStaticTextBranch(
-	node: AnyNode | undefined,
+	node: Node | null,
 	state: WalkState,
 ): {
 	readonly hostNodeId: string;
@@ -2866,7 +2871,7 @@ function sameHostStaticTextBranch(
 	readonly text: string;
 } | null {
 	const root = branchSingleOutput(node);
-	if (!root || (root.type !== 'Element' && root.type !== 'JSXElement')) return null;
+	if (root?.type !== 'JSXElement') return null;
 
 	const tagName = getElementTagName(root);
 	if (!tagName || !isHostTagName(tagName)) return null;
@@ -2884,20 +2889,16 @@ function sameHostStaticTextBranch(
 	};
 }
 
-function branchSingleOutput(node: AnyNode | undefined): AnyNode | null {
-	if (!node) return null;
-	if (node.type === 'BlockStatement') {
-		const outputs = asNodes(node.body).filter((child) => !isIgnorableJsxTextNode(child));
-		return outputs.length === 1 ? branchSingleOutput(outputs[0]) : null;
+function branchSingleOutput(node: Node | null): Node | null {
+	if (node?.type === 'BlockStatement') {
+		const outputs = node.body.filter((child) => !isIgnorableJsxTextNode(child));
+		return outputs.length === 1 ? branchSingleOutput(outputs[0]!) : null;
 	}
-	if (node.type === 'ExpressionStatement') {
-		return branchSingleOutput(node.expression as AnyNode | undefined);
-	}
-	return node;
+	return node?.type === 'ExpressionStatement' ? branchSingleOutput(node.expression) : node;
 }
 
-function singleStaticTextChild(node: AnyNode): string | null {
-	const children = asNodes(node.children).filter((child) => !isIgnorableJsxTextNode(child));
+function singleStaticTextChild(node: JSXElement): string | null {
+	const children = renderedChildren(node);
 	if (children.length !== 1) return null;
 	const child = children[0]!;
 	const text = trimmedStaticTextValue(child);
@@ -2912,27 +2913,18 @@ function singleStaticTextChild(node: AnyNode): string | null {
 // via the expression branch, so @if arm merging already treats the two spellings
 // as the same arm shape. Skipping overlay would instead merge an elevated arm
 // with a non-elevated one.
-function staticAttributeKey(node: AnyNode): string | null {
+function staticAttributeKey(node: JSXElement): string | null {
 	const attributes: Array<readonly [string, string]> = [];
 	for (const attribute of getElementAttributes(node)) {
-		const name = getIdentifierName(attribute.name as AnyNode | undefined);
+		if (isSpreadAttribute(attribute)) return null;
+		const name = getIdentifierName(attribute.name);
 		if (!name || isEventAttribute(name) || name === 'attach' || name === 'el') return null;
 
-		const value = attribute.value as AnyNode | undefined;
-		const expression = unwrapExpressionContainer(value);
-		if (!value) {
-			attributes.push([name, 'true']);
-			continue;
-		}
-		if (value.type === 'Literal' && typeof value.value !== 'object') {
+		const value = unwrapExpressionContainer(attribute.value);
+		if (!value) attributes.push([name, 'true']);
+		else if (value.type === 'Literal' && typeof value.value !== 'object')
 			attributes.push([name, String(value.value)]);
-			continue;
-		}
-		if (expression?.type === 'Literal' && typeof expression.value !== 'object') {
-			attributes.push([name, String(expression.value)]);
-			continue;
-		}
-		return null;
+		else return null;
 	}
 	return JSON.stringify(attributes);
 }
@@ -2975,43 +2967,24 @@ function isDomPropertyBindingName(attributeName: string): boolean {
  * name answers with whichever one the file happens to write first, which is the
  * right answer only by luck.
  */
-function resolvedDeclarationStart(node: AnyNode | undefined, state: WalkState): number | null {
-	if (!node || typeof node.start !== 'number' || !getIdentifierName(node)) return null;
-
+function resolvedDeclaration(node: Node | undefined, state: WalkState): Node | null {
+	if (!node || !getIdentifierName(node)) return null;
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, node.start);
-	if (symbolId === null || semantic.bindings[symbolId]!.declarations.length === 0) return null;
-
-	const declaration = semantic.bindings[symbolId]!.declarations[0]!;
-	return typeof declaration.start === 'number' ? declaration.start : null;
+	return symbolId === null ? null : (semantic.bindings[symbolId]!.declarations[0] ?? null);
 }
 
-function resolveStaticObjectExpression(node: AnyNode, state: WalkState): AnyNode | null {
+function resolveStaticObjectExpression(node: Node, state: WalkState): ObjectExpression | null {
 	if (node.type === 'ObjectExpression') return node;
-	const declarationStart = resolvedDeclarationStart(node, state);
-	if (declarationStart === null) return null;
-	let found: AnyNode | null = null;
-	const ast = ownedModuleAst(state, state.source, state.filename);
-	walkNode(ast, (candidate) => {
-		if (found || candidate.type !== 'VariableDeclarator') return;
-		const id = candidate.id as AnyNode | undefined;
-		const init = candidate.init as AnyNode | undefined;
-		if (id?.start === declarationStart && init?.type === 'ObjectExpression') found = init;
-	});
-	return found;
+	const declaration = resolvedDeclaration(node, state);
+	const value = declaration && declaredValue(declaration, state.semantic());
+	return value?.type === 'ObjectExpression' ? value : null;
 }
 
-function staticObjectKeys(node: AnyNode | null): string[] {
-	if (!node || node.type !== 'ObjectExpression') return [];
-	return asNodes(node.properties).flatMap((property) => {
-		if (property.type !== 'Property') return [];
-		const key = property.key as AnyNode | undefined;
-		const name = getIdentifierName(key);
-		if (name) return [name];
-		if (key?.type === 'Literal' && typeof key.value === 'string') return [key.value];
-		return [];
-	});
-}
+const staticObjectKeys = (node: ObjectExpression | null): string[] =>
+	(node?.properties ?? []).flatMap((property) =>
+		property.type === 'Property' ? (propertyKey(property) ?? []) : [],
+	);
 
 function isSpreadEventKey(key: string): boolean {
 	return /^on[A-Z]/.test(key) || key === 'attach' || key === 'el';
@@ -3025,23 +2998,19 @@ function eventAttributeSuggestion(attributeName: string): string {
 	return `on${attributeName.slice(2, 3).toUpperCase()}${attributeName.slice(3)}`;
 }
 
-function isFunctionExpressionLike(node: AnyNode): boolean {
-	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
-}
-
 type EventHandlerExpression = {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly source: string;
 	readonly span?: SourceSpan;
 };
 
-function behaviorExpressions(node: AnyNode): AnyNode[] {
+function behaviorExpressions(node: Node): Node[] {
 	if (node.type === 'ArrayExpression') return asNodes(node.elements);
 	return [node];
 }
 
 function callsPropRead(
-	expression: AnyNode | undefined,
+	expression: Node | undefined,
 	state: WalkState,
 	readsFrom: number,
 	// A prop given by name is itself the handler, so it is called without a call written here.
@@ -3059,25 +3028,25 @@ function callsPropRead(
 	);
 	if (props.size === 0) return false;
 	let calls = false;
-	const isProp = (node: AnyNode) => props.has(expressionSource(node, state.source));
+	const isProp = (node: Node) => props.has(expressionSource(node, state.source));
 	if (givenByName && isProp(expression)) return true;
-	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionLike))
+	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionNode))
 		walkNode(behavior, (node) => {
 			if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return;
-			calls ||= isProp(node.callee as AnyNode) || asNodes(node.arguments).some(isProp);
+			calls ||= isProp(node.callee) || asNodes(node.arguments).some(isProp);
 		});
 	return calls;
 }
 
 function behaviorSourceParts(
-	node: AnyNode,
+	node: Node,
 	state: WalkState,
 ): Omit<SemanticBehavior, 'hostNodeId'> {
 	const behaviorSource = expressionSource(node, state.source);
 
 	if (node.type !== 'CallExpression') {
 		const local = carriableLocalFunction(node, state);
-		const fn = local ?? (isFunctionExpressionLike(node) ? node : undefined);
+		const fn = local ?? (isFunctionExpressionNode(node) ? node : undefined);
 		// Only an inline behavior lowers its own reads; a named one carries like a factory.
 		const carried = fn ? carriedBehaviorFunction(fn, state, fn === node) : null;
 		const span = fn === node ? sourceSpan(node, state.filename) : undefined;
@@ -3096,7 +3065,7 @@ function behaviorSourceParts(
 		};
 	}
 
-	const callee = node.callee as AnyNode | undefined;
+	const callee = node.callee;
 	const calleeSource = callee ? expressionSource(callee, state.source) : behaviorSource;
 	const localFactory = carriableLocalFunction(callee, state);
 	const carriedFactory = localFactory
@@ -3138,7 +3107,7 @@ function behaviorSourceParts(
 
 // A behavior runs with no component body, so an argument naming a body const is worked out from that const's definition.
 function liftBodyConstInput(
-	argument: AnyNode,
+	argument: Node,
 	state: WalkState,
 ): { readonly graphNodeId: string } | null {
 	if (state.currentSharedDefinitionId) return null;
@@ -3163,7 +3132,7 @@ function liftBodyConstInput(
 
 // An argument in a @for row is the innermost row's item or a field path in it, or reads no row at all; any other row read is refused.
 function behaviorRowItemInputs(
-	inputs: ReadonlyArray<AnyNode>,
+	inputs: ReadonlyArray<Node>,
 	state: WalkState,
 ): Array<{ readonly inputIndex: number; readonly path: ReadonlyArray<string> }> {
 	const innermost = state.currentKeyedRepeatScopeIds.at(-1);
@@ -3171,11 +3140,7 @@ function behaviorRowItemInputs(
 	return inputs.flatMap((argument, inputIndex) => {
 		const read = rowItemRead(argument, state);
 		if (read && !read.index && read.repeatId === innermost) return [{ inputIndex, path: read.path }];
-		let readsRow = read !== null;
-		walkNode(argument, (child) => {
-			if (!readsRow && child.type === 'Identifier' && rowItemRead(child, state)) readsRow = true;
-		});
-		if (readsRow) state.graph.diagnostics.push(rowBehaviorInputUnsupportedDiagnostic(argument, state));
+		if (readsRowItem(argument, state)) state.graph.diagnostics.push(rowBehaviorInputUnsupportedDiagnostic(argument, state));
 		return [];
 	});
 }
@@ -3183,7 +3148,7 @@ function behaviorRowItemInputs(
 // A behavior runs as a browser symbol with no component body, so the body functions it calls travel inside it, as a handler's do.
 // Graph reads are lowered only in the behavior's own span, so a factory or a spliced definition that reads the graph stays the capture pass's to refuse.
 function carriedBehaviorFunction(
-	fn: AnyNode,
+	fn: FunctionNode,
 	state: WalkState,
 	ownReadsLower: boolean,
 ): {
@@ -3216,7 +3181,7 @@ function carriedBehaviorFunction(
 	const unloweredSources = [
 		...unlowered.map((definition) => expressionSource(definition, state.source)),
 		...(ownReadsLower
-			? [`(${asNodes(fn.params).map((parameter) => expressionSource(parameter, state.source)).join(', ')}) => 0`]
+			? [`(${fn.params.map((parameter) => expressionSource(parameter, state.source)).join(', ')}) => 0`]
 			: []),
 	];
 	if (unloweredSources.some((source) => namesGraphBinding(source, state))) return null;
@@ -3226,7 +3191,7 @@ function carriedBehaviorFunction(
 	};
 }
 
-function refuseBehaviorRenderLocal(fn: AnyNode, localName: string, state: WalkState): void {
+function refuseBehaviorRenderLocal(fn: Node,localName: string, state: WalkState): void {
 	state.graph.diagnostics.push(
 		handlerReadsRenderLocalDiagnostic({
 			handlerLabel: 'attach',
@@ -3242,8 +3207,7 @@ function refuseBehaviorRenderLocal(fn: AnyNode, localName: string, state: WalkSt
 }
 
 // A name declared once and never written stands for its initializer; any other binding's value at the attach is unknown.
-function carriableLocalFunction(node: AnyNode | undefined, state: WalkState): AnyNode | undefined {
-	if (!node || typeof node.start !== 'number') return undefined;
+function carriableLocalFunction(node: Node, state: WalkState): FunctionNode | undefined {
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, node.start);
 	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
@@ -3253,7 +3217,7 @@ function carriableLocalFunction(node: AnyNode | undefined, state: WalkState): An
 }
 
 // A factory the file declares at module scope by a name, not imported: its declaration travels with the behavior module.
-function namesModuleScopeDeclaration(node: AnyNode | undefined, state: WalkState): boolean {
+function namesModuleScopeDeclaration(node: Node | undefined, state: WalkState): boolean {
 	if (!node || node.type !== 'Identifier' || typeof node.start !== 'number') return false;
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, node.start);
@@ -3274,7 +3238,7 @@ function namesGraphBinding(source: string, state: WalkState): boolean {
 }
 
 function localFunctionDeclarationSource(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): string | null {
 	const name = getIdentifierName(node);
@@ -3287,7 +3251,7 @@ function localFunctionDeclarationSource(
 }
 
 function eventHandlerExpression(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): EventHandlerExpression | null {
 	if (!node) return null;
@@ -3305,34 +3269,31 @@ function eventHandlerExpression(
 }
 
 function expressionField(
-	expression: AnyNode | undefined,
+	expression: Node | undefined,
 	state: WalkState,
 ): Pick<SemanticTemplateRead, 'expression'> {
 	return expression && state.nativeFacts
-		? { expression: nativeCollectors(state.nativeFacts).expression(expression as never) }
+		? { expression: nativeCollectors(state.nativeFacts).expression(expression) }
 		: {};
 }
 
 // The cleanup a behavior hands back is the function it returns last, or its whole body when that is a function.
 function behaviorStatementsField(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): Pick<SemanticBehavior, 'statements' | 'cleanupStatements'> {
 	const statements = handlerStatementsField(node, state).handlerStatements;
 	if (!statements) return {};
-	const body = node?.body as AnyNode | undefined;
-	const returned =
-		body?.type === 'BlockStatement'
-			? (asNodes(body.body).at(-1) as AnyNode | undefined)
-			: undefined;
+	const body = isFunctionNode(node) ? node.body : undefined;
+	const returned = body?.type === 'BlockStatement' ? body.body.at(-1) : undefined;
 	const cleanup =
 		returned?.type === 'ReturnStatement'
-			? (returned.argument as AnyNode | undefined)
+			? returned.argument
 			: body?.type !== 'BlockStatement'
 				? body
 				: undefined;
 	const cleanupStatements =
-		cleanup && isFunctionExpressionLike(cleanup)
+		isFunctionExpressionNode(cleanup)
 			? handlerStatementsField(cleanup, state).handlerStatements
 			: undefined;
 	if (!cleanupStatements) return { statements };
@@ -3341,31 +3302,22 @@ function behaviorStatementsField(
 }
 
 function handlerStatementsField(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): Pick<SemanticEvent, 'handlerStatements'> {
-	const handlerStatements = node && state.nativeFacts && nativeCollectors(state.nativeFacts).handlerStatements(node as never);
+	const handlerStatements = node && state.nativeFacts && nativeCollectors(state.nativeFacts).handlerStatements(node);
 	return handlerStatements ? { handlerStatements } : {};
 }
 
-function handlerParameterNames(node: AnyNode): string[] {
-	if (
-		node.type !== 'ArrowFunctionExpression' &&
-		node.type !== 'FunctionExpression' &&
-		node.type !== 'FunctionDeclaration'
-	) {
-		return [];
-	}
-
-	return asNodes(node.params).flatMap((parameter) => {
-		const name = getIdentifierName(parameter);
-		return name ? [name] : [];
-	});
+function handlerParameterNames(node: Node): string[] {
+	return isFunctionNode(node)
+		? node.params.flatMap((parameter) => getIdentifierName(parameter) ?? [])
+		: [];
 }
 
 function invalidEventHandlerExpression(
 	attributeName: string,
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): SemanticGraphDiagnostic | null {
 	const invalid = firstInvalidEventHandlerExpression(node);
@@ -3392,11 +3344,11 @@ function invalidEventHandlerExpression(
 // `onClick={cart.add}` where `cart` holds a class instance: the method crosses to the browser as nothing.
 function stateMethodHandlerDiagnostic(
 	attributeName: string,
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): SemanticGraphDiagnostic | null {
 	const reference = unwrapTypeAssertion(
-		node?.type === 'ChainExpression' ? (node.expression as AnyNode) : node,
+		node?.type === 'ChainExpression' ? (node.expression) : node,
 	);
 	if (reference?.type !== 'MemberExpression') return null;
 	const held = stateClassValueAt(reference, state);
@@ -3409,21 +3361,9 @@ function stateMethodHandlerDiagnostic(
 	});
 }
 
-function firstInvalidEventHandlerExpression(node: AnyNode | undefined): AnyNode | null {
-	if (!node) return null;
-
-	if (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	) {
-		return null;
-	}
-
-	if (getIdentifierName(node)) return null;
-	if (node.type === 'MemberExpression') return null;
-
-	return node;
+function firstInvalidEventHandlerExpression(node: Node | undefined): Node | null {
+	if (!node || isFunctionNode(node) || getIdentifierName(node)) return null;
+	return node.type === 'MemberExpression' ? null : node;
 }
 
 /**
@@ -3434,48 +3374,23 @@ function firstInvalidEventHandlerExpression(node: AnyNode | undefined): AnyNode 
  * `handler` another component declares above it.
  */
 function localFunctionValueSource(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
-): { readonly node: AnyNode; readonly source: string; readonly span?: SourceSpan } | null {
-	const declarationStart = resolvedDeclarationStart(node, state);
-	if (declarationStart === null) return null;
-	const binding = state.graph.localBindings.find(
-		(item) => item.sourceSpan?.start === declarationStart && item.kind === 'function',
-	);
-	if (!binding) return null;
-
-	const valueNode = localFunctionValueNode(declarationStart, state);
-	if (!valueNode) return null;
+): { readonly node: FunctionNode; readonly source: string; readonly span: SourceSpan } | null {
+	const declaration = resolvedDeclaration(node, state);
+	const binding =
+		declaration &&
+		state.graph.localBindings.find(
+			(item) => item.sourceSpan?.start === declaration.start && item.kind === 'function',
+		);
+	const valueNode = binding && declaredValue(declaration, state.semantic());
+	if (!isFunctionNode(valueNode)) return null;
 
 	return {
 		node: valueNode,
 		source: expressionSource(valueNode, state.source),
 		span: sourceSpan(valueNode, state.filename),
 	};
-}
-
-function localFunctionValueNode(declarationStart: number, state: WalkState): AnyNode | null {
-	const ast = ownedModuleAst(state, state.source, state.filename);
-	let found: AnyNode | null = null;
-
-	walkNode(ast, (node) => {
-		if (found) return;
-		if (node.type === 'FunctionDeclaration') {
-			if ((node.id as AnyNode | undefined)?.start === declarationStart) found = node;
-			return;
-		}
-		if (node.type !== 'VariableDeclarator') return;
-		const id = node.id as AnyNode | undefined;
-		const init = node.init as AnyNode | undefined;
-		if (
-			id?.start === declarationStart &&
-			(init?.type === 'ArrowFunctionExpression' || init?.type === 'FunctionExpression')
-		) {
-			found = init;
-		}
-	});
-
-	return found;
 }
 
 function syncPolicyBranches(policy: SemanticSyncPolicy): ReadonlyArray<SemanticSyncPolicyBranch> {

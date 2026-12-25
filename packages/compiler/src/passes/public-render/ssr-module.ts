@@ -6,7 +6,6 @@ import {
 	type ProtocolBranchIdrefSite,
 } from '@markless/serializer/protocol';
 import type { PublicRenderModuleInput, SemanticMarkupChunk } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
 import {
 	collectSsrAsyncRunnerDefinitions,
 	collectSsrAsyncRunners,
@@ -462,7 +461,7 @@ export function emitPublicSsrRenderModule(
 			[rootInfo.componentName, 'marklessRenderSsr'],
 			...sameModuleSsrComponentNames(
 				input,
-				parseModule(input.source.source, input.source.filename) as unknown as AnyNode,
+				parseModule(input.source.source, input.source.filename),
 				rootInfo.componentName,
 			).map((name) => [name, ssrComponentFunctionName(name)] as [string, string]),
 		]),
@@ -614,6 +613,24 @@ function unfoldedSharedSeedLines(input: PublicRenderModuleInput): string[] {
 	});
 }
 
+/** Whether a component of this file places its own children, however deep, inside one that sets shared state; an imported one answers for itself. */
+function seedsAroundChildren(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	within: ReadonlyArray<string> = [],
+): boolean {
+	if (within.includes(componentName)) return false;
+	return childrenProjectionChain(input.renderData.chunks, componentName, () => '').some(({ componentEdgeId }) => {
+		const edge = input.semanticGraph.componentEdges.find(({ id }) => id === componentEdgeId);
+		return (
+			!!edge &&
+			(!!edge.importSource ||
+				componentSharedSeeds(input, edge.childComponentName).length > 0 ||
+				seedsAroundChildren(input, edge.childComponentName, [...within, componentName]))
+		);
+	});
+}
+
 function childSurfaceArgs(
 	edge: { readonly childComponentName: string; readonly importKind?: string; readonly importSource?: string; readonly importedName?: string },
 	referenceByName: ReadonlyMap<string, string>,
@@ -638,10 +655,25 @@ function childrenWidgetRootMarkerLines(
 		references.map((entry) => [componentReferenceKey(entry.componentName, entry.importSource), entry.localName]),
 	);
 	const edgeById = new Map(input.semanticGraph.componentEdges.map((edge) => [edge.id, edge]));
-	return components.flatMap(([componentName, functionName]) => {
+	const functionNames = new Map(components);
+	// A marker asks the ones of the components it places its children in, so those are written first.
+	const ordered = new Set<string>();
+	const order = (componentName: string, within: ReadonlyArray<string>) => {
+		if (ordered.has(componentName) || within.includes(componentName)) return;
+		for (const { componentEdgeId } of childrenProjectionChain(input.renderData.chunks, componentName, () => '')) {
+			const edge = edgeById.get(componentEdgeId);
+			if (edge && !edge.importSource && functionNames.has(edge.childComponentName))
+				order(edge.childComponentName, [...within, componentName]);
+		}
+		ordered.add(componentName);
+	};
+	for (const [componentName] of components) order(componentName, []);
+	return [...ordered].flatMap((componentName) => {
+		const functionName = functionNames.get(componentName)!;
 		const chain = childrenProjectionChain(input.renderData.chunks, componentName, (edgeId) =>
 			componentEdgeInstanceSegment(edgeById.get(edgeId), input.semanticGraph.componentEdges),
 		);
+		const handsOnHere = chain.some(({ componentEdgeId }) => !edgeById.get(componentEdgeId)?.importSource);
 		const line = childrenWidgetRootMarkerLine(
 			chain.map((link) => ({
 				instancePath: link.instancePath,
@@ -652,7 +684,18 @@ function childrenWidgetRootMarkerLines(
 			})),
 			functionName,
 		);
-		return line ? [line] : [];
+		// The component's own block was written before the ones it asks, so its families are stated again here.
+		const roots = handsOnHere
+			? widgetRootMarkerLine(
+					widgetRootDefinitionIds(input, componentName),
+					functionName,
+					chain.flatMap(({ componentEdgeId }) => {
+						const edge = edgeById.get(componentEdgeId);
+						return (edge && childSurfaceArgs(edge, referenceByName)) ?? [];
+					}),
+				)
+			: null;
+		return [roots, line].flatMap((each) => (each ? [each] : []));
 	});
 }
 
@@ -1262,9 +1305,9 @@ function emitSsrDataLines(
 			edge.id,
 			`${component},${declaredName ? JSON.stringify(declaredName) : 'undefined'}`,
 		);
-		// A same-module child answers at compile time; an imported one is asked
-		// through the marker the compiler stamped on its render function.
-		const seedCall = edge.importSource
+		// A same-module child that seeds answers at compile time; an imported one, or one that
+		// places its children inside another component, is asked through the marker on its render function.
+		const seedCall = edge.importSource || seedsAroundChildren(input, edge.childComponentName)
 			? `await marklessSsrSeedChild(${component},${declaredName ? JSON.stringify(declaredName) : 'undefined'},marklessSsrChildProps,marklessSsrRenderContext,marklessSsrSeeds);`
 			: componentSharedSeeds(input, edge.childComponentName).length > 0
 				? `await ${childSurface}?.renderSsr?.(marklessSsrChildProps,{...marklessSsrRenderContext,marklessSharedSeeds:marklessSsrSeeds});`

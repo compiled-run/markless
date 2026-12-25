@@ -141,7 +141,7 @@ Recorded full build medians, excluding separate SEO generation: ordinary docs 27
 
 ### 10. Specifications and goal documents
 
-Working-tree changes also exist in `specs/framework/06-runtime-resumer.md` and `10-render-architecture.md`. Verify their current wording against the accepted nonblocking ESM implementation using the spec-maintenance skill before editing or declaring reconciliation complete.
+Working-tree changes also exist in `docs/specs/framework/06-runtime-resumer.md` and `10-render-architecture.md`. Verify their current wording against the accepted nonblocking ESM implementation using the spec-maintenance skill before editing or declaring reconciliation complete.
 
 GOAL.md now makes usable-interaction performance primary. Its 20% first-use median improvement is a working target introduced while rewriting the plan, not an achieved result or an owner-supplied numeric requirement. BENCHMARK-DEMO.md expands comparison beyond Qwik. The new benchmark has no implementation or deployment yet.
 
