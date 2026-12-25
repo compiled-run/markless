@@ -15,7 +15,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 function expectConveysFacts(phrase: string, conveys: Conveys) {

@@ -237,6 +237,7 @@
 		"packages/router/test/vite/route-css.test.ts",
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
+		"packages/router/test/vite/rows-of-asked-values.test.ts",
 		"packages/router/test/vite/rows-rendered-in-browser.test.ts",
 		"packages/router/test/vite/same-address.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
@@ -469,6 +470,12 @@
 				"peakMb": 1745,
 				"run": "44705540466",
 				"why": "builds the music-player demo under its own demo lock, not the build slot, and serves it"
+			},
+			{
+				"test": "packages/bundler/test/prerender-wake-try.test.ts",
+				"peakMb": 1413,
+				"run": "51698889999",
+				"why": "builds through execFile, outside the build slot"
 			},
 			{
 				"test": "packages/bundler/test/render-order-sweep.test.ts",

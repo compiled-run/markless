@@ -1,6 +1,6 @@
 import { DURABLE_ERROR_FIELDS } from '@markless/serializer';
 import type { SemanticGraphBinding, SemanticGraphDependency } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { BinaryExpression, Node } from 'yuku';
 import { expressionSource } from '../../ast/source.ts';
 import { catchErrorFieldLostDiagnostic } from './diagnostics.ts';
 import type { GraphReadScope } from './composite-reads.ts';
@@ -43,7 +43,7 @@ export function catchErrorScope(
 				state.graph.diagnostics.push(
 					catchErrorFieldLostDiagnostic({
 						source: expressionSource(node, state.source) ?? '',
-						binding: test ? (expressionSource(test.left as AnyNode, state.source) ?? '') : lost!.name,
+						binding: test ? expressionSource(test.left, state.source) : lost!.name,
 						reads: test ? { instanceof: true } : lost!.field === null ? { whole: true } : { field: lost!.field },
 						...(child ? { child } : {}),
 						node,
@@ -64,9 +64,9 @@ type CaughtErrorScope = {
 };
 
 export type CaughtErrorPart = {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly reads: ReadonlyArray<{ readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>;
-	readonly instanceofs: ReadonlyArray<AnyNode>;
+	readonly instanceofs: ReadonlyArray<BinaryExpression>;
 	readonly fields: CatchErrorFields;
 };
 
@@ -102,7 +102,7 @@ function keepCatchErrorCell(boundaryId: string, cell: SemanticGraphBinding, stat
 
 // A component prop worked out from a `@catch (error)` binding resolves in a scope where the error reads the boundary's error cell.
 export function catchErrorPropScope(
-	expression: AnyNode,
+	expression: Node,
 	scope: GraphReadScope,
 	state: WalkState,
 ): (CaughtErrorScope & Pick<CaughtErrorPart, 'instanceofs' | 'fields'>) | null {

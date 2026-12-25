@@ -107,6 +107,43 @@ test('an @if passed as children mints when the row item decides it, and warns wh
 	}
 });
 
+test('the warning for such an @if says first which rows keep the old content, and names only fixes that work there', async () => {
+	const warn = async (row: string) => {
+		const compiled = await compilePage(`<ul>@for (const row of rows; key row.id) { ${row} }</ul>`);
+		const found = compiled.publicRenderPlan.diagnostics.filter(
+			(entry) => entry.code === KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE,
+		);
+		expect(found).toHaveLength(1);
+		return { message: found[0]!.message, fix: found[0]!.suggestions![0]!.message };
+	};
+	const own = 'Move the @if into a component of its own';
+	const around = 'Or put the @if around <Frame>';
+
+	const byPage = await warn(`<li><Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
+	expect(byPage.message).toMatch(
+		/^When `chosen === 'a'` changes, only the last row of this @for over row changes, and the other rows keep showing the old content of the @if \(chosen === 'a'\) inside <Frame>\. /,
+	);
+	expect(byPage.message).toContain('silently ignore every new one');
+	expect(byPage.fix).toContain(own);
+	expect(byPage.fix).toContain(around);
+
+	const byBoth = await warn(`<li><Frame>@if (row.id === chosen) { <em>on</em> } @else { <b>off</b> }</Frame></li>`);
+	expect(byBoth.message).toMatch(/^When `row\.id === chosen` or a value it shows changes, every row of this @for over row keeps showing the old content /);
+	expect(byBoth.fix).toContain(around);
+
+	for (const [row, start] of [
+		[`<li><Frame>@if (row.on) { <em>{chosen}</em> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
+		[`<li><Frame>@if (row.on) { <button onClick={() => chosen = row.id}>on</button> } @else { <b>off</b> }</Frame></li>`, 'When `row.on`'],
+		[`<Frame>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</Frame>`, "When `chosen === 'a'` changes, only the last row"],
+		[`<li><Frame><q>@if (chosen === 'a') { <em>on</em> } @else { <b>off</b> }</q></Frame><Cell label={row.label} /></li>`, "When `chosen === 'a'` changes, only the last row"],
+	] as const) {
+		const warned = await warn(row);
+		expect(warned.message.startsWith(start)).toBe(true);
+		expect(warned.fix).toContain(own);
+		expect(warned.fix).not.toContain(around);
+	}
+});
+
 // A test over page state flips per row from the row template, so the row can grow too.
 test('a row holding an @if over page state mints and stays silent', async () => {
 	const compiled = await compilePage(
