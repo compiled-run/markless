@@ -204,6 +204,7 @@ for (const mode of ['CSR', 'SSR'] as const)
 				const { container } = await (mode === 'CSR' ? render(Nested) : renderSSR(Nested));
 				await poll(() => text(container, '[data-days]')).toBe('9');
 
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 				click(container, selector);
 				await poll(() => text(container, '[data-inner-failed]')).toBe('could not save 9');
 				expect(container.querySelector('[data-outer-failed]')).toBeNull();
@@ -236,6 +237,7 @@ for (const mode of ['CSR', 'SSR'] as const)
 					: renderSSR(UnknownHandlers));
 				await poll(() => text(container, '[data-days]')).toBe('9');
 
+				await poll(() => container.querySelector(selector)).not.toBeNull();
 				click(container, selector);
 				await poll(() => text(container, failed)).toBe('could not save 9');
 				expect(container.querySelectorAll('[data-outer-failed], [data-inner-failed], [data-relay-failed]')).toHaveLength(1);
