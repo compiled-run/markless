@@ -135,6 +135,9 @@ for (const [name, browserType] of [
 
 		const open = async (path: string) => {
 			const page = await browser.newPage();
+			// Playwright's Linux WebKit now and then reads a whole 200 image answer as empty, on any page; handing it the server's answer avoids that.
+			if (name === 'webkit')
+				await page.route('**/dot.png*', async (route) => route.fulfill({ response: await route.fetch() }));
 			const errors: string[] = [];
 			page.on('pageerror', (error) => errors.push(String(error)));
 			const requests = new Map<string, string>();
