@@ -797,6 +797,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly moduleId?: string;
 	readonly exports: ReadonlyArray<ModuleGraphInterfaceExport>;
 	readonly reexports?: ReadonlyArray<ModuleGraphInterfaceReexport>;
+	/** Exported names nothing else here lists, such as those of `export { Card }` or `export const Row = Card`. */
+	readonly otherExports?: ReadonlyArray<string>;
 	readonly linkedComponents?: ReadonlyArray<ModuleGraphInterfaceLinkedComponent>;
 	readonly sharedDefinitions?: ReadonlyArray<ModuleGraphInterfaceSharedDefinition>;
 	/** This module or one it imports serves async computeds; `held` when a reader pairs one with an input of its key. */
@@ -2194,6 +2196,8 @@ export type SemanticOverlay = {
 
 export type SemanticLocalBinding = {
 	readonly name: string;
+	/** The component whose body declares it; absent at module scope. */
+	readonly componentName?: string;
 	readonly kind: 'function' | 'class-instance' | 'dom-node' | 'non-serializable-constant';
 	readonly declarationKind?: SemanticGraphBinding['declarationKind'];
 	readonly sourceSpan?: SourceSpan;
