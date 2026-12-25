@@ -1,6 +1,7 @@
 // Runs the post-order generateBundle hook: fails closed on any linked child the
 // pass could not classify, then finalizes the client bundle.
 import type { MarklessBuildMetadataBundle } from '../build/build-metadata.ts';
+import type { BuildFactAsset } from '../build/build-manifests.ts';
 import { type FinalizeBundleContext, finalizeBundle } from '../build/bundle-finalize.ts';
 import type { ContentHashNameOptions } from '../build/content-hash-names.ts';
 import type { PackOwnership } from '../build/native-packing.ts';
@@ -22,6 +23,7 @@ export async function generateBundleHook(
 	bundle: MarklessBuildMetadataBundle & Record<string, unknown>,
 	names: ContentHashNameOptions = {},
 	packs?: PackOwnership,
+	emitBuildFact?: (asset: BuildFactAsset) => void,
 ) {
 	const { internalOptions, linkedChildren } = ctx;
 	const { moduleMetadata, executionLogEmittedIds } = ctx.state;
@@ -47,5 +49,6 @@ export async function generateBundleHook(
 		hashCharacters: names.hashCharacters,
 		assetFileNames: names.assetFileNames,
 		packs,
+		emitBuildFact,
 	});
 }
