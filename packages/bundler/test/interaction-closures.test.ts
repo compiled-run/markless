@@ -1502,3 +1502,78 @@ describe('a component whose literal props rule out an arm', () => {
 		expect(byKind.get('render')!.filter((id) => id.includes('gloss.tsrx?'))).toEqual([]);
 	});
 });
+
+describe('the code a refresh after a save runs', () => {
+	const file = `${root}/pages/notes.tsrx`;
+	const refresh = ['fns/busy-elements', 'fns/async-refresh'].map(runtime);
+	const firstUse = (runtimeModuleIds: string[]) => ({ symbolIds: ['symbol:0'], runtimeModuleIds });
+	const consumersFor = (use: ReturnType<typeof firstUse> | 'unknown', sendsRequests?: true) => {
+		const resume = `${file}?markless-resume`;
+		const plain = (id: string, dynamicDependencies: string[] = []) =>
+			[id, { dependencies: [], dynamicDependencies, source: id }] as const;
+		const modules = new Map<string, InteractionClosureModule>([
+			[resume, { dependencies: [runtime('fns/async-plane')], source: file }],
+			[symbol(file, 'symbol:0'), { dependencies: [], source: file }],
+			plain(runtime('fns/async-plane'), refresh),
+			...refresh.map((id) => plain(id)),
+		]);
+		const map = demandMap({
+			actions: [
+				{
+					hostNodeId: 'h1',
+					eventName: 'submit',
+					recordKind: 'event',
+					recordKinds: ['event'],
+					payloadRecordIds: [],
+					runtimeModuleIds: [],
+					firstUse: use,
+				},
+			],
+			unknown: ['web/fns/async-plane', 'web/fns/busy-elements', 'web/fns/async-refresh'],
+		});
+		const saving = { ...map, ...(sendsRequests ? { sendsRequests } : {}) };
+		const [closures] = computeInteractionClosures({
+			root,
+			modules,
+			routes: new Map([['pages/notes.tsrx', [resume, symbol(file, 'symbol:0')]]]),
+			demand: [{ source: resume, map: saving }],
+		});
+		const modulesOf = (reveal: boolean) =>
+			closures!.consumers
+				.filter((consumer) => (consumer.kind === 'reveal') === reveal)
+				.flatMap((consumer) => consumer.modules);
+		return { start: modulesOf(false), later: modulesOf(true) };
+	};
+
+	test('is fetched once the page has settled where a control can cause a refresh', () => {
+		const { start, later } = consumersFor(
+			firstUse(['web/fns/async-plane', 'web/fns/busy-elements', 'web/fns/async-refresh']),
+		);
+		expect(start).toContain(symbol(file, 'symbol:0'));
+		for (const id of refresh) {
+			expect(start).not.toContain(id);
+			expect(later).toContain(id);
+		}
+	});
+
+	test('is not fetched ahead where every control is known to cause none', () => {
+		const { start, later } = consumersFor(firstUse([]));
+		for (const id of refresh) expect([...start, ...later]).not.toContain(id);
+	});
+
+	test('is fetched ahead where a handler only sends a request', () => {
+		const { start, later } = consumersFor(firstUse([]), true);
+		for (const id of refresh) {
+			expect(start).not.toContain(id);
+			expect(later).toContain(id);
+		}
+	});
+
+	test('is still fetched ahead where a control could not be classified', () => {
+		const { start, later } = consumersFor('unknown');
+		for (const id of refresh) {
+			expect(start).not.toContain(id);
+			expect(later).toContain(id);
+		}
+	});
+});

@@ -3702,6 +3702,8 @@ export type RuntimeDemandClass = 'plain-ssr' | 'prerender';
 export type RuntimeDemandMapArtifact = {
 	readonly passId: 'runtime-demand-map';
 	readonly version: 1;
+	/** Some handler here may send a request, after which every async value on the page loads again. */
+	readonly sendsRequests?: true;
 	readonly recordKinds: ReadonlyArray<{
 		readonly kind: RuntimeDemandMapRecordKind;
 		readonly replaced: boolean;
