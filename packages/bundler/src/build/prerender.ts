@@ -1,8 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
-import { pathToFileURL } from 'node:url';
 import type { Plugin } from 'rolldown';
+import { fileUrlFor } from '../file-url.ts';
 import {
 	assemblePrerenderPageParts,
 	renderSsrOutput,
@@ -349,8 +349,8 @@ export function planArmEmission(
 	return {
 		emission: {
 			html: `${templateHtml}${planScript}`,
-			planBytes: Buffer.byteLength(planScript, 'utf8'),
-			templateBytes: Buffer.byteLength(templateHtml, 'utf8'),
+			planBytes: new TextEncoder().encode(planScript).length,
+			templateBytes: new TextEncoder().encode(templateHtml).length,
 			plan,
 			skipped,
 		},
@@ -794,7 +794,7 @@ export async function withBuiltPrerenderPage<T>(
 		});
 		await build.close();
 
-		const moduleUrl = `${pathToFileURL(join(temporaryDirectory, 'prerender.js')).href}?build=${Date.now()}`;
+		const moduleUrl = `${fileUrlFor(join(temporaryDirectory, 'prerender.js'))}?build=${Date.now()}`;
 		const built = (await import(moduleUrl)) as { readonly default?: SsrRenderable };
 		if (!built.default) throw new Error('MARKLESS_PRERENDER_ENTRY_MISSING');
 		return await read(built.default);
