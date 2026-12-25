@@ -18,6 +18,8 @@ import {
 import type { SemanticGraphDiagnostic } from '../../artifacts.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
+import { moduleConstantInitializer } from './collect-state.ts';
+import { constantPropValue, mutatedModuleNames } from './constant-props.ts';
 import {
 	repeatCollectionUndeclaredDiagnostic,
 	repeatCollectionUnreadableDiagnostic,
@@ -111,7 +113,7 @@ export function collectKeyedRepeat(node: AnyNode, state: WalkState): number | nu
 		);
 		return null;
 	}
-	if (isIndexKey && indexName) {
+	if (isIndexKey && indexName && !isFixedCollection(collectionNode, collectionSource, state)) {
 		state.graph.diagnostics.push(
 			repeatKeyIsIndexDiagnostic({
 				node,
@@ -376,6 +378,21 @@ function sharedInstanceRepeatUnresolvedDiagnostic(input: {
  * expression whose root is not a plain identifier chain - a call, a literal, an
  * index into something computed - has no binding to judge and is left alone.
  */
+// Constant data, or a module `const` nothing in the module writes through: its rows never move.
+function isFixedCollection(node: AnyNode, source: string, state: WalkState): boolean {
+	if (repeatRowBindsName(source, state)) return false;
+	if (constantPropValue(node, state).value.ok) return true;
+	const root = staticRootIdentifier(node);
+	const name = getIdentifierName(root);
+	if (!root || !name || typeof root.start !== 'number') return false;
+	const symbolId = resolvedSymbolAt(state.semantic(), root.start);
+	return (
+		symbolId !== null &&
+		!mutatedModuleNames(state).has(name) &&
+		moduleConstantInitializer(name, symbolId, state) !== undefined
+	);
+}
+
 function undeclaredCollectionRoot(
 	collectionNode: AnyNode,
 	collectionSource: string,
@@ -391,7 +408,7 @@ function undeclaredCollectionRoot(
 }
 
 /** The identifier a static member chain is rooted in, or null for any other shape. */
-function staticRootIdentifier(node: AnyNode): AnyNode | null {
+export function staticRootIdentifier(node: AnyNode): AnyNode | null {
 	let current = unwrapTypeAssertion(node);
 
 	while (current?.type === 'MemberExpression' && current.computed !== true) {

@@ -45,7 +45,7 @@ jobs:
                   # Pinned with the `rules` script: 0.3.45 writes .claude/skills/.ruler-managed.json, which reads as drift.
                   pnpm dlx @intellectronica/ruler@0.3.44 apply
                   # Compare against the index so a pre-commit run with correctly staged files passes; in CI the index is HEAD.
-                  DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills .mcp.json .codex/config.toml; git ls-files --others --exclude-standard -- AGENTS.md CLAUDE.md .claude/skills .codex/skills .mcp.json .codex/config.toml)"
+                  DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills; git ls-files --others --exclude-standard -- AGENTS.md CLAUDE.md .claude/skills .codex/skills)"
                   if [ -n "$DRIFT" ]; then
                       echo "::error::Committed agent files are out of sync with .ruler/. Run 'pnpm rules' and commit the result."
                       echo "$DRIFT"
@@ -108,52 +108,14 @@ jobs:
             - name: Validate the CI workflow structure
               run: node scripts/ci/check-workflow.mjs .github/workflows/ci.yml
 
-            # The wrapper, not raw tsc: family source imports .tsrx, which only
-            # the typescript-plugin's tsc entry resolves.
+            # TypeScript 7.1 over the root and website/, reading .tsrx through @tsrx/content-mapper.
             - name: Typecheck
               run: pnpm typecheck
 
             - name: Lint
               run: pnpm exec vp check --no-fmt
 
-    # The same type gate on TypeScript 7.1, which reads .tsrx through
-    # @tsrx/content-mapper and the strict compiler the tsconfigs name. It runs
-    # beside `typecheck`, not instead of it, until 7.1 is stable and the two
-    # have agreed for a while; also checks website/. Known 7.x gaps:
-    # https://github.com/tsrx-org/tsrx/issues/136
-    typecheck-ts7:
-        if: github.event_name != 'pull_request'
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
-        timeout-minutes: 10
-        env:
-            NPM_CONFIG_AUDIT: 'false'
-            NPM_CONFIG_FUND: 'false'
-            NPM_CONFIG_PREFER_OFFLINE: 'true'
-            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-            PUPPETEER_SKIP_DOWNLOAD: '1'
-            CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
-
-        steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
-
-            - uses: pnpm/action-setup@v4
-              with:
-                  version: 10.33.2
-
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: 24
-                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
-
-            - name: Install Markless dependencies
-              run: pnpm install --frozen-lockfile
-
-            - name: Typecheck on TypeScript 7.1
-              run: pnpm typecheck:ts7
-
-            # The site's component and page tests (about 6 s); its tooling tests ride the website-boxes lane.
+            # The site's component and page tests (about 30 s); its tooling tests ride the website-boxes lane.
             - name: Run the website tests
               run: pnpm --dir website exec vp test run --project website
 
@@ -173,7 +135,6 @@ jobs:
             image_os: ${{ steps.unit.outputs.image_os }}
             key_unit: ${{ steps.unit.outputs.key }}
             key_browser: ${{ steps.browser.outputs.key }}
-            key_completion_matrix: ${{ steps.completion_matrix.outputs.key }}
             key_boxes_bundler: ${{ steps.boxes_bundler.outputs.key }}
             key_boxes_router: ${{ steps.boxes_router.outputs.key }}
             key_boxes_music_player: ${{ steps.boxes_music_player.outputs.key }}
@@ -203,13 +164,6 @@ jobs:
               uses: ./.github/actions/lane-hash
               with:
                   lane: browser
-                  probe: 'false'
-
-            - name: Name the completion-matrix lane key
-              id: completion_matrix
-              uses: ./.github/actions/lane-hash
-              with:
-                  lane: completion-matrix
                   probe: 'false'
 
             - name: Name the boxes-bundler lane key
@@ -515,9 +469,8 @@ jobs:
                   path: ${{ runner.temp }}/unit-budget/measurement.json
                   if-no-files-found: error
 
-    # The real-Chromium browser and @markless/ui projects, each split by test file across three runners.
-    # @markless/ui runs 670 s of files serially, 125 s of it in one conformance file; on one shard it
-    # made that shard a 15-minute run while the other took under 3.
+    # The real-Chromium browser and @markless/ui projects, each in jobs of its own. Both run their files one at a
+    # time: about 1,340 s of files for browser and 750 s for ui, so a third ui job would not end the lane sooner.
     browser:
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
@@ -531,7 +484,12 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: ['1/3', '2/3', '3/3']
+                include:
+                    - { project: browser, shard: 1/3 }
+                    - { project: browser, shard: 2/3 }
+                    - { project: browser, shard: 3/3 }
+                    - { project: ui, shard: 1/2 }
+                    - { project: ui, shard: 2/2 }
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -602,83 +560,14 @@ jobs:
               timeout-minutes: 10
               run: pnpm --dir packages/vitest-browser exec playwright install chromium
 
-            - name: Run browser tests
+            - name: Run the ${{ matrix.project }} project's tests
               if: steps.lane.outputs.run == 'true'
-              run: pnpm exec vp test --project browser --shard=${{ matrix.shard }}
-
-            - name: Run the @markless/ui browser project
-              if: steps.lane.outputs.run == 'true'
-              run: pnpm exec vp test --project ui --shard=${{ matrix.shard }}
+              run: pnpm exec vp test --project ${{ matrix.project }} --shard=${{ matrix.shard }}
 
             # The checked-in @markless/ui API manifest matches the family sources; the lane key hashes packages/headless/**.
             - name: Check the @markless/ui API manifest
-              if: steps.lane.outputs.run == 'true' && (matrix.shard == '1/3')
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/2'
               run: pnpm --dir packages/headless/components api:check
-
-    # Packaged editor completion matrix: builds the CJS plugin bundles, so it
-    # owns a runner instead of serializing behind the test suites.
-    completion-matrix:
-        if: github.event_name != 'pull_request'
-        runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
-        outputs:
-            run: ${{ steps.lane.outputs.run }}
-            key: ${{ steps.lane.outputs.key }}
-        permissions:
-            contents: read
-            # The lane probe reads the merge queue's CI run for this commit.
-            actions: read
-        timeout-minutes: 20
-        env:
-            NPM_CONFIG_AUDIT: 'false'
-            NPM_CONFIG_FUND: 'false'
-            NPM_CONFIG_PREFER_OFFLINE: 'true'
-            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-            PUPPETEER_SKIP_DOWNLOAD: '1'
-            CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
-
-        steps:
-            - uses: actions/checkout@v4
-              with:
-                  persist-credentials: false
-
-            # Before any install, so the content hash sees a clean checkout.
-            - name: Decide whether this lane's inputs already went green
-              id: lane
-              uses: ./.github/actions/lane-hash
-              with:
-                  lane: completion-matrix
-
-            - uses: pnpm/action-setup@v4
-              if: steps.lane.outputs.run == 'true'
-              with:
-                  version: 10.33.2
-
-            - uses: actions/setup-node@v4
-              if: steps.lane.outputs.run == 'true'
-              with:
-                  node-version: 24
-                  cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
-
-            - name: Install Markless dependencies
-              if: steps.lane.outputs.run == 'true'
-              run: pnpm install --frozen-lockfile
-
-            - name: Run packaged editor completion matrix
-              if: steps.lane.outputs.run == 'true'
-              run: pnpm --dir packages/typescript-plugin test:completion-matrix
-
-            # Green marker under this lane's content hash: an identical tree
-            # skips the lane next time. A failed run never reaches this step.
-            - name: Mark the completion-matrix lane complete
-              if: steps.lane.outputs.run == 'true'
-              run: echo ok > completion-matrix-completed.txt
-
-            - name: Save the completion-matrix lane marker
-              if: steps.lane.outputs.run == 'true'
-              uses: actions/cache/save@v4
-              with:
-                  key: ${{ steps.lane.outputs.key }}
-                  path: completion-matrix-completed.txt
 
     # Bundler pipeline boxes. Boxes drive a real browser through @async/witness,
     # so every box lane installs the cached Chromium too. The receipts this lane
@@ -1448,7 +1337,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  for lane in unit browser completion-matrix boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
+                  for lane in unit browser boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
                   names=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${{ needs.lanes.outputs.queue_run }}/artifacts?per_page=100" --jq '[.artifacts[].name] | join(" ")')
                   echo "artifacts=$names" >> "$GITHUB_OUTPUT"
 
@@ -1463,12 +1352,6 @@ jobs:
               with:
                   key: ${{ needs.lanes.outputs.key_browser }}
                   path: browser-completed.txt
-
-            - name: Carry the completion-matrix lane marker
-              uses: actions/cache/save@v4
-              with:
-                  key: ${{ needs.lanes.outputs.key_completion_matrix }}
-                  path: completion-matrix-completed.txt
 
             - name: Fetch the boxes-bundler receipts the merge queue's run wrote
               id: receipts_boxes_bundler
@@ -1686,12 +1569,10 @@ jobs:
         needs:
             [
                 typecheck,
-                typecheck-ts7,
                 lanes,
                 unit,
                 unit-budget,
                 browser,
-                completion-matrix,
                 boxes-bundler,
                 boxes-router,
                 boxes-music-player,
@@ -1701,6 +1582,7 @@ jobs:
                 demo-boxes,
                 build-scale,
                 build-warnings,
+                package-manager-matrix,
             ]
         if: always()
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
@@ -1725,8 +1607,6 @@ jobs:
               env:
                   EVENT: ${{ github.event_name }}
                   QUEUE_ONLY_RESULTS: >-
-                      typecheck-ts7=${{needs.typecheck-ts7.result}}
-                      completion-matrix=${{needs.completion-matrix.result}}
                       boxes-bundler=${{needs.boxes-bundler.result}}
                       boxes-router=${{needs.boxes-router.result}}
                       boxes-music-player=${{needs.boxes-music-player.result}}
@@ -1734,6 +1614,7 @@ jobs:
                       demo-boxes=${{needs.demo-boxes.result}}
                       build-scale=${{needs.build-scale.result}}
                       build-warnings=${{needs.build-warnings.result}}
+                      package-manager-matrix=${{needs.package-manager-matrix.result}}
               run: |
                   results="${{ join(needs.*.result, ',') }}"
                   echo "lane results: $results"
@@ -1901,8 +1782,7 @@ jobs:
     # Separate from `test` on purpose. The CLI workspace matrix needs npm, pnpm,
     # yarn (via corepack) and bun all on PATH and runs real installs, so it
     # gets its own toolchain and its own 20 minutes instead of slowing the main
-    # suite. It is blocking, because the whole point of the workspace-detection
-    # work is the behavior only a real install can show.
+    # suite. `test` needs it, so a failure stops the merge.
     package-manager-matrix:
         if: github.event_name != 'pull_request'
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
@@ -1925,7 +1805,8 @@ jobs:
 
             - uses: actions/setup-node@v4
               with:
-                  node-version: 24
+                  # The oldest Node.js a new app runs on, as packages/cli/src/node-version.ts says.
+                  node-version: 22.22.0
                   cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
 
             - uses: oven-sh/setup-bun@v2
@@ -2105,9 +1986,9 @@ jobs:
                   bench=true
                   if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
                     changed=$(git diff --name-only "$base" HEAD)
-                    # Skip benchmarking only when every changed file is docs, specs or the docs site, none
+                    # Skip benchmarking only when every changed file is docs or the docs site, none
                     # of which the benchmark app is built from.
-                    if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(specs/|docs/|website/|\.claude/|\.codex/|LICENSE$|.*\.md$)'; then
+                    if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(docs/|website/|\.claude/|\.codex/|LICENSE$|.*\.md$)'; then
                       bench=false
                     fi
                   fi

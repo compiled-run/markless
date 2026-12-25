@@ -268,7 +268,7 @@ export function branchArmIndexSource(
 	testSource: string | undefined,
 ): string {
 	return branch.armTests
-		? `(()=>{const marklessArmValue=(${testSource});const marklessArmTests=${JSON.stringify(branch.armTests)};const marklessArmMatch=marklessArmTests.findIndex((marklessTest)=>marklessTest!==null&&Object.is(marklessTest,marklessArmValue));return marklessArmMatch===-1?Math.max(0,marklessArmTests.indexOf(null)):marklessArmMatch;})()`
+		? `(()=>{const marklessArmValue=(${testSource});const marklessArmTests=${JSON.stringify(branch.armTests)};const marklessArmMatch=marklessArmTests.findIndex((marklessTest)=>marklessTest!==null&&Object.is(marklessTest,marklessArmValue));return marklessArmMatch===-1?marklessArmTests.indexOf(null):marklessArmMatch;})()`
 		: `((${testSource})?0:1)`;
 }
 
@@ -742,8 +742,13 @@ export function componentInitializerResidues(
 					binding.componentName === componentName,
 			);
 			if (!binding) return [];
-			return componentResidueLocals(input, ast, [symbol.source], readDependencies)
-				.declarations.length
+			return componentResidueLocals(
+				input,
+				componentName,
+				ast,
+				[symbol.source],
+				readDependencies,
+			).declarations.length
 				? [[symbol.id, symbol.source]]
 				: [];
 		}),
@@ -754,13 +759,13 @@ export function componentInitializerResidues(
 
 function componentResidueLocals(
 	input: PublicRenderModuleInput,
+	componentName: string,
 	componentAst: AnyNode | undefined,
 	sources: ReadonlyArray<string>,
 	readDependencies: ReturnType<typeof createResidueDependencyReader>,
 ) {
 	const dependencies = sources.map((source) => readDependencies(source, 'expression'));
 	const reads = (name: string) => dependencies.some((entry) => residueReferences(entry, name));
-	const componentName = getIdentifierName(componentAst?.id as AnyNode | undefined);
 	const graphNames = new Set(
 		input.semanticGraph.graphBindings
 			.filter((binding) => binding.componentName === componentName || !binding.componentName)
@@ -868,7 +873,7 @@ function unshownServerOnlyResidues(
 		sources.filter(
 			(source) =>
 				!kept.has(source) &&
-				residueReadsAny(input, componentAst, source, names, readDependencies),
+				residueReadsAny(input, componentName, componentAst, source, names, readDependencies),
 		),
 	);
 }
@@ -876,6 +881,7 @@ function unshownServerOnlyResidues(
 /** Whether one of a component's authored expressions reads any of `names`, itself or through a body `const`. */
 export function residueReadsAny(
 	input: PublicRenderModuleInput,
+	componentName: string,
 	componentAst: AnyNode | undefined,
 	source: string,
 	names: ReadonlySet<string>,
@@ -887,9 +893,13 @@ export function residueReadsAny(
 	};
 	return (
 		readsName(source) ||
-		componentResidueLocals(input, componentAst, [source], readDependencies).declarations.some(
-			(local) => readsName(local.source),
-		)
+		componentResidueLocals(
+			input,
+			componentName,
+			componentAst,
+			[source],
+			readDependencies,
+		).declarations.some((local) => readsName(local.source))
 	);
 }
 
@@ -930,7 +940,13 @@ export function emitClientResidueReader(
 		declarations: locals,
 		text,
 		reads,
-	} = componentResidueLocals(input, componentAst, evaluatedSources, readDependencies);
+	} = componentResidueLocals(
+		input,
+		componentName,
+		componentAst,
+		evaluatedSources,
+		readDependencies,
+	);
 	const bound = new Set<string>();
 	const lines: string[] = [];
 	const repeats = componentKeyedRepeats(input, componentName);
@@ -1039,6 +1055,7 @@ export function emitClientResidueReader(
 			.map((entry, index) => {
 				const needed = componentResidueLocals(
 					input,
+					componentName,
 					componentAst,
 					[evaluatedSources[index]!],
 					readDependencies,
@@ -1090,6 +1107,7 @@ export function emitClientResidueReaderPrelude(
 		);
 		const locals = componentResidueLocals(
 			input,
+			componentName,
 			componentAsts.get(componentName),
 			sources,
 			readDependencies,

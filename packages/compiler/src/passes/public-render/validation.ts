@@ -33,6 +33,7 @@ import {
 	soleLoopRoot,
 	supportedFragmentRoot,
 } from './template.ts';
+import { staticRootIdentifier } from '../semantic-graph/collect-repeat.ts';
 import { repeatItemBinding } from '../semantic-graph/repeat-item-binding.ts';
 
 export function emptyPlan(
@@ -452,7 +453,9 @@ function emittedTemplateReads(
 				add(switchCase.test as AnyNode | undefined);
 		}
 		if (node.type === 'JSXForExpression') {
-			add(node.collection as AnyNode | undefined);
+			// The semantic graph already refuses an undeclared name at the root of a plain path.
+			const list = node.right as AnyNode | undefined;
+			if (list && !staticRootIdentifier(list)) add(list);
 			add(node.key as AnyNode | undefined);
 		}
 		add(getDynamicTagExpression(node) ?? undefined);

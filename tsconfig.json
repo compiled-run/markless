@@ -1,11 +1,5 @@
 {
-	"contentMappers": [
-		{
-			"package": "@tsrx/content-mapper",
-			"extensions": [".tsrx"],
-			"options": { "compiler": "@markless/compiler/editor-strict" }
-		}
-	],
+	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
 		"jsx": "preserve",
@@ -17,11 +11,6 @@
 		"module": "ESNext",
 		"moduleResolution": "Bundler",
 		"noEmit": true,
-		"plugins": [
-			{
-				"name": "@markless/typescript-plugin"
-			}
-		],
 		"resolveJsonModule": true,
 		"skipLibCheck": true,
 		"strict": true,
@@ -34,7 +23,6 @@
 	"exclude": [
 		"dist",
 		"node_modules",
-		"poc",
 		"packages/*/test",
 		"packages/headless/*/test",
 		"packages/bundler/fixtures",

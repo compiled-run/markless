@@ -232,7 +232,16 @@ beforeAll(async () => {
 		join(root, 'node_modules/nitro'),
 		'dir',
 	);
-	const prerendered = ['/', '/guide', '/docs/intro'];
+	for (const name of ['plans', 'live']) {
+		await mkdir(join(root, 'pages/build'), { recursive: true });
+		await writeFile(
+			join(root, `pages/build/${name}.tsrx`),
+			`export default function Page() @{ <h1>${name}</h1> }\n`,
+		);
+	}
+	await mkdir(join(root, 'public/build'), { recursive: true });
+	await writeFile(join(root, 'public/build/notes.txt'), 'notes');
+	const prerendered = ['/', '/guide', '/docs/intro', '/build/plans'];
 	await buildFixture({
 		root,
 		nitro: {
@@ -400,6 +409,17 @@ test('a page that is not prerendered streams from the Worker, its @pending arm a
 	expect(firstText).not.toContain('report ready');
 	expect(all).toContain('report ready');
 	expect(all).not.toContain(SERVED_FROM_ASSETS);
+});
+
+test("a page and a public file below the build folder are not kept for a year, unlike the build's own files", async () => {
+	for (const path of ['/build/plans', '/build/live', '/build/notes.txt']) {
+		const response = await get(path);
+		expect(response.status, path).toBe(200);
+		expect((await response.text()).includes(SERVED_FROM_ASSETS), path).toBe(
+			path === '/build/plans',
+		);
+		expect(response.headers.get('cache-control') ?? '', path).not.toContain('immutable');
+	}
 });
 
 test('a client chunk is a static file kept by browsers for a year, and no compressed copy is uploaded beside it', async () => {

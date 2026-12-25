@@ -52,7 +52,7 @@ When a server renders the page, its HTML arrives already wired. The browser does
 
 - A handler can read only what crosses to the browser: state, element handles, props, imports and constants.
 - State sent from a server must be data, not functions.
-- Components live in `.tsrx` files, which need the Markless compiler and `@markless/typescript-plugin`.
+- Components live in `.tsrx` files, which need the Markless compiler, and TypeScript 7.1 to check them.
 - Native screens are early proofs. The web is what ships.
 
 <Collapsible sprite="star-badge" summary="How does this compare with other frameworks?">

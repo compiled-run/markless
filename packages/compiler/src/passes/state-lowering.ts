@@ -895,8 +895,9 @@ function unresolvedWriteDiagnostic(
 		source: write.target,
 		suggestions: [
 			{
-				message:
-					'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
+				message: memberExpression
+					? 'Keep the write as it is when the browser holds the value, as with document.cookie or a dataset. If the page shows the value, write it to state() as well.'
+					: 'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_UNRESOLVED_WRITE',

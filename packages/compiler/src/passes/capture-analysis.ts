@@ -319,9 +319,9 @@ function importedCaptureSymbols(
 						  slot.routes.some((route) => route.kind === 'passthrough-route')
 						? slot.routes.flatMap((route) =>
 								route.kind === 'passthrough-route'
-									? edgePaths.map((path) =>
+									? edgePaths.map((path) => {
 											// The forwarder's own field rides in the route; a passthrough re-applies only the slot's path when it reads.
-											propCaptureRoute(
+											const answered = propCaptureRoute(
 												path,
 												route.propName,
 												slot.path,
@@ -329,8 +329,9 @@ function importedCaptureSymbols(
 												absentPropIsUndefined(slot),
 												undefined,
 												route.path,
-											),
-										)
+											);
+											return republished ? placedAtOwner(answered, path, input) : answered;
+										})
 									: [],
 							)
 						: slot.propName && !republished
@@ -423,6 +424,32 @@ function importedCaptureSymbols(
 			},
 		];
 	});
+}
+
+// The resolver takes a republished claim's node ids as they are, so a value another component of this module holds is named under that component's place here.
+function placedAtOwner(
+	route: CaptureSlotRoute,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): CaptureSlotRoute {
+	const placed = (graphNodeId: string, ownerEdgeCount: number) =>
+		protocolInstanceQualifies(graphNodeId) === true
+			? componentEdgeInstancePath(path.slice(0, ownerEdgeCount), input.semanticGraph.componentEdges) +
+				graphNodeId
+			: graphNodeId;
+	if (route.kind === 'graph-reference')
+		return {
+			...route,
+			graphNodeId: placed(route.graphNodeId, route.ownerEdgeCount ?? path.length - 1),
+		};
+	if (route.kind !== 'row-local' || !route.rows) return route;
+	const rowEdge = path.findIndex((edge) => edge.id === route.rowEdgeId);
+	return {
+		...route,
+		rows: route.rows.map((step) =>
+			step.graphNodeId ? { ...step, graphNodeId: placed(step.graphNodeId, rowEdge) } : step,
+		),
+	};
 }
 
 // What reads the slot: the symbol itself, or a computed's derive it runs.
@@ -914,9 +941,12 @@ function lazySymbolReads(
 
 	if (symbol.kind === 'behavior') {
 		if (symbol.graphAccess && symbol.inputSources.length === 0) return symbol.graphAccess.reads;
+		const componentName = behaviorComponentName(symbol, input);
 		return symbol.inputSources.flatMap((source) => {
 			const read = input.semanticGraph.stateReads.find(
-				(candidate) => candidate.source === source,
+				(candidate) =>
+					candidate.source === source &&
+					(!componentName || candidate.componentName === componentName),
 			);
 			if (!read) return [];
 			const resolved = resolveGraphPath(
@@ -945,6 +975,14 @@ function lazySymbolReads(
 	}
 
 	return [];
+}
+
+function behaviorComponentName(
+	symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>,
+	input: CaptureAnalysisInput,
+): string | undefined {
+	return input.semanticGraph.behaviors.find((behavior) => behavior.hostNodeId === symbol.hostNodeId)
+		?.componentName;
 }
 
 function domUpdatePath(
@@ -1060,6 +1098,10 @@ function semanticReadForSymbol(symbol: PlannedSymbol, source: string, input: Cap
 		);
 	}
 	const reads = input.semanticGraph.stateReads.filter((read) => read.source === source);
+	if (symbol.kind === 'behavior') {
+		const componentName = behaviorComponentName(symbol, input);
+		return (componentName && reads.find((read) => read.componentName === componentName)) || reads[0];
+	}
 	// A name several components declare resolves to the read inside the component that declared the computed.
 	const componentId =
 		symbol.kind === 'sync-computed-derive' || symbol.kind === 'async-computed-runner'

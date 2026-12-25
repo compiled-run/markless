@@ -7,7 +7,7 @@ import {
 	parseJavaScriptModule,
 	renderDataClaimManifest,
 } from '@markless/compiler';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { invalidateAllGeneratedModules } from '../dev-invalidation.ts';
 import {
 	delegateLoadOptions,
@@ -29,6 +29,7 @@ import {
 	isBehaviorsSourceRequest,
 	isResumeSourceRequest,
 	renderDataReachedFromQuery,
+	resolveVirtualId,
 } from '../virtual-ids.ts';
 import { sourceBarrelComponents, type LinkedTransformChildren } from './transform-link.ts';
 import { type TransformRequest, tracksSourcePublication } from './transform-request.ts';
@@ -354,6 +355,7 @@ export async function emitTransformResult(
 					? 'allow-extension'
 					: 'strict',
 			});
+			internalOptions.graphChunkEmitted?.(resolveVirtualId(module.id));
 			if (module.type === 'resolver') {
 				emittedClientResolverSources.add(source);
 			}

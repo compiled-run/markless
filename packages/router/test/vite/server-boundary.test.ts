@@ -1510,9 +1510,11 @@ describe('a server read in a child whose props the server knows asks the page', 
 				frame();
 			});
 			await page.tab.click('[data-save]');
-			await expect.poll(() => notes(page.tab)).toEqual([`t2: 1 saved (${size})`]);
+			const frames = () => page.tab.evaluate(() => (window as unknown as { shown: string[] }).shown);
+			// The page changes before the frame that shows it, so the last frame is awaited, not the text.
+			await expect.poll(async () => (await frames()).at(-1)).toBe(`1 | t2: 1 saved (${size})`);
 			await page.tab.waitForLoadState('networkidle');
-			expect(await page.tab.evaluate(() => (window as unknown as { shown: string[] }).shown)).toEqual([`0 | t1: 0 saved (${size})`, `1 | t2: 1 saved (${size})`]);
+			expect(await frames()).toEqual([`0 | t1: 0 saved (${size})`, `1 | t2: 1 saved (${size})`]);
 			expect(asked(page)).toEqual(['/child-read-beside-count']);
 			expect(page.errors).toEqual([]);
 		} finally {

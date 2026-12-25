@@ -162,6 +162,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
+			...(inlined.factoryLocals.length > 0 ? { inlinedFactoryLocals: inlined.factoryLocals } : {}),
 			order,
 			reads,
 			writes,
@@ -236,6 +237,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				...(moduleImports.length > 0 ? { moduleImports } : {}),
 				...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
+			...(inlined.factoryLocals.length > 0 ? { inlinedFactoryLocals: inlined.factoryLocals } : {}),
 				reads,
 				writes: callbackWrites,
 				...(callbackEntryMarks ? { entryMarks: callbackEntryMarks } : {}),
@@ -520,6 +522,8 @@ export function planBoundSymbolResolver(
 	const rows: BoundSymbolResolverRow[] = [];
 
 	for (const symbol of input.captureAnalysis.extractedSymbols) {
+		// A write to the page is handed its value by its record, so every instance runs the same code.
+		if (symbol.kind === 'dom-update') continue;
 		const edgeDependentSlots = symbol.captureSlots.filter((slot) =>
 			slot.routes.some((route) => route.componentEdgeId !== undefined),
 		);
@@ -766,13 +770,15 @@ function inlineSharedMethodCalls(
 	readonly spans: ReadonlyArray<SourceSpan>;
 	readonly foreignBodies: ReadonlyArray<ForeignInlinedBody>;
 	readonly renames: ReadonlyArray<InlinedNames>;
+	readonly factoryLocals: ReadonlyArray<string>;
 } {
 	if (!source || semanticGraph.sharedInstances.length === 0)
-		return { source, spans: [], foreignBodies: [], renames: [] };
+		return { source, spans: [], foreignBodies: [], renames: [], factoryLocals: [] };
 
 	const spans: SourceSpan[] = [];
 	const foreignBodies: ForeignInlinedBody[] = [];
 	const renames: InlinedNames[] = [];
+	const factoryLocals = new Set<string>();
 	const instances = new Map(semanticGraph.sharedInstances.map(({ localName, definitionId }) => [localName, definitionId]));
 	const owners = new Map(
 		[...semanticsReader.read(withoutMethodCalls(source, semanticGraph, semanticsReader)).freeNames].map((name) => [
@@ -783,10 +789,10 @@ function inlineSharedMethodCalls(
 	const emitted = inlineInstanceMethodCalls(
 		source,
 		semanticGraph.sharedInstances,
-		{ semanticGraph, semanticsReader, spans, foreignBodies, renames, owners },
+		{ semanticGraph, semanticsReader, spans, foreignBodies, renames, owners, factoryLocals },
 		[],
 	);
-	return { source: emitted.source, spans, foreignBodies, renames };
+	return { source: emitted.source, spans, foreignBodies, renames, factoryLocals: [...factoryLocals] };
 }
 
 // A local that only calls the store's methods is gone once they are inlined, so its name is free for a store's state.
@@ -876,6 +882,7 @@ type MethodInlineContext = {
 	readonly renames: InlinedNames[];
 	/** The definition whose state each free name of the emitted source means; '' for the handler's own. */
 	readonly owners: Map<string, string>;
+	readonly factoryLocals: Set<string>;
 };
 
 function inlineInstanceMethodCalls(
@@ -884,7 +891,7 @@ function inlineInstanceMethodCalls(
 	context: MethodInlineContext,
 	composing: ReadonlyArray<string>,
 ): { readonly source: string; readonly awaits: boolean } {
-	const { semanticGraph, semanticsReader, spans, foreignBodies } = context;
+	const { semanticGraph, semanticsReader, spans, foreignBodies, factoryLocals } = context;
 	let emitted = source;
 	let awaits = false;
 	for (const instance of instances) {
@@ -969,7 +976,7 @@ function inlineInstanceMethodCalls(
 					method: `${instance.localName}.${property.name}`,
 					body: method.body,
 				});
-			}
+			} else for (const name of property.factoryLocals ?? []) factoryLocals.add(name);
 		}
 	}
 	return { source: emitted, awaits };
@@ -989,12 +996,10 @@ type ForeignInlinedBody = {
  * The cross-module inline mark, or undefined when every inlined body was this
  * module's own.
  *
- * `capturedImportNames` is the collision half: this module's imports are matched
- * against the spliced text by `referencedModuleImports`, so a consumer import
- * whose local name also occurs in the foreign body is carried into the emitted
- * module and silently binds the foreign body's free name to the CONSUMER's
- * value. The match uses the same predicate the carry uses, so what is reported
- * is exactly what shipped.
+ * `capturedImportNames` is the collision half: a consumer import whose local
+ * name the foreign body also uses as a value is carried into the emitted module
+ * and silently binds that name to the CONSUMER's value. A name used only as a
+ * type is gone before the module runs, so it is no collision.
  */
 function crossModuleInlineMark(
 	foreignBodies: ReadonlyArray<ForeignInlinedBody>,
@@ -1002,7 +1007,10 @@ function crossModuleInlineMark(
 ): PlannedSymbolCrossModuleInline | undefined {
 	if (foreignBodies.length === 0) return undefined;
 
-	const foreignText = foreignBodies.map((item) => item.body).join('\n');
+	// A body names a type too, and one its parse could not answer for falls back to its text.
+	const captured = foreignBodies.flatMap(({ freeNames, body }) =>
+		freeNames ? moduleImports.filter((item) => freeNames.has(item.localName)) : referencedModuleImports(moduleImports, body),
+	);
 	const sortedUnique = (values: ReadonlyArray<string>) => [...new Set(values)].sort();
 	return {
 		definitionFilenames: sortedUnique(foreignBodies.map((item) => item.filename)),
@@ -1018,9 +1026,7 @@ function crossModuleInlineMark(
 			};
 		}),
 		methods: sortedUnique(foreignBodies.map((item) => item.method)),
-		capturedImportNames: sortedUnique(
-			referencedModuleImports(moduleImports, foreignText).map((item) => item.localName),
-		),
+		capturedImportNames: sortedUnique(captured.filter((item) => !item.typeOnly).map((item) => item.localName)),
 	};
 }
 
@@ -1329,6 +1335,7 @@ function behaviorGraphAccess(
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
 			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
+			...(inlined.factoryLocals.length > 0 ? { inlinedFactoryLocals: inlined.factoryLocals } : {}),
 			reads,
 			writes,
 			...(elementHandleReads.length > 0 ? { elementHandleReads } : {}),
