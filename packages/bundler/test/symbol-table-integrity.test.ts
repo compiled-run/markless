@@ -490,6 +490,148 @@ describe('generated symbol-table identity integrity', () => {
 			expect(verifyGeneratedSymbolTableRoutes(bundle, [manifest]).verified).toBe(verified);
 		},
 	);
+
+	describe('many resolvers packed into one chunk', () => {
+		const COUNT = 30;
+		type Parts = {
+			readonly table: string;
+			readonly loader: string;
+			readonly holder: Record<string, unknown>;
+		};
+		type Change = (parts: Parts, name: string) => Partial<Parts>;
+		// Every resolver repeats the same symbol ids, as resolvers of one build do; `at` breaks one of them.
+		const packed = (at = -1, change: Change = () => ({})) => {
+			const manifests: MarklessTransformManifest[] = [];
+			const bundle: Record<string, Record<string, unknown>> = {};
+			const code: string[] = [];
+			for (let index = 0; index < COUNT; index++) {
+				const name = `part${index}`;
+				const fileName = `${name}.js`;
+				const resolver = `virtual:markless:resolver:${name}`;
+				const symbols = [0, 1].map((each) => ({
+					symbolId: `symbol:${each}`,
+					virtualModuleId: `virtual:markless:symbol:${name}:${each}`,
+					exportName: `symbol_${each}_${name}`,
+					kind: 'event' as const,
+				}));
+				const parts: Parts = {
+					table: JSON.stringify([
+						1,
+						null,
+						resolver,
+						[],
+						symbols.map((symbol) => symbol.exportName),
+						{ 'symbol:0': [0, 0], 'symbol:1': [0, 1] },
+					]),
+					loader: `{"symbol:0":()=>import("./${fileName}"),"symbol:1":()=>import("./${fileName}")}`,
+					holder: {
+						...chunk({
+							fileName,
+							moduleIds: symbols.map((symbol) => `\0${symbol.virtualModuleId}`),
+						}),
+						modules: Object.fromEntries(
+							symbols.map((symbol) => [
+								`\0${symbol.virtualModuleId}`,
+								{ renderedExports: [symbol.exportName] },
+							]),
+						),
+					},
+				};
+				const { table, loader, holder } = {
+					...parts,
+					...(index === at ? change(parts, name) : {}),
+				};
+				code.push(`const table${index}=${table},loads${index}=${loader};`);
+				bundle[fileName] = holder;
+				manifests.push({
+					source: `/${name}.tsrx`,
+					payload: { virtualModuleId: 'payload' },
+					resolver: { virtualModuleId: resolver },
+					symbols,
+				});
+			}
+			bundle['pack.js'] = {
+				...chunk({
+					fileName: 'pack.js',
+					moduleIds: manifests.map((manifest) => manifest.resolver.virtualModuleId),
+					dynamicImports: Object.keys(bundle),
+				}),
+				modules: {},
+				code: code.join('\n'),
+			};
+			return { bundle, manifests };
+		};
+
+		test('verifies every symbol of every resolver', () => {
+			const { bundle, manifests } = packed();
+			expect(verifyGeneratedSymbolTableRoutes(bundle, manifests)).toEqual({
+				verified: COUNT * 2,
+				errors: [],
+			});
+		});
+
+		test.each<[string, Change, number, RegExp]>([
+			[
+				'a table without a row',
+				({ table }) => ({ table: table.replace(',"symbol:1":[0,1]', '') }),
+				1,
+				/has no row/,
+			],
+			[
+				"a table whose row names another symbol's export",
+				({ table }) => ({ table: table.replace('"symbol:1":[0,1]', '"symbol:1":[0,0]') }),
+				1,
+				/claims export/,
+			],
+			[
+				'a loader of a chunk that was not emitted',
+				({ loader }) => ({ loader: loader.replace('./', './gone-') }),
+				1,
+				/was not emitted/,
+			],
+			[
+				"a loader of another part's chunk",
+				({ loader }, name) => ({ loader: loader.replace(`${name}.js`, 'part0.js') }),
+				1,
+				/does not contain its generated symbol module/,
+			],
+			[
+				'a chunk that renders none of its symbols',
+				({ holder }) => ({ holder: { ...holder, modules: {} } }),
+				2,
+				/does not/,
+			],
+		])('refuses %s, wherever the resolver sits', (_fault, change, count, reason) => {
+			for (const at of [1, COUNT / 2, COUNT - 1]) {
+				const { bundle, manifests } = packed(at, change);
+				const result = verifyGeneratedSymbolTableRoutes(bundle, manifests);
+				expect(result.errors).toHaveLength(count);
+				for (const error of result.errors) expect(error.reason).toMatch(reason);
+				expect(result.verified).toBe(COUNT * 2 - count);
+			}
+		});
+
+		test('checks a bundle again after its code changed', () => {
+			const { bundle, manifests } = packed();
+			expect(verifyGeneratedSymbolTableRoutes(bundle, manifests).errors).toEqual([]);
+			const pack = bundle['pack.js']!;
+			pack.code = (pack.code as string).replace(',"symbol:1":[0,1]', '');
+			expect(verifyGeneratedSymbolTableRoutes(bundle, manifests).errors).toHaveLength(1);
+		});
+
+		test('reads where modules landed and what a chunk loads once, however many symbols ask', () => {
+			const { bundle, manifests } = packed();
+			let reads = 0;
+			for (const output of Object.values(bundle))
+				for (const field of ['moduleIds', 'dynamicImports', 'facadeModuleId']) {
+					const value = output[field];
+					Object.defineProperty(output, field, { get: () => (reads++, value) });
+				}
+			expect(verifyGeneratedSymbolTableRoutes(bundle, manifests).verified).toBe(COUNT * 2);
+			// A few reads per chunk and per symbol; asking every chunk for every resolver is thousands.
+			expect(reads).toBeLessThan(COUNT * 15);
+		});
+	});
 });
 
 function chunk(input: {

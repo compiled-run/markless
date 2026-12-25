@@ -2,7 +2,7 @@
 //
 // The answer is derived from pnpm-workspace.yaml, never restated as a literal
 // list. A hand-maintained copy is how `verify-publish-ready.mjs --all`
-// silently stopped checking @markless/analyzer and @markless/typescript-plugin,
+// silently stopped checking two packages,
 // and it is what CLAUDE.md forbids ("config facts are imported from their
 // owning package, never restated as literals").
 //

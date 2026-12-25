@@ -1,4 +1,11 @@
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	isFunctionExpressionNode,
+	isFunctionNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import {
 	getComponentFunction,
 	getElementAttributes,
@@ -196,7 +203,7 @@ function callbackSlotFills(body: AnyNode | undefined, state: WalkState): Readonl
 	const semantic = state.semantic();
 	const fills: AnyNode[] = [];
 	const visit = (node: AnyNode | undefined): void => {
-		if (!node || isFunction(node) || node.type === 'FunctionDeclaration') return;
+		if (!node || isFunctionNode(node)) return;
 		const target = node.type === 'AssignmentExpression' ? (node.left as AnyNode) : undefined;
 		const instance = target?.type === 'MemberExpression' && target.computed !== true
 			? (target.object as AnyNode)
@@ -222,12 +229,10 @@ function visitMarkup(node: AnyNode | undefined, visit: (element: AnyNode) => voi
 
 // The function an `on*` attribute runs: written inline, or a local the body declares once.
 function handlerFunction(value: AnyNode, semantic: ModuleSemantics): AnyNode | null {
-	if (isFunction(value)) return value;
+	if (isFunctionExpressionNode(value)) return value;
 	const binding = value.type === 'Identifier' ? semantic.bindingOf(value as never) : null;
 	const definition = binding ? localDefinition(binding, semantic) : null;
-	return definition && (isFunction(definition) || definition.type === 'FunctionDeclaration')
-		? definition
-		: null;
+	return definition && isFunctionNode(definition) ? definition : null;
 }
 
 function capturedProps(
@@ -260,7 +265,7 @@ function definitionReads(
 	const definition = localDefinition(binding, semantic);
 	if (!definition || seen.has(definition) || graphCreation(definition, props, semantic)) return new Set();
 	seen.add(definition);
-	return isFunction(definition) || definition.type === 'FunctionDeclaration'
+	return isFunctionNode(definition)
 		? capturedProps(definition, props, semantic, seen)
 		: propReadsIn(definition, props, semantic, seen);
 }
@@ -316,10 +321,6 @@ function memberRead(reference: AnyNode, semantic: ModuleSemantics): string {
 	if (parent?.type !== 'MemberExpression' || parent.object !== reference || parent.computed === true)
 		return EVERY_PROP;
 	return getIdentifierName(parent.property as AnyNode | undefined) ?? EVERY_PROP;
-}
-
-function isFunction(node: AnyNode): boolean {
-	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
 }
 
 /**

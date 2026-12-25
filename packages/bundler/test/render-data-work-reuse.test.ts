@@ -12,8 +12,8 @@ vi.mock('@markless/compiler', async (importOriginal) => {
 	};
 });
 
-vi.mock('rolldown/experimental', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('rolldown/experimental')>();
+vi.mock('rolldown/utils', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('rolldown/utils')>();
 	return {
 		...actual,
 		parseSync: (...args: Parameters<typeof actual.parseSync>) => {

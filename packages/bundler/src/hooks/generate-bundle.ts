@@ -2,16 +2,25 @@
 // pass could not classify, then finalizes the client bundle.
 import type { MarklessBuildMetadataBundle } from '../build/build-metadata.ts';
 import { type FinalizeBundleContext, finalizeBundle } from '../build/bundle-finalize.ts';
-import type { HashCharacters } from '../build/content-hash-names.ts';
+import type { ContentHashNameOptions } from '../build/content-hash-names.ts';
 import type { PackOwnership } from '../build/native-packing.ts';
 import { throwLinkedModuleChildDiagnostics } from '../link-driver.ts';
 import type { MarklessHookContext } from './hook-context.ts';
+
+// A changing prop found too late for this build is compiled in by the next one.
+function anotherBuildLinks(
+	{ joinedKeysRebuild, finalClientBuild, changingProps }: MarklessHookContext['internalOptions'],
+	propFlow: MarklessHookContext['state']['moduleMetadata']['propFlow'],
+): boolean {
+	if (joinedKeysRebuild !== true || finalClientBuild) return false;
+	return !changingProps || propFlow.changingProps().size > 0;
+}
 
 export async function generateBundleHook(
 	ctx: MarklessHookContext,
 	pluginContext: FinalizeBundleContext & { readonly warn: (message: string) => void },
 	bundle: MarklessBuildMetadataBundle & Record<string, unknown>,
-	hashCharacters?: HashCharacters,
+	names: ContentHashNameOptions = {},
 	packs?: PackOwnership,
 ) {
 	const { internalOptions, linkedChildren } = ctx;
@@ -20,7 +29,7 @@ export async function generateBundleHook(
 	if (ctx.getEnvironment(pluginContext) !== 'client') return;
 	const refusals = internalOptions.clientBuildRunsAgain?.()
 		? []
-		: moduleMetadata.propFlow.refusals(internalOptions.joinedKeysRebuild === true && !internalOptions.changingProps);
+		: moduleMetadata.propFlow.refusals(anotherBuildLinks(internalOptions, moduleMetadata.propFlow));
 	if (refusals.length > 0) throw new Error(refusals.join('\n\n'));
 	const warned = (internalOptions.warnedPropFlow ??= new Set());
 	for (const warning of moduleMetadata.propFlow.warnings()) {
@@ -35,7 +44,8 @@ export async function generateBundleHook(
 		root: ctx.getRoot(),
 		executionLogEmittedIds,
 		executionAttributionTables: ctx.attributionTables,
-		hashCharacters,
+		hashCharacters: names.hashCharacters,
+		assetFileNames: names.assetFileNames,
 		packs,
 	});
 }

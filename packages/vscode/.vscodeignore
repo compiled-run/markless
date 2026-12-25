@@ -1,0 +1,11 @@
+**
+!package.json
+!README.md
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!CHANGELOG.md
+!language-configuration.json
+!dist/extension.cjs
+!syntaxes/tsui.tmLanguage.json
+!images/store-violet.png
+!images/ui-violet-*.svg

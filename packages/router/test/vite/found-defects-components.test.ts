@@ -6,6 +6,7 @@ import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundl
 import { behaviourInChildRows } from './found-defects/components/behaviour-in-child-rows.ts';
 import { choicesAndNumbers } from './found-defects/components/choices-and-numbers.ts';
 import { rowsAndProps } from './found-defects/components/rows-and-props.ts';
+import { stateThroughSameFileOwner } from './found-defects/components/state-through-same-file-owner.ts';
 import { widgetInArm } from './found-defects/components/widget-in-arm.ts';
 import { serveFoundDefects } from './found-defects/serve-app.ts';
 
@@ -13,7 +14,13 @@ import { serveFoundDefects } from './found-defects/serve-app.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const app = serveFoundDefects('markless-found-defects-components-', [widgetInArm, choicesAndNumbers, rowsAndProps, behaviourInChildRows]);
+const app = serveFoundDefects('markless-found-defects-components-', [
+	widgetInArm,
+	choicesAndNumbers,
+	rowsAndProps,
+	behaviourInChildRows,
+	stateThroughSameFileOwner,
+]);
 
 test('a build whose client runs a second pass with the fresh seed read ships only the scripts that pass lists', async () => {
 	const publicDir = join(app.root(), '.output/public');

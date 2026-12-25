@@ -31,7 +31,7 @@ export default function CiModes() @{
 				</div>
 				<div class="job full">
 					<span class="state">{mode === '--full' ? 'Runs' : mode === '--fast' ? 'Skipped' : 'Also on your machine'}</span>
-					<span class="names">browser, completion-matrix, boxes-bundler, boxes-router, boxes-music-player, boxes-music-player-ssr, receipts, package-manager-matrix</span>
+					<span class="names">browser, boxes-bundler, boxes-router, boxes-music-player, boxes-music-player-ssr, receipts, package-manager-matrix</span>
 				</div>
 				<div class="job bench">
 					<span class="state">{mode === 'CI only' ? 'Only on CI' : 'Never here'}</span>

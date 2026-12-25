@@ -5,6 +5,7 @@ import {
 import {
 	childNodes,
 	getIdentifierName,
+	isFunctionNode,
 	unwrapTypeAssertion,
 	walkNode,
 	type AnyNode,
@@ -513,7 +514,22 @@ export function liftRenderLocalComposite(
 }
 
 // `label(count)` naming a function declared in the component body: the call runs its spliced definition.
-function callsBodyFunction(expression: AnyNode, state: WalkState): boolean {
+/** Markup values and writes each have their own diagnostic. */
+export function holdsMarkupOrWrite(expression: AnyNode): boolean {
+	let holds = false;
+	walkNode(expression, (node) => {
+		if (
+			/^(?:JSX|Element$|Fragment$|TSRX|AssignmentExpression$|UpdateExpression$)/.test(
+				String(node.type),
+			) ||
+			(node.type === 'UnaryExpression' && node.operator === 'delete')
+		)
+			holds = true;
+	});
+	return holds;
+}
+
+export function callsBodyFunction(expression: AnyNode, state: WalkState): boolean {
 	const semantic = state.semantic();
 	let found = false;
 	walkNode(expression, (candidate) => {
@@ -576,7 +592,7 @@ function namesNestedTemplateLocal(expression: AnyNode, state: WalkState): boolea
 	);
 }
 
-function readsGraphRoot(source: string, state: WalkState): boolean {
+export function readsGraphRoot(source: string, state: WalkState): boolean {
 	const root = /^[^.?[(\s]+/.exec(source)?.[0];
 	return Boolean(root && readsGraph(root, state));
 }
@@ -820,14 +836,6 @@ function classifyLocal(
 	)
 		return { kind: 'capture-owned' };
 	return declared;
-}
-
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression'
-	);
 }
 
 function classifyDeclaration(

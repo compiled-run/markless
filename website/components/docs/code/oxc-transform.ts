@@ -1,4 +1,4 @@
-// The bundler's calls on rolldown/experimental, answered by yuku in the browser.
+// The bundler's calls on rolldown/utils, answered by yuku in the browser.
 import { parseJavaScriptModule } from '../../../../packages/compiler/src/index.ts';
 import { printJavaScript } from '../../../../packages/compiler/src/passes/emit-codegen.ts';
 

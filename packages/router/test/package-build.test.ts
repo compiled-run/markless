@@ -4,7 +4,8 @@ import { promisify } from 'node:util';
 import { join, resolve } from 'pathe';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
-import { MARKLESS_JSX_CONTRACT_FILE } from '../../typescript-plugin/src/typecheck.ts';
+
+const MARKLESS_JSX_CONTRACT_FILE = resolve(import.meta.dirname, '../../compiler/src/markless-tsrx.d.ts');
 
 // Packs and type-checks the router: 22.8 s alone at load average 54, past 30 s in the pre-commit unit lane.
 test('the packaged declarations typecheck on their own and under the JSX contract', async () => {
