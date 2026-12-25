@@ -51,6 +51,17 @@ export const errorCodes: Readonly<
 		allow: true,
 		load: () => import('./entries/MARKLESS_ALLOW_STALE.ts'),
 	},
+	MARKLESS_ARM_CODE_MISSING: {
+		description: 'A Markless runtime error from @markless/web.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_ARM_CODE_MISSING.ts'),
+	},
 	MARKLESS_ARM_COMMIT_ANCHORS_MISSING: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

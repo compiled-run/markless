@@ -1,0 +1,582 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/arm-code-slot"
+			],
+			"set": 287,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/event-current-target"
+			],
+			"delta": -73,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/arm-gate"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/enclosing-catch"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-lists"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-records"
+			],
+			"delta": -659,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-arm-records-lazy"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-branches"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-handle-qualifier"
+			],
+			"delta": -94,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -24,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-locators"
+			],
+			"delta": -152,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-refresh-busy"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-repeat-branch-arm"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-return-reask"
+			],
+			"delta": -14152,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime"
+			],
+			"delta": -371,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime-start"
+			],
+			"delta": -534,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -3648,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/arm-code-slot"
+			],
+			"set": 287,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/event-current-target"
+			],
+			"delta": -73,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/arm-gate"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/enclosing-catch"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-lists"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-records"
+			],
+			"delta": -659,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-arm-records-lazy"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-branches"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-handle-qualifier"
+			],
+			"delta": -94,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -24,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-locators"
+			],
+			"delta": -152,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-refresh-busy"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-repeat-branch-arm"
+			],
+			"remove": true,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-return-reask"
+			],
+			"delta": -14152,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime"
+			],
+			"delta": -371,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime-start"
+			],
+			"delta": -534,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -2780,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 773,
+			"reason": "the @if and @try code ships only in builds that use it; a small slot takes the place of the runtime's own imports of it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/arm-code-slot"
+			],
+			"set": 287,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/arm-code"
+			],
+			"set": 586,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-keyed-repeats"
+			],
+			"delta": -24,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime"
+			],
+			"delta": -371,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime-start"
+			],
+			"delta": -534,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 122,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 347,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 550,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 385,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 102,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 151,
+			"reason": "a page with an @if or @try loads that code through a small slot, so that an app without one does not build it",
+			"date": "2026-12-24"
+		}
+	]
+}

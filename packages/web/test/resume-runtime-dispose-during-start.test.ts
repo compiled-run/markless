@@ -1,6 +1,9 @@
 import { createRuntimeGraph } from '@markless/runtime';
 import { expect, test, vi } from 'vitest';
 import { createResumeRuntime } from '../src/index.ts';
+import { installMarklessArmCode } from '../src/fns/arm-code.ts';
+
+installMarklessArmCode();
 
 // A navigation can dispose a runtime while its start() still awaits a lazy chunk;
 // whatever start adds after that must not outlive the dispose.

@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
+	total: 370,
 	guided: 68,
 	groups: [
 		{
@@ -2746,6 +2746,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'server-only code could not be removed markless_ssr_strip_failed a markless build tooling error from @markless/compiler.',
+				},
+				{
+					code: 'MARKLESS_ARM_CODE_MISSING',
+					title: 'The code for @if and @try did not load',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'the code for @if and @try did not load markless_arm_code_missing a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_EMIT_CODEGEN_FAILED',

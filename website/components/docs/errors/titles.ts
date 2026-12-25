@@ -221,6 +221,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_SYNC_POLICY_UNEXTRACTABLE: 'A handler’s preventDefault cannot run before it loads',
 	MARKLESS_TEMPLATE_READ_UNDECLARED: 'The markup reads a name it cannot see',
 	// Codes with no title of their own.
+	MARKLESS_ARM_CODE_MISSING: 'The code for @if and @try did not load',
 	MARKLESS_ARM_COMMIT_ANCHORS_MISSING: 'An @try lost its place on the page',
 	MARKLESS_ARM_COMMIT_RENDERER_MISSING: 'An @try has nothing to render with',
 	MARKLESS_ASYNC_SETTLE_RECORDS_MISSING: 'A settled @try has no records',

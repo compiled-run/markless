@@ -172,7 +172,9 @@ const resumeOnDemandEntries = [
 // the rest, where it used to stop updating: 39,553 -> 40,005 raw source, one branch behind __MARKLESS_UNBUILT_ROWS__ in
 // resume-keyed-repeats.ts. A build with no such list compiles it out and ships the same bytes (joined-repeat-keys-build
 // compares the two outputs; the three bundle-size apps are unchanged file by file).
-const sourceByteLimit = 40005;
+// 2026-12-24: resume-keyed-repeats.ts asks a slot for the @if and @try code instead of naming the modules, so a page without
+// one leaves them out: 40,005 -> 40,521 raw source, the slot module arm-code-slot.ts.
+const sourceByteLimit = 40521;
 
 const forbiddenClosureFiles = [
 	'packages/web/src/resume.ts',

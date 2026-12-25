@@ -74,6 +74,15 @@ value that reads no async value is not guarded by a test that reads one, so it
 stays a plain-state value; it cannot fail on the async test's input because it
 does not read it.
 
+### Where the arm code ships
+
+The runtime does not name the code that flips an `@if` or `@switch`, or that
+runs and settles a `@try`. The compiler records whether a module, or one it
+imports, has an arm, and only such a module installs that code. An app without
+an arm builds without it. An MDX page composes its islands at run time, so its
+route always installs it. A runtime that meets an arm with nothing installed
+throws `MARKLESS_ARM_CODE_MISSING`.
+
 ## D2. Escalation is never silent
 
 If tier 3 cannot handle a flip (e.g. the @if contains a component), the

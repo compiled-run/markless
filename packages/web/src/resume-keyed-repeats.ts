@@ -13,6 +13,7 @@ import type {
 	RowBehaviorsLoader,
 } from './resume-types.ts';
 import type { DisposedRepeatRow, ResumeEventWiring } from './resume-events.ts';
+import { loadArmCode } from './arm-code-slot.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '../../serializer/src/protocol-prop-prefix.ts';
 import { elementsOf, marklessElementAt, pageNodes } from './resume-anchor-census.ts';
@@ -198,7 +199,7 @@ export function wireKeyedRepeats(
 	const nested = !onRow && (globalThis as ResumeNestedRepeatsHost).__marklessNestedRepeats;
 	if (nested) return nested({ ...input, pageRepeats, painted }, rowComponentHost);
 	if (!armRows && input.view.keyedRepeats?.some((repeat) => repeat.branchArm))
-		return import('./resume-repeat-branch-arm.ts').then((module) => {
+		return loadArmCode('lists').then((module) => {
 			armRows = module;
 			return wireKeyedRepeats({ ...input, painted }, rowComponentHost, onRow);
 		});

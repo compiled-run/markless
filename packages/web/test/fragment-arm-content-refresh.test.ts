@@ -9,6 +9,9 @@
 import { createRuntimeGraph } from '@markless/runtime';
 import { expect, test } from 'vitest';
 import { createResumeRuntime } from '../src/index.ts';
+import { installMarklessArmCode } from '../src/fns/arm-code.ts';
+
+installMarklessArmCode();
 
 // The branch subscription's run is async, so a write resolves before it lands.
 async function settled(): Promise<void> {

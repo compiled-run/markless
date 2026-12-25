@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { resumeEventOnlyFromPayloadDocument } from '@markless/web/event-only-resume';
 import { resumeScalarRowEventFromPayloadDocument } from '@markless/web/event-only-lean/row';
+import { installMarklessArmCode } from '@markless/web/fns/arm-code';
 import { resumePrerenderTriggerGroup } from '@markless/web/fns/prerender-trigger-resume';
 import { decodePayloadScriptsFromDocument, resumeFromPayloadDocument } from '@markless/web/payload';
 import { renderSSRPhased } from '../../src/index.ts';
@@ -31,6 +32,9 @@ type Root = HTMLElement & {
 const symbols = new URL('./stop-html-page.tsrx?markless-symbols', import.meta.url).href;
 const loadSymbol = (symbolId: string) =>
 	import(/* @vite-ignore */ symbols).then((module) => module.loadSymbol(symbolId));
+
+// These tests call the entries themselves, so they install what the page's resume module would.
+installMarklessArmCode();
 
 afterEach(() => {
 	document.body.replaceChildren();

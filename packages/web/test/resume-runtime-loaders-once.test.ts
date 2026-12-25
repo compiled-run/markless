@@ -1,6 +1,9 @@
 import { createRuntimeGraph } from '@markless/runtime';
 import { expect, test, vi } from 'vitest';
 import { createResumeRuntime } from '../src/index.ts';
+import { installMarklessArmCode } from '../src/fns/arm-code.ts';
+
+installMarklessArmCode();
 
 // A compiled page installs this loader when its analysis found attach or onVisible.
 (globalThis as { __marklessBehaviors?: unknown }).__marklessBehaviors ??= () => import('../src/fns/behaviors.ts');

@@ -124,10 +124,14 @@ test('resume runtime split points keep capability code in separate modules', asy
 	// T007j moved startup wiring into resume-runtime-start.ts; the dynamic
 	// boundary lives there now.
 	const runtimeStartSource = await readSource('../src/resume-runtime-start.ts');
-	expect(runtimeStartSource).toContain("import('./resume-async-wiring.ts')");
+	// The code that draws arms is named only by a compiled module that has an arm.
+	const armCodeSource = await readSource('../src/fns/arm-code.ts');
+	for (const part of ['async-wiring', 'commit-arm', 'branches', 'repeat-branch-arm']) {
+		expect(armCodeSource).toContain(`import('./resume-${part}.ts')`.replace('./', '../'));
+		expect(runtimeSource + runtimeStartSource).not.toMatch(new RegExp(`(?:await|return) import\\('\\./resume-${part}`));
+	}
 	expect(runtimeSource).toContain("import('./resume-runtime-shared.ts')");
 	expect(runtimeSource).toContain("import('./resume-events.ts')");
-	expect(runtimeSource).toContain("import('./resume-commit-arm.ts')");
 	expect(runtimeSharedSource).toContain("import('./resume-shared-patch.ts')");
 	// Staged-wake work moved computed-refresh registration into the runtime
 	// core; the dynamic boundary moved with it (and the lean CSR coordinate

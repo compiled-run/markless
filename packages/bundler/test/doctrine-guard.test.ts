@@ -23,6 +23,8 @@ const EMITTED_DOM_ORDER_WALK_ALLOWLIST: Readonly<Record<string, string>> = {
 // Exact conditional sites are intentional: adding another environment decision
 // requires adding its reason beside the guard instead of quietly distributing posture.
 const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
+	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.rendersArms === true ? emitArmCodeInstall() : null,":
+		'Only the browser flips an @if, @switch or @try, so only a client module names the code that draws their arms.',
 	"packages/bundler/src/transform.ts :: ...(input.environment === 'server' && {":
 		"Only a server render fills in a prerendered page's saved storage() values, so only the server payload carries the compiler's lookups.",
 	"packages/bundler/src/virtual-ids.ts :: if (environment !== 'server') return undefined;":

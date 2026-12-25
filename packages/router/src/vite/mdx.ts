@@ -18,6 +18,7 @@ import { decodePath, parsePath, parseURL, withQuery } from 'ufo';
 import { protocolIslandSegment } from '../../../serializer/src/protocol-constants.ts';
 import {
 	emitQueuedResumeContainerEvent,
+	emitArmCodeInstall,
 	emitAsyncPlanesLoaderInstall,
 	emitRosterResumeLoaderInstall,
 	emitSharedInstancesLoaderInstall,
@@ -161,6 +162,7 @@ function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean): strin
 		`const marklessMdxRenderData = ${renderMdxRenderDataLoader(route.components, id, route.parts, resume)};`,
 		renderOverlayLoader(),
 		emitRosterResumeLoaderInstall(),
+		emitArmCodeInstall(),
 		emitSharedInstancesLoaderInstall(),
 		// An MDX page composes its islands' storage cells at run time, so every resumed MDX page can serve one.
 		...(resume ? [emitAsyncPlanesLoaderInstall(), emitStoragePlaneLoaderInstall()] : []),
@@ -194,6 +196,7 @@ function emitComposedMdxRoute(route: MdxRoute, id: string): string {
 		'',
 		renderOverlayLoader(),
 		emitRosterResumeLoaderInstall(),
+		emitArmCodeInstall(),
 		emitSharedInstancesLoaderInstall(),
 		emitAsyncPlanesLoaderInstall(),
 		emitStoragePlaneLoaderInstall(),
