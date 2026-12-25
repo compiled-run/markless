@@ -2,6 +2,8 @@ import {
 	asNodes,
 	childNodes,
 	getIdentifierName,
+	hasHoles,
+	propertyKey,
 	unwrapTypeAssertion,
 	walkNode,
 	type AnyNode,
@@ -1405,7 +1407,7 @@ function collectUnsupportedObjectPatternValueBindings(
 	for (const property of asNodes(pattern.properties)) {
 		if (property.type !== 'Property') continue;
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (!key) continue;
 
 		collectUnsupportedInlineDestructuredLocalBindings(
@@ -1420,7 +1422,7 @@ function collectUnsupportedObjectPatternValueBindings(
 function objectExpressionPropertyValue(node: AnyNode, key: string): AnyNode | undefined {
 	for (const property of asNodes(node.properties)) {
 		if (property.type !== 'Property') continue;
-		if (objectPropertyKey(property.key as AnyNode | undefined) !== key) continue;
+		if (propertyKey(property) !== key) continue;
 
 		return property.value as AnyNode | undefined;
 	}
@@ -1780,6 +1782,7 @@ function evaluateInitialStateValue(
 	if (node.type === 'MemberExpression') return evaluateGlobalMemberConstant(node, state);
 	if (node.type === 'ObjectExpression') return evaluateObjectExpression(node, state, visiting);
 	if (node.type === 'ArrayExpression') {
+		if (hasHoles(node)) return { ok: false };
 		const values: unknown[] = [];
 		for (const element of asNodes(node.elements)) {
 			const value = evaluateInitialStateValue(element, state, visiting);
@@ -1823,9 +1826,9 @@ function partialInitialStateValue(
 	const output: Record<string, unknown> = {};
 	let folded = 0;
 	for (const property of asNodes(node.properties)) {
-		if (property.type !== 'Property' || property.computed === true) return null;
+		if (property.type !== 'Property') return null;
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (key === null) return null;
 
 		const value = evaluateInitialStateValue(property.value as AnyNode | undefined, state);
@@ -2036,7 +2039,7 @@ function evaluateSyncPolicyConstantObjectExpression(
 	for (const property of asNodes(node.properties)) {
 		if (property.type !== 'Property') return { ok: false };
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (!key) return { ok: false };
 
 		const value = evaluateSyncPolicyConstant(property.value as AnyNode | undefined);
@@ -2052,6 +2055,7 @@ function evaluateSyncPolicyConstantArrayExpression(
 	node: AnyNode,
 ): { readonly ok: true; readonly value: unknown[] } | { readonly ok: false } {
 	const output: unknown[] = [];
+	if (hasHoles(node)) return { ok: false };
 
 	for (const element of asNodes(node.elements)) {
 		const value = evaluateSyncPolicyConstant(element);
@@ -2072,12 +2076,13 @@ function evaluateSyncPolicyBinaryConstant(
 
 	if (operator === '===') return { ok: true, value: left === right };
 	if (operator === '!==') return { ok: true, value: left !== right };
-	if (operator === '==') return { ok: true, value: left === right };
-	if (operator === '!=') return { ok: true, value: left !== right };
-	if (operator === '<') return { ok: true, value: Number(left) < Number(right) };
-	if (operator === '<=') return { ok: true, value: Number(left) <= Number(right) };
-	if (operator === '>') return { ok: true, value: Number(left) > Number(right) };
-	if (operator === '>=') return { ok: true, value: Number(left) >= Number(right) };
+	if (operator === '==') return { ok: true, value: left == right };
+	if (operator === '!=') return { ok: true, value: left != right };
+	// The casts keep JavaScript's own comparison, which orders two strings as text.
+	if (operator === '<') return { ok: true, value: (left as number) < (right as number) };
+	if (operator === '<=') return { ok: true, value: (left as number) <= (right as number) };
+	if (operator === '>') return { ok: true, value: (left as number) > (right as number) };
+	if (operator === '>=') return { ok: true, value: (left as number) >= (right as number) };
 	if (operator === '+') return evaluateSyncPolicyAddConstant(left, right);
 	if (operator === '-') return { ok: true, value: Number(left) - Number(right) };
 	if (operator === '*') return { ok: true, value: Number(left) * Number(right) };
@@ -2108,7 +2113,7 @@ function evaluateObjectExpression(
 	for (const property of asNodes(node.properties)) {
 		if (property.type !== 'Property') return { ok: false };
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (!key) return { ok: false };
 
 		const value = evaluateInitialStateValue(
@@ -2121,13 +2126,6 @@ function evaluateObjectExpression(
 	}
 
 	return { ok: true, value: output };
-}
-
-function objectPropertyKey(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
-	return null;
 }
 
 function nativeInitializer(initial: AnyNode, state: WalkState): Pick<SemanticGraphBinding, 'nativeExpression'> {

@@ -1,5 +1,11 @@
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	propertyKey,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleGraphInterfaceArtifact,
@@ -2054,7 +2060,7 @@ function reportUnresolvedSharedSeeds(input: {
 		for (const property of asNodes(seed.properties)) {
 			if (property.type !== 'Property') continue;
 
-			const fieldName = objectPropertyKey(property.key as AnyNode | undefined);
+			const fieldName = propertyKey(property);
 			const value = property.value as AnyNode | undefined;
 			if (fieldName === null || !value) continue;
 
@@ -2196,7 +2202,7 @@ function collectReturnedObjectProperties(input: {
 
 		if (property.type !== 'Property') continue;
 
-		const name = objectPropertyKey(property.key as AnyNode | undefined);
+		const name = propertyKey(property);
 		if (!name) continue;
 
 		const value = property.value as AnyNode | undefined;
@@ -2345,8 +2351,8 @@ function seedObjectKeys(node: AnyNode): string[] {
 		// partial key list would register some fields and drop others silently.
 		if (property.type !== 'Property') return [];
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
-		if (key === null || property.computed === true) return [];
+		const key = propertyKey(property);
+		if (key === null) return [];
 		keys.push(key);
 	}
 
@@ -2356,13 +2362,6 @@ function seedObjectKeys(node: AnyNode): string[] {
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	if (typeof value !== 'object' || value === null) return false;
 	return !Array.isArray(value);
-}
-
-function objectPropertyKey(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
-	return null;
 }
 
 function isFunctionValue(node: AnyNode | undefined): boolean {

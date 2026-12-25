@@ -69,6 +69,19 @@ export function asNodes(value: unknown): AnyNode[] {
 	return Array.isArray(value) ? value.filter(isNode) : [];
 }
 
+/** Whether an array leaves an index empty, as `[1, , 3]` does; `asNodes` drops those. */
+export const hasHoles = (array: AnyNode): boolean =>
+	Array.isArray(array.elements) && array.elements.includes(null);
+
+/** The name an object writes a value under, or a pattern takes it from; null for a key known only as it runs. */
+export function propertyKey(property: AnyNode): string | null {
+	const key = property.key as AnyNode | undefined;
+	if (key?.type === 'Identifier') return property.computed === true ? null : (key.name as string);
+	return typeof key?.value === 'string' || typeof key?.value === 'number'
+		? String(key.value)
+		: null;
+}
+
 export function isNode(value: unknown): value is AnyNode {
 	return (
 		typeof value === 'object' && value !== null && typeof (value as AnyNode).type === 'string'

@@ -1,4 +1,10 @@
-import { asNodes, isNode, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	isNode,
+	propertyKey,
+	unwrapTypeAssertion,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	graphBindingMap,
@@ -176,7 +182,7 @@ function collectSharedInstancePatternAliases(
 	state: WalkState,
 ): void {
 	for (const property of asNodes(pattern.properties)) {
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (property.type !== 'Property' || !key) continue;
 		const target = graphMemberSource(base, key);
 		const value = property.value as AnyNode | undefined;
@@ -235,7 +241,7 @@ export function collectObjectPatternAliases(
 
 		if (property.type !== 'Property') continue;
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (!key) continue;
 
 		const target = graphMemberSource(targetBase, key);
@@ -583,7 +589,7 @@ function objectPatternExcludedPaths(pattern: AnyNode): ReadonlyArray<ReadonlyArr
 	return asNodes(pattern.properties).flatMap((property) => {
 		if (property.type !== 'Property') return [];
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		return key ? [[key]] : [];
 	});
 }
@@ -609,12 +615,5 @@ function localAliasIdentifier(
 		return localAliasIdentifier(node.left as AnyNode | undefined);
 	}
 
-	return null;
-}
-
-function objectPropertyKey(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
 	return null;
 }

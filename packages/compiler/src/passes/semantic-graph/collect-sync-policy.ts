@@ -14,6 +14,7 @@ import type {
 	SemanticSyncPolicyCondition,
 	SourceSpan,
 } from '../../artifacts.ts';
+import { staticMemberName } from './composite-reads.ts';
 import type { WalkState } from './types.ts';
 
 // Lives here rather than beside the element walk because a browser-critical
@@ -175,7 +176,7 @@ function shadowedSyncPolicyCall(node: AnyNode | undefined): StraySyncPolicyCall 
 	const own = new Set(syncActionCallNodes(body, eventParam, ALL_SYNC_POLICY_ACTIONS));
 	let found: StraySyncPolicyCall | null = null;
 	walkNode(body, (candidate) => {
-		if (found || own.has(candidate)) return;
+		if (found || candidate.type !== 'CallExpression' || own.has(candidate)) return;
 		const action = syncActionCall(candidate, eventParam);
 		if (action) found = { action, node: candidate, eventParam, reason: 'shadowed-event-name' };
 	});
@@ -203,7 +204,7 @@ export function firstSyncPolicyActionCall(
 		const callee = unwrapParens(candidate.callee as AnyNode | undefined);
 		if (callee?.type !== 'MemberExpression') return;
 
-		const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
+		const propertyName = staticMemberName(callee);
 		if (propertyName === 'preventDefault' || propertyName === 'stopPropagation') {
 			found = { action: propertyName, node: candidate };
 		}
@@ -259,7 +260,7 @@ export function firstDetachedSyncPolicyReference(node: AnyNode | undefined): {
 		const target = unwrapParens(init);
 		if (!alias || target?.type !== 'MemberExpression') return;
 
-		const action = getStaticPropertyName(target.property as AnyNode | undefined);
+		const action = staticMemberName(target);
 		if (action !== 'preventDefault' && action !== 'stopPropagation') return;
 		if (!callsIdentifier(node, alias)) return;
 
@@ -634,7 +635,7 @@ function extractSyncActions(
 		if (getIdentifierName(unwrapParens(callee.object as AnyNode | undefined)) !== eventParam)
 			return;
 
-		const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
+		const propertyName = staticMemberName(callee);
 		if (propertyName === 'preventDefault' || propertyName === 'stopPropagation') {
 			actions.push(propertyName);
 		}
@@ -658,7 +659,7 @@ function syncActionCallNodes(
 		if (getIdentifierName(unwrapParens(callee.object as AnyNode | undefined)) !== eventParam)
 			return;
 
-		const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
+		const propertyName = staticMemberName(callee);
 		if (
 			(propertyName === 'preventDefault' || propertyName === 'stopPropagation') &&
 			actions.has(propertyName)
@@ -682,7 +683,7 @@ function syncActionCall(
 	if (getIdentifierName(unwrapParens(callee.object as AnyNode | undefined)) !== eventParam)
 		return null;
 
-	const propertyName = getStaticPropertyName(callee.property as AnyNode | undefined);
+	const propertyName = staticMemberName(callee);
 	if (propertyName === 'preventDefault' || propertyName === 'stopPropagation') {
 		return propertyName;
 	}
@@ -880,7 +881,7 @@ function staticExpressionPath(input: AnyNode | undefined | null): ReadonlyArray<
 	if (node.type !== 'MemberExpression') return null;
 
 	const parent = staticExpressionPath(node.object as AnyNode | undefined);
-	const property = getStaticPropertyName(node.property as AnyNode | undefined);
+	const property = staticMemberName(node);
 	if (!parent || !property) return null;
 
 	return [...parent, property];
@@ -913,7 +914,7 @@ function eventFieldName(input: AnyNode | undefined, eventParam: string): string 
 	if (getIdentifierName(unwrapParens(node.object as AnyNode | undefined)) !== eventParam)
 		return null;
 
-	return getStaticPropertyName(node.property as AnyNode | undefined);
+	return staticMemberName(node);
 }
 
 function literalValue(
@@ -923,11 +924,4 @@ function literalValue(
 	if (node?.type !== 'Literal') return { ok: false };
 
 	return { ok: true, value: node.value };
-}
-
-function getStaticPropertyName(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
-	return null;
 }
