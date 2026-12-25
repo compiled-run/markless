@@ -15,6 +15,7 @@ import { codeBlocks } from './tooling/code-blocks.ts';
 import { codeClient } from './tooling/code-client.ts';
 import { seoFiles } from './tooling/seo-files.ts';
 import { pressScriptFile } from './tooling/press-script.ts';
+import { smallScripts } from './tooling/small-scripts.ts';
 import { docsSearch } from './tooling/docs-search.ts';
 import { brandFont } from './tooling/brand-font.ts';
 import { siteBase } from './site-base.ts';
@@ -99,5 +100,6 @@ export default {
 		...docsSearch(),
 		seoFiles(),
 		pressScriptFile(),
+		smallScripts(),
 	],
 } satisfies UserConfig & { nitro: NitroConfig; lint: OxlintConfig; test: typeof tests };

@@ -1,6 +1,7 @@
 // Writes the page's press listener (components/docs/sound-listener.ts) to its own content-named file, which the navbar loads async, and each docs page's sounds to a sheet the listener loads.
 import type { Plugin } from 'vite';
 import { asset } from '../site-base.ts';
+import { smallScript } from './small-scripts.ts';
 import { SOUNDS } from '../components/docs/sound.ts';
 import { listenForPresses, type Voices } from '../components/docs/sound-listener.ts';
 import { takesOf } from '../components/docs/soundboard/all-takes.ts';
@@ -46,7 +47,7 @@ export function pressFiles(): { files: Map<string, string>; press: string; sheet
 	const folder = `assets/sounds-${fnv(written.flat().join('\n'))}/`;
 	const sheets = { folder: asset(folder), pages: [...new Set(PAGES.map(({ page }) => page))].filter((page) => page !== '*') };
 	const voices: Voices = { ...SOUNDS, sheets };
-	const listener = `(${listenForPresses.toString()})(document, ${JSON.stringify(voices)});`;
+	const listener = smallScript('press.js', `(${listenForPresses.toString()})(document, ${JSON.stringify(voices)});`);
 	const press = `assets/press-${fnv(listener)}.js`;
 	return { files: new Map([[press, listener], ...written.map(([name, text]) => [folder + name, text] as const)]), press, sheets };
 }
