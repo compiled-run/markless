@@ -36,6 +36,7 @@ import {
 	sourceForTriggerGroupVirtualImporter,
 	virtualModuleSourceForLoad,
 } from '../virtual-ids.ts';
+import { awaitCallers } from './caller-decided.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 
 export async function resolveIdHook(
@@ -155,6 +156,8 @@ export async function loadHook(ctx: MarklessHookContext, pluginContext: PluginCo
 			publishingSource,
 		);
 	}
+	if (ctx.internalOptions.callerDecided)
+		await awaitCallers(ctx, pluginContext, id, marklessVirtualModuleSourceFile(normalizedId, ctx.getRoot()));
 	if (
 		resolverSource &&
 		ctx.getEnvironment(pluginContext) === 'client' &&

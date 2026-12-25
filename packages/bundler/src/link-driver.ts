@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { ClientGraphGate } from './build/runtime-parts.ts';
 import {
 	type ArtifactChildMaterialization,
 	type CaptureAnalysisArtifact,
@@ -72,8 +73,11 @@ export type LinkLoadContext = {
 };
 
 export type LinkForceOptions = Pick<
-	MarklessRolldownOptions & { prerenderWakeChannel?: boolean },
-	'dev' | 'devServer' | 'prerenderWakeChannel'
+	MarklessRolldownOptions & {
+		prerenderWakeChannel?: boolean;
+		callerDecided?: { readonly gate: Pick<ClientGraphGate, 'published'> };
+	},
+	'dev' | 'devServer' | 'prerenderWakeChannel' | 'callerDecided'
 >;
 
 export type LinkGraphReaders = {
@@ -451,7 +455,7 @@ export async function forceImportedModules(
 					if (options.dev === true) {
 						await options.devServer?.transformRequest(loadSource, environment);
 					} else if (typeof context.load === 'function') {
-						await context.load({ id: loadSource });
+						await loadPublished(context, loadSource, options);
 					}
 				},
 			);
@@ -481,12 +485,22 @@ export async function forceImportedModules(
 				// Sequential, and it has to stay that way: loading these in parallel let
 				// module registration land in completion order, so an unchanged tree built
 				// different chunk contents (and a different chunk COUNT) run to run.
-				for (const id of plan.claimSources) await context.load({ id });
+				for (const id of plan.claimSources) await loadPublished(context, id, options);
 			}
 		}
 		if (plan.seal) await metadata.sealSourceSymbolClaims(environment, child.source);
 	}
 	return await awaitChildClaimPublications(metadata, children, environment);
+}
+
+// A component held back for its callers has published what its importers read; waiting for its code would wait for them.
+async function loadPublished(
+	context: LinkLoadContext,
+	id: string,
+	{ callerDecided }: LinkForceOptions,
+): Promise<void> {
+	const load = context.load!({ id });
+	await (callerDecided ? Promise.race([load, callerDecided.gate.published(id)]) : load);
 }
 
 // The claim plan loads the symbols module anyway; a plain one forced here joins the graph only when no variant had started yet.

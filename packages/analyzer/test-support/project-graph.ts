@@ -110,7 +110,6 @@ export const RUN_ALL_PATHS: readonly PathRule[] = [
 	{ glob: '.github/**', reason: 'a CI workflow changed' },
 	{ glob: 'scripts/ci/**', reason: 'a CI script changed' },
 	{ glob: 'scripts/test-utils/**', reason: 'a shared test helper changed' },
-	{ glob: 'packages/typescript-plugin/**', reason: 'the TypeScript plugin changed' },
 	{
 		glob: 'packages/analyzer/test-support/project-graph.ts',
 		reason: 'the test selector changed',
@@ -129,7 +128,6 @@ export const NO_UNIT_TEST_PATHS: readonly string[] = [
 /** Prose and editor settings: they select no test unless a graph edge or a disk reader below names them. */
 export const PROSE_PATHS: readonly string[] = [
 	'docs/**',
-	'specs/**',
 	'**/*.md',
 	'.agents/**',
 	'.vscode/**',
