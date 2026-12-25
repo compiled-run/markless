@@ -46,7 +46,7 @@ export default function Composer({ inThread }: { readonly inThread: boolean }) @
 }
 `;
 
-const files: Record<string, string> = {
+const composerFiles: Record<string, string> = {
 	'lib/chat.tsrx': `import { shared, state } from '@markless/core';
 
 export const chat = shared(() => {
@@ -70,7 +70,7 @@ export default function Home() @{
 	'components/Composer.tsrx': composer(1, true),
 };
 
-async function app(): Promise<string> {
+async function app(files: Record<string, string> = composerFiles): Promise<string> {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-dev-edit-shared-helper-')));
 	roots.push(root);
 	for (const [path, source] of Object.entries(files)) {
@@ -164,6 +164,88 @@ test('dev server: removing and restoring a handler in a component that calls a s
 		expect(hot.messages.filter((message) => message.event === MARKLESS_DEV_ERROR_EVENT)).toEqual([]);
 	} finally {
 		hot.close();
+		await server.close();
+	}
+});
+
+const store = (revision: number) => `import { shared, state } from '@markless/core';
+
+export const score = shared(() => {
+	const box = state({ points: 0${revision === 1 ? '' : ', lives: 3'} });
+	return {
+		...box,
+		add() {
+			box.points = box.points + 1;
+		},${revision === 1 ? '' : `
+		lose() {
+			box.lives = box.lives - 1;
+		},`}
+	};
+});
+`;
+const board = (revision: number) => `import { state } from '@markless/core';
+import { score } from '../lib/score.tsrx';
+
+export function Board() @{
+	const box = score();
+	let ${revision === 1 ? 'turns = state(0)' : "phase = state('start')"};
+
+	<section>
+		<p>board ${revision}</p>
+		<button onClick={() => { ${revision === 1 ? 'turns++' : "phase = 'on'"}; box.add(); }}>{${revision === 1 ? 'turns' : 'phase'}}</button>
+		<button onClick={() => box.${revision === 1 ? 'add' : 'lose'}()}>{box.points}</button>
+	</section>
+}
+`;
+const boardPage = (name: string) => `import { Board } from '../components/Board.tsrx';
+
+export default function ${name}() @{
+	<main>
+		<Board />
+	</main>
+}
+`;
+const boardFiles = {
+	'lib/score.tsrx': store(1),
+	'components/Board.tsrx': board(1),
+	'pages/index.tsrx': boardPage('Home'),
+	'pages/other.tsrx': boardPage('Other'),
+};
+
+// A git merge saves both files at once, and the component calls what only the new helper has.
+test.each([
+	['helper', ['lib/score.tsrx', 'components/Board.tsrx']],
+	['component', ['components/Board.tsrx', 'lib/score.tsrx']],
+])('dev server: a component and the shared helper it uses saved together, the %s first, reach both pages', async (_, order) => {
+	const root = await app(boardFiles);
+	const server = await startFixtureDev(root);
+	try {
+		const text = async (url: string) => {
+			const script = url.includes('.tsrx');
+			const response = await fetch(`${server.origin}${url}`, script ? { headers: { 'sec-fetch-dest': 'script' } } : {});
+			return `${response.status} ${await response.text()}`;
+		};
+		// The code of every handler the browser can load for the component.
+		const handlers = async () => {
+			expect(await text('/components/Board.tsrx?markless-symbols')).toMatch(/^200/);
+			const id = encodeURIComponent(join(root, 'components/Board.tsrx'));
+			const resolver = await text(`/@id/__x00__virtual:markless:resolver:${id}`);
+			const urls = resolver.match(/\/@id\/[^"']*Board\.tsrx:symbol[^"']*/g) ?? [];
+			return (await Promise.all([...new Set(urls)].map(text))).join('\n');
+		};
+		for (const page of ['/', '/other']) expect(await text(page)).toContain('board 1<');
+		expect(await handlers()).toContain('turns');
+
+		const saved: Record<string, string> = { 'lib/score.tsrx': store(2), 'components/Board.tsrx': board(2) };
+		for (const file of order) await writeFile(join(root, file), saved[file]!);
+		for (const file of order) server.changed(join(root, file));
+
+		for (const page of ['/', '/other'])
+			await expect.poll(() => text(page), { timeout: 20_000 }).toMatch(/^200[^]*board 2</);
+		const after = await handlers();
+		expect(after).toContain('phase');
+		expect(after).not.toContain('turns');
+	} finally {
 		await server.close();
 	}
 });
