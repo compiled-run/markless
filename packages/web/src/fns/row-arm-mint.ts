@@ -8,6 +8,7 @@ import type {
 } from '../resume-types.ts';
 import { marklessThen } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
+import { withoutPlainContent } from './row-plain-content.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
 	assertRowWidgetsResolved,
@@ -55,7 +56,24 @@ export function marklessRowArmMint(
 	const due = new Map<ResumeRowRoot, Map<Branch, number>>();
 	// A comparison that waits here would miss a second write in the same handler.
 	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
-	const withoutArms: RowWithoutArms = (input, from, live) => {
+	// What each kept row still has to swap once its new item lands.
+	const swaps = new Map<ResumeRowRoot, () => void>();
+	const withoutArms: RowWithoutArms = (input, from, live, before, after) => {
+		swaps.delete(live);
+		return marklessThen(withoutDrawnArms(input, from, live), (bare) => {
+			const plain =
+				input.repeat.rowComponent?.swapsContent &&
+				withoutPlainContent(input.parent, input.repeat, bare ? [bare[0], bare[1]] : [before, after], live);
+			if (!plain) return bare;
+			swaps.set(live, plain.swap);
+			return [...plain.renders, [...(bare?.[2] ?? []), ...plain.shown]];
+		});
+	};
+	const withoutDrawnArms = (
+		input: Parameters<RowWithoutArms>[0],
+		from: Parameters<RowWithoutArms>[1],
+		live: ResumeRowRoot,
+	): ReturnType<RowWithoutArms> => {
 		const { repeat } = input;
 		due.delete(live);
 		if (live.nodeType !== 1 || !repeat.rowTemplate?.branchSlots) return undefined;
@@ -212,6 +230,8 @@ export function marklessRowArmMint(
 		marklessThen(mint.rows(repeat, parent, live, served, registerRow), (commit) => async () => {
 			await commit();
 			for (const [rowKey, row] of live) {
+				swaps.get(row)?.();
+				swaps.delete(row);
 				for (const [branch, arm] of due.get(row) ?? [])
 					flip(row as Row, repeat, branch, arm, () => registerRow?.(row, rowKey, true));
 				due.delete(row);
