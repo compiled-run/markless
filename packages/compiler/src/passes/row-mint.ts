@@ -196,6 +196,21 @@ export function slotReadsRow(slot: SemanticMarkupSlot, rowNames: ReadonlySet<str
 	return [...rowNames].some((name) => residueReferences(names, name));
 }
 
+/** Whether an expression reads more of the row's item than its key, which no live row's item changes. */
+export function readsChangingItem(
+	source: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
+): boolean {
+	if (repeat.keyPath.length === 0 && !repeat.keyParts && !repeat.indexKey) return false;
+	const { memberReads } = readResidueNames(source, 'expression');
+	const key = repeat.keyPath.join('.');
+	return [{ name: repeat.itemName, path: [] }, ...(repeat.itemAliases ?? [])].some(({ name, path }) => {
+		if (!memberReads.has(name) || (path.length > 0 && path.join('.') === key)) return false;
+		const members = memberReads.get(name);
+		return !members || [...members].some((member) => [...path, member].join('.') !== key);
+	});
+}
+
 /** Whether a branch the row item alone picks draws only what the row item decides, with no element to wire. */
 export function rowOnlyContentIsMintable(
 	input: RowMintInput,

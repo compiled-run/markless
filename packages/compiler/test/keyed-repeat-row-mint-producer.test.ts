@@ -159,7 +159,7 @@ test('a wrapper whose value the owner reads from page state builds around its co
 
 // A wrapper holding a construct is refused by the same clause for the same
 // reason: its anchors were counted once, for the rows the page served.
-test('a wrapper holding an item-only branch beside a component renders its whole row chunk', async () => {
+test('a wrapper holding an item-only branch beside a component renders its whole row chunk, and draws that arm by itself', async () => {
 	const compiled = await compilePage(
 		`<ul>@for (const row of rows; key row.id) { <li>@if (row.on) { <em>on</em> }<Cell label={row.label} /></li> }</ul>`,
 	);
@@ -169,7 +169,12 @@ test('a wrapper holding an item-only branch beside a component renders its whole
 		componentName: 'App',
 		rowChunkId: 'repeat:repeat:0:row',
 	});
-	expect(rowRecord(compiled)?.rowTemplate).toBeUndefined();
+	expect(rowRecord(compiled)?.rowTemplate?.branchSlots).toEqual([
+		expect.objectContaining({
+			arms: [{ html: '<em>on</em>' }, { html: '' }],
+			drawnArms: [expect.any(String), expect.any(String)],
+		}),
+	]);
 });
 
 test('a wrapper holding a page-state branch beside a component flips that branch in its rendered row', async () => {
