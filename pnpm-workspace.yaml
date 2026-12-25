@@ -1,5 +1,7 @@
 packages:
   - packages/*
+  # Built and packed with npm in its own folder, so nobody else installs an editor's tools.
+  - '!packages/vscode'
   - packages/*/fixtures/*
   - packages/headless/*
   - apps/*
