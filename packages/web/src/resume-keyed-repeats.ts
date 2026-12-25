@@ -224,7 +224,7 @@ export function wireKeyedRepeats(
 		if (!parent) continue;
 		const items = painted.collections?.get(repeat.id) ?? readKeyedRepeatCollection(input.graph, repeat),
 			rowRootsByKey = new Map<unknown, ResumeRowRoot>(),
-			served = new Map<unknown, [unknown, number]>(),
+			served = new Map<unknown, [unknown, number, unknown]>(),
 			slots: RowSlots = {
 				values: new Map(),
 				ready: !repeat.rowTemplate?.componentName && !repeat.rowTemplate?.branchSlots,
@@ -270,7 +270,7 @@ export function wireKeyedRepeats(
 				const item = from[rowIndex],
 					rowKey = repeatItemKey(item, repeat, rowIndex);
 				rowRootsByKey.set(rowKey, rowRoot);
-				served.set(rowKey, [repeat.rowComponent || !slots.ready ? itemCopy(item) : item, rowIndex]);
+				served.set(rowKey, [repeat.rowComponent || !slots.ready ? itemCopy(item) : item, rowIndex, item]);
 				if (slots.ready)
 					slots.values.set(rowKey, servedSlotValues(repeat, item, rowIndex, input.graph, slots, moved));
 				registerRowEvents(rowRoot, rowKey);
@@ -328,8 +328,11 @@ export function wireKeyedRepeats(
 				slots.branches ??= repeat.rowTemplate?.branchSlots && mint.branchValues;
 				if ((slots.read || slots.branches) && !slots.ready) {
 					const moved = stale();
-					for (const [rowKey, [item, index]] of served)
-						slots.values.set(rowKey, servedSlotValues(repeat, item, index, input.graph, slots, moved));
+					for (const [rowKey, [copy, index, item]] of served)
+						slots.values.set(
+							rowKey,
+							servedSlotValues(repeat, saysSame(copy, item) ? item : copy, index, input.graph, slots, moved),
+						);
 					slots.ready = true;
 					if (slots.branches)
 						for (const [rowKey, rowRoot] of rowRootsByKey) registerRowEvents(rowRoot, rowKey, true);
@@ -705,6 +708,14 @@ export function itemCopy(item: unknown): unknown {
 		return structuredClone(item);
 	} catch {
 		return item;
+	}
+}
+// An item no write has touched is read itself: its copy stands nowhere in the list, and `rows.indexOf(row)` would say so.
+function saysSame(copy: unknown, item: unknown): boolean {
+	try {
+		return JSON.stringify(copy) === JSON.stringify(item);
+	} catch {
+		return false;
 	}
 }
 // Text slots first, then one entry per @if; compared by value, since a mutation in place keeps the item's identity.
