@@ -17,6 +17,7 @@ import {
 } from './composite-reads.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { ifChainOf, isElseIfLink } from './if-chain.ts';
+import { inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
@@ -183,6 +184,15 @@ function branchKeywordSpan(node: AnyNode, keyword: string, state: WalkState) {
 		: {};
 }
 
+type TestSourceReader = (test: AnyNode, state: WalkState) => string | null;
+
+// A const declared in a row or an arm is not in scope where the test runs, so the test carries its definition.
+const nestedLocalSource = (test: AnyNode, state: WalkState) =>
+	inlineNestedTemplateLocals(test, state, state.currentKeyedRepeatScopeIds.length > 0);
+const namesNestedLocal = (test: AnyNode, state: WalkState) => nestedLocalSource(test, state) !== null;
+const evaluatedSource = (test: AnyNode, state: WalkState) =>
+	nestedLocalSource(test, state) ?? expressionSource(test, state.source);
+
 // Records @if/@switch sites as first-class branch records sharing the unified
 // document-order comment-anchor allocator with async boundaries. The
 // public-render plan gates which sites become reactive; ungated sites keep
@@ -190,7 +200,7 @@ function branchKeywordSpan(node: AnyNode, keyword: string, state: WalkState) {
 export function collectBranchSite(node: AnyNode, state: WalkState): void {
 	if (node.type === 'JSXIfExpression') {
 		const test = node.test as AnyNode | undefined;
-		if (isElseIfLink(node.alternate as AnyNode | undefined)) {
+		if (isElseIfLink(node.alternate as AnyNode | undefined) || (test && namesNestedLocal(test, state))) {
 			collectIfChainSite(node, state);
 			return;
 		}
@@ -229,7 +239,7 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 			`@switch (${discriminant ? expressionSource(discriminant, state.source) : ''})`,
 			state,
 		);
-		const literalArmTests = switchArmTests(node);
+		const literalArmTests = discriminant && namesNestedLocal(discriminant, state) ? null : switchArmTests(node);
 		const switchTest = literalArmTests
 			? branchTest(discriminant, state)
 			: switchArmIndexTest(node, state);
@@ -269,10 +279,12 @@ function collectIfChainSite(node: AnyNode, state: WalkState): void {
 			state,
 		);
 	const sources = chain.tests.map((test) => expressionSource(test, state.source));
-	const indexSource = sources
-		.map((source, index) => `(${source}) ? ${index} : `)
-		.join('')
-		.concat(String(chain.tests.length));
+	const indexOf = (sourceOf: TestSourceReader) =>
+		chain.tests
+			.map((test, index) => `(${sourceOf(test, state)}) ? ${index} : `)
+			.join('')
+			.concat(String(chain.tests.length));
+	const indexSource = indexOf(evaluatedSource);
 	state.graph.branchSites.push({
 		id: `branch-site:${state.nextBranchSiteId++}`,
 		kind: 'if',
@@ -281,7 +293,7 @@ function collectIfChainSite(node: AnyNode, state: WalkState): void {
 		armIndexSource: indexSource,
 		...armIndexTest(
 			chain.tests,
-			indexSource,
+			indexOf,
 			state,
 			armIndexTree(
 				chain.tests.map((test, index) => ({ index, test })),
@@ -323,19 +335,20 @@ function switchArmIndexTest(
 	const tests = cases.flatMap((switchCase, index) =>
 		switchCase.test ? [{ index, test: switchCase.test as AnyNode }] : [],
 	);
-	const indexSource = tests
-		.map(
-			({ index, test }) =>
-				`(${discriminantSource}) === (${expressionSource(test, state.source)}) ? ${index} : `,
-		)
-		.join('')
-		.concat(String(fallback));
+	const indexOf = (sourceOf: TestSourceReader) =>
+		tests
+			.map(
+				({ index, test }) =>
+					`(${discriminant ? sourceOf(discriminant, state) : ''}) === (${sourceOf(test, state)}) ? ${index} : `,
+			)
+			.join('')
+			.concat(String(fallback));
 	return {
 		testSource: discriminantSource,
-		armIndexSource: indexSource,
+		armIndexSource: indexOf(evaluatedSource),
 		...armIndexTest(
 			[...(discriminant ? [discriminant] : []), ...tests.map(({ test }) => test)],
-			indexSource,
+			indexOf,
 			state,
 			discriminant &&
 				armIndexTree(
@@ -352,12 +365,13 @@ function switchArmIndexTest(
 // The index computed over every read the arm decision makes, or the row-item mark when a test reads the row.
 function armIndexTest(
 	reads: ReadonlyArray<AnyNode>,
-	indexSource: string,
+	indexOf: (sourceOf: TestSourceReader) => string,
 	state: WalkState,
 	// The index as one expression tree over the authored tests, for the value table a saved value shows from.
 	indexTree?: AnyNode,
 ): { readonly testComputedGraphNodeId?: string; readonly testReadsRowItem?: true } {
 	if (reads.some((read) => readsShadowingRowItem(read, state))) return { testReadsRowItem: true };
+	if (reads.some((read) => namesNestedLocal(read, state))) return nestedLocalTest(reads, indexOf, state);
 	const readSources: GraphReadSource[] = [];
 	for (const read of reads) {
 		const sources = pureCompositeReadSources(read, state, BRANCH_CONDITION_READ_OPTIONS);
@@ -368,7 +382,7 @@ function armIndexTest(
 		readSources.push(...sources);
 	}
 	const minted = mintTemplateExpressionComputed(
-		indexSource,
+		indexOf(evaluatedSource),
 		readSources,
 		state,
 		undefined,
