@@ -9,6 +9,9 @@ catalogs:
     csstype:
       specifier: ^3.2.3
       version: 3.2.3
+    db0:
+      specifier: ^0.4.2
+      version: 0.4.2
     hast-util-to-html:
       specifier: ^9.0.5
       version: 9.0.5
@@ -1153,6 +1156,9 @@ importers:
       confbox:
         specifier: 0.2.4
         version: 0.2.4
+      db0:
+        specifier: 'catalog:'
+        version: 0.4.2
       hast-util-to-html:
         specifier: 'catalog:'
         version: 9.0.5
@@ -3876,6 +3882,9 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  db0@0.4.2:
+    resolution: {integrity: sha512-OCBz+HiE8NgfQdlvvNrzdE+4RhmoAV3QnkxOhLU40bQH/N1msRwmPBvVyXmCUDmjhDl1+t4CFcSCccmi5jf+VQ==}
 
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
@@ -6815,6 +6824,8 @@ snapshots:
       srvx: 1.0.11
 
   csstype@3.2.3: {}
+
+  db0@0.4.2: {}
 
   debug@4.4.3:
     dependencies:
