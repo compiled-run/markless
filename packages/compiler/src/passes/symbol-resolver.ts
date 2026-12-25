@@ -515,6 +515,8 @@ export function planBoundSymbolResolver(
 	const rows: BoundSymbolResolverRow[] = [];
 
 	for (const symbol of input.captureAnalysis.extractedSymbols) {
+		// A write to the page is handed its value by its record, so every instance runs the same code.
+		if (symbol.kind === 'dom-update') continue;
 		const edgeDependentSlots = symbol.captureSlots.filter((slot) =>
 			slot.routes.some((route) => route.componentEdgeId !== undefined),
 		);

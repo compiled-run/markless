@@ -1007,3 +1007,7 @@ The same resolver path is used for event handlers, DOM update symbols,
 runtime behavior. Captures are materialized by the runtime from graph references,
 serializable constants, props/shared references, and element locators; they are
 not serialized as arbitrary function closures.
+
+A DOM update symbol has no captures: its record hands it the value to write. Every
+place a component is used therefore runs the same update symbol, and the compiler
+plans no bound resolver row for it.

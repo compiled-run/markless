@@ -24,16 +24,13 @@ export default function Panel() @{
 `;
 const badgeCounter = `import { state } from '@markless/core';
 
-function Badge({ value }: { value: number }) @{
-	<strong>{value}</strong>
+function Badge({ value, onAdd }: { value: number; onAdd: () => void }) @{
+	<button onClick={() => onAdd()}>{value}</button>
 }
 
 export default function BadgeCounter() @{
 	let count = state(0);
-	<>
-		<button onClick={() => count++}>Add</button>
-		<Badge value={count} />
-	</>
+	<Badge value={count} onAdd={() => count++} />
 }
 `;
 // A run-shared global (`??=`) caching an import of the runtime, as the list and computed starters emit.
@@ -369,7 +366,7 @@ describe('createLinker', () => {
 			expect(code).not.toMatch(/from\s*["']virtual:/);
 		}
 		expect(resolver).toMatch(/load\(\(moduleUrls\[row\[0\]\]\)\)/);
-		expect([...seen].filter((id) => id.startsWith('virtual:markless:symbol:'))).toHaveLength(2);
+		expect([...seen].filter((id) => id.startsWith('virtual:markless:symbol:'))).toHaveLength(3);
 	});
 
 	it('imports the runtime through a loader every later run can still call', async () => {
