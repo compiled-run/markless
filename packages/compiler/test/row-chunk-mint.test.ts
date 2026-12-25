@@ -158,14 +158,7 @@ ${unlinked}`,
 		});
 	const shipped = await compilePage('');
 	expect(shipped.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
-	expect(shipped.symbolModules.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
-		expect.arrayContaining(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER']),
-	);
-	expect(
-		shipped.symbolModules.diagnostics.filter(
-			(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
-		),
-	).toEqual([]);
+	expect(shipped.symbolModules.diagnostics).toEqual([]);
 	expect(
 		(await compilePage(UNLINKED_RENDER)).symbolModules.diagnostics.filter(
 			(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',

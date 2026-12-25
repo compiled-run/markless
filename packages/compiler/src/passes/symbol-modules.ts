@@ -1613,8 +1613,6 @@ type ArmRefusal = {
 	readonly escalatable?: boolean;
 	// What the browser runs instead, in the author's words: "the @try block it holds".
 	readonly runs?: string;
-	// Set when `runs` is an @if or @switch, which keeps nothing of its own.
-	readonly nestedBranch?: true;
 };
 
 type ArmPartsContext = {
@@ -1824,7 +1822,7 @@ function renderBranchArms(
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
 					const quiet =
-						(refusals.every((refusal) => refusal.nestedBranch) &&
+						(refusals.every((refusal) => refusal.runs !== undefined) &&
 							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
 						(site !== undefined &&
 							input.semanticGraph !== undefined &&
@@ -1832,7 +1830,7 @@ function renderBranchArms(
 							armsNeedTheTestedValue(site, input.semanticGraph));
 					if (!quiet)
 						diagnostics.push(
-							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
+							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id, site?.keywordSpan),
 						);
 				}
 			}
@@ -1911,13 +1909,13 @@ function armRenders(
 	});
 }
 
-// Whether an arm holds a component or a @try block at any depth: the only content that keeps something a new render loses.
+// Whether an arm holds a component at any depth: the only content that keeps something a new render loses.
 function armRunsComponents(
 	chunks: ReadonlyArray<SemanticMarkupChunk>,
 	armChunkIds: ReadonlyArray<string>,
 ): boolean {
 	for (const slot of armSlots(chunks, armChunkIds))
-		if (slot.kind === 'child-component' || slot.kind === 'async' || slot.kind === 'dynamic-host') return true;
+		if (slot.kind === 'child-component' || slot.kind === 'dynamic-host') return true;
 	return false;
 }
 
@@ -2007,6 +2005,7 @@ function refusedArmRendersInBrowserDiagnostic(
 	branch: RenderDataBranch,
 	refusals: ReadonlyArray<ArmRefusal>,
 	symbolId: string,
+	keywordSpan: SourceSpan | undefined,
 ): SymbolModulesDiagnostic {
 	const names = [
 		...new Set(refusals.flatMap((refusal) => /^<([^>]+)>/.exec(refusal.detail)?.[1] ?? [])),
@@ -2016,7 +2015,7 @@ function refusedArmRendersInBrowserDiagnostic(
 		kind: branch.kind,
 		testSource: branch.testSource,
 		shown: names,
-		span: refusals[0]?.span,
+		span: refusals.find((refusal) => refusal.span)?.span ?? keywordSpan,
 		symbolId,
 	});
 }
@@ -2104,9 +2103,9 @@ function renderChunkParts(
 		return null;
 	};
 	// This module's own render answers it; an imported child's content keeps refuse()'s answer.
-	const renderedHere = (detail: string, runs: string, nestedBranch?: true) => {
+	const renderedHere = (detail: string, runs: string) => {
 		if (!context.inline || child?.imported) return refuse(detail);
-		context.refusals?.push({ detail, escalatable: true, runs, ...(nestedBranch ? { nestedBranch } : {}) });
+		context.refusals?.push({ detail, escalatable: true, runs });
 		return null;
 	};
 	const chunk = (child?.chunks ?? renderData.chunks).find(
@@ -2375,7 +2374,6 @@ function renderChunkParts(
 				return renderedHere(
 					armSlotRefusalDetail(slot),
 					`the ${nested?.kind === 'switch' ? '@switch' : '@if'} it holds`,
-					true,
 				);
 			}
 			return refuse(armSlotRefusalDetail(slot));
