@@ -3137,6 +3137,7 @@ export type PlannedSymbol =
 				readonly inlinedFactoryLocals?: ReadonlyArray<string>;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
+				readonly readsAfterWrite?: ReadonlyArray<ReadAfterWriteDerive>;
 				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
 				readonly catchResets?: ReadonlyArray<{
 					readonly name: string;

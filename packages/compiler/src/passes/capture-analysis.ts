@@ -54,6 +54,7 @@ import {
 	type AbsentUse,
 	type SymbolSourceSemanticsReader,
 } from './capture-semantics.ts';
+import { readsAfterWriteOf } from './reads-after-write.ts';
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
@@ -687,7 +688,7 @@ function symbolCaptureSlots(
 	// resume time: it rendered once, and the value has no live graph route that
 	// could schedule it again. Keep callback captures fail-closed above, but drop
 	// opaque routes (and empty slots) for update-only symbols.
-	return slots.flatMap((slot) => {
+	const kept = slots.flatMap((slot) => {
 		const routed = slot.routes.filter(
 			(route) =>
 				(route.kind !== 'unsupported-opaque' && route.kind !== 'row-local') ||
@@ -709,6 +710,7 @@ function symbolCaptureSlots(
 			: routed;
 		return [{ ...slot, routes }];
 	});
+	return [...deriveSlots(symbol, input, semantics), ...kept];
 }
 
 // A behavior reads a value with no live route from its own instance's props; only one it calls cannot come from there.
@@ -728,11 +730,11 @@ function behaviorCallsOpaque(
 
 // A computed the symbol derives after its writes reads its component's props through this symbol, as its own derive would.
 function deriveSlots(
-	symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>,
+	symbol: PlannedSymbol,
 	input: CaptureAnalysisInput,
 	semantics: SymbolSourceSemanticsReader,
 ): ReadonlyArray<CaptureSlot> {
-	return (symbol.readsAfterWrite ?? []).flatMap(({ deriveSymbolId }) => {
+	return readsAfterWriteOf(symbol).flatMap(({ deriveSymbolId }) => {
 		const derive = input.symbolResolver.symbols.find(({ id }) => id === deriveSymbolId);
 		return derive
 			? symbolCaptureSlots(derive, input, semantics).flatMap((slot) =>
