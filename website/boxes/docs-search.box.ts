@@ -75,23 +75,21 @@ export default box(
 			await page.keyboard.press('Escape');
 			await expect(dialog(page)).toBeHidden();
 
-			// The navbar's search button shows on the wide bar, from 80rem.
+			// The navbar has no search button for now, so the keys are the way in on the wide bar too, from 80rem.
 			const fresh = await browser.newPage({ viewport: { width: 1300, height: 900 } });
-			const warmed: string[] = [];
-			fresh.on('request', (request) => warmed.push(request.url()));
+			fresh.on('pageerror', (error) => errors.push(String(error)));
 			await fresh.goto(new URL('/concepts/state', server.url).href, { waitUntil: 'networkidle' });
-			const button = fresh.getByRole('button', { name: 'Search the docs' });
-			await button.hover();
-			await expect.poll(() => warmed.some((url) => url.includes('search-index.json')), { message: 'hovering the button loads the index' }).toBe(true);
-			await button.click();
+			const home = fresh.locator('.nav-pill .brand-link');
+			await home.focus();
+			await fresh.keyboard.press('ControlOrMeta+k');
 			await expect(dialog(fresh)).toBeVisible(COLD);
-			await expect(dialog(fresh).getByRole('combobox')).toBeFocused();
+			await expect(dialog(fresh).getByRole('combobox')).toBeFocused(COLD);
 			await fresh.keyboard.press('Escape');
 			await expect(dialog(fresh)).toBeHidden();
-			await expect(button).toBeFocused();
+			await expect(home, 'closing the search gives focus back to where the reader was').toBeFocused();
 
 			expect(errors).toEqual([]);
-			await receipt.capture('Cmd K and the button open the search; typing, arrows and Enter land on a heading anchor; the dialog code runs and the index loads only on open or hover');
+			await receipt.capture('Cmd K opens the search on both bars and Escape gives focus back; typing, arrows and Enter land on a heading anchor; the dialog code runs and the index loads only on open');
 		} finally {
 			await browser.close();
 		}

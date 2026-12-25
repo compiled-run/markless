@@ -38,6 +38,8 @@ export default box(
 		const server = await pipeline.dev({
 			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
 		});
+		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
+		expect((await fetch(new URL('/concepts/lists', server.url))).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });
 		const errors: string[] = [];
 		const rowsAtReturn: Record<string, number[]> = {};
