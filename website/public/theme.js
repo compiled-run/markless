@@ -41,27 +41,8 @@
 		if (html.style.getPropertyValue('--grain-tile') !== tile) html.style.setProperty('--grain-tile', tile);
 		if (html.style.getPropertyValue('--grain-dpr') !== dpr) html.style.setProperty('--grain-dpr', dpr);
 	};
-	// A trial switch for the Safari grain variants: ?grain=a..f turns one on for this tab; ?grain=off shows the page-tall SVG grain.
-	try {
-		const asked = new URLSearchParams(location.search).get('grain');
-		if (asked) sessionStorage.setItem('grain', asked);
-		const trial = sessionStorage.getItem('grain');
-		if (trial === 'a' || trial === 'b' || trial === 'c' || trial === 'd' || trial === 'e' || trial === 'f' || trial === 'g') html.dataset.grain = trial;
-		// Desktop Safari draws SVG noise two device pixels to a speck; the pre-drawn tiles of f match Chromium. Older Safari cannot move a fixed layer with the scroll, so it keeps the page-tall grain.
-		else if (!trial && CSS.supports('font: -apple-system-body') && CSS.supports('animation-timeline: scroll()') && matchMedia('(pointer: fine)').matches) html.dataset.grain = 'f';
-		const menu = new URLSearchParams(location.search).get('menufix');
-		if (menu) sessionStorage.setItem('menufix', menu);
-		const fix = sessionStorage.getItem('menufix');
-		if (fix && fix !== 'off') html.dataset.menufix = fix;
-		const cv = new URLSearchParams(location.search).get('cv');
-		if (cv) sessionStorage.setItem('cv', cv);
-		const skip = sessionStorage.getItem('cv');
-		if (skip && skip !== 'off') html.dataset.cv = skip;
-		const masks = new URLSearchParams(location.search).get('masks');
-		if (masks) sessionStorage.setItem('masks', masks);
-		const laid = sessionStorage.getItem('masks');
-		if (laid && laid !== 'off') html.dataset.masks = laid;
-	} catch {}
+	// Desktop Safari draws SVG noise two device pixels to a speck; the pre-drawn tiles match Chromium. Older Safari cannot move a fixed layer with the scroll, so it keeps the page-tall grain.
+	if (CSS.supports('font: -apple-system-body') && CSS.supports('animation-timeline: scroll()') && matchMedia('(pointer: fine)').matches) html.dataset.grain = 'f';
 	paint();
 	grain();
 	// The switch's own handler waits on the runtime's first wake; painting from the press keeps a first tap instant.
@@ -78,8 +59,6 @@
 	mq.addEventListener('change', paint);
 	addEventListener('load', () => (window.requestIdleCallback ?? setTimeout)(() => usePalette(palette ? undefined : false)));
 	addEventListener('resize', grain);
-	// The ?cv=1 trial: Back restores a scroll offset, which an estimated height above it would shift once the real one lands.
-	addEventListener('popstate', () => html.dataset.cv && html.setAttribute('data-cv-measure', ''));
 	// Client navigation rewrites the server-set attributes, dropping the painted class and the tile size.
 	new MutationObserver(() => {
 		paint();

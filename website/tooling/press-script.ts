@@ -41,11 +41,12 @@ export function soundSheets(tables: readonly PageSounds[]): Map<string, SoundShe
 	return sheets;
 }
 
-/** Every file the page's sounds need, by name, and the names the page is told. */
-export function pressFiles(): { files: Map<string, string>; press: string; sheets: NonNullable<Voices['sheets']> } {
-	const written = [...soundSheets(PAGES)].map(([name, sheet]) => [`${name}.json`, JSON.stringify(sheet)] as const);
+/** Every file the page's sounds need, by name, and the names the page is told; `trials` adds the trial pages (`_*.mdx`), for the owner's local docs. */
+export function pressFiles(trials: boolean): { files: Map<string, string>; press: string; sheets: NonNullable<Voices['sheets']> } {
+	const tables = trials ? PAGES : PAGES.filter(({ page }) => !page.startsWith('/_'));
+	const written = [...soundSheets(tables)].map(([name, sheet]) => [`${name}.json`, JSON.stringify(sheet)] as const);
 	const folder = `assets/sounds-${fnv(written.flat().join('\n'))}/`;
-	const sheets = { folder: asset(folder), pages: [...new Set(PAGES.map(({ page }) => page))].filter((page) => page !== '*') };
+	const sheets = { folder: asset(folder), pages: [...new Set(tables.map(({ page }) => page))].filter((page) => page !== '*') };
 	const voices: Voices = { ...SOUNDS, sheets };
 	const listener = smallScript('press.js', `(${listenFromFirstEvent.toString()})(document, ${JSON.stringify(voices)}, ${sheetsFor.toString()}, ${listenForPresses.toString()});`);
 	const press = `assets/press-${fnv(listener)}.js`;
@@ -54,13 +55,14 @@ export function pressFiles(): { files: Map<string, string>; press: string; sheet
 
 export function pressScriptFile(): Plugin {
 	let base = '/';
-	const { files, press, sheets } = pressFiles();
+	let { files, press, sheets } = pressFiles(false);
 	return {
 		name: 'compiled-website:press-script',
 		// Ahead of the router, whose dev middleware answers every other path.
 		enforce: 'pre',
 		configResolved(config) {
 			base = config.base;
+			({ files, press, sheets } = pressFiles(config.command === 'serve'));
 		},
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {

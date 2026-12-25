@@ -1,6 +1,7 @@
 // Rasterizes the page grain (body::before/::after in styles/global.css) as WebKit draws it today, per theme
 // and noise density (300 cells across the tile on a 2x desktop, 600 on a phone or 1x screen), into 600 px
 // tiles: each layer as is (fiber-*, speck-*), and both baked into one normal-blend tile over bare paper (veil-*).
+// The site serves the 600 layers; the rest are for the trials in trials/switches.css.
 // Run from website/: node scripts/grain-tiles.mjs   (needs cwebp on PATH)
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -9,8 +10,9 @@ import { webkit } from 'playwright-core';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
 const css = readFileSync(`${site}styles/global.css`, 'utf8');
-const out = `${site}public/grain`;
-mkdirSync(out, { recursive: true });
+const served = `${site}public/grain`;
+const trials = `${site}trials/grain`;
+for (const folder of [served, trials]) mkdirSync(folder, { recursive: true });
 
 const SOLO = `html, body { background: transparent !important; }
 	body::before, body::after { mix-blend-mode: normal !important; opacity: 1 !important; }
@@ -118,6 +120,7 @@ const upscale = async (src) => {
 };
 
 const writeWebp = (name, base64) => {
+	const out = name.startsWith('veil-') || name.endsWith('-300') ? trials : served;
 	const png = `${out}/${name}.png`;
 	writeFileSync(png, Buffer.from(base64, 'base64'));
 	execFileSync('cwebp', [

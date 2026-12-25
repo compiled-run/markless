@@ -39,16 +39,6 @@
 	const ask = () => {
 		frame ||= requestAnimationFrame(read);
 	};
-	// ?cv=1 skips off-screen blocks; drawing each once, idle and well after the page shows, keeps its real height from then on.
-	const measure = () => {
-		if (!root.hasAttribute('data-cv')) return;
-		setTimeout(() => (window.requestIdleCallback ?? setTimeout)(() => {
-			root.setAttribute('data-cv-measure', '');
-			requestAnimationFrame(() => requestAnimationFrame(() => root.removeAttribute('data-cv-measure')));
-		}), 600);
-	};
-	document.addEventListener('marklessrouterrendered', measure);
-	addEventListener('load', measure, { once: true });
 	addEventListener('scroll', ask, { passive: true });
 	addEventListener('resize', ask);
 	document.addEventListener('marklessrouterrendered', () => {

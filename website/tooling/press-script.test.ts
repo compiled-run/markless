@@ -4,7 +4,8 @@ import { listenForPresses, listenFromFirstEvent, sheetsFor, type Voices } from '
 import type { SoundSheet } from '../components/docs/sounds/sheet.ts';
 import { pressFiles, pressScriptFile, soundSheets } from './press-script.ts';
 
-const { files, press, sheets } = pressFiles();
+const { files, press, sheets } = pressFiles(false);
+const local = pressFiles(true);
 
 test('the client build writes the listener and every sheet under content-named files and the server build writes nothing', () => {
 	const plugin = pressScriptFile();
@@ -25,7 +26,7 @@ test('the client build writes the listener and every sheet under content-named f
 
 test('the dev server answers the listener and the sheets under the base path and passes everything else on', () => {
 	const plugin = pressScriptFile();
-	(plugin.configResolved as (config: { base: string }) => void)({ base: '/docs/' });
+	(plugin.configResolved as (config: { base: string; command: string }) => void)({ base: '/docs/', command: 'serve' });
 	let middleware: (req: { url: string }, res: unknown, next: () => void) => void = () => {};
 	(plugin.configureServer as (server: unknown) => void)({
 		middlewares: { use: (handler: typeof middleware) => (middleware = handler) },
@@ -39,19 +40,19 @@ test('the dev server answers the listener and the sheets under the base path and
 		);
 		return sent;
 	};
-	const home = [...files.keys()].find((name) => name.endsWith('/home.json'))!;
-	expect(request(`/docs/${press}?v=1`)).toMatchObject({ type: 'text/javascript; charset=utf-8', body: files.get(press) });
-	expect(request(`/docs/${home}`)).toMatchObject({ type: 'application/json; charset=utf-8', body: files.get(home) });
-	expect(request(`/${press}`).passed).toBe(true);
+	const home = [...local.files.keys()].find((name) => name.endsWith('/home.json'))!;
+	expect(request(`/docs/${local.press}?v=1`)).toMatchObject({ type: 'text/javascript; charset=utf-8', body: local.files.get(local.press) });
+	expect(request(`/docs/${home}`)).toMatchObject({ type: 'application/json; charset=utf-8', body: local.files.get(home) });
+	expect(request(`/${local.press}`).passed).toBe(true);
 	expect(request('/docs/assets/other.js').passed).toBe(true);
 });
 
 test("a page's sheet holds its own sounds and every page's, with the recordings they picked, and no other page's", () => {
 	const every = PAGES.filter(({ page }) => page === '*').flatMap(({ sounds }) => sounds);
 	const written = soundSheets(PAGES);
-	expect(written.size).toBe(sheets.pages.length + 1);
+	expect(written.size).toBe(local.sheets.pages.length + 1);
 	expect(written.get('site')!.entries).toHaveLength(every.length);
-	for (const path of sheets.pages) {
+	for (const path of local.sheets.pages) {
 		const sheet = written.get(path === '/' ? 'home' : path.slice(1).replaceAll('/', '-'))!;
 		const own = PAGES.filter(({ page }) => page === path).flatMap(({ sounds }) => sounds);
 		expect(sheet.entries.map(({ control }) => control), path).toEqual([...own, ...every].map(({ control }) => control));
@@ -61,6 +62,14 @@ test("a page's sheet holds its own sounds and every page's, with the recordings 
 		const held = Object.entries(sheet.takes).flatMap(([fx, takes]) => takes.map(({ take }) => `${fx}:${take}`));
 		expect(held.sort(), path).toEqual([...new Set(picks)].sort());
 	}
+});
+
+test('the published files leave out the trial pages, which the local docs keep', () => {
+	const trial = (names: Iterable<string>) => [...names].filter((name) => name.includes('/_'));
+	expect(trial(local.sheets.pages).length).toBeGreaterThan(0);
+	expect(trial(sheets.pages)).toEqual([]);
+	expect(trial(files.keys())).toEqual([]);
+	expect(sheets.pages).toEqual(local.sheets.pages.filter((page) => !page.startsWith('/_')));
 });
 
 test('two pages whose sheets would share a name are refused', () => {

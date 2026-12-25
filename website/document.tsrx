@@ -57,6 +57,12 @@ export default function Document({
 				<link rel="preload" href={mask} as="image" fetchpriority="high" crossorigin="anonymous" />
 			}
 			<script src={asset('theme.js')} data-ink-palette={asset(INK_PALETTE)} data-fonts={JSON.stringify(FONT_FACES)}></script>
+			@if (import.meta.env.DEV) {
+				<>
+					<link rel="stylesheet" href={asset('trials/switches.css')} />
+					<script src={asset('trials/switches.js')}></script>
+				</>;
+			}
 			<script defer src={asset('mascot.js')}></script>
 			<script type="module" src={asset('outline.js')}></script>
 			<script type="module" src={asset('navbar.js')}></script>

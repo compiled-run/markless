@@ -373,124 +373,8 @@ body::after,
 	}
 }
 
-/* Safari repaints document-tall blended grain on scroll and on every navigation; data-grain trials: `a` bakes a WebKit raster from scripts/grain-tiles.mjs under the ink, `b` draws today's two layers viewport-sized. */
+/* Safari repaints document-tall blended grain on scroll and on every navigation, so there (data-grain, set in theme.js) the two layers are viewport-sized and follow the scroll, each pre-drawn one speck per device pixel (scripts/grain-tiles.mjs): no SVG noise is rastered per frame. The other tries are in trials/switches.css. */
 @supports (font: -apple-system-body) {
-	:root {
-		--grain-veil: url('/grain/veil-light-300.webp');
-	}
-
-	:root.dark {
-		--grain-veil: url('/grain/veil-dark-300.webp');
-	}
-
-	@media (pointer: coarse), (resolution < 1.5dppx) {
-		:root {
-			--grain-veil: url('/grain/veil-light-600.webp');
-		}
-
-		:root.dark {
-			--grain-veil: url('/grain/veil-dark-600.webp');
-		}
-	}
-
-	html[data-grain='a'] body::before,
-	html[data-grain='a'] body::after {
-		display: none;
-	}
-
-	html[data-grain='a'],
-	html[data-grain='a'] body,
-	html[data-grain='a'] .mobile-bar {
-		background:
-			var(--grain-veil) 0 0 / var(--grain-tile),
-			linear-gradient(var(--paper), var(--paper)) var(--paper-seen);
-	}
-
-	html[data-grain='a'] .mobile-bar {
-		box-shadow: inset 0 -1px color-mix(in oklch, var(--ink) 18%, transparent);
-	}
-
-	html[data-grain='a'] :is(.menu-panel, .menu-art-frame) {
-		background-image: var(--grain-veil);
-		background-size: var(--grain-tile);
-	}
-
-	@media (max-width: 70rem) {
-		html[data-grain='a'] .sidebar-scroll {
-			background-image: var(--grain-veil);
-			background-size: var(--grain-tile);
-		}
-	}
-
-	html[data-grain='b'] body::before,
-	html[data-grain='b'] body::after {
-		position: fixed;
-		inset: 0 0 auto;
-		block-size: calc(100lvh + var(--grain-tile));
-		min-height: 0;
-		animation: grain-scroll linear both;
-		animation-timeline: scroll(root);
-		animation-range: 0 calc(var(--grain-tile) * 1000);
-		animation-iteration-count: 1000;
-	}
-
-	@media (pointer: coarse) {
-		html[data-grain='b'] body::before,
-		html[data-grain='b'] body::after {
-			inset: 0 auto auto 0;
-			block-size: calc((100lvh + var(--grain-tile)) * var(--grain-dpr, 1));
-		}
-	}
-
-	/* Trial c pins the two layers to the screen with no motion; trial d moves the grain by its background, so neither layer carries a transform. */
-	html:is([data-grain='c'], [data-grain='d']) body::before,
-	html:is([data-grain='c'], [data-grain='d']) body::after {
-		position: fixed;
-		inset: 0 0 auto;
-		block-size: 100lvh;
-		min-height: 0;
-	}
-
-	html[data-grain='d'] body::before,
-	html[data-grain='d'] body::after {
-		--grain-step: var(--grain-tile);
-		animation: grain-follow linear both;
-		animation-timeline: scroll(root);
-		animation-range: 0 calc(var(--grain-tile) * 1000);
-		animation-iteration-count: 1000;
-	}
-
-	@media (pointer: coarse) {
-		html:is([data-grain='c'], [data-grain='d']) body::before,
-		html:is([data-grain='c'], [data-grain='d']) body::after {
-			inset: 0 auto auto 0;
-			block-size: calc(100lvh * var(--grain-dpr, 1));
-		}
-
-		html[data-grain='d'] body::before,
-		html[data-grain='d'] body::after {
-			--grain-step: calc(var(--grain-tile) * var(--grain-dpr, 1));
-		}
-	}
-
-	/* Trial e is b drawn --grain-dpr times larger and scaled back on every pointer, so a desktop retina speck is one device pixel as in Chromium. */
-	html[data-grain='e'] body::before,
-	html[data-grain='e'] body::after {
-		position: fixed;
-		inset: 0 auto auto 0;
-		inline-size: calc(100% * var(--grain-dpr, 1));
-		block-size: calc((100lvh + var(--grain-tile)) * var(--grain-dpr, 1));
-		min-height: 0;
-		background-size: calc(var(--grain-tile) * var(--grain-dpr, 1));
-		transform: scale(calc(1 / var(--grain-dpr, 1)));
-		transform-origin: 0 0;
-		animation: grain-scroll linear both;
-		animation-timeline: scroll(root);
-		animation-range: 0 calc(var(--grain-tile) * 1000);
-		animation-iteration-count: 1000;
-	}
-
-	/* Trial f is b with each layer pre-drawn one speck per device pixel (scripts/grain-tiles.mjs), so no SVG noise is rastered per frame. */
 	html[data-grain='f'] body::before,
 	html[data-grain='f'] body::after {
 		position: fixed;
@@ -506,76 +390,20 @@ body::after,
 		animation-iteration-count: 1000;
 	}
 
-	html:is([data-grain='f'], [data-grain='g']) body::before {
+	html[data-grain='f'] body::before {
 		background-image: url('/grain/fiber-light-600.webp');
 	}
 
-	html:is([data-grain='f'], [data-grain='g']) body::after {
+	html[data-grain='f'] body::after {
 		background-image: url('/grain/speck-light-600.webp');
 	}
 
-	html.dark:is([data-grain='f'], [data-grain='g']) body::before {
+	html.dark[data-grain='f'] body::before {
 		background-image: url('/grain/fiber-dark-600.webp');
 	}
 
-	html.dark:is([data-grain='f'], [data-grain='g']) body::after {
+	html.dark[data-grain='f'] body::after {
 		background-image: url('/grain/speck-dark-600.webp');
-	}
-
-	/* Trial g is f pinned to the screen: no scroll-linked motion at all. */
-	html[data-grain='g'] body::before,
-	html[data-grain='g'] body::after {
-		position: fixed;
-		inset: 0 0 auto;
-		inline-size: auto;
-		block-size: 100lvh;
-		min-height: 0;
-		background-size: var(--grain-tile);
-		transform: none;
-	}
-}
-
-/* Trial switches for the Safari menu-card paint bug (?menufix=1..4); each removes one suspect. */
-html[data-menufix~='1'] .nav-panel,
-html[data-menufix~='1'] .nav-panel > .card {
-	transition: none !important;
-}
-
-html[data-menufix~='2'] .site-navbar .card::before,
-html[data-menufix~='2'] .site-navbar .card::after {
-	display: none !important;
-}
-
-html[data-menufix~='3'] .site-navbar .card-clip {
-	isolation: auto !important;
-	transform: none !important;
-}
-
-html[data-menufix~='4'] .site-navbar .card-scrim {
-	background: linear-gradient(to top, #2c2a24 0, #2c2a24f5 3.6rem, #2c2a249e 5.6rem, #2c2a2438 7.6rem, transparent 9.6rem) !important;
-}
-
-html[data-menufix~='4'] .site-navbar .card-text {
-	color: #f7f2e8 !important;
-}
-
-/* Trial switch ?cv=1, WebKit only: an off-screen playground's code and result skips style, layout and paint until near; sizes are medians measured at 1280 and 390 wide. */
-/* A #fragment landing scrolls before reading.js has measured the real heights, so a page with a target skips nothing; Back holds it off the same way (theme.js). */
-@supports (font: -apple-system-body) {
-	@media screen {
-		html[data-cv]:not(:has(:target), [data-cv-measure]) .prose > figure.code-block .file-tabs > .body {
-			content-visibility: auto;
-		}
-	}
-
-	html[data-cv] .prose > figure.code-block .file-tabs > .body {
-		contain-intrinsic-size: auto 416px;
-	}
-
-	@media (max-width: 48rem) {
-		html[data-cv] .prose > figure.code-block .file-tabs > .body {
-			contain-intrinsic-size: auto 763px;
-		}
 	}
 }
 
@@ -1439,75 +1267,6 @@ html.dark .prose .torn-strip {
 	mask:
 		url('./masks/torn-left.svg') 0 0 / 20px 100% no-repeat,
 		url('./masks/torn-right.svg') 100% 0 / 20px 100% no-repeat;
-}
-
-/* Trial switch ?masks=1: copies laid end to end instead of repeat, since WebKit re-rasters a repeated SVG mask's tile on every paint; edge pixels differ from repeat in both engines. */
-@supports (font: -apple-system-body) {
-	html[data-masks] .torn-below {
-		mask:
-			url('./masks/torn-below.svg') 0px 0 / 1000px 26px no-repeat,
-			url('./masks/torn-below.svg') 1000px 0 / 1000px 26px no-repeat,
-			url('./masks/torn-below.svg') 2000px 0 / 1000px 26px no-repeat;
-	}
-
-	html[data-masks] .torn-beside {
-		mask:
-			url('./masks/torn-beside.svg') 0 0px / 26px 600px no-repeat,
-			url('./masks/torn-beside.svg') 0 600px / 26px 600px no-repeat,
-			url('./masks/torn-beside.svg') 0 1200px / 26px 600px no-repeat,
-			url('./masks/torn-beside.svg') 0 1800px / 26px 600px no-repeat,
-			url('./masks/torn-beside.svg') 0 2400px / 26px 600px no-repeat,
-			url('./masks/torn-beside.svg') 0 3000px / 26px 600px no-repeat,
-			url('./masks/torn-beside.svg') 0 3600px / 26px 600px no-repeat,
-			url('./masks/torn-beside.svg') 0 4200px / 26px 600px no-repeat;
-	}
-
-	html[data-masks] .torn-middle::before {
-		mask:
-			url('./masks/torn-tone-below.svg') 0px 0 / 1000px 12px no-repeat,
-			url('./masks/torn-tone-below.svg') 1000px 0 / 1000px 12px no-repeat,
-			url('./masks/torn-tone-below.svg') 2000px 0 / 1000px 12px no-repeat;
-	}
-
-	html[data-masks] .torn-middle::after {
-		mask:
-			url('./masks/torn-tone-beside.svg') 0 0px / 12px 600px no-repeat,
-			url('./masks/torn-tone-beside.svg') 0 600px / 12px 600px no-repeat,
-			url('./masks/torn-tone-beside.svg') 0 1200px / 12px 600px no-repeat,
-			url('./masks/torn-tone-beside.svg') 0 1800px / 12px 600px no-repeat,
-			url('./masks/torn-tone-beside.svg') 0 2400px / 12px 600px no-repeat,
-			url('./masks/torn-tone-beside.svg') 0 3000px / 12px 600px no-repeat,
-			url('./masks/torn-tone-beside.svg') 0 3600px / 12px 600px no-repeat,
-			url('./masks/torn-tone-beside.svg') 0 4200px / 12px 600px no-repeat;
-	}
-
-	html[data-masks] .torn-upper::before {
-		mask:
-			url('./masks/torn-upper-paper.svg') -1198px 0 / 1200px 16px no-repeat,
-			url('./masks/torn-upper-paper.svg') 2px 0 / 1200px 16px no-repeat,
-			url('./masks/torn-upper-paper.svg') 1202px 0 / 1200px 16px no-repeat;
-	}
-
-	html[data-masks] .torn-upper::after {
-		mask:
-			url('./masks/torn-upper-ink.svg') -1198px 0 / 1200px 16px no-repeat,
-			url('./masks/torn-upper-ink.svg') 2px 0 / 1200px 16px no-repeat,
-			url('./masks/torn-upper-ink.svg') 1202px 0 / 1200px 16px no-repeat;
-	}
-
-	html[data-masks] .torn-lower::before {
-		mask:
-			url('./masks/torn-lower-paper.svg') -1198px 0 / 1200px 24px no-repeat,
-			url('./masks/torn-lower-paper.svg') 2px 0 / 1200px 24px no-repeat,
-			url('./masks/torn-lower-paper.svg') 1202px 0 / 1200px 24px no-repeat;
-	}
-
-	html[data-masks] .torn-lower::after {
-		mask:
-			url('./masks/torn-lower-ink.svg') -1198px 0 / 1200px 24px no-repeat,
-			url('./masks/torn-lower-ink.svg') 2px 0 / 1200px 24px no-repeat,
-			url('./masks/torn-lower-ink.svg') 1202px 0 / 1200px 24px no-repeat;
-	}
 }
 
 /* ---------------------------------------------------------------------------

@@ -101,7 +101,7 @@ describe('press sounds', () => {
 	});
 
 	it('writes an unlock and a listener that need nothing from their module', () => {
-		const { files, press } = pressFiles();
+		const { files, press } = pressFiles(false);
 		expect(() => new Function(`(${listenForUnlock.toString()})(document);`)).not.toThrow();
 		expect(() => new Function(files.get(press)!)).not.toThrow();
 	});
