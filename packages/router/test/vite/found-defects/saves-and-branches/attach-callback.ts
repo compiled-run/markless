@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { FoundDefects, SharedApp } from './shared-app.ts';
+import type { FoundDefects, SharedApp } from '../shared-app.ts';
 
 // `attach` on an element in a @for row makes an app build its browser code twice, so this page stays out of defects-app.
 

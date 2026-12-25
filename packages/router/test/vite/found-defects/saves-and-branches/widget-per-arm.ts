@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { FoundDefects } from './shared-app.ts';
+import type { FoundDefects } from '../shared-app.ts';
 
 // A component with shared() state inside an @if keeps its own state when its owner also takes a changing prop.
 export const widgetPerArm: FoundDefects = {

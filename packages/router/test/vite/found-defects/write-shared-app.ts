@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { Browser, Page } from '@playwright/test';
 import { dirname, join, resolve } from 'pathe';
@@ -91,6 +91,9 @@ export async function runtimeSwitches(root: string): Promise<Readonly<Record<str
 	return JSON.parse(await readFile(join(root, 'runtime-switches.json'), 'utf8')) as Record<string, string>;
 }
 
+// Each page adds about 25 MB to the client build's peak; the build of 54 pages went over CI's memory ceiling.
+const PAGES_PER_APP = 40;
+
 /** Writes one app holding every set's pages, plus `files`, and returns its root for the caller to remove. */
 export async function writeSharedApp(
 	prefix: string,
@@ -102,6 +105,11 @@ export async function writeSharedApp(
 		if (fixture)
 			await cp(resolve(import.meta.dirname, '../../fixtures', fixture), root, { recursive: true });
 	for (const each of [base, files, ...sets.map((set) => set.files ?? {})]) await writeFiles(root, each);
+	const pages = (await readdir(join(root, 'pages'), { recursive: true })).filter((file) => file.endsWith('.tsrx'));
+	if (pages.length > PAGES_PER_APP)
+		throw new Error(
+			`This app has ${pages.length} pages and may hold ${PAGES_PER_APP}: move a set to another found-defects app, or to a new test file with its own folder under found-defects/.`,
+		);
 	await linkPackages(root);
 	return root;
 }
