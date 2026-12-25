@@ -193,3 +193,16 @@ test('DIVERGES: an unresolved type name is no longer reported', () => {
 		undeclaredRead(`export function App() @{ const v = 1; <main>{v as MissingType}</main> }`),
 	).toBeNull();
 });
+
+test('POLICY: a name both the server and the browser define is not reported', () => {
+	expect(undeclaredRead(`export function App() @{ <main>{new Error('x').message}</main> }`)).toBeNull();
+	expect(undeclaredRead(`export function App() @{ <main>{structuredClone('x')}</main> }`)).toBeNull();
+});
+
+test('a function passed as a prop runs when it is called, so what it reads is not a render read', () => {
+	expect(
+		undeclaredRead(
+			`function Pick({ onPick }) @{ <i>i</i> } export default function App() @{ <Pick onPick={() => { document.title = 'x'; alert('x'); }} /> }`,
+		),
+	).toBeNull();
+});

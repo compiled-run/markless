@@ -113,6 +113,24 @@ beforeAll(async () => {
 	const packed = await pack(destination);
 	version = packed.find((entry) => entry.name === 'create-markless')!.version;
 	registry = await servePackedRegistry(packed);
+	// npm and bun unpack the CLI into one shared folder, where a case could read a package another is still writing.
+	await Promise.all(
+		(['npm', 'bun'] as const).map((manager) =>
+			succeed(
+				`${manager} fills its cache`,
+				run(
+					manager,
+					[
+						'create',
+						`markless@${version}`,
+						...(manager === 'npm' ? ['--'] : []),
+						'--help',
+					],
+					root,
+				),
+			),
+		),
+	);
 }, 900_000);
 
 afterAll(async () => {
@@ -191,6 +209,18 @@ async function expectCleanPnpmInstall(starter: Starter, app: string, install: Ru
 	).toEqual([]);
 }
 
+async function expectFirstInstallNote(install: Run): Promise<void> {
+	const npm = (await run('npm', ['--version'], root)).output.trim();
+	const [major = 0, minor = 0] = npm.split('.').map(Number);
+	const note =
+		`npm ${npm} stops with an error on the first install of Vite+ in a workspace; npm 11.6 fixed that. ` +
+		'So this first install runs with npm 11: npx npm@11.21.3 install. ' +
+		`npm ${npm} works after it, as long as you keep package-lock.json.`;
+	expect(install.output.includes(note), install.output).toBe(
+		major < 11 || (major === 11 && minor < 6),
+	);
+}
+
 async function expectLintReadsPages(manager: Manager, app: string): Promise<void> {
 	const probe = join(app, 'pages/probe.tsrx');
 	await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
@@ -250,7 +280,8 @@ test.skipIf(!enabled).concurrent.each(visits)(
 test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 	'%s: a new app inside a workspace installs twice, takes another package and passes every script',
 	async (manager) => {
-		const { app } = await create(manager, 'minimal', await hostWorkspace(manager));
+		const { app, install } = await create(manager, 'minimal', await hostWorkspace(manager));
+		if (manager === 'npm') await expectFirstInstallNote(install);
 		await useApp(manager, app);
 	},
 	STEP_TIMEOUT_MS * 3,

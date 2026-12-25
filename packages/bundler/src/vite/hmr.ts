@@ -872,8 +872,8 @@ export function injectDevClients(html: string, base: string, reloads?: number) {
 				]),
 	].join('');
 	if (!tags) return html;
-	if (html.includes('</head>')) return html.replace('</head>', `${tags}</head>`);
-	if (html.includes('<head>')) return html.replace('<head>', `<head>${tags}`);
+	if (html.includes('</head>')) return html.replace('</head>', () => `${tags}</head>`);
+	if (html.includes('<head>')) return html.replace('<head>', () => `<head>${tags}`);
 	return `${tags}${html}`;
 }
 

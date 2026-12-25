@@ -23,6 +23,8 @@ const RUNTIME_FILE = fileURLToPath(
 const READER_SPECIFIER = 'markless:build-result/';
 const READER_ID = `\0${READER_SPECIFIER}`;
 const READER_NAME = '__marklessBuildResult';
+// A call that reaches a whole client library has tens of thousands of proven reasons, and a store has a call per component.
+const REPORTED_REASONS = 20;
 
 /** The calls in a browser module the build ran ahead of time, by where each starts, with the module that reads its result. */
 export type BuildResultsFor = (
@@ -161,15 +163,25 @@ function rootRelative(report: string, root: string): string {
 
 // What the report keeps: no result bytes, no measured times and no reuse of an earlier build's runs, which vary
 // between builds of one tree.
-function reportedDecision(
-	{ stored: _stored, cost: _cost, runsReused: _reused, ...reported }: SetupDecision,
+export function reportedDecision(
+	{ stored: _stored, cost: _cost, runsReused: _reused, reasons, ...reported }: SetupDecision,
 	file: string,
 	start: number,
 ): ReportedDecision {
-	return { ...reported, file, start };
+	const kept = reasons.filter(({ basis }, index) => index < REPORTED_REASONS || basis === 'checked');
+	const leftOut = reasons.length - kept.length;
+	return {
+		...reported,
+		reasons: kept,
+		...(leftOut > 0 ? { reasonsLeftOut: leftOut } : {}),
+		file,
+		start,
+	};
 }
 
 type ReportedDecision = Omit<SetupDecision, 'stored' | 'cost' | 'runsReused'> & {
+	/** How many more proven reasons there are than the ones listed. */
+	readonly reasonsLeftOut?: number;
 	readonly file: string;
 	readonly start: number;
 };

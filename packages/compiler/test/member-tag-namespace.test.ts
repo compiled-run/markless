@@ -209,3 +209,38 @@ test('a member tag compiled before its module answered still reaches the part, n
 		namedPartsOf(linked.publicRenderModule.ssrModuleSource),
 	);
 });
+
+test('a plain tag naming an import the linked module does not export is a loud error', async () => {
+	const { gallery } = await compileGallery(`import { Nope } from './parts.tsrx';
+export function Gallery() @{
+	<section><Nope /></section>
+}`);
+
+	const diagnostic = gallery.semanticGraph.diagnostics.find(
+		(item) => item.code === 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	);
+	expect(diagnostic?.message).toBe(
+		'Cannot resolve `<Nope />` because `./parts.tsrx` does not export a component named `Nope`.',
+	);
+	expect(diagnostic?.why).toContain('Card');
+});
+
+test('a plain tag naming a component its module exports in a list or under another name still compiles', async () => {
+	const [, page] = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/words.tsrx',
+			source: `function Words() @{ <b>words</b> }
+function Panda() @{ <Words /> }
+export const Bear = Panda;
+export { Panda, Words as Listed };`,
+			importSource: './words.tsrx',
+		},
+		{
+			filename: 'src/Page.tsrx',
+			source: `import { Bear, Listed, Panda } from './words.tsrx';
+export default function Page() @{ <main><Bear /><Listed /><Panda /></main> }`,
+		},
+	]);
+
+	expect(page!.semanticGraph.diagnostics).toEqual([]);
+});

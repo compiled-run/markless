@@ -83,6 +83,41 @@ export default function Page() @{
 	});
 });
 
+test('a page that imports the part under another name, beside a computed of its own, still derives from its roster', async () => {
+	const family = await compileTsrxModule({
+		filename: 'src/beads.tsrx',
+		source: familySource.replace('export function Bead()', 'export default function Bead()'),
+		symbols: [],
+	});
+	const page = await compileTsrxModule({
+		filename: 'src/page.tsrx',
+		source: `import { computed, state } from '@markless/core';
+import Pearl, { BeadStrand as Strand } from './beads.tsrx';
+export function Row() @{
+	let count = state(1);
+	const doubled = computed(() => count * 2);
+	<p>{doubled}<Pearl /></p>
+}
+export function Loop() @{
+	<Strand>loop</Strand>
+}
+export function Plain() @{
+	<i>plain</i>
+}
+`,
+		symbols: [],
+		importedModuleInterfaces: { './beads.tsrx': family.moduleGraphInterface },
+	});
+	expect(
+		Object.fromEntries(
+			page.moduleGraphInterface.render.components.map((component) => [
+				component.componentName,
+				component.rosterDerivation,
+			]),
+		),
+	).toEqual({ Row: true, Loop: true, Plain: undefined });
+});
+
 test('a computed that reads no element roster leaves the interface as it was', async () => {
 	const plain = await compileTsrxModule({
 		filename: 'src/tally.tsrx',
