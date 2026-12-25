@@ -809,6 +809,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly pendingArms?: true;
 	/** A component of this module renders an `attach` or `onVisible`, itself or through a component it renders, rows and arms included. */
 	readonly behaviorRecords?: true;
+	/** A component of this module has an `attach` in a `@for` row, itself or through a component it renders. */
+	readonly rowBehaviors?: true;
 	/** A component of this module has an `attach` or `onVisible` that calls one of its props, itself or through a component it renders. */
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
@@ -857,6 +859,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly pendingArms?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
 			readonly behaviorRecords?: true;
+			/** This component or one it renders has an `attach` in a `@for` row. */
+			readonly rowBehaviors?: true;
 			/** This component or one it renders has an `attach` or `onVisible` that calls one of its props. */
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */

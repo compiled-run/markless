@@ -197,6 +197,7 @@ export type WalkState = {
 	readonly hostParents: Map<string, string>;
 	/** Components whose own markup holds an `attach`. */
 	readonly attachComponentNames: Set<string>;
+	readonly rowAttachComponentNames: Set<string>;
 	readonly behaviorCallbackComponentNames: Set<string>;
 	/** Template values already refused at their use site; the walk must not treat them as markup again. */
 	readonly handledTemplateValues: WeakSet<object>;
@@ -410,6 +411,7 @@ export function createWalkState(input: {
 		relayCancelRefusals: [],
 		hostParents: new Map(),
 		attachComponentNames: new Set(),
+		rowAttachComponentNames: new Set(),
 		behaviorCallbackComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),

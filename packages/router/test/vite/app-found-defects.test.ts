@@ -7,6 +7,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { type FixtureBuildError } from '../support/fixture-build.ts';
+import { behaviourInChildRows } from './found-defects/behaviour-in-child-rows.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
@@ -24,6 +25,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
+	behaviourInChildRows,
 	behaviourInModuleConst,
 	layoutChildren,
 	modalInIfArm,
