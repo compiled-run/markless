@@ -13,6 +13,8 @@ type DirectGraph = {
 	readonly read: (graphNodeId: string, path?: ReadonlyArray<string>) => unknown;
 	readonly flush: () => void;
 	readonly isDirty?: (graphNodeId: string) => boolean;
+	/** Which items a whole-array write replaced; null once a write went inside an item. */
+	readonly dirtyIndexes?: (graphNodeId: string) => ReadonlyArray<number> | null | undefined;
 	readonly onWrite?: (listener: () => void) => void;
 };
 type DirectSymbolContext = {
@@ -398,6 +400,7 @@ function syncDirectRepeat(
 	}
 
 	const hadRows = state.keys.length > 0;
+	const changedInPlace = graph.dirtyIndexes?.(repeat.collectionGraphNodeId) === null;
 	const nextKeys: unknown[] = [];
 	const seenKeys = new Set<unknown>();
 	const newRows = document.createDocumentFragment();
@@ -430,10 +433,11 @@ function syncDirectRepeat(
 			newRows.appendChild(record.root);
 		} else {
 			reusedRows++;
-			if (record.item !== item) {
+			const sameItem = record.item === item;
+			if (!sameItem || changedInPlace) {
 				record.item = item;
 				for (const target of record.textTargets) target.item = item;
-				patchChunkTextSlots(record.textTargets, graph);
+				patchChunkTextSlots(record.textTargets, graph, sameItem);
 				patchDirectRepeatRecord(repeat, record, nextClassValues, false);
 			}
 		}
@@ -494,9 +498,9 @@ function patchDirectRepeatRecord(
 		const target = record.classTargets[index];
 		const stateValue = classValues[index];
 		const itemValue = readMarklessPublicPath(record.item, write.itemPath);
-		if (write.falseClass === '' && stateValue !== itemValue) return;
+		if (initial && write.falseClass === '' && stateValue !== itemValue) return;
 		const value = stateValue === itemValue ? write.trueClass : write.falseClass;
-		if (!initial && target?.getAttribute?.('class') === value) return;
+		if (!initial && (target?.getAttribute?.('class') ?? '') === value) return;
 		target?.setAttribute?.('class', value);
 	});
 }
@@ -694,12 +698,15 @@ export function writeMarklessPublicPath(
 	return root;
 }
 export function writeMarklessPublicDirtyArrayIndexes(
-	dirtyArrayIndexes: Map<string, ReadonlyArray<number>>,
+	dirtyArrayIndexes: Map<string, ReadonlyArray<number> | null>,
 	graphNodeId: string,
 	previousValue: unknown,
 	nextValue: unknown,
 	path: ReadonlyArray<string>,
 ) {
+	// null: a write inside an item left it the same object, which holds until the rows are drawn.
+	if (path.length > 1) dirtyArrayIndexes.set(graphNodeId, null);
+	if (dirtyArrayIndexes.get(graphNodeId) === null) return;
 	if (
 		path.length !== 0 ||
 		!Array.isArray(previousValue) ||
