@@ -18,6 +18,7 @@ import { handedOnProp } from './found-defects/handed-on-prop.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
 import { port } from './found-defects/port.ts';
+import { sameNameBehaviourInput } from './found-defects/same-name-behaviour-input.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
 import { twoListsOneWrite } from './found-defects/two-lists-one-write.ts';
@@ -37,6 +38,7 @@ const alsoFound: readonly FoundDefects[] = [
 	layoutChildren,
 	modalInIfArm,
 	port,
+	sameNameBehaviourInput,
 	saveReload,
 	twoListsOneWrite,
 ];
