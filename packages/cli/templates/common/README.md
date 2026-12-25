@@ -1,5 +1,7 @@
 # {{packageName}}
 
+It needs Node.js 22.22+, 24.11+ or 26+.
+
 Install the dependencies:
 
 ```sh

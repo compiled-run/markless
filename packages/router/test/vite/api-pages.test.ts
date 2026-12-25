@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'pathe';
+import { dirname, join, resolve } from 'pathe';
 import { chromium, type Browser } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { fragmentPageUrl } from '../../src/vite/fragment-navigation.ts';
@@ -25,7 +25,10 @@ async function app(files: Record<string, string> = {}): Promise<string> {
 	const root = await mkdtemp(join(tmpdir(), 'markless-api-pages-'));
 	roots.push(root);
 	await cp(resolve(import.meta.dirname, '../fixtures/api-page-app'), root, { recursive: true });
-	for (const [file, source] of Object.entries(files)) await writeFile(join(root, file), source);
+	for (const [file, source] of Object.entries(files)) {
+		await mkdir(dirname(join(root, file)), { recursive: true });
+		await writeFile(join(root, file), source);
+	}
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -102,6 +105,27 @@ test('HEAD at a GET endpoint answers as GET, without a body', async () => {
 	expect(head.headers['content-type']).toContain('application/json');
 	expect(head.bytes).toBe(0);
 });
+
+test('an address no endpoint answers stays 404 and a wrong method 405 once Nitro also routes a websocket', async () => {
+	const root = await app({
+		'live.ts': "export default { websocket: {}, fetch: () => new Response('live') };\n",
+	});
+	await buildFixture({
+		root,
+		nitro: { handlers: [{ route: '/live', handler: join(root, 'live.ts'), ws: true }] },
+	});
+	const live = await startBuiltServer(join(root, '.output/server/index.mjs'), {
+		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
+	});
+	try {
+		expect((await fetch(`${live.origin}/api/missing`)).status).toBe(404);
+		const refused = await fetch(`${live.origin}/api/stock`, { method: 'DELETE' });
+		expect(refused.status).toBe(405);
+		expect(refused.headers.get('allow')).toBe('GET, HEAD, PUT');
+	} finally {
+		await live.close();
+	}
+}, 120_000);
 
 test('a link to a page under /api navigates by fragment and the page resumes', async () => {
 	const tab = await browser!.newPage();
