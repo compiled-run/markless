@@ -63,6 +63,17 @@ test.each([
 	expect(await completions(marked)).toEqual(expect.arrayContaining(expected));
 });
 
+test.each([
+	['a package', 'stat§', 'state', '@markless/core'],
+	['a local file', 'shelfHelp§', 'shelfHelper', './shelf-helper'],
+])('accepting a name from %s in .tsrx also writes its import', async (_, typed, name, from) => {
+	server.show(join(project, 'shelf-helper.ts'), 'export const shelfHelper = 1;\n');
+	const { file, position } = open(`export function Shelf() @{\n\tconst value = ${typed}\n\t<p>ok</p>\n}\n`);
+	const [edit] = await server.completionEdits(file, position, name);
+	expect(edit).toMatchObject({ line: 0 });
+	expect(edit!.newText).toContain(`import { ${name} } from "${from}";`);
+});
+
 test('events that never reach the document or the window are not offered', async () => {
 	const names = await completions(`export function Box() @{\n\t<div on§ />\n}\n`);
 	expect(names).not.toContain('onDocumentFocus');
