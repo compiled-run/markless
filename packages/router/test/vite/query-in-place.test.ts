@@ -382,7 +382,8 @@ async function openReceipts(origin: string) {
 	await page.getByRole('link', { name: 'Receipt' }).click();
 	await expect.poll(() => page.locator('h1').textContent()).toBe('Receipt 1');
 	await page.locator('[data-next]').click();
-	await expect.poll(() => page.locator('h1').textContent()).toBe('Receipt 2');
+	// The first press on a dev server also waits for the server to transform the code it runs.
+	await expect.poll(() => page.locator('h1').textContent(), { timeout: 10_000 }).toBe('Receipt 2');
 	return { page, errors };
 }
 
