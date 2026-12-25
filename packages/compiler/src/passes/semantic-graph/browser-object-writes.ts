@@ -1,6 +1,8 @@
+import type { Identifier, Node } from 'yuku';
+import { is } from 'yuku/utils';
 import { isEventAttribute } from '../../ast/events.ts';
-import { childNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
-import { ownedModuleAst } from './shared-ast.ts';
+import { getIdentifierName } from '../../ast/nodes.ts';
+import { usedAs, type ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
 const WINDOW_NAMES = new Set(['window', 'self', 'globalThis']);
@@ -20,31 +22,20 @@ type Use = { readonly start: number; readonly path: ReadonlyArray<string>; reado
 /** Marks each write into a browser object, such as `document.cookie`, that no code able to show it reads back. */
 export function markUnshownBrowserWrites(state: WalkState): void {
 	const semantic = state.semantic();
-	const roots = new Set<number>();
-	for (const reference of semantic.references)
-		if (!reference.binding && !reference.inTypePosition && BROWSER_OBJECTS.has(reference.name))
-			roots.add(reference.node.start);
+	const roots = semantic.references.flatMap(({ node, name, binding, inTypePosition }) =>
+		!binding && !inTypePosition && BROWSER_OBJECTS.has(name) && node.type === 'Identifier'
+			? [node]
+			: [],
+	);
 	const rootOf = (span: { readonly start: number; readonly end: number } | undefined) =>
-		span && [...roots].find((start) => start >= span.start && start < span.end);
+		span && roots.find(({ start }) => start >= span.start && start < span.end)?.start;
 	const writes = state.graph.stateWrites;
-	if (roots.size === 0 || !writes.some((write) => rootOf(write.targetSpan) !== undefined)) return;
+	if (!writes.some((write) => rootOf(write.targetSpan) !== undefined)) return;
 
-	const uses: Use[] = [];
-	const ancestors: AnyNode[] = [];
-	const visit = (node: AnyNode): void => {
-		if (node.type === 'Identifier' && roots.has(node.start as number)) {
-			const use = browserUse(node, ancestors);
-			// What runs on an event or on attach shows nothing by itself.
-			if (use.written || !ancestors.some(runsOnEvent)) uses.push(use);
-			return;
-		}
-		ancestors.push(node);
-		const opening = node.openingElement as AnyNode | undefined;
-		if (opening) visit(opening);
-		for (const child of childNodes(node)) visit(child);
-		ancestors.pop();
-	};
-	visit(ownedModuleAst(state, state.source, state.filename));
+	// What runs on an event or on attach shows nothing by itself.
+	const uses = roots
+		.map((root) => ({ root, use: browserUse(root, semantic) }))
+		.flatMap(({ root, use }) => (use.written || !runsOnEvent(root, semantic) ? [use] : []));
 
 	const reads = uses.filter((use) => !use.written);
 	state.graph.stateWrites = writes.map((write) => {
@@ -56,38 +47,33 @@ export function markUnshownBrowserWrites(state: WalkState): void {
 	});
 }
 
-function runsOnEvent(node: AnyNode): boolean {
-	if (node.type !== 'JSXAttribute') return false;
-	const name = getIdentifierName(node.name as AnyNode | undefined);
-	return name !== null && (name === 'attach' || isEventAttribute(name));
+function runsOnEvent(root: Node, semantic: ModuleSemantics): boolean {
+	for (let node = semantic.parentOf(root); node; node = semantic.parentOf(node)) {
+		if (node.type !== 'JSXAttribute') continue;
+		const name = getIdentifierName(node.name);
+		if (name !== null && (name === 'attach' || isEventAttribute(name))) return true;
+	}
+	return false;
 }
 
 /** The member path a browser object is used at, `window.` left out, and whether that use is a write. */
-function browserUse(root: AnyNode, ancestors: ReadonlyArray<AnyNode>): Use {
-	const name = getIdentifierName(root)!;
-	const path = WINDOW_NAMES.has(name) ? [] : [name];
-	let node = root;
-	let index = ancestors.length - 1;
-	for (; index >= 0; index--) {
-		const parent = ancestors[index]!;
-		if (parent.type === 'MemberExpression' && parent.object === node && parent.computed !== true) {
-			const property = getIdentifierName(parent.property as AnyNode | undefined);
-			if (!property) break;
-			path.push(property);
-		} else if (unwrapTypeAssertion(parent) !== unwrapTypeAssertion(node)) break;
-		node = parent;
+function browserUse(root: Identifier, semantic: ModuleSemantics): Use {
+	const path = WINDOW_NAMES.has(root.name) ? [] : [root.name];
+	let { value, parent } = usedAs(semantic, root);
+	while (is.StaticMemberExpression(parent) && parent.object === value) {
+		path.push(parent.property.name);
+		({ value, parent } = usedAs(semantic, parent));
 	}
 	// `list[key] = value` writes below the path that can be named.
-	const parent = ancestors[index];
-	const target =
-		parent?.type === 'MemberExpression' && parent.object === node && parent.computed === true
-			? { node: parent, parent: ancestors[index - 1] }
-			: { node, parent };
+	if (parent?.type === 'MemberExpression' && parent.object === value) {
+		value = parent;
+		parent = semantic.parentOf(value);
+	}
 	const written =
-		(target.parent?.type === 'AssignmentExpression' && target.parent.left === target.node) ||
-		target.parent?.type === 'UpdateExpression' ||
-		(target.parent?.type === 'UnaryExpression' && target.parent.operator === 'delete');
-	return { start: root.start as number, path, written };
+		(parent?.type === 'AssignmentExpression' && parent.left === value) ||
+		parent?.type === 'UpdateExpression' ||
+		(parent?.type === 'UnaryExpression' && parent.operator === 'delete');
+	return { start: root.start, path, written };
 }
 
 function overlaps(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {

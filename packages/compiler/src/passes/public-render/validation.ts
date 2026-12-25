@@ -1,23 +1,19 @@
+import type { JSXForExpression } from '@tsrx/yuku';
+import type { Expression, FunctionParameter, JSXFragment, Node, Program, ReturnStatement } from 'yuku';
 import { isEventAttribute } from '../../ast/events.ts';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
-import {
-	asNodes,
-	childNodes,
-	getIdentifierName,
-	isFunctionNode,
-	walkNode,
-	type AnyNode,
-} from '../../ast/nodes.ts';
+import { childNodes, getIdentifierName, isFunctionNode, walkNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import {
-	getComponentFunction,
 	getDynamicTagExpression,
 	getElementAttributes,
 	getElementTagName,
 	isIgnorableStaticTextNode as isIgnorableTextNode,
 	isPlainHostTemplateNode,
 	isSpreadAttribute,
+	moduleComponents,
+	tsrxNode,
 	unwrapExpressionContainer,
 } from '../../ast/tsrx.ts';
 import {
@@ -41,7 +37,7 @@ import {
 	supportedFragmentRoot,
 } from './template.ts';
 import { staticRootIdentifier } from '../semantic-graph/collect-repeat.ts';
-import { repeatItemBinding } from '../semantic-graph/repeat-item-binding.ts';
+import { repeatItemBinding, repeatItemPattern } from '../semantic-graph/repeat-item-binding.ts';
 
 export function emptyPlan(
 	diagnostics: ReadonlyArray<PublicRenderPlanArtifact['diagnostics'][number]> = [],
@@ -54,10 +50,10 @@ export function emptyPlan(
 	};
 }
 
-const isBareExpressionBlock = (node: AnyNode) =>
+const isBareExpressionBlock = (node: Node) =>
 	node.type === 'BlockStatement' &&
-	asNodes(node.body).length === 1 &&
-	asNodes(node.body)[0]!.type === 'ExpressionStatement';
+	node.body.length === 1 &&
+	node.body[0]!.type === 'ExpressionStatement';
 
 // Constructs the module emitter cannot render yet must fail loud here; their
 // content would otherwise silently disappear from CSR/SSR HTML.
@@ -65,16 +61,12 @@ const isBareExpressionBlock = (node: AnyNode) =>
 // 01-tsrx-host-contract): React-style inspection — mapping, counting,
 // indexing, cloning, or mutating `children` — must diagnose loudly instead
 // of silently misbehaving. Plain `{children}` placement stays supported.
-export function collectChildrenOpacityDiagnostics(ast: AnyNode, filename: string) {
+export function collectChildrenOpacityDiagnostics(ast: Program, filename: string) {
 	const diagnostics: ReturnType<typeof childrenOpacityDiagnostic>[] = [];
-	for (const statement of asNodes(ast.body)) {
-		const component = getComponentFunction(statement);
-		if (!component || !componentDeclaresChildren(component.node)) continue;
-		const visit = (node: AnyNode): void => {
-			if (
-				node.type === 'MemberExpression' &&
-				getIdentifierName(node.object as AnyNode | undefined) === 'children'
-			) {
+	for (const component of moduleComponents(ast)) {
+		if (!component.node.params.some(declaresChildren)) continue;
+		const visit = (node: Node): void => {
+			if (node.type === 'MemberExpression' && getIdentifierName(node.object) === 'children') {
 				diagnostics.push(childrenOpacityDiagnostic({ node, filename }));
 				return;
 			}
@@ -85,25 +77,23 @@ export function collectChildrenOpacityDiagnostics(ast: AnyNode, filename: string
 	return diagnostics;
 }
 
-function componentDeclaresChildren(componentNode: AnyNode): boolean {
-	for (const param of asNodes(componentNode.params)) {
-		if (param.type !== 'ObjectPattern') continue;
-		for (const property of asNodes(param.properties)) {
-			const key = (property as { key?: AnyNode }).key;
-			if (getIdentifierName(key) === 'children') return true;
-		}
-	}
-	return false;
+function declaresChildren(param: FunctionParameter): boolean {
+	return (
+		param.type === 'ObjectPattern' &&
+		param.properties.some(
+			(property) =>
+				property.type === 'Property' && getIdentifierName(property.key) === 'children',
+		)
+	);
 }
 
-export function collectUnsupportedConstructDiagnostics(root: AnyNode, filename: string) {
+export function collectUnsupportedConstructDiagnostics(root: Node, filename: string) {
 	const diagnostics: ReturnType<typeof unsupportedRenderConstructDiagnostic>[] = [];
 
-	const visit = (node: AnyNode): void => {
+	const visit = (node: Node): void => {
 		if (
-			(node.type === 'Element' || node.type === 'JSXElement') &&
+			node.type === 'JSXElement' &&
 			!getElementTagName(node) &&
-			node.isDynamic !== true &&
 			!getDynamicTagExpression(node)
 		) {
 			// Bare member-expression element names (<ui.Row />): method/namespace
@@ -123,7 +113,7 @@ export function collectUnsupportedConstructDiagnostics(root: AnyNode, filename: 
 		} else if (
 			node.type === 'JSXForExpression' &&
 			node.empty &&
-			!asNodes((node.empty as AnyNode).body).every(
+			!node.empty.body.every(
 				(child) => isIgnorableTextNode(child) || isPlainHostTemplateNode(child),
 			)
 		) {
@@ -132,7 +122,7 @@ export function collectUnsupportedConstructDiagnostics(root: AnyNode, filename: 
 					label: '@empty',
 					message:
 						'This @for is inside a @try, or is the whole content of an @if or @switch arm, and there its @empty content with components or control flow is dropped from rendered HTML; only host elements, text, and expressions render in that empty branch.',
-					node: node.empty as AnyNode,
+					node: node.empty,
 					filename,
 					suggestion:
 						'Outside a @try, put the list inside an element in the arm, for example <ul>@for (...) {...} @empty {...}</ul>, and the @empty branch can hold anything an @if arm can. Inside a @try, keep the @empty branch to host elements, text, and expressions.',
@@ -151,36 +141,25 @@ export function collectUnsupportedConstructDiagnostics(root: AnyNode, filename: 
 // fragment-rooted and return-form components would silently plan nothing.
 // This scan exists purely to explain those shapes; plain helper functions in a
 // .tsrx module (no template content) stay diagnostic-free.
-export function componentRootDiagnostics(ast: AnyNode, filename: string) {
-	for (const statement of asNodes(ast.body)) {
-		const componentFunction = getComponentFunction(statement);
-		const body = componentFunction?.node.body as AnyNode | undefined;
-		if (!body) continue;
-
+export function componentRootDiagnostics(ast: Program, filename: string) {
+	const components = moduleComponents(ast);
+	for (const component of components) {
 		// Direct fragments and `return <>...</>` both need the multi-root
 		// story; single-element returns are supported by firstComponentRoot.
-		const fragment = implicitFragmentRoot(componentFunction?.node) ?? childNodes(body).find(
-			(child) =>
-				child.type === 'Fragment' ||
-				child.type === 'JSXFragment' ||
-				(child.type === 'ReturnStatement' &&
-					['Fragment', 'JSXFragment'].includes(
-						(child.argument as AnyNode | undefined)?.type ?? '',
-					)),
-		);
+		const fragment =
+			implicitFragmentRoot(component.node) ??
+			childNodes(component.block)
+				.map((child) => (child.type === 'ReturnStatement' ? child.argument : child))
+				.find((child): child is JSXFragment => child?.type === 'JSXFragment');
 		if (fragment) {
-			const fragmentNode =
-				fragment.type === 'ReturnStatement'
-					? ((fragment.argument as AnyNode | undefined) ?? fragment)
-					: fragment;
-			if (supportedFragmentRoot(fragmentNode)) continue;
-			const offender = describeUnsupportedFragmentContent(fragmentNode);
+			if (supportedFragmentRoot(fragment)) continue;
+			const offender = describeUnsupportedFragmentContent(fragment);
 			return [
 				unsupportedRenderRootDiagnostic({
 					message: offender
 						? `This component's root is a fragment (<>...</>). Directly inside a fragment root, Markless renders elements, components, constant text and @if/@for/@switch/@try blocks. This fragment contains ${offender}, which has no element to be written into.`
 						: `This component's root is an empty fragment (<>...</>), so there is nothing to render.`,
-					node: fragmentNode,
+					node: fragment,
 					filename,
 					suggestion: offender
 						? 'Put it inside an element, for example <span>{value}</span>, or wrap the template in a single root element such as <div>.'
@@ -190,9 +169,8 @@ export function componentRootDiagnostics(ast: AnyNode, filename: string) {
 		}
 	}
 
-	for (const statement of asNodes(ast.body)) {
-		const body = getComponentFunction(statement)?.node.body as AnyNode | undefined;
-		const block = body ? childNodes(body).find(isBareExpressionBlock) : undefined;
+	for (const component of components) {
+		const block = childNodes(component.block).find(isBareExpressionBlock);
 		if (!block) continue;
 		return [
 			unsupportedRenderRootDiagnostic({
@@ -209,12 +187,11 @@ export function componentRootDiagnostics(ast: AnyNode, filename: string) {
 	return [noRenderableRootDiagnostic({ node: ast, filename })];
 }
 
-export function componentLoopOnlyRootDiagnostics(ast: AnyNode, filename: string) {
+export function componentLoopOnlyRootDiagnostics(ast: Program, filename: string) {
 	const diagnostics: ReturnType<typeof unsupportedRenderRootDiagnostic>[] = [];
-	for (const statement of asNodes(ast.body)) {
-		const component = getComponentFunction(statement);
-		const loop = component ? soleLoopRoot(component.node) : null;
-		if (!component || !loop) continue;
+	for (const component of moduleComponents(ast)) {
+		const loop = soleLoopRoot(component.node);
+		if (!loop) continue;
 		diagnostics.push(
 			unsupportedRenderRootDiagnostic({
 				message: `The whole template of <${component.name}> is one @for loop with no element around it. A component needs an element to hold the rows the loop renders, so <${component.name}> would render nothing, and a page that imports it would fail to load.`,
@@ -228,34 +205,31 @@ export function componentLoopOnlyRootDiagnostics(ast: AnyNode, filename: string)
 	return diagnostics;
 }
 
-export function componentConditionalRootDiagnostics(ast: AnyNode, filename: string) {
-	for (const statement of asNodes(ast.body)) {
-		const componentFunction = getComponentFunction(statement);
-		const body = componentFunction?.node.body as AnyNode | undefined;
-		if (!componentFunction || !body) continue;
-
-		const returns = templateReturnStatements(body);
+export function componentConditionalRootDiagnostics(ast: Program, filename: string) {
+	for (const component of moduleComponents(ast)) {
+		const returns = returnStatements(component.block, (statement) =>
+			isTemplateRoot(statement.argument),
+		);
 		if (returns.length > 1)
 			return [
 				conditionalComponentRootDiagnostic({
 					node: returns[1]!,
 					filename,
-					componentName: componentFunction.name,
+					componentName: component.name,
 				}),
 			];
-		const root = firstComponentRoot(componentFunction.node);
+		const root = firstComponentRoot(component.node);
 		const guardReturn = root
-			? componentReturnStatements(body).find((statement) => {
-					const argument = returnArgument(statement);
-					return argument !== root && !isEmptyGuardReturnArgument(argument);
-				})
+			? returnStatements(component.block).find(
+					({ argument }) => argument !== root && !isEmptyGuardReturnArgument(argument),
+				)
 			: undefined;
 		if (guardReturn) {
 			return [
 				elementGuardReturnUnsupportedDiagnostic({
 					node: guardReturn,
 					filename,
-					componentName: componentFunction.name,
+					componentName: component.name,
 				}),
 			];
 		}
@@ -264,19 +238,16 @@ export function componentConditionalRootDiagnostics(ast: AnyNode, filename: stri
 }
 
 export function componentUnsupportedBodyDiagnostics(
-	ast: AnyNode,
+	ast: Program,
 	filename: string,
 	source: string,
 ) {
-	for (const statement of asNodes(ast.body)) {
-		const componentFunction = getComponentFunction(statement);
-		const body = componentFunction?.node.body as AnyNode | undefined;
-		if (!componentFunction || !body) continue;
-		const root = firstComponentRoot(componentFunction.node);
+	for (const component of moduleComponents(ast)) {
+		const root = firstComponentRoot(component.node);
 
-		for (const bodyStatement of childNodes(body)) {
+		for (const bodyStatement of childNodes(component.block)) {
 			if (isIgnorableTextNode(bodyStatement)) continue;
-			if (root && isRootStatement(componentFunction.node, root, bodyStatement)) continue;
+			if (root && isRootStatement(component.node, root, bodyStatement)) continue;
 			const message = unsupportedBodyStatementMessage(bodyStatement, source);
 			if (!message) continue;
 			return [
@@ -304,17 +275,15 @@ export function componentUnsupportedBodyDiagnostics(
  * both loops still have spans, rather than emitting a module that cannot parse.
  */
 export function collectRepeatBindingConflictDiagnostics(input: {
-	readonly root: AnyNode;
+	readonly root: Program;
 	readonly filename: string;
 }) {
-	const conflicts: Array<{ readonly name: string; readonly node: AnyNode }> = [];
+	const conflicts: Array<{ readonly name: string; readonly node: JSXForExpression }> = [];
 	// Each component's readers bind only its own loops, so the two uses clash only inside one component.
-	for (const statement of asNodes(input.root.body)) {
-		const component = getComponentFunction(statement)?.node;
-		if (!component) continue;
+	for (const component of moduleComponents(input.root)) {
 		const asItem = new Set<string>();
 		const asIndex = new Set<string>();
-		walkNode(component, (node) => {
+		walkNode(component.node, (node) => {
 			// Only `@for` heads: a plain JS for-of in module code declares no index and
 			// contributes no row binding to the emitted readers.
 			if (node.type !== 'JSXForExpression') return;
@@ -324,7 +293,7 @@ export function collectRepeatBindingConflictDiagnostics(input: {
 				: binding
 					? [binding.itemName]
 					: [];
-			const indexName = getIdentifierName(node.index as AnyNode | undefined);
+			const indexName = node.index?.name;
 			for (const itemName of itemNames) {
 				if (asIndex.has(itemName)) conflicts.push({ name: itemName, node });
 				asItem.add(itemName);
@@ -345,11 +314,8 @@ export function collectRepeatBindingConflictDiagnostics(input: {
 }
 
 export function collectUndeclaredTemplateReadDiagnostics(input: {
-	readonly ast: AnyNode;
-	readonly component: AnyNode;
 	readonly filename: string;
-	readonly moduleImports: ReadonlyArray<string>;
-	readonly root: AnyNode;
+	readonly root: Node;
 	readonly source: string;
 }) {
 	// Which names in a template read are not declared anywhere is a resolution
@@ -379,7 +345,7 @@ export function collectUndeclaredTemplateReadDiagnostics(input: {
 		return [
 			undeclaredTemplateReadDiagnostic({
 				name: found.name,
-				node: read.node,
+				node: read,
 				filename: input.filename,
 			}),
 		];
@@ -394,21 +360,14 @@ type LoopBinding = {
 };
 
 // A bare `@for (row of rows)` head declares `row` to the render, not to the analyzer, and only inside that loop.
-function undeclaredLoopBindings(
-	root: AnyNode,
-): ReadonlyArray<LoopBinding> {
+function undeclaredLoopBindings(root: Node): ReadonlyArray<LoopBinding> {
 	const loops: LoopBinding[] = [];
 	walkNode(root, (node) => {
 		if (node.type !== 'JSXForExpression') return;
-		const left = node.left as AnyNode | undefined;
-		const item = getIdentifierName(
-			left?.type === 'VariableDeclaration'
-				? (asNodes(left.declarations)[0]?.id as AnyNode | undefined)
-				: left,
+		const names = [getIdentifierName(repeatItemPattern(node)), node.index?.name].filter(
+			(name): name is string => !!name,
 		);
-		const index = getIdentifierName(node.index as AnyNode | undefined);
-		const names = [item, index].filter((name): name is string => !!name);
-		if (names.length > 0) loops.push({ names, start: node.start ?? 0, end: node.end ?? 0 });
+		if (names.length > 0) loops.push({ names, start: node.start, end: node.end });
 	});
 	return loops;
 }
@@ -435,51 +394,47 @@ function unresolvedValueReferences(
 	return references.sort((left, right) => left.start - right.start);
 }
 
-function emittedTemplateReads(
-	root: AnyNode,
-	fileSource: string,
-): Array<{ readonly start: number; readonly end: number; readonly node: AnyNode }> {
-	const reads: Array<{ readonly start: number; readonly end: number; readonly node: AnyNode }> = [];
-	const add = (node: AnyNode | undefined) => {
-		if (!node) return;
+function emittedTemplateReads(root: Node, fileSource: string): Node[] {
+	const reads: Node[] = [];
+	const add = (node: Node | null | undefined) => {
 		// A read whose authored source cannot be recovered is not emitted, so it
 		// is not a read this diagnostic can speak about.
-		if (!expressionSource(node, fileSource)) return;
-		reads.push({ start: node.start ?? 0, end: node.end ?? 0, node });
+		if (node && expressionSource(node, fileSource)) reads.push(node);
 	};
-	const visitTemplate = (node: AnyNode | null | undefined): void => {
-		if (!node || typeof node !== 'object') return;
+	const visitTemplate = (node: Node): void => {
 		if (node.type === 'JSXExpressionContainer') {
-			add(node.expression as AnyNode | undefined);
+			add(node.expression);
 			return;
 		}
-		if (node.type === 'JSXIfExpression') add(node.test as AnyNode | undefined);
+		if (node.type === 'JSXIfExpression') add(node.test);
 		if (node.type === 'JSXSwitchExpression') {
-			add(node.discriminant as AnyNode | undefined);
-			for (const switchCase of asNodes(node.cases))
-				add(switchCase.test as AnyNode | undefined);
+			add(node.discriminant);
+			for (const switchCase of node.cases) add(switchCase.test);
 		}
 		if (node.type === 'JSXForExpression') {
 			// The semantic graph already refuses an undeclared name at the root of a plain path.
-			const list = node.right as AnyNode | undefined;
-			if (list && !staticRootIdentifier(list)) add(list);
-			add(node.key as AnyNode | undefined);
+			if (!staticRootIdentifier(node.right)) add(node.right);
+			add(node.key);
 		}
-		add(getDynamicTagExpression(node) ?? undefined);
-		for (const attribute of getElementAttributes(node)) {
-			const attributeName = getIdentifierName(attribute.name as AnyNode | undefined) ?? '';
-			if (
-				isEventAttribute(attributeName) ||
-				attributeName === 'attach' ||
-				attributeName === 'el' ||
-				attributeName === 'overlay'
-			)
-				continue;
-			const value = isSpreadAttribute(attribute)
-				? (attribute.argument as AnyNode | undefined)
-				: unwrapExpressionContainer(attribute.value as AnyNode | undefined);
-			// A function passed as a prop runs when it is called, not while the page renders.
-			if (value && !isFunctionNode(value)) add(value);
+		if (node.type === 'JSXElement' || node.type === 'JSXStyleElement') {
+			add(getDynamicTagExpression(node));
+			for (const attribute of getElementAttributes(node)) {
+				const attributeName = isSpreadAttribute(attribute)
+					? ''
+					: (getIdentifierName(attribute.name) ?? '');
+				if (
+					isEventAttribute(attributeName) ||
+					attributeName === 'attach' ||
+					attributeName === 'el' ||
+					attributeName === 'overlay'
+				)
+					continue;
+				const value = isSpreadAttribute(attribute)
+					? attribute.argument
+					: unwrapExpressionContainer(attribute.value);
+				// A function passed as a prop runs when it is called, not while the page renders.
+				if (!isFunctionNode(value)) add(value);
+			}
 		}
 		for (const child of childNodes(node)) visitTemplate(child);
 	};
@@ -498,15 +453,14 @@ const knownRenderGlobals = new Set([
 	...GLOBAL_CONVERSION_FUNCTIONS,
 ]);
 
-function unsupportedBodyStatementMessage(statement: AnyNode, source: string): string | null {
-	const declarations =
-		statement.type === 'VariableDeclaration' ? asNodes(statement.declarations) : [];
+function unsupportedBodyStatementMessage(statement: Node, source: string): string | null {
+	const declarations = statement.type === 'VariableDeclaration' ? statement.declarations : [];
 	const frameworkDeclarations = declarations.filter((declaration) =>
-		loweredFrameworkCalls.has(frameworkCallName(declaration.init as AnyNode | undefined)),
+		loweredFrameworkCalls.has(frameworkCallName(declaration.init)),
 	);
 	if (frameworkDeclarations.length > 0 && declarations.length !== 1) {
 		const names = frameworkDeclarations
-			.map((declaration) => getIdentifierName(declaration.id as AnyNode | undefined))
+			.map((declaration) => getIdentifierName(declaration.id))
 			.filter((name): name is string => !!name);
 		const label = names.length > 0 ? names.join(', ') : expressionSource(statement, source);
 		return `Cannot emit ${JSON.stringify(label)} because it mixes a framework declaration with other declarations.`;
@@ -518,65 +472,40 @@ function unsupportedBodyStatementMessage(statement: AnyNode, source: string): st
 
 const loweredFrameworkCalls = new Set(['state', 'computed', 'element', 'handler']);
 
-function frameworkCallName(node: AnyNode | null | undefined): string {
-	return node?.type === 'CallExpression'
-		? (getIdentifierName(node.callee as AnyNode | undefined) ?? '')
-		: '';
+function frameworkCallName(node: Expression | null): string {
+	return node?.type === 'CallExpression' ? (getIdentifierName(node.callee) ?? '') : '';
 }
 
-function returnArgument(statement: AnyNode): AnyNode | undefined {
-	return statement.type === 'ReturnStatement'
-		? (statement.argument as AnyNode | undefined)
-		: undefined;
-}
-
-function templateReturnStatements(node: AnyNode): AnyNode[] {
-	const returns: AnyNode[] = [];
-	const visit = (child: AnyNode | null | undefined): void => {
-		if (!child || typeof child !== 'object') return;
-		if (isFunctionNode(child) && child !== node) return;
-		if (
-			child.type === 'ReturnStatement' &&
-			isTemplateRoot(child.argument as AnyNode | undefined)
-		) {
-			returns.push(child);
+/** The outermost `return`s of this body that `matches` accepts, leaving out those of functions inside it. */
+function returnStatements(
+	body: Node,
+	matches: (statement: ReturnStatement) => boolean = () => true,
+): ReturnStatement[] {
+	const returns: ReturnStatement[] = [];
+	const visit = (node: Node): void => {
+		if (isFunctionNode(node)) return;
+		if (node.type === 'ReturnStatement' && matches(node)) {
+			returns.push(node);
 			return;
 		}
-		for (const grandchild of childNodes(child)) visit(grandchild);
+		for (const child of childNodes(node)) visit(child);
 	};
-	for (const child of childNodes(node)) visit(child);
+	for (const child of childNodes(body)) visit(child);
 	return returns;
 }
 
-function componentReturnStatements(node: AnyNode): AnyNode[] {
-	const returns: AnyNode[] = [];
-	const visit = (child: AnyNode | null | undefined): void => {
-		if (!child || typeof child !== 'object') return;
-		if (isFunctionNode(child) && child !== node) return;
-		if (child.type === 'ReturnStatement') {
-			returns.push(child);
-			return;
-		}
-		for (const grandchild of childNodes(child)) visit(grandchild);
-	};
-	for (const child of childNodes(node)) visit(child);
-	return returns;
-}
-
-function isEmptyGuardReturnArgument(node: AnyNode | undefined): boolean {
+function isEmptyGuardReturnArgument(node: Expression | null): boolean {
 	return (
 		!node ||
 		(node.type === 'Literal' && node.value === null) ||
-		node.type === 'NullLiteral' ||
 		(node.type === 'Identifier' && node.name === 'undefined')
 	);
 }
 
-function isTemplateRoot(node: AnyNode | null | undefined): boolean {
+function isTemplateRoot(argument: Expression | null): boolean {
+	const node = argument && tsrxNode(argument);
 	return (
-		node?.type === 'Element' ||
 		node?.type === 'JSXElement' ||
-		node?.type === 'Fragment' ||
 		node?.type === 'JSXFragment' ||
 		node?.type === 'JSXIfExpression'
 	);

@@ -124,6 +124,20 @@ export default function Grid() @{ const cells = grid(4); const seen = counted();
 	]);
 });
 
+test('a same-module function keeps an import made by a string name', () => {
+	const { calls } = setupCalls(
+		`import { 'scale-up' as scale } from './math.ts';
+function grid(size: number) { return scale(size); }
+export const cells = grid(4);`,
+		'grid.ts',
+	);
+	expect(calls.map((found) => ('local' in found ? found.local.module : ''))).toEqual([
+		`import { "scale-up" as scale } from "./math.ts";
+function grid(size: number) { return scale(size); }
+export { grid as __marklessBuildCall };`,
+	]);
+});
+
 // Each module calls a same-module function from a component, so the whole module has loaded before the call runs.
 function localCallIn(top: string, call: string) {
 	const { calls, refused } = setupCalls(

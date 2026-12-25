@@ -1,6 +1,5 @@
 import type { Node } from 'yuku';
 import type { SourceSpan } from '../artifacts.ts';
-import type { AnyNode } from './nodes.ts';
 
 declare module 'yuku' {
 	interface BaseNode {
@@ -9,10 +8,11 @@ declare module 'yuku' {
 	}
 }
 
-type Spanned = Pick<Node, 'start' | 'end' | 'syntheticSource'>;
+/** What is read here of a node: where it sits in the source. */
+export type SourceNode = Partial<Pick<Node, 'start' | 'end' | 'syntheticSource'>>;
 
-export function expressionSource(node: Node | AnyNode, source: string): string {
-	const { start, end, syntheticSource } = node as Partial<Spanned>;
+export function expressionSource(node: SourceNode, source: string): string {
+	const { start, end, syntheticSource } = node;
 	if (typeof syntheticSource === 'string') return syntheticSource;
 	if (typeof start !== 'number' || typeof end !== 'number') return '';
 
@@ -24,8 +24,7 @@ export function expressionSource(node: Node | AnyNode, source: string): string {
  * parameter (`ink?: string`) is spelled without its `?`, which only a parameter
  * may carry, and its type gains the `undefined` the `?` stood for.
  */
-export function parameterBindingSource(parameter: Node | AnyNode, source: string): string {
-	const node = parameter as Node;
+export function parameterBindingSource(node: Node, source: string): string {
 	if (node.type !== 'Identifier' || node.optional !== true) return expressionSource(node, source);
 	const type = node.typeAnnotation
 		? expressionSource(node.typeAnnotation.typeAnnotation, source)
@@ -34,7 +33,7 @@ export function parameterBindingSource(parameter: Node | AnyNode, source: string
 }
 
 export function expressionSourceOrFallback(
-	node: Node | AnyNode | undefined,
+	node: SourceNode | undefined,
 	source: string,
 	fallback: string,
 ): string {
@@ -44,8 +43,8 @@ export function expressionSourceOrFallback(
 }
 
 export function sourceSpan(node: Node, filename: string): SourceSpan;
-export function sourceSpan(node: AnyNode, filename: string): SourceSpan | undefined;
-export function sourceSpan(node: Node | AnyNode, filename: string): SourceSpan | undefined {
+export function sourceSpan(node: SourceNode, filename: string): SourceSpan | undefined;
+export function sourceSpan(node: SourceNode, filename: string): SourceSpan | undefined {
 	const { start, end } = node;
 	if (typeof start !== 'number' || typeof end !== 'number') return undefined;
 

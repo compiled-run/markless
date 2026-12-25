@@ -3,12 +3,6 @@ import { asyncComputedGraphNodeIds } from '../../artifact-helpers/graph-paths.ts
 import { stripAuthoredExpression } from './authored-strip.ts';
 import { resolveBoundaryRunners, TEMPLATE_EXPRESSION_GRAPH_NODE_PREFIX } from './boundary-runner.ts';
 
-// Retained only as a type-compatible import for dead component-wiring helpers;
-// production module emission never calls the retired AST HTML renderer.
-export function emitHtmlChildren(..._retiredInputs: ReadonlyArray<unknown>): string {
-	throw new Error('AST HTML emission retired; use renderData chunks.');
-}
-
 // SSR still needs authored runner functions; HTML itself is emitted from
 // renderData chunks in ssr-module.ts.
 export function collectSsrAsyncRunners(

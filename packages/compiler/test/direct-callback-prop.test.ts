@@ -78,7 +78,7 @@ export default function Page() @{
 // The public-render pass: the relay hands the callback its event, so it is not stood in for by the bare callback.
 test('a relayed prop event is a wrapping handler, a bare one is not', () => {
 	const source = 'export function Key({ onPress }) @{ <button onClick={onPress} /> }';
-	const { root } = selectPublicRenderRoot(parseModule(source, 'src/key.tsrx') as never)!;
+	const { root } = selectPublicRenderRoot(parseModule(source, 'src/key.tsrx'))!;
 	const locators = [{ hostNodeId: 'h0', hostPath: [] }];
 	const relayed = collectSsrPropEvents(root, ['onPress'], source, locators, [
 		{ hostNodeId: 'h0', eventName: 'click', handlerSource: '(event) => onPress?.(event)' },

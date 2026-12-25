@@ -248,7 +248,7 @@ export function parseModule(
 // The language a filename implies; a name with no standard extension, such as a virtual id, is JavaScript.
 function languageOf(filename: string): NonNullable<MarklessParseOptions['lang']> {
 	const path = filename.split(/[?#]/, 1)[0]!.toLowerCase();
-	if (path.endsWith('.tsrx') || path.endsWith('.tsx')) return 'tsrx';
+	if (path.endsWith('.tsui') || path.endsWith('.tsrx') || path.endsWith('.tsx')) return 'tsrx';
 	if (path.endsWith('.jsx')) return 'jsx';
 	if (path.endsWith('.d.ts')) return 'd.ts';
 	if (path.endsWith('.ts')) return 'ts';
@@ -729,6 +729,6 @@ export type JavaScriptAstNode = {
 export function parseJavaScriptModule(
 	source: string,
 	filename = 'generated.js',
-): JavaScriptAstNode {
-	return parseModuleWith(source, filename, {}, false) as unknown as JavaScriptAstNode;
+): Program & JavaScriptAstNode {
+	return parseModuleWith(source, filename, {}, false) as Program & JavaScriptAstNode;
 }
