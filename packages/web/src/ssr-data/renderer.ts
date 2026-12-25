@@ -63,6 +63,7 @@ export type SsrDataSlot = LocatedSlot &
 				readonly kind: 'text';
 				readonly residue: SsrDataResidue;
 				readonly raw?: boolean;
+				/** In a `<style>`: CSS as written, but for a `<` that could begin or end an element (in an <svg> a <style> is markup too). */
 				readonly inStyle?: boolean;
 		  }
 		| {
@@ -678,8 +679,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 						(context.enclosingBoundaryIds?.length ?? 0) > 0,
 					);
 					if (slot.raw) return { html: claimed.text, tokens: claimed.tokens };
-					if (value == null) return { html: '', tokens: [] };
-					return { html: slot.inStyle ? escapeStyleText(claimed.text) : escapeHtml(claimed.text), tokens: [] };
+					return { html: value == null ? '' : escapeHtml(claimed.text, slot.inStyle), tokens: [] };
 				});
 			case 'attribute':
 				return marklessThen(input.read(slot.residue, context), (value) => ({
@@ -1295,13 +1295,8 @@ function renderSpreadAttributes(
 const MARKUP_CHARACTER = /[&<>"]/;
 const MARKUP_ENTITY: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
-// CSS as written, but for a `<` that could begin or end an element (in an <svg> a <style> is markup too): only a string
-// or a comment has one, and `\3c ` is that character there.
-function escapeStyleText(value: string): string {
-	return value.replace(/<(?=[a-z/!?])/gi, '\\3c ');
-}
-
-function escapeHtml(value: string): string {
+function escapeHtml(value: string, inStyle?: boolean): string {
+	if (inStyle) return value.replace(/<(?=[a-z/!?])/gi, '\\3c ');
 	return MARKUP_CHARACTER.test(value) ? value.replace(/[&<>"]/g, (character) => MARKUP_ENTITY[character]!) : value;
 }
 
