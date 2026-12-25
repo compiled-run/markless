@@ -1,19 +1,4 @@
-/**
- * Parity for `emitStateInitializerModule`, the first low-risk emitter in stage 1
- * of `specs/framework/14-emission-codegen-migration.md`.
- *
- * Both paths run here: the spliced string the compiler emits today, and the
- * tree the migrated emitter builds and prints through `emit-codegen.ts`. The
- * spec's per-site acceptance asks for byte equality where bytes are pinned and
- * behavior equality elsewhere; this file measures which of the two this site
- * gets, and records the exact difference so the owner's re-baseline decision
- * (invariant 2) rests on evidence rather than on a claim.
- *
- * The answer these fixtures give: the printed module is never byte-equal to the
- * spliced one, and the difference is never semantic. Five normalizations
- * account for all of it — see `differenceClasses` below. Once the owner accepts
- * that diff, the swap lands and this file pins the printed path alone.
- */
+// The state-initializer module the compiler ships is the printed one: same bytes, same behavior, deterministic, with a source map.
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 import {
@@ -250,8 +235,7 @@ test('emission is deterministic and reaches a reparse fixpoint at this site', as
 	for (const fixture of FIXTURES) {
 		const paths = await bothPaths(fixture);
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(buildStateInitializerEmission(paths.input));
 
 		expect(emitted.code).toBe(paths.printed);

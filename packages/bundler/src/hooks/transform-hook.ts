@@ -434,7 +434,12 @@ function serverImportsOf(
 	const envDir = config?.envDir === false ? undefined : normalize(config?.envDir ?? root ?? '');
 	const walk = ctx.internalOptions.serverModuleImports;
 	return walk
-		? walk(pluginContext, source, moduleImports, { root, envDir, packages: ctx.state.packageVerdicts })
+		? walk(pluginContext, source, moduleImports, {
+				root,
+				envDir,
+				packages: ctx.state.packageVerdicts,
+				targets: ctx.state.appImportTargets,
+			})
 		: Promise.resolve([]);
 }
 

@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
+import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
 
 // Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
@@ -113,6 +114,24 @@ beforeAll(async () => {
 	const packed = await pack(destination);
 	version = packed.find((entry) => entry.name === 'create-markless')!.version;
 	registry = await servePackedRegistry(packed);
+	// npm and bun unpack the CLI into one shared folder, where a case could read a package another is still writing.
+	await Promise.all(
+		(['npm', 'bun'] as const).map((manager) =>
+			succeed(
+				`${manager} fills its cache`,
+				run(
+					manager,
+					[
+						'create',
+						`markless@${version}`,
+						...(manager === 'npm' ? ['--'] : []),
+						'--help',
+					],
+					root,
+				),
+			),
+		),
+	);
 }, 900_000);
 
 afterAll(async () => {
@@ -191,6 +210,18 @@ async function expectCleanPnpmInstall(starter: Starter, app: string, install: Ru
 	).toEqual([]);
 }
 
+async function expectFirstInstallNote(install: Run): Promise<void> {
+	const npm = (await run('npm', ['--version'], root)).output.trim();
+	const [major = 0, minor = 0] = npm.split('.').map(Number);
+	const note =
+		`npm ${npm} stops with an error on the first install of Vite+ in a workspace; npm 11.6 fixed that. ` +
+		'So this first install runs with npm 11: npx npm@11.21.3 install. ' +
+		`npm ${npm} works after it, as long as you keep package-lock.json.`;
+	expect(install.output.includes(note), install.output).toBe(
+		major < 11 || (major === 11 && minor < 6),
+	);
+}
+
 async function expectLintReadsPages(manager: Manager, app: string): Promise<void> {
 	const probe = join(app, 'pages/probe.tsrx');
 	await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
@@ -201,6 +232,24 @@ async function expectLintReadsPages(manager: Manager, app: string): Promise<void
 	await rm(probe);
 }
 
+async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): Promise<void> {
+	// The docs starter's tsconfig includes `components`, not `pages`, whose files are all MDX.
+	const folder = existsSync(join(app, 'components')) ? 'components' : 'pages';
+	const files = {
+		[`${folder}/probe-badge.tsrx`]:
+			'export function Badge({ label }: { label: string }) @{\n\t<b>{label}</b>\n}\n',
+		[`${folder}/probe.tsrx`]:
+			"import { Badge } from './probe-badge.tsrx';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
+	};
+	for (const [file, text] of Object.entries(files)) await writeFile(join(app, file), text);
+	const typecheck = await run(manager, ['run', 'typecheck'], app);
+	for (const file of Object.keys(files)) await rm(join(app, file));
+	expect(typecheck.status, typecheck.output).not.toBe(0);
+	expect(typecheck.output).toContain(
+		`${folder}/probe.tsrx(4,9): error TS2322: Type 'number' is not assignable to type 'string'.`,
+	);
+}
+
 async function useApp(manager: Manager, app: string): Promise<void> {
 	await succeed('second install', run(manager, ['install'], app));
 	await succeed('add a package', run(manager, [ADD[manager], 'is-number@7.0.0'], app));
@@ -209,6 +258,7 @@ async function useApp(manager: Manager, app: string): Promise<void> {
 	}
 	// Both installs can put the plain oxlint back, which passes every page unread.
 	await expectLintReadsPages(manager, app);
+	await expectTypecheckRefusesWrongProp(manager, app);
 }
 
 const visits = (['npm', 'pnpm', 'bun'] as const).flatMap((manager) =>
@@ -231,8 +281,51 @@ test.skipIf(!enabled).concurrent.each(visits)(
 test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 	'%s: a new app inside a workspace installs twice, takes another package and passes every script',
 	async (manager) => {
-		const { app } = await create(manager, 'minimal', await hostWorkspace(manager));
+		const { app, install } = await create(manager, 'minimal', await hostWorkspace(manager));
+		if (manager === 'npm') await expectFirstInstallNote(install);
 		await useApp(manager, app);
+	},
+	STEP_TIMEOUT_MS * 3,
+);
+
+// CI installs nothing during a build, so what Nitro loads on demand has to come with @markless/router.
+test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
+	'%s: in CI a new app keeps values with useStorage, and its Worker imports a node: module Cloudflare lacks',
+	async (manager) => {
+		const { app } = await create(manager, 'minimal', join(root, 'optional', manager));
+		await mkdir(join(app, 'api'), { recursive: true });
+		await writeFile(
+			join(app, 'api/note.ts'),
+			[
+				"import { useStorage } from 'nitro/storage';",
+				'',
+				'export default async function note() {',
+				"\tawait useStorage().setItem('note', 'kept');",
+				"\treturn Response.json({ note: await useStorage().getItem('note') });",
+				'}',
+				'',
+			].join('\n'),
+		);
+		const manifest = await readFile(join(app, 'package.json'), 'utf8');
+		const ci = { ...visitorEnv(), CI: 'true' };
+		const build = (env = {}) => run(manager, ['run', 'build'], app, { ...ci, ...env });
+		await succeed('typecheck', run(manager, ['run', 'typecheck'], app, ci));
+		await succeed('build', build());
+		const server = await startBuiltServer(join(app, '.output/server/index.mjs'), { env: ci });
+		try {
+			expect(await (await fetch(`${server.origin}/api/note`)).json()).toEqual({
+				note: 'kept',
+			});
+		} finally {
+			await server.close();
+		}
+
+		await writeFile(
+			join(app, 'api/repl.ts'),
+			"import * as repl from 'node:repl';\n\nexport default function names() {\n\treturn Response.json(Object.keys(repl));\n}\n",
+		);
+		await succeed('Cloudflare build', build({ NITRO_PRESET: 'cloudflare-module' }));
+		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
 	},
 	STEP_TIMEOUT_MS * 3,
 );

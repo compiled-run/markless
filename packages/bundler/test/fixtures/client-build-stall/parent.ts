@@ -7,10 +7,10 @@ import { waitForClientBuildProcess } from '../../../src/vite/separate-client-bui
 const ending = process.argv[2]!;
 const signalListeners = ending === 'exit' ? 0 : process.listenerCount(ending);
 const child = spawn(process.execPath, [join(import.meta.dirname, 'child.ts'), 'blocked'], {
-	stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+	stdio: ['ignore', 'inherit', 'inherit', 'pipe'],
 });
 void waitForClientBuildProcess(child);
-child.once('message', () =>
+child.stdio[3]!.once('data', () =>
 	setTimeout(() => {
 		process.send!({ child: child.pid, signalListeners });
 		if (ending === 'exit') process.exit(3);

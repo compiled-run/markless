@@ -332,11 +332,13 @@ export type OpenTagStop =
 	| { readonly kind: 'closing-brace'; readonly offset: number }
 	| { readonly kind: 'closing-tag'; readonly closingTag: string; readonly offset: number }
 	| { readonly kind: 'extra-block-node'; readonly previousStart: number; readonly end: number }
+	| { readonly kind: 'nameless-tag'; readonly offset: number }
 	| { readonly kind: 'unended-opening-tag'; readonly offset: number };
 
 const UNCLOSED_TAG_CODE = 'TSRX1001:';
 const MISMATCHED_CLOSING_TAG_CODE = 'TSRX1002:';
 const BLOCK_RENDERS_ONE_NODE_CODE = 'TSRX2011:';
+const NAMELESS_TAG = 'Expected a JSX element name';
 const UNENDED_OPENING_TAG = "Expected '>' to end the JSX opening tag";
 const UNCLOSED_BRACE = "Expected '}' to close";
 // The parser names the closing tag it expected only in its message; both codes spell it the same way.
@@ -348,6 +350,12 @@ export function openTagStop(source: string, filename = 'module.tsrx'): OpenTagSt
 	const errors = file.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 	const stop = errors[0];
 	if (!stop) return undefined;
+	if (stop.message.startsWith(NAMELESS_TAG)) {
+		const lessThan = lastTokenEndingBy(file.tokens, stop.start);
+		return lessThan >= 0 && file.tokens.kind(lessThan) === TokenKind.LessThan
+			? { kind: 'nameless-tag', offset: file.tokens.start(lessThan) }
+			: undefined;
+	}
 	// A typed tag name that reads the next tag as its type arguments stops first on that type.
 	if (errors.some((error) => error.message.startsWith(UNENDED_OPENING_TAG)))
 		return { kind: 'unended-opening-tag', offset: unendedTagEnd(file.tokens, stop.start) };

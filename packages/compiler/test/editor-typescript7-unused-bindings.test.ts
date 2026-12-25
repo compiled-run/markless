@@ -1,4 +1,4 @@
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import {
 	createEditorProject,
@@ -10,10 +10,7 @@ let project = '';
 let server: TypeScript7LanguageServer;
 
 beforeAll(async () => {
-	project = createEditorProject(
-		{ '@markless/typescript-plugin': resolve(import.meta.dirname, '../../typescript-plugin') },
-		{ noUnusedLocals: true, noUnusedParameters: true },
-	);
+	project = createEditorProject({}, { noUnusedLocals: true, noUnusedParameters: true });
 	server = await TypeScript7LanguageServer.start(project);
 }, 30_000);
 

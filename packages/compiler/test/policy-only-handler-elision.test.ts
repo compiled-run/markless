@@ -1,6 +1,6 @@
 /**
  * A handler body that is nothing but the calls the eager sync policy already
- * lifted (specs/framework/04-events-symbols-behaviors.md:214-255) leaves no
+ * lifted (docs/specs/framework/04-events-symbols-behaviors.md:214-255) leaves no
  * residual work, so the event keeps its policy and drops its lazy symbol.
  *
  * The braced and concise spellings of the same handler must land on the same

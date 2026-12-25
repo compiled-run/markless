@@ -1,6 +1,5 @@
 import { beforeAll, expect, test } from 'vitest';
 import { renderSettledArm } from '../../../web/src/settle-kernel.ts';
-import { renderPrerenderBoundary as renderThroughEntry } from '../../../web/src/fns/prerender-resume.ts';
 import { renderPrerenderBoundary as renderThroughEvaluator } from '../../../web/src/prerender/evaluator.ts';
 import {
 	installMarklessComposedArmRecords,
@@ -150,6 +149,18 @@ const fixtures: ReadonlyArray<Fixture> = [
 		shows: ['Dune 0', 'Emma 0'],
 	},
 	{
+		// The arm shows the prop its parent's @if feeds, in its own markup.
+		file: 'arm.tsrx',
+		chain: ['Toggle', 'Panel'],
+		values: ({ symbols }) => ({
+			[`${MODULE_ROOT}state:open`]: true,
+			[`${MODULE_ROOT}state:heading`]: 'second',
+			[`${symbols}prop:props`]: { heading: 'second' },
+			[`${symbols}computed:items`]: answered(rows),
+		}),
+		shows: ['<h2>second</h2>', 'Dune 0'],
+	},
+	{
 		// No prop the parent routes: the repeat names its rows without prop routes.
 		file: 'still.tsrx',
 		chain: ['Still', 'Shelf'],
@@ -295,31 +306,3 @@ for (const fixture of fixtures)
 		for (const repeat of committed(viaEvaluator, paths.symbols).keyedRepeats)
 			expect(repeat.instancePath).toBe(paths.symbols);
 	});
-
-// An arm that writes the renamed prop into its own markup binds it to the @if; the kernel refuses and the evaluator draws it.
-test('a placed arm showing a prop its @if feeds stays with the evaluator, which draws the renamed value', async () => {
-	const surface = await renderData('arm.tsrx');
-	const owner = surface.components.Panel!;
-	const boundaryId = owner.boundaries![0]!.boundaryId;
-	const paths = ownerPaths(surface, ['Toggle', 'Panel']);
-	const graph = marklessInstanceScopedGraph(
-		pageGraph({
-			[`${MODULE_ROOT}state:open`]: true,
-			[`${MODULE_ROOT}state:heading`]: 'second',
-			[`${paths.symbols}prop:props`]: { heading: 'second' },
-			[`${paths.symbols}computed:items`]: answered(rows),
-		}) as never,
-		paths.symbols,
-	);
-	expect(() =>
-		renderSettledArm({
-			surface: surface as never,
-			boundaryId,
-			status: 'fulfilled',
-			read: (graphNodeId, path = []) => graph.read(graphNodeId, path),
-			placement: (name) => branchOwnerPlacement(surface as never, name, graph as never),
-		}),
-	).toThrow(/bound symbol id/);
-	const viaEntry = await renderThroughEntry(surface as never, boundaryId, 'fulfilled', graph as never, async () => undefined, paths.hosts + boundaryId);
-	expect(viaEntry.html).toContain('<h2>second</h2>');
-});

@@ -10,8 +10,8 @@ prefix_rule(
     decision = "allow",
     justification = "Read-only scans for forbidden build tooling and runtime-specific imports are safe.",
     match = [
-        "rg -n \"esbuild|terser|rollup|webpack|swc|babel\" package.json specs .codex",
-        "rg -n \"node:|from ['\\\"](fs|path|url)['\\\"]|process|Buffer\" packages src specs .codex",
+        "rg -n \"esbuild|terser|rollup|webpack|swc|babel\" package.json docs/specs .codex",
+        "rg -n \"node:|from ['\\\"](fs|path|url)['\\\"]|process|Buffer\" packages src docs/specs .codex",
     ],
 )
 

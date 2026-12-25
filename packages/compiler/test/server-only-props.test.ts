@@ -316,3 +316,39 @@ test('a value derived from a server-only prop that a redrawn arm shows is still 
 	const read = new Function(`const slides = () => { throw new Error('read'); }; return (${reader});`)();
 	expect(() => read({ kind: 'authored-expression', source: 'isSliding' }, { read: () => undefined })).toThrow('read');
 });
+
+const rowPage = (row: string, value: string, list = `state([{ id: 'a' }])`) => `
+import { state } from '@markless/core';
+function Row({ id, own }: { id: string; own: boolean }) @{ <p>{id}@if (own) { <i>own</i> }</p> }
+export default function Invoice({ http }: { http: { request: Request } }) @{
+	const own = ${value};
+	let items = ${list};
+	<main>
+		<button onClick={() => { items = [...items, { id: 'b' }]; }}>add</button>
+		<div>@for (const item of items; key item.id) { ${row} }</div>
+	</main>
+}
+`;
+const signedIn = `http.request.headers.get('cookie') !== null`;
+
+test.for([
+	['the @if', '<p>{item.id}@if (own) { <i>own</i> }</p>', 'the @if of a row'],
+	['a component prop', '<Row id={item.id} own={own} />', 'a prop of a component in a row'],
+])('%s of a row the browser builds may not read a server-only prop', async ([, row, role]) => {
+	const { diagnostics } = await serverOnlyDiagnostics(rowPage(row!, signedIn));
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain(role);
+
+	const copied = await serverOnlyDiagnostics(rowPage(row!, `state(${signedIn})`));
+	expect(copied.diagnostics).toEqual([]);
+});
+
+test('a list nothing changes may test a server-only prop in its rows', async () => {
+	const page = `
+export default function Invoice({ http }: { http: { request: Request } }) @{
+	const own = ${signedIn};
+	<div>@for (const item of [{ id: 'a' }]; key item.id) { <p>{item.id}@if (own) { <i>own</i> }</p> }</div>
+}
+`;
+	expect((await serverOnlyDiagnostics(page)).diagnostics).toEqual([]);
+});

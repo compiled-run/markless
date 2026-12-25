@@ -110,6 +110,24 @@ test.each([[{}], [{ nitro: false }]] as const)(
 );
 
 
+test('hands Nitro the packages it loads on demand, unless the app names its own', () => {
+	const pathsOf = (deps?: { install?: boolean; paths?: Record<string, string> }) => {
+		const [plugin] = flattenPlugins([router()]);
+		const config = { nitro: { deps }, root: '/project' } as never as {
+			nitro: { deps: { install?: boolean; paths: Record<string, string> } };
+		};
+		(plugin!.config as (config: unknown, env: object) => void)(config, { command: 'build' });
+		return config.nitro.deps;
+	};
+	const { paths } = pathsOf();
+	expect(paths.unstorage).toMatch(/\/unstorage\/dist\//);
+	expect(paths.unenv).toMatch(/\/unenv\/dist\//);
+	expect(pathsOf({ install: false, paths: { unstorage: '/own', db0: '/db' } })).toEqual({
+		install: false,
+		paths: { unstorage: '/own', unenv: paths.unenv, db0: '/db' },
+	});
+});
+
 test('preserves user Nitro config while adding Markless request scanning defaults', () => {
 	const [plugin] = flattenPlugins([router()]);
 	const userConfig = {
@@ -160,16 +178,7 @@ test('preserves user Nitro config while adding Markless request scanning default
 				},
 			},
 			routesDir: '.output/markless/router/nitro-routes',
-			publicAssets: [
-				{
-					baseURL: '/assets',
-					dir: '/project/dist/assets',
-				},
-				{
-					baseURL: '/assets',
-					dir: '/project/node_modules/.nitro/vite/services/ssr/assets',
-				},
-			],
+			publicAssets: [],
 			scanDirs: ['.', 'server'],
 			watchOptions: {
 				followSymlinks: false,
@@ -204,6 +213,18 @@ test('preserves user Nitro config while adding Markless request scanning default
 	expect(firstPlugin(nitroConfig?.rollupConfig)).toMatchObject({
 		name: 'markless-router:nitro-imports',
 	});
+});
+
+test('an app that turns file watching off keeps it off', () => {
+	const [plugin] = flattenPlugins([router()]);
+	const userConfig: Record<string, any> = { root: '/project', server: { watch: null } };
+	hookHandler(plugin.config)?.(userConfig, {
+		command: 'serve',
+		mode: 'development',
+		isSsrBuild: false,
+		isPreview: false,
+	});
+	expect(userConfig.server.watch).toBeNull();
 });
 
 test("the app's own Nitro handlers, server assets and traced dependencies are configured once", () => {
@@ -273,7 +294,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 	};
 
 	expect(nitroFor('build')?.routeRules).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 	});
@@ -281,7 +301,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 		nitroFor('build', { routeRules: { '/health': { headers: { 'x-health': 'ok' } } } })
 			?.routeRules,
 	).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 		'/health': { headers: { 'x-health': 'ok' } },

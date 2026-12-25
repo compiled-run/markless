@@ -41,7 +41,8 @@ import {
 	unboundSharedCallDiagnostic,
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
-import { collectComputedBinding } from './collect-state.ts';
+import { collectComputedBinding,
+	enclosingFunctionLocals } from './collect-state.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedModuleAst } from './shared-ast.ts';
@@ -2213,6 +2214,7 @@ function collectReturnedObjectProperties(input: {
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
 			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value as never) : undefined;
 			const globalNames = unboundReferenceNames(input.state, value);
+			const factoryLocals = enclosingFunctionLocals(value, input.state);
 			properties.push({
 				kind: 'method',
 				name,
@@ -2220,6 +2222,7 @@ function collectReturnedObjectProperties(input: {
 				sourceSpan: sourceSpan(property, input.state.filename),
 				...(value.async === true ? { async: true as const } : {}),
 				...(globalNames.length > 0 ? { globalNames } : {}),
+				...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 				...(nativeStatements
 					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value as never) }
 					: {}),

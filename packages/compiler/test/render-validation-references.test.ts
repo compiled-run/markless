@@ -69,6 +69,29 @@ test('the first unresolved read in template order wins', () => {
 	expect(undeclaredRead(source)?.name).toBe('firstMissing');
 });
 
+test('an undeclared name in the list of a @for is reported against the whole list', () => {
+	const source = `export function App() @{ <ul>@for (const row of missing.filter(Boolean); key row) { <li>{row}</li> }</ul> }`;
+
+	expect(undeclaredRead(source)).toEqual({
+		name: 'missing',
+		start: source.indexOf('missing.filter(Boolean)'),
+		end: source.indexOf('missing.filter(Boolean)') + 'missing.filter(Boolean)'.length,
+	});
+	expect(
+		undeclaredRead(
+			`export function App({ rows }) @{ <ul>@for (const row of rows.concat(extra); key row) { <li>{row}</li> } @empty { <App /> }</ul> }`,
+		)?.name,
+	).toBe('extra');
+});
+
+test('a @for list of declared names and known globals is not reported', () => {
+	expect(
+		undeclaredRead(
+			`export function App({ rows }) @{ <ul>@for (const row of Array.from(rows); key row) { <li>{row}</li> } @empty { <App /> }</ul> }`,
+		),
+	).toBeNull();
+});
+
 test('a name declared in the component body is not reported', () => {
 	expect(
 		undeclaredRead(`export function App() @{ const label = 'Hi'; <main>{label}</main> }`),
@@ -191,5 +214,18 @@ test('DIVERGES: an unresolved type name is no longer reported', () => {
 	// and cannot raise the ReferenceError this diagnostic describes.
 	expect(
 		undeclaredRead(`export function App() @{ const v = 1; <main>{v as MissingType}</main> }`),
+	).toBeNull();
+});
+
+test('POLICY: a name both the server and the browser define is not reported', () => {
+	expect(undeclaredRead(`export function App() @{ <main>{new Error('x').message}</main> }`)).toBeNull();
+	expect(undeclaredRead(`export function App() @{ <main>{structuredClone('x')}</main> }`)).toBeNull();
+});
+
+test('a function passed as a prop runs when it is called, so what it reads is not a render read', () => {
+	expect(
+		undeclaredRead(
+			`function Pick({ onPick }) @{ <i>i</i> } export default function App() @{ <Pick onPick={() => { document.title = 'x'; alert('x'); }} /> }`,
+		),
 	).toBeNull();
 });

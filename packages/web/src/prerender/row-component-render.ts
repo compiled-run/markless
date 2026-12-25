@@ -352,6 +352,17 @@ function renderRowComponentEdge(
 			});
 		throw new Error('MARKLESS_PRERENDER_RESIDUE_MISSING');
 	};
+	const selectBranchArm: RowChunkScope['selectBranchArm'] = (slot, context) => {
+		const branch = (definition.branches ?? []).find(
+			(candidate) => candidate.branchSiteId === slot.branchSiteId,
+		);
+		const value = readDecision(branch?.armIndexSource ?? branch?.testSource, context);
+		if (!branch?.armTests) return value ? 0 : 1;
+		const match = branch.armTests.findIndex(
+			(candidate) => candidate !== null && Object.is(candidate, value),
+		);
+		return match >= 0 ? match : branch.armTests.indexOf(null);
+	};
 	if (input.rowChunkId)
 		return renderRowChunk(input, input.rowChunkId, {
 			definition,
@@ -359,7 +370,7 @@ function renderRowComponentEdge(
 			ownerIdPrefix,
 			rowSegment,
 			readRow,
-			readDecision,
+			selectBranchArm,
 			seedPart,
 			renderPart,
 			projected,
@@ -435,6 +446,7 @@ function renderRowComponentEdge(
 						read: readRow,
 						seedChild: seedPart,
 						renderChild: renderPart,
+						selectBranchArm,
 					})
 				: undefined;
 			const renderRowChild = (children?: string) =>
@@ -543,7 +555,7 @@ type RowChunkScope = {
 	readonly ownerIdPrefix: string;
 	readonly rowSegment: string;
 	readonly readRow: (residue: SsrDataResidue, context: SsrDataReadContext) => unknown;
-	readonly readDecision: (source: string | undefined, context: SsrDataReadContext) => unknown;
+	readonly selectBranchArm: NonNullable<Parameters<typeof renderSsrData>[0]['selectBranchArm']>;
 	readonly seedPart: NonNullable<Parameters<typeof renderSsrData>[0]['seedChild']>;
 	readonly renderPart: NonNullable<Parameters<typeof renderSsrData>[0]['renderChild']>;
 	readonly projected: Array<MarklessSsrComposedChild>;
@@ -575,20 +587,7 @@ function renderRowChunk(
 			read: scope.readRow,
 			seedChild: scope.seedPart,
 			renderChild: scope.renderPart,
-			selectBranchArm: (slot, context) => {
-				const branch = (definition.branches ?? []).find(
-					(candidate) => candidate.branchSiteId === slot.branchSiteId,
-				);
-				const value = scope.readDecision(
-					branch?.armIndexSource ?? branch?.testSource,
-					context,
-				);
-				if (!branch?.armTests) return value ? 0 : 1;
-				const match = branch.armTests.findIndex(
-					(candidate) => candidate !== null && Object.is(candidate, value),
-				);
-				return match >= 0 ? match : branch.armTests.indexOf(null);
-			},
+			selectBranchArm: scope.selectBranchArm,
 		}),
 		(rendered) => {
 			const asyncSnapshots = scope.projectedOutputs.flatMap((composed) =>

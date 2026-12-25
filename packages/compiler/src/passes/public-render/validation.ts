@@ -33,6 +33,7 @@ import {
 	soleLoopRoot,
 	supportedFragmentRoot,
 } from './template.ts';
+import { staticRootIdentifier } from '../semantic-graph/collect-repeat.ts';
 import { repeatItemBinding } from '../semantic-graph/repeat-item-binding.ts';
 
 export function emptyPlan(
@@ -452,7 +453,9 @@ function emittedTemplateReads(
 				add(switchCase.test as AnyNode | undefined);
 		}
 		if (node.type === 'JSXForExpression') {
-			add(node.collection as AnyNode | undefined);
+			// The semantic graph already refuses an undeclared name at the root of a plain path.
+			const list = node.right as AnyNode | undefined;
+			if (list && !staticRootIdentifier(list)) add(list);
 			add(node.key as AnyNode | undefined);
 		}
 		add(getDynamicTagExpression(node) ?? undefined);
@@ -465,11 +468,11 @@ function emittedTemplateReads(
 				attributeName === 'overlay'
 			)
 				continue;
-			add(
-				isSpreadAttribute(attribute)
-					? (attribute.argument as AnyNode | undefined)
-					: unwrapExpressionContainer(attribute.value as AnyNode | undefined),
-			);
+			const value = isSpreadAttribute(attribute)
+				? (attribute.argument as AnyNode | undefined)
+				: unwrapExpressionContainer(attribute.value as AnyNode | undefined);
+			// A function passed as a prop runs when it is called, not while the page renders.
+			if (value && !isFunctionNode(value)) add(value);
 		}
 		for (const child of childNodes(node)) visitTemplate(child);
 	};
@@ -477,10 +480,14 @@ function emittedTemplateReads(
 	return reads;
 }
 
+// Names both the server and the browser define, so reading one while the page renders cannot throw.
 const knownRenderGlobals = new Set([
-	...'Array Date Infinity Intl JSON Map Math NaN Object RegExp Set false null true URL URLSearchParams undefined'.split(
-		' ',
-	),
+	...`AggregateError Array ArrayBuffer Atomics BigInt64Array BigUint64Array DataView Date Error EvalError FinalizationRegistry
+	Float32Array Float64Array Infinity Int16Array Int32Array Int8Array Intl Iterator JSON Map Math NaN Object Promise Proxy
+	RangeError ReferenceError Reflect RegExp Set SyntaxError TypeError URIError Uint16Array Uint32Array Uint8Array
+	Uint8ClampedArray WeakMap WeakRef WeakSet false globalThis null true undefined
+	AbortController AbortSignal Blob Event EventTarget FormData Headers Request Response TextDecoder TextEncoder URL
+	URLSearchParams crypto fetch performance queueMicrotask structuredClone`.split(/\s+/),
 	...GLOBAL_CONVERSION_FUNCTIONS,
 ]);
 

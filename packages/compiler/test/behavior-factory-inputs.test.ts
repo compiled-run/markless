@@ -98,3 +98,34 @@ export default function Literal() @{
 	const symbol = Object.values(run).find((value) => typeof value === 'function')!;
 	expect(symbol({ graph: { read: () => 9 } })).toEqual(expected);
 });
+
+test('an argument several components of one file name alike is read from the component that attaches it', async () => {
+	const { result } = await compile(
+		'src/pair.tsrx',
+		`import { computed, state } from '@markless/core';
+import { mark } from './behave.ts';
+
+export function Counted() @{
+	let count = state(1);
+	const label = computed(() => 'n' + count);
+	<p attach={mark(label)}>{label}</p>
+}
+
+export function Stored() @{
+	let label = state('stored');
+	<p attach={mark(label)}>{label}</p>
+}
+
+export function Given({ label }: { readonly label: string }) @{
+	<p attach={mark(label)}>{label}</p>
+}`,
+	);
+	const reads = result.protocolView.behaviors.map((behavior) => behavior.inputGraphReads?.[0]);
+	expect(reads.map((read) => [read?.graphNodeId, read?.path])).toEqual([
+		[expect.stringMatching(/^computed:.*label$/), []],
+		[expect.stringMatching(/^state:.*label$/), []],
+		['prop:props', ['label']],
+	]);
+	expect(result.protocolView.behaviors.map((behavior) => behavior.inputValues)).toEqual([undefined, ['stored'], undefined]);
+	expect(result.protocolView.behaviors.some((behavior) => 'componentName' in behavior)).toBe(false);
+});
