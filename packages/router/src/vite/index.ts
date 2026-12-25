@@ -21,6 +21,7 @@ import {
 	parseURL,
 	stringifyQuery,
 	withoutLeadingSlash,
+	withoutTrailingSlash,
 } from 'ufo';
 import {
 	isClientPrimarySourceRequest,
@@ -96,14 +97,10 @@ import {
 	compressedAssetsState,
 	type CompressedAssetsState,
 } from './nitro-compressed-assets.ts';
-import {
-	devAppCloseImportsPlugin,
-	devNitroClosePlugin,
-	devNitroModule,
-	devNitroState,
-	type DevNitroState,
-} from './nitro-dev-close.ts';
+import { devWorkerGapPlugin } from './nitro-dev-worker-gap.ts';
+import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-server-modules.ts';
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
+import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
 import {
 	prerenderRendererModule,
 	recordServerEntry,
@@ -259,14 +256,13 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		]);
 	}
 
-	const nitroPlugins = nitroOutsideVitest(nitro());
+	const nitroPlugins = withoutDeprecatedSsrOption(nitroOutsideVitest(nitro()));
 	const resumeEntry = resumeEntryState();
 	const prerenderWakeEntry = resumeEntryState();
 	const navigationEntry = resumeEntryState();
 	const fragmentEntry = resumeEntryState();
 	const routePreloads = routePreloadState();
 	const serverBuild = serverBuildState();
-	const devNitro = devNitroState();
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
 
@@ -279,7 +275,6 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			routePreloads,
 			fragmentEntry,
 			serverBuild,
-			devNitro,
 			compressedAssets,
 			pageServerHandlers,
 		),
@@ -302,7 +297,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		),
 		pageStylesheetSourcesPlugin(routePreloads),
 		linkBridgeFilesPlugin(navigationEntry, fragmentEntry, routePreloads, options),
-		outsideVitest(devNitroClosePlugin(devNitro)),
+		outsideVitest(devWorkerGapPlugin()),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
 		cloudflareWorkerTrimPlugin(),
@@ -460,7 +455,6 @@ function routerConfigPlugin(
 	routePreloads: RoutePreloadState,
 	fragmentEntry: ResumeEntryState = resumeEntryState(),
 	serverBuild: ServerBuildState = serverBuildState(),
-	devNitro: DevNitroState = devNitroState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
 ): Plugin {
@@ -522,7 +516,6 @@ function routerConfigPlugin(
 				serverWatch.ignored,
 				env?.command === 'build',
 				serverBuild,
-				devNitro,
 				compressedAssets,
 				pageServerHandlers,
 			);
@@ -871,7 +864,6 @@ function createNitroConfig(
 	serverWatchIgnored: readonly WatchIgnorePattern[] = [],
 	isBuild = false,
 	serverBuild: ServerBuildState = serverBuildState(),
-	devNitro: DevNitroState = devNitroState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
 ): NonNullable<UserConfig['nitro']> {
@@ -885,6 +877,8 @@ function createNitroConfig(
 		...nitroConfig,
 		apiDir: nitroConfig?.apiDir ?? 'api',
 		devServer: nitroConfig?.devServer,
+		// Vite's `base` names where browser files load from; pages answer at the addresses their files name.
+		baseURL: nitroConfig?.baseURL ?? (process.env.NITRO_APP_BASE_URL || '/'),
 		publicAssets: [
 			{
 				baseURL: '/assets',
@@ -894,6 +888,13 @@ function createNitroConfig(
 				baseURL: '/assets',
 				dir: join(root, 'node_modules/.nitro/vite/services/ssr/assets'),
 			},
+			// Named so a missing hashed file answers 404 no-store; the files themselves are already in the public folder.
+			...(isBuild
+				? [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR].map((prefix) => ({
+						baseURL: `/${withoutTrailingSlash(prefix)}`,
+						dir: join(root, 'node_modules/.nitro/markless-router/no-files'),
+					}))
+				: []),
 			...publicAssets,
 		],
 		routesDir: nitroConfig?.routesDir ?? '.output/markless/router/nitro-routes',
@@ -912,7 +913,7 @@ function createNitroConfig(
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR])]
-				: [devNitroModule(devNitro)]),
+				: [devServerModulesModule()]),
 		],
 		...(isBuild && {
 			routeRules: {
@@ -933,7 +934,7 @@ function createNitroConfig(
 		}),
 		rolldownConfig: withRouterNitroPlugins(nitroConfig?.rolldownConfig, [
 			pageServerHandlerImportsPlugin(pageServerHandlers, !isBuild),
-			...(isBuild ? [] : [devAppCloseImportsPlugin()]),
+			...(isBuild ? [] : [devServerModulesPlugin()]),
 		]),
 		rollupConfig: withRouterNitroPlugins(nitroConfig?.rollupConfig),
 		scanDirs: [...new Set(['.', ...scanDirs])],
