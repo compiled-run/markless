@@ -192,7 +192,6 @@ beforeAll(async () => {
 	project = createEditorProject({
 		'@markless/router': join(repoRoot, 'packages/router'),
 		'@markless/core': join(repoRoot, 'packages/core'),
-		'@markless/typescript-plugin': join(repoRoot, 'packages/typescript-plugin'),
 		'@markless/ui': join(repoRoot, 'packages/headless/components'),
 	});
 	for (const [file, text] of Object.entries(texts)) {

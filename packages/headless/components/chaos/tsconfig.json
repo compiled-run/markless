@@ -1,11 +1,12 @@
 {
-	"extends": "../../../../tsconfig.json",
+	"extends": "../../../../tsconfig.check.json",
 	"exclude": [
 		"../../../../dist",
 		"../../../../node_modules",
 		"../../../../packages/*/test",
 		"../../../../packages/headless/*/test",
 		"../../../../packages/bundler/fixtures",
+		"../../../../packages/vscode",
 		"vitest.config.ts"
 	],
 	"include": [

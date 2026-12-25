@@ -29,7 +29,7 @@ export const MARKLESS_BUILD_METADATA_FILES = [
 // The in-page execution log fetches this one, so it also stays served (and revalidated) while the log can activate.
 export const MARKLESS_PUBLIC_BUILD_METADATA_FILES = [MARKLESS_EXECUTION_SIZES] as const;
 
-// Progressive runtime execution (specs/framework/06-runtime-resumer.md): each web
+// Progressive runtime execution (docs/specs/framework/06-runtime-resumer.md): each web
 // runtime capability chunks separately so an action never executes untouched
 // capabilities and no runtime chunk can absorb the others (per-chunk walls in
 // fixture-builds.test.ts). Named groups FORCE-merge their matches into one chunk,
@@ -132,24 +132,25 @@ const WEB_RUNTIME_CAPABILITY_GROUPS = [
 		test: EXECUTION_LOG_CHUNK_MODULE_PATTERN,
 	},
 	{ name: 'markless-resume-core', test: fileBasenamePattern('resume') },
-	{ name: 'markless-runtime-graph-core', test: fileBasenamePattern('graph-core') },
-	{ name: 'markless-runtime-graph-collections', test: fileBasenamePattern('graph-collections') },
-	{ name: 'markless-runtime-graph-computed', test: fileBasenamePattern('graph-computed') },
+	{ name: 'markless-runtime-graph-core', test: fileBasenamePattern('runtime/src/graph/core') },
+	{ name: 'markless-runtime-graph-collections', test: fileBasenamePattern('runtime/src/graph/collections') },
+	{ name: 'markless-runtime-graph-computed', test: fileBasenamePattern('runtime/src/graph/computed') },
 	{ name: 'markless-runtime-graph-async', test: fileBasenamePattern('graph-async', 'graph-async-load') },
 	{ name: 'markless-runtime-graph-async-refresh', test: fileBasenamePattern('graph-async-refresh') },
-	{ name: 'markless-runtime-graph-scheduler', test: fileBasenamePattern('graph-scheduler') },
-	{ name: 'markless-runtime-graph-shared', test: fileBasenamePattern('graph-shared') },
+	{ name: 'markless-runtime-graph-scheduler', test: fileBasenamePattern('runtime/src/graph/scheduler') },
+	{ name: 'markless-runtime-graph-shared', test: fileBasenamePattern('runtime/src/graph/shared') },
 	// Workspace-source paths: @markless/runtime + serializer resolve to packages/*/src
 	// in this monorepo, so the package-name groups below never match them.
 	{
 		name: 'markless-graph',
-		test: /[/\\](?:runtime[/\\]src[/\\](?!graph-(?:core|collections|computed|async|async-load|async-refresh|scheduler|shared)\.ts)|core[/\\]src[/\\]runtime)[/\\]?/,
+		test: /[/\\](?:runtime[/\\]src[/\\](?!graph[/\\]|graph-async(?:-load|-refresh)?\.ts)|core[/\\]src[/\\]runtime)[/\\]?/,
 	},
 	{ name: 'markless-serializer', test: /[/\\]serializer[/\\]src[/\\](?!protocol-validation)/ },
 ];
 
 function fileBasenamePattern(...names: string[]): RegExp {
-	return new RegExp(`[/\\\\](?:${names.join('|')})\\.ts(?:[?#].*)?$`);
+	const paths = names.map((name) => name.replaceAll('/', '[/\\\\]'));
+	return new RegExp(`[/\\\\](?:${paths.join('|')})\\.ts(?:[?#].*)?$`);
 }
 
 const MARKLESS_RUNTIME_GROUPS = [

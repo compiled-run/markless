@@ -7,7 +7,7 @@ import { PAGE_VALUES_HEADER, pageValuesPath } from '@markless/web/fns/page-value
 import { fragmentRequestModule } from '../src/vite/nitro-fragment-requests.ts';
 
 type Rules = Record<string, { isr?: unknown; cache?: unknown }>;
-type Event = { url: URL; req: Request & { runtime?: unknown }; res: { headers: Headers } };
+type Event = { url: URL; req: Request & { ip?: string; runtime?: unknown }; res: { headers: Headers } };
 type Hook = (...input: never[]) => void;
 
 const dirs: string[] = [];
@@ -44,7 +44,7 @@ test('a values request is guarded as its page, and skips the route-rule cache wi
 	expect(page.req.headers.has('range')).toBe(false);
 });
 
-test('a request whose headers cannot be written, as on Cloudflare, is replaced and keeps its platform bindings', async () => {
+test("a request whose headers cannot be written, as on Cloudflare, is replaced and keeps its platform bindings and the visitor's address", async () => {
 	const { run } = await setUp();
 	const sent = new Request(valuesOf('/orders'), { headers: { [PAGE_VALUES_HEADER]: '1', cookie: 'a=1' } });
 	const headers = new Headers(sent.headers);
@@ -52,11 +52,12 @@ test('a request whose headers cannot be written, as on Cloudflare, is replaced a
 		throw new TypeError("Can't modify immutable headers.");
 	};
 	Object.defineProperty(sent, 'headers', { value: headers });
-	const event = eventOf(Object.assign(sent, { runtime: { name: 'cloudflare' } }));
+	const event = eventOf(Object.assign(sent, { ip: '203.0.113.7', runtime: { name: 'cloudflare' } }));
 	run('request', event);
 	expect(event.req).not.toBe(sent);
 	expect(event.req.url).toBe(sent.url);
 	expect(event.req.runtime).toEqual({ name: 'cloudflare' });
+	expect(event.req.ip).toBe('203.0.113.7');
 	expect([...event.req.headers.keys()].toSorted()).toEqual(['cookie', 'range', PAGE_VALUES_HEADER]);
 });
 

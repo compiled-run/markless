@@ -25,14 +25,14 @@ test('runtime package exposes only host-agnostic graph modules', async () => {
 		'./graph-async-refresh': './src/graph-async-refresh.ts',
 		'./graph-held': './src/graph-held.ts',
 		'./graph-kept': './src/graph-kept.ts',
-		'./graph-shared': './src/graph-shared.ts',
+		'./graph-shared': './src/graph/shared.ts',
 	});
 	expect(indexSource).toBe("export * from './graph.ts';\n");
-	expect(graphSource).toContain("from './graph-core.ts'");
-	expect(graphSource).toContain("from './graph-collections.ts'");
-	expect(graphSource).toContain("from './graph-computed.ts'");
-	expect(graphSource).toContain("from './graph-scheduler.ts'");
-	expect(graphSource).toContain("from './graph-shared.ts'");
+	expect(graphSource).toContain("from './graph/core.ts'");
+	expect(graphSource).toContain("from './graph/collections.ts'");
+	expect(graphSource).toContain("from './graph/computed.ts'");
+	expect(graphSource).toContain("from './graph/scheduler.ts'");
+	expect(graphSource).toContain("from './graph/shared.ts'");
 });
 
 // Derived reconciliation is an installable plane, and an app that never
@@ -43,7 +43,7 @@ test('the core graph modules reference the reconcile plane by type only', async 
 	for (const file of [
 		'../src/index.ts',
 		'../src/graph.ts',
-		'../src/graph-computed.ts',
+		'../src/graph/computed.ts',
 		'../src/graph-async.ts',
 	]) {
 		const code = (await readSource(file))

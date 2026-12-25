@@ -563,7 +563,7 @@ re-run here — a full run on both seeds is what should replace this table.
 `src/**` and `test-support/**` for this package:
 
 ```sh
-node packages/typescript-plugin/src/tsc.ts -p packages/headless/components/chaos/tsconfig.json
+node scripts/typescript-7/node_modules/typescript/bin/tsc -p packages/headless/components/chaos/tsconfig.json --runExternalCode --noEmit
 ```
 
 `chaos/vitest.config.ts` is excluded from it, the same way

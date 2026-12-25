@@ -5,12 +5,12 @@ import {
 	pathsIntersect,
 	readPath,
 	writePath,
-} from './graph-core.ts';
+} from './graph/core.ts';
 import {
 	applyCollectionCall,
 	collectionCallMutated,
 	collectionMutationSnapshot,
-} from './graph-collections.ts';
+} from './graph/collections.ts';
 import type { RuntimeAsyncComputedNode } from './graph-async-load.ts';
 import type { HeldInputsPlaneFactory } from './graph-held.ts';
 import {
@@ -20,15 +20,15 @@ import {
 	readComputedNode,
 	type RuntimeComputedNode,
 	type RuntimeDependents,
-} from './graph-computed.ts';
+} from './graph/computed.ts';
 import type {
 	DerivedReconcileInternals,
 	DerivedReconcilePlane,
 	DerivedReconcilePlaneFactory,
 	RuntimeGraphReconcileOptions,
 } from './graph-reconcile.ts';
-import { appendJournalResult, type DirtyPath } from './graph-scheduler.ts';
-import type { createSharedGraphPlane } from './graph-shared.ts';
+import { appendJournalResult, type DirtyPath } from './graph/scheduler.ts';
+import type { createSharedGraphPlane } from './graph/shared.ts';
 
 declare const __MARKLESS_DEBUG_ENABLED__: boolean;
 
