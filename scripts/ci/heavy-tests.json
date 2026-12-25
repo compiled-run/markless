@@ -134,6 +134,7 @@
 		"packages/router/test/vite/attach-idle-start.test.ts",
 		"packages/router/test/vite/back-revalidate.test.ts",
 		"packages/router/test/vite/branch-rows-after-navigation.test.ts",
+		"packages/router/test/vite/build-file-cache.test.ts",
 		"packages/router/test/vite/build-results.test.ts",
 		"packages/router/test/vite/child-async-catch.test.ts",
 		"packages/router/test/vite/child-component-styles.test.ts",
