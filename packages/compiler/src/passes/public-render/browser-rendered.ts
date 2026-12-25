@@ -6,7 +6,6 @@ import {
 import type { PublicRenderModuleInput, ServedRenderDataArtifact } from '../../artifacts.ts';
 import { browserChunk, servedChunk } from '../browser-markup.ts';
 import { rowRenderChunkIds } from '../row-chunk-plan.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
 import {
 	componentAstsForResidueReaders,
 	emitClientResidueReader,
@@ -127,7 +126,7 @@ export function collectServedRenderData(
 			input,
 			componentName,
 			rootComponentName,
-			asts.get(componentName) as AnyNode | undefined,
+			asts.get(componentName),
 			scope,
 		);
 		if (reader) readers[componentName] = reader;
