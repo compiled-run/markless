@@ -14,6 +14,10 @@ function Deep({ person }) @{
 	<div>@if (person.vip) { <p>vip @if (person.open) { <em>open</em> } @else { <b>shut</b> }</p> }</div>
 }
 
+function Straight({ person }) @{
+	<div>@if (person.vip) { <>@if (person.open) { <em>open</em> } @else { <b>shut</b> }<p>vip</p></> }</div>
+}
+
 function Named({ name }) @{ <i>{name}</i> }
 
 function WithPart({ person }) @{
@@ -51,6 +55,7 @@ export default function Page() @{
 		<ul data-list="two of them">@for (const p of people; key p.id) { <li><input /><Details person={p} /><Counter /><Details person={p} /></li> }</ul>
 		<ul data-list="a component in it">@for (const p of people; key p.id) { <li><input /><Counter /><WithPart person={p} /></li> }</ul>
 		<ul data-list="inside another">@for (const p of people; key p.id) { <li><input /><Counter /><Deep person={p} /></li> }</ul>
+		<ul data-list="straight inside another">@for (const p of people; key p.id) { <li><input /><Counter /><Straight person={p} /></li> }</ul>
 		<ul data-list="in the row's own">@for (const p of people; key p.id) { <li><input /><Counter />@if (shown) { <p>@if (p.open) { <em>open {p.name}</em> } @else { <b>shut</b> }</p> }</li> }</ul>
 		<ul data-list="a prop beside">@for (const p of people; key p.id) { <li><input /><Counter start={p.open ? 10 : 0} /><Details person={p} /></li> }</ul>
 		<ul data-list="alone">@for (const p of people; key p.id) { <li><input /><Details person={p} /></li> }</ul>

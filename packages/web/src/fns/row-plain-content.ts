@@ -35,39 +35,63 @@ export function withoutPlainContent(
 	| undefined {
 	if (renders.some(({ rendered }) => rendered.view.asyncBoundaries.length > 0)) return undefined;
 	const [old, next] = renders.map((render) => readPage(render, parseRowNodes(parent, repeat, render.rendered.html))) as [Page, Page],
-		shows = contents([live]),
-		incoming = contents(parseRowNodes(parent, repeat, renders[1].rendered.html)),
+		coming = contents(next.nodes),
 		shown: ResumeDomNode[] = [],
-		swaps: Array<() => void> = [];
+		swaps: Array<readonly [id: string, at: Content]> = [];
+	let shows: Map<string, Content> | undefined;
 	// Innermost first, so content around it that is otherwise the same stays.
 	for (const [id, was] of [...contents(old.nodes)].reverse()) {
-		const now = contents(next.nodes).get(id),
-			at = shows.get(id);
-		if (!now || !at || shape(was.nodes) === shape(now.nodes) || !old.plain(was) || !next.plain(now)) continue;
+		const now = coming.get(id);
+		if (!now || shape(was.nodes) === shape(now.nodes) || !old.plain(was) || !next.plain(now)) continue;
+		const at = (shows ??= contents([live])).get(id);
+		if (!at) continue;
 		shown.push(...at.nodes);
-		swaps.push(() => replaceArm(at.start.parentElement!, { childNodes: at.nodes, end: at.end }, incoming.get(id)!.nodes));
+		swaps.push([id, at]);
 		for (const node of [...was.nodes, ...now.nodes]) (node as { remove?: () => void }).remove?.();
 	}
-	return { renders: [old.render(), next.render()], shown, swap: () => swaps.forEach((swap) => swap()) };
+	const cut = swaps.length > 0;
+	return {
+		renders: [old.render(cut), next.render(cut)],
+		shown,
+		swap: () => {
+			if (!cut) return;
+			const incoming = contents(parseRowNodes(parent, repeat, renders[1].rendered.html));
+			for (const [id, at] of swaps)
+				replaceArm(at.start.parentElement!, { childNodes: at.nodes, end: at.end }, incoming.get(id)!.nodes);
+		},
+	};
 }
 
 function readPage(render: Render, nodes: Nodes) {
 	const { state, view } = render.rendered,
 		elements = elementsOf(nodes),
-		comments = rowComments(nodes),
-		hosts = new Map(view.locators.map(({ hostNodeId, index }) => [hostNodeId, elements[index]])),
-		wired = new Set<ResumeDomNode | undefined>([
-			...hosts.values(),
-			...(view.branches ?? []).flatMap(({ startAnchor, endAnchor }) => [comments[startAnchor.index], comments[endAnchor.index]]),
-		]),
-		written = new Set(view.domUpdates.flatMap(({ hostNodeId, target }) => (target?.kind === 'text' ? [hosts.get(hostNodeId)] : [])));
+		comments = rowComments(nodes);
+	let marks: { readonly wired: ReadonlySet<ResumeDomNode | undefined>; readonly written: ReadonlySet<ResumeDomNode | undefined> } | undefined;
+	const marked = () => {
+		if (marks) return marks;
+		const hosts = new Map(view.locators.map(({ hostNodeId, index }) => [hostNodeId, elements[index]]));
+		return (marks = {
+			wired: new Set<ResumeDomNode | undefined>([
+				...hosts.values(),
+				...(view.branches ?? []).flatMap(({ startAnchor, endAnchor }) => [comments[startAnchor.index], comments[endAnchor.index]]),
+			]),
+			written: new Set(view.domUpdates.flatMap(({ hostNodeId, target }) => (target?.kind === 'text' ? [hosts.get(hostNodeId)] : []))),
+		});
+	};
 	return {
 		nodes,
-		plain: ({ start, nodes: held }: Content) =>
-			!wired.has(start) &&
-			!written.has(start.parentElement as ResumeDomElement) &&
-			![...elementsOf(held), ...rowComments(held)].some((node) => wired.has(node)),
-		render(): Render {
+		plain({ start, nodes: held }: Content): boolean {
+			const { wired, written } = marked();
+			return (
+				!wired.has(start) &&
+				!written.has(start.parentElement as ResumeDomElement) &&
+				![...elementsOf(held), ...rowComments(held)].some((node) => wired.has(node))
+			);
+		},
+		/** The render without the props nothing reads and, when content was cut from its nodes, with every place counted again. */
+		render(cut: boolean): Render {
+			const kept = { ...state, cells: state.cells.filter(({ graphNodeId }) => !isUnreadProps(render, graphNodeId)) };
+			if (!cut) return { ...render, nodes, rendered: { ...render.rendered, state: kept } };
 			const left = elementsOf(nodes),
 				leftComments = rowComments(nodes),
 				anchor = <A extends { readonly index: number }>(at: A) => ({ ...at, index: leftComments.indexOf(comments[at.index]!) });
@@ -76,7 +100,7 @@ function readPage(render: Render, nodes: Nodes) {
 				nodes,
 				rendered: {
 					html: render.rendered.html,
-					state: { ...state, cells: state.cells.filter(({ graphNodeId }) => !isUnreadProps(render, graphNodeId)) },
+					state: kept,
 					view: {
 						...view,
 						locators: view.locators.map((locator) => ({ ...locator, index: left.indexOf(elements[locator.index]!) })),
@@ -126,9 +150,10 @@ function contents(nodes: Nodes): Map<string, Content> {
 	return found;
 }
 
-// What a text or attribute write cannot bring about: the elements, and the text beside them.
+// What a text or attribute write cannot bring about: the elements, and the text beside them; a node already cut out does not count.
 function shape(nodes: Nodes): string {
 	return nodes
+		.filter((node) => (node as { readonly parentNode?: unknown }).parentNode)
 		.map((node) =>
 			node.nodeType === 3
 				? JSON.stringify((node as { readonly data?: string }).data)

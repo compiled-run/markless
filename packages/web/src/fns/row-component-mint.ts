@@ -359,12 +359,11 @@ export function marklessRowComponentMint(
 															}),
 													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after), (still) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
-														const [was, now, shown] = still || [before, after];
 														const writes =
-															!unregistered && was && (moved ? [] : rowWrites(rowGraph, parent, repeat, was, now, liveRow, shown));
+															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
 														if (writes) {
 															wait(undefined);
-															return marklessThen(followRowItem(rowInput, now, from?.[0]), (write) => {
+															return marklessThen(followRowItem(rowInput, still ? still[0] : after, from?.[0]), (write) => {
 																uncommittedOf(live).kept.set(liveRow, { from, writes: write ? [...writes, write] : writes });
 															});
 														}
@@ -543,17 +542,14 @@ type ComponentRowInput = {
 	readonly renders?: (owner: PrerenderDataSurface) => PrerenderDataSurface;
 };
 
-/** A row's old and new render without the arms that are drawn by themselves, and the nodes those arms show now. */
+/** A row's new render without the @if content that changes by itself, and what brings the rest of the row to it, if anything does. */
 export type RowWithoutArms = (
 	input: ComponentRowInput,
 	from: RenderedFrom,
 	live: ResumeRowRoot,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
-) => Awaitable<
-	| readonly [before: RenderedComponentRow, after: RenderedComponentRow, shown: ReadonlyArray<ResumeDomNode>]
-	| undefined
->;
+) => Awaitable<readonly [after: RenderedComponentRow, writes: ReturnType<typeof rowWrites>] | undefined>;
 
 // A wrapper slot that reads page state is answered by the owning component's reader, as a template row's is.
 function wrapperSlotReader(
@@ -833,7 +829,7 @@ function sameItem(left: unknown, right: unknown, depth: number): boolean {
 }
 
 // What brings a live row to its new item in place, or nothing when it has to be built again. Where the two renders disagree, a site needs no write if the row already shows the new one or its child writes it itself.
-function rowWrites(
+export function rowWrites(
 	graph: RuntimeGraph,
 	parent: ResumeDomElement,
 	repeat: ResumeKeyedRepeatRecord,

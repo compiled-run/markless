@@ -72,12 +72,15 @@ describe.each([
 		expect(field.value).toBe('typed');
 	});
 
-	test('an @if inside another one of the same component changes without the outer content', async () => {
-		const page = await open('inside another');
+	test.each([
+		['inside another', ['1vip open', '0vip shut']],
+		['straight inside another', ['1openvip', '0shutvip']],
+	])('%s: an @if in the same component changes without the outer content', async (list, texts) => {
+		const page = await open(list);
 		const kept = await use(page.rows()[0]!);
 		const outer = page.rows()[0]!.querySelector('p')!;
 		page.press('flip');
-		await expect.poll(page.texts).toEqual(['1vip open', '0vip shut']);
+		await expect.poll(() => page.texts().map((text) => text!.replace(' vip', 'vip'))).toEqual(texts);
 		expect(page.rows()[0]!.querySelector('p')).toBe(outer);
 		kept();
 	});

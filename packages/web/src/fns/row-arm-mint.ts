@@ -2,11 +2,12 @@ import type { RuntimeGraph } from '@markless/runtime';
 import type {
 	ResumeArmRegistration,
 	ResumeDomElement,
+	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
 	ResumeRenderDataThunk,
 	ResumeRowRoot,
 } from '../resume-types.ts';
-import { marklessThen } from '../ssr-data/awaitable.ts';
+import { marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
 import { withoutPlainContent } from './row-plain-content.ts';
 import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
@@ -21,12 +22,14 @@ import {
 	resolveRowHosts,
 	rowComments,
 	rowKeyOf,
+	rowWrites,
 	settledSymbol,
 	type RowComponentMintApi,
 	type RowComponentMintHost,
 	type RowWithoutArms,
 } from './row-component-mint.ts';
 
+type Render = Awaited<ReturnType<typeof renderComponentRow>>;
 type Row = ResumeDomElement & { readonly __marklessRowLocals?: () => Record<string, unknown> };
 /** On a row's branch whose arm is drawn by itself when page state or the row's item picks another. */
 export type DrawnRowArms = {
@@ -57,23 +60,27 @@ export function marklessRowArmMint(
 	// A comparison that waits here would miss a second write in the same handler.
 	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
 	// What each kept row still has to swap once its new item lands.
-	const swaps = new Map<ResumeRowRoot, () => void>();
+	const swaps = new WeakMap<ResumeRowRoot, () => void>();
 	const withoutArms: RowWithoutArms = (input, from, live, before, after) => {
 		swaps.delete(live);
 		return marklessThen(withoutDrawnArms(input, from, live), (bare) => {
-			const plain =
-				input.repeat.rowComponent?.swapsContent &&
-				withoutPlainContent(input.parent, input.repeat, bare ? [bare[0], bare[1]] : [before, after], live);
-			if (!plain) return bare;
+			const { graph: rowGraph, parent, repeat } = input,
+				swapsContent = repeat.rowComponent?.swapsContent;
+			if (!bare && !swapsContent) return undefined;
+			const [was, now, shown] = bare ?? [before, after, []],
+				writes = rowWrites(rowGraph, parent, repeat, was, now, live, shown);
+			// Most changes need no content swapped, so the row is taken apart only when the plain writes do not do.
+			const plain = !writes && swapsContent && withoutPlainContent(parent, repeat, [was, now], live);
+			if (!plain) return [now, writes];
 			swaps.set(live, plain.swap);
-			return [...plain.renders, [...(bare?.[2] ?? []), ...plain.shown]];
+			return [plain.renders[1], rowWrites(rowGraph, parent, repeat, ...plain.renders, live, [...shown, ...plain.shown])];
 		});
 	};
 	const withoutDrawnArms = (
 		input: Parameters<RowWithoutArms>[0],
 		from: Parameters<RowWithoutArms>[1],
 		live: ResumeRowRoot,
-	): ReturnType<RowWithoutArms> => {
+	): Awaitable<readonly [before: Render, after: Render, shown: ReadonlyArray<ResumeDomNode>] | undefined> => {
 		const { repeat } = input;
 		due.delete(live);
 		if (live.nodeType !== 1 || !repeat.rowTemplate?.branchSlots) return undefined;
