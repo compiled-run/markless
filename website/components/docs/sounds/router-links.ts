@@ -10,9 +10,9 @@ export default {
 		...barber.sounds,
 		...caddie.sounds,
 		...tomb.sounds,
-		{ control: '.scene[data-tried="good"]', fx: 'router-links-key-turn', take: 'a', when: { attribute: 'data-beat', after: 520, afterReduced: 0 }, check: { press: '.key.good' } },
-		{ control: '.door[data-door="open"]', fx: 'router-links-door-open', take: 'a', when: { attribute: 'data-door', after: 900, afterReduced: 250 }, check: { press: '.key.good' } },
+		{ control: '.scene[data-tried="good"]', fx: 'router-links-key-turn', take: 'a', when: { attribute: 'data-beat', after: 520, afterReduced: 0 }, check: { keys: { on: '.key.good', press: ['Enter'] } } },
+		{ control: '.door[data-door="open"]', fx: 'router-links-door-open', take: 'a', when: { attribute: 'data-door', after: 900, afterReduced: 250 }, check: { keys: { on: '.key.good', press: ['Enter'] } } },
 		{ control: '.door[data-door="shut"]', fx: 'router-links-door-shut', take: 'a', when: { attribute: 'data-door' }, check: { keys: { on: '.key.good', press: ['Enter', 'Enter'] } } },
-		{ control: '.scene[data-tried="typo"]', fx: 'router-links-key-balk', take: 'a', motionOnly: true, when: { attribute: 'data-beat', after: 430 }, check: { press: '.key.typo' } },
+		{ control: '.scene[data-tried="typo"]', fx: 'router-links-key-balk', take: 'a', motionOnly: true, when: { attribute: 'data-beat', after: 430 }, check: { keys: { on: '.key.typo', press: ['Enter'] } } },
 	],
 } satisfies PageSounds;

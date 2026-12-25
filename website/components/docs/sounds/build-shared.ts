@@ -2,7 +2,6 @@ import { THINGS } from './things.ts';
 import type { PageSound, PageSounds } from './types.ts';
 import { DEBUG_PANEL } from './_shared-space-debug.ts';
 import { FORGE } from './_shared-functions-1.ts';
-import { NIGHT_ISLE } from './_shared-god-variants.ts';
 import { STUBBED_TOES } from './_shared-widget2-1.ts';
 import { SNAP_PHONE } from './_shared-apps2-3.ts';
 import { BOOMBOX } from './_shared-pages4-1.ts';
@@ -124,7 +123,28 @@ export const HEIST: PageSound[] = [
 // Two plain web buttons, one in each app.
 export const TWO_APPS: PageSound[] = [{ control: '.host :is(.shop, .chat) button', ui: THINGS.webButton }];
 
+// The camp: a pop as an islander is plucked up, a whistle up for a throw and down for a drop, a splash and paddling, a thud and stars, a boing for a hop; crickets and the fire at night, an owl for the ghost, a rooster at sunrise.
+const isle = (name: string) => `shared-god-${name}`;
+
+export const CAMP: PageSound[] = [
+	{ control: '.night-isle .body', fx: isle('hands-grab'), take: 'a' },
+	{ control: '.night-isle .islander[data-mode="fly"][data-arc="up"]', fx: isle('hands-up'), take: 'a', when: { attribute: 'data-mode' }, check: { driver: 'camp-throw' } },
+	{ control: '.night-isle .islander[data-mode="swim"]', fx: isle('hands-splash'), take: 'a', when: { attribute: 'data-mode' }, check: { driver: 'camp-throw' } },
+	{ control: '.night-isle .islander[data-mode="swim"]', fx: isle('hands-paddle'), take: 'a', when: { attribute: 'data-mode' }, loop: true, volume: 0.7, fadeOut: 400, check: { driver: 'camp-throw' } },
+	{ control: '.night-isle .islander[data-mode="fly"][data-arc="down"]', fx: isle('hands-down'), take: 'a', when: { attribute: 'data-mode' }, check: { driver: 'camp-drop' } },
+	{ control: '.night-isle .islander[data-mode="dizzy"]', fx: isle('isle-thud'), take: 'a', when: { attribute: 'data-mode' }, check: { driver: 'camp-drop' } },
+	{ control: '.night-isle .islander[data-pose="dizzy"]', fx: isle('hands-stars'), take: 'a', when: { attribute: 'data-pose', after: 120 }, check: { driver: 'camp-drop' } },
+	{ control: '.night-isle .islander[data-mode="hop"]', fx: isle('hands-boing'), take: 'a', volume: 0.45, when: { attribute: 'data-mode' }, check: { keys: { on: '.night-isle .body', press: ['Enter'] } } },
+	{ control: '.night-isle .sun', silent: true },
+	{ control: '.night-isle[data-night="true"]', fx: 'concepts-events-weather-night', take: 'a', when: { attribute: 'data-night' }, loop: true, volume: 0.6, fadeOut: 900, check: { keys: { on: '.night-isle .sun', press: ['Enter'] } } },
+	{ control: '.night-isle .fire[data-lit="true"]', fx: isle('night-crackle'), take: 'a', when: { attribute: 'data-lit' }, loop: true, volume: 0.8, fadeOut: 500, check: { keys: { on: '.night-isle .sun', press: ['Enter'] } } },
+	{ control: '.night-isle:not([data-night])',fx: isle('night-rooster'), take: 'a', when: { attribute: 'data-night', replaced: true, after: 600, afterReduced: 0 }, check: { driver: 'camp-dawn' } },
+	{ control: '.night-isle .fire', fx: 'campfire-add-log', take: 'd' },
+	{ control: '.night-isle .ghost', fx: isle('night-owl'), take: 'a', when: { appears: true, after: 350, afterReduced: 0 }, check: { press: '.night-isle .fire' } },
+	{ control: '.night-isle .sea button', fx: isle('isle-swell'), take: 'a' },
+];
+
 export default {
 	page: '/build/shared',
-	sounds: [...NIGHT_ISLE, ...DEBUG_PANEL, ...FORGE, ...HEIST, ...TWO_APPS, ...STUBBED_TOES, ...SNAP_PHONE, ...BOOMBOX],
+	sounds: [...CAMP, ...DEBUG_PANEL, ...FORGE, ...HEIST, ...TWO_APPS, ...STUBBED_TOES, ...SNAP_PHONE, ...BOOMBOX],
 } satisfies PageSounds;

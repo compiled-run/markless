@@ -2,7 +2,7 @@ import type { PageSounds } from './types.ts';
 
 // The caddie drawn cleaner: the same sounds and timings as the picked caddie (draw, swish, each club's strike, the ball dropping by the pin).
 const course = '.links-caddie-clean-1 .course';
-const press = (id: string) => ({ press: `.links-caddie-clean-1 .club[data-id="${id}"]` });
+const press = (id: string) => ({ driver: `caddie-${id}` });
 const STRIKE = 576;
 const LANDS = STRIKE + 990;
 

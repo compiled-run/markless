@@ -58,6 +58,9 @@ export function listenForPresses(doc: Document, voices: Voices): void {
 	const here = (): readonly Entry[] | undefined => voices.entries ?? (page.defaultView as Played).__soundSheets?.[page.location.pathname]?.sheet?.entries;
 	const moments = (kind: string): Moment[] =>
 		(here() ?? []).filter((entry): entry is Moment => 'fx' in entry && !!entry.when && kind in entry.when);
+	// A component's style block renames its keyframes with the scope class its elements carry.
+	const plays = (named: readonly string[], target: Element, animation: string) =>
+		named.some((name) => animation === name || [...target.classList].some((scope) => animation === `${name}-${scope}`));
 	const reduced = () => view.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const delayOf = (entry: Moment) =>
 		(reduced() && entry.when?.afterReduced !== undefined ? entry.when.afterReduced : entry.when?.after) ?? 0;
@@ -407,8 +410,8 @@ export function listenForPresses(doc: Document, voices: Voices): void {
 		warmedZones.add(zone);
 		for (const entry of entries) {
 			if (!('fx' in entry) || !entry.take || entry.loop) continue;
-			const root = entry.control.split(' ')[0]!;
-			if (zone.querySelector(root)) send({ fx: entry.fx, take: entry.take, volume: entry.volume }, 'warm');
+			const root = entry.control.split(/[\s:[]/)[0];
+			if (root && zone.querySelector(root)) send({ fx: entry.fx, take: entry.take, volume: entry.volume }, 'warm');
 		}
 	};
 	doc.addEventListener('pointerover', warmZone, true);
@@ -528,7 +531,7 @@ export function listenForPresses(doc: Document, voices: Voices): void {
 					'animation' in when &&
 					!element
 						.getAnimations()
-						.some((motion) => motion.playState === 'running' && when.animation.includes((motion as CSSAnimation).animationName))
+						.some((motion) => motion.playState === 'running' && plays(when.animation, element, (motion as CSSAnimation).animationName))
 				)
 					continue;
 				ring(entry, element);
@@ -581,7 +584,7 @@ export function listenForPresses(doc: Document, voices: Voices): void {
 				const target = event.target as Element;
 				for (const entry of moments('animation')) {
 					const when = entry.when as Extract<When, { animation: readonly string[] }>;
-					if (entry.loop || `animation${when.at ?? 'start'}` !== type || !when.animation.includes(animationName) || !target.matches(entry.control))
+					if (entry.loop || `animation${when.at ?? 'start'}` !== type || !plays(when.animation, target, animationName) || !target.matches(entry.control))
 						continue;
 					const times = seen.get(target) ?? new Map<string, number>();
 					seen.set(target, times);
@@ -600,7 +603,7 @@ export function listenForPresses(doc: Document, voices: Voices): void {
 					const target = event.target as Element;
 					for (const entry of moments('animation')) {
 						const when = entry.when as Extract<When, { animation: readonly string[] }>;
-						if (!entry.loop || !when.animation.includes((event as AnimationEvent).animationName) || !target.matches(entry.control))
+						if (!entry.loop || !plays(when.animation, target, (event as AnimationEvent).animationName) || !target.matches(entry.control))
 							continue;
 						if (type === 'animationend' || type === 'animationcancel') unloop(target);
 						else later(entry, target);

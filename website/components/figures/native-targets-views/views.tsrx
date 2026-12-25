@@ -40,6 +40,7 @@ export default function ViewLayers() @{
 	}
 
 	function nudge(event: KeyboardEvent) {
+		if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') event.preventDefault();
 		if (event.key === 'ArrowRight' || event.key === 'ArrowUp') pull = Math.min(100, pull + 10);
 		if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') pull = Math.max(0, pull - 10);
 		if (event.key === 'Home') pull = 0;

@@ -4,7 +4,8 @@ import type { PageSounds } from './types.ts';
 const robot = { keys: { on: ".toy[data-kind='robot'] .key", press: ['ArrowRight'] } };
 const mouse = { keys: { on: ".toy[data-kind='mouse'] .key", press: ['ArrowRight'] } };
 const frog = { keys: { on: ".toy[data-kind='frog'] .key", press: ['ArrowRight'] } };
-const steps = { animation: ['nursery-beat', 'nursery-step'], at: 'iteration' } as const;
+const toys = [['robot', robot], ['mouse', mouse], ['frog', frog]] as const;
+const steps ={ animation: ['nursery-beat', 'nursery-step'], at: 'iteration' } as const;
 
 // Lighting a rocket: its touch paper fizzes, it whooshes up, its own burst bangs, and the crowd oohs as the count goes up.
 const light = (n: number) => ({ press: `.fireworks .rocket:nth-child(${n}) .fuse` });
@@ -25,14 +26,14 @@ export default {
 	sounds: [
 		{ control: '.feed nav button', ui: THINGS.avatar },
 		// An arrow key turns the key a whole turn by writing its rotation; a held key is turned by the pointer below.
-		{
-			control: '.nursery .key:not(.held)',
+		...toys.map(([kind, check]) => ({
+			control: `.nursery [data-kind='${kind}'] .key:not(.held)`,
 			fx: 'windup-wind',
 			take: 'a',
-			when: { attribute: 'style', every: true },
+			when: { attribute: 'style', every: true } as const,
 			example: 'nursery',
-			check: { ...robot, occurrences: 3 },
-		},
+			check,
+		})),
 		{ control: ".nursery [data-kind='robot'] .tin", fx: 'windup-walk', take: 'd', when: steps, example: 'nursery', check: robot },
 		{ control: ".nursery [data-kind='mouse'] .tin", fx: 'windup-walk', take: 'b', when: steps, example: 'nursery', check: mouse },
 		{
@@ -43,15 +44,14 @@ export default {
 			example: 'nursery',
 			check: frog,
 		},
-		// Each of the three toys runs down once in a run of the checks.
-		{
-			control: '.nursery .toy:not([data-wound])',
+		...toys.map(([kind, check]) => ({
+			control: `.nursery .toy[data-kind='${kind}']:not([data-wound])`,
 			fx: 'build-components-toys-stop',
 			take: 'a',
 			when: { attribute: 'data-wound' },
 			example: 'nursery',
-			check: { ...robot, occurrences: 3 },
-		},
+			check,
+		})),
 		// Letting go of a key that has wound its toy; only a real pointer can wind and let go.
 		{
 			control: ".nursery [data-wound='true'] .key:not(.held)",

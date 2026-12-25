@@ -15,7 +15,7 @@ export default {
 		// The magic mirror: the card is set on the ledge, then each streamed word rings in the glass.
 		{ control: '.magic-mirror .card', silent: true },
 		{ control: ".magic-mirror .card[data-up='true']", fx: 'how-it-works-state-graph-mirror-card', take: 'a', when: { attribute: 'data-up', after: 560, afterReduced: 0 }, check: hold },
-		{ control: '.magic-mirror .bubble', fx: 'how-it-works-state-graph-mirror-word', take: 'a', when: { text: true, every: true }, textMatches: ' ', check: { ...hold, occurrences: 5 } },
+		{ control: '.magic-mirror .bubble', fx: 'how-it-works-state-graph-mirror-word', take: 'a', when: { text: true, every: true }, textMatches: ' ', check: { ...hold, occurrences: 8 } },
 		// The rocket on the weighbridge: a stage lands on its side in the pile or is set down on the stack, and each weighing prints a ticket.
 		{ control: '.stack-up button', silent: true },
 		{ control: ".stack-up button[data-off='true']", fx: 'how-it-works-state-graph-rocket-off', take: 'a', when: { attribute: 'data-off', after: 430, afterReduced: 0 }, check: stage },
