@@ -584,9 +584,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		compiled.moduleGraphInterface.asyncPlanes,
 		compiled.payloadScripts.view,
 	);
-	const holdsShared =
-		(compiled.payloadScripts.state.sharedDefinitions?.length ?? 0) > 0 ||
-		compiled.moduleGraphInterface.holdsShared === true;
+	const knowsShared = (compiled.payloadScripts.state.sharedDefinitions?.length ?? 0) > 0;
+	const holdsShared = knowsShared || compiled.moduleGraphInterface.holdsShared === true;
 	const hasLiveSharedState =
 		hasLiveSharedDefinitions(compiled.payloadScripts.state) ||
 		compiled.moduleGraphInterface.liveShared === true;
@@ -1112,7 +1111,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					hasComputedState: compiled.payloadScripts.state.computed.length > 0,
 					rosterDerivation,
 					asyncPlanes,
-					holdsShared,
+					// A child that knows a definition installs the code itself, and is imported before its parent runs.
+					holdsShared: knowsShared,
 					hasOverlayMarks: compiled.runtimeDemandMap.payloadRecords.some(
 						(record) => record.kind === 'overlay',
 					),
