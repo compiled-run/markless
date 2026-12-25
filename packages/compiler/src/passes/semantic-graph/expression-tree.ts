@@ -251,10 +251,15 @@ export function expressionTreeOf(node: AnyNode | undefined): SemanticExpression 
 		case 'ArrayExpression':
 			return {
 				kind: 'array',
-				items: asNodes(node.elements).map((element) =>
+				items: (node.elements as Array<AnyNode | null>).map((element) =>
 					element?.type === 'SpreadElement'
 						? { spread: true, value: expressionTreeOf(element.argument as AnyNode) }
-						: { spread: false, value: expressionTreeOf(element ?? undefined) },
+						: {
+								spread: false,
+								value: element
+									? expressionTreeOf(element)
+									: { kind: 'literal', value: null, undefined: true },
+							},
 				),
 			};
 		case 'ObjectExpression': {
@@ -1034,7 +1039,7 @@ function moduleConstantsOf(
 			// `const [a, b] = list` and `const { a, b: c } = object` read those members of the value.
 			const names: [string, SemanticExpression][] = [];
 			if (id?.type === 'ArrayPattern')
-				asNodes(id.elements).forEach((element, index) => {
+				(id.elements as Array<AnyNode | null>).forEach((element, index) => {
 					const name = element?.type === 'Identifier' ? getIdentifierName(element) : undefined;
 					if (name) names.push([name, { kind: 'member', object: value, property: String(index) }]);
 				});

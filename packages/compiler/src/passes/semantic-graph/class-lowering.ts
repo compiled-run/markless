@@ -1,4 +1,5 @@
 import type { AnyNode } from '../../ast/nodes.ts';
+import { isTypeOnlyMember } from '../type-erase.ts';
 
 // Hermes runs no class syntax: a phone script built for Android carries each class as constructor functions and prototypes
 // with the web's meaning. JavaScriptCore runs classes, so a script built only for iOS keeps them as written.
@@ -27,7 +28,8 @@ const defineProperty = (target: AnyNode, key: AnyNode, descriptor: AnyNode): Any
 const reflectGet = (home: AnyNode, key: AnyNode, receiver: AnyNode): AnyNode =>
 	call(member(id('Reflect'), 'get'), [home, key, receiver]);
 
-const members = (classNode: Node): Node[] => ((classNode.body as Node).body as Node[]) ?? [];
+const members = (classNode: Node): Node[] =>
+	((classNode.body as Node).body as Node[]).filter((item) => !isTypeOnlyMember(item));
 const isPrivate = (key: unknown): boolean => (key as Node | undefined)?.type === 'PrivateIdentifier';
 const privateName = (key: unknown): string => String((key as Node).name);
 const isFunction = (value: Node): boolean => value.type === 'FunctionExpression' || value.type === 'FunctionDeclaration';

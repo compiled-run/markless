@@ -86,7 +86,7 @@ export function eraseTypes<T extends object>(root: T): ErasedTree<T> {
 				removeStatement(fields, ctx);
 				return;
 			}
-			if (TYPE_ONLY_MEMBERS.has(fields.type) || isBodilessOrDeclaredMember(fields)) {
+			if (isTypeOnlyMember(fields)) {
 				ctx.remove();
 				return;
 			}
@@ -118,7 +118,7 @@ type ParameterProperties = {
 
 function parameterProperties(classNode: Fields): ParameterProperties | 'unwritable' | null {
 	const members = ((classNode.body as Fields | undefined)?.body as Fields[] | undefined) ?? [];
-	const constructor = members.find((member) => member.type === 'MethodDefinition' && member.kind === 'constructor')
+	const constructor = members.find((member) => member.kind === 'constructor' && !isTypeOnlyMember(member))
 		?.value as Fields | undefined;
 	const params = (constructor?.params as Fields[] | undefined) ?? [];
 	const body = (constructor?.body as Fields | null | undefined)?.body as Fields[] | undefined;
@@ -245,8 +245,10 @@ function isTypeOnlyModuleRecord(node: Fields): boolean {
 	return node.type === 'ExportAllDeclaration' && node.exportKind === 'type';
 }
 
-// An overload or optional method signature, a `declare` field, or a member of an ambient shape.
-function isBodilessOrDeclaredMember(node: Fields): boolean {
+/** An overload or optional method signature, a `declare` field, an index signature or an abstract member. */
+export function isTypeOnlyMember(member: object): boolean {
+	const node = member as Fields;
+	if (TYPE_ONLY_MEMBERS.has(node.type)) return true;
 	if (!CLASS_MEMBERS.has(node.type)) return false;
 	if (node.type === 'MethodDefinition') return (node.value as Fields).body === null;
 	return node.declare === true;
