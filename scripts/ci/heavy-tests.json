@@ -213,6 +213,7 @@
 		"packages/router/test/vite/one-server-module.test.ts",
 		"packages/router/test/vite/overlay-dismiss.test.ts",
 		"packages/router/test/vite/page-http.test.ts",
+		"packages/router/test/vite/page-imports-model.test.ts",
 		"packages/router/test/vite/page-region.test.ts",
 		"packages/router/test/vite/page-state-after-navigation.test.ts",
 		"packages/router/test/vite/page-url-prop.test.ts",

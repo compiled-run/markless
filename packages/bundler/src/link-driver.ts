@@ -392,6 +392,9 @@ function shipsMarklessSource(host: BuildHost, directory: string): boolean {
 	return ships;
 }
 
+// Any other file re-exports nothing, and asking the bundler for the text of a binary one fails the build.
+const RE_EXPORTING_FILE = /\.(?:[cm]?[jt]sx?|tsrx|mdx?)$/;
+
 // Compiled with the input this module's own transform compiles it with, so the two share one compile.
 async function barrelModuleInterface(
 	filename: string,
@@ -405,6 +408,7 @@ async function barrelModuleInterface(
 		watchFile?.(filename);
 		return known;
 	}
+	if (!RE_EXPORTING_FILE.test(filename)) return null;
 	const source = await textOf(filename);
 	if (source === undefined) return null;
 	watchFile?.(filename);
