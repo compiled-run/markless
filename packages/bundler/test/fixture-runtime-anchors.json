@@ -2,11 +2,11 @@
 	"modules": {
 		"@fixtures/vite-csr": {
 			"runtime/graph": 14661,
-			"runtime/graph-collections": 4270,
-			"runtime/graph-computed": 2321,
-			"runtime/graph-core": 2219,
-			"runtime/graph-scheduler": 299,
-			"runtime/graph-shared": 3646,
+			"runtime/graph/collections": 4270,
+			"runtime/graph/computed": 2321,
+			"runtime/graph/core": 2219,
+			"runtime/graph/scheduler": 299,
+			"runtime/graph/shared": 3646,
 			"runtime/index": 140,
 			"serializer/async-boundary-arm": 291,
 			"serializer/payload-scripts": 718,
@@ -101,11 +101,11 @@
 		},
 		"@fixtures/vite-plus": {
 			"runtime/graph": 14661,
-			"runtime/graph-collections": 4270,
-			"runtime/graph-computed": 2321,
-			"runtime/graph-core": 2219,
-			"runtime/graph-scheduler": 299,
-			"runtime/graph-shared": 3646,
+			"runtime/graph/collections": 4270,
+			"runtime/graph/computed": 2321,
+			"runtime/graph/core": 2219,
+			"runtime/graph/scheduler": 299,
+			"runtime/graph/shared": 3646,
 			"runtime/index": 140,
 			"serializer/async-boundary-arm": 291,
 			"serializer/payload-scripts": 718,
@@ -1183,7 +1183,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-csr runtime/graph-computed",
+			"subject": "@fixtures/vite-csr runtime/graph/computed",
 			"from": 2224,
 			"to": 2321,
 			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
@@ -1287,7 +1287,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-plus runtime/graph-computed",
+			"subject": "@fixtures/vite-plus runtime/graph/computed",
 			"from": 2224,
 			"to": 2321,
 			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"

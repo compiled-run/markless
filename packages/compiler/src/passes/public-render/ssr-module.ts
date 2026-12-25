@@ -6,7 +6,6 @@ import {
 	type ProtocolBranchIdrefSite,
 } from '@markless/serializer/protocol';
 import type { PublicRenderModuleInput, SemanticMarkupChunk } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
 import {
 	collectSsrAsyncRunnerDefinitions,
 	collectSsrAsyncRunners,
@@ -462,7 +461,7 @@ export function emitPublicSsrRenderModule(
 			[rootInfo.componentName, 'marklessRenderSsr'],
 			...sameModuleSsrComponentNames(
 				input,
-				parseModule(input.source.source, input.source.filename) as unknown as AnyNode,
+				parseModule(input.source.source, input.source.filename),
 				rootInfo.componentName,
 			).map((name) => [name, ssrComponentFunctionName(name)] as [string, string]),
 		]),

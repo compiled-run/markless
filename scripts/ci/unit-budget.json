@@ -202,7 +202,7 @@
 				"INTEL(R) XEON(R) PLATINUM 8573C": 0.83
 			}
 		},
-		"suite": "707e813ea11b",
+		"suite": "63f072548d3a",
 		"shards": {
 			"1/3": {
 				"cpuS": 1358,
@@ -4193,8 +4193,8 @@
 			"packages/router/test/vite/vite-future-deprecations.test.ts": 2561,
 			"packages/router/test/vite/yardstick-web-870.test.ts": 9593,
 			"packages/router/test/vite/yardstick-web-defects.test.ts": 24834,
-			"packages/runtime/test/graph-async-kept-answers.test.ts": 1512,
-			"packages/runtime/test/graph-async-node-characterisation.test.ts": 108,
+			"packages/runtime/test/graph-async/kept-answers.test.ts": 1512,
+			"packages/runtime/test/graph-async/node-characterisation.test.ts": 108,
 			"packages/serializer/test/records/templates.test.ts": 1104,
 			"packages/serializer/test/records/shared.test.ts": 137,
 			"packages/typescript-plugin/test/language.test.ts": 13541,
