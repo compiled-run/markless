@@ -577,7 +577,7 @@ export const pressSounds = (section: Section) =>
 	box(
 		{
 			name: `website press sounds, ${section}: every example sound selector reaches a control on its rendered page, pressing it sends that sound, drawn things stay silent, and every moment sends its designed sound once, again after Run again and after an in-site round trip`,
-			tags: ['website', 'browser'],
+			tags: ['website', 'browser', 'sounds'],
 			modes: ['dev'],
 		},
 		async ({ pipeline, receipt }) => {

@@ -1080,8 +1080,9 @@ jobs:
                       demos/music-player-ssr/.witness/receipts
 
     # The docs site's own boxes, against its dev server: they read the site's pages
-    # and components, so copy and markup edits that strand them fail here. About
-    # 30 seconds of boxes. Not part of the receipt set: they write no analyzer receipts.
+    # and components, so copy and markup edits that strand them fail here. Two
+    # runners: on one, 17.5 minutes of dev boxes on a slow machine left the build box
+    # no time (2026-12-25). Not part of the receipt set: they write no analyzer receipts.
     website-boxes:
         runs-on: ubuntu-26.04
         outputs:
@@ -1092,6 +1093,10 @@ jobs:
             # The lane probe reads the merge queue's CI run for this commit.
             actions: read
         timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [pages, sounds]
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -1163,7 +1168,7 @@ jobs:
 
             # The website tooling tests ride this lane: its key hashes website/ and the UI API manifest they read.
             - name: Run website tooling tests
-              if: steps.lane.outputs.run == 'true'
+              if: steps.lane.outputs.run == 'true' && matrix.shard == 'pages'
               run: pnpm --dir website exec vp test run --config vitest.tooling.config.ts
 
             - name: Warm the runner's Chrome before the first timed launch
@@ -1172,28 +1177,17 @@ jobs:
 
             - name: Run website boxes
               if: steps.lane.outputs.run == 'true'
-              run: node scripts/ci/memory-watch.mjs -- pnpm --dir website test:boxes
+              run: node scripts/ci/memory-watch.mjs -- pnpm --dir website test:boxes --shard=${{ matrix.shard }}
 
             # A failed box's receipt (its click and request timeline, each request's timings and initiator frames) is the only evidence of what it saw.
             - name: Upload the box receipts of a failed run
               if: steps.lane.outputs.run == 'true' && failure()
               uses: actions/upload-artifact@v4
               with:
-                  name: box-receipts-website
+                  name: box-receipts-website-${{ matrix.shard }}
                   path: website/.witness/receipts/
                   include-hidden-files: true
                   retention-days: 14
-
-            - name: Mark the website box lane complete
-              if: steps.lane.outputs.run == 'true'
-              run: echo ok > website-boxes-completed.txt
-
-            - name: Save the website box lane marker
-              if: steps.lane.outputs.run == 'true'
-              uses: actions/cache/save@v4
-              with:
-                  key: ${{ steps.lane.outputs.key }}
-                  path: website-boxes-completed.txt
 
     # The deterministic performance guards (scripts/benchmarks/perf-guards):
     # bytes, fetch rounds, requests and executed code on production builds of
@@ -1651,7 +1645,7 @@ jobs:
                   node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" "${changed[@]}"
 
     save-lane-markers:
-        needs: [unit, unit-budget, browser]
+        needs: [unit, unit-budget, browser, website-boxes]
         if: always()
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_RUNNER || 'ubuntu-26.04' }}
         timeout-minutes: 5
@@ -1677,6 +1671,17 @@ jobs:
               with:
                   key: ${{ needs.browser.outputs.key }}
                   path: browser-completed.txt
+
+            - name: Mark the website box lane complete
+              if: needs.website-boxes.outputs.run == 'true' && needs.website-boxes.result == 'success'
+              run: echo ok > website-boxes-completed.txt
+
+            - name: Save the website box lane marker
+              if: needs.website-boxes.outputs.run == 'true' && needs.website-boxes.result == 'success'
+              uses: actions/cache/save@v4
+              with:
+                  key: ${{ needs.website-boxes.outputs.key }}
+                  path: website-boxes-completed.txt
 
     # The required status check. It holds the name branch protection already
     # points at, and it is red unless every lane above went green or hit its
