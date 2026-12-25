@@ -4,7 +4,13 @@ import {
 	marklessAttributeValue as attributeText,
 } from '@markless/web/dom-attribute';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	isFunctionNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	escapeAttribute,
@@ -1710,14 +1716,6 @@ function isEmptyGuardReturn(node: AnyNode | undefined): boolean {
 		(node.type === 'Literal' && node.value === null) ||
 		node.type === 'NullLiteral' ||
 		(node.type === 'Identifier' && node.name === 'undefined')
-	);
-}
-
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'ArrowFunctionExpression'
 	);
 }
 

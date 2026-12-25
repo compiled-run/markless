@@ -10,12 +10,14 @@ import { ownedModuleAst } from './shared-ast.ts';
 import {
 	asNodes,
 	getIdentifierName,
+	isFunctionExpressionNode,
+	isFunctionNode,
 	unwrapTypeAssertion,
 	walkNode,
 	type AnyNode,
 } from '../../ast/nodes.ts';
 import { eventFieldReadsField } from './event-field-reads.ts';
-import { handlerMayReturnPromise, isFunctionNode } from './handler-returns-promise.ts';
+import { handlerMayReturnPromise } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	getElementAttributes,
@@ -1682,6 +1684,7 @@ function collectAttribute(
 				hostNodeId,
 				eventName: normalizeEventName(attributeName),
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
+				...(state.currentKeyedRepeatScopeIds.length > 0 ? { inKeyedRow: true as const } : {}),
 				...(handler
 					? {
 							handlerSource: moduleCall?.source ?? relayed?.source ?? inlined?.source ?? handler.source,
@@ -2291,7 +2294,7 @@ function attributeValueDiagnostic(
 	state: WalkState,
 ): SemanticGraphDiagnostic | null {
 	const valueSource = expressionSource(expressionValue, state.source);
-	if (isLowercaseEventAttributeName(attributeName) && isFunctionExpressionLike(expressionValue)) {
+	if (isLowercaseEventAttributeName(attributeName) && isFunctionExpressionNode(expressionValue)) {
 		return attributeObjectValueDiagnostic({
 			attributeName,
 			valueSource,
@@ -2805,10 +2808,6 @@ function eventAttributeSuggestion(attributeName: string): string {
 	return `on${attributeName.slice(2, 3).toUpperCase()}${attributeName.slice(3)}`;
 }
 
-function isFunctionExpressionLike(node: AnyNode): boolean {
-	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
-}
-
 type EventHandlerExpression = {
 	readonly node: AnyNode;
 	readonly source: string;
@@ -2841,7 +2840,7 @@ function callsPropRead(
 	let calls = false;
 	const isProp = (node: AnyNode) => props.has(expressionSource(node, state.source));
 	if (givenByName && isProp(expression)) return true;
-	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionLike))
+	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionNode))
 		walkNode(behavior, (node) => {
 			if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return;
 			calls ||= isProp(node.callee as AnyNode) || asNodes(node.arguments).some(isProp);
@@ -2857,7 +2856,7 @@ function behaviorSourceParts(
 
 	if (node.type !== 'CallExpression') {
 		const local = carriableLocalFunction(node, state);
-		const fn = local ?? (isFunctionExpressionLike(node) ? node : undefined);
+		const fn = local ?? (isFunctionExpressionNode(node) ? node : undefined);
 		// Only an inline behavior lowers its own reads; a named one carries like a factory.
 		const carried = fn ? carriedBehaviorFunction(fn, state, fn === node) : null;
 		const span = fn === node ? sourceSpan(node, state.filename) : undefined;
@@ -3112,7 +3111,7 @@ function behaviorStatementsField(
 				? body
 				: undefined;
 	const cleanupStatements =
-		cleanup && isFunctionExpressionLike(cleanup)
+		cleanup && isFunctionExpressionNode(cleanup)
 			? handlerStatementsField(cleanup, state).handlerStatements
 			: undefined;
 	if (!cleanupStatements) return { statements };

@@ -1,5 +1,5 @@
 import type { AnyNode } from '../../ast/nodes.ts';
-import { asNodes, getIdentifierName, isNode } from '../../ast/nodes.ts';
+import { asNodes, getIdentifierName, isFunctionExpressionNode, isNode } from '../../ast/nodes.ts';
 import type {
 	NativeFactCollectors,
 	SemanticComponentNativeFacts,
@@ -63,11 +63,9 @@ function functionValueOf(node: AnyNode): SemanticExpression {
 	};
 }
 
-const isFunctionNode = (node: AnyNode) =>
-	node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
 const callArgumentsOf = (node: AnyNode) =>
 	asNodes(node.arguments).map((argument) =>
-		isFunctionNode(argument) ? functionValueOf(argument) : expressionTreeOf(argument),
+		isFunctionExpressionNode(argument) ? functionValueOf(argument) : expressionTreeOf(argument),
 	);
 
 function calleeName(node: AnyNode | undefined): string | null {

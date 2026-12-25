@@ -1,3 +1,4 @@
+import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
@@ -302,6 +303,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	});
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
+	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);

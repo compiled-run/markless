@@ -1,4 +1,10 @@
-import { getIdentifierName, unwrapTypeAssertion, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import {
+	getIdentifierName,
+	isFunctionNode,
+	unwrapTypeAssertion,
+	walkNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import { ownedModuleAst } from './shared-ast.ts';
@@ -155,12 +161,4 @@ function returnedFunction(factory: AnyNode): AnyNode | null {
 	if (statements.length !== 1 || last?.type !== 'ReturnStatement') return null;
 	const value = unwrapTypeAssertion(last.argument as AnyNode | undefined);
 	return value && isFunctionNode(value) ? value : null;
-}
-
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	);
 }

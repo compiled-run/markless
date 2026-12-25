@@ -1,12 +1,14 @@
 // What a shared() factory declares beside its state: functions and fixed values its methods and returned object use.
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	isFunctionExpressionNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { moduleFunctionWrites } from './collect-expressions.ts';
 import type { WalkState } from './types.ts';
-
-export function isFunctionValue(node: AnyNode | undefined): boolean {
-	return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
-}
 
 export type FactoryLocal = {
 	/** `'once'`: a value only the run that made it has, such as what a call returned. */
@@ -49,7 +51,7 @@ export function factoryLocals(
 					? 'object'
 					: !copies
 						? 'once'
-						: isFunctionValue(init)
+						: isFunctionExpressionNode(init)
 							? 'function'
 							: 'value';
 			locals.set(name, {
@@ -81,7 +83,7 @@ const PRIMITIVE_RESULTS = new Set(['Literal', 'TemplateLiteral', 'UnaryExpressio
 
 // A list or object that is changed in one place would keep its old content in the copies.
 function isChanged(declared: AnyNode, init: AnyNode, state: WalkState): boolean {
-	if (PRIMITIVE_RESULTS.has(init.type ?? '') || isFunctionValue(init)) return false;
+	if (PRIMITIVE_RESULTS.has(init.type ?? '') || isFunctionExpressionNode(init)) return false;
 	const binding = state.semantic().bindings.find(({ declarations }) => declarations[0]?.start === declared.start);
 	const held =
 		init.type === 'ArrayExpression'
@@ -207,7 +209,7 @@ export function moduleFunctionName(node: AnyNode, state: WalkState): { readonly 
 	const parent = declared && (module.parentOf(declared as never) as AnyNode | null);
 	if (parent?.type === 'FunctionDeclaration') return { name };
 	const init = parent?.type === 'VariableDeclarator' ? (parent.init as AnyNode | null) : null;
-	return init && isFunctionValue(init) ? { name } : undefined;
+	return init && isFunctionExpressionNode(init) ? { name } : undefined;
 }
 
 function importedFunction(name: string, state: WalkState): { readonly name: string } | 'unknown' {

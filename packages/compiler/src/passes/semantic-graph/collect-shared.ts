@@ -1,5 +1,11 @@
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	isFunctionExpressionNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleGraphInterfaceArtifact,
@@ -51,7 +57,6 @@ import {
 	factoryLocals,
 	hidesNamesOf,
 	isConstantValue,
-	isFunctionValue,
 	localsUsedBy,
 	methodSource,
 	moduleFunctionName,
@@ -2237,7 +2242,7 @@ function collectReturnedObjectProperties(input: {
 			input.state.graph.diagnostics.push(sharedSetterDiagnostic(name, property, input.state.filename));
 			continue;
 		}
-		const self = isFunctionValue(authored) ? readsOwnThis(authored.body as AnyNode) : undefined;
+		const self = isFunctionExpressionNode(authored) ? readsOwnThis(authored.body as AnyNode) : undefined;
 		if (self) {
 			input.state.graph.diagnostics.push(
 				sharedThisDiagnostic(name, property.kind === 'get', self, input.state.filename),
@@ -2282,7 +2287,7 @@ function collectReturnedObjectProperties(input: {
 			continue;
 		}
 
-		if (property.method === true || isFunctionValue(value)) {
+		if (property.method === true || isFunctionExpressionNode(value)) {
 			const used = localsUsedBy(value, input.locals, input.state);
 			const rewritten =
 				used.length > 0 || named !== undefined || (value.body as AnyNode | undefined)?.type !== 'BlockStatement';
@@ -2293,7 +2298,7 @@ function collectReturnedObjectProperties(input: {
 			const reads = [value, ...used.map((entry) => entry.node)];
 			for (const node of reads)
 				collectExpressionReads(
-					isFunctionValue(node) || node.type === 'FunctionDeclaration' ? (node.body as AnyNode | undefined) : node,
+					isFunctionExpressionNode(node) || node.type === 'FunctionDeclaration' ? (node.body as AnyNode | undefined) : node,
 					input.state,
 				);
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
