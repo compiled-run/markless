@@ -97,7 +97,8 @@
 		"nitro": "catalog:",
 		"pathe": "catalog:",
 		"satteri": "catalog:",
-		"ufo": "catalog:"
+		"ufo": "catalog:",
+		"yuku": "^0.30.0"
 	},
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*",
