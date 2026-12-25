@@ -15,6 +15,10 @@ function Cell({ label }) @{
 	<span>{label}</span>
 }
 
+function Frame({ children }) @{
+	<div>{children}</div>
+}
+
 // A bare call: the read collector cannot see inside it, so it mints no computed
 // and the value exists only where rendering produced it.
 function shout(value: string) { return String(value).toUpperCase(); }
@@ -89,6 +93,20 @@ test('a row calling a method on that cell mints from the expression and stays si
 	]);
 });
 
+test('an @if passed as children mints when the row item decides it, and warns when page state does', async () => {
+	const pass = (test: string, shown: string) =>
+		compilePage(
+			`<ul>@for (const row of rows; key row.id) { <li><Frame>@if (${test}) { <em>${shown}</em> }</Frame></li> }</ul>`,
+		);
+	const byItem = await pass('row.on', '{row.label}');
+	expect(rowMintWarnings(byItem)).toEqual([]);
+	expect(rowRecord(byItem)?.rowComponent).toBeDefined();
+	for (const byPage of [await pass(`chosen === 'a'`, 'on'), await pass('row.on', '{chosen}')]) {
+		expect(rowMintWarnings(byPage)).toEqual([['warning', expect.stringContaining('<Frame>')]]);
+		expect(rowRecord(byPage)?.rowComponent).toBeUndefined();
+	}
+});
+
 // A test over page state flips per row from the row template, so the row can grow too.
 test('a row holding an @if over page state mints and stays silent', async () => {
 	const compiled = await compilePage(
@@ -159,7 +177,7 @@ test('a wrapper whose value the owner reads from page state builds around its co
 
 // A wrapper holding a construct is refused by the same clause for the same
 // reason: its anchors were counted once, for the rows the page served.
-test('a wrapper holding an item-only branch beside a component renders its whole row chunk', async () => {
+test('a wrapper holding an item-only branch beside a component renders its whole row chunk, and draws that arm by itself', async () => {
 	const compiled = await compilePage(
 		`<ul>@for (const row of rows; key row.id) { <li>@if (row.on) { <em>on</em> }<Cell label={row.label} /></li> }</ul>`,
 	);
@@ -169,7 +187,12 @@ test('a wrapper holding an item-only branch beside a component renders its whole
 		componentName: 'App',
 		rowChunkId: 'repeat:repeat:0:row',
 	});
-	expect(rowRecord(compiled)?.rowTemplate).toBeUndefined();
+	expect(rowRecord(compiled)?.rowTemplate?.branchSlots).toEqual([
+		expect.objectContaining({
+			arms: [{ html: '<em>on</em>' }, { html: '' }],
+			drawnArms: [expect.any(String), expect.any(String)],
+		}),
+	]);
 });
 
 test('a wrapper holding a page-state branch beside a component flips that branch in its rendered row', async () => {

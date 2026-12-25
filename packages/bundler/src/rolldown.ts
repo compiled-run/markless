@@ -485,7 +485,7 @@ export function createMarklessRolldownPlugin(input: {
 					context,
 					this,
 					bundle,
-					output.hashCharacters,
+					{ hashCharacters: output.hashCharacters, assetFileNames: output.assetFileNames },
 					packing?.api ?? declaredPacks,
 				);
 				// Each cached tree holds its parser's native buffer; a large site's chunks outgrew the heap held together.
@@ -506,6 +506,7 @@ export function createMarklessRolldownPlugin(input: {
 				);
 			const stale = await staleContentHashNames(bundle, {
 				hashCharacters: output.hashCharacters,
+				assetFileNames: output.assetFileNames,
 			});
 			if (stale.length > 0) this.error(staleChunkNamesMessage(stale));
 			const unmapped = unmappedChunkSpecifiers(bundle);

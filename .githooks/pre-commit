@@ -50,7 +50,7 @@ fi
 # Keep generated agent files in sync with .ruler/ sources.
 if git diff --cached --name-only | grep -q '^\.ruler/'; then
 	if command -v pnpm >/dev/null 2>&1 && pnpm rules >/dev/null 2>&1; then
-		DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills .mcp.json .codex/config.toml)"
+		DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills)"
 		if [ -n "$DRIFT" ]; then
 			echo ""
 			echo "pre-commit: .ruler/ changed but generated agent files are stale."

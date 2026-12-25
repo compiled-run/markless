@@ -1,33 +1,4 @@
-/**
- * The emission foundation: the one module that owns how `packages/compiler`
- * turns an AST back into emitted source.
- *
- * `specs/framework/14-emission-codegen-migration.md` stage 1 requires "one
- * module owning printer options and the graph-call AST builders, so option
- * choices are stated once and asserted rather than spread across emitters".
- * This is that module. It is not a second emission path: emitters migrate to
- * it, they do not choose between it and the string scanners (invariant 9).
- *
- * Four things live here:
- *
- * - the parse and print options, stated once (invariant 8; unknown printer
- *   options are silently ignored upstream, so options cannot be validated by
- *   observing behavior and must be pinned in one place with a test asserting
- *   each one's observable consequence)
- * - the graph read/write call-node builders, replacing the hand-built call
- *   text in `symbol-modules.ts`
- * - the TSRX-node assertion (invariant 4), so a TSRX node reaching the printer
- *   is a named compiler diagnostic instead of an upstream crash
- * - the determinism helper (invariant 7), which every migrated site's test uses
- *
- * Evidence, re-run against the installed `@tsrx/yuku` printer while writing
- * this module and asserted in `test/emission-foundation.test.ts`:
- * `preserveParens: false` removes `ParenthesizedExpression` nodes and the
- * printer still derives correct parentheses; comments survive only when
- * `attachComments` is on at parse *and* `comments` is on at print; a source map
- * is printed only from a file, which carries the source; and types are erased
- * by `type-erase.ts` before every print.
- */
+// The one module that turns an AST back into emitted source, and the one owner of the parse and print options: the printer ignores an unknown option silently.
 import { core, print } from '@tsrx/yuku';
 import { parse as parseWithCore, type Node, type PrintOptions, type SourceFile } from 'yuku';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
@@ -149,16 +120,13 @@ export const EMISSION_PRINT_OPTIONS = Object.freeze({
 } as const) satisfies PrintOptions;
 
 /**
- * The TSRX-exclusive node types, as `specs/framework/14-...` enumerates them
- * from the TSRX specification. Stage 1's premise is that extracted symbol
- * sources are TSRX-free plain TypeScript by the time they are emitted;
- * invariant 4 requires that premise be asserted rather than assumed.
+ * The node types only TSRX has.
  *
  * Plain JSX (`JSXElement`, `JSXExpressionContainer`, ...) is deliberately not
  * in this set: the `@tsrx/yuku` printer prints those without error, so refusing
  * them would be a false positive. `TSModuleDeclaration` and `TSModuleBlock`
- * also print without error today; they are kept because the specification
- * enumerates them, and no stage-1 extracted symbol contains a namespace.
+ * also print without error today; they are kept because the TSRX specification
+ * lists them, and no extracted symbol contains a namespace.
  */
 export const TSRX_ONLY_NODE_TYPES: ReadonlySet<string> = new Set([
 	'JSXCodeBlock',
@@ -216,11 +184,7 @@ export function findTsrxOnlyNodeType(root: unknown): string | null {
 	return null;
 }
 
-/**
- * Invariant 4. Without this, a TSRX node reaching the printer surfaces as a
- * thrown upstream error (`unsupported ESTree node type: JSXCodeBlock`) — a
- * crash rather than a diagnostic.
- */
+/** The printer writes a TSRX node back out as TSRX, so without this it would land in an emitted `.js` module. */
 export function assertTsrxFreeForEmission(root: unknown, site: EmissionSite): void {
 	const nodeType = findTsrxOnlyNodeType(root);
 	if (!nodeType) return;
@@ -229,7 +193,7 @@ export function assertTsrxFreeForEmission(root: unknown, site: EmissionSite): vo
 		emissionDiagnostic(EMISSION_TSRX_NODE_CODE, site, {
 			title: 'This symbol still contains TSRX syntax at emission',
 			message: `Cannot emit${symbolLabel(site)} because the tree reaching the printer contains a TSRX-only node (${nodeType}).`,
-			why: 'Stage 1 emission prints JavaScript modules, and TSRX syntax must be lowered by extraction before emission; without this check the printer writes the TSRX syntax back out and the emitted module fails when it loads instead of the compile reporting it.',
+			why: 'Emission prints JavaScript modules, and TSRX syntax must be lowered by extraction before emission; without this check the printer writes the TSRX syntax back out and the emitted module fails when it loads instead of the compile reporting it.',
 			suggestions: [
 				{
 					message:
@@ -242,7 +206,7 @@ export function assertTsrxFreeForEmission(root: unknown, site: EmissionSite): vo
 
 export type EmittedModule = {
 	readonly code: string;
-	/** Non-null by construction: invariant 3 treats an absent map as a failure. */
+	/** Non-null by construction: an absent map is a failure. */
 	readonly map: SourceMap;
 };
 
@@ -258,7 +222,7 @@ export type EmissionPrintInput = {
 
 /**
  * Print an emitted module: assert TSRX-free, print with the owned options, and
- * require a non-null source map (invariant 3).
+ * require a non-null source map.
  */
 export function printEmittedModule(input: EmissionPrintInput): EmittedModule {
 	assertTsrxFreeForEmission(input.program, input.site);
@@ -361,11 +325,9 @@ export function printEmissionExpression(node: EmissionNode): string {
 /**
  * Parse source that is destined for the printer, under the owned options.
  *
- * `lang` is explicit because language inference from a path is unreliable —
- * `specs/framework/14-...` records the analyzer inferring `lang: "js"` from a
- * `.tsrx` path. A stage-1 emitter reuses an authored `.tsrx` filename for the
- * source map while the text it parses is already plain TypeScript, so it passes
- * `lang: 'ts'` rather than letting the extension decide.
+ * An emitter names the authored `.tsrx` file for the source map while the text it
+ * parses is plain TypeScript, so it passes `lang` instead of letting the
+ * extension decide.
  */
 export function parseEmissionSource(
 	source: string,
@@ -382,9 +344,8 @@ export function parseEmissionSource(
 }
 
 /**
- * Invariant 7. No recorded probe establishes printer determinism, so every
- * migrated site proves it: print the tree twice and require identical bytes,
- * then reparse the emitted source and reprint it and require a fixpoint.
+ * Print the tree twice and require identical bytes, then reparse the emitted
+ * source, reprint it and require a fixpoint.
  *
  * Returns the emitted module, so a caller can assert on it afterwards.
  */
@@ -409,8 +370,6 @@ export function assertDeterministicEmission(input: EmissionPrintInput): EmittedM
 		);
 	}
 
-	// The emitted module is plain TypeScript by stage 1's premise, and the TSRX
-	// assertion above has already ruled out the alternative.
 	const reparsed = parseModule(first.code, input.outputFileName, {
 		...EMISSION_PARSE_OPTIONS,
 		lang: 'ts',

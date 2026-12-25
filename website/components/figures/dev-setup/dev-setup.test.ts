@@ -14,7 +14,7 @@ describe('dev setup first-hour step-through', () => {
 		expect(PNPM_DONE).toContain('pnpm v' + pkg.packageManager.replace('pnpm@', ''));
 	});
 
-	it("prints the pre-commit hook's own lines, and CI's four fast jobs", () => {
+	it("prints the pre-commit hook's own lines, and CI's three fast jobs", () => {
 		for (const line of LINT_FAIL) expect(hook).toContain(line);
 		expect(hook).toContain('vp lint --deny-warnings');
 		expect(hook).toContain('scripts/ci/local.mjs --fast');
@@ -32,7 +32,7 @@ describe('dev setup first-hour step-through', () => {
 		expect(STEPS).toHaveLength(7);
 		expect(RAIL.map((r) => r.key)).toEqual([0, 1, 2, 3, 4, 5, 6]);
 		expect(STEPS[4]!.lines.some((l) => l.kind === 'bad')).toBe(true);
-		expect(STEPS[5]!.lines.filter((l) => l.text.includes('passed  '))).toHaveLength(4);
+		expect(STEPS[5]!.lines.filter((l) => l.text.includes('passed  '))).toHaveLength(3);
 	});
 
 	it('steps with Next, the rail, arrows and swipe, and the red line removes the import', () => {
