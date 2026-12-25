@@ -149,7 +149,8 @@ export default function GlossaryIndex() @{
 			a.letter:focus-visible {
 				text-decoration: underline;
 				text-decoration-color: var(--link-underline);
-				text-decoration-thickness: 0.15em;
+				text-decoration-thickness: var(--link-thickness);
+				text-underline-offset: var(--link-offset);
 			}
 
 			.none {

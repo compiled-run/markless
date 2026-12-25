@@ -190,8 +190,9 @@ export default function ErrorIndex() @{
 			.area:hover,
 			.area:focus-visible {
 				text-decoration: underline;
-				text-decoration-color: var(--pink);
-				text-decoration-thickness: 0.15em;
+				text-decoration-color: var(--link-underline);
+				text-decoration-thickness: var(--link-thickness);
+				text-underline-offset: var(--link-offset);
 			}
 
 			.status {
@@ -272,9 +273,9 @@ export default function ErrorIndex() @{
 			.card:hover .title,
 			.title:focus-visible {
 				text-decoration: underline;
-				text-decoration-color: var(--pink);
-				text-decoration-thickness: 0.12em;
-				text-underline-offset: 0.16em;
+				text-decoration-color: var(--link-underline);
+				text-decoration-thickness: var(--link-thickness);
+				text-underline-offset: var(--link-offset);
 			}
 
 			.foot {

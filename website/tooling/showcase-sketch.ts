@@ -1,8 +1,8 @@
 // Draws each showcase card in the hand of the ink logos: one ink, tapered fineliner outlines, diagonal hatching for tone.
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { hatch, hull, line, outline, type P, pathOf, resample } from '../components/figures/ink/ink.ts';
-import { angleOf, CAST_LAYERS, DESK_LAYERS, HATCH, PILES, pileCounts, pileHeight, SHEET, SHEET_OVER, SHEET_UNDER, SKETCH_DIR, sketchFile, VIEW } from '../components/docs/showcase/sketch.ts';
+import { hatch, hull, outline, type P, pathOf, resample } from '../components/figures/ink/ink.ts';
+import { angleOf, CAST_LAYERS, HATCH, SHEET, SHEET_OVER, SHEET_UNDER, SKETCH_DIR, sketchFile, VIEW } from '../components/docs/showcase/sketch.ts';
 import type { ShowcaseApp } from '../components/docs/showcase/types.ts';
 
 const seedOf = (text: string) => [...text].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261) % 100000;
@@ -37,51 +37,11 @@ function sheet(seed: number, angle: number) {
 	};
 }
 
-function pile(x: number, height: number, seed: number) {
-	const { base, w, dx, dy } = PILES;
-	const top = base - height;
-	const front = box(x, top, x + w, base);
-	const lid: P[] = [[x, top], [x + w, top], [x + w + dx, top + dy], [x + dx, top + dy]];
-	const side: P[] = [[x + w, top], [x + w + dx, top + dy], [x + w + dx, base + dy], [x + w, base]];
-	const cast: P[] = [[x + w, base], [x + w + dx, base + dy], [x + w + dx + 9, base + dy + 4], [x + w + 7, base + 5], [x + 5, base + 5], [x, base]];
-	const leaves: string[] = [];
-	for (let y = base - 2.6, k = 0; y > top + 1.4; y -= 2.6 + (k % 3) * 0.35, k++)
-		leaves.push(line([[x + 1 + (k % 2), y], [x + w - 1 - ((k + 1) % 2), y + ((k % 3) - 1) * 0.3]], { w: 0.35, wobble: 0.2, over: 0.4, seed: seed + 20 + k }));
-	return {
-		shadow: hatch(cast, HATCH, 2.2, seed + 3, { cluster: 4, skip: 0.1 }),
-		paper: pathOf(front, true) + pathOf(lid, true) + pathOf(side, true),
-		tone: pathOf(side, true),
-		hatch: hatch(side, HATCH, 1.8, seed + 1, { cluster: 4, trim: 0.1 }),
-		ink:
-			outline(resample([[x, base], [x, top], [x + dx, top + dy], [x + w + dx, top + dy], [x + w + dx, base + dy], [x + w, base]], 3, true), { ...pen, w: 1.2, centre: [x + w / 2, top + height / 2], seed: seed + 4 }) +
-			line([[x, top], [x + w, top], [x + w + dx, top + dy]], { ...pen, w: 0.7, seed: seed + 5 }) +
-			line([[x + w, top], [x + w, base]], { ...pen, w: 0.7, seed: seed + 6 }) +
-			leaves.join(''),
-		front,
-	};
-}
-
-/** An empty spot where a pile would stand: a dotted footprint. */
-const footprint = (x: number, seed: number) =>
-	line([[x, PILES.base], [x + PILES.w, PILES.base], [x + PILES.w + PILES.dx, PILES.base + PILES.dy]], { w: 0.5, wobble: 0.3, over: 0.5, seed });
-
 /** One card's sketch as an SVG file of named layers, drawn by the card with `<use>`. */
 export function showcaseSketch(app: ShowcaseApp, at: number): string {
 	const seed = seedOf(app.slug);
 	const s = sheet(seed, angleOf(at));
-	const counts = pileCounts(app);
-	const total = counts ? counts.old + counts.moved : 0;
-	const old = counts && counts.old > 0 ? pile(PILES.old, pileHeight(counts.old, total), seed + 40) : null;
-	const moved = counts && counts.moved > 0 ? pile(PILES.moved, pileHeight(counts.moved, total), seed + 60) : null;
-	const ground = line([[PILES.old - 8, PILES.base + 0.5], [PILES.moved + PILES.w + PILES.dx + 8, PILES.base + 0.5]], { w: 0.5, wobble: 0.4, over: 2, seed: seed + 80 });
-	const layers: Record<(typeof DESK_LAYERS)[number] | (typeof CAST_LAYERS)[number] | typeof SHEET_UNDER | (typeof SHEET_OVER)[number], string> = {
-		ground: shapes(ground + (old ? '' : footprint(PILES.old, seed + 81)) + (moved ? '' : footprint(PILES.moved, seed + 82))),
-		'pile-shadow': strokes((old?.shadow ?? '') + (moved?.shadow ?? '')),
-		'pile-paper': shapes((old?.paper ?? '') + (moved?.paper ?? '')),
-		'pile-tone': shapes((old?.tone ?? '') + (moved?.tone ?? '')),
-		'pile-wash': shapes(moved ? pathOf(moved.front, true) : ''),
-		'pile-hatch': strokes((old?.hatch ?? '') + (moved?.hatch ?? '')),
-		'pile-ink': shapes((old?.ink ?? '') + (moved?.ink ?? '')),
+	const layers: Record<(typeof CAST_LAYERS)[number] | typeof SHEET_UNDER | (typeof SHEET_OVER)[number], string> = {
 		'sheet-shade': shapes(s.shade),
 		'sheet-hatch': strokes(s.hatch),
 		'sheet-paper': shapes(s.paper),

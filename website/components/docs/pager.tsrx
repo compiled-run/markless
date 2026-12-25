@@ -67,8 +67,8 @@ export default function Pager({ pathname }: { readonly pathname: string }) @{
 			.pager-link:hover .pager-title {
 				text-decoration: underline;
 				text-decoration-color: var(--link-underline);
-				text-decoration-thickness: 0.12em;
-				text-underline-offset: 0.16em;
+				text-decoration-thickness: var(--link-thickness);
+				text-underline-offset: var(--link-offset);
 			}
 
 			.pager-doodles {

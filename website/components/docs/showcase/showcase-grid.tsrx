@@ -1,27 +1,17 @@
 import { Link } from '@markless/core/router';
 import { asset } from '../../../site-base.ts';
 import InkLogo from '../ink-logo.tsrx';
-import { CAST_LAYERS, DESK_LAYERS, PILES, SHEET_OVER, SHEET_UNDER, VIEW } from './sketch.ts';
+import { CAST_LAYERS, SHEET_OVER, SHEET_UNDER, VIEW } from './sketch.ts';
 import { cards } from './view.ts';
 
 const viewBox = '0 0 ' + VIEW.width + ' ' + VIEW.height;
-const oldLabel = PILES.old + PILES.w / 2;
-const movedLabel = PILES.moved + PILES.w / 2;
-const labelY = PILES.base + 17;
 
 export default function ShowcaseGrid() @{
-	<ul class="showcase" aria-label="Apps being moved with Markless Migrate">
+	<ul class="showcase" aria-label="Apps moved with Markless Migrate">
 		@for (const card of cards; key card.slug) {
-			<li class={'card tone-' + card.tone}>
+			<li class="card">
 				<Link href="/start/migrate/[app]" params={{ app: card.slug }} class="hit">
 					<svg class="sketch" viewBox={viewBox} role="img" aria-label={card.alt}>
-						<g class="desk">
-							@for (const layer of DESK_LAYERS; key layer) {
-								<use href={asset(card.sketch) + '#' + layer} class={'l-' + layer} />
-							}
-							<text class="pile-label" x={oldLabel} y={labelY} text-anchor="middle">old pages</text>
-							<text class="pile-label" x={movedLabel} y={labelY} text-anchor="middle">moved</text>
-						</g>
 						<g class="cast">
 							@for (const layer of CAST_LAYERS; key layer) {
 								<use href={asset(card.sketch) + '#' + layer} class={'l-' + layer} />
@@ -45,7 +35,9 @@ export default function ShowcaseGrid() @{
 						</g>
 					</svg>
 					<span class="name">{card.name}</span>
-					<span class="progress">{card.progress}</span>
+					@if (card.progress) {
+						<span class="progress">{card.progress}</span>
+					}
 					<span class="quiet">
 						Was built with
 						@if (card.mark) {
@@ -53,7 +45,9 @@ export default function ShowcaseGrid() @{
 						}
 						{card.builtWith}
 					</span>
-					<span class="quiet">Checks passed: {card.checksPassed}</span>
+					@if (card.check) {
+						<span class="quiet">{card.check}</span>
+					}
 					@if (card.before && card.after) {
 						<span class="quiet">
 							JavaScript at load: {card.before}
@@ -63,12 +57,17 @@ export default function ShowcaseGrid() @{
 						</span>
 					}
 				</Link>
+				@if (card.preview) {
+					<p class="quiet try">
+						<a href={card.preview}>Try the Markless version</a>
+					</p>
+				}
 			</li>
 		}
 		<style>
 			.showcase {
 				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+				grid-template-columns: repeat(2, minmax(0, 1fr));
 				gap: var(--space-l) var(--space-m);
 				margin: var(--space-m) 0 var(--space-l);
 				padding: 0;
@@ -76,25 +75,12 @@ export default function ShowcaseGrid() @{
 			}
 
 			.card {
-				--tone: var(--pink);
 				margin: 0;
 				padding: 0;
 			}
 
 			.card::before {
 				content: none;
-			}
-
-			.tone-yellow {
-				--tone: var(--yellow);
-			}
-
-			.tone-purple {
-				--tone: var(--purple);
-			}
-
-			.tone-green {
-				--tone: var(--green-star);
 			}
 
 			.hit {
@@ -119,18 +105,8 @@ export default function ShowcaseGrid() @{
 				color: var(--ink);
 			}
 
-			.l-sheet-paper,
-			.l-pile-paper {
-				fill: var(--paper);
-			}
-
 			.l-sheet-paper {
 				fill: color-mix(in oklch, var(--paper) 88%, currentColor);
-			}
-
-			.l-pile-tone {
-				fill: currentColor;
-				opacity: 0.12;
 			}
 
 			.l-sheet-shade {
@@ -138,9 +114,7 @@ export default function ShowcaseGrid() @{
 				opacity: 0.06;
 			}
 
-			.l-sheet-hatch,
-			.l-pile-shadow,
-			.l-pile-hatch {
+			.l-sheet-hatch {
 				stroke: currentColor;
 				stroke-width: 0.55;
 				stroke-linecap: round;
@@ -154,13 +128,6 @@ export default function ShowcaseGrid() @{
 				opacity: 0.2;
 			}
 
-			.l-pile-wash {
-				fill: var(--tone);
-				opacity: 0.4;
-			}
-
-			.l-ground,
-			.l-pile-ink,
 			.l-sheet-ink {
 				fill: currentColor;
 			}
@@ -175,12 +142,6 @@ export default function ShowcaseGrid() @{
 					mix-blend-mode: luminosity;
 					opacity: 0.7;
 				}
-			}
-
-			.pile-label {
-				fill: currentColor;
-				font-size: 10px;
-				opacity: 0.75;
 			}
 
 			.sheet,
@@ -203,7 +164,7 @@ export default function ShowcaseGrid() @{
 
 			.name {
 				position: relative;
-				margin: -0.9em 0 0.15em 0.2rem;
+				margin: 0.3em 0 0.15em 0.2rem;
 				font-family: 'Joy Elia', system-ui, sans-serif;
 				font-size: var(--step-2);
 				font-weight: 700;
@@ -212,7 +173,6 @@ export default function ShowcaseGrid() @{
 				transform: rotate(-1.5deg);
 				transform-origin: left center;
 				width: fit-content;
-				max-width: 62%;
 			}
 
 			.progress {
@@ -229,6 +189,10 @@ export default function ShowcaseGrid() @{
 				line-height: 1.35;
 			}
 
+			.try {
+				margin: 0.1em 0 0;
+			}
+
 			.logo {
 				margin-inline-start: 0.2em;
 				color: var(--ink);
@@ -241,6 +205,12 @@ export default function ShowcaseGrid() @{
 				overflow: hidden;
 				clip-path: inset(50%);
 				white-space: nowrap;
+			}
+
+			@media (max-width: 40rem) {
+				.showcase {
+					grid-template-columns: minmax(0, 1fr);
+				}
 			}
 
 			@media (prefers-reduced-motion: reduce) {

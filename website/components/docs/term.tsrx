@@ -144,11 +144,11 @@ export default function Term({ word }: { readonly word: string }) @{
 			.more {
 				display: block;
 				margin-top: 0.35rem;
-				color: var(--ink);
+				color: var(--link-ink);
 				font-size: 0.9em;
 				text-decoration-color: var(--link-underline);
-				text-decoration-thickness: 0.12em;
-				text-underline-offset: 0.16em;
+				text-decoration-thickness: var(--link-thickness);
+				text-underline-offset: var(--link-offset);
 			}
 		</style>
 	</tooltip.root>

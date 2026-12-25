@@ -62,7 +62,11 @@
 	--shadow-h1: var(--pink);
 	--shadow-h2: var(--pink);
 	--shadow-h3: var(--pink);
-	--link-underline: var(--pink);
+	/* Every text link: muted ink with a thin grey underline, as the PageMeta assumes line first drew it. */
+	--link-ink: color-mix(in oklch, var(--ink) 72%, var(--paper));
+	--link-underline: color-mix(in srgb, var(--ink) 55%, transparent);
+	--link-thickness: 0.1em;
+	--link-offset: 0.16em;
 	color-scheme: light;
 
 	/* Dark: ink and paper swap; the accents stay exactly as in light. */
@@ -88,7 +92,6 @@
 		--shadow-h1: oklch(62% 0.07 315);
 		--shadow-h2: oklch(62% 0.07 315);
 		--shadow-h3: oklch(62% 0.07 315);
-		--link-underline: color-mix(in srgb, var(--ink) 55%, transparent);
 		--shadow-x: -0.06em;
 		--shadow-y: 0.06em;
 		--sprite-light: none;
@@ -391,7 +394,7 @@ markless-outline { display: contents; }
 	min-height: 2rem;
 	padding: 0.35rem 0.25rem;
 	border-radius: 0.25rem;
-	color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+	color: var(--ink);
 	text-decoration: none;
 	line-height: 1.4;
 }
@@ -564,11 +567,11 @@ markless-outline { display: contents; }
 	margin-bottom: var(--space-xs);
 }
 
-.prose a:where(:not(.code-stage *)) {
-	color: var(--ink);
+.prose a:where(:not(.code-stage *, .on-this-page-link)) {
+	color: var(--link-ink);
 	text-decoration-color: var(--link-underline);
-	text-decoration-thickness: 0.12em;
-	text-underline-offset: 0.16em;
+	text-decoration-thickness: var(--link-thickness);
+	text-underline-offset: var(--link-offset);
 }
 
 .prose code:where(:not(.code-stage *)) {
