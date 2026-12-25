@@ -10,10 +10,10 @@ import { type FixtureBuildError } from '../support/fixture-build.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
+import { stateThroughSameFileOwner } from './found-defects/state-through-same-file-owner.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
 import { port } from './found-defects/port.ts';
 import { saveReload } from './found-defects/save-reload.ts';
-import { stateThroughSameFileOwner } from './found-defects/state-through-same-file-owner.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
 import { buildProduction, runtimeSwitches, visitPage, writeApp, writeSharedApp } from './found-defects/write-shared-app.ts';
 
@@ -27,10 +27,10 @@ const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
 	behaviourInModuleConst,
 	layoutChildren,
+	stateThroughSameFileOwner,
 	modalInIfArm,
 	port,
 	saveReload,
-	stateThroughSameFileOwner,
 ];
 
 let root: string;
