@@ -37,7 +37,7 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')
 	});
 
 	it('hangs every side package off the route, and each one exists', () => {
-		const dirs: Record<string, string> = { 'create-markless': 'packages/cli', ui: 'packages/headless/components', 'typescript-plugin': 'packages/typescript-plugin', 'vitest-browser': 'packages/vitest-browser', analyzer: 'packages/analyzer' };
+		const dirs: Record<string, string> = { 'create-markless': 'packages/cli', ui: 'packages/headless/components', 'vitest-browser': 'packages/vitest-browser', analyzer: 'packages/analyzer' };
 		for (const side of SIDES) expect(existsSync(new URL(dirs[side.name]!, repo)), side.name).toBe(true);
 		expect(art.sides).toHaveLength(SIDES.length);
 	});

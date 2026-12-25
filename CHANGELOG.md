@@ -1,14 +1,6 @@
 # Changelog
 
-Every published Markless package shares one version number: the packages
-(`@markless/analyzer`, `@markless/bundler`, `@markless/compiler`,
-`@markless/core`, `@markless/router`, `@markless/runtime`,
-`@markless/serializer`, `@markless/typescript-plugin`, `@markless/vitest-browser`,
-`@markless/web`, and `create-markless`) are always released together at the same
-version, because a project scaffolded by `create-markless` asks for that exact
-version of everything else.
-
-This file starts at 0.2.0. Earlier versions have no changelog entries.
+Every published Markless package is released together under one version number; entries start at 0.2.0.
 
 ## 0.26.0
 
