@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import type { Browser, Page } from '@playwright/test';
 import { dirname, join, resolve } from 'pathe';
 import { expect } from 'vitest';
+import { runtimePartDefines, type RuntimeParts } from '../../../../bundler/src/build/runtime-parts.ts';
 import { buildFixture } from '../../support/fixture-build.ts';
 import type { FoundDefects } from './shared-app.ts';
 
@@ -85,9 +86,10 @@ export async function buildProduction(root: string) {
 	}
 }
 
-/** The optional parts the build compiled into the browser runtime. */
-export async function runtimeParts(root: string): Promise<Readonly<Record<string, boolean>>> {
-	return JSON.parse(await readFile(join(root, 'runtime-parts.json'), 'utf8')) as Record<string, boolean>;
+/** What the build compiled into the browser runtime, by switch: whether it kept the code each names. */
+export async function runtimeSwitches(root: string): Promise<Readonly<Record<string, string>>> {
+	const parts = JSON.parse(await readFile(join(root, 'runtime-parts.json'), 'utf8')) as RuntimeParts;
+	return runtimePartDefines((part) => parts[part]);
 }
 
 /** Writes one app holding every set's pages, plus `files`, and returns its root for the caller to remove. */
