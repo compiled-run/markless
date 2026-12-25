@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
+	total: 370,
 	guided: 68,
 	groups: [
 		{
@@ -2074,6 +2074,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a page and its code are from different builds markless_compiled_records_missing a markless runtime error from @markless/serializer.',
+				},
+				{
+					code: 'MARKLESS_SHARED_PLANE_MISSING',
+					title: 'A page reads a shared() value no compiled code set up',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page reads a shared() value no compiled code set up markless_shared_plane_missing a markless runtime error from @markless/runtime.',
 				},
 				{
 					code: 'MARKLESS_ASYNC_PLANE_MISSING',

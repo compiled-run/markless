@@ -24,6 +24,9 @@ type SharedInstancesHost = {
 	readonly __marklessSharedInstances?: () => Promise<typeof import('./fns/shared-start.ts')>;
 };
 
+// Installed by a compiled module whose page's records can hold a shared() definition, widgets included.
+export type SharedPlaneHost = { __marklessSharedPlane?: import('@markless/runtime').SharedGraphPlaneFactory };
+
 // Installed by an MDX route, whose islands' modules have not loaded when its graph is built.
 type AsyncPlanesHost = { readonly __marklessAsyncPlanes?: (state: ProtocolStatePayload) => unknown };
 
@@ -39,6 +42,7 @@ export async function createRuntimeGraphFromStatePayload(
 	return createRuntimeGraph({
 		cells: await decodeStateCells(payload),
 		sharedDefinitions: payload.sharedDefinitions,
+		shared: (globalThis as SharedPlaneHost).__marklessSharedPlane,
 	});
 }
 
@@ -67,6 +71,7 @@ export async function createRuntimeGraphFromResumePayload(
 			dependencies: computed.dependencies ?? [],
 		})),
 		sharedDefinitions: input.state.sharedDefinitions,
+		shared: (globalThis as SharedPlaneHost).__marklessSharedPlane,
 		asyncComputed,
 		...(asyncComputed.length > 0 && asyncPlanes),
 		reconcile: derivedReconcilePlane(),

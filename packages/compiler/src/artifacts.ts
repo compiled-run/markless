@@ -817,6 +817,8 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly updateMoments?: true;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
+	/** A page of this module can hold a shared() definition: of this module, or of one it renders a component of. */
+	readonly holdsShared?: true;
 	readonly render: {
 		readonly version: 1;
 		readonly components: ReadonlyArray<{
@@ -865,6 +867,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly updateMoments?: true;
 			/** This component or one it renders resolves a shared() instance that outlives the page. */
 			readonly liveShared?: true;
+			/** This component's module, or the module of one it renders, has a shared() definition, or may have one. */
+			readonly holdsShared?: true;
 			/** This component or one it renders has an async value the page asks its own address for after a save. */
 			readonly asksPage?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */

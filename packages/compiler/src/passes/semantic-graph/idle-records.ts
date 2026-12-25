@@ -201,6 +201,28 @@ export function asyncArmsSeedShared(
 	);
 }
 
+/** Components whose served records can hold a shared() definition: a module writes all of its own, whoever reads them. */
+export function componentsWithSharedRecords(
+	graph: Pick<SemanticGraphArtifact, 'sharedDefinitions' | 'components' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const names = new Set(graph.components.map((component) => component.name));
+	return componentsRenderingAny(
+		graph,
+		graph.sharedDefinitions.length > 0
+			? names
+			: graph.componentEdges.flatMap((edge) =>
+					(edge.importSource
+						? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])
+						: names.has(edge.childComponentName))
+						? []
+						: [edge.parentComponentName],
+				),
+		importedModuleInterfaces,
+		(component) => component.holdsShared === true,
+	);
+}
+
 /** Components that resolve a subtree-scoped shared() instance (a widget) themselves, or render a component that does. */
 export function componentsWithWidgets(
 	graph: Pick<SemanticGraphArtifact, 'sharedInstances' | 'sharedDefinitions' | 'componentEdges'>,

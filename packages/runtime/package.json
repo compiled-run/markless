@@ -43,6 +43,10 @@
 			"./graph-kept": {
 				"types": "./dist/graph-kept.d.ts",
 				"default": "./dist/graph-kept.js"
+			},
+			"./graph-shared": {
+				"types": "./dist/graph-shared.d.ts",
+				"default": "./dist/graph-shared.js"
 			}
 		}
 	},
@@ -56,7 +60,8 @@
 		"./graph-async-load": "./src/graph-async-load.ts",
 		"./graph-async-refresh": "./src/graph-async-refresh.ts",
 		"./graph-held": "./src/graph-held.ts",
-		"./graph-kept": "./src/graph-kept.ts"
+		"./graph-kept": "./src/graph-kept.ts",
+		"./graph-shared": "./src/graph-shared.ts"
 	},
 	"dependencies": {
 		"@markless/serializer": "workspace:*"

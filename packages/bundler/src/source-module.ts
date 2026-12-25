@@ -329,6 +329,8 @@ export function emitSourceModule(input: {
 	readonly rosterDerivation?: boolean;
 	/** Whether it serves async computeds, and whether a reader pairs one with an input of its key. */
 	readonly asyncPlanes?: AsyncPlanesDemand;
+	/** The page's records can hold a shared() definition (the analyzer's `holdsShared`). */
+	readonly holdsShared?: boolean;
 	readonly hasOverlayMarks?: boolean;
 	readonly hasLiveSharedState?: boolean;
 	/** The module's tree reaches a storage() cell, its own or an imported child's. */
@@ -416,6 +418,7 @@ export function emitSourceModule(input: {
 		input.asyncPlanes?.async === true
 			? emitAsyncPlanesInstall(input.asyncPlanes)
 			: null,
+		input.environment === 'client' && input.holdsShared === true ? emitSharedPlaneInstall() : null,
 		// Same split for the live roster: a CSR mount reaches the runtime's start
 		// through THIS module, so without the loader here a row added after mount
 		// would never be renumbered. The line is page-agnostic, so a resumed page
@@ -666,6 +669,14 @@ function emitAsyncPlanesInstall(planes: AsyncPlanesDemand | undefined): string |
 		...(planes.chain
 			? ["import { installMarklessShownChain } from '@markless/web/fns/chain-shown';", 'installMarklessShownChain();']
 			: []),
+	].join('\n');
+}
+
+// The graph is built synchronously from the page's first press, so the shared() half comes with the page's own module.
+export function emitSharedPlaneInstall(): string {
+	return [
+		"import { installMarklessSharedPlane } from '@markless/web/fns/shared-plane';",
+		'installMarklessSharedPlane();',
 	].join('\n');
 }
 
@@ -1060,6 +1071,8 @@ export function resumeModule(input: {
 	readonly resolverId: string;
 	readonly payloadState?: unknown;
 	readonly asyncPlanes?: AsyncPlanesDemand;
+	/** The page's records can hold a shared() definition (the analyzer's `holdsShared`). */
+	readonly holdsShared?: boolean;
 	readonly payloadView?: unknown;
 	readonly runtimeDemandMap?: unknown;
 	// Scalar plans of a module compiled for the conservative demand class, for payload-document containers.
@@ -1205,6 +1218,7 @@ export function resumeModule(input: {
 		// graph. The call is explicit because `@markless/web` declares
 		// `sideEffects: false`, which would drop a bare side-effect import.
 		emitAsyncPlanesInstall(input.asyncPlanes ?? payloadAsyncPlanes(input.payloadState, undefined, input.payloadView)),
+		input.holdsShared === true ? emitSharedPlaneInstall() : null,
 		payloadHasComputed(input.payloadState)
 			? [
 					"import { installMarklessDerivedReconcile } from '@markless/web/fns/reconcile-plane';",

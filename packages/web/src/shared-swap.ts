@@ -1,6 +1,7 @@
 // Binds the next page of an in-place navigation, still off screen, to the document's live shared() instances.
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer/protocol';
 import type { DomJournalResult } from '@markless/runtime';
+import { createSharedGraphPlane } from '@markless/runtime/graph-shared';
 import { decodePayloadScriptsWithVersion } from '../../serializer/src/protocol-client.ts';
 import { applyDirectJournalEntries } from './dom-journal-direct.ts';
 import { marklessInstanceScopedLoadSymbol } from './fns/instance-scope.ts';
@@ -155,6 +156,7 @@ export async function paintValues(input: {
 		cells: [...input.cells],
 		computed: sync.map((record) => ({ ...record, dependencies: record.dependencies ?? [] })),
 		sharedDefinitions: state.sharedDefinitions,
+		shared: createSharedGraphPlane,
 	});
 	const releases: Array<() => void> = [];
 	void wireSyncComputedDemandRecordsWithoutLoadingCapability({

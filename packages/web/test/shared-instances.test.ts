@@ -1,7 +1,10 @@
-import { createRuntimeGraph, type RuntimeGraph } from '@markless/runtime';
+import { createRuntimeGraph as createGraph, type RuntimeGraph } from '@markless/runtime';
+import { createSharedGraphPlane } from '@markless/runtime/graph-shared';
 import type { ProtocolStatePayload } from '@markless/serializer/protocol';
 import { expect, test } from 'vitest';
 import { bindRunningGraph, bindSharedCells, reconcileSharedCells, sameValue } from '../src/fns/shared-instances.ts';
+
+const createRuntimeGraph: typeof createGraph = (input) => createGraph({ shared: createSharedGraphPlane, ...input });
 
 // Two containers on one document bound to one shared() instance, without a DOM: the graph is the container.
 
