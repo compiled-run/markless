@@ -634,6 +634,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						sharedCallbackBindings: (inputs.semanticGraph as SemanticGraphArtifact)
 							.sharedCallbackBindings,
 						keyedRepeats: (inputs.semanticGraph as SemanticGraphArtifact).keyedRepeats,
+						pageQueryInPlace: (inputs.semanticGraph as SemanticGraphArtifact).pageQueryInPlace === true,
 						events: (inputs.semanticGraph as SemanticGraphArtifact).events,
 						behaviors: (inputs.semanticGraph as SemanticGraphArtifact).behaviors,
 						rendersUpdateMoments:
