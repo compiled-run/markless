@@ -58,6 +58,7 @@ import type {
 	MarklessRolldownOptions,
 	MarklessRolldownPluginApi,
 	MarklessTransformManifest,
+	RuntimeDemandMapManifest,
 } from './types.ts';
 import { clientSymbolEntries } from './virtual-ids.ts';
 import type { BuiltPrerenderRecords } from './build/prerender.ts';
@@ -211,11 +212,22 @@ export function createMarklessRolldownPlugin(input: {
 		return compiled;
 	}
 
+	// A list drawn from props that no caller of this build changes never gets a new row, so nothing plans the code that builds one.
+	function plannedDemandMap(source: string, map: RuntimeDemandMapManifest | undefined) {
+		const rows = map?.propDecidedRows;
+		const { propFlow } = state.moduleMetadata;
+		return rows?.owners.every(({ componentName, props }) =>
+			propFlow.neverChanges(source.split('?')[0]!, componentName, props),
+		)
+			? rows.map
+			: map;
+	}
+
 	function* runtimeDemandSources() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			yield {
 				source: manifest.source,
-				map: manifest.runtimeDemandMap,
+				map: plannedDemandMap(manifest.source, manifest.runtimeDemandMap),
 				...(manifest.symbolGroups
 					? { symbolGroups: new Map(Object.entries(manifest.symbolGroups)) }
 					: {}),

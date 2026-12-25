@@ -856,6 +856,31 @@ export class PropFlowRegistry {
 		);
 	}
 
+	/** Whether every recorded caller gives this component a value for `props` that no browser write reaches; false for a component nothing recorded renders. */
+	neverChanges(source: string, componentName: string, props: ReadonlyArray<string>, seen = new Set<string>()): boolean {
+		const unseen = props.filter((prop) => !seen.has(`${source}\0${componentName}\0${prop}`));
+		if (unseen.length === 0) return true;
+		for (const prop of unseen) seen.add(`${source}\0${componentName}\0${prop}`);
+		const callers = this.#callerSites(source, componentName);
+		if (callers.length === 0) return this.isPage(source, componentName);
+		return callers.every((caller) =>
+			unseen.every((prop) => {
+				const passed = caller.edge.props[prop] ?? caller.edge.spread;
+				if (!passed || passed.kind === 'fixed') return true;
+				return (
+					passed.kind === 'forwarded' &&
+					!passed.pageQuery &&
+					this.neverChanges(
+						caller.source,
+						caller.edge.parentComponentName,
+						passed.props.length > 0 ? passed.props : [prop],
+						seen,
+					)
+				);
+			}),
+		);
+	}
+
 	#declares(source: string, componentName: string): boolean {
 		return this.#modules.get(source)?.flow.components.some(({ name }) => name === componentName) === true;
 	}

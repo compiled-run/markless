@@ -190,14 +190,15 @@ export function withoutFirstUse(runtimeDemandMap: unknown): unknown {
 				readonly actions?: ReadonlyArray<object>;
 				readonly armActions?: unknown;
 				readonly firstUsePage?: unknown;
+				readonly propDecidedRows?: unknown;
 		  }
 		| undefined;
 	if (
 		!map?.actions?.some((action) => 'firstUse' in action) &&
-		!(map && ('firstUsePage' in map || 'armActions' in map))
+		!(map && ('firstUsePage' in map || 'armActions' in map || 'propDecidedRows' in map))
 	)
 		return runtimeDemandMap;
-	const { firstUsePage: _firstUsePage, armActions: _armActions, ...rest } = map;
+	const { firstUsePage: _firstUsePage, armActions: _armActions, propDecidedRows: _propDecidedRows, ...rest } = map;
 	return {
 		...rest,
 		...(map.actions

@@ -240,40 +240,89 @@ const EVENT_ACTION_PHASES = {
 	[PROTOCOL_EVENT_ACTION_KIND.externalDelegate]: { payloadRuntime: false },
 } as const satisfies Record<ProtocolEventActionKind, { readonly payloadRuntime: boolean }>;
 
+type RuntimeDemandInput = {
+	readonly symbolResolver: SymbolResolverPlan;
+	readonly captureAnalysis?: CaptureAnalysisArtifact;
+	readonly symbolModules: SymbolModulesArtifact;
+	readonly publicRenderModule: PublicRenderModuleArtifact;
+	readonly protocolView: ProtocolViewPayload;
+	readonly protocolState: ProtocolStatePayload;
+	// Elevation is a compile-time fact about the emitted markup, not a runtime
+	// record: the behaviour reads the mark off the DOM, so the payload carries no
+	// overlay record and this is the only place the demand can come from.
+	readonly overlays?: ReadonlyArray<{ readonly hostNodeId: string }>;
+	// Props cross into a child's own records, which this file's view cannot see.
+	readonly componentEdges?: unknown;
+	readonly graphBindings?: ReadonlyArray<SemanticGraphBinding>;
+	// The composed children's interfaces, keyed by import source.
+	readonly importedModuleInterfaces?: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
+	// This module's own components, so a same-module edge can name its child.
+	readonly components?: ReadonlyArray<SemanticComponent>;
+	readonly sharedCallbackBindings?: ReadonlyArray<SemanticSharedCallbackBinding>;
+	readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
+	readonly events?: ReadonlyArray<SemanticEvent>;
+	readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
+	/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
+	readonly rendersUpdateMoments?: boolean;
+	/** This module or a component it renders has async values the page asks its own address for after a save. */
+	readonly asksPageAfterSave?: boolean;
+	/** A @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
+	readonly asyncArmsSeedShared?: boolean;
+	/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
+	readonly loadsValues?: boolean;
+	/** Whether the handler that starts at this source offset can send a request. */
+	readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
+	/** The page follows a query-only navigation in place, which changes its own props (the analyzer's `pageQueryInPlace`). */
+	readonly pageQueryInPlace?: boolean;
+};
+
 export function createRuntimeDemandMap(
-	input: {
-		readonly symbolResolver: SymbolResolverPlan;
-		readonly captureAnalysis?: CaptureAnalysisArtifact;
-		readonly symbolModules: SymbolModulesArtifact;
-		readonly publicRenderModule: PublicRenderModuleArtifact;
-		readonly protocolView: ProtocolViewPayload;
-		readonly protocolState: ProtocolStatePayload;
-		// Elevation is a compile-time fact about the emitted markup, not a runtime
-		// record: the behaviour reads the mark off the DOM, so the payload carries no
-		// overlay record and this is the only place the demand can come from.
-		readonly overlays?: ReadonlyArray<{ readonly hostNodeId: string }>;
-		// Props cross into a child's own records, which this file's view cannot see.
-		readonly componentEdges?: unknown;
-		readonly graphBindings?: ReadonlyArray<SemanticGraphBinding>;
-		// The composed children's interfaces, keyed by import source.
-		readonly importedModuleInterfaces?: Readonly<Record<string, ModuleGraphInterfaceArtifact>>;
-		// This module's own components, so a same-module edge can name its child.
-		readonly components?: ReadonlyArray<SemanticComponent>;
-		readonly sharedCallbackBindings?: ReadonlyArray<SemanticSharedCallbackBinding>;
-		readonly keyedRepeats?: ReadonlyArray<SemanticKeyedRepeat>;
-		readonly events?: ReadonlyArray<SemanticEvent>;
-		readonly behaviors?: ReadonlyArray<Pick<SemanticBehavior, 'keyedRepeatScopeIds'>>;
-		/** This module or a component it renders has an update moment (the analyzer's `updateMoments`). */
-		readonly rendersUpdateMoments?: boolean;
-		/** This module or a component it renders has async values the page asks its own address for after a save. */
-		readonly asksPageAfterSave?: boolean;
-		/** A @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
-		readonly asyncArmsSeedShared?: boolean;
-		/** This module or one it imports has async values (the analyzer's `asyncPlanes`), which a save asks again. */
-		readonly loadsValues?: boolean;
-		/** Whether the handler that starts at this source offset can send a request. */
-		readonly sendsRequest?: (handlerStart: number | undefined) => boolean;
-	},
+	input: RuntimeDemandInput,
+	demandClass: RuntimeDemandClass,
+): RuntimeDemandMapArtifact {
+	const map = demandMapOf(input, demandClass);
+	const { owners, view } = propDecidedRows(input);
+	if (owners.length === 0) return map;
+	const served = demandMapOf({ ...input, protocolView: view }, demandClass);
+	const asked = new Set(recordModuleIds(served));
+	// The page can still import what building a row takes, so the planner is told nothing asks for it.
+	const unasked = recordModuleIds(map).filter((id) => !asked.has(id));
+	return {
+		...map,
+		propDecidedRows: {
+			owners,
+			map: { ...served, unknownRecordModuleIds: unique([...served.unknownRecordModuleIds, ...unasked]) },
+		},
+	};
+}
+
+const recordModuleIds = (map: RuntimeDemandMapArtifact): ReadonlyArray<string> => [
+	...map.payloadRecords.flatMap((record) => record.runtimeModuleIds),
+	...(map.nestedRecordModuleIds ?? []),
+];
+
+/** The components whose `@for` rows only a render can build and only their props decide, and the view as it stands while those props never change: its rows stay as served. */
+function propDecidedRows(input: RuntimeDemandInput): {
+	readonly owners: NonNullable<RuntimeDemandMapArtifact['propDecidedRows']>['owners'];
+	readonly view: ProtocolViewPayload;
+} {
+	const keyedRepeats = input.keyedRepeats ?? [];
+	const graph = { keyedRepeats, graphBindings: input.graphBindings ?? [] };
+	const owners: Array<{ readonly componentName: string; readonly props: ReadonlyArray<string> }> = [];
+	const records = (input.protocolView.keyedRepeats ?? []).map((record) => {
+		const semantic = keyedRepeats.find((candidate) => candidate.id === record.id);
+		if (!record.rowComponent || !semantic || input.pageQueryInPlace) return record;
+		const props = rowsDecidedBy(semantic, graph);
+		if (!props?.length) return record;
+		owners.push({ componentName: record.rowComponent.componentName, props });
+		const { rowComponent: _rowComponent, ...served } = record;
+		return { ...served, fixed: true as const };
+	});
+	return { owners, view: { ...input.protocolView, keyedRepeats: records } };
+}
+
+function demandMapOf(
+	input: RuntimeDemandInput,
 	demandClass: RuntimeDemandClass,
 ): RuntimeDemandMapArtifact {
 	const storageRequiresFullResume = moduleReachesStorageCells({
@@ -462,7 +511,7 @@ export function createRuntimeDemandMap(
 }
 
 function firstUseComposition(
-	input: Parameters<typeof createRuntimeDemandMap>[0],
+	input: RuntimeDemandInput,
 ): Pick<
 	FirstUseScope,
 	| 'componentEdges'
@@ -507,7 +556,7 @@ function fixedBranchSymbolIds(symbolModules: SymbolModulesArtifact): ReadonlySet
 
 /** The scope a module's own first-use answers are computed in, for publishing on its interface. */
 export function firstUseScope(
-	input: Parameters<typeof createRuntimeDemandMap>[0],
+	input: RuntimeDemandInput,
 	map: RuntimeDemandMapArtifact,
 ): FirstUseScope {
 	return {
@@ -526,7 +575,7 @@ export function firstUseScope(
 
 // Actions the scalar leaf cannot take whose whole closure still compiles.
 function closureEventPlans(
-	input: Parameters<typeof createRuntimeDemandMap>[0],
+	input: RuntimeDemandInput,
 	scalarEventKeys: ReadonlySet<string>,
 	symbolModules: ReadonlyMap<string, GeneratedSymbolModule>,
 ): Map<string, RuntimeDemandMapClosurePlan> {
