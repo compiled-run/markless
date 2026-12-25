@@ -1,5 +1,8 @@
+import type { Node } from 'yuku';
+import { is, unwrap } from 'yuku/utils';
+import { hasNode, isFunctionNode, memberKey, type FunctionNode } from '../../ast/nodes.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
-import { keyName, unwrap, type Ast } from './call-reach-ast.ts';
+import { keyName } from './call-reach-ast.ts';
 import type { FrameworkApiName } from './imports.ts';
 import type { SemanticGraphArtifact } from '../../artifacts.ts';
 
@@ -12,14 +15,13 @@ const REQUEST_MEMBER = 'request';
 const REQUEST_PARTS_WITHOUT_ADDRESS = new Set(['headers', 'method']);
 /** Members of a URL a navigation that keeps the path never changes. */
 const PATH_STABLE_URL_MEMBERS = new Set(['pathname', 'origin', 'protocol', 'host', 'hostname', 'port']);
-const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
 /** Markup nodes whose own expression is worked out again whenever what it reads changes. */
-const MARKUP = new Set([
+const MARKUP = [
 	'JSXExpressionContainer',
 	'JSXForExpression',
 	'JSXIfExpression',
 	'JSXSwitchExpression',
-]);
+] as const;
 
 export type PageQueryReadsInput = {
 	readonly frameworkApiImports: ReadonlyMap<string, FrameworkApiName>;
@@ -39,7 +41,7 @@ export function pageReadsQueryOnlyInComputedsAndMarkup(
 	input: PageQueryReadsInput,
 ): boolean {
 	const page = defaultExportedFunction(module);
-	const param = page && (page.params as Ast[] | undefined)?.[0];
+	const param = page?.params[0];
 	if (!page || !param) return false;
 	const props = propReads(module, param, input.serverOnlyPropNames);
 	if (!props) return false;
@@ -67,79 +69,69 @@ export function readsFollowedPageQuery(
 	);
 }
 
-function defaultExportedFunction(module: ModuleSemantics): Ast | null {
-	for (const statement of module.program.body as unknown as Ast[]) {
+function defaultExportedFunction(module: ModuleSemantics): FunctionNode | null {
+	for (const statement of module.program.body) {
 		if (statement.type !== 'ExportDefaultDeclaration') continue;
-		const declaration = unwrap(statement.declaration as Ast);
-		return FUNCTIONS.has(declaration.type) ? declaration : null;
+		const declaration = unwrap(statement.declaration);
+		return isFunctionNode(declaration) ? declaration : null;
 	}
 	return null;
 }
 
-type PropReads = { readonly url: Ast[]; readonly request: Ast[] };
+type PropReads = { readonly url: Node[]; readonly request: Node[] };
 
 // The expressions that evaluate to the page's `url` and its request props; null when the props are handed on whole.
 function propReads(
 	module: ModuleSemantics,
-	param: Ast,
+	param: Node,
 	serverOnlyPropNames: ReadonlySet<string>,
 ): PropReads | null {
 	const reads: PropReads = { url: [], request: [] };
 	if (param.type === 'Identifier') {
-		for (const reference of referencesOf(module, param)) {
-			const member = parentNode(module, reference.node as unknown as Ast);
-			if (!member || member.type !== 'MemberExpression' || member.computed || member.object !== reference.node)
-				return null;
-			const name = keyName(member.property as Ast);
+		for (const read of valueReads(module, param)) {
+			const member = module.parentOf(read);
+			if (!is.StaticMemberExpression(member) || member.object !== read) return null;
+			const name = keyName(member.property);
 			if (name === URL_PROP) reads.url.push(member);
 			else if (name !== null && serverOnlyPropNames.has(name)) reads.request.push(member);
 		}
 		return reads;
 	}
 	if (param.type !== 'ObjectPattern') return null;
-	for (const property of param.properties as Ast[]) {
+	for (const property of param.properties) {
 		if (property.type === 'RestElement') return null;
-		const name = property.computed ? null : keyName(property.key as Ast);
+		const name = property.computed ? null : keyName(property.key);
 		if (name === null) return null;
 		const request = serverOnlyPropNames.has(name);
 		if (name !== URL_PROP && !request) continue;
-		const value = property.value as Ast;
-		const local = value.type === 'AssignmentPattern' ? (value.left as Ast) : value;
+		const { value } = property;
+		const local = value.type === 'AssignmentPattern' ? value.left : value;
 		if (local.type !== 'Identifier') return null;
-		for (const reference of referencesOf(module, local))
-			(request ? reads.request : reads.url).push(reference.node as unknown as Ast);
+		(request ? reads.request : reads.url).push(...valueReads(module, local));
 	}
 	return reads;
 }
 
-function parentNode(module: ModuleSemantics, node: Ast): Ast | null {
-	return module.parentOf(node as never) as unknown as Ast | null;
-}
-
-function referencesOf(module: ModuleSemantics, declaration: Ast) {
-	const binding = module.bindingOf(declaration as never);
-	return (binding?.references ?? []).filter(
-		(reference) => !reference.inTypePosition && reference.node !== (declaration as never),
+const valueReads = (module: ModuleSemantics, declaration: Node): Node[] =>
+	(module.bindingOf(declaration)?.references ?? []).flatMap(({ inTypePosition, node }) =>
+		inTypePosition || node === declaration ? [] : node,
 	);
+
+function memberNameOf(module: ModuleSemantics, read: Node): string | null {
+	const parent = module.parentOf(read);
+	return is.StaticMemberExpression(parent) && parent.object === read ? memberKey(parent) : null;
 }
 
-function memberNameOf(module: ModuleSemantics, read: Ast): string | null {
-	const parent = parentNode(module, read);
-	if (!parent || parent.type !== 'MemberExpression' || parent.computed || parent.object !== read) return null;
-	return keyName(parent.property as Ast);
-}
-
-function readsRequestWithoutAddress(module: ModuleSemantics, read: Ast): boolean {
+function readsRequestWithoutAddress(module: ModuleSemantics, read: Node): boolean {
 	const member = memberNameOf(module, read);
 	if (member === REQUEST_MEMBER) {
-		const request = parentNode(module, read)!;
-		const part = memberNameOf(module, request);
+		const part = memberNameOf(module, module.parentOf(read)!);
 		return part !== null && REQUEST_PARTS_WITHOUT_ADDRESS.has(part);
 	}
 	return member !== null && !REQUEST_ADDRESS_MEMBERS.has(member);
 }
 
-function readsOnlyPathStableMember(module: ModuleSemantics, read: Ast): boolean {
+function readsOnlyPathStableMember(module: ModuleSemantics, read: Node): boolean {
 	const member = memberNameOf(module, read);
 	return member !== null && PATH_STABLE_URL_MEMBERS.has(member);
 }
@@ -147,76 +139,63 @@ function readsOnlyPathStableMember(module: ModuleSemantics, read: Ast): boolean 
 // Walks out from the read: the first function, markup expression or statement around it decides.
 function readInComputedOrMarkup(
 	module: ModuleSemantics,
-	read: Ast,
-	page: Ast,
+	read: Node,
+	page: FunctionNode,
 	frameworkApiImports: ReadonlyMap<string, FrameworkApiName>,
 ): boolean {
 	let child = read;
-	for (let node = parentNode(module, read); node; child = node, node = parentNode(module, node)) {
+	for (let node = module.parentOf(read); node; child = node, node = module.parentOf(node)) {
 		if (node === page) return false;
-		if (FUNCTIONS.has(node.type)) return isComputedBody(module, node, frameworkApiImports);
-		if (MARKUP.has(node.type))
+		if (isFunctionNode(node)) return isComputedBody(module, node, frameworkApiImports);
+		if (is.oneOf(node, MARKUP))
 			return (
 				!handsWholeUrlToAttribute(module, node, child, read) &&
 				!handsToComponent(module, node) &&
-				!holdsFunction(child)
+				!hasNode(child, isFunctionNode)
 			);
-		if (node.type.endsWith('Statement') || node.type === 'VariableDeclarator') return false;
+		if (is.Statement(node) || node.type === 'VariableDeclarator') return false;
 	}
 	return false;
 }
 
 // `<Child url={url} />`: the child reads it however it likes, so the page cannot vouch for its reads.
-function handsWholeUrlToAttribute(module: ModuleSemantics, markup: Ast, child: Ast, read: Ast): boolean {
-	if (markup.type !== 'JSXExpressionContainer' || unwrap(child) !== read) return false;
-	return parentNode(module, markup)?.type === 'JSXAttribute';
-}
-
-// A markup expression holding a function is not one the browser can work out again, so it keeps its landing value.
-function holdsFunction(expression: Ast): boolean {
-	let found = false;
-	const visit = (node: unknown): void => {
-		if (found || !node || typeof node !== 'object') return;
-		if (Array.isArray(node)) return node.forEach(visit);
-		const type = (node as Ast).type;
-		if (typeof type !== 'string') return;
-		if (FUNCTIONS.has(type)) {
-			found = true;
-			return;
-		}
-		for (const [key, value] of Object.entries(node)) if (key !== 'parent') visit(value);
-	};
-	visit(expression);
-	return found;
-}
+const handsWholeUrlToAttribute = (
+	module: ModuleSemantics,
+	markup: Node,
+	child: Node,
+	read: Node,
+): boolean =>
+	markup.type === 'JSXExpressionContainer' &&
+	unwrap(child) === read &&
+	module.parentOf(markup)?.type === 'JSXAttribute';
 
 // A component's prop or child: the component reads it in its own code, which the page cannot vouch for.
-function handsToComponent(module: ModuleSemantics, markup: Ast): boolean {
+function handsToComponent(module: ModuleSemantics, markup: Node): boolean {
 	if (markup.type !== 'JSXExpressionContainer') return false;
-	const holder = parentNode(module, markup);
+	const holder = module.parentOf(markup);
 	const opening =
 		holder?.type === 'JSXAttribute'
-			? parentNode(module, holder)
+			? module.parentOf(holder)
 			: holder?.type === 'JSXElement'
-				? (holder.openingElement as Ast)
+				? holder.openingElement
 				: null;
-	const name = opening?.type === 'JSXOpeningElement' ? (opening.name as Ast) : null;
-	if (!name) return false;
-	if (name.type !== 'JSXIdentifier') return true;
-	return module.referenceOf(name as never)?.binding != null;
+	if (opening?.type !== 'JSXOpeningElement') return false;
+	return (
+		opening.name.type !== 'JSXIdentifier' || module.referenceOf(opening.name)?.binding != null
+	);
 }
 
 function isComputedBody(
 	module: ModuleSemantics,
-	fn: Ast,
+	fn: FunctionNode,
 	frameworkApiImports: ReadonlyMap<string, FrameworkApiName>,
 ): boolean {
-	const call = parentNode(module, fn);
-	if (!call || call.type !== 'CallExpression' || (call.arguments as Ast[])[0] !== fn) return false;
-	const callee = unwrap(call.callee as Ast);
-	if (callee.type !== 'Identifier') return false;
+	const call = module.parentOf(fn);
+	if (call?.type !== 'CallExpression' || call.arguments[0] !== fn) return false;
+	const callee = unwrap(call.callee);
 	return (
-		frameworkApiImports.get(String(callee.name)) === 'computed' &&
-		module.referenceOf(callee as never)?.binding?.import != null
+		callee.type === 'Identifier' &&
+		frameworkApiImports.get(callee.name) === 'computed' &&
+		module.referenceOf(callee)?.binding?.import != null
 	);
 }

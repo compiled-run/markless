@@ -15,6 +15,9 @@ catalogs:
     csstype:
       specifier: ^3.2.3
       version: 3.2.3
+    db0:
+      specifier: ^0.4.2
+      version: 0.4.2
     hast-util-to-html:
       specifier: ^9.0.5
       version: 9.0.5
@@ -50,9 +53,6 @@ patchedDependencies:
   '@async/witness@0.11.0':
     hash: 3ccdb1949b730ce7f878c7214c786271054af6d16a264e06bd521611bc10e822
     path: patches/@async__witness@0.11.0.patch
-  '@guidepup/virtual-screen-reader@0.32.1':
-    hash: 9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7
-    path: patches/@guidepup__virtual-screen-reader@0.32.1.patch
 
 importers:
 
@@ -69,7 +69,7 @@ importers:
         version: 0.19.1(@guidepup/guidepup@0.33.2)(@playwright/test@1.64.1)
       '@guidepup/virtual-screen-reader':
         specifier: 0.32.1
-        version: 0.32.1(patch_hash=9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7)
+        version: 0.32.1
       '@markless/compiler':
         specifier: workspace:*
         version: link:packages/compiler
@@ -1148,6 +1148,9 @@ importers:
       confbox:
         specifier: 0.2.4
         version: 0.2.4
+      db0:
+        specifier: 'catalog:'
+        version: 0.4.2
       hast-util-to-html:
         specifier: 'catalog:'
         version: 9.0.5
@@ -3810,6 +3813,9 @@ packages:
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
+  db0@0.4.2:
+    resolution: {integrity: sha512-OCBz+HiE8NgfQdlvvNrzdE+4RhmoAV3QnkxOhLU40bQH/N1msRwmPBvVyXmCUDmjhDl1+t4CFcSCccmi5jf+VQ==}
+
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
     engines: {node: '>=6.0'}
@@ -5171,7 +5177,7 @@ snapshots:
       '@guidepup/guidepup': 0.33.2
       '@playwright/test': 1.64.1
 
-  '@guidepup/virtual-screen-reader@0.32.1(patch_hash=9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7)':
+  '@guidepup/virtual-screen-reader@0.32.1':
     dependencies:
       '@testing-library/dom': 10.4.1
       '@testing-library/user-event': 14.6.1(@testing-library/dom@10.4.1)
@@ -6730,6 +6736,8 @@ snapshots:
       srvx: 1.0.11
 
   csstype@3.2.3: {}
+
+  db0@0.4.2: {}
 
   debug@4.4.3:
     dependencies:
