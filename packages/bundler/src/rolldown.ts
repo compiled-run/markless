@@ -318,6 +318,7 @@ export function createMarklessRolldownPlugin(input: {
 				handedOnFacts.set(file, source);
 			},
 			clientBuildHandoff: () => ({
+				buildFacts: [...factsForLaterEnvironments(clientBuildFacts), ...handedOnFacts],
 				resumeModuleUrls: [...(internalOptions.productionResumeModuleUrls ?? [])],
 				prerenderWakeModuleUrls: [
 					...(internalOptions.productionPrerenderWakeModuleUrls ?? []),
@@ -326,9 +327,9 @@ export function createMarklessRolldownPlugin(input: {
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
 				changingProps: [...(internalOptions.changingProps ?? [])],
-				buildFacts: [...factsForLaterEnvironments(clientBuildFacts), ...handedOnFacts],
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
+				clientBuildFacts = new Map(handoff.buildFacts);
 				const fill = (
 					target: Map<string, string> | undefined,
 					rows: ClientBuildHandoff['resumeModuleUrls'],
@@ -356,7 +357,6 @@ export function createMarklessRolldownPlugin(input: {
 				// The server's records must say which arms the client renders in the browser.
 				if (handoff.changingProps.length)
 					internalOptions.changingProps = new Map(handoff.changingProps);
-				clientBuildFacts = new Map(handoff.buildFacts);
 			},
 		},
 		name,

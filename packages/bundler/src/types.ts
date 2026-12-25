@@ -386,12 +386,12 @@ export type MarklessRolldownPluginApi = {
 };
 
 export type ClientBuildHandoff = {
+	/** The build facts later environments read, by asset name. */
+	readonly buildFacts: ReadonlyArray<readonly [string, string]>;
 	readonly resumeModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly settleModuleUrls: ReadonlyArray<readonly [string, string]>;
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
-	/** The build facts later environments read, by asset name. */
-	readonly buildFacts: ReadonlyArray<readonly [string, string]>;
 };
