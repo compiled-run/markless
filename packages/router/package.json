@@ -82,7 +82,9 @@
 		"nitro": "catalog:",
 		"pathe": "catalog:",
 		"satteri": "catalog:",
-		"ufo": "catalog:"
+		"ufo": "catalog:",
+		"unenv": "catalog:",
+		"unstorage": "catalog:"
 	},
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*",
