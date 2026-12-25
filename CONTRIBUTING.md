@@ -9,15 +9,11 @@ make changes safely.
 Read these in order:
 
 1. [AGENTS.md](./AGENTS.md) for always-on project rules.
-2. [specs/framework-design.md](./specs/framework-design.md) for the design index.
-3. [specs/framework/00-overview.md](./specs/framework/00-overview.md) for the
+2. [docs/specs/framework-design.md](./docs/specs/framework-design.md) for the design index.
+3. [docs/specs/framework/00-overview.md](./docs/specs/framework/00-overview.md) for the
    product contract and package map.
-4. The narrow split spec under `specs/framework/` for the behavior you are
+4. The narrow split spec under `docs/specs/framework/` for the behavior you are
    changing.
-5. [specs/state.md](./specs/state.md) for current progress and caveats.
-
-Treat `specs/framework/archive/` as historical context, not the current
-contract.
 
 ## Package Map
 
@@ -111,7 +107,3 @@ Ignore generated and local-output folders while scanning:
 - `.witness/`
 - `packages/bundler/.witness/`
 - `goals/`
-
-The `poc/` tree contains executable proof fixtures and earlier proof packages.
-Use it as design evidence and regression material, not as the production package
-surface.

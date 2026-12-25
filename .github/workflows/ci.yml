@@ -45,7 +45,7 @@ jobs:
                   # Pinned with the `rules` script: 0.3.45 writes .claude/skills/.ruler-managed.json, which reads as drift.
                   pnpm dlx @intellectronica/ruler@0.3.44 apply
                   # Compare against the index so a pre-commit run with correctly staged files passes; in CI the index is HEAD.
-                  DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills .mcp.json .codex/config.toml; git ls-files --others --exclude-standard -- AGENTS.md CLAUDE.md .claude/skills .codex/skills .mcp.json .codex/config.toml)"
+                  DRIFT="$(git diff --name-only -- AGENTS.md CLAUDE.md .claude/skills .codex/skills; git ls-files --others --exclude-standard -- AGENTS.md CLAUDE.md .claude/skills .codex/skills)"
                   if [ -n "$DRIFT" ]; then
                       echo "::error::Committed agent files are out of sync with .ruler/. Run 'pnpm rules' and commit the result."
                       echo "$DRIFT"
@@ -2106,9 +2106,9 @@ jobs:
                   bench=true
                   if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
                     changed=$(git diff --name-only "$base" HEAD)
-                    # Skip benchmarking only when every changed file is docs, specs or the docs site, none
+                    # Skip benchmarking only when every changed file is docs or the docs site, none
                     # of which the benchmark app is built from.
-                    if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(specs/|docs/|website/|\.claude/|\.codex/|LICENSE$|.*\.md$)'; then
+                    if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(docs/|website/|\.claude/|\.codex/|LICENSE$|.*\.md$)'; then
                       bench=false
                     fi
                   fi

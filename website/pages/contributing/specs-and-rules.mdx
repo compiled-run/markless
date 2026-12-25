@@ -15,14 +15,14 @@ import ExplorerFigure from '../../components/figures/specs-rules/explorer-figure
 <Subtitle text="Know which spec to update when you change Markless, and where AI coding agents get their instructions." />
 
 ```text title="markless/"
-specs/framework-design.md
-specs/framework/03-state-graph.md
+docs/specs/framework-design.md
+docs/specs/framework/03-state-graph.md
 .ruler/AGENTS.md
 AGENTS.md
 CLAUDE.md
 ```
 
-- **`specs/`** holds one file per part of Markless, each saying how that part should behave. `specs/framework-design.md` is the index.
+- **`docs/specs/`** holds one file per part of Markless, each saying how that part should behave. `docs/specs/framework-design.md` is the index.
 - **`.ruler/`** holds what AI coding agents are told. `pnpm rules` writes `AGENTS.md` and `CLAUDE.md` from it.
 
 ## One rule for each folder
@@ -31,7 +31,7 @@ A spec left behind by the code misleads the next person who reads it. A hand edi
 
 <ExplorerFigure />
 
-- `specs/framework/08-deferred-decisions.md` lists the questions left open on purpose. `specs/framework/archive/` is history, kept for reference.
+- `docs/specs/framework/08-deferred-decisions.md` lists the questions left open on purpose.
 - If `AGENTS.md` or `CLAUDE.md` does not match `.ruler/`, the `agent-files` check in [CI](/contributing/ci) fails. The pre-commit hook checks the same when you commit a `.ruler/` file.
 
 <Collapsible sprite="bulb" summary="How do I write a good spec?">

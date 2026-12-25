@@ -8,7 +8,7 @@ const toy = readFileSync(new URL('./explorer-figure.tsrx', import.meta.url), 'ut
 
 describe('specs and rules step-through', () => {
 	it('opens a real spec, and shows its real first lines', () => {
-		for (const name of SPECS) expect(existsSync(at('specs/' + name))).toBe(true);
+		for (const name of SPECS) expect(existsSync(at('docs/specs/' + name))).toBe(true);
 		const spec = read(OPENED.path);
 		expect(spec.split('\n')[0]).toBe(OPENED.title);
 		expect(spec).toContain(OPENED.line.replace(', …', ''));
