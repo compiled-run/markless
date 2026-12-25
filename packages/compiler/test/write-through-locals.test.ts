@@ -353,3 +353,28 @@ export function Derive() @{
 		}),
 	]);
 });
+
+test('a local that started as a state value may be set again, in a handler and in a computed', async () => {
+	const handler = await compile(`let next = entries.length; next = next + 1; next += 2; entries[0].count = next;`);
+	expect(errors(handler)).toEqual([]);
+	expect(handler.stateLowering.writes.map((write) => write.source)).toEqual(['entries[0].count']);
+
+	const computed = await compileTsrxModule({
+		filename: 'src/Sum.tsrx',
+		source: `import { computed, state } from '@markless/core';
+
+export function Sum() @{
+	let list = state([{ id: 1, on: true }]);
+	const total = computed(() => {
+		let sum = list.length;
+		for (const one of list) if (one.on) sum = sum + one.id;
+		sum++;
+		return sum;
+	});
+	<output>{total}</output>
+}
+`,
+		symbols: [],
+	});
+	expect(errors(computed)).toEqual([]);
+});

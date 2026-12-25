@@ -716,22 +716,23 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 	};
 
 	// The alias installs under vite-plus-core's own version, outside the exact vite peer the router and bundler declare:
-	// npm refuses the install unless the override names it; pnpm's rule lives in pnpm-workspace.yaml.
+	// npm refuses the install unless the override names it, written out because npm 10 cannot follow `$vite`; pnpm's rule lives in pnpm-workspace.yaml.
 	expect(manifest.devDependencies.vite).toMatch(/^npm:@voidzero-dev\/vite-plus-core@/);
-	expect(manifest.overrides).toMatchObject({ vite: '$vite' });
+	expect(manifest.overrides).toMatchObject({ vite: manifest.devDependencies.vite });
 	// pnpm 12 ignores the `pnpm` field and warns about it on every command.
 	expect(manifest.pnpm).toBeUndefined();
 });
 
 const TSRX_OXC = 'npm:@tsrx/oxc@0.25.0';
+const VITE = 'npm:@voidzero-dev/vite-plus-core@1.3.0';
 
 test('an app of its own names the .tsrx linter where its package manager reads overrides, with no postinstall', async () => {
 	const linters = { oxfmt: TSRX_OXC, oxlint: TSRX_OXC };
 	const cases = [
-		['npm/11.6.2', 'node', { overrides: { ...linters, vite: '$vite' } }],
+		['npm/11.6.2', 'node', { overrides: { ...linters, vite: VITE } }],
 		['bun/1.3.14', 'bun', { overrides: linters }],
-		['yarn/4.17.1', 'node', { overrides: { vite: '$vite' }, resolutions: linters }],
-		['pnpm/12.29.0', 'node', { overrides: { vite: '$vite' } }],
+		['yarn/4.17.1', 'node', { overrides: { vite: VITE }, resolutions: linters }],
+		['pnpm/12.29.0', 'node', { overrides: { vite: VITE } }],
 	] as const;
 	for (const [userAgent, format, settings] of cases) {
 		const root = await makeWorkspace();
@@ -760,7 +761,7 @@ test('an app inside a workspace sets up the .tsrx linter itself, because only th
 		await readFile(join(root, 'packages/app/package.json'), 'utf-8'),
 	) as { scripts: Record<string, string>; overrides: Record<string, string> };
 	expect(manifest.scripts.postinstall).toContain('setupCompatibility()');
-	expect(manifest.overrides).toEqual({ vite: '$vite' });
+	expect(manifest.overrides).toEqual({ vite: VITE });
 });
 
 test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing pnpm reads', async () => {
