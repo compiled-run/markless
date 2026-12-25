@@ -587,6 +587,8 @@ function landShown(
 		arm === undefined ? shownArms.delete(boundary) : shownArms.set(boundary, arm);
 	record(shown);
 	return async () => {
+		// The row around this block may have left while its code loaded; a fragment is content still to join the page.
+		if (detached(input.root, boundary.startAnchor) && (boundary.startAnchor as unknown as Node).getRootNode().nodeType !== 11) return;
 		try {
 			await land();
 		} catch (error) {
