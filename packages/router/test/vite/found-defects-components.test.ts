@@ -6,6 +6,7 @@ import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundl
 import { choicesAndNumbers } from './found-defects/components/choices-and-numbers.ts';
 import { ordinaryCode } from './found-defects/components/ordinary-code.ts';
 import { rowsAndProps } from './found-defects/components/rows-and-props.ts';
+import { stateThroughSameFileOwner } from './found-defects/components/state-through-same-file-owner.ts';
 import { widgetInArm } from './found-defects/components/widget-in-arm.ts';
 import { serveFoundDefects } from './found-defects/serve-app.ts';
 
@@ -18,6 +19,7 @@ const app = serveFoundDefects('markless-found-defects-components-', [
 	choicesAndNumbers,
 	ordinaryCode,
 	rowsAndProps,
+	stateThroughSameFileOwner,
 ]);
 
 test('a build whose client runs a second pass with the fresh seed read ships only the scripts that pass lists', async () => {

@@ -4,22 +4,11 @@ Status: Ratified and implemented. Checked against main on 2026-11-10 (b79a5bab0)
 the arm-expression rule under "Arms picked by index" on 2026-12-15.
 Ratified with owner: 2026-07-07; D8 ratified 2026-07-08 and revised 2026-10-25,
 2026-11-04 and 2026-11-06. The ladder, arm-relative records, streaming and
-client navigation landed through goals/arm-rendering; the async error and
+client navigation have landed; the async error and
 refresh model in D8 landed in #540 (2026-11-09), with #257 (refreshes keep
 content), #397 (reads after an await join the key), #510 (an `@try` in a row
-added after load) and #586 (a `@try` whose code loads after a click). Source
-discussion: dashboard-migration goal, 15-need ledger. Research notes:
-goals/arm-rendering/notes/ and goals/async-dx/notes/. Unresolved work is listed
-under "Open items" at the end.
-
-## Motivation
-
-Async boundary arms (`@try` / `@pending` / `@catch` blocks) previously had no
-client-side render path when they contained components, and in-arm records
-lived in page-absolute DOM-order coordinates. Every observed failure class of
-the dashboard migration traced to those two facts: dead in-arm interactions,
-compose offset surgery for in-arm children, and a navigation architecture
-detour (document.write swaps) taken to avoid client arm rendering.
+added after load) and #586 (a `@try` whose code loads after a click).
+Unresolved work is listed under "Open items" at the end.
 
 ## D1. The update escalation ladder
 
@@ -107,12 +96,12 @@ item counts like any other: when the item changes under its key, a component tha
 keeps state stays in its row and flips the arm there, with its elements, typed
 text and state (`packages/vitest-browser/browser/row-arm-keeps-state`); one that
 keeps no state is built again with the new item. Content that starts a `shared()` widget gives each instance
-its own. Validated by `packages/router/test/vite/prop-decided-arm.test.ts`.
+its own. Validated by `packages/router/test/vite/found-defects/prop-decided-arm.ts`.
 
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
-line above it applies, and the editor and `markless-tsc` report it for an
-`@if` in an `@try` from the same analysis the build uses. Two cases are
-quiet. The first is content that needs the browser render only for a nested
+line above it applies, for an `@if` in an `@try` too. The build prints it;
+TypeScript 7.1 shows no Markless warnings yet (`08-deferred-decisions.md`).
+Two cases are quiet. The first is content that needs the browser render only for a nested
 `@if` or `@switch` and holds no component, `@try` block or dynamic tag at
 any depth: nothing in it keeps anything, so there is nothing to start fresh
 (`packages/compiler/test/arm-escalation-candidates.test.ts`). The second is a
@@ -183,6 +172,13 @@ This holds for rows of a constant list too. When only props decide both the rows
 the arm, the build checks each caller instead: fixed values ship no drawing code, and
 a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
 
+The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
+holds a component: when the item changes under its key, the browser draws the new arm alone,
+so the components beside it keep their state and fields keep typed text
+(`packages/vitest-browser/browser/row-own-if-keeps-row`). The row is still built again when
+the `@if` stands inside another `@if`, when an arm holds an `@for` or `@try`, or when
+something else in the row changes that the browser cannot write in place.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics
@@ -226,9 +222,6 @@ registration above.
 
 ## D6. Sequencing and defaults (amended 2026-07-07, owner ruling)
 
-Client-side primitive first (tiers 3-4, commitArm); streaming after it proves
-out. Streaming additionally requires incremental snapshot serialization. Both
-shipped in that order; the state patch is the incremental serialization.
 Ordering groups (parallel/sequential/reverse) are a deferred nicety.
 
 STREAMING IS THE DEFAULT SSR POSTURE. Blocking the whole page on every async
@@ -267,17 +260,13 @@ decide):
 
 The router routes CLIENT-SIDE: dispatchRouteUpdate -> the route renderer
 renders the destination in the browser -> boundaries settle via commitArm,
-under the navigation hold in D8. The document.write/server-HTML-swap
-navigation (2026-07-07, superseded) and its machinery (swap-pending flag,
-rendered-route meta, before-document-swap teardown) are deleted. The Link
+under the navigation hold in D8. The Link
 component owns SPA navigation; Back and Forward are client navigations too.
 A plain anchor to a path is a document load. The one plain-anchor case the
 router takes is a hash change toward a `#/...` route path in a hash-routed
 app; any other hash change is an in-page jump and stays with the browser.
 
 ## D8. Deadline-gated pending (ratified 2026-07-08, owner)
-
-Supersedes the same-day "first appearances only" wording.
 
 `@try` / `@pending` / `@catch` is the ONLY async status vocabulary. There is
 no property-style status surface: no `navigation.pending`, no `model.pending`,
@@ -516,7 +505,7 @@ across all three cases:
   request. A `fetch`, an imported function, and a value whose functions the
   module does not name all count as sending one. Every other handler keeps
   the closure, and a page with no async value keeps it for all of them.
-  Validated by `packages/router/test/vite/save-from-arrow.test.ts`.
+  Validated by `packages/router/test/vite/found-defects/save-from-arrow.ts`.
 - Server reads reload from the page (decided 2026-12-21;
   `specs/framework/11-platform-organization.md`, "Server reads
   before the page is shown"). An async value with no input the browser can

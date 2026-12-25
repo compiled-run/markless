@@ -110,6 +110,24 @@ test.each([[{}], [{ nitro: false }]] as const)(
 );
 
 
+test('hands Nitro the packages it loads on demand, unless the app names its own', () => {
+	const pathsOf = (deps?: { install?: boolean; paths?: Record<string, string> }) => {
+		const [plugin] = flattenPlugins([router()]);
+		const config = { nitro: { deps }, root: '/project' } as never as {
+			nitro: { deps: { install?: boolean; paths: Record<string, string> } };
+		};
+		(plugin!.config as (config: unknown, env: object) => void)(config, { command: 'build' });
+		return config.nitro.deps;
+	};
+	const { paths } = pathsOf();
+	expect(paths.unstorage).toMatch(/\/unstorage\/dist\//);
+	expect(paths.unenv).toMatch(/\/unenv\/dist\//);
+	expect(pathsOf({ install: false, paths: { unstorage: '/own', db0: '/db' } })).toEqual({
+		install: false,
+		paths: { unstorage: '/own', unenv: paths.unenv, db0: '/db' },
+	});
+});
+
 test('preserves user Nitro config while adding Markless request scanning defaults', () => {
 	const [plugin] = flattenPlugins([router()]);
 	const userConfig = {
@@ -285,7 +303,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 	};
 
 	expect(nitroFor('build')?.routeRules).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 	});
@@ -293,7 +310,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 		nitroFor('build', { routeRules: { '/health': { headers: { 'x-health': 'ok' } } } })
 			?.routeRules,
 	).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 		'/health': { headers: { 'x-health': 'ok' } },
