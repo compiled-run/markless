@@ -56,7 +56,7 @@ export function marklessRowArmMint(
 	host?: RowComponentMintHost,
 ): RowComponentMintApi & ArmPatch {
 	// The arms each row's comparison left out, until they are drawn.
-	const due = new Map<ResumeRowRoot, Map<Branch, number>>();
+	const due = new WeakMap<ResumeRowRoot, Map<Branch, number>>();
 	// A comparison that waits here would miss a second write in the same handler.
 	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
 	// What each kept row still has to swap once its new item lands.

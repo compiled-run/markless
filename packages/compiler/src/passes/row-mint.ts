@@ -447,7 +447,8 @@ export function rowBranchMints(
  * text and attribute values the owner's reader answers, component parts that pass
  * the reach question the row's own child answers, and a nested @for whose rows
  * carry no record - its rows are rendered once, with the row, and never wired.
- * An arm to flip or a boundary to settle is still refused.
+ * An @if is admitted when the row's item decides it and all it shows; one page
+ * state flips, or a boundary to settle, is still refused.
  */
 function projectionIsMintable(
 	input: RowMintInput,
@@ -482,7 +483,10 @@ function projectionIsMintable(
 			);
 		}
 		// A part in a nested row would be one instance for every nested row.
-		if (slot.kind !== 'child-component' || insideNestedRow) return false;
+		if (insideNestedRow) return false;
+		if (slot.kind === 'branch')
+			return !!chunk.componentName && rowOnlyContentIsMintable(input, slot, chunk.componentName, rowNames, seen);
+		if (slot.kind !== 'child-component') return false;
 		if (
 			slot.projectionChunkId !== undefined &&
 			!projectionIsMintable(input, slot.projectionChunkId, seen, rowNames)

@@ -24,35 +24,16 @@ export default function Panel() @{
 `;
 const badgeCounter = `import { state } from '@markless/core';
 
-function Badge({ value }: { value: number }) @{
-	<strong>{value}</strong>
+function Badge({ value, onAdd }: { value: number; onAdd: () => void }) @{
+	<button onClick={() => onAdd()}>{value}</button>
 }
 
 export default function BadgeCounter() @{
 	let count = state(0);
-	<>
-		<button onClick={() => count++}>Add</button>
-		<Badge value={count} />
-	</>
+	<Badge value={count} onAdd={() => count++} />
 }
 `;
 // A run-shared global (`??=`) caching an import of the runtime, as the list and computed starters emit.
-const notePanel = `import { computed, state } from '@markless/core';
-
-export default function NotePanel() @{
-	let note = state('');
-	const long = computed(() => note.length > 20);
-
-	<section>
-		<input value={note} onInput={(event) => (note = event.currentTarget.value)} />
-		@if (long) {
-			<p>That is a long note.</p>
-		} @else {
-			<p>Short and sweet.</p>
-		}
-	</section>
-}
-`;
 const shoppingList = `import { state } from '@markless/core';
 
 export default function ShoppingList() @{
@@ -68,6 +49,33 @@ export default function ShoppingList() @{
 		</ul>
 		<button onClick={() => (items = [...items].sort((x, y) => x.name.localeCompare(y.name)))}>Sort</button>
 	</section>
+}
+`;
+const slideDots = `import { computed, element, shared, state } from '@markless/core';
+
+export const slides = shared(
+	() => {
+		const deck = state({ mark: '*' });
+		const dots = element<HTMLLIElement[]>();
+		return { ...deck, dots };
+	},
+	{ scope: 'subtree' },
+);
+
+export function Dots({ children }: { readonly children?: unknown }) @{
+	const deck = slides();
+	<ol>{children}</ol>
+}
+
+export function Dot() @{
+	const deck = slides();
+	const self = element<HTMLLIElement>();
+	const place = computed(() => deck.dots.indexOf(self as HTMLLIElement));
+	<li el={[deck.dots, self]}>{place}</li>
+}
+
+export default function SlideDots() @{
+	<Dots><Dot /><Dot /></Dots>
 }
 `;
 const faq = (from: string, family: string) => `import { ${family} } from '${from}';
@@ -369,12 +377,12 @@ describe('createLinker', () => {
 			expect(code).not.toMatch(/from\s*["']virtual:/);
 		}
 		expect(resolver).toMatch(/load\(\(moduleUrls\[row\[0\]\]\)\)/);
-		expect([...seen].filter((id) => id.startsWith('virtual:markless:symbol:'))).toHaveLength(2);
+		expect([...seen].filter((id) => id.startsWith('virtual:markless:symbol:'))).toHaveLength(3);
 	});
 
 	it('imports the runtime through a loader every later run can still call', async () => {
 		for (const [name, code] of [
-			['note-panel.tsrx', notePanel],
+			['slide-dots.tsrx', slideDots],
 			['shopping-list.tsrx', shoppingList],
 		] as const) {
 			const outcome = await compileFiles([{ name, code }], 'test', host);

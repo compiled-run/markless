@@ -10,7 +10,7 @@
 			"benchMd": "demos/interaction-benchmark/apps/markless/BENCH.md",
 			"versions": [
 				{
-					"package": "@markless/core, @markless/router, @markless/typescript-plugin",
+					"package": "@markless/core, @markless/router",
 					"version": "0.4.0 (workspace:*, working tree)",
 					"prerelease": false,
 					"note": "Built from this repository's working tree, not a published release; the measured source revision is recorded per run."

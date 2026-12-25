@@ -15,6 +15,10 @@ function Cell({ label }) @{
 	<span>{label}</span>
 }
 
+function Frame({ children }) @{
+	<div>{children}</div>
+}
+
 // A bare call: the read collector cannot see inside it, so it mints no computed
 // and the value exists only where rendering produced it.
 function shout(value: string) { return String(value).toUpperCase(); }
@@ -87,6 +91,20 @@ test('a row calling a method on that cell mints from the expression and stays si
 		},
 		{ path: [0, 1], itemPath: ['label'] },
 	]);
+});
+
+test('an @if passed as children mints when the row item decides it, and warns when page state does', async () => {
+	const pass = (test: string, shown: string) =>
+		compilePage(
+			`<ul>@for (const row of rows; key row.id) { <li><Frame>@if (${test}) { <em>${shown}</em> }</Frame></li> }</ul>`,
+		);
+	const byItem = await pass('row.on', '{row.label}');
+	expect(rowMintWarnings(byItem)).toEqual([]);
+	expect(rowRecord(byItem)?.rowComponent).toBeDefined();
+	for (const byPage of [await pass(`chosen === 'a'`, 'on'), await pass('row.on', '{chosen}')]) {
+		expect(rowMintWarnings(byPage)).toEqual([['warning', expect.stringContaining('<Frame>')]]);
+		expect(rowRecord(byPage)?.rowComponent).toBeUndefined();
+	}
 });
 
 // A test over page state flips per row from the row template, so the row can grow too.

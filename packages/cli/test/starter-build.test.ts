@@ -242,7 +242,8 @@ async function listenDev(appRoot: string): Promise<string> {
 		root: appRoot,
 		configFile: join(appRoot, 'vite.config.ts'),
 		logLevel: 'silent',
-		server: { port: 0, fs: { allow: [appRoot, repoRoot] } },
+		// Unwatched: macOS reports the scaffold's own writes late, and one for vite.config.ts restarts the server under the page.
+		server: { port: 0, watch: null, fs: { allow: [appRoot, repoRoot] } },
 	});
 	cleanups.push(() => server.close());
 	await server.listen();

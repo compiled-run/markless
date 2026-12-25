@@ -75,6 +75,9 @@
 		"yuku-css": "0.1.0"
 	},
 	"devDependencies": {
-		"satteri": "catalog:"
+		"@tsrx/language-server": "0.6.3",
+		"html-element-attributes": "3.5.0",
+		"satteri": "catalog:",
+		"svg-element-attributes": "2.2.0"
 	}
 }

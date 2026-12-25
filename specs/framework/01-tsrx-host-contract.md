@@ -215,8 +215,7 @@ Move it above the @if if it should persist.
 
 ### Scoped style blocks (accepted 2026-07-02)
 
-Markless scopes `<style>` blocks with a compile-time scope class (Option A of
-the former decision draft). Each component module with a `<style>` block gets
+Markless scopes `<style>` blocks with a compile-time scope class. Each component module with a `<style>` block gets
 a stable build-hashed scope class (`mk-<hash>` from the module filename).
 Every selector's subject compound gains the scope class, at-rule blocks are
 descended, and `@keyframes` contents are left untransformed. Host elements

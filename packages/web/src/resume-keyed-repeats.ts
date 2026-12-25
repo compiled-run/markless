@@ -364,11 +364,9 @@ export function wireKeyedRepeats(
 			mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents);
 		const settledMint = (): { mint?: RowMint } | undefined => {
 			if (!builds) return {};
-			if (!cell?.mint || !(slots.ready || slots.settled)) return undefined;
+			if (!cell?.mint || !(slots.ready || slots.settled)) return;
 			if (repeat.rowComponent && typeof pending !== 'object') pending = drawRows(cell.mint);
-			return !repeat.rowComponent || typeof pending === 'function'
-				? cell
-				: undefined;
+			if (!repeat.rowComponent || typeof pending === 'function') return cell;
 		};
 		// Rows mint AT the write, so the handler's next statement sees them through an element() handle.
 		const observeWrites = input.graph.subscribeWrite?.({
@@ -377,10 +375,8 @@ export function wireKeyedRepeats(
 			settle: () =>
 				(builds && !propCollection && (!cell?.mint || !(slots.ready || slots.settled))
 					? loading
-					: typeof pending === 'object'
-						? pending
-						: undefined
-				)?.then(() => undefined),
+					: (pending as Promise<unknown> | undefined)
+				)?.then?.(() => undefined),
 			run(): void {
 				try {
 					// Rows still being drawn hold an earlier write.
@@ -418,7 +414,7 @@ export function wireKeyedRepeats(
 						held = pending;
 					pending = undefined;
 					if (settled)
-						return () => (apply(settled.mint), typeof held === 'function' ? held() : undefined);
+						return () => (apply(settled.mint), (held as (() => Promise<void>) | undefined)?.());
 					return (
 						readyMint()?.then(async (mint) => {
 							const commit = await (held ?? drawRows(mint));
