@@ -21,7 +21,6 @@ import {
 	parseURL,
 	stringifyQuery,
 	withoutLeadingSlash,
-	withoutTrailingSlash,
 } from 'ufo';
 import {
 	isClientPrimarySourceRequest,
@@ -107,6 +106,7 @@ import {
 	serverBuildState,
 	type ServerBuildState,
 } from './nitro-prerender.ts';
+import { missingBuildFilesModule } from './nitro-missing-build-files.ts';
 import {
 	PAGE_SERVER_HANDLERS_ID,
 	pageServerHandlerChunksPlugin,
@@ -888,12 +888,14 @@ function createNitroConfig(
 				baseURL: '/assets',
 				dir: join(root, 'node_modules/.nitro/vite/services/ssr/assets'),
 			},
-			// Named so a missing hashed file answers 404 no-store; the files themselves are already in the public folder.
+			// Named so a link file of an older build answers 404 no-store; this build's files are already in the public folder.
 			...(isBuild
-				? [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR].map((prefix) => ({
-						baseURL: `/${withoutTrailingSlash(prefix)}`,
-						dir: join(root, 'node_modules/.nitro/markless-router/no-files'),
-					}))
+				? [
+						{
+							baseURL: `/${LINK_BRIDGE_DIR}`,
+							dir: join(root, 'node_modules/.nitro/markless-router/no-files'),
+						},
+					]
 				: []),
 			...publicAssets,
 		],
@@ -912,7 +914,10 @@ function createNitroConfig(
 			}),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
-				? [prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR])]
+				? [
+						missingBuildFilesModule(),
+						prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR]),
+					]
 				: [devServerModulesModule()]),
 		],
 		...(isBuild && {
