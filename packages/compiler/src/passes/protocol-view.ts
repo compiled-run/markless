@@ -44,6 +44,7 @@ import {
 	markupWithTextRuns,
 	mintableSlotValue,
 	payloadRecordHosts,
+	readsChangingItem,
 	resolveRowComponentMint,
 	rowPlaceNames,
 	rowReadsBesidePatches,
@@ -1658,6 +1659,15 @@ function rowChunkPlan(
 	const rowsDeciding = semanticRepeat ? rowsDecidedBy(semanticRepeat, graph) : null;
 	const plan = planRowChunk({
 		...payloadRecordHosts(input.payloadArena.view),
+		itemPicks: (slot) => {
+			const site = graph.branchSites.find((candidate) => candidate.id === slot.branchSiteId);
+			return (
+				!!site &&
+				!!semanticRepeat &&
+				rowsDeciding?.length !== 0 &&
+				readsChangingItem(site.armIndexSource ?? site.testSource, semanticRepeat)
+			);
+		},
 		propsDecideRows: rowsDeciding !== null,
 		placeNames: changingPlaceNames(graph, render.repeatId),
 		semanticGraph: graph,
