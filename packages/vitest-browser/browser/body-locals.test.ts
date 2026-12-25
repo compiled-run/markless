@@ -1,0 +1,61 @@
+import { afterEach, expect, test } from 'vitest';
+import { cleanup, render, renderSSR } from '../src/index.ts';
+import Panel from './body-locals/arms.tsrx';
+import People from './body-locals/rows.tsrx';
+
+afterEach(() => cleanup());
+
+const words = (root: ParentNode) => [...root.querySelectorAll('b')].map((b) => b.textContent).join(' ');
+const press = (root: ParentNode, name: string) =>
+	root.querySelector<HTMLElement>(`[data-${name}]`)!.click();
+
+async function rowsReadTheirLocals(root: ParentNode) {
+	const rows = () =>
+		[...root.querySelectorAll('li')].map((li) => `${li.title} ${li.className}: ${words(li)}`);
+	await expect
+		.poll(rows)
+		.toEqual(['no on: Ann! no false M 1 yes shut', 'yes on: Bo! yes true L 2 yes open']);
+	press(root, 'flip');
+	await expect
+		.poll(rows)
+		.toEqual(['yes on: Ann! yes true M 1 yes open', 'no on: Bo! no false L 2 yes shut']);
+	press(root, 'all');
+	await expect
+		.poll(rows)
+		.toEqual(['yes off: Ann! yes true M 1 no open', 'no off: Bo! no false L 2 no shut']);
+	press(root, 'say');
+	await expect.poll(() => root.querySelector('p')!.textContent).toBe('Ann!yesfalse');
+}
+
+async function armsReadTheirLocals(root: ParentNode) {
+	const section = () => {
+		const shown = root.querySelector('section');
+		return shown && `${shown.title}: ${words(shown)}`;
+	};
+	await expect.poll(section).toBe('shut: false Ann! no 1 n1 one');
+	press(root, 'flip');
+	await expect.poll(section).toBe('open: true Ann! yes 1 n1 one open');
+	press(root, 'more');
+	await expect.poll(section).toBe('open: true Ann! yes 1 n2 many open');
+	press(root, 'toggle');
+	await expect.poll(section).toBe(null);
+	press(root, 'flip');
+	press(root, 'toggle');
+	await expect.poll(section).toBe('shut: false Ann! no 1 n2 many');
+}
+
+test('CSR: a row reads every kind of local its body declares', async () => {
+	await rowsReadTheirLocals((await render(People)).container);
+});
+
+test('SSR: a row reads every kind of local its body declares', async () => {
+	await rowsReadTheirLocals((await renderSSR(People)).container);
+});
+
+test('CSR: an arm reads every kind of local its body declares', async () => {
+	await armsReadTheirLocals((await render(Panel)).container);
+});
+
+test('SSR: an arm reads every kind of local its body declares', async () => {
+	await armsReadTheirLocals((await renderSSR(Panel)).container);
+});

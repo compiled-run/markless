@@ -352,7 +352,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		moduleId,
 		graph,
 		hostIds: state.hostIds,
-		nestedLocalSource: (expression) => inlineNestedTemplateLocals(expression, state),
+		nestedLocalSource: (expression, inRow) => inlineNestedTemplateLocals(expression, state, inRow),
 		nativeFacts: NATIVE_FACTS ? state.nativeFacts : null,
 		foldedIfs: state.foldedIfs,
 		foldedTexts: state.foldedTexts,
