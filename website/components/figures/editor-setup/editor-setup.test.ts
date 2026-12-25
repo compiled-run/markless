@@ -38,7 +38,7 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')
 		expect(art.rings.search.layers.length).toBeGreaterThan(0);
 	});
 
-	// TYPO came from running packages/typescript-plugin/src/tsc.ts on this profile.tsrx with {nmae}.
+	// TYPO came from running the type check on this profile.tsrx with {nmae}.
 	it('shows the message TypeScript prints for the typo', () => {
 		expect(TYPO).toEqual({ code: D.Cannot_find_name_0!.code, message: D.Cannot_find_name_0!.message.replace('{0}', 'nmae') });
 		expect(text(HEADING.typo)).toContain('{nmae}');

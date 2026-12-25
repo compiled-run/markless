@@ -59,7 +59,7 @@ test('the repeat-hosted root edge carries its prop as an opaque expression over 
 	const definition = compiled.publicRenderModule.componentDefinitions[0];
 	const rootEdge = definition?.edges?.find((edge) => edge.childComponentName === 'rpt.Root');
 
-	expect(rootEdge?.props).toEqual([{ name: 'checked', kind: 'opaque', source: 'row.on' }]);
+	expect(rootEdge?.props).toEqual([{ name: 'checked', kind: 'opaque', source: 'row.on', rowItem: true }]);
 });
 
 // One prefix per EDGE, not per rendered row. Every iteration therefore reuses

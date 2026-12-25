@@ -216,6 +216,17 @@ decoration BEFORE the label makes that decoration typeable.
 the arrow-in/arrow-out, per-surface-walk, deepest-activation and step-out-Escape
 rows.
 
+**The pointer moves focus; leaving keeps it.** `menu.item`'s `pointermove` focuses the
+item unless it is disabled, the move comes from touch, or it lands where the last move over
+an item was (`pointerX`, `pointerY`; WebKit sends such a move when a menu scrolls under a
+still pointer, which would snap a keyboard walk back; added 2026-12-15 with select's pointer
+work, `select/research.md` "Pointer highlight", which also says why position and not
+`movementX`).
+Select clears its highlight when the pointer leaves the options; a menu does not, because
+a submenu sits beside its item, and clearing focus while the pointer crosses the gap would
+close the submenu it is heading for. Radix clears here only because its grace polygon keeps
+that crossing open, which this family does not build (see above).
+
 ## The context menu
 
 `menu.contextarea` carries no role, no name and no ARIA state. `aria-haspopup`

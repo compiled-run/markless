@@ -9,6 +9,12 @@ export function servedRenderDataSourceReference(source: string): string {
 	return withQuery(source, { [MARKLESS_SERVED_RENDER_DATA_QUERY]: null });
 }
 
+/** Before the encoded id of a component file whose records its full and its served render data read from here, so a page loading both holds one copy. */
+export const SHARED_RECORDS_PREFIX = 'virtual:markless:render-data-shared:';
+
+/** Before the encoded id of the route whose pages may name the records this virtual module finds. */
+export const COMPILED_RECORDS_PREFIX = 'virtual:markless:render-data-records:';
+
 export function isServedRenderDataRequest(id: string): boolean {
 	return new URLSearchParams(parsePath(id).search).has(MARKLESS_SERVED_RENDER_DATA_QUERY);
 }

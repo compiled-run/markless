@@ -33,6 +33,8 @@ import {
 	CONTAINER_HANDLING_PROPERTY,
 	CONTAINER_REASK_PROPERTY,
 	CONTAINER_RETIRE_PROPERTY,
+	EDITED_FIELDS,
+	PAGE_SAVES,
 } from '@markless/web/render-to-string';
 import {
 	CONTAINER_ATTRIBUTE,
@@ -43,6 +45,11 @@ import {
 	PROTOCOL_STREAM_OPEN_PROPERTY,
 	RESUME_MODULE_ATTRIBUTE,
 } from '@markless/web/fns/container-region';
+import {
+	createCompiledRecordTable,
+	type CompiledRecordTable,
+} from '../../../../serializer/src/protocol-compiled-records-encode.ts';
+import type { CompiledRecordSource } from '../../../../serializer/src/protocol-compiled-records.ts';
 import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol-shared-instances.ts';
 import {
 	installKeepParts,
@@ -53,31 +60,44 @@ import {
 	PROTOCOL_VARY_TEXT,
 } from '@markless/web/fns/keep-parts';
 import {
+	MARKLESS_DEV_STALE_CODE_PROPERTY,
 	normalizeMarklessDevError,
 	renderMarklessDevErrorDocument,
 } from '@markless/bundler/dev-error';
 import { __marklessDebugBootstrapSource } from '../../../../web/src/debug-channel.ts';
+import { renderPageValues } from '../../../../web/src/render-page-values.ts';
+import { PAGE_BUILD_ATTRIBUTE, type PageValues } from '@markless/web/fns/page-values-protocol';
+import { HELD_REFERENCES, HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER } from '@markless/web/held-script';
 import { appendModulePreloads, listenForLinkIntent } from '../link-intent.ts';
 import {
+	LINK_BRIDGE_BUILT_ATTRIBUTE,
 	LINK_BRIDGE_SCRIPT_ATTRIBUTE,
 	LINK_TABLE_SCRIPT_ATTRIBUTE,
 	linkBridgeModulePath,
 } from './link-bridge-module.ts';
 import { documentHandlersMessage } from './document-handlers.ts';
 import { fetchFilesAtIdle } from './idle-files.ts';
-import { createPageHttp } from './page-http.ts';
+import {
+	answerAskedValues,
+	askedGraphNodeIds,
+	asksForValues,
+	valuesAddress,
+	visitPage,
+} from './asked-values.ts';
+import { createPageHttp, pageReadsVisitor } from './page-http.ts';
 import {
 	MARKLESS_NAV_SETTLE_DEADLINE_MS,
 	MARKLESS_NAV_SWAP_DEADLINE_MS,
 } from '../../navigation-timing.ts';
 import { MARKLESS_ROUTER_RENDERED_EVENT } from '../../route-state.ts';
-import { fragmentPage, placePage, splitPageHtml, type PageHtml } from './page-region.ts';
+import { fragmentPage, placePage, splitPageHtml, withoutHeldTexts, type PageHtml } from './page-region.ts';
 import {
 	FRAGMENT_APPEND_END,
 	FRAGMENT_GUESS_BUDGET_BYTES,
 	FRAGMENT_HOVER_DWELL_MS,
 	FRAGMENT_IDLE_BYTES_PER_SECOND,
 	FRAGMENT_IDLE_FRAGMENTS,
+	FRAGMENT_PRESS_HOLD_MS,
 	FRAGMENT_IDLE_MEASURED_BYTES,
 	FRAGMENT_IDLE_FRAGMENT_BYTES,
 	FRAGMENT_IDLE_FRAGMENT_DECODED_BYTES,
@@ -90,6 +110,8 @@ import {
 	STYLESHEET_KEY_ATTRIBUTE,
 	checkBridgeMove,
 	fragmentPageUrl,
+	HEAD_TEXT_CHARS,
+	headTextName,
 	runFragmentNavigation,
 	startFragmentNavigation,
 	watchViewport,
@@ -97,6 +119,8 @@ import {
 } from '../fragment-navigation.ts';
 import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
+import { updateQueryInPlace } from '../query-in-place.ts';
+import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/page-url-follow.ts';
 import {
 	prefetches,
 	prefetchPolicy,
@@ -120,8 +144,12 @@ export interface ServerEntryOptions {
 	readonly routeSsrModulePreloads?: Record<string, readonly ModulePreloadInput[]>;
 	// Per route: the built chunk holding its resume module and the export that evaluates it; the route script carries it.
 	readonly routeResumeModules?: Readonly<Record<string, readonly string[]>>;
+	// The compiled records each route's code holds, by the key its pages name them under.
+	readonly compiledRecords?: () => Promise<CompiledRecordsAsset | undefined>;
 	// Preloaded low priority after the page's markup, apart from the resume module, before a press can need them.
 	readonly routeIdleModulePreloads?: Readonly<Record<string, readonly string[]>>;
+	// What fills in a page that names its compiled records: only a page moved to in place does.
+	readonly routeRecordsModulePreloads?: Readonly<Record<string, readonly string[]>>;
 	// Files a landing's first-render code needs, linked after its code.
 	readonly routeFilePreloads?: Readonly<Record<string, readonly { readonly href: string }[]>>;
 	// Files a page's controls read, fetched at idle when the connection allows: [href, bytes], in the order of the controls.
@@ -155,6 +183,8 @@ export interface ServerEntryOptions {
 	readonly fragmentSwapModules?: FragmentSwapModules;
 	// The relay that fetches them, minified by the build (the source form serves otherwise).
 	readonly fragmentPressSource?: string;
+	// What a page updated in place by a query-only navigation serves ahead of the link bridge, minified the same way.
+	readonly fragmentInPlaceSource?: string;
 	// The inline half of fragment navigation, minified by the build (the source form serves otherwise).
 	readonly fragmentNavigationSource?: string;
 	// The half of fragment navigation the bridge loads on the first link intent or at idle, minified the same way.
@@ -182,6 +212,7 @@ interface SsrArtifact {
 	readonly inlineResumerSources?: SsrRenderArtifact['inlineResumerSources'];
 	readonly headInjections?: ReadonlyArray<RenderHeadInjection>;
 	readonly storageSeeds?: SsrRenderArtifact['storageSeeds'];
+	readonly serverOnlyPropReads?: Parameters<typeof pageReadsVisitor>[0];
 }
 
 /** The page module export, added by the build, holding the text of the stylesheets its route links. */
@@ -218,6 +249,10 @@ export type LinkBridgeOptions = Pick<
 	| 'fragmentNavigationViewportSource'
 	| 'routeFileIds'
 > & {
+	// Whether the document's head may carry a text a page fetch would name.
+	readonly headTexts?: boolean;
+	// Whether any route's pages may name records.
+	readonly records?: boolean;
 	// The build computes the bridge outside the bundle, where markless()'s debug define does not reach.
 	readonly debug?: boolean;
 };
@@ -235,6 +270,8 @@ function fragmentBridgeFor(
 				viewportSource:
 					options.fragmentNavigationViewportSource ?? watchViewport.toString(),
 				prefetch: prefetchPolicy(options.prefetch),
+				headTexts: options.headTexts ?? true,
+				records: options.records ?? true,
 				pages: manifest.routes.map((route) => route.pathname.replace(/:[^/]+/g, ':')),
 			}
 		: undefined;
@@ -316,7 +353,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const requestUrl = new URL(request.url);
 		const fragmentUrl = fragmentNavigation ? fragmentPageUrl(requestUrl) : undefined;
 		const fragment = fragmentUrl !== undefined;
-		const url = fragmentUrl ?? requestUrl;
+		const values = valuesAddress(requestUrl);
+		if (values && !asksForValues(request)) return visitPage(values.page);
+		const url = values?.page ?? fragmentUrl ?? requestUrl;
 		const match = matchRouteManifest(url.pathname, manifest);
 		// Under the endpoint prefix only a page file in pages/api/ answers; a root catch-all never does.
 		if (
@@ -424,6 +463,24 @@ export function createServerEntry(options: ServerEntryOptions) {
 			url: new URL(url),
 			status,
 		};
+		const values = valuesAddress(new URL(request.url));
+		if (values) {
+			const renderSsr = pageModule.default?.renderSsr ?? pageModule.marklessRenderSsr;
+			const graphNodeIds = askedGraphNodeIds(values.names);
+			if (!renderSsr || !graphNodeIds) return new Response('Bad request', http.commit(400, {}));
+			// The page's own load with the same request: it answers only what that load would put in the payload.
+			const settled = await renderPageValues((pageModule.default?.renderSsr ? pageModule.default : { renderSsr }) as never, { cookie, props: pageProps, graphNodeIds });
+			const build = (await options.compiledRecords?.())?.builds[file];
+			const answer: PageValues = {
+				address: pageProps.url.pathname + pageProps.url.search,
+				...(build ? { build } : {}),
+				values: settled,
+			};
+			const committed = http.commit(status, {});
+			// Whatever type the page names is its document's.
+			committed.headers.set('content-type', 'application/json;charset=utf-8');
+			return answerAskedValues(url, new Response(JSON.stringify(answer), committed));
+		}
 		const documentModule = options.documentModuleLoader
 			? ((await options.documentModuleLoader()) as DocumentModule)
 			: undefined;
@@ -440,9 +497,11 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const linkIntent = fragmentNavigation || prefetches(prefetchPolicy(options.prefetch));
 		// A document load or a fragment swap runs the destination's landing plan, not its client-navigation modules.
 		const destinationPreloads =
-			documentLoads || fragmentNavigation
-				? options.routeSsrModulePreloads
-				: options.routeModulePreloads;
+			fragmentNavigation
+				? arrivalPreloads(options)
+				: documentLoads
+					? options.routeSsrModulePreloads
+					: options.routeModulePreloads;
 		const pageArtifact = routedPageArtifact(
 			renderSsr,
 			baseArtifact,
@@ -453,6 +512,7 @@ export function createServerEntry(options: ServerEntryOptions) {
 					? { resume: options.routeResumeModules[file] }
 					: {}),
 			},
+			(await options.compiledRecords?.())?.builds[file],
 			options.navigationEntryPath,
 			(pageStylesheets(options, file) ?? []).map((href) =>
 				inlineStylesheets.injection(
@@ -496,6 +556,10 @@ export function createServerEntry(options: ServerEntryOptions) {
 						source: options.idleFilesSource ?? fetchFilesAtIdle.toString(),
 					},
 			fragment ? undefined : options.routeFilePreloads?.[file],
+			fragmentBridge && options.resumeEntryPath
+				? updateQueryInPlaceScript(options)
+				: undefined,
+			request.headers.has(NITRO_PRERENDER_HEADER),
 		);
 		let rendersStorage = false;
 		const routedArtifact = {
@@ -509,21 +573,36 @@ export function createServerEntry(options: ServerEntryOptions) {
 				return output;
 			},
 		};
-		// A page that renders storage() depends on the visitor's cookies, with or without one: no shared cache may reuse it.
+		// A page that renders storage() or reads the request or middleware locals is the visitor's own: no shared cache may reuse it.
+		// The build's reads cover an arm that settles after the headers go out; the render's own reads cover the document.
+		const readsVisitor = pageReadsVisitor(baseArtifact?.serverOnlyPropReads);
 		const privateToVisitor = () => {
-			if (!rendersStorage) return;
+			if (!rendersStorage && !readsVisitor && !http.readVisitor()) return;
 			headers['cache-control'] = 'private';
 			headers.vary = headers.vary ? `${headers.vary}, cookie` : 'cookie';
 		};
+		// An answer refers only to what its asker holds; anything else would hold the swap until its file came.
+		const varyOn = (header: string) => (headers.vary = headers.vary ? `${headers.vary}, ${header}` : header);
+		const heldTexts = fragment ? request.headers.get(HELD_TEXTS_HEADER) : null;
+		if (heldTexts) varyOn(HELD_TEXTS_HEADER);
+		const recordsFiles = options.routeRecordsModulePreloads?.[file] ?? [];
+		const loadedFiles = fragment ? request.headers.get(RECORDS_HEADER)?.split(' ') : undefined;
+		const holdsRecords = recordsFiles.length > 0 && recordsFiles.every((href) => loadedFiles?.includes(href));
+		if (holdsRecords) varyOn(RECORDS_HEADER);
 		const renderOptions = {
 			cookie,
+			arrives: fragment,
+			holds: heldTexts,
+			compiledRecords: holdsRecords ? await routeCompiledRecords(options, file) : undefined,
 			// A page the build renders ahead of time shows each saved storage() value before its first frame.
 			...(!fragment && request.headers.has(NITRO_PRERENDER_HEADER) && { storagePaint: { page: url.pathname } }),
 			props: pageProps,
 			resumeModuleUrl: options.resumeEntryPath ?? baseArtifact?.resumeModuleUrl,
 			modulePreloads: (html: string, resumes: boolean) =>
 				landingModulePreloads(
-					resumes ? options.routeSsrModulePreloads?.[file] : undefined,
+					resumes
+						? (fragment ? arrivalPreloads(options) : options.routeSsrModulePreloads)?.[file]
+						: undefined,
 					linkBridges?.[html.includes('href="#/') ? 1 : 0],
 				),
 		};
@@ -534,20 +613,31 @@ export function createServerEntry(options: ServerEntryOptions) {
 			(fragmentNavigation && !fragment ? servedHtmlAttributesScript() : '') +
 			(fragment ? '' : (options.importMap ?? ''));
 
+		const lean = (shell: string): string => {
+			const held = fragment && request.headers.get(HEAD_TEXTS_HEADER);
+			if (!held) return shell;
+			const named = withoutHeldTexts(shell, new Set(held.split(',')), HEAD_TEXT_ATTRIBUTE, headTextName, HEAD_TEXT_CHARS);
+			if (!named.left.length) return shell;
+			headers[HEAD_TEXTS_HEADER] = named.left.join();
+			varyOn(HEAD_TEXTS_HEADER);
+			return named.shell;
+		};
+
 		// Blocking opt-out: the pre-T107 whole-page await.
 		if (options.render === 'blocking') {
 			const pageHtml = splitPageHtml(
 				await renderToString(routedArtifact as never, renderOptions),
 			);
-			privateToVisitor();
 			const shell = await renderDocumentShell(
 				documentModule,
 				pageProps,
 				pageHtml.headHtml,
 				headStart,
 			);
+			privateToVisitor();
+			const leanShell = lean(shell);
 			return new Response(
-				wholeDocument(shell, pageHtml, fragment, documentLoads),
+				wholeDocument(leanShell, pageHtml, fragment, documentLoads),
 				http.commit(status, headers),
 			);
 		}
@@ -557,7 +647,6 @@ export function createServerEntry(options: ServerEntryOptions) {
 		// deadline render inline; the rest flush @pending and settle on the
 		// same open response.
 		const stream = await renderToStream(routedArtifact as never, renderOptions);
-		privateToVisitor();
 		const pageHtml = splitPageHtml(stream.shell);
 		const shell = await renderDocumentShell(
 			documentModule,
@@ -565,16 +654,18 @@ export function createServerEntry(options: ServerEntryOptions) {
 			pageHtml.headHtml,
 			headStart,
 		);
+		privateToVisitor();
+		const leanShell = lean(shell);
 		if (stream.pendingArmCount === 0) {
 			return new Response(
-				wholeDocument(shell, pageHtml, fragment, documentLoads),
+				wholeDocument(leanShell, pageHtml, fragment, documentLoads),
 				http.commit(status, headers),
 			);
 		}
 		const placed = placePage(shell, DOCUMENT_CHILDREN_PLACEHOLDER, pageHtml);
 		// A fragment is a whole region document first; each settled arm then follows on its own, delimited.
 		const prefix = fragment
-			? fragmentDocument(shell, pageHtml, documentLoads) + FRAGMENT_REGION_END
+			? fragmentDocument(leanShell, pageHtml, documentLoads) + FRAGMENT_REGION_END
 			: placed.prefix;
 		const suffix = fragment ? '' : placed.suffix;
 		const appendEnd = fragment ? FRAGMENT_APPEND_END : '';
@@ -722,6 +813,7 @@ function routedPageArtifact(
 	baseArtifact: SsrArtifact | undefined,
 	pageProps: PageComponentProps,
 	route: RouteScript,
+	build: string | undefined,
 	navigationEntryPath: string | undefined,
 	stylesheetInjections: ReadonlyArray<RenderHeadInjection>,
 	documentHeadInjections: ReadonlyArray<RenderHeadInjection> = [],
@@ -733,6 +825,9 @@ function routedPageArtifact(
 	idlePreloads?: readonly string[],
 	idleFiles?: { readonly files: readonly (readonly [string, number])[]; readonly source: string },
 	filePreloads?: readonly { readonly href: string }[],
+	// The script a page the build updates in place for a query-only navigation serves ahead of the link bridge.
+	queryInPlace?: string,
+	writtenAtBuild = false,
 ) {
 	// The document's own injections (dev links its scoped-style closure there) come first: the shell's CSS precedes the page's.
 	const headInjections = dedupeHeadLinks([
@@ -752,7 +847,7 @@ function routedPageArtifact(
 			if (!output) return { html: '' };
 			const routeScript =
 				output.state || output.view
-					? renderRouteScript(route) +
+					? renderRouteScript(route, build) +
 						renderFilePreloads(filePreloads) +
 						renderIdlePreloadLinks(idlePreloads) +
 						renderIdleFiles(idleFiles)
@@ -768,15 +863,20 @@ function routedPageArtifact(
 						fragment,
 						output.html.includes('href="#/'),
 						linkBridgePaths,
+						writtenAtBuild,
 					)
 				: '';
 			const press = fragment && swapModules ? swapModulesAtPress(output, swapModules) : '';
+			const inPlace =
+				queryInPlace && (output as { readonly queryInPlace?: true }).queryInPlace
+					? queryInPlace
+					: '';
 			const stateWithProps = withPagePropsCell(output.state, pageProps);
-			return routeScript || linkBridge || press || stateWithProps !== output.state
+			return routeScript || linkBridge || press || inPlace || stateWithProps !== output.state
 				? {
 						...output,
 						state: stateWithProps,
-						html: `${output.html}${routeScript}${linkBridge}${press}`,
+						html: `${output.html}${inPlace}${routeScript}${linkBridge}${press}`,
 					}
 				: output;
 		},
@@ -784,6 +884,18 @@ function routedPageArtifact(
 }
 
 type SwapModulesAtPress = { readonly modules: FragmentSwapModules; readonly source: string };
+
+function updateQueryInPlaceScript(options: ServerEntryOptions): string {
+	const args = [
+		options.resumeEntryPath,
+		PAGE_URL_FOLLOW_EXPORT,
+		CONTAINER_ATTRIBUTE,
+		REPLACE_ATTRIBUTE,
+		MARKLESS_ROUTER_RENDERED_EVENT,
+		PREFETCH_ATTRIBUTE,
+	].map((value) => JSON.stringify(value));
+	return `<script>(${options.fragmentInPlaceSource ?? updateQueryInPlace.toString()})(document,${args.join(',')})</script>`;
+}
 
 // Only a page whose render keeps state across a navigation names the swap's lazy modules and the relay that fetches them at a press.
 function swapModulesAtPress(output: RenderOutput, swap: SwapModulesAtPress): string {
@@ -1148,13 +1260,58 @@ function insertHeadHtml(documentHtml: string, headHtml: string): string {
 	return `${documentHtml.slice(0, headEnd)}${headHtml}${documentHtml.slice(headEnd)}`;
 }
 
+const arrivalPreloadsByOptions = new WeakMap<ServerEntryOptions, ServerEntryOptions['routeSsrModulePreloads']>();
+
+/** The code each route's page needs when it is moved to in place: its landing's, and what fills in its records. */
+function arrivalPreloads(options: ServerEntryOptions): ServerEntryOptions['routeSsrModulePreloads'] {
+	const { routeSsrModulePreloads: landing, routeRecordsModulePreloads: records } = options;
+	if (!landing || !records || Object.keys(records).length === 0) return landing;
+	let arrival = arrivalPreloadsByOptions.get(options);
+	if (!arrival) {
+		arrival = Object.fromEntries(
+			Object.entries(landing).map(([file, preloads]) => [
+				file,
+				[...preloads, ...(records[file] ?? []).map((href) => ({ href, records: true as const }))],
+			]),
+		);
+		arrivalPreloadsByOptions.set(options, arrival);
+	}
+	return arrival;
+}
+
+type CompiledRecordsAsset = {
+	readonly routes: Readonly<Record<string, readonly string[]>>;
+	readonly modules: Readonly<Record<string, CompiledRecordSource['sets']>>;
+	readonly builds: Readonly<Record<string, string>>;
+};
+
+const compiledRecordTables = new WeakMap<ServerEntryOptions, Map<string, Promise<CompiledRecordTable | undefined>>>();
+
+function routeCompiledRecords(
+	options: ServerEntryOptions,
+	file: string,
+): Promise<CompiledRecordTable | undefined> | undefined {
+	if (!options.compiledRecords) return undefined;
+	let tables = compiledRecordTables.get(options);
+	if (!tables) compiledRecordTables.set(options, (tables = new Map()));
+	let table = tables.get(file);
+	if (!table) {
+		table = options.compiledRecords().then((asset) => {
+			const keys = asset?.routes[file];
+			return keys && createCompiledRecordTable(keys.map((key) => ({ key, sets: asset.modules[key]! })));
+		});
+		tables.set(file, table);
+	}
+	return table;
+}
+
 interface RouteScript {
 	readonly file: string;
 	readonly resume?: readonly string[];
 }
 
-function renderRouteScript(route: RouteScript): string {
-	return `<script type="${ROUTE_SCRIPT_TYPE}">${escapeScriptJson(route)}</script>`;
+function renderRouteScript(route: RouteScript, build?: string): string {
+	return `<script type="${ROUTE_SCRIPT_TYPE}"${build ? ` ${PAGE_BUILD_ATTRIBUTE}="${build}"` : ''}>${escapeScriptJson(route)}</script>`;
 }
 
 // A page arrives in one round trip, so any link in it starts before first paint; an inert template holds the
@@ -1210,7 +1367,7 @@ function linkBridgeBody(
 	const fragmentNavigation = fragment !== undefined;
 	const fragmentSource = fragment
 		? `
-(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: FRAGMENT_PATH_PREFIX, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS}${inline ? `,${checkBridgeMove.toString()}` : ''});`
+(${fragment.source})(d,()=>${JSON.stringify(LINK_ATTRIBUTE)},${JSON.stringify(REPLACE_ATTRIBUTE)},${JSON.stringify(LINK_TABLE_SCRIPT_ATTRIBUTE)},(href)=>import(href),${'runPath' in page && page.runPath ? `()=>import(${JSON.stringify(page.runPath)}).then((m)=>m.default)` : `()=>Promise.resolve(${boundFragmentRun(fragment, documentLoads)})`},()=>(${prefetches(fragment.prefetch) ? escapeScriptJson({ code: [fragment.entry, ...fragment.entryImports], intent: fragment.prefetch.levels[0], heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER], hoverDwellMs: FRAGMENT_HOVER_DWELL_MS, requestPrefix: FRAGMENT_PATH_PREFIX, prefetchAttribute: PREFETCH_ATTRIBUTE, idleBytesPerSecond: FRAGMENT_IDLE_BYTES_PER_SECOND, idleMeasuredBytes: FRAGMENT_IDLE_MEASURED_BYTES }) : 'null'}),${MARKLESS_NAV_SETTLE_DEADLINE_MS},${FRAGMENT_IDLE_BYTES_PER_SECOND}${inline ? `,${checkBridgeMove.toString()}` : ''});`
 		: '';
 	const indexed =
 		!fragmentNavigation && linkIntent
@@ -1370,6 +1527,7 @@ function renderLinkBridgeScript(
 	fragment?: FragmentBridge,
 	hashLinks = false,
 	modulePaths?: readonly [string, string],
+	writtenAtBuild = false,
 ): string {
 	const debugBootstrap =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
@@ -1389,6 +1547,7 @@ function renderLinkBridgeScript(
 					indexedPreloads(intentPreloads),
 				)
 			: '';
+	const marks = LINK_BRIDGE_SCRIPT_ATTRIBUTE + (writtenAtBuild ? ` ${LINK_BRIDGE_BUILT_ATTRIBUTE}` : '');
 	const modulePath = modulePaths?.[hashLinks ? 1 : 0];
 	if (modulePath) {
 		const indexed = !fragment && intentPreloads ? indexedPreloads(intentPreloads) : undefined;
@@ -1396,7 +1555,7 @@ function renderLinkBridgeScript(
 			? ['0', escapeScriptJson(indexed.preloads), escapeScriptJson(indexed.destinations)]
 			: [];
 		// Async: a module script waits for every one before it, so the document's own scripts would wait on this low-priority download.
-		return `${debugBootstrap}${table}<script type="module" async ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}>${escapeInlineScript(`import b from${JSON.stringify(modulePath)};b(${args.join(',')})`)}</script>`;
+		return `${debugBootstrap}${table}<script type="module" async ${marks}>${escapeInlineScript(`import b from${JSON.stringify(modulePath)};b(${args.join(',')})`)}</script>`;
 	}
 	const body = linkBridgeBody(
 		resumeEntryPath,
@@ -1408,7 +1567,7 @@ function renderLinkBridgeScript(
 			hashLinks,
 		},
 	);
-	return `${debugBootstrap}${table}<script ${LINK_BRIDGE_SCRIPT_ATTRIBUTE}>${escapeInlineScript(`(()=>{const d=document,s=d.currentScript,r=s&&s.closest('[data-async-container]');if(!r)return;${body}
+	return `${debugBootstrap}${table}<script ${marks}>${escapeInlineScript(`(()=>{const d=document,s=d.currentScript,r=s&&s.closest('[data-async-container]');if(!r)return;${body}
 })();`)}</script>`;
 }
 
@@ -1419,6 +1578,8 @@ interface FragmentBridge {
 	readonly viewportSource: string;
 	readonly entryImports: readonly string[];
 	readonly prefetch: PrefetchPolicy;
+	readonly headTexts: boolean;
+	readonly records: boolean;
 	readonly pages: readonly string[];
 }
 
@@ -1435,8 +1596,20 @@ function boundFragmentRun(
 		: viewportPath
 			? `,()=>import(${JSON.stringify(viewportPath)}).then((m)=>m.default)`
 			: `,()=>Promise.resolve(${fragment.viewportSource})`;
-	return `(d,...a)=>(${fragment.runSource})(d,${escapeScriptJson({ ...fragmentConfig(fragment, documentLoads), strictMoves: !built })},...a${viewport})`;
+	const config = {
+		...fragmentConfig(fragment, documentLoads),
+		strictMoves: !built,
+		...(built ? {} : { devStaleCode: MARKLESS_DEV_STALE_CODE_PROPERTY }),
+	};
+	return `(d,...a)=>(${fragment.runSource})(d,${escapeScriptJson(config)},...a${viewport})`;
 }
+
+/** On a head script or style of an in-place answer: the name of the text its asker holds. */
+const HEAD_TEXT_ATTRIBUTE = 'data-markless-head-text';
+/** The names a page fetch says its document's head holds; on the answer, those it left out. */
+const HEAD_TEXTS_HEADER = 'x-markless-head-texts';
+/** The records files a page fetch says its browser has loaded. */
+const RECORDS_HEADER = 'x-markless-records';
 
 function fragmentConfig(
 	fragment: FragmentBridge,
@@ -1446,6 +1619,10 @@ function fragmentConfig(
 		entry: fragment.entry,
 		entryImports: fragment.entryImports,
 		swapModulesAttribute: SWAP_MODULES_SCRIPT_ATTRIBUTE,
+		heldTexts: [HELD_TEXTS_ATTRIBUTE, HELD_TEXTS_HEADER],
+		...(fragment.headTexts && { heldHead: [HEAD_TEXT_ATTRIBUTE, HEAD_TEXTS_HEADER, HEAD_TEXT_CHARS] }),
+		...(fragment.records && { recordsHeader: RECORDS_HEADER }),
+		heldReferences: HELD_REFERENCES,
 		linkAttribute: LINK_ATTRIBUTE,
 		prefetchAttribute: PREFETCH_ATTRIBUTE,
 		replaceAttribute: REPLACE_ATTRIBUTE,
@@ -1457,6 +1634,9 @@ function fragmentConfig(
 		retireProperty: CONTAINER_RETIRE_PROPERTY,
 		handlingProperty: CONTAINER_HANDLING_PROPERTY,
 		reaskProperty: CONTAINER_REASK_PROPERTY,
+		editedProperty: EDITED_FIELDS,
+		savesProperty: PAGE_SAVES,
+		builtAttribute: LINK_BRIDGE_BUILT_ATTRIBUTE,
 		sharedInstances: [PROTOCOL_SHARED_INSTANCES_PROPERTY, RESUME_MODULE_ATTRIBUTE],
 		streamExecutorGlobal: STREAM_ARM_EXECUTOR_GLOBAL,
 		streamedArmSelector: STREAMED_ARM_SELECTOR,
@@ -1482,6 +1662,7 @@ function fragmentConfig(
 		prefetchTtlMs: FRAGMENT_PREFETCH_TTL_MS,
 		heldChars: FRAGMENT_HELD_CHARS,
 		prefetchConnections: fragment.prefetch.concurrency,
+		pressHoldMs: FRAGMENT_PRESS_HOLD_MS,
 		guessBudget: fragment.prefetch.budget,
 		prefetchMarks: PREFETCH_MARKS,
 		strictMoves: false,

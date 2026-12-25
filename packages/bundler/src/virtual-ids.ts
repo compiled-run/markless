@@ -6,7 +6,11 @@ import { MARKLESS_BUILD_PREFIX } from './build/chunking.ts';
 import { symbolVirtualModuleSourceFile } from './source-module.ts';
 import { CLIENT_RENDER_DATA_ENTRY_KIND, MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import { triggerGroupVirtualModuleSourceFile } from './trigger-groups.ts';
-import type { MarklessEnvironment, MarklessVirtualModule } from './types.ts';
+import type {
+	MarklessEnvironment,
+	MarklessTransformManifest,
+	MarklessVirtualModule,
+} from './types.ts';
 import { MARKLESS_SCALAR_PLAN_SOURCE_QUERY } from './scalar-plan-source.ts';
 import {
 	isServedRenderDataRequest,
@@ -209,6 +213,19 @@ export function clientRouteArtifactReference(source: string): string {
 	].join('\n');
 }
 
+/**
+ * The route module of a page the browser never draws. Only a navigation that draws in the browser runs it, after the
+ * address names the page, so it loads that address from the server instead; a `#/` route loads its path below the app's base.
+ */
+export function clientRouteLoadsFromServer(): string {
+	return [
+		"const marklessRouteHash = location.hash.startsWith('#/') ? location.hash.slice(1) : undefined;",
+		"const marklessBase = new URL(import.meta.env.BASE_URL, location.origin).pathname.replace(/\\/$/, '');",
+		'location.replace(marklessRouteHash === undefined ? location.href : location.origin + marklessBase + marklessRouteHash);',
+		'export default new Promise(() => {});',
+	].join('\n');
+}
+
 export function sourceForSymbolVirtualImporter(importer: string | undefined): string | null {
 	if (!importer) return null;
 
@@ -317,6 +334,33 @@ export function emittedBundleModuleIds(bundle: Record<string, unknown>): Set<str
 		}
 	}
 	return ids;
+}
+
+// A source module Rolldown kept only for exports its file authored (a handler's `(await import(...)).fn()`) loads none of its symbols.
+export function withoutPlainExportOnlyOwners(
+	claims: ReadonlyMap<string, MarklessTransformManifest>,
+	bundle: Record<string, unknown>,
+): ReadonlyMap<string, MarklessTransformManifest> {
+	const renderedExports = new Map<string, ReadonlyArray<string>>();
+	for (const output of Object.values(bundle)) {
+		const chunk = output as {
+			readonly type?: unknown;
+			readonly modules?: Record<string, { readonly renderedExports?: ReadonlyArray<string> }>;
+		};
+		if (!chunk || chunk.type !== 'chunk' || !chunk.modules) continue;
+		for (const [id, module] of Object.entries(chunk.modules)) {
+			renderedExports.set(normalizeVirtualId(id), module.renderedExports ?? []);
+		}
+	}
+	return new Map(
+		[...claims].filter(([owner, manifest]) => {
+			const rendered = renderedExports.get(owner);
+			const plain = new Set(manifest.plainExports ?? []);
+			return (
+				!rendered?.length || plain.size === 0 || !rendered.every((name) => plain.has(name))
+			);
+		}),
+	);
 }
 
 export function resolveVirtualId(id: string) {

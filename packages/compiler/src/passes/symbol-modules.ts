@@ -17,6 +17,7 @@ import type {
 	LoweredStateWrite,
 	LoweredWriteThrough,
 	PlannedSymbol,
+	ReadAfterWriteDerive,
 	PlannedSymbolCrossModuleInline,
 	SemanticSharedDefinition,
 	RenderDataArtifact,
@@ -24,6 +25,7 @@ import type {
 	SemanticElementRosterCount,
 	SemanticElementRosterPosition,
 	SemanticGraphArtifact,
+	SemanticGraphInput,
 	SemanticMarkupChunk,
 	SemanticMarkupSlot,
 	SemanticGraphDependency,
@@ -41,6 +43,7 @@ import {
 	protocolElementHandleReadId,
 } from '@markless/serializer';
 import { marklessAttributeValue as attributeText } from '@markless/web/dom-attribute';
+import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import { unaddressableElementDiagnostics } from './element-address-diagnostics.ts';
 import type { SourceSpan } from '../diagnostics.ts';
 import { boundarySettleRecords, type BoundarySettleRecords } from './boundary-settle-records.ts';
@@ -50,10 +53,11 @@ import {
 	type ArmChildProp,
 	type ArmImportedInterfaces,
 } from './arm-child-content.ts';
-import { asNodes, getIdentifierName, isNode, type AnyNode } from '../ast/nodes.ts';
+import { asNodes, getIdentifierName, isNode, walkNode, type AnyNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import {
 	asyncComputedGraphNodeIds,
+	mayComeFromLoadedValue,
 	browserGraphReads,
 	browserReadPath,
 } from '../artifact-helpers/graph-paths.ts';
@@ -69,11 +73,14 @@ import {
 	type ForeignScopeRefusal,
 } from './foreign-scope.ts';
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
+import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
-import { componentsWithWidgets } from './semantic-graph/idle-records.ts';
+import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
+import { rootIdentifierOffset } from './semantic-graph/collect-expressions.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
+import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
 import {
 	buildResultImports,
 	buildResultReadNode,
@@ -132,8 +139,13 @@ import {
 	moduleScopeLines,
 	SSR_CALLBACKS_PROP_NAME,
 } from './public-render/shared.ts';
-import { captureSlotFoldsToConstant } from './symbol-resolver.ts';
-import { captureSlotReadInContext } from './capture-analysis.ts';
+import { captureSlotFoldsToConstant, rootIdentifierName } from './symbol-resolver.ts';
+import {
+	armsNeedTheTestedValue,
+	boundaryArmRendersInBrowserDiagnostic,
+	branchArmRendersInBrowserDiagnostic,
+} from './arm-renders-in-browser.ts';
+import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
 /**
@@ -150,6 +162,34 @@ export function armEscalationCandidateSiteIds(input: SymbolModulesInput): Readon
 			asyncComputedGraphNodeIds(input.semanticGraph),
 		).escalationCandidates.map((candidate) => candidate.branchSiteId),
 	);
+}
+
+/** The `@if`s a caller's changing prop opens in the browser: their flip symbols, and the chunks their arms render. */
+export function callerOpenedBranches(
+	input: Pick<SymbolModulesInput, 'semanticGraph' | 'symbolResolver' | 'renderData'> & {
+		readonly source?: Pick<SemanticGraphInput, 'importedModuleInterfaces' | 'routeRoot' | 'changingProps'>;
+	},
+): {
+	readonly symbolIds: ReadonlySet<string>;
+	readonly armChunks: ReadonlyArray<RenderDataArtifact['chunks'][number]>;
+} {
+	if (!input.source?.changingProps) return { symbolIds: new Set(), armChunks: [] };
+	const opened = renderBranchArms(
+		input as SymbolModulesInput,
+		asyncComputedGraphNodeIds(input.semanticGraph),
+	).escalationCandidates.filter((candidate) => candidate.decidedByProps);
+	const sites = new Set(opened.map((candidate) => candidate.branchSiteId));
+	const armChunks = new Set<RenderDataArtifact['chunks'][number]>();
+	const pending = (input.renderData?.branches ?? []).flatMap((branch) =>
+		sites.has(branch.branchSiteId) ? branch.armChunkIds : [],
+	);
+	for (const id of pending) {
+		const chunk = input.renderData?.chunks.find((candidate) => candidate.id === id);
+		if (!chunk || armChunks.has(chunk)) continue;
+		armChunks.add(chunk);
+		pending.push(...chunk.slots.flatMap(slotChunkIds));
+	}
+	return { symbolIds: new Set(opened.map((candidate) => candidate.symbolId)), armChunks: [...armChunks] };
 }
 
 export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtifact {
@@ -229,7 +269,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const boundaryArmsById = renderBoundaryArms(input.renderData, asyncComputedNodeIds);
 	const sourceFileName = input.source?.filename ?? 'markless-module.tsrx';
 	const authoredSource = input.source?.source ?? '';
-	const timerGlobals = repeatingTimerGlobals(input.source);
+	const timerGlobals = quietTurnGlobals(input.source);
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
 		(symbol) => {
 			if (unsupportedCaptureSymbolIds.has(symbol.id)) return [];
@@ -300,6 +340,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	const foreignScope = foreignFactoryScopeCarry(input, emittedModules, captureSlotsBySymbol);
 	const modules = foreignScope.modules;
 	const refusedRowItemNames = readOnlyRowWriteNames(input.semanticGraph);
+	const escalated = acceptedEscalations(input, branchArms.escalationCandidates, modules);
 
 	return {
 		passId: 'symbol-modules',
@@ -308,11 +349,17 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 			? { armEscalationCandidates: branchArms.escalationCandidates }
 			: {}),
 		...(branchArms.propDecided.length > 0
-			? { propDecidedBranches: branchArms.propDecided }
+			? {
+					propDecidedBranches: branchArms.propDecided.map((branch) =>
+						branch.browserRender === 'linked' && !escalated.has(branch.symbolId)
+							? { ...branch, browserRender: 'available' as const }
+							: branch,
+					),
+				}
 			: {}),
 		diagnostics: [
 			...input.captureAnalysis.diagnostics,
-			...withoutAcceptedArmRefusals(input, branchArms, modules),
+			...withoutAcceptedArmRefusals(branchArms.diagnostics, escalated),
 			...unaddressableElementDiagnostics(input),
 			...foreignScope.diagnostics,
 			...divergentModuleInstanceCarries(modules).map(divergentModuleInstanceDiagnostic),
@@ -332,6 +379,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 					),
 				),
 				elementHandleLocalNames(input.semanticGraph),
+				input.semanticGraph,
 			)
 				.filter(
 					(reference) =>
@@ -827,6 +875,8 @@ type UnresolvedGraphReference = {
 	 * advice.
 	 */
 	readonly moduleImport?: boolean;
+	/** Whether the name is a plain local of a `shared()` factory in this file. */
+	readonly factoryLocal?: boolean;
 	/**
 	 * The cross-module shared() method splice this name came out of.
 	 *
@@ -942,6 +992,7 @@ function sharedInstanceLocalNames(
  */
 function unfilledCallbackSlotSources(
 	semanticGraph: SymbolModulesInput['semanticGraph'],
+	symbol: PlannedSymbol,
 ): ReadonlySet<string> {
 	const invocations = semanticGraph?.sharedCallbackInvocations ?? [];
 	if (invocations.length === 0) return new Set();
@@ -955,7 +1006,7 @@ function unfilledCallbackSlotSources(
 					binding.slotName === invocation.slotName,
 			)
 				? []
-				: [invocation.calleeSource],
+				: [callbackCalleeIn(symbol, invocation)],
 		),
 	);
 }
@@ -979,7 +1030,12 @@ function unresolvedGraphReferences(
 	moduleDeclaredNames: ReadonlySet<string>,
 	moduleImportNames: ReadonlySet<string> = new Set(),
 	elementHandleNames: ReadonlySet<string> = new Set(),
+	semanticGraph?: SymbolModulesInput['semanticGraph'],
 ): ReadonlyArray<UnresolvedGraphReference> {
+	const functionLocals = new Set(
+		(semanticGraph?.localBindings ?? []).flatMap((binding) => (binding.componentName ? [] : [binding.name])),
+	);
+	const aliasNames = new Set((semanticGraph?.aliases ?? []).map((alias) => alias.name));
 	const anyCrossModuleInline = symbols.some(
 		(symbol) => crossModuleInlineOf(symbol) !== undefined,
 	);
@@ -1036,6 +1092,26 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
+		// A module binding of the same name hides the gap: the copy would read that one instead.
+		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
+			(name) =>
+				!functionLocals.has(name) &&
+				!graphNames.has(name) &&
+				!aliasNames.has(name) &&
+				!sharedInstanceNames.has(name) &&
+				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+		);
+		if (factoryLocals.length > 0)
+			return [
+				...allowlisted.filter(({ name }) => !factoryLocals.includes(name)),
+				...factoryLocals.map((name) => ({
+					symbolId: emitted.symbolId,
+					kind: emitted.kind,
+					name,
+					factoryLocal: true,
+				})),
+			];
+
 		// The inversion. For an ordinary symbol the allowlist above is the whole
 		// report, because every name the compiler could have dropped is a name this
 		// module declares. A symbol that adopted a body from another file breaks
@@ -1084,6 +1160,18 @@ function unresolvedGraphReferences(
 				.map((name) => mark(name, true)),
 		];
 	});
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function factoryLocalsOf(
+	symbol: PlannedSymbol | undefined,
+	semanticGraph: SymbolModulesInput['semanticGraph'],
+): ReadonlyArray<string> {
+	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
+		return symbol.inlinedFactoryLocals ?? [];
+	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
+	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
 /** The cross-module inline mark a planned symbol carries, if its kind can carry one. */
@@ -1265,6 +1353,7 @@ function unresolvedGraphReferenceDiagnostic(
 	// Highest precedence: the other three describe a name this file declares, and
 	// none of them is true of a name that arrived from another file.
 	if (reference.crossModuleInline) return sharedMethodCrossModuleDiagnostic(reference, where);
+	if (reference.factoryLocal === true) return factoryLocalReferenceDiagnostic(reference);
 	if (reference.rowLocal === true) return rowLocalReferenceDiagnostic(reference, where);
 	if (reference.sharedInstance === true)
 		return sharedInstanceReferenceDiagnostic(reference, where);
@@ -1289,6 +1378,26 @@ function unresolvedGraphReferenceDiagnostic(
 			},
 			{
 				message: `Or assign a shape the compiler already lowers: a direct read (\`${reference.name}.<field>\`), a field of the event (\`event.currentTarget.value\`), or that read passed straight to an imported or global call (\`Number(${reference.name}.<field>)\`).`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
+	};
+}
+
+function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
+	const name = reference.name;
+	return {
+		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
+		severity: 'error',
+		phase: 'public-render',
+		passId: 'symbol-modules',
+		artifactKeys: ['symbolModules'],
+		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
+		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		suggestions: [
+			{
+				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
@@ -1581,30 +1690,36 @@ type ArmPartsContext = {
 	readonly refusals?: ArmRefusal[];
 };
 
-// An arm a page re-render answers ships, so its refusal goes; the warning that it renders in the browser stays.
-function withoutAcceptedArmRefusals(
+// The branches a page re-render answers, which this compile's link step therefore ships a flip for.
+function acceptedEscalations(
 	input: SymbolModulesInput,
-	branchArms: Pick<ReturnType<typeof renderBranchArms>, 'diagnostics' | 'escalationCandidates'>,
+	escalationCandidates: ReadonlyArray<ArmEscalationCandidate>,
 	modules: ReadonlyArray<GeneratedSymbolModule>,
-): ReadonlyArray<SymbolModulesDiagnostic> {
+): ReadonlySet<string> {
 	// A render module withheld for the render plan's own error leaves that error as the one to fix.
 	const planRefused =
 		input.publicRenderPlan?.diagnostics.some((diagnostic) => diagnostic.severity === 'error') ??
 		false;
 	if (
-		branchArms.escalationCandidates.length === 0 ||
+		escalationCandidates.length === 0 ||
 		(!input.publicRenderModule?.renderDataModuleSource && !planRefused) ||
 		!input.semanticGraph ||
 		!prerenderInterfacesComplete({ semanticGraph: input.semanticGraph }, input.source ?? {})
 	)
-		return branchArms.diagnostics;
+		return new Set();
 	const emitted = new Set(modules.map((module) => module.symbolId));
-	const accepted = new Set(
-		branchArms.escalationCandidates
-			.filter((candidate) => !emitted.has(candidate.symbolId))
-			.map((candidate) => candidate.symbolId),
+	return new Set(
+		escalationCandidates.flatMap(({ symbolId }) => (emitted.has(symbolId) ? [] : [symbolId])),
 	);
-	return branchArms.diagnostics.filter(
+}
+
+// An arm a page re-render answers ships, so its refusal goes; the warning that it renders in the browser stays.
+function withoutAcceptedArmRefusals(
+	diagnostics: ReadonlyArray<SymbolModulesDiagnostic>,
+	accepted: ReadonlySet<string>,
+): ReadonlyArray<SymbolModulesDiagnostic> {
+	if (accepted.size === 0) return diagnostics;
+	return diagnostics.filter(
 		(diagnostic) =>
 			!(
 				diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED' &&
@@ -1655,17 +1770,20 @@ function renderBranchArms(
 						)
 					: undefined;
 			if (symbol) {
+				const site = input.semanticGraph?.branchSites.find(
+					(candidate) => candidate.id === branch.branchSiteId,
+				);
 				escalationCandidates.push({
 					branchSiteId: branch.branchSiteId,
 					symbolId: symbol.id,
+					...(armSeedsShared(input, branch) && { seedsShared: true as const }),
+					...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 				});
-				diagnostics.push(
-					branchArmRendersInBrowserDiagnostic(
-						branch,
-						armComponentNames(input, branch).map((name) => ({ detail: `<${name}>` })),
-						symbol.id,
-					),
-				);
+				const warning =
+					site && input.semanticGraph
+						? boundaryArmRendersInBrowserDiagnostic(site, input.semanticGraph, symbol.id)
+						: undefined;
+				if (warning) diagnostics.push(warning);
 			}
 			continue;
 		}
@@ -1698,15 +1816,16 @@ function renderBranchArms(
 						)
 					: undefined;
 			if (symbol) {
+				const componentName = renderData.chunks.find(
+					(chunk) => chunk.id === branch.armChunkIds[0],
+				)?.componentName;
 				const refused = branchArmUnsupportedDiagnostic(
 					branch,
 					refusals[0],
 					symbol.id,
 					input.semanticGraph,
+					componentName,
 				);
-				const componentName = renderData.chunks.find(
-					(chunk) => chunk.id === branch.armChunkIds[0],
-				)?.componentName;
 				const props = [
 					...new Set([
 						...branch.testReads.flatMap((read) =>
@@ -1720,30 +1839,60 @@ function renderBranchArms(
 					refused.severity === 'warning' &&
 					componentName !== undefined &&
 					rowListDeciders(branch, input.semanticGraph) !== null;
+				const escalatable =
+					refusals.length > 0 && refusals.every((refusal) => refusal.escalatable);
+				const browserRenders = decided && escalatable;
+				const rootsWidgets = escalatable && armRootsWidgets(input, branch);
+				const seedsShared = escalatable && armSeedsShared(input, branch);
+				// A prop some caller changes renders the arm in the browser, as a test over state does.
+				const rendersForCaller = browserRenders && callerChanges(input, componentName, props);
 				const diagnostic = decided
 					? { ...refused, decidedByProps: { componentName, props } }
 					: refused;
 				diagnostics.push(diagnostic);
 				if (decided)
-					propDecided.push({ componentName, props, symbolId: symbol.id, diagnostic });
+					propDecided.push({
+						componentName,
+						props,
+						symbolId: symbol.id,
+						diagnostic,
+						...(browserRenders && {
+							browserRender: rendersForCaller ? ('linked' as const) : ('available' as const),
+							...(rootsWidgets && { rootsWidgets: true as const }),
+							...(seedsShared && { seedsShared: true as const }),
+						}),
+					});
 				// Every refusal escalatable, or none: a branch that also holds a shape
 				// no re-render answers stays plainly refused. A refusal that only warns
 				// blocks no build, so its branch keeps shipping the plan it ships today.
-				if (
-					diagnostic.severity === 'error' &&
-					refusals.length > 0 &&
-					refusals.every((refusal) => refusal.escalatable)
-				) {
+				if (escalatable && (diagnostic.severity === 'error' || rendersForCaller)) {
+					const site = input.semanticGraph?.branchSites.find(
+						(candidate) => candidate.id === branch.branchSiteId,
+					);
 					const emptyArms = arms.flatMap((arm, index) => (arm?.length === 0 ? [index] : []));
 					escalationCandidates.push({
 						branchSiteId: branch.branchSiteId,
 						symbolId: symbol.id,
-						...(armRootsWidgets(input, branch) && { rootsWidgets: true as const }),
+						...(rootsWidgets && {
+							rootsWidgets: true as const,
+							componentName: site?.componentName ?? componentName,
+						}),
+						...(seedsShared && { seedsShared: true as const }),
+						...(armShowsKeptAsync(input, branch) && { showsKeptAsync: true as const }),
 						...(emptyArms.length > 0 && { emptyArms }),
+						...(rendersForCaller && { decidedByProps: true as const }),
 					});
-					diagnostics.push(
-						branchArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
-					);
+					const quiet =
+						(refusals.every((refusal) => refusal.runs !== undefined) &&
+							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
+						(site !== undefined &&
+							input.semanticGraph !== undefined &&
+							refusals.every((refusal) => refusal.runs === undefined) &&
+							armsNeedTheTestedValue(site, input.semanticGraph));
+					if (!quiet)
+						diagnostics.push(
+							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id, site?.keywordSpan),
+						);
 				}
 			}
 			continue;
@@ -1759,50 +1908,122 @@ function renderBranchArms(
 	return { armsBySite, diagnostics, escalationCandidates, propDecided };
 }
 
+// Whether some caller of the component changes one of these props, as far as the build told this compile.
+function callerChanges(
+	input: SymbolModulesInput,
+	componentName: string,
+	props: ReadonlyArray<string>,
+): boolean {
+	const changing = input.source?.changingProps;
+	if (changing !== true)
+		return props.some((prop) => changing?.[componentName]?.includes(prop) === true);
+	// The router renders a page anew rather than changing its props, unless a query-only navigation updates it in place.
+	const page =
+		input.source?.routeRoot === true &&
+		input.semanticGraph?.pageQueryInPlace !== true &&
+		input.semanticGraph?.components.some(
+			(component) => component.name === componentName && component.exportName === 'default',
+		);
+	return props.length > 0 && !page;
+}
+
 // Whether any arm renders a component that roots a widget, itself or through what it renders or is handed.
 function armRootsWidgets(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
 	const semanticGraph = input.semanticGraph;
-	const chunks = input.renderData?.chunks ?? [];
 	if (!semanticGraph) return false;
 	const widgets = componentsWithWidgets(semanticGraph, input.source?.importedModuleInterfaces);
+	return armRenders(input, branch, widgets, (component) => component.widgets === true);
+}
+
+// Whether any arm renders a component that seeds a shared() instance, itself or through what it renders or is handed.
+function armSeedsShared(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph) return false;
+	const seeding = componentsSeedingShared(semanticGraph, input.source?.importedModuleInterfaces);
+	return armRenders(input, branch, seeding, (component) => component.sharedSeeds === true);
+}
+
+// Whether any arm holds a @try, whose values the arm's own component keeps, or a component that resolves shared() ones.
+function armShowsKeptAsync(input: SymbolModulesInput, branch: RenderDataBranch): boolean {
+	const semanticGraph = input.semanticGraph;
+	if (!semanticGraph?.moduleGraphInterface.asyncPlanes?.async) return false;
+	const live = componentsWithLiveShared(semanticGraph, input.source?.importedModuleInterfaces);
+	return (
+		[...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => slot.kind === 'async') ||
+		armRenders(input, branch, live, (component) => component.liveShared === true)
+	);
+}
+
+function armRenders(
+	input: SymbolModulesInput,
+	branch: RenderDataBranch,
+	local: ReadonlySet<string>,
+	imported: (component: NonNullable<ReturnType<typeof importedEdgeComponent>>) => boolean,
+): boolean {
 	const interfaces = input.source?.importedModuleInterfaces;
+	return [...armSlots(input.renderData?.chunks ?? [], branch.armChunkIds)].some((slot) => {
+		if (slot.kind !== 'child-component') return false;
+		const edge = input.semanticGraph?.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
+		if (!edge?.importSource) return edge !== undefined && local.has(edge.childComponentName);
+		const component = importedEdgeComponent(edge, interfaces?.[edge.importSource]);
+		return component !== undefined && imported(component);
+	});
+}
+
+// Whether an arm holds a component at any depth: the only content that keeps something a new render loses.
+function armRunsComponents(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	armChunkIds: ReadonlyArray<string>,
+): boolean {
+	for (const slot of armSlots(chunks, armChunkIds))
+		if (slot.kind === 'child-component' || slot.kind === 'dynamic-host') return true;
+	return false;
+}
+
+function* armSlots(
+	chunks: ReadonlyArray<SemanticMarkupChunk>,
+	armChunkIds: ReadonlyArray<string>,
+): Generator<SemanticMarkupSlot> {
 	const seen = new Set<string>();
-	const pending = [...branch.armChunkIds];
+	const pending = [...armChunkIds];
 	while (pending.length > 0) {
 		const id = pending.pop()!;
 		if (seen.has(id)) continue;
 		seen.add(id);
 		for (const slot of chunks.find((chunk) => chunk.id === id)?.slots ?? []) {
-			if (slot.kind === 'child-component') {
-				const edge = semanticGraph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId);
-				const imported = edge?.importSource
-					? importedEdgeComponent(edge, interfaces?.[edge.importSource])
-					: undefined;
-				if (edge && (edge.importSource ? imported?.widgets === true : widgets.has(edge.childComponentName)))
-					return true;
-				if (slot.projectionChunkId) pending.push(slot.projectionChunkId);
-			} else if (slot.kind === 'branch') pending.push(...slot.armTemplateIds);
-			else if (slot.kind === 'repeat') pending.push(slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : []));
-			else if (slot.kind === 'async') pending.push(...Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : [])));
-			else if (slot.kind === 'dynamic-host') pending.push(slot.childChunkId);
+			yield slot;
+			pending.push(...slotChunkIds(slot));
 		}
 	}
-	return false;
 }
 
-// A computed counts as a prop when everything it derives from is one: `@if (from <= 0)` is decided by `from`.
-function readsOnlyProps(
-	graphNodeId: string,
+// The chunks a slot renders in the same component: arms, rows, projected children, an element's own content.
+export function slotChunkIds(slot: RenderDataArtifact['chunks'][number]['slots'][number]): ReadonlyArray<string> {
+	if (slot.kind === 'child-component') return slot.projectionChunkId ? [slot.projectionChunkId] : [];
+	if (slot.kind === 'branch') return slot.armTemplateIds;
+	if (slot.kind === 'repeat') return [slot.rowTemplateId, ...(slot.emptyTemplateId ? [slot.emptyTemplateId] : [])];
+	if (slot.kind === 'async') return Object.values(slot.armTemplateIds).flatMap((arm) => (arm ? [arm] : []));
+	return slot.kind === 'dynamic-host' ? [slot.childChunkId] : [];
+}
+
+// A computed over props counts as one, except an async one (a save or retry reads it again) or one over a query its page follows in place.
+export function readsOnlyCallerProps(
+	read: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> },
+	componentName: string | undefined,
 	semanticGraph: SemanticGraphArtifact | undefined,
 	seen = new Set<string>(),
 ): boolean {
-	if (graphNodeId.startsWith('prop:')) return true;
+	const { graphNodeId } = read;
+	if (graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)) {
+		const propPath = ownPropsPath(graphNodeId, read.path) ?? [];
+		return !semanticGraph || !readsFollowedPageQuery(propPath, componentName, semanticGraph);
+	}
 	if (seen.has(graphNodeId)) return false;
 	seen.add(graphNodeId);
 	const binding = semanticGraph?.graphBindings.find((candidate) => candidate.id === graphNodeId);
-	if (binding?.kind !== 'computed' || !binding.dependencies?.length) return false;
+	if (binding?.kind !== 'computed' || binding.async || !binding.dependencies?.length) return false;
 	return binding.dependencies.every((dependency) =>
-		readsOnlyProps(dependency.graphNodeId, semanticGraph, seen),
+		readsOnlyCallerProps(dependency, componentName, semanticGraph, seen),
 	);
 }
 
@@ -1841,52 +2062,23 @@ function readPropNames(
 	);
 }
 
-const BRANCH_ARM_RENDERS_IN_BROWSER_CODE = 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER' as const;
-
-function armComponentNames(input: SymbolModulesInput, branch: RenderDataBranch): string[] {
-	const edges = input.semanticGraph?.componentEdges ?? [];
-	return branch.armChunkIds.flatMap((chunkId) =>
-		(input.renderData?.chunks.find((chunk) => chunk.id === chunkId)?.slots ?? []).flatMap(
-			(slot) =>
-				slot.kind === 'child-component'
-					? (edges.find((edge) => edge.id === slot.componentEdgeId)?.childComponentName ??
-						[])
-					: [],
-		),
-	);
-}
-
-// Spec 12 D2: an arm the browser renders by running its components says so, with the restructure that avoids it.
-function branchArmRendersInBrowserDiagnostic(
+function refusedArmRendersInBrowserDiagnostic(
 	branch: RenderDataBranch,
 	refusals: ReadonlyArray<ArmRefusal>,
 	symbolId: string,
+	keywordSpan: SourceSpan | undefined,
 ): SymbolModulesDiagnostic {
-	const label = branch.kind === 'switch' ? '@switch' : '@if';
 	const names = [
 		...new Set(refusals.flatMap((refusal) => /^<([^>]+)>/.exec(refusal.detail)?.[1] ?? [])),
 	].map((name) => `<${name}>`);
 	names.push(...new Set(refusals.flatMap((refusal) => refusal.runs ?? [])));
-	const shown = names.length > 0 ? names.join(', ') : 'its components';
-	return {
-		code: BRANCH_ARM_RENDERS_IN_BROWSER_CODE,
-		severity: 'warning',
-		phase: 'public-render',
-		title: `This ${label} renders ${shown} in the browser when it changes`,
-		message: `when ${branch.testSource} changes, the browser renders this ${label}'s content by running ${shown}, instead of rebuilding it from compiled markup. Each time the content appears, ${shown} starts fresh: anything it kept from the last time it was shown is gone.`,
-		why: 'A flip rebuilds plain markup and value reads without running anything. Content that only running a component can produce is rendered in the browser the way the server rendered it, which loads that component and its records on the first flip.',
-		...(refusals[0]?.span ? { primarySpan: refusals[0].span } : {}),
-		passId: 'symbol-modules',
-		artifactKeys: ['renderData', 'symbolResolver', 'symbolModules'],
+	return branchArmRendersInBrowserDiagnostic({
+		kind: branch.kind,
+		testSource: branch.testSource,
+		shown: names,
+		span: refusals.find((refusal) => refusal.span)?.span ?? keywordSpan,
 		symbolId,
-		source: branch.testSource,
-		suggestions: [
-			{
-				message: `To keep ${shown} and what it holds across changes, render it outside the ${label} and hide it with an attribute instead.`,
-			},
-		],
-		docsUrl: `https://markless.dev/errors/${BRANCH_ARM_RENDERS_IN_BROWSER_CODE}`,
-	};
+	});
 }
 
 function branchArmUnsupportedDiagnostic(
@@ -1894,13 +2086,14 @@ function branchArmUnsupportedDiagnostic(
 	refusal: ArmRefusal | undefined,
 	symbolId: string,
 	semanticGraph: SemanticGraphArtifact | undefined,
+	componentName: string | undefined,
 ): SymbolModulesDiagnostic {
 	const label = branch.kind === 'switch' ? '@switch' : '@if';
 	const detail = refusal?.detail ?? 'it holds content that has no compiled markup';
 	// A prop is the caller's to change, and a caller that never changes it ships
 	// correctly today, so only a test this file can write blocks the build.
 	const decidedByProp = branch.testReads.every((read) =>
-		readsOnlyProps(read.graphNodeId, semanticGraph),
+		readsOnlyCallerProps(read, componentName, semanticGraph),
 	);
 	return {
 		code: 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
@@ -1916,7 +2109,7 @@ function branchArmUnsupportedDiagnostic(
 		source: branch.testSource,
 		suggestions: [
 			{
-				message: `Render the component outside the ${label} and hide it with the \`hidden\` attribute instead of the ${label}; or declare what it keeps in the component that owns the ${label} and read it inside the ${label}; or keep the ${label} content to plain elements, text, and state reads. Moving the ${label} into the component does not help: there it tests a prop, and a prop that changes is refused the same way.`,
+				message: `Keep the state that decides this ${label} in the component that holds the ${label}, not in a prop passed to it: the browser can then render the content each time it shows. If the component inside takes children or a function, also import it from its own file. Or keep the ${label} content to plain elements, text, and state reads. As a last resort, render the component outside the ${label} and hide it with the \`hidden\` attribute; hidden content stays in the page, with its elements and state.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
@@ -2582,7 +2775,7 @@ function emitSymbolModule(
 	renderData: SymbolModulesInput['renderData'],
 	omitAuthoredSource: boolean,
 	sourceFileName: string,
-	repeatingTimerGlobals: ReadonlySet<string>,
+	quietTurnGlobals: ReadonlySet<string>,
 ): GeneratedSymbolModule[] {
 	if (symbol.kind === 'sync-computed-derive') {
 		return [
@@ -2613,7 +2806,7 @@ function emitSymbolModule(
 		sourceFileName,
 		localNames,
 		usesArgumentVector,
-		repeatingTimerGlobals,
+		quietTurnGlobals,
 	});
 	if (!emitted) return [];
 
@@ -2623,6 +2816,14 @@ function emitSymbolModule(
 			kind: symbol.kind,
 			exportName: symbolExportName(symbol.id),
 			source: emitted.code,
+			...('readsAfterWrite' in symbol && symbol.readsAfterWrite
+				? {
+						symbolImports: symbol.readsAfterWrite.map(({ deriveSymbolId }) => ({
+							symbolId: deriveSymbolId,
+							localName: readAfterWriteDeriveName(deriveSymbolId),
+						})),
+					}
+				: {}),
 		},
 	];
 }
@@ -2681,31 +2882,14 @@ function isGraphReadExpression(node: AnyNode): boolean {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// DOM-binding emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2 —
-// the last of the low-risk emitters. This band builds nodes and prints them
-// through `emit-codegen.ts`; it calls nothing in the string-scanner band that
-// invariant 5 keeps alive until the stage's final unit.
-//
-// It is not the wired path. `emitDomBindingModule` below still emits the
-// spliced string the compiler ships, and `test/emit-dom-binding.test.ts` runs
-// both over the same symbols and records exactly where the printed bytes differ
-// from the spliced ones. The printer normalizes rather than preserves, so the
-// two are behaviorally equal and not byte-equal, and invariant 2 makes the swap
-// an owner-approved step rather than a side effect of this unit.
-//
-// This site synthesizes its whole module from render data — no authored text is
-// spliced into it — so the emitted source map is non-null and names the authored
-// file (invariant 3) but carries no segments. There is no honest mapping to
-// carry: the emitted `context.value` is not the authored expression's text.
-// ---------------------------------------------------------------------------
+// The module is built from render data, so its source map has no segments.
 
 export type DomBindingEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'dom-update' }>;
 	/** The authored file the binding was extracted from; names the map. */
 	readonly sourceFileName: string;
+	/** The value can be a loaded one, which a reload after a save paints again. */
+	readonly mayBeLoaded: boolean;
 };
 
 type DomUpdateTarget = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>['target'];
@@ -2714,7 +2898,7 @@ type DomTextTarget = Extract<DomUpdateTarget, { readonly kind: 'text' }>;
 /**
  * Build the print input for a DOM-binding module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -2748,7 +2932,7 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 					functionDeclarationNode(
 						exportName,
 						['context'],
-						[returnStatementNode(domJournalEntryNode(input.symbol))],
+						[returnStatementNode(domJournalEntryNode(input.symbol, input.mayBeLoaded))],
 					),
 				),
 			];
@@ -2761,20 +2945,12 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 	};
 }
 
-/** The printed DOM-binding module, with its source map (invariant 3). */
+/** The printed DOM-binding module, with its source map. */
 export function emitDomBindingModuleNodes(input: DomBindingEmissionInput): EmittedModule {
 	return printEmittedModule(buildDomBindingEmission(input));
 }
 
-/**
- * The one target shape that emits a runtime call instead of a journal entry.
- *
- * Stated separately from `emitDomBindingModule`'s inline condition rather than
- * extracted out of it: the string path stays byte-for-byte as it is until the
- * swap, so the two conditions are duplicated on purpose while parity is still
- * accumulating. `test/emit-dom-binding.test.ts` covers both branches on the
- * same fixtures, so a divergence between them fails a test rather than hiding.
- */
+/** The one target shape that emits a runtime call instead of a journal entry. */
 function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 	return (
 		target.kind === 'text' &&
@@ -2814,9 +2990,13 @@ function domTextLeafBody(exportName: string, hostNodeId: string): EmissionNode[]
 	];
 }
 
+// What a person changes on a form control: a write that may paint a loaded value names it, so a reload keeps a later edit.
+const PERSON_EDITED: ReadonlySet<string> = new Set(['value', 'checked', 'selected']);
+
 /** The AST twin of `domJournalEntryProperties`, property for property. */
 function domJournalEntryNode(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'dom-update' }>,
+	mayBeLoaded: boolean,
 ): EmissionNode {
 	const locator = domLocatorNode(symbol.hostNodeId);
 	const target = symbol.target;
@@ -2840,6 +3020,9 @@ function domJournalEntryNode(
 			propertyNode('locator', locator),
 			propertyNode('name', literalNode(target.name)),
 			propertyNode('value', domUpdateValueNode()),
+			...(mayBeLoaded && PERSON_EDITED.has(target.name)
+				? [propertyNode('graphNodeId', optionalMemberNode(memberChainNode('context.domUpdate'), 'graphNodeId'))]
+				: []),
 		]);
 	}
 
@@ -2968,7 +3151,7 @@ function authoredSourceLines(source: string, omit: boolean): string[] {
 export function canEmitBehaviorModule(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>,
 ): boolean {
-	if (symbol.moduleImport) return true;
+	if (symbol.moduleImport || symbol.moduleScopeFactory) return true;
 
 	return isInlineFunctionSource(symbol.functionSource);
 }
@@ -2979,25 +3162,6 @@ function isInlineFunctionSource(source: string): boolean {
 
 	return trimmed.includes('=>');
 }
-
-// ---------------------------------------------------------------------------
-// Behavior emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2.
-// This band builds nodes and prints them through `emit-codegen.ts`. It calls
-// nothing in the string-scanner band (`topLevelBinaryOperators` through
-// `sourceReferencesIdentifier`), which invariant 5 keeps alive until the
-// stage's final unit but which a migrated site may not call. The behavior
-// emitter never reached that band in the first place: its only authored input
-// is `functionSource`, which the text path splices whole.
-//
-// It is not yet the wired path. `emitBehaviorModule` above still produces the
-// bytes the compiler ships; `test/emit-behavior.test.ts` runs both paths over
-// the same inputs and records where the printed bytes differ from the spliced
-// ones. The printer normalizes rather than preserves, so the two are
-// behaviorally equal and not byte-equal, and invariant 2 makes the swap an
-// owner-approved step rather than a side effect of this unit.
-// ---------------------------------------------------------------------------
 
 export type BehaviorEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>;
@@ -3030,7 +3194,7 @@ export type BehaviorEmissionInput = {
 /**
  * Build the print input for a behavior module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -3115,7 +3279,7 @@ export function buildBehaviorEmission(input: BehaviorEmissionInput): EmissionPri
 	};
 }
 
-/** The printed behavior module, with its source map (invariant 3). */
+/** The printed behavior module, with its source map. */
 export function emitBehaviorModuleNodes(input: BehaviorEmissionInput): EmittedModule {
 	return printEmittedModule(buildBehaviorEmission(input));
 }
@@ -3254,22 +3418,6 @@ function behaviorModuleScopeCarry(input: BehaviorEmissionInput): {
 	};
 }
 
-// ---------------------------------------------------------------------------
-// State-initializer emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2.
-// This band builds nodes and prints them through `emit-codegen.ts`. It reaches
-// into nothing in the string-scanner band (lines "topLevelBinaryOperators
-// through sourceReferencesIdentifier"), which invariant 5 keeps alive until the
-// stage's final unit but which a migrated site may not call.
-//
-// It is not yet the wired path. `test/emit-state-initializer.test.ts` runs both
-// paths over the same inputs and records exactly where the printed bytes differ
-// from the spliced ones; the printer normalizes, so the two are behaviorally
-// equal and not byte-equal, and invariant 2 makes the swap an owner-approved
-// step rather than a side effect of this unit.
-// ---------------------------------------------------------------------------
-
 /** A component prop or graph value the initializer reads, before it becomes a graph read. */
 export type StateInitializerPropRead = {
 	readonly localName: string;
@@ -3292,7 +3440,7 @@ export type StateInitializerEmissionInput = {
 /**
  * Build the print input for a state-initializer module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -3369,7 +3517,7 @@ export function buildStateInitializerEmission(
 	};
 }
 
-/** The printed state-initializer module, with its source map (invariant 3). */
+/** The printed state-initializer module, with its source map. */
 export function emitStateInitializerModuleNodes(
 	input: StateInitializerEmissionInput,
 ): EmittedModule {
@@ -3514,7 +3662,7 @@ function sharedSeedValueNode(
 	return objectNode([spreadNode(read()), stringKeyPropertyNode(head, nested)]);
 }
 
-/** The printed shared-seed module, with its source map (invariant 3). */
+/** The printed shared-seed module, with its source map. */
 export function emitSharedSeedModuleNodes(input: SharedSeedEmissionInput): EmittedModule {
 	return printEmittedModule(buildSharedSeedEmission(input));
 }
@@ -3686,10 +3834,6 @@ function expressionFromSource(source: string, filename: string): EmissionNode {
 
 /**
  * The prop and graph-value reads a state initializer needs, as data.
- *
- * It decides which names the initializer mentions from the parsed tree rather
- * than from a text scan, because the scan lives in the band a migrated site may
- * not call.
  */
 export function stateInitializerReads(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'state-initializer' }>,
@@ -3901,10 +4045,7 @@ function declaredStatementNames(program: AnyNode): string[] {
  * Every identifier the tree mentions, excluding a non-computed member's
  * property name.
  *
- * That one exclusion is what `sourceReferencesIdentifier` approximates by
- * refusing a match preceded by a lone `.`; the tree states it exactly. Binding
- * positions are deliberately included, matching the text path, which appends a
- * selected declaration's whole source to the haystack.
+ * Binding positions are deliberately included.
  */
 function referencedIdentifierNames(root: AnyNode): Set<string> {
 	const names = new Set<string>();
@@ -3934,8 +4075,7 @@ function referencedIdentifierNames(root: AnyNode): Set<string> {
 }
 
 /**
- * The AST path's import dedupe. Same key as `uniqueModuleImports`, which sits
- * inside the scanner band a migrated site may not call.
+ * The import dedupe, with the same key as `uniqueModuleImports`.
  *
  * Every band's carry funnels through this or its twin, which is why the
  * type-only drop lives here rather than at each of the six selection sites.
@@ -3962,23 +4102,7 @@ function dedupeModuleImports(
 	return unique;
 }
 
-// ---------------------------------------------------------------------------
-// Sync computed derive emission — migrated to AST construction plus the printer
-// per `specs/framework/14-emission-codegen-migration.md` stage 1, sketch item 2.
-//
-// The authored derive function is parsed once, its dependency reads are
-// rewritten by *node identity* (invariant 6) rather than by span arithmetic over
-// the authored text, and the exported wrapper is printed through
-// `emit-codegen.ts` — which applies the TSRX-node assertion (invariant 4) and
-// the non-null source-map guard (invariant 3) at this site.
-//
-// The module frame around the printed function (imports, the `authoredSource`
-// export, the blank-line layout) is still assembled from lines. That is
-// deliberate: those pieces are produced by helpers shared with emitters this
-// unit does not own, and printing the whole module as one program would drop the
-// authored blank lines the printer does not preserve — a byte change beyond the
-// indentation difference this migration is scoped to.
-// ---------------------------------------------------------------------------
+// The module frame is assembled from lines, because printing it whole would drop the authored blank lines.
 
 /**
  * The authored derive source is a function *expression* (`() => ...`,
@@ -3995,9 +4119,8 @@ const DERIVE_SOURCE_FILENAME = 'markless-sync-computed-derive.ts';
 /**
  * The print input for one derive module's exported function.
  *
- * Exported so the site's focused test can run the foundation's determinism
- * helper (invariant 7: print twice, then reparse and reprint) against the exact
- * tree production builds.
+ * Exported so its test can run the determinism helper against the exact tree
+ * production builds.
  */
 export function syncComputedDeriveEmissionInput(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'sync-computed-derive' }>,
@@ -4110,8 +4233,7 @@ function syncComputedDeriveEmission(
 			],
 		},
 		// The tree's offsets are offsets into the wrapped text, so the map is
-		// built against that text. Naming the *authored* file at every print site
-		// is the separate source-map wiring unit in the campaign sketch.
+		// built against that text.
 		source: wrappedSource,
 		outputFileName: `${exportName}.js`,
 		site: {
@@ -4168,12 +4290,6 @@ function emitSyncComputedDeriveModule(
 /**
  * The names the emitted body actually refers to, used to decide which module
  * imports the emitted module still needs.
- *
- * This replaces a call into the string-scanner band (`sourceReferencesIdentifier`
- * scans the emitted text), which is why it is here rather than reusing it: the
- * campaign requires a migrated site to reach no scanner. Reading the tree is
- * also more accurate — a name that appears only inside a string literal is not a
- * reference, and the text scan counted it as one.
  *
  * Non-computed member properties and non-computed object keys are excluded: they
  * are names of properties, not references to bindings.
@@ -4351,6 +4467,14 @@ function rewriteDeriveReads(
 ): void {
 	if (dependencies.length === 0 && !rosterPosition && !rosterCount) return;
 
+	let bound: ReadonlySet<number> | undefined;
+	const namesLocal = (node: AnyNode) => {
+		const root = rootIdentifierOffset(node, wrappedSource);
+		if (root === null) return false;
+		bound ??= localNameStarts(wrappedSource);
+		return bound.has(root);
+	};
+
 	const visit = (
 		node: AnyNode,
 		parent: AnyNode | undefined,
@@ -4368,7 +4492,7 @@ function rewriteDeriveReads(
 			}
 		}
 		const dependency = matchingDependency(node, parent, dependencies, wrappedSource);
-		if (dependency && replace) {
+		if (dependency && replace && !namesLocal(node)) {
 			replace(deriveReadNode(dependency, captureSlots));
 			return;
 		}
@@ -4431,6 +4555,18 @@ function visitPropertyChildren(
 	});
 }
 
+/** Where the derive declares and uses the names it binds itself, which a state of the same name does not reach. */
+function localNameStarts(wrappedSource: string): ReadonlySet<number> {
+	const module = moduleSemantics(wrappedSource, DERIVE_SOURCE_FILENAME);
+	return new Set(
+		module.bindings.flatMap((binding) =>
+			binding.scope === module.rootScope
+				? []
+				: [...binding.declarations, ...binding.references.map(({ node }) => node)].map(({ start }) => start),
+		),
+	);
+}
+
 function matchingDependency(
 	node: AnyNode,
 	parent: AnyNode | undefined,
@@ -4442,7 +4578,10 @@ function matchingDependency(
 	const text = nodeText(node, wrappedSource);
 	if (text === null) return null;
 
-	return dependencies.find((dependency) => dependency.source === text) ?? null;
+	const written = dependencies.find((dependency) => dependency.source === text);
+	if (written || node.type === 'Identifier') return written ?? null;
+	const path = memberReadPath(node, { throughTypeAssertions: true });
+	return dependencies.find((dependency) => dependency.source === path) ?? null;
 }
 
 function nodeText(node: AnyNode, wrappedSource: string): string | null {
@@ -4499,6 +4638,7 @@ function constantCaptureSlotNode(slot: CaptureSlot): EmissionNode | null {
 
 // Null for anything emission cannot spell exactly; the capture read stays.
 function constantValueNode(value: unknown): EmissionNode | null {
+	if (value === undefined) return identifierNode('undefined');
 	if (value === null) return literalNode(null);
 	if (typeof value === 'string' || typeof value === 'boolean') return literalNode(value);
 	if (typeof value === 'number') return Number.isFinite(value) ? literalNode(value) : null;
@@ -4543,29 +4683,6 @@ function deriveReadNode(
 	});
 }
 
-// ---------------------------------------------------------------------------
-// Async-computed-runner emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2,
-// third emitter. Built the same way the state-initializer band above is built:
-// nodes go to `emit-codegen.ts` and come back printed, with a source map.
-//
-// This band calls nothing in the scanner band (`topLevelBinaryOperators`
-// through `sourceReferencesIdentifier`), which invariant 5 keeps alive until
-// stage 1's final unit but which a migrated site may not reach. Two string-path
-// helpers are therefore re-expressed here rather than shared:
-// `graphReadCallSource` and `uniqueModuleImports` are inside the band, and
-// `staticSourcePath` reaches it through `isIdentifierObjectKey`. The foundation's
-// `graphReadCall` and the band-free `dedupeModuleImports` and
-// `asyncRunnerDependencyBinding` below stand in for them, with the same
-// behavior.
-//
-// It is not yet the wired path. `emitAsyncComputedRunnerModule` stays the active
-// emitter; `test/emit-async-runner.test.ts` runs both over the same inputs and
-// records where the printed bytes differ from the spliced ones. Invariant 2
-// makes the swap an owner-approved step, not a side effect of this unit.
-// ---------------------------------------------------------------------------
-
 export type AsyncComputedRunnerEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'async-computed-runner' }>;
 	readonly captureSlots: ReadonlyArray<CaptureSlot>;
@@ -4596,7 +4713,7 @@ export type AsyncComputedRunnerEmissionInput = {
 /**
  * Build the print input for an async-computed-runner module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -4674,7 +4791,7 @@ export function buildAsyncComputedRunnerEmission(
 	};
 }
 
-/** The printed async-computed-runner module, with its source map (invariant 3). */
+/** The printed async-computed-runner module, with its source map. */
 export function emitAsyncComputedRunnerModuleNodes(
 	input: AsyncComputedRunnerEmissionInput,
 ): EmittedModule {
@@ -4911,13 +5028,24 @@ function asyncRunnerModuleScopeCarry(input: AsyncComputedRunnerEmissionInput): {
 	};
 }
 
+/** The runner of an async value the browser never runs: it asks the page's own address for the value instead. */
+export function emitPageReloadRunnerModule(symbolId: string, graphNodeId: string): string {
+	return [
+		'import { marklessAskPage } from "@markless/web/fns/ask-page";',
+		`export function ${symbolExportName(symbolId)}(context) {`,
+		`  return marklessAskPage(context, ${JSON.stringify(graphNodeId)});`,
+		'}',
+		'',
+	].join('\n');
+}
+
 function symbolExportName(symbolId: string): string {
 	const name = symbolId.replace(/[^$0-9A-Z_a-z]/g, '_');
 	if (/^[$A-Z_a-z]/.test(name)) return name;
 	return `_${name}`;
 }
 
-/** `dedupeModuleImports`' scanner-band twin; drops type-only imports the same way. */
+/** Drops type-only imports, as `dedupeModuleImports` does. */
 function uniqueModuleImports(
 	moduleImports: ReadonlyArray<SemanticModuleImport>,
 ): ReadonlyArray<SemanticModuleImport> {
@@ -4954,50 +5082,7 @@ function emitModuleImport(moduleImport: SemanticModuleImport): string {
 	return `import { ${moduleImport.importedName} as ${moduleImport.localName} } from ${source};`;
 }
 
-// ---------------------------------------------------------------------------
-// Arm emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 3 —
-// the two arm emitters, taken together because they emit the same module shape
-// over different arm data. This band builds nodes and prints them through
-// `emit-codegen.ts`; it calls nothing in the string-scanner band
-// (`topLevelBinaryOperators` through `sourceReferencesIdentifier`), which
-// invariant 5 keeps alive until the stage's final unit but which a migrated site
-// may not reach. Neither arm emitter reached that band on the text path either:
-// their only inputs are render data and `JSON.stringify`.
-//
-// It is not yet the wired path. `emitBranchUpdateModule` and
-// `emitAsyncBoundaryUpdateModule` above still produce the bytes the compiler
-// ships; `test/emit-arm-modules.test.ts` runs both paths over the same arms and
-// records where the printed bytes differ from the assembled ones. Invariant 2
-// makes the swap an owner-approved step, not a side effect of this unit.
-//
-// These two sites are assembled, not extracted: unlike every emitter migrated
-// before them, not one character of their output comes from authored text. The
-// arm HTML is render data, the selector and escaper helpers are the emitter's
-// own fixed code, and the graph reads are built from ids. Two consequences the
-// spec's map invariant does not anticipate, recorded here rather than papered
-// over:
-//
-//   - No printed node carries a span, so the emitted map has no segments. The
-//     DOM-binding band above reached the same state for the same reason; here it
-//     is total rather than near-total, since there is no authored expression
-//     behind the module at all.
-//   - `source` is therefore not recoverable from the symbol. `branch-update`
-//     carries `testSource`, but that text is not what the module emits — the
-//     emitted test is rebuilt from `testRead` ids — and `async-boundary-update`
-//     carries no source field whatsoever. Rather than pass a misleading
-//     substitute, both inputs take `authoredSource` explicitly: the authored
-//     module's own text, which is what `sourceFileName` already names and what
-//     the map's `sourcesContent` should therefore hold.
-//
-// The non-null-map guard (invariant 3) still runs, and still passes, but at
-// these two sites it proves less than it reads as: the `@tsrx/yuku` printer returns
-// a non-null map for an empty `source` too, so the guard cannot distinguish a
-// module whose source was threaded through from one whose source is absent. The
-// guard is kept because invariant 3 requires it and because it does catch a
-// print site that forgot `sourceMap` entirely.
-// ---------------------------------------------------------------------------
+// Arm modules are built from render data, so their source maps have no segments and the authored text is passed in.
 
 export type BranchUpdateEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'branch-update' }>;
@@ -5016,7 +5101,7 @@ export type BranchUpdateEmissionInput = {
 /**
  * Build the print input for a branch-update module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -5135,7 +5220,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 	};
 }
 
-/** The printed branch-update module, with its source map (invariant 3). */
+/** The printed branch-update module, with its source map. */
 export function emitBranchUpdateModuleNodes(input: BranchUpdateEmissionInput): EmittedModule {
 	return printEmittedModule(buildBranchUpdateEmission(input));
 }
@@ -5155,7 +5240,7 @@ export type AsyncBoundaryUpdateEmissionInput = {
  * Build the print input for an async-boundary-update module.
  *
  * Split from the print for the same reason `buildBranchUpdateEmission` is: the
- * determinism helper (invariant 7) needs the tree, and a real build must not pay
+ * determinism helper needs the tree, and a real build must not pay
  * for three prints and two reparses per symbol.
  */
 export function buildAsyncBoundaryUpdateEmission(
@@ -5295,7 +5380,7 @@ export function buildAsyncBoundaryUpdateEmission(
 	};
 }
 
-/** The printed async-boundary-update module, with its source map (invariant 3). */
+/** The printed async-boundary-update module, with its source map. */
 export function emitAsyncBoundaryUpdateModuleNodes(
 	input: AsyncBoundaryUpdateEmissionInput,
 ): EmittedModule {
@@ -5706,34 +5791,7 @@ function branchRowsFunctionNode(
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Value-expression emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 4 —
-// `emitSymbolModule`, the general path, together with the value-source cluster
-// it reaches: `supportedValueSource` through `binaryValueOperatorPrecedence`
-// (the spec measures that cluster at lines 1552-2107 of the 2,789-line
-// baseline; it sits at `supportedValueSource` .. `binaryValueOperatorPrecedence`
-// in this file today).
-//
-// The cluster's whole job is to re-derive, from characters, facts a parser
-// already knows: where a top-level operator is, which colon separates an object
-// key from its value, which comma is a real separator and which one is inside a
-// nested literal or a string. This band asks the parser instead. One parse of
-// the authored value source, one recursive walk that keeps the same support
-// envelope, and the printer supplies precedence, parentheses, and quoting.
-//
-// It is not the wired path. `supportedValueSource` and `eventWriteValueSource`
-// above still produce the bytes the compiler ships;
-// `test/emit-symbol-module.test.ts` runs both over the same value sources and
-// records exactly where the printed text differs from the spliced text.
-// Invariant 5 keeps the scanners alive until stage 1's final unit, and this band
-// calls none of them: the four predicates it needs (`isIdentifierObjectKey`'s
-// regex, `isSupportedObjectLiteralKey`'s three regexes,
-// `isSupportedStaticCallCallee`'s dotted-path regex, and the
-// `knownGlobalStaticCallRoots` set) are re-expressed inside the band rather
-// than shared, exactly as the async-runner band re-expresses its two.
-// ---------------------------------------------------------------------------
+// Reads are rewritten by node identity, so a name inside a string literal is never taken for a read.
 
 /** `foo` — the identifier shape `isIdentifierObjectKey` tests for. */
 const VALUE_IDENTIFIER_PATTERN = /^[$A-Z_a-z][$0-9A-Z_a-z]*$/;
@@ -5848,14 +5906,7 @@ export function buildValueExpressionEmission(
  * The AST twin of `eventWriteValueSource`: the supported envelope first, then
  * the identifier-rewrite fallback for everything else.
  *
- * The fallback is where the text path is least defensible. `replaceIdentifierPath`
- * matches on characters with only identifier-boundary guards, so it rewrites a
- * graph-read name that happens to appear inside a string literal, and it turns
- * an authored shorthand property `{ count }` into the syntactically invalid
- * `{ context.locals?.count }`. Rewriting by node identity (invariant 6) cannot do
- * either: a string literal is not an identifier node, and a shorthand property
- * is expanded to `count: <rewritten>` because that is what the tree says it is.
- * Both divergences are recorded in the parity test rather than hidden here.
+ * A shorthand property `{ count }` is expanded to `count: <rewritten>`.
  */
 export function buildEventWriteValueEmission(
 	input: ValueExpressionEmissionInput,
@@ -5907,7 +5958,7 @@ function valueExpressionProjection(
 	return { source, expression: only.expression };
 }
 
-/** The authored text a node spans, trimmed — the string the scanners compared. */
+/** The authored text a node spans, trimmed. */
 function valueNodeText(node: AnyNode, source: string): string {
 	const { start, end } = node;
 	if (typeof start !== 'number' || typeof end !== 'number') return '';
@@ -6041,7 +6092,6 @@ function localValueNode(text: string, localNames: ReadonlySet<string>): Emission
 	]);
 }
 
-/** The band-local twin of `staticSourcePath`, which reaches the scanner band. */
 function staticDottedPath(text: string): ReadonlyArray<string> | null {
 	const parts = text.split('.');
 	if (parts.length === 0) return null;
@@ -6283,7 +6333,7 @@ function binaryValueNode(
 
 /**
  * The AST twin of `spliceGraphReadsAndLocals` — rewriting by node identity
- * rather than by character search (invariant 6).
+ * rather than by character search.
  *
  * A node is rewritten when its own authored text is a recorded graph read's
  * source, outermost first, which is what the string path's longest-source-first
@@ -6385,65 +6435,7 @@ function rewriteGraphReadsAndLocals(
 	return rewritten as unknown as EmissionNode;
 }
 
-// ---------------------------------------------------------------------------
-// Event-handler emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 5:
-// "`emitEventHandlerModule`, the largest and riskiest: the span-splicing band at
-// lines 490-900, capture-slot substitution, and write lowering. This is the unit
-// that must also settle comment migration across a move."
-//
-// **Comment migration across a move is settled, and the answer is yes.** The
-// spec lists it as an open question because probe `p5c` has no recorded output
-// and the acceptance case printed without `attachComments`. Re-probed against
-// the installed the `@tsrx/yuku` printer while writing this band, and asserted in
-// `test/emit-event-handler.test.ts`: with `EMISSION_PARSE_OPTIONS`'
-// `attachComments: true`, the parser hangs each comment off the *node* it
-// belongs to, in that node's own `comments` array. Moving the node into a
-// synthesized `Program` moves the array with it, and `comments: 'all'` prints it
-// back in place. Three classes were checked — a leading line comment, a leading
-// block comment, and a trailing same-line comment — and all three survive the
-// move. The band relies on that: a node this walk *replaces* has its `comments`
-// carried onto the replacement (`carryEventHandlerComments`), because a
-// replacement is the one operation that would otherwise drop them.
-//
-// The emitter also *writes* two comments of its own, and both are built rather
-// than carried:
-//
-// - `/* scalar leaf marker: context.graph.update({ */` above a scalar-leaf
-//   export, through the foundation's `withLeadingBlockComment`. It is not
-//   decoration: `packages/bundler/test/rolldown.test.ts` asserts that a
-//   scalar-leaf symbol module still contains the text `context.graph.update({`,
-//   which after the leaf rewrite exists only inside this comment.
-// - `/* legacy callback binding was: const <p> = context.event; */` under each
-//   argument-vector parameter binding, through the band-local
-//   `withTrailingBlockComment`. The foundation owns only the leading form; the
-//   trailing form is `position: 'after'`, which the same printer accepts.
-//
-// Everything else here is the span-splicing band rebuilt as a tree walk. The
-// authored handler is parsed once, and reads, writes, capture-slot invocations,
-// and element-handle calls are rewritten by *node identity* (invariant 6) rather
-// than by the offset arithmetic `spliceEventHandlerBody` does over the authored
-// text. Outermost wins by construction: a rewritten node is not descended into,
-// which is what the string path's "drop every strictly nested span" filter
-// approximates.
-//
-// It is not the wired path. `emitEventHandlerModule` above still produces the
-// bytes the compiler ships, and `SYMBOL_MODULE_AST_KINDS` does not list these
-// two kinds; `test/emit-event-handler.test.ts` runs both paths over the same
-// symbols and names every class of byte difference between them. Invariant 2
-// makes the swap an owner-approved step rather than a side effect of this unit.
-//
-// The band calls nothing in the scanner band (`topLevelBinaryOperators` through
-// `sourceReferencesIdentifier`), which invariant 5 keeps alive until stage 1's
-// final unit. Three of that band's helpers are re-expressed here rather than
-// shared, exactly as the value band re-expresses its four: `isIdentifierObjectKey`
-// (as the value band's `VALUE_IDENTIFIER_PATTERN`, reused because a fourth copy
-// of one regex buys nothing), `compoundAssignmentOperator` (as
-// `EVENT_COMPOUND_ASSIGNMENT_OPERATORS`), and `sourceReferencesIdentifier` (as
-// `deriveReferencedIdentifierNames`, which reads the tree instead of scanning
-// emitted text and so does not count a name that appears only inside a string).
-// ---------------------------------------------------------------------------
+// packages/bundler/test/rolldown.test.ts looks for the `context.graph.update({` text of the scalar-leaf marker comment.
 
 export type EventHandlerEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>;
@@ -6482,14 +6474,17 @@ export type EventHandlerEmissionInput = {
 	readonly moduleImports?: readonly SemanticModuleImport[];
 	/** An attach behavior's parameter is its element, not an event. */
 	readonly parametersFrom?: 'element';
-	/** `repeatingTimerGlobals`: names a `setInterval` call reaches the browser's timer through; omitted means none. */
-	readonly repeatingTimerGlobals?: ReadonlySet<string>;
+	/** `quietTurnGlobals`: names a `setInterval` call or a `new EventSource`/`new WebSocket` reaches the browser's global through; omitted means none. */
+	readonly quietTurnGlobals?: ReadonlySet<string>;
 	/** The calls in this handler the build ran ahead of time; omitted means none. */
 	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
 /** The body of the `/* scalar leaf marker: ... *\/` comment, delimiters excluded. */
 const EVENT_SCALAR_LEAF_MARKER = ' scalar leaf marker: context.graph.update({ ';
+
+const FIELD_AT_EVENT_FN = 'marklessFieldAtEvent';
+const NOTE_FIELD_WRITES_FN = 'marklessNoteFieldWrites';
 
 /** The one import a scalar-leaf module carries. */
 const EVENT_SCALAR_WRITE_IMPORT: SemanticModuleImport = {
@@ -6536,6 +6531,15 @@ const EVENT_WALK_IGNORED_KEYS: ReadonlySet<string> = DERIVE_WALK_IGNORED_KEYS;
 
 type EventHandlerSymbol = EventHandlerEmissionInput['symbol'];
 
+/** Called with positional arguments rather than a browser event object: a callback prop, or an update moment's (element) and (element, snapshot). */
+function takesArgumentVector(symbol: EventHandlerSymbol): boolean {
+	return symbol.kind === 'callback-prop' || isUpdateMoment(symbol);
+}
+
+function isUpdateMoment(symbol: EventHandlerSymbol): boolean {
+	return symbol.kind === 'event-handler' && isUpdateMomentEvent(symbol.eventName);
+}
+
 type EventElementHandleCall = NonNullable<
 	Extract<PlannedSymbol, { readonly kind: 'event-handler' }>['elementHandleCalls']
 >[number];
@@ -6544,7 +6548,7 @@ type EventElementHandleCall = NonNullable<
  * Build the print input for one event-handler or callback-prop module.
  *
  * Split from the print so the site's focused test can run the foundation's
- * determinism helper (invariant 7) over the exact tree the emitter would print.
+ * determinism helper over the exact tree the emitter would print.
  * `null` is never returned today — both kinds always produce a module, as the
  * string path does — but the signature matches its sibling
  * `buildSymbolModuleEmission`, whose `null` means "no module for this symbol".
@@ -6562,15 +6566,17 @@ export function buildEventHandlerEmission(
 	};
 	const projection = eventHandlerProjection(symbol.source, input.sourceFileName);
 	// Every node with a span carries an offset into this one text, so it is what
-	// the print site hands the printer as its `source` (invariant 3).
+	// the print site hands the printer as its `source`.
 	const source = projection?.source ?? symbol.source;
 
 	const shownReads = symbol.kind === 'event-handler' ? symbol.shownReads : undefined;
+	const readsAfterWrite = symbol.readsAfterWrite;
 	const entryMarks = symbol.entryMarks;
 	const catchRunner = symbol.catchRunnerGraphNodeId;
 	const scalarLeaf =
 		input.captureSlots.length === 0 &&
 		!shownReads &&
+		!readsAfterWrite &&
 		!entryMarks &&
 		!catchRunner &&
 		!input.buildResultCalls?.length
@@ -6629,9 +6635,26 @@ export function buildEventHandlerEmission(
 			...buildResultImports(input.buildResultCalls ?? []),
 		].filter((moduleImport) => referenced.has(moduleImport.localName)),
 	);
+	const navigation = handleReadingNavigate(symbol, imports);
 
 	return {
 		program: moduleProgramNode([
+			...(navigation
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: AFTER_NAVIGATE_FN,
+							importedName: 'afterNavigate',
+							source: '@markless/web/fns/outliving-handles',
+						}),
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: ROUTER_NAVIGATE_FN,
+							importedName: navigation.importedName,
+							source: navigation.source,
+						}),
+					]
+				: []),
 			// Only a symbol that dispatches through a slot its own module resolved
 			// carries this import, so no other page pays for it.
 			...(referenced.has(ROW_ITEM_PATH_FN)
@@ -6688,12 +6711,30 @@ export function buildEventHandlerEmission(
 						}),
 					]
 				: []),
+			...(referenced.has(MESSAGE_SOURCE_FN)
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: MESSAGE_SOURCE_FN,
+							source: '@markless/web/fns/message-source',
+						}),
+					]
+				: []),
 			...(catchRunner
 				? [
 						moduleImportNode({
 							kind: 'named' as const,
 							localName: catchFn,
 							source: '@markless/web/fns/handler-catch',
+						}),
+					]
+				: []),
+			...(readsAfterWrite
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: READS_AFTER_WRITE_FN,
+							source: '@markless/web/fns/read-after-write',
 						}),
 					]
 				: []),
@@ -6729,10 +6770,32 @@ export function buildEventHandlerEmission(
 				}),
 			),
 			...declarationStatements,
+			...(symbol.seesFieldAtEvent
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: FIELD_AT_EVENT_FN,
+							source: '@markless/web/fns/field-at-event',
+						}),
+					]
+				: []),
+			...(symbol.notesFieldWrites
+				? [
+						moduleImportNode({
+							kind: 'named' as const,
+							localName: NOTE_FIELD_WRITES_FN,
+							source: '@markless/web/fns/field-writes',
+						}),
+					]
+				: []),
 			exportNamedDeclarationNode(
-				eventHandlerFunctionNode(exportName, isAsync, [
+				fieldAtEventNode(symbol, eventHandlerFunctionNode(exportName, isAsync, [
+					...(navigation ? [afterNavigateStatement(navigation.localName)] : []),
+					...(readsAfterWrite
+						? [readsAfterWriteStatement(readsAfterWrite, input.captureSlots)]
+						: []),
 					...(shownReads ? [shownReadsStatement(shownReads)] : []),
-					...(importedReference ? [] : eventHandlerParameterStatements(input)),
+					...(importedReference ? [] : eventHandlerParameterStatements(input, projection)),
 					...(entryMarks
 						? [
 								entryMarkCallStatement(ENTRY_MARK_START_FN, entryMarks),
@@ -6741,13 +6804,47 @@ export function buildEventHandlerEmission(
 								]),
 							]
 						: bodyStatements),
-				], symbol),
+				], symbol)),
 			),
 		]),
 		source: carried.source,
 		outputFileName: `${exportName}.js`,
 		site,
 	};
+}
+
+/**
+ * The router's `navigate` as the handler imports it, when the handler also reads an element handle:
+ * a handle read after `await navigate()` names the page the navigation shows, not the one it retired.
+ */
+function handleReadingNavigate(
+	symbol: EventHandlerEmissionInput['symbol'],
+	imports: ReadonlyArray<SemanticModuleImport>,
+): SemanticModuleImport | undefined {
+	if (!symbol.elementHandleReads?.length) return undefined;
+	return imports.find(
+		(moduleImport) =>
+			moduleImport.kind === 'named' &&
+			moduleImport.source === '@markless/router' &&
+			moduleImport.importedName === 'navigate',
+	);
+}
+
+/** `const navigate = (...args) => marklessAfterNavigate(context, marklessRouterNavigate(...args));` */
+function afterNavigateStatement(localName: string): EmissionNode {
+	const args = identifierNode('args');
+	return constDeclarationNode(localName, {
+		type: 'ArrowFunctionExpression',
+		id: null,
+		params: [{ type: 'RestElement', argument: args }],
+		body: callNode(identifierNode(AFTER_NAVIGATE_FN), [
+			identifierNode('context'),
+			callNode(identifierNode(ROUTER_NAVIGATE_FN), [{ type: 'SpreadElement', argument: args }]),
+		]),
+		expression: true,
+		async: false,
+		generator: false,
+	} as EmissionNode);
 }
 
 /**
@@ -6868,7 +6965,7 @@ function eventHandlerModuleScopeProjection(
 	};
 }
 
-/** The printed handler module, with its source map (invariant 3). */
+/** The printed handler module, with its source map. */
 export function emitEventHandlerModuleNodes(
 	input: EventHandlerEmissionInput,
 ): EmittedModule | null {
@@ -6918,6 +7015,33 @@ function eventHandlerFunctionNode(
 			],
 		},
 	};
+}
+
+// `function name(context) { return marklessFieldAtEvent(context, (context) => { ... }) }`.
+function fieldAtEventNode(symbol: EventHandlerSymbol, handler: EmissionNode): EmissionNode {
+	if (!symbol.seesFieldAtEvent) return handler;
+	return {
+		...handler,
+		async: false,
+		body: {
+			type: 'BlockStatement',
+			body: [
+				returnStatementNode(
+					callNode(identifierNode(FIELD_AT_EVENT_FN), [
+						symbol.notesFieldWrites
+							? callNode(identifierNode(NOTE_FIELD_WRITES_FN), [identifierNode('context')])
+							: identifierNode('context'),
+						{
+							...handler,
+							type: 'ArrowFunctionExpression',
+							id: null,
+							expression: false,
+						} as EmissionNode,
+					]),
+				),
+			],
+		},
+	} as EmissionNode;
 }
 
 // The relay's carrier says whether this owner still hears the browser's event; the handler then runs on that event.
@@ -7113,7 +7237,8 @@ function importedHandlerCallStatement(
 		? (projection.expression as unknown as EmissionNode)
 		: memberChainNode(symbol.source.trim());
 	const usesArguments =
-		symbol.kind === 'callback-prop' && (input.usesArgumentVector || parameters.length > 1);
+		(symbol.kind === 'callback-prop' && (input.usesArgumentVector || parameters.length > 1)) ||
+		isUpdateMoment(symbol);
 
 	return returnStatementNode(
 		callNode(
@@ -7139,10 +7264,13 @@ function importedHandlerCallStatement(
  * `const <p> = context.event;` per parameter, or the argument-vector form with
  * its legacy-binding note underneath.
  */
-function eventHandlerParameterStatements(input: EventHandlerEmissionInput): EmissionNode[] {
+function eventHandlerParameterStatements(
+	input: EventHandlerEmissionInput,
+	projection: EventHandlerProjection | null,
+): EmissionNode[] {
 	const { symbol } = input;
 	const parameters = symbol.parameters ?? [];
-	if (parameters.length === 0) return [];
+	if (parameters.length === 0 || takesPatternParameters(symbol, projection)) return [];
 
 	// The binder is not always visible here, so a callback prop tests for the
 	// argument vector at call time rather than being compiled for one route.
@@ -7160,6 +7288,7 @@ function eventHandlerParameterStatements(input: EventHandlerEmissionInput): Emis
 	return parameters.map((parameter, index) => {
 		if (input.parametersFrom === 'element')
 			return constDeclarationNode(parameter, memberChainNode('context.element'));
+		if (isUpdateMoment(symbol)) return constDeclarationNode(parameter, argumentAt(index));
 		if (symbol.kind !== 'callback-prop') {
 			return constDeclarationNode(parameter, memberChainNode('context.event'));
 		}
@@ -7233,7 +7362,65 @@ function eventHandlerAuthoredStatements(
 	// Narrowed by the handler's own bindings before the first statement is walked:
 	// a parameter or declaration named like the row local is that binding.
 	const rewrite = scopedEventHandlerRewrite(fn, eventHandlerRewrite(input, source), true);
-	return statements.map((statement) => rewriteEventHandlerNode(statement, undefined, rewrite));
+	return [
+		...(takesPatternParameters(symbol, projection)
+			? [patternParametersStatement(input, asNodes(fn.params), rewrite)]
+			: []),
+		...statements.map((statement) => rewriteEventHandlerNode(statement, undefined, rewrite)),
+	];
+}
+
+/** A parameter that is not a plain name; a callback prop's plain pattern is already one of its `parameters`. */
+function takesPatternParameters(
+	symbol: EventHandlerSymbol,
+	projection: EventHandlerProjection | null,
+): boolean {
+	return asNodes(eventHandlerFunctionExpression(projection)?.params).some(
+		(parameter) =>
+			parameter.type !== 'Identifier' &&
+			(symbol.kind !== 'callback-prop' || patternEvaluates(parameter)),
+	);
+}
+
+function patternEvaluates(pattern: AnyNode): boolean {
+	let evaluates = false;
+	walkNode(pattern, (node) => {
+		evaluates ||=
+			node.type === 'AssignmentPattern' || (node.type === 'Property' && node.computed === true);
+	});
+	return evaluates;
+}
+
+/** `const [<parameters>] = [<arguments>];`, which binds them as the call would. */
+function patternParametersStatement(
+	input: EventHandlerEmissionInput,
+	parameters: ReadonlyArray<AnyNode>,
+	rewrite: EventHandlerRewrite,
+): EmissionNode {
+	const args = memberChainNode('context.args');
+	const event = memberChainNode('context.event');
+	return {
+		type: 'VariableDeclaration',
+		kind: 'const',
+		declarations: [
+			{
+				type: 'VariableDeclarator',
+				id: {
+					type: 'ArrayPattern',
+					elements: parameters.map((parameter) =>
+						rewriteEventHandlerNode(parameter, undefined, rewrite),
+					),
+				},
+				init: isUpdateMoment(input.symbol)
+					? logicalNode('??', args, arrayNode([]))
+					: input.symbol.kind === 'callback-prop'
+						? logicalNode('??', args, arrayNode([event]))
+						: arrayNode([
+								input.parametersFrom === 'element' ? memberChainNode('context.element') : event,
+							]),
+			},
+		],
+	};
 }
 
 type EventHandlerRewrite = {
@@ -7255,7 +7442,7 @@ type EventHandlerRewrite = {
 	readonly claimedWrites: Set<LoweredStateWrite>;
 	readonly claimedHandleCalls: Set<EventElementHandleCall>;
 	readonly boundHandleNames: ReadonlySet<string>;
-	readonly repeatingTimerGlobals: ReadonlySet<string>;
+	readonly quietTurnGlobals: ReadonlySet<string>;
 	readonly buildResultCalls?: ReadonlyArray<BuildResultCall>;
 };
 
@@ -7269,6 +7456,9 @@ function eventHandlerRewrite(
 		symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'
 			? (symbol.elementHandleReads ?? [])
 			: [];
+	// A callback prop's parameters are its arguments, not a DOM event to read fields off.
+	const eventParameters =
+		takesArgumentVector(symbol) || input.parametersFrom === 'element' ? [] : parameters;
 
 	return {
 		source,
@@ -7277,15 +7467,10 @@ function eventHandlerRewrite(
 		valueSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
 		callbackSlots: input.captureSlots.filter(callbackCaptureSlot),
 		unfilledCallbackSlotSources: input.unfilledCallbackSlotSources ?? new Set(),
-		eventParameters: parameters,
+		eventParameters,
 		writeValueInput: {
 			valueSource: undefined,
-			// `spliceEventHandlerBody` blanks the parameters for a callback prop's
-			// writes, because a callback prop has no DOM event to read fields off.
-			eventParameters:
-				symbol.kind === 'callback-prop' || input.parametersFrom === 'element'
-					? []
-					: parameters,
+			eventParameters,
 			graphReads: symbol.reads ?? [],
 			elementHandleReads: handleReads,
 			captureSlots: input.captureSlots.filter((slot) => !callbackCaptureSlot(slot)),
@@ -7301,7 +7486,7 @@ function eventHandlerRewrite(
 		claimedWrites: new Set(),
 		claimedHandleCalls: new Set(),
 		boundHandleNames: new Set(),
-		repeatingTimerGlobals: input.repeatingTimerGlobals ?? new Set(),
+		quietTurnGlobals: input.quietTurnGlobals ?? new Set(),
 		buildResultCalls: input.buildResultCalls,
 	};
 }
@@ -7323,9 +7508,13 @@ function scopedEventHandlerRewrite(
 	isHandler = false,
 ): EventHandlerRewrite {
 	const localNames = localNamesVisibleIn(fn, rewrite.localNames);
-	const boundHandleNames = new Set(rewrite.boundHandleNames);
-	for (const parameter of asNodes(fn.params)) collectPatternNames(parameter, boundHandleNames);
-	if (isNode(fn.body)) collectOwnScopeBindingNames(fn.body, boundHandleNames);
+	const ownNames = new Set<string>();
+	for (const parameter of asNodes(fn.params)) collectPatternNames(parameter, ownNames);
+	if (isNode(fn.body)) collectOwnScopeBindingNames(fn.body, ownNames);
+	const boundHandleNames = new Set([...rewrite.boundHandleNames, ...ownNames]);
+	// Reads are matched by their text, and a copied shared() method may name a parameter like a value of the component.
+	const readsOutside = (read: LoweredStateRead) => isHandler || !ownNames.has(rootIdentifierName(read.source));
+	const reads = rewrite.reads.filter(readsOutside);
 	// A nested function's own binding shadows the handler's parameter; the emitted module still declares that parameter, so a kept name stays correct.
 	const shadowed = isHandler ? new Set<string>() : boundHandleNames;
 	const eventParameters = rewrite.eventParameters.filter((name) => !shadowed.has(name));
@@ -7335,6 +7524,7 @@ function scopedEventHandlerRewrite(
 	if (
 		localNames === rewrite.localNames &&
 		boundHandleNames.size === rewrite.boundHandleNames.size &&
+		reads.length === rewrite.reads.length &&
 		eventParameters.length === rewrite.eventParameters.length &&
 		writeEventParameters.length === rewrite.writeValueInput.eventParameters.length
 	)
@@ -7342,11 +7532,13 @@ function scopedEventHandlerRewrite(
 
 	return {
 		...rewrite,
+		reads,
 		localNames,
 		boundHandleNames,
 		eventParameters,
 		writeValueInput: {
 			...rewrite.writeValueInput,
+			graphReads: rewrite.writeValueInput.graphReads.filter(readsOutside),
 			localNames,
 			eventParameters: writeEventParameters,
 		},
@@ -7464,6 +7656,9 @@ function rewriteEventHandlerNode(
 
 	const timer = repeatingTimerCallNode(node, rewrite);
 	if (timer) return carryEventHandlerComments(node, timer);
+
+	const messageSource = messageSourceNewNode(node, rewrite);
+	if (messageSource) return carryEventHandlerComments(node, messageSource);
 
 	if (node.type === 'ChainExpression' && isNode(node.expression)) {
 		return chainExpressionNode(node, rewriteEventHandlerNode(node.expression, node, rewrite));
@@ -8412,44 +8607,50 @@ const WRITE_THROUGH_FN = 'marklessWriteThrough';
 const OBJECT_ASSIGN_FN = 'marklessObjectAssign';
 const ELEMENT_PATH_FN = 'marklessElementPath';
 const CHANGED_FN = 'marklessChanged';
+const AFTER_NAVIGATE_FN = 'marklessAfterNavigate';
+const ROUTER_NAVIGATE_FN = 'marklessRouterNavigate';
 const CATCH_RESET_FN = 'marklessCatchReset';
 const REPEATING_TIMER_FN = 'marklessRepeatingTimer';
-// The browser's `setInterval`, called bare or through one of these globals.
-const REPEATING_TIMER_ROOTS = ['setInterval', 'window', 'globalThis', 'self'] as const;
+const MESSAGE_SOURCE_FN = 'marklessMessageSource';
+// What the browser pushes without a person asking: what these sources' listeners write refreshes quietly, as a poll does.
+const MESSAGE_SOURCE_CONSTRUCTORS = ['EventSource', 'WebSocket'] as const;
+// The browser's `setInterval` and message sources, reached bare or through one of these globals.
+const GLOBAL_OBJECTS: readonly string[] = ['window', 'globalThis', 'self'];
+const QUIET_TURN_ROOTS = ['setInterval', ...MESSAGE_SOURCE_CONSTRUCTORS, ...GLOBAL_OBJECTS];
 
-/** The timer roots the authored module binds nowhere, so the analyzer resolves each use to the browser's global. */
-function repeatingTimerGlobals(source: SymbolModulesInput['source']): ReadonlySet<string> {
+/** The quiet-turn roots the authored module binds nowhere, so the analyzer resolves each use to the browser's global. */
+function quietTurnGlobals(source: SymbolModulesInput['source']): ReadonlySet<string> {
 	if (!source) return new Set();
 	try {
 		const bound = new Set(moduleSemantics(source.source, source.filename).bindings.map((binding) => binding.name));
-		return new Set(REPEATING_TIMER_ROOTS.filter((name) => !bound.has(name)));
+		return new Set(QUIET_TURN_ROOTS.filter((name) => !bound.has(name)));
 	} catch {
 		// The semantic pass owns parse diagnostics; an unreadable module wraps nothing.
 		return new Set();
 	}
 }
 
-function reachesRepeatingTimer(callee: AnyNode, rewrite: EventHandlerRewrite): boolean {
-	const global = (node: AnyNode, name?: string) => {
+function reachesBrowserGlobal(callee: AnyNode, rewrite: EventHandlerRewrite, name: string): boolean {
+	const global = (node: AnyNode, expected?: string) => {
 		const found = getIdentifierName(node);
 		return (
 			node.type === 'Identifier' &&
 			!!found &&
-			(name === undefined || found === name) &&
-			rewrite.repeatingTimerGlobals.has(found) &&
+			(expected === undefined || found === expected) &&
+			rewrite.quietTurnGlobals.has(found) &&
 			!rewrite.boundHandleNames.has(found) &&
 			!rewrite.localNames.has(found)
 		);
 	};
-	if (callee.type === 'Identifier') return global(callee, 'setInterval');
+	if (callee.type === 'Identifier') return global(callee, name);
 	return (
 		callee.type === 'MemberExpression' &&
 		callee.computed !== true &&
 		isNode(callee.object) &&
 		isNode(callee.property) &&
-		getIdentifierName(callee.property) === 'setInterval' &&
+		getIdentifierName(callee.property) === name &&
 		callee.object.type === 'Identifier' &&
-		getIdentifierName(callee.object) !== 'setInterval' &&
+		GLOBAL_OBJECTS.includes(getIdentifierName(callee.object) ?? '') &&
 		global(callee.object)
 	);
 }
@@ -8457,7 +8658,7 @@ function reachesRepeatingTimer(callee: AnyNode, rewrite: EventHandlerRewrite): b
 // `setInterval(tick, ms)` keeps its shape; the tick runs as a repeating timer's turn, so the poll it drives refreshes quietly.
 function repeatingTimerCallNode(node: AnyNode, rewrite: EventHandlerRewrite): EmissionNode | null {
 	if (node.type !== 'CallExpression' || node.optional === true || !isNode(node.callee)) return null;
-	if (!reachesRepeatingTimer(node.callee, rewrite)) return null;
+	if (!reachesBrowserGlobal(node.callee, rewrite, 'setInterval')) return null;
 	const [tick, ...rest] = asNodes(node.arguments);
 	if (!tick || tick.type === 'SpreadElement') return null;
 	const walk = (child: AnyNode) => rewriteEventHandlerNode(child, node, rewrite);
@@ -8469,6 +8670,22 @@ function repeatingTimerCallNode(node: AnyNode, rewrite: EventHandlerRewrite): Em
 			...rest.map(walk),
 		],
 	};
+}
+
+// `new EventSource(url)` keeps its shape inside a wrap that runs each listener added to it as a quiet turn.
+function messageSourceNewNode(node: AnyNode, rewrite: EventHandlerRewrite): EmissionNode | null {
+	if (node.type !== 'NewExpression' || !isNode(node.callee)) return null;
+	const callee = node.callee;
+	if (!MESSAGE_SOURCE_CONSTRUCTORS.some((name) => reachesBrowserGlobal(callee, rewrite, name))) return null;
+	const walk = (child: AnyNode) => rewriteEventHandlerNode(child, node, rewrite);
+	return callNode(identifierNode(MESSAGE_SOURCE_FN), [
+		identifierNode('context'),
+		{
+			...(node as unknown as EmissionNode),
+			callee: walk(callee),
+			arguments: asNodes(node.arguments).map(walk),
+		},
+	]);
 }
 const HANDLER_CATCH_FN = 'marklessHandlerCatch';
 const HANDLER_CATCH_RETURNED_FN = 'marklessHandlerCatchReturned';
@@ -8516,6 +8733,38 @@ function shownReadsStatement(
 			right: callNode(identifierNode(SHOWN_READS_FN), [
 				identifierNode('context'),
 				jsonValueNode(reads.map(({ graphNodeId, path }) => ({ graphNodeId, path }))),
+			]),
+		},
+	};
+}
+
+const READS_AFTER_WRITE_FN = 'marklessReadsAfterWrite';
+const readAfterWriteDeriveName = (symbolId: string) => `${symbolExportName(symbolId)}_derive`;
+
+function readsAfterWriteStatement(
+	derives: ReadonlyArray<ReadAfterWriteDerive>,
+	captureSlots: ReadonlyArray<CaptureSlot>,
+): EmissionNode {
+	return {
+		type: 'ExpressionStatement',
+		expression: {
+			type: 'AssignmentExpression',
+			operator: '=',
+			left: identifierNode('context'),
+			right: callNode(identifierNode(READS_AFTER_WRITE_FN), [
+				identifierNode('context'),
+				arrayNode(
+					derives.map(({ graphNodeId, deriveSymbolId, dependencies }) =>
+						arrayNode([
+							literalNode(graphNodeId),
+							identifierNode(readAfterWriteDeriveName(deriveSymbolId)),
+							jsonValueNode(dependencies.map((read) => [read.graphNodeId, read.path])),
+							...(captureSlots.some((slot) => slot.deriveSymbolId === deriveSymbolId)
+								? [literalNode(`@${deriveSymbolId}`)]
+								: []),
+						]),
+					),
+				),
 			]),
 		},
 	};
@@ -8754,8 +9003,17 @@ function eventWriteValueNode(node: AnyNode, rewrite: EventHandlerRewrite): Emiss
 
 	return (
 		valueExpressionNode(node, rewrite.source, rewrite.writeValueInput) ??
-		rewriteGraphReadsAndLocals(node, rewrite.source, rewrite.writeValueInput)
+		releasingAwaits(rewriteGraphReadsAndLocals(node, rewrite.source, rewrite.writeValueInput))
 	);
+}
+
+function releasingAwaits(node: EmissionNode): EmissionNode {
+	const rewritten = rewriteEventHandlerChildren(node as unknown as AnyNode, (child) =>
+		releasingAwaits(child as unknown as EmissionNode),
+	);
+	return rewritten.type === 'AwaitExpression'
+		? { ...rewritten, argument: releasingDispatchNode(rewritten.argument as EmissionNode) }
+		: rewritten;
 }
 
 function containsWriteExpression(node: AnyNode): boolean {
@@ -9195,21 +9453,6 @@ function isEventGuardCall(
 	return parameters.includes(valueNodeText(callee.object, source));
 }
 
-// ---------------------------------------------------------------------------
-// The general symbol-module path through the AST printer.
-//
-// `emitSymbolModule` is a dispatcher: it reads a planned symbol's kind and hands
-// the symbol to the emitter that owns it. Its AST twin is the same dispatch over
-// the sibling builders this file already carries, so a caller can ask for one
-// symbol's printed module without knowing which band answers.
-//
-// Two kinds have no AST path to dispatch to yet, and this band says so by name
-// rather than by silently emitting nothing: `SYMBOL_MODULE_UNMIGRATED_KINDS`
-// records which unit owns each. The branch-update and async-boundary-update
-// kinds never reach `emitSymbolModule` at all — `emitSymbolModules` routes them
-// before this dispatcher would see them — so they are listed there too.
-// ---------------------------------------------------------------------------
-
 export type SymbolModuleEmissionInput = {
 	readonly symbol: PlannedSymbol;
 	readonly moduleDeclarations: readonly string[];
@@ -9224,8 +9467,8 @@ export type SymbolModuleEmissionInput = {
 	readonly localNames?: ReadonlySet<string>;
 	/** Whether some other symbol binds this one as a callback route. */
 	readonly usesArgumentVector?: boolean;
-	/** `repeatingTimerGlobals`: names a `setInterval` call reaches the browser's timer through. */
-	readonly repeatingTimerGlobals?: ReadonlySet<string>;
+	/** `quietTurnGlobals`: names a `setInterval` call or a `new EventSource`/`new WebSocket` reaches the browser's global through. */
+	readonly quietTurnGlobals?: ReadonlySet<string>;
 };
 
 /** The symbol kinds `buildSymbolModuleEmission` can print from nodes today. */
@@ -9245,10 +9488,10 @@ export const SYMBOL_MODULE_UNMIGRATED_KINDS: ReadonlyMap<PlannedSymbol['kind'], 
 		'sync-computed-derive',
 		'emitted by emitSyncComputedDeriveModule, which prints through the derive band',
 	],
-	['branch-update', 'sketch item 3 - routed by emitSymbolModules, never by emitSymbolModule'],
+	['branch-update', 'routed by emitSymbolModules, never by emitSymbolModule'],
 	[
 		'async-boundary-update',
-		'sketch item 3 - routed by emitSymbolModules, never by emitSymbolModule',
+		'routed by emitSymbolModules, never by emitSymbolModule',
 	],
 ]);
 
@@ -9257,8 +9500,8 @@ export const SYMBOL_MODULE_UNMIGRATED_KINDS: ReadonlyMap<PlannedSymbol['kind'], 
  *
  * `null` means one of two things, and they are distinguished by
  * `SYMBOL_MODULE_AST_KINDS`: either the symbol produces no module at all (a
- * behavior whose function source is not callable, which the string path also
- * drops), or its kind's emitter has not been migrated yet.
+ * behavior whose function source is not callable), or another emitter owns its
+ * kind (`SYMBOL_MODULE_UNMIGRATED_KINDS`).
  */
 export function buildSymbolModuleEmission(
 	input: SymbolModuleEmissionInput,
@@ -9318,6 +9561,9 @@ export function buildSymbolModuleEmission(
 						asyncComputedGraphNodeIds(input.semanticGraph),
 					),
 					writes: symbol.graphAccess.writes,
+					...(symbol.graphAccess.elementHandleReads
+						? { elementHandleReads: symbol.graphAccess.elementHandleReads }
+						: {}),
 					...(symbol.graphAccess.catchResets ? { catchResets: symbol.graphAccess.catchResets } : {}),
 				},
 				localNames: input.localNames ?? emptyLocalNames,
@@ -9327,7 +9573,7 @@ export function buildSymbolModuleEmission(
 				moduleDeclarations: input.moduleDeclarations,
 				moduleImports: input.moduleImports,
 				parametersFrom: 'element',
-				...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+				...(input.quietTurnGlobals ? { quietTurnGlobals: input.quietTurnGlobals } : {}),
 				buildResultCalls: callsWithin(symbol.graphAccess.sourceSpan, input.semanticGraph),
 			});
 		if (!canEmitBehaviorModule(symbol)) return null;
@@ -9354,7 +9600,11 @@ export function buildSymbolModuleEmission(
 	}
 
 	if (symbol.kind === 'dom-update') {
-		return buildDomBindingEmission({ symbol, sourceFileName: input.sourceFileName });
+		return buildDomBindingEmission({
+			symbol,
+			sourceFileName: input.sourceFileName,
+			mayBeLoaded: mayComeFromLoadedValue(input.semanticGraph, symbol.graphNodeId),
+		});
 	}
 
 	if (symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') {
@@ -9362,12 +9612,12 @@ export function buildSymbolModuleEmission(
 			symbol: withAsyncValueReads(symbol, asyncComputedGraphNodeIds(input.semanticGraph)),
 			localNames: input.localNames ?? emptyLocalNames,
 			captureSlots: input.captureSlots,
-			unfilledCallbackSlotSources: unfilledCallbackSlotSources(input.semanticGraph),
+			unfilledCallbackSlotSources: unfilledCallbackSlotSources(input.semanticGraph, symbol),
 			usesArgumentVector: input.usesArgumentVector === true,
 			sourceFileName: input.sourceFileName,
 			moduleDeclarations: input.moduleDeclarations,
 			moduleImports: input.moduleImports,
-			...(input.repeatingTimerGlobals ? { repeatingTimerGlobals: input.repeatingTimerGlobals } : {}),
+			...(input.quietTurnGlobals ? { quietTurnGlobals: input.quietTurnGlobals } : {}),
 			buildResultCalls: callsWithin(symbol.sourceSpan, input.semanticGraph),
 		});
 	}
@@ -9385,21 +9635,11 @@ function callsWithin(
 	return calls.filter((call) => call.start >= span.start && call.end <= span.end);
 }
 
-/** The printed module for one planned symbol, with its source map (invariant 3). */
+/** The printed module for one planned symbol, with its source map. */
 export function emitSymbolModuleNodes(input: SymbolModuleEmissionInput): EmittedModule | null {
 	const emission = buildSymbolModuleEmission(input);
 	return emission ? printEmittedModule(emission) : null;
 }
-
-// ---------------------------------------------------------------------------
-// Test seams.
-//
-// The string path's value emitters are module-private, and the parity test has
-// to run them against the AST path on the same inputs. Exporting them through
-// thin wrappers rather than by widening their declarations keeps the swap unit's
-// deletion mechanical: these two functions go when the cluster goes, and no
-// existing declaration was edited to add them.
-// ---------------------------------------------------------------------------
 
 /**
  * The widened module-scope filter, run over emitted modules a caller supplies
@@ -9433,6 +9673,3 @@ export function unresolvedModuleDeclarationDiagnostics(
 		moduleImportNames,
 	).map(unresolvedGraphReferenceDiagnostic);
 }
-
-/** The string path's `supportedValueSource`, for parity measurement only. */
-/** The string path's `eventWriteValueSource`, for parity measurement only. */

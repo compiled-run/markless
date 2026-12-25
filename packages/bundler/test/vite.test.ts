@@ -67,7 +67,7 @@ describe('Vite adapter structure', () => {
 		expect(cacheable('/app/node_modules/@markless/web/src/fns/ssr-data.ts')).toBe(true);
 	});
 
-	test('prints the debugging playbook hint when the dev server starts', () => {
+	test('prints nothing when the dev server starts or restarts', () => {
 		const plugin = getAsyncPlugin();
 		const info = vi.fn();
 
@@ -76,9 +76,7 @@ describe('Vite adapter structure', () => {
 			environments: {},
 		});
 
-		expect(info).toHaveBeenCalledExactlyOnceWith(
-			'markless diagnostics available - window.__MARKLESS_DEBUG__ records containers, lifecycles, and event routing; markless debugging playbook: run the doctor script (npm run doctor), or read agent/markless.md in the installed @markless/core package.',
-		);
+		expect(info).not.toHaveBeenCalled();
 	});
 
 	test('lets the framework bundle graph own app preloading instead of Vite modulepreload', () => {
@@ -469,6 +467,16 @@ export default function Document({ children }) @{ <Html><body>{children}</body><
 
 		await expect(
 			callTransform(servePlugin(), parentSource, parentFilename, serverContext()),
+		).resolves.toMatchObject({ manifest: expect.any(Object) });
+
+		// A runner that bundles every dependency (a Workers runtime cannot load one from disk) names no package.
+		await expect(
+			callTransform(
+				servePlugin(),
+				parentSource,
+				parentFilename,
+				serverContext({ noExternal: true }),
+			),
 		).resolves.toMatchObject({ manifest: expect.any(Object) });
 
 		await expect(
@@ -1070,6 +1078,63 @@ export function App() @{
 			{ type: 'full-reload' },
 		]);
 		expect(report({ reloads: 2, href: 'http://localhost/quay' })).toEqual([]);
+	});
+
+	test('an edit reloads only the edited file and its importers in a server runner, so server modules keep their values', async () => {
+		const root = '/workspace/docks';
+		const send = vi.fn();
+		const runnerSend = vi.fn();
+		const client = {
+			config: { consumer: 'client' },
+			hot: { send, on: vi.fn() },
+			moduleGraph: { getModuleById: vi.fn(), invalidateModule: vi.fn() },
+		};
+		const graph = pageGraph(root);
+		const invalidateWithImporters = (
+			module: { importers: Set<object> },
+			invalidated: Set<object>,
+		) => {
+			if (invalidated.has(module)) return;
+			invalidated.add(module);
+			for (const importer of module.importers)
+				invalidateWithImporters(importer as typeof module, invalidated);
+		};
+		const ssr = {
+			name: 'ssr',
+			config: { consumer: 'server' },
+			hot: { send: runnerSend },
+			moduleGraph: { ...graph, invalidateModule: invalidateWithImporters },
+		};
+		const hmr = createViteHmr({
+			base: '/',
+			clientEnvironment: 'client',
+			enabled: true,
+			isPage: (moduleId) => moduleId.startsWith('pages/'),
+			pageForUrl: () => undefined,
+		});
+		hmr.configureServer({ config: { root }, environments: { client, ssr } } as never);
+
+		await hmr.hotUpdate(
+			client as never,
+			{
+				file: `${root}/parts/badge.tsrx`,
+				modules: [],
+				read: async () => source,
+				timestamp: 1,
+				type: 'update',
+			} as never,
+		);
+
+		expect(
+			runnerSend.mock.calls
+				.map(([message]) => message)
+				.sort((a, b) => (a.triggeredBy < b.triggeredBy ? -1 : 1)),
+		).toEqual(
+			['entry.ts', 'pages/harbor.tsrx', 'parts/badge.tsrx', 'routes.ts'].map((file) => ({
+				type: 'full-reload',
+				triggeredBy: `${root}/${file}`,
+			})),
+		);
 	});
 
 	test('adding a file refreshes the glob listings of every environment in the first pass, and reloads every page', async () => {

@@ -1385,6 +1385,11 @@ export type NativeAppPayload = {
 	readonly version: typeof NATIVE_APP_VERSION;
 	/** `false`: the app draws its own header, so the phone shows no system navigation bar, as the web shows none. */
 	readonly navigationBar?: false;
+	/**
+	 * `'hiddenInset'`: a Mac window with no title bar of its own; the content reaches the window's top and the window buttons sit
+	 * over it, their area read as `env(titlebar-area-*)`. Only a Mac build carries it.
+	 */
+	readonly titlebar?: 'hiddenInset';
 	readonly routes: ReadonlyArray<{
 		readonly pattern: string;
 		readonly params: ReadonlyArray<string>;

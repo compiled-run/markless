@@ -45,6 +45,8 @@ interface ViteHmrOptions {
 		environment?: MarklessEnvironment,
 		nextSource?: string,
 	) => string[] | Promise<string[]>;
+	// Without it an edit is checked alone, so a call into another module it imports may be refused.
+	preflightSource?: (id: string, source: string) => Promise<void>;
 	invalidatePrerenderSnapshots?: (renderDataIds: readonly string[]) => void;
 	invalidSourceRecheckMs?: number;
 	// Both come from the host that routes pages; without them every edit reloads every open page.
@@ -374,10 +376,17 @@ export function createViteHmr(options: ViteHmrOptions) {
 		updateSource(error.id, { type: 'failed', error });
 	}
 
+	function preflightSource(id: string, source: string) {
+		return (
+			options.preflightSource?.(id, source) ??
+			preflightTsrxModuleDiagnostics({ filename: id, source })
+		);
+	}
+
 	function startEdit(sourceId: string, source: string) {
 		const edit: SourceEdit = {
 			source,
-			verdict: preflightTsrxModuleDiagnostics({ filename: sourceId, source }).then(
+			verdict: preflightSource(sourceId, source).then(
 				() => undefined,
 				(error) => normalizeMarklessDevError(error, { id: sourceId }),
 			),
@@ -407,7 +416,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 				}
 
 				try {
-					await preflightTsrxModuleDiagnostics({ filename: id, source });
+					await preflightSource(id, source);
 				} catch {
 					continue;
 				}
@@ -568,8 +577,23 @@ export function createViteHmr(options: ViteHmrOptions) {
 		// environments (nitro) render pages from their own runner but skip this hook,
 		// so whichever pass runs first has to deliver their reload too.
 		const runnerHots = moduleRunnerHots(targets, hot);
-		const reloadModuleRunner = () => {
-			for (const runnerHot of runnerHots) runnerHot.send?.({ type: 'full-reload' });
+		// A reload naming no file drops every evaluation, server modules and the values they hold included.
+		const reloadModuleRunner = (files?: ReadonlySet<string>) => {
+			for (const runnerHot of runnerHots) {
+				if (!files) runnerHot.send?.({ type: 'full-reload' });
+				else
+					for (const file of files)
+						runnerHot.send?.({ type: 'full-reload', triggeredBy: file });
+			}
+		};
+		const runnerFiles = new Set<string>(ctx.file ? [ctx.file] : []);
+		const recordInvalidation = (
+			target: DevEnvironment,
+			invalidated: ReadonlySet<EnvironmentModuleNode>,
+		) => {
+			recordUnreportedInvalidation(target, invalidated);
+			if (targets.get(target) !== 'server') return;
+			for (const module of invalidated) if (module.file) runnerFiles.add(module.file);
 		};
 
 		if (!options.enabled) {
@@ -604,7 +628,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			for (const module of listed) {
 				const invalidated = new Set<EnvironmentModuleNode>();
 				target.moduleGraph?.invalidateModule?.(module, invalidated, ctx.timestamp, true);
-				recordUnreportedInvalidation(target, invalidated);
+				recordInvalidation(target, invalidated);
 			}
 		}
 		const files = changedFiles([...modules]);
@@ -700,7 +724,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 								ctx.timestamp,
 								true,
 							);
-							recordUnreportedInvalidation(targetEnvironment, invalidated);
+							recordInvalidation(targetEnvironment, invalidated);
 						}
 					}
 				}
@@ -724,12 +748,12 @@ export function createViteHmr(options: ViteHmrOptions) {
 						true,
 						true,
 					);
-					recordUnreportedInvalidation(targetEnvironment, invalidated);
+					recordInvalidation(targetEnvironment, invalidated);
 				}
 			}
 		}
 
-		reloadModuleRunner();
+		reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
 		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}`, pages);
 		if (pages === 'all') {
@@ -848,8 +872,8 @@ export function injectDevClients(html: string, base: string, reloads?: number) {
 				]),
 	].join('');
 	if (!tags) return html;
-	if (html.includes('</head>')) return html.replace('</head>', `${tags}</head>`);
-	if (html.includes('<head>')) return html.replace('<head>', `<head>${tags}`);
+	if (html.includes('</head>')) return html.replace('</head>', () => `${tags}</head>`);
+	if (html.includes('<head>')) return html.replace('<head>', () => `<head>${tags}`);
 	return `${tags}${html}`;
 }
 

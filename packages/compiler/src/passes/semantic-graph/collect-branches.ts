@@ -10,13 +10,14 @@ import {
 	type CompositeReadOptions,
 	collectCompositeTemplateExpression,
 	freeReadSources,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	pureCompositeReadSources,
 	type GraphReadSource,
 } from './composite-reads.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { ifChainOf, isElseIfLink } from './if-chain.ts';
-import { propTestOf } from './prop-test.ts';
+import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
 	templateExpressionUnsupportedDiagnostic,
@@ -34,14 +35,14 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * node, the flip symbol was minted with an empty wake set, and the arm rendered
  * once and then froze while its siblings updated around it.
  *
- * A condition over PROPS alone mints too, unlike an attribute or an edge prop: a
- * parent can pass a live graph reference, and with no minted node the site had an
- * empty wake set, so the served payload dropped the branch and the child's arm
- * never re-decided when the parent's cell moved. That holds for a condition reading
- * into an object or array prop (`opened.includes(post.id)`) too: the derive reads
- * through the parent's routes, not the child's scalar-only prop cell.
+ * A condition over PROPS alone mints too, a page's own props included: a parent
+ * can pass a live graph reference, and with no minted node the site had an empty
+ * wake set, so the served payload dropped the branch and the child's arm never
+ * re-decided when the parent's cell moved. That holds for a condition reading into
+ * an object or array prop (`opened.includes(post.id)`) too.
  */
 const BRANCH_CONDITION_READ_OPTIONS: CompositeReadOptions = {
+	throughTypeAssertions: true,
 	unaryOperators: true,
 	methodCalls: true,
 	readsIntoProps: true,
@@ -65,6 +66,7 @@ function branchTest(
 ): {
 	readonly testSource: string;
 	readonly testComputedGraphNodeId?: string;
+	readonly testReadPath?: string;
 	readonly testReadsRowItem?: true;
 } {
 	if (!test) return { testSource: '' };
@@ -77,7 +79,44 @@ function branchTest(
 	);
 	if (composite) return { testSource, testComputedGraphNodeId: composite.graphNodeId };
 	refuseUnreadableFunctionCondition([test], state);
-	return { testSource };
+	const testReadPath = memberReadPath(test, BRANCH_CONDITION_READ_OPTIONS);
+	return testReadPath && testReadPath !== testSource ? { testSource, testReadPath } : { testSource };
+}
+
+function presenceTestOf(
+	test: AnyNode | undefined,
+): { readonly name: string; readonly presentArm: 0 | 1 } | undefined {
+	const node = unparenthesized(test);
+	if (node?.type === 'Identifier' && typeof node.name === 'string' && node.name !== 'undefined')
+		return { name: node.name, presentArm: 0 };
+	if (node?.type === 'UnaryExpression' && node.operator === '!') {
+		const inner = presenceTestOf(node.argument as AnyNode | undefined);
+		return inner ? { name: inner.name, presentArm: inner.presentArm === 0 ? 1 : 0 } : undefined;
+	}
+	if (node?.type !== 'BinaryExpression') return undefined;
+	const operator = node.operator;
+	if (operator !== '===' && operator !== '==' && operator !== '!==' && operator !== '!=')
+		return undefined;
+	const left = unparenthesized(node.left as AnyNode | undefined);
+	const right = unparenthesized(node.right as AnyNode | undefined);
+	const local = isAbsent(right) ? left : isAbsent(left) ? right : undefined;
+	if (local?.type !== 'Identifier' || typeof local.name !== 'string' || isAbsent(local))
+		return undefined;
+	const equal = operator === '===' || operator === '==';
+	return { name: local.name, presentArm: equal ? 1 : 0 };
+}
+
+function isAbsent(node: AnyNode | undefined): boolean {
+	return (
+		(node?.type === 'Literal' && node.value === null && node.raw === 'null') ||
+		(node?.type === 'Identifier' && node.name === 'undefined')
+	);
+}
+
+function unparenthesized(node: AnyNode | undefined): AnyNode | undefined {
+	let current = node;
+	while (current?.type === 'ParenthesizedExpression') current = current.expression as AnyNode;
+	return current;
 }
 
 // A function the condition passes whose body hides its reads would leave a condition over state that never updates.
@@ -162,6 +201,7 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 		);
 		const ifTest = branchTest(test, state);
 		const ifPropTest = ifTest.testReadsRowItem ? undefined : propTestOf(test, state);
+		const presenceTest = ifTest.testReadsRowItem ? undefined : presenceTestOf(test);
 		state.graph.branchSites.push({
 			id: `branch-site:${state.nextBranchSiteId++}`,
 			kind: 'if',
@@ -171,6 +211,8 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 				? { testExpression: nativeCollectors(state.nativeFacts).expression(test as never) }
 				: {}),
 			...(ifPropTest ? { propTest: ifPropTest } : {}),
+			...(NATIVE_FACTS ? startTestOf(ifTest.testReadsRowItem ? undefined : test, state) : {}),
+			...(presenceTest ? { presenceTest } : {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...branchKeywordSpan(node, '@if', state),
@@ -201,6 +243,9 @@ export function collectBranchSite(node: AnyNode, state: WalkState): void {
 			armCount: asNodes(node.cases).length,
 			...switchTest,
 			...(switchPropTest ? { propTest: switchPropTest } : {}),
+			...(NATIVE_FACTS
+				? startTestOf(switchTest.testReadsRowItem || !literalArmTests ? undefined : discriminant, state)
+				: {}),
 			anchorOrder: state.nextAnchorOrder++,
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			armTests: literalArmTests ?? asNodes(node.cases).map((_, index) => index),

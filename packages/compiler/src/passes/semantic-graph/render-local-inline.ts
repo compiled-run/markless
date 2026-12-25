@@ -19,12 +19,14 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { isClassInstanceValue } from './collect-state.ts';
-import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
+import { collectExpressionReads, readRoot, resolvedSymbolAt } from './collect-expressions.ts';
 import {
 	isCompositeTemplateExpression,
+	memberReadPath,
 	mintTemplateExpressionComputed,
 	joinReadSources,
 	pureCompositeReadSources,
+	staticMemberName,
 	type CompositeReadOptions,
 } from './composite-reads.ts';
 import {
@@ -57,6 +59,7 @@ export type RenderLocalInline =
 			readonly catchErrors: ReadonlyMap<string, string>;
 			// `error instanceof X` tests on such a binding.
 			readonly catchErrorInstanceofs: ReadonlyArray<AnyNode>;
+			readonly catchErrorFields: CatchErrorFields;
 	  }
 	| { readonly kind: 'row-item'; readonly name: string }
 	| { readonly kind: 'render-local'; readonly name: string }
@@ -72,6 +75,9 @@ export type RenderLocalInline =
 			readonly why: string;
 			readonly rewrite: string;
 	  };
+
+/** The field each read of a `@catch (error)` binding takes, `null` where the whole error is used. */
+export type CatchErrorFields = ReadonlyMap<string, ReadonlyArray<string | null>>;
 
 type Replacement = { readonly start: number; readonly end: number; readonly text: string };
 
@@ -95,7 +101,9 @@ export function inlineRenderLocals(
 	const catchResets = new Map<string, string>();
 	const catchErrors = new Map<string, string>();
 	const catchErrorInstanceofs: AnyNode[] = [];
-	const result = inlineWithin(node, state, definitions, names, { catchResets, catchErrors, catchErrorInstanceofs }, new Set(), {
+	const catchErrorFields = new Map<string, Array<string | null>>();
+	const catches = { catchResets, catchErrors, catchErrorInstanceofs, catchErrorFields };
+	const result = inlineWithin(node, state, definitions, names, catches, new Set(), {
 		leaveCaptureOwned: options.leaveCaptureOwned === true,
 		leaveRowItems: options.leaveRowItems === true,
 		inlineFunctions: options.inlineFunctions === true,
@@ -103,7 +111,7 @@ export function inlineRenderLocals(
 		catchErrors: options.catchErrors === true,
 	});
 	return 'source' in result
-		? { kind: 'inlined', source: result.source, definitions, names, catchResets, catchErrors, catchErrorInstanceofs }
+		? { kind: 'inlined', source: result.source, definitions, names, ...catches }
 		: result;
 }
 
@@ -116,6 +124,7 @@ function inlineWithin(
 		readonly catchResets: Map<string, string>;
 		readonly catchErrors: Map<string, string>;
 		readonly catchErrorInstanceofs: AnyNode[];
+		readonly catchErrorFields: Map<string, Array<string | null>>;
 	},
 	inlining: Set<number>,
 	options: {
@@ -174,6 +183,10 @@ function inlineWithin(
 					else {
 						catches.catchErrors.set(name, boundaryId);
 						freeNames.add(name);
+						catches.catchErrorFields.set(name, [
+							...(catches.catchErrorFields.get(name) ?? []),
+							fieldReadOn(candidate, ancestors),
+						]);
 						if (parent?.type === 'BinaryExpression' && parent.operator === 'instanceof' && parent.left === candidate)
 							catches.catchErrorInstanceofs.push(parent);
 					}
@@ -290,6 +303,23 @@ function inlineWithin(
 			replacement.text +
 			text.slice(replacement.end - region.start);
 	return { source: text, freeNames };
+}
+
+// `message` for the `error` of `(error as Error)?.message`.
+function fieldReadOn(name: AnyNode, ancestors: ReadonlyArray<AnyNode>): string | null {
+	let value = name;
+	for (const ancestor of [...ancestors].reverse()) {
+		if (ancestor.type === 'MemberExpression')
+			return ancestor.object === value ? staticMemberName(ancestor) : null;
+		if (
+			ancestor.type !== 'ParenthesizedExpression' &&
+			ancestor.type !== 'ChainExpression' &&
+			unwrapTypeAssertion(ancestor) === ancestor
+		)
+			return null;
+		value = ancestor;
+	}
+	return null;
 }
 
 function declarationStartOf(semantic: ReturnType<WalkState['semantic']>, symbolId: number): number {
@@ -483,7 +513,22 @@ export function liftRenderLocalComposite(
 }
 
 // `label(count)` naming a function declared in the component body: the call runs its spliced definition.
-function callsBodyFunction(expression: AnyNode, state: WalkState): boolean {
+/** Markup values and writes each have their own diagnostic. */
+export function holdsMarkupOrWrite(expression: AnyNode): boolean {
+	let holds = false;
+	walkNode(expression, (node) => {
+		if (
+			/^(?:JSX|Element$|Fragment$|TSRX|AssignmentExpression$|UpdateExpression$)/.test(
+				String(node.type),
+			) ||
+			(node.type === 'UnaryExpression' && node.operator === 'delete')
+		)
+			holds = true;
+	});
+	return holds;
+}
+
+export function callsBodyFunction(expression: AnyNode, state: WalkState): boolean {
 	const semantic = state.semantic();
 	let found = false;
 	walkNode(expression, (candidate) => {
@@ -546,10 +591,14 @@ function namesNestedTemplateLocal(expression: AnyNode, state: WalkState): boolea
 	);
 }
 
-function readsGraphRoot(source: string, state: WalkState): boolean {
+export function readsGraphRoot(source: string, state: WalkState): boolean {
 	const root = /^[^.?[(\s]+/.exec(source)?.[0];
 	return Boolean(root && readsGraph(root, state));
 }
+
+// `(user as User).name`: the authored text names no path the graph has.
+const readsNameThroughAssertion = (expression: AnyNode) =>
+	readRoot(expression).type === 'Identifier' && memberReadPath(expression) === null;
 
 // A flipped arm rebuilds from graph reads alone, so a body const it shows rides a computed of its definition.
 /** The same lift for a value markup shows, which also takes a props-only composite: a flip rebuilds the arm from graph reads alone. */
@@ -574,7 +623,7 @@ export function liftArmRenderLocalValue(
 		inlined.definitions.length === 0 &&
 		(!propsOnly ||
 			expression.type === 'Identifier' ||
-			expression.type === 'MemberExpression' ||
+			(expression.type === 'MemberExpression' && !readsNameThroughAssertion(expression)) ||
 			collectGraphDependencies(expression, state).length === 0)
 	)
 		return null;
@@ -599,9 +648,11 @@ export function liftArmRenderLocalValue(
 		dependencies.every((dependency) => readsServerOnlyProp(dependency, state))
 	)
 		return null;
+	const wrapped = inlined.definitions.length === 0 && readsNameThroughAssertion(expression);
 	const lifted = mintTemplateExpressionComputed(
 		inlined.source,
-		joinReadSources([shownDependencies])!,
+		(wrapped && pureCompositeReadSources(expression, state, { throughTypeAssertions: true })) ||
+			joinReadSources([shownDependencies])!,
 		state,
 		undefined,
 		true,
@@ -612,7 +663,10 @@ export function liftArmRenderLocalValue(
 }
 
 /** The enclosing arms' tests as one condition and the graph reads it makes; null outside an arm, in a row, or when a test cannot be read again there. */
-export function armShownGuard(state: WalkState): {
+export function armShownGuard(
+	state: WalkState,
+	shown: ReadonlyArray<SemanticGraphDependency>,
+): {
 	readonly source: string;
 	readonly reads: ReadonlyArray<SemanticGraphDependency>;
 	readonly definitions: ReadonlyArray<AnyNode>;
@@ -628,7 +682,12 @@ export function armShownGuard(state: WalkState): {
 	const reads = [...guard.nodes, ...guard.definitions].flatMap((node) =>
 		collectGraphDependencies(node, state),
 	);
-	if (reads.some((read) => readsAsyncValue(read.graphNodeId, state))) return null;
+	// A test over an async value would make a value reading only plain state async too; one already async gains no new input.
+	if (
+		reads.some((read) => readsAsyncValue(read.graphNodeId, state)) &&
+		!shown.some((read) => readsAsyncValue(read.graphNodeId, state))
+	)
+		return null;
 	return { source: guard.source, reads, definitions: guard.definitions };
 }
 
@@ -730,8 +789,8 @@ function readsGraph(name: string, state: WalkState): boolean {
 	return Boolean(
 		resolveGraphPath(
 			name,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		) ??
 		resolveSharedInstanceGraphPath(name, state.graph, state.currentComponentName) ??
 		findSharedInstance(name, state.graph, state.currentComponentName),
@@ -767,7 +826,13 @@ function classifyLocal(
 		(isFunctionNode(declared.init) || (inlineFunctions && declared.init.type === 'Identifier'))
 	)
 		return declared;
-	if (state.graph.localBindings.some((binding) => binding.name === name))
+	if (
+		state.graph.localBindings.some(
+			(binding) =>
+				binding.name === name &&
+				(!binding.componentName || binding.componentName === state.currentComponentName),
+		)
+	)
 		return { kind: 'capture-owned' };
 	return declared;
 }
@@ -850,7 +915,7 @@ function callsFrameworkApi(node: AnyNode, state: WalkState): boolean {
 	);
 }
 
-function readsServerOnlyProp(
+export function readsServerOnlyProp(
 	dependency: { readonly graphNodeId: string; readonly path: ReadonlyArray<string> },
 	state: WalkState,
 ): boolean {

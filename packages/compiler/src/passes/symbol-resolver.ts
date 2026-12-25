@@ -1,5 +1,7 @@
 import { sharedDefinitionFilename } from './foreign-scope.ts';
+import { updateMomentWriteDiagnostics } from './update-moment-writes.ts';
 import type {
+	CaptureSlot,
 	SemanticSharedInstance,
 	BoundSymbolResolverArtifact,
 	BoundSymbolResolverInput,
@@ -9,8 +11,11 @@ import type {
 	LoweredStateRead,
 	LoweredStateWrite,
 	PlannedSymbol,
+	StateLoweringDiagnostic,
 	PlannedSymbolCrossModuleInline,
+	RespelledCallback,
 	SemanticGraphAlias,
+	SemanticGraphArtifact,
 	SemanticGraphBinding,
 	SemanticModuleImport,
 	SourceSpan,
@@ -52,6 +57,7 @@ import {
 import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
+import { withReadsAfterWrite } from './reads-after-write.ts';
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -108,6 +114,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			? [...resets, [runner, ...resets.map(([id]) => id!)]]
 			: resets;
 	};
+	const momentWrites: StateLoweringDiagnostic[] = [];
 	for (const event of input.payloadArena.view.events) {
 		if (event.handlerSource === undefined) continue;
 
@@ -127,17 +134,19 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			input.semanticGraph.moduleImports,
 		);
 		const reads = eventReads(
-			input.stateLowering?.reads,
+			withInlinedNames(input.stateLowering?.reads, inlined.renames, semanticsReader),
 			[sourceSpan, ...inlined.spans, ...(event.handlerDefinitionSpans ?? [])],
 			source,
 			semanticsReader,
 		);
 
-		const writes = eventWrites(source, input.stateLowering?.writes, [
+		const loweredWrites = withInlinedNames(input.stateLowering?.writes, inlined.renames, semanticsReader);
+		const writes = eventWrites(source, loweredWrites, [
 			sourceSpan,
 			...inlined.spans,
 			...(event.handlerDefinitionSpans ?? []),
 		]);
+		momentWrites.push(...updateMomentWriteDiagnostics(event.eventName, writes, sourceSpan));
 		const shownReads = handlerShownReads(reads, writes, input.semanticGraph);
 		const entryMarks = entryMarksOf(ownTurnWrites(source, writes, semanticsReader));
 		const catchRunnerGraphNodeId = catchRunnerFor(event.handlerCatchBoundaryId);
@@ -152,6 +161,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			parameters: event.handlerParameters,
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
+			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
+			...(inlined.factoryLocals.length > 0 ? { inlinedFactoryLocals: inlined.factoryLocals } : {}),
 			order,
 			reads,
 			writes,
@@ -168,6 +179,9 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 					}
 				: {}),
 			...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+			...(event.fieldReads && !event.relayedPropName
+				? { seesFieldAtEvent: true as const, ...(event.notesFieldWrites && { notesFieldWrites: true as const }) }
+				: {}),
 		});
 	}
 
@@ -193,7 +207,7 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			const reads = prop.relayedRead
 				? [prop.relayedRead]
 				: eventReads(
-						input.stateLowering?.reads,
+						withInlinedNames(input.stateLowering?.reads, inlined.renames, semanticsReader),
 						[
 							prop.sourceSpan,
 							...inlined.spans,
@@ -202,7 +216,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 						source,
 						semanticsReader,
 					);
-			const callbackWrites = eventWrites(source, input.stateLowering?.writes, [
+			const loweredWrites = withInlinedNames(input.stateLowering?.writes, inlined.renames, semanticsReader);
+			const callbackWrites = eventWrites(source, loweredWrites, [
 				prop.sourceSpan,
 				...inlined.spans,
 				...('definitionSpans' in prop ? (prop.definitionSpans ?? []) : []),
@@ -221,6 +236,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				parameters: prop.parameters ?? [],
 				...(moduleImports.length > 0 ? { moduleImports } : {}),
 				...(crossModuleInline ? { crossModuleInline } : {}),
+			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
+			...(inlined.factoryLocals.length > 0 ? { inlinedFactoryLocals: inlined.factoryLocals } : {}),
 				reads,
 				writes: callbackWrites,
 				...(callbackEntryMarks ? { entryMarks: callbackEntryMarks } : {}),
@@ -234,6 +251,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 						}
 					: {}),
 				...(catchRunnerGraphNodeId ? { catchRunnerGraphNodeId } : {}),
+				// The field a callback hears of is another file's, so what it shows is unknown.
+				...(prop.fieldReads ? { seesFieldAtEvent: true as const, notesFieldWrites: true as const } : {}),
 			});
 		}
 	}
@@ -278,7 +297,8 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 			order,
 			...(authored?.carriesBodyFunctions ? { carriesBodyFunctions: true as const } : {}),
 			...(authored?.callsFactory ? { callsFactory: true as const } : {}),
-			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets),
+			...(authored?.moduleScopeFactory ? { moduleScopeFactory: true as const } : {}),
+			...behaviorGraphAccess(authored, input, semanticsReader, boundaryResets, handleReadsOf),
 		});
 	});
 
@@ -387,42 +407,20 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 	// Branch flip symbols (gate-blind like the arena; protocol-view wires only
 	// gate-supported ones onto branch records).
 	for (const site of input.semanticGraph.branchSites) {
-		// A recombined condition already has its node: the semantic graph minted one
-		// computed over every read inside it. Prefer that over re-resolving the
-		// authored text, which names no binding once it is more than a bare read.
-		// Resolve equal local names within the component that owns the branch.
-		const resolved = site.testComputedGraphNodeId
-			? { binding: { id: site.testComputedGraphNodeId }, path: [] as ReadonlyArray<string> }
-			: site.testReadsRowItem || site.armIndexSource !== undefined
-				? null
-				: resolveBranchTestRead(
-						site.testSource,
-						input,
-						graphBindingMap(input.semanticGraph, undefined, site.componentName),
-						semanticAliasMap(input.semanticGraph, undefined, site.componentName),
-						site.componentName,
-					);
+		const resolved = branchSiteTestRead(site, input.semanticGraph);
 		symbols.push({
 			id: `symbol:${nextSymbolId++}`,
 			kind: 'branch-update',
 			branchSiteId: site.id,
 			testSource: site.testSource,
-			testReads: resolved
-				? [
-						{
-							source: site.testSource,
-							graphNodeId: resolved.binding.id,
-							path: resolved.path,
-						},
-					]
-				: [],
+			testReads: resolved ? [{ source: site.testSource, ...resolved }] : [],
 		});
 	}
 
 	return {
 		passId: 'symbol-resolver',
 		dynamicImportOwner: 'generated-symbol-resolver',
-		symbols,
+		symbols: withReadsAfterWrite(symbols, input, semanticsReader),
 		syncPolicies: input.semanticGraph.events
 			.filter((event) => event.hasSyncPolicyCandidate)
 			.map((event) => ({
@@ -431,8 +429,29 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
 				eventName: event.eventName,
 				syncPolicy: event.syncPolicy,
 			})),
-		diagnostics: input.payloadArena.diagnostics,
+		diagnostics: momentWrites.length ? [...input.payloadArena.diagnostics, ...momentWrites] : input.payloadArena.diagnostics,
 	};
+}
+
+/** The graph value a branch's condition reads, or null when the render that made the branch settles it. */
+export function branchSiteTestRead(
+	site: SemanticGraphArtifact['branchSites'][number],
+	semanticGraph: SemanticGraphArtifact,
+): { readonly graphNodeId: string; readonly path: ReadonlyArray<string> } | null {
+	// A recombined condition already has its node: the semantic graph minted one
+	// computed over every read inside it. Prefer that over re-resolving the
+	// authored text, which names no binding once it is more than a bare read.
+	if (site.testComputedGraphNodeId) return { graphNodeId: site.testComputedGraphNodeId, path: [] };
+	if (site.testReadsRowItem || site.armIndexSource !== undefined) return null;
+	// Resolve equal local names within the component that owns the branch.
+	const resolved = resolveBranchTestRead(
+		site.testReadPath ?? site.testSource,
+		semanticGraph,
+		graphBindingMap(semanticGraph, undefined, site.componentName),
+		semanticAliasMap(semanticGraph, undefined, site.componentName),
+		site.componentName,
+	);
+	return resolved ? { graphNodeId: resolved.binding.id, path: resolved.path } : null;
 }
 
 /**
@@ -450,13 +469,13 @@ export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPl
  */
 function resolveBranchTestRead(
 	testSource: string,
-	input: SymbolResolverInput,
+	semanticGraph: SemanticGraphArtifact,
 	bindings: ReadonlyMap<string, SemanticGraphBinding>,
 	aliases: ReadonlyMap<string, SemanticGraphAlias>,
 	componentName?: string,
 ): ResolvedGraphPath | null {
 	return (
-		resolveSharedInstanceGraphPath(testSource, input.semanticGraph, componentName) ??
+		resolveSharedInstanceGraphPath(testSource, semanticGraph, componentName) ??
 		resolveGraphPath(testSource, bindings, aliases)
 	);
 }
@@ -465,10 +484,13 @@ function resolveBranchTestRead(
  * Whether every edge answers this slot with the SAME compile-time value. Such a
  * slot is emitted as that value, so it needs no bound row to read it from —
  * and one whose edges disagree does, or the instances would share one answer.
+ * So does one of an exported component: the one symbol serves edges of modules this compile does not see.
  */
 export function captureSlotFoldsToConstant(slot: {
+	readonly exportedOwner?: true;
 	readonly routes: ReadonlyArray<{ readonly kind: string; readonly value?: unknown }>;
 }): boolean {
+	if (slot.exportedOwner) return false;
 	const constants = slot.routes.flatMap((route) =>
 		route.kind === 'compiler-known-constant' ? [route.value] : [],
 	);
@@ -476,6 +498,16 @@ export function captureSlotFoldsToConstant(slot: {
 		constants.length > 0 &&
 		constants.length === slot.routes.length &&
 		new Set(constants.map((value) => JSON.stringify(value) ?? 'undefined')).size === 1
+	);
+}
+
+// Only a behavior that runs a callback on this path needs a row; its values are on its own instance.
+function slotMayRunCallback(slot: CaptureSlot, componentEdgePath: ReadonlyArray<string>): boolean {
+	return slot.routes.some(
+		(route) =>
+			(route.kind === 'callback-route' ||
+				(route.kind === 'passthrough-route' && slot.mayCall === true)) &&
+			route.componentEdgePath?.join('/') === componentEdgePath.join('/'),
 	);
 }
 
@@ -490,6 +522,8 @@ export function planBoundSymbolResolver(
 	const rows: BoundSymbolResolverRow[] = [];
 
 	for (const symbol of input.captureAnalysis.extractedSymbols) {
+		// A write to the page is handed its value by its record, so every instance runs the same code.
+		if (symbol.kind === 'dom-update') continue;
 		const edgeDependentSlots = symbol.captureSlots.filter((slot) =>
 			slot.routes.some((route) => route.componentEdgeId !== undefined),
 		);
@@ -528,7 +562,9 @@ export function planBoundSymbolResolver(
 									slotId: slot.id,
 									path: slot.path,
 									route: qualifiedRoute(route, ownerPath, componentEdgePath),
-									...(slot.propName
+									// A forwarded prop no composer answers stays a read of the behavior's own instance.
+									...(slot.propName &&
+									!(symbol.kind === 'behavior' && route.kind === 'passthrough-route')
 										? {
 												legacyGraphRead: {
 													graphNodeId: 'prop:props',
@@ -540,7 +576,10 @@ export function planBoundSymbolResolver(
 							]
 						: [];
 				});
-				if (captureSlots.length !== edgeDependentSlots.length) continue;
+				if (symbol.kind === 'behavior') {
+					if (!edgeDependentSlots.some((slot) => slotMayRunCallback(slot, componentEdgePath)))
+						continue;
+				} else if (captureSlots.length !== edgeDependentSlots.length) continue;
 				if (
 					symbol.kind !== 'event-handler' &&
 					symbol.kind !== 'callback-prop' &&
@@ -559,7 +598,15 @@ export function planBoundSymbolResolver(
 				const instancePath =
 					componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
 					(symbol.innerInstancePath ?? '');
-				const rowPieces = boundRowPieces(path, input.semanticGraph.componentEdges);
+				const rowPieces = boundRowPieces(
+					path,
+					input.semanticGraph.componentEdges,
+					symbol.innerRowPieces,
+				);
+				const hostPath =
+					instancePath && !rowPieces && symbol.innerInstancePath === undefined
+						? handleOwnerHostPath(path, input.semanticGraph)
+						: undefined;
 				rows.push({
 					id: boundSymbolId(symbol.symbolId, ancestry),
 					// Imported symbols keep the child-local ID in the bound record ID,
@@ -570,9 +617,11 @@ export function planBoundSymbolResolver(
 					...(symbol.loaderSymbolId ? { loaderSymbolId: symbol.loaderSymbolId } : {}),
 					...(instancePath ? { instancePath } : {}),
 					...(rowPieces ? { rowPieces } : {}),
+					...(hostPath ? { hostPath } : {}),
 					...(symbol.touchesPageSpaceGraph
 						? { touchesPageSpaceGraph: true as const }
 						: {}),
+					...(symbol.kind === 'behavior' ? { behavior: true as const } : {}),
 					componentEdgePath,
 					ancestry,
 					captureSlots,
@@ -649,20 +698,39 @@ function qualifiedRoute(
 }
 
 
+// Only a component that binds an element() handle has handles a reader must find by host id.
+function handleOwnerHostPath(
+	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
+	semanticGraph: SymbolResolverInput['semanticGraph'],
+): string | undefined {
+	const owner = path.at(-1)?.childComponentName;
+	if (!semanticGraph.elementHandleBindings.some((binding) => binding.componentName === owner))
+		return undefined;
+	return path.map((edge) => componentEdgeHostSegment(edge, semanticGraph.componentEdges)).join('');
+}
+
 // A row inside a keyed repeat is one instance per rendered row, and only the dispatching record's host id names the row.
 function boundRowPieces(
 	path: ReadonlyArray<SymbolResolverInput['semanticGraph']['componentEdges'][number]>,
 	edges: SymbolResolverInput['semanticGraph']['componentEdges'],
+	inner: BoundSymbolResolverRow['rowPieces'] = [],
 ): BoundSymbolResolverRow['rowPieces'] {
-	if (!path.some((edge) => edge.keyedRepeatScopeIds.length > 0)) return undefined;
-	return path.map(
-		(edge) =>
-			[
-				componentEdgeHostSegment(edge, edges),
-				componentEdgeInstanceSegment(edge, edges),
-				edge.keyedRepeatScopeIds.length,
-			] as const,
-	);
+	if (
+		!path.some((edge) => edge.keyedRepeatScopeIds.length > 0) &&
+		!inner.some(([, , rows]) => rows > 0)
+	)
+		return undefined;
+	return [
+		...path.map(
+			(edge) =>
+				[
+					componentEdgeHostSegment(edge, edges),
+					componentEdgeInstanceSegment(edge, edges),
+					edge.keyedRepeatScopeIds.length,
+				] as const,
+		),
+		...inner,
+	];
 }
 
 export function boundSymbolIdPrefix(baseSymbolId: string): string {
@@ -701,19 +769,109 @@ function inlineSharedMethodCalls(
 	readonly source: string;
 	readonly spans: ReadonlyArray<SourceSpan>;
 	readonly foreignBodies: ReadonlyArray<ForeignInlinedBody>;
+	readonly renames: ReadonlyArray<InlinedNames>;
+	readonly factoryLocals: ReadonlyArray<string>;
 } {
 	if (!source || semanticGraph.sharedInstances.length === 0)
-		return { source, spans: [], foreignBodies: [] };
+		return { source, spans: [], foreignBodies: [], renames: [], factoryLocals: [] };
 
 	const spans: SourceSpan[] = [];
 	const foreignBodies: ForeignInlinedBody[] = [];
+	const renames: InlinedNames[] = [];
+	const factoryLocals = new Set<string>();
+	const instances = new Map(semanticGraph.sharedInstances.map(({ localName, definitionId }) => [localName, definitionId]));
+	const owners = new Map(
+		[...semanticsReader.read(withoutMethodCalls(source, semanticGraph, semanticsReader)).freeNames].map((name) => [
+			name,
+			instances.get(name) ?? '',
+		]),
+	);
 	const emitted = inlineInstanceMethodCalls(
 		source,
 		semanticGraph.sharedInstances,
-		{ semanticGraph, semanticsReader, spans, foreignBodies },
+		{ semanticGraph, semanticsReader, spans, foreignBodies, renames, owners, factoryLocals },
 		[],
 	);
-	return { source: emitted.source, spans, foreignBodies };
+	return { source: emitted.source, spans, foreignBodies, renames, factoryLocals: [...factoryLocals] };
+}
+
+// A local that only calls the store's methods is gone once they are inlined, so its name is free for a store's state.
+function withoutMethodCalls(
+	source: string,
+	{ sharedInstances, sharedDefinitions }: SymbolResolverInput['semanticGraph'],
+	semanticsReader: SymbolSourceSemanticsReader,
+): string {
+	let rest = source;
+	for (const { localName, definitionId } of sharedInstances)
+		for (const property of sharedDefinitions.find(({ id }) => id === definitionId)?.returnProperties ?? []) {
+			const callee = `${localName}.${property.name}`;
+			if (property.kind === 'method' && property.source && invokesMethod(rest, callee, semanticsReader))
+				rest = replaceMethodCalls(rest, callee, (args) => `[${args}]`);
+		}
+	return rest;
+}
+
+/** The names one inlined body's own state took, because the source it was put into already used them. */
+type InlinedNames = {
+	readonly span: SourceSpan;
+	readonly names: ReadonlyMap<string, string>;
+	readonly definitionId: string;
+};
+
+function respelledCallbacks(
+	renames: ReadonlyArray<InlinedNames>,
+	invocations: SymbolResolverInput['semanticGraph']['sharedCallbackInvocations'],
+	semanticsReader: SymbolSourceSemanticsReader,
+): { readonly respelledCallbacks?: ReadonlyArray<RespelledCallback> } {
+	const respelled = new Map<string, RespelledCallback>();
+	for (const { names, definitionId } of renames)
+		for (const { definitionId: owner, calleeSource } of invocations) {
+			const spelled = owner === definitionId ? semanticsReader.read(calleeSource).renamed(names) : undefined;
+			if (spelled && spelled !== calleeSource)
+				respelled.set(`${definitionId} ${calleeSource}`, { definitionId, calleeSource, spelled });
+		}
+	return respelled.size > 0 ? { respelledCallbacks: [...respelled.values()] } : {};
+}
+
+// A handler and every body inlined into it share one scope, so a name two of them use for different state is respelled in the later one.
+function ownNamesTaken(
+	definitionId: string,
+	freeNames: ReadonlySet<string>,
+	{ semanticGraph, owners }: MethodInlineContext,
+): ReadonlyMap<string, string> {
+	const names = new Map<string, string>();
+	for (const { name, kind, sharedDefinitionId } of semanticGraph.graphBindings) {
+		if (sharedDefinitionId !== definitionId || !freeNames.has(name)) continue;
+		if (kind === 'prop') continue;
+		const owner = owners.get(name);
+		if (owner === undefined) owners.set(name, definitionId);
+		else if (owner !== definitionId)
+			names.set(name, `${name}$${semanticGraph.sharedDefinitions.findIndex(({ id }) => id === definitionId)}`);
+	}
+	return names;
+}
+
+function withInlinedNames<T extends { readonly source: string; readonly sourceSpan?: SourceSpan }>(
+	records: ReadonlyArray<T> | undefined,
+	renames: ReadonlyArray<InlinedNames>,
+	semanticsReader: SymbolSourceSemanticsReader,
+): ReadonlyArray<T> | undefined {
+	if (renames.length === 0) return records;
+	return records?.map((record) => {
+		const at = record.sourceSpan;
+		const names = at && renames.find(({ span }) => spanContains(span, at))?.names;
+		if (!names) return record;
+		const respelled = (source: string) => semanticsReader.read(source).renamed(names) ?? source;
+		const write = record as T & Pick<LoweredStateWrite, 'valueSource' | 'argumentSources'>;
+		const inlinedName = names.get(rootIdentifierName(record.source));
+		return {
+			...record,
+			...(inlinedName && { inlinedName }),
+			source: respelled(record.source),
+			...(write.valueSource !== undefined && { valueSource: respelled(write.valueSource) }),
+			...(write.argumentSources && { argumentSources: write.argumentSources.map(respelled) }),
+		};
+	});
 }
 
 type MethodInlineContext = {
@@ -721,6 +879,10 @@ type MethodInlineContext = {
 	readonly semanticsReader: SymbolSourceSemanticsReader;
 	readonly spans: SourceSpan[];
 	readonly foreignBodies: ForeignInlinedBody[];
+	readonly renames: InlinedNames[];
+	/** The definition whose state each free name of the emitted source means; '' for the handler's own. */
+	readonly owners: Map<string, string>;
+	readonly factoryLocals: Set<string>;
 };
 
 function inlineInstanceMethodCalls(
@@ -729,7 +891,7 @@ function inlineInstanceMethodCalls(
 	context: MethodInlineContext,
 	composing: ReadonlyArray<string>,
 ): { readonly source: string; readonly awaits: boolean } {
-	const { semanticGraph, semanticsReader, spans, foreignBodies } = context;
+	const { semanticGraph, semanticsReader, spans, foreignBodies, factoryLocals } = context;
 	let emitted = source;
 	let awaits = false;
 	for (const instance of instances) {
@@ -756,8 +918,11 @@ function inlineInstanceMethodCalls(
 			// An `await` only parses inside an async function, so an async body is read as one.
 			const readableBody = property.async ? `async ${body}` : body;
 			const copied = semanticsReader.read(readableBody);
+			const names = ownNamesTaken(definition.id, copied.freeNames, context);
+			const renamed = names.size > 0 ? copied.renamed(names) : undefined;
+			const respelled = renamed?.slice(readableBody.length - body.length) ?? body;
 			const inner = inlineInstanceMethodCalls(
-				`(${body})`,
+				`(${respelled})`,
 				(semanticGraph.composedSharedInstances ?? []).filter(
 					(composed) =>
 						composed.composedBy === definition.id &&
@@ -792,7 +957,11 @@ function inlineInstanceMethodCalls(
 			if (replaced === emitted) continue;
 			emitted = replaced;
 			if (dispatches) awaits = true;
-			if (property.sourceSpan) spans.push(property.sourceSpan);
+			if (property.sourceSpan) {
+				spans.push(property.sourceSpan);
+				if (names.size > 0)
+					context.renames.push({ span: property.sourceSpan, names, definitionId: definition.id });
+			}
 			// The definition file the body was adopted from. A body from THIS file
 			// is the supported same-module inline; a body from another file arrived
 			// with its own module scope, which this module does not have.
@@ -807,7 +976,7 @@ function inlineInstanceMethodCalls(
 					method: `${instance.localName}.${property.name}`,
 					body: method.body,
 				});
-			}
+			} else for (const name of property.factoryLocals ?? []) factoryLocals.add(name);
 		}
 	}
 	return { source: emitted, awaits };
@@ -827,12 +996,10 @@ type ForeignInlinedBody = {
  * The cross-module inline mark, or undefined when every inlined body was this
  * module's own.
  *
- * `capturedImportNames` is the collision half: this module's imports are matched
- * against the spliced text by `referencedModuleImports`, so a consumer import
- * whose local name also occurs in the foreign body is carried into the emitted
- * module and silently binds the foreign body's free name to the CONSUMER's
- * value. The match uses the same predicate the carry uses, so what is reported
- * is exactly what shipped.
+ * `capturedImportNames` is the collision half: a consumer import whose local
+ * name the foreign body also uses as a value is carried into the emitted module
+ * and silently binds that name to the CONSUMER's value. A name used only as a
+ * type is gone before the module runs, so it is no collision.
  */
 function crossModuleInlineMark(
 	foreignBodies: ReadonlyArray<ForeignInlinedBody>,
@@ -840,7 +1007,10 @@ function crossModuleInlineMark(
 ): PlannedSymbolCrossModuleInline | undefined {
 	if (foreignBodies.length === 0) return undefined;
 
-	const foreignText = foreignBodies.map((item) => item.body).join('\n');
+	// A body names a type too, and one its parse could not answer for falls back to its text.
+	const captured = foreignBodies.flatMap(({ freeNames, body }) =>
+		freeNames ? moduleImports.filter((item) => freeNames.has(item.localName)) : referencedModuleImports(moduleImports, body),
+	);
 	const sortedUnique = (values: ReadonlyArray<string>) => [...new Set(values)].sort();
 	return {
 		definitionFilenames: sortedUnique(foreignBodies.map((item) => item.filename)),
@@ -856,9 +1026,7 @@ function crossModuleInlineMark(
 			};
 		}),
 		methods: sortedUnique(foreignBodies.map((item) => item.method)),
-		capturedImportNames: sortedUnique(
-			referencedModuleImports(moduleImports, foreignText).map((item) => item.localName),
-		),
+		capturedImportNames: sortedUnique(captured.filter((item) => !item.typeOnly).map((item) => item.localName)),
 	};
 }
 
@@ -1136,6 +1304,7 @@ function behaviorGraphAccess(
 	input: SymbolResolverInput,
 	semanticsReader: SymbolSourceSemanticsReader,
 	boundaryResets: (boundaryId: string) => ReadonlyArray<ReadonlyArray<string>>,
+	handleReadsOf: (reads: ReadonlyArray<LoweredStateRead>) => ReadonlyArray<LoweredElementHandleRead>,
 ): Pick<Extract<PlannedSymbol, { readonly kind: 'behavior' }>, 'graphAccess'> {
 	const sourceSpan = authored?.functionSpan;
 	if (!authored || !sourceSpan) return {};
@@ -1143,8 +1312,10 @@ function behaviorGraphAccess(
 	const inlined = inlineSharedMethodCalls(authored.functionSource, input.semanticGraph, semanticsReader);
 	const source = inlined.source;
 	const spans = [sourceSpan, ...inlined.spans];
-	const reads = eventReads(input.stateLowering?.reads, spans, source, semanticsReader);
-	const writes = eventWrites(source, input.stateLowering?.writes, spans);
+	const named = <T extends LoweredStateRead | LoweredStateWrite>(records: ReadonlyArray<T> | undefined) =>
+		withInlinedNames(records, inlined.renames, semanticsReader);
+	const reads = eventReads(named(input.stateLowering?.reads), spans, source, semanticsReader);
+	const writes = eventWrites(source, named(input.stateLowering?.writes), spans);
 	const catchResets = (authored.catchResets ?? []).map((reset) => ({
 		name: reset.name,
 		resets: boundaryResets(reset.boundaryId),
@@ -1155,6 +1326,7 @@ function behaviorGraphAccess(
 	if (!changed && !inRow && reads.length === 0 && writes.length === 0 && catchResets.length === 0) return {};
 	const moduleImports = referencedModuleImports(input.semanticGraph.moduleImports, source);
 	const crossModuleInline = crossModuleInlineMark(inlined.foreignBodies, input.semanticGraph.moduleImports);
+	const elementHandleReads = handleReadsOf(reads);
 	return {
 		graphAccess: {
 			sourceSpan,
@@ -1162,8 +1334,11 @@ function behaviorGraphAccess(
 			...(changed ? { source } : {}),
 			...(moduleImports.length > 0 ? { moduleImports } : {}),
 			...(crossModuleInline ? { crossModuleInline } : {}),
+			...respelledCallbacks(inlined.renames, input.semanticGraph.sharedCallbackInvocations, semanticsReader),
+			...(inlined.factoryLocals.length > 0 ? { inlinedFactoryLocals: inlined.factoryLocals } : {}),
 			reads,
 			writes,
+			...(elementHandleReads.length > 0 ? { elementHandleReads } : {}),
 			...(catchResets.length > 0 ? { catchResets } : {}),
 		},
 	};
@@ -1313,7 +1488,7 @@ function handlerBoundName(
 	return (name) => name !== '' && !semantics.freeNames.has(name);
 }
 
-function rootIdentifierName(source: string): string {
+export function rootIdentifierName(source: string): string {
 	return /^[$A-Z_a-z][$0-9A-Z_a-z]*/.exec(source)?.[0] ?? '';
 }
 
@@ -1491,7 +1666,7 @@ function elementHandleReads(
 		collected.push({
 			source: read.source,
 			handleId: handle.handleId,
-			handleName: handle.name,
+			handleName: read.inlinedName ?? handle.name,
 			...(read.path.length > 0 ? { path: read.path } : {}),
 		});
 	}

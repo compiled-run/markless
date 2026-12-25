@@ -101,16 +101,32 @@ export default function ShelfEdit() @{
 ```
 </Code>
 
-`@empty` holds plain elements, text and values. A component, `@if` or `@for` inside it stops the build with `MARKLESS_PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT`. When the empty state needs a component, put an `@if` beside the list instead:
+`@empty` is an arm like an `@if` arm. It can hold components, `@if` and `@for`, and a component in it starts fresh each time the list empties:
 
 ```tsrx
-@for (const book of books; key book.id) {
-	<li>{book.title}</li>
-}
-@if (books.length === 0) {
-	<EmptyShelf />
+import { state } from '@markless/core';
+
+export default function Wishlist() @{
+	let books = state<{ id: string; title: string }[]>([]);
+	let asked = state(false);
+
+	<ul>
+		@for (const book of books; key book.id) {
+			<li>{book.title}</li>
+		} @empty {
+			<li>
+				@if (asked) {
+					<p>We will suggest one tomorrow.</p>
+				} @else {
+					<button onClick={() => (asked = true)}>Suggest a book</button>
+				}
+			</li>
+		}
+	</ul>
 }
 ```
+
+Two placements are narrower. Inside a `@try`, and when the `@for` is the whole content of an `@if` or `@switch` arm, `@empty` holds only plain elements, text and values. For the second, put the list inside an element in that arm, such as `<ul>`, and `@empty` can hold anything.
 
 ## A row's own state moves with its key
 
@@ -242,10 +258,7 @@ export function Row({
 }
 ```
 
-Two shapes that look the same do not build yet:
-
-- A prop that mixes the row's item with other state, like `<Row active={item.id === picked} />`, stops the build with `MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED`. A component row is built again only when its own item or place changes, so nothing would move it when `picked` does.
-- Inside the row, an expression that reads into a prop, like `id={'item-' + item.id}` when the row was given the whole `item`, warns with `MARKLESS_TEMPLATE_EXPRESSION_STATIC`, and the build stops when the list can change. The row holds each prop as one plain value, so it can't follow a member of an object. A plain read, `{item.id}` or `id={item.id}`, is fine.
+One shape that looks the same does not build yet: a prop that mixes the row's item with other state, like `<Row active={item.id === picked} />`, stops the build with `MARKLESS_COMPONENT_PROP_EXPRESSION_UNSUPPORTED`. A component row is built again only when its own item or place changes, so nothing would move it when `picked` does. Giving the row the whole `item` and writing `id={'item-' + item.id}` inside it is fine.
 
 ## Filter and sort with a computed
 

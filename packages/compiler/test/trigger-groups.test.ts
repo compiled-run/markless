@@ -52,7 +52,9 @@ test('trigger-groups stage zero-input behavior activation with the build-known i
 		`,
 	});
 
-	const group = result.triggerGroups.groups[0];
+	const group = result.triggerGroups.groups.find((candidate) =>
+		candidate.payloadRecordIds.some((id) => id.endsWith(':click')),
+	);
 	const behavior = result.protocolView.behaviors[0];
 	expect(behavior?.inputGraphReads ?? []).toEqual([]);
 	expect(group?.payloadRecordIds).toContain(

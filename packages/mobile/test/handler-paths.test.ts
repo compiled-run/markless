@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { NativeJournalEntry, NativeOp, NativeViewPayload } from '@markless/serializer';
 import {
 	compileNativeComponent,
@@ -11,6 +11,9 @@ import {
 import { compileRungApp, readWorkspaceModule } from '../src/harness/rung.ts';
 import { nodeScriptHost } from '../src/node-engine.ts';
 import { CONFORMANCE_CASES, readCaseModule } from './conformance-cases.ts';
+
+// A case compiles its rung app: about 2.1 s alone at load average 24, past 5 s in the pre-commit unit lane.
+vi.setConfig({ testTimeout: 30_000 });
 
 // Both meanings of a handler: as data, and as its own JavaScript in the engine. Every committed vector is built twice,
 // once as the compiler chooses and once with every handler a script can run forced into the engine; what each shows and

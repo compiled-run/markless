@@ -1,4 +1,5 @@
 import { box } from '@async/witness';
+import { expectNoFailedRequests } from './failed-requests.ts';
 
 const FIXTURE = 'fixtures/router';
 const DOCS_LINK = 'a[data-markless-router-link]';
@@ -62,7 +63,8 @@ export default box(
 					.join('\n')}`,
 			);
 		}
-		await expect.page.outcome(page, { consoleErrors: 0, failedRequests: 0 }, WAIT);
+		await expect.page.outcome(page, { consoleErrors: 0 }, WAIT);
+		await expectNoFailedRequests(page);
 		await receipt.capture('router dev browser Link SPA-navigated to lazy-resumed docs route');
 	},
 );

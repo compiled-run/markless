@@ -24,7 +24,7 @@ export type RuntimeAsyncAnswer = { readonly value: unknown; readonly inputs: Rea
 export const NODE_IDLE = 0;
 /** Starts a run on its next demand, even on the key it already has: a payload-planned pending value or a rerun. */
 export const NODE_PLANNED = 1;
-/** Waits on an async input, showing pending or its error; runs again once that input settles, even on the same key. */
+/** Waits on an async input, showing pending, its error or the last answer; runs again once that input settles, even on the same key. */
 export const NODE_BLOCKED = 2;
 export const NODE_RUNNING = 3;
 /** A run on the inputs the screen shows while an async input refreshes; it lands into blocked. */
@@ -89,7 +89,7 @@ export type RuntimeAsyncComputedNode = RuntimeGraphAsyncComputed & {
 	readWith?: Set<RuntimeAsyncComputedNode>;
 	/** The dependencies of each reader that read an input as `valueInputs` holds it, so the landing must reach those readers. */
 	pinned?: Set<ReadonlyArray<RuntimeGraphComputedDependency>>;
-	/** The key a served value was fetched with; its snapshot carries none. */
+	/** The key a served value was fetched with, over the page's own objects; its snapshot carries a copy or none. */
 	servedKey?: { readonly key: unknown };
 	/** The key of the run on held inputs, in flight or landed, while its async inputs still refresh. */
 	waitingFor?: { readonly key: unknown };
@@ -150,6 +150,7 @@ export type AsyncPlaneContext = AsyncComputedPlaneInternals & {
 		key: unknown,
 		read?: RuntimeGraphRead,
 		waiting?: boolean,
+		cause?: RunCause,
 	) => void;
 	/** Reads a node's snapshot or value without starting it. */
 	readonly peek: (node: RuntimeAsyncComputedNode, path: ReadonlyArray<string>) => unknown;
@@ -188,7 +189,15 @@ function createNode(asyncComputed: RuntimeGraphAsyncComputed): RuntimeAsyncCompu
 	};
 	return {
 		...asyncComputed,
-		phase: snapshot.status === 'pending' ? NODE_PLANNED : snapshot.status === 'idle' ? NODE_IDLE : NODE_SETTLED,
+		// A gate that arrives rejected took on its input's failure, as no handler runs before resume.
+		phase:
+			snapshot.status === 'pending'
+				? NODE_PLANNED
+				: snapshot.status === 'idle'
+					? NODE_IDLE
+					: asyncComputed.boundaryGate && snapshot.status === 'rejected'
+						? NODE_BLOCKED
+						: NODE_SETTLED,
 		snapshot,
 		version: snapshot.version,
 	};
@@ -200,10 +209,9 @@ function markedFrom(node: RuntimeAsyncComputedNode): number | undefined {
 	return hold?.version === node.version && hold.previous.status !== 'pending' ? node.version - 1 : undefined;
 }
 
-/** Settled past a save's mark while the save is still written; a run's answer waits for the save then, so only a handler's failure settles it. */
-function failedUnderMark(node: RuntimeAsyncComputedNode): boolean {
-	const hold = node.entryHold;
-	return node.phase === NODE_SETTLED && hold !== undefined && hold.writing > 0 && hold.version !== node.version;
+/** A block's gate a handler's failure settled: its own run only joins its inputs, so nothing else leaves it settled and rejected. */
+function failedByHandler(node: RuntimeAsyncComputedNode): boolean {
+	return node.boundaryGate === true && node.phase === NODE_SETTLED && node.snapshot.status === 'rejected';
 }
 
 function peek(node: RuntimeAsyncComputedNode, path: ReadonlyArray<string>): unknown {
@@ -305,12 +313,16 @@ export function createAsyncPlane(
 		if (passEnd) armHeld = undefined;
 		else written = undefined;
 		batch?.forEach((quiet, node) => {
-			// A gate fetches nothing, so it never waits.
+			// A gate fetches nothing, so it never waits; a handler's failure on it stays until reset or the next failure.
+			if (failedByHandler(node)) return;
 			const shown = node.boundaryGate ? undefined : internals.armShown?.(node.graphNodeId);
 			if (!passEnd && shown !== undefined) {
 				// The run in flight would read the inputs that moved, which may be the ones closing its arm.
 				if (node.phase === NODE_RUNNING || node.phase === NODE_RUNNING_ON_SHOWN) node.controller?.abort();
-				return void (armHeld ??= new Map()).set(node, quiet);
+				(armHeld ??= new Map()).set(node, quiet);
+				// An answer equal to the shown one dirties nothing, so no pass would come to start this run.
+				if (internals.dirtyPaths.length === 0) void internals.flush?.().then(internals.scheduleFlush, internals.scheduleFlush);
+				return;
 			}
 			if (shown === false || nodes.get(node.graphNodeId) !== node) return;
 			withRefresh((loaded) => {
@@ -371,6 +383,13 @@ export function createAsyncPlane(
 		},
 		rerun(graphNodeId, revalidate) {
 			const node = nodes.get(graphNodeId);
+			// A load in flight started before the re-ask, so its answer may predate it: it starts over, as loud or quiet as it was.
+			if (revalidate && node?.phase === NODE_RUNNING) {
+				const quiet = node.quiet === true;
+				const key = (node.snapshot as { readonly key?: unknown }).key;
+				withRefresh((loaded) => loaded.start(node, key, undefined, undefined, quiet ? 'revalidate' : undefined), node);
+				return true;
+			}
 			if (node?.snapshot.status !== (revalidate ? 'fulfilled' : 'rejected')) return false;
 			// A reset re-runs a rejected value, and a page shown again re-asks a fulfilled one, though the key has not changed.
 			moveNode(node, NODE_PLANNED);
@@ -401,8 +420,8 @@ export function createAsyncPlane(
 			const due: RuntimeAsyncComputedNode[] = [];
 			for (const [graphNodeId, version] of versions) {
 				const node = nodes.get(graphNodeId);
-				// A value that ran again since the writes settled already has their answer, as does one a handler's failure settled under a save's mark; the mark itself is not a run.
-				if (!node || (node.version !== version && markedFrom(node) !== version) || failedUnderMark(node)) continue;
+				// A value that ran again since the writes settled already has their answer, as does a gate a handler's failure settled; the mark itself is not a run.
+				if (!node || (node.version !== version && markedFrom(node) !== version) || failedByHandler(node)) continue;
 				if (node.phase === NODE_SETTLED) moveNode(node, NODE_PLANNED);
 				// A read still in flight from before the writes settled may carry the old answer, so it starts over.
 				if (node.phase === NODE_PLANNED || node.phase === NODE_RUNNING) due.push(node);

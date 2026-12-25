@@ -57,10 +57,32 @@ export async function nestedRowCollections(
 				for (const release of releases) release();
 			};
 		};
+		const plane = graph.asyncPlane;
 		return {
 			...graph,
 			read: (graphNodeId, path = []) =>
 				mine({ graphNodeId, path }) ? value() : graph.read(graphNodeId, path),
+			// While an async input refreshes, rows read through the plane's shown reader, which knows only the page's own nodes.
+			...(plane
+				? {
+						asyncPlane: () => {
+							const own = plane();
+							return (
+								own && {
+									...own,
+									shownRead: (dependencies) => {
+										const shown = own.shownRead(dependencies);
+										return (
+											shown &&
+											((graphNodeId, path = []) =>
+												mine({ graphNodeId, path }) ? value() : shown(graphNodeId, path))
+										);
+									},
+								}
+							);
+						},
+					}
+				: {}),
 			subscribe: (subscription) =>
 				mine(subscription)
 					? eachSource((source, index) =>

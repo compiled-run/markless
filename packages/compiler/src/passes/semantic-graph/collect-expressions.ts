@@ -510,6 +510,32 @@ export function readRegion(node: AnyNode | undefined): ReadRegion | null {
 		: null;
 }
 
+// What a binding pattern evaluates: its defaults and its computed keys.
+function collectPatternReads(
+	pattern: AnyNode | undefined,
+	state: WalkState,
+	region: ReadRegion | null,
+): void {
+	if (!pattern || pattern.type === 'Identifier') return;
+	if (pattern.type === 'AssignmentPattern') {
+		collectPatternReads(pattern.left as AnyNode | undefined, state, region);
+		collectReadsIn(pattern.right as AnyNode | undefined, state, region);
+	} else if (pattern.type === 'RestElement') {
+		collectPatternReads(pattern.argument as AnyNode | undefined, state, region);
+	} else if (pattern.type === 'ArrayPattern') {
+		for (const element of asNodes(pattern.elements)) collectPatternReads(element, state, region);
+	} else if (pattern.type === 'ObjectPattern') {
+		for (const property of asNodes(pattern.properties)) {
+			if (property.computed) collectReadsIn(property.key as AnyNode | undefined, state, region);
+			collectPatternReads(
+				(property.type === 'Property' ? property.value : property) as AnyNode | undefined,
+				state,
+				region,
+			);
+		}
+	}
+}
+
 function collectReadsIn(
 	node: AnyNode | undefined,
 	state: WalkState,
@@ -522,7 +548,8 @@ function collectReadsIn(
 		node.type === 'FunctionExpression' ||
 		node.type === 'FunctionDeclaration'
 	) {
-		// Parameters and the function's own name are declarations, not reads.
+		// Parameters and the function's own name are declarations; only a parameter's defaults read.
+		for (const parameter of asNodes(node.params)) collectPatternReads(parameter, state, region);
 		collectReadsIn(node.body as AnyNode | undefined, state, region);
 		return;
 	}
@@ -986,15 +1013,32 @@ export function rootBindsInsideRegion(
 }
 
 /**
- * Source offset of the identifier a read starts with, or `null` when it starts
- * with something else - `this`, a parenthesis, a literal - and so has no
- * binding to resolve.
+ * Source offset of the value a read starts with, behind any parentheses and type
+ * assertions: `error` in `(error as Error).message`. A start that is no
+ * identifier has no binding to resolve.
  */
 export function rootIdentifierOffset(node: AnyNode, source: string): number | null {
-	if (typeof node.start !== 'number' || typeof node.end !== 'number') return null;
+	const root = readRoot(node);
+	if (typeof root.start !== 'number' || typeof root.end !== 'number') return null;
 
-	const raw = source.slice(node.start, node.end);
-	return node.start + (raw.length - raw.trimStart().length);
+	const raw = source.slice(root.start, root.end);
+	return root.start + (raw.length - raw.trimStart().length);
+}
+
+/** What a member path is read from: `a` for `(a as T).b?.c`. */
+export function readRoot(node: AnyNode): AnyNode {
+	let root = node;
+	while (true) {
+		const inner = (
+			root.type === 'MemberExpression'
+				? root.object
+				: root.type === 'ChainExpression'
+					? root.expression
+					: unwrapTypeAssertion(root)
+		) as AnyNode | undefined;
+		if (!inner || inner === root) return root;
+		root = inner;
+	}
 }
 
 /**
@@ -1048,12 +1092,7 @@ function valueReferences(semantic: ModuleSemantics): ReadonlyArray<ValueReferenc
 	return references;
 }
 
-/**
- * The names an expression reads, in source order, as scope analysis resolves them:
- * a property name or object key is not a read, and a name declared inside the
- * expression or bound by an enclosing row is not the outer binding it shadows.
- */
-export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+function referencesWithin(node: AnyNode, state: WalkState): ReadonlyArray<ValueReference> {
 	if (typeof node.start !== 'number' || typeof node.end !== 'number') return [];
 	const { start, end } = node;
 	const references = valueReferences(state.semantic());
@@ -1064,13 +1103,31 @@ export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyAr
 		if (references[middle]!.start < start) low = middle + 1;
 		else high = middle;
 	}
+	let stop = low;
+	while (stop < references.length && references[stop]!.start < end) stop += 1;
+	return references.slice(low, stop);
+}
+
+/**
+ * The names an expression reads, in source order, as scope analysis resolves them:
+ * a property name or object key is not a read, and a name declared inside the
+ * expression or bound by an enclosing row is not the outer binding it shadows.
+ */
+export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
 	const names = new Set<string>();
-	for (let index = low; index < references.length && references[index]!.start < end; index += 1) {
-		const { name, declaredIn } = references[index]!;
-		if (declaredIn && declaredIn.start >= start && declaredIn.end <= end) continue;
+	for (const { name, declaredIn } of referencesWithin(node, state)) {
+		if (declaredIn && declaredIn.start >= node.start! && declaredIn.end <= node.end!) continue;
 		if (name === 'undefined' || repeatRowBindsName(name, state)) continue;
 		names.add(name);
 	}
+	return [...names];
+}
+
+/** The names an expression reads that nothing in this file declares, so they come from the global scope. */
+export function expressionGlobalNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+	const names = new Set<string>();
+	for (const { name, declaredIn } of referencesWithin(node, state))
+		if (!declaredIn && name !== 'undefined') names.add(name);
 	return [...names];
 }
 

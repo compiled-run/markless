@@ -50,6 +50,7 @@ export function planTransformHookRequest(
 	id: string,
 	currentEnvironment: MarklessEnvironment,
 	buildResults?: TransformTsrxModuleInput['buildResults'],
+	scriptRenderedExports?: TransformTsrxModuleInput['scriptRenderedExports'],
 ): TransformRequest {
 	const { internalOptions } = ctx;
 	const {
@@ -117,10 +118,22 @@ export function planTransformHookRequest(
 		moduleId: moduleIdFor(source, ctx.getRoot()),
 		source: code,
 		serverOnlyProps: internalOptions.serverOnlyProps?.(moduleIdFor(source, ctx.getRoot())),
+		pageAddressProps: internalOptions.pageAddressProps?.(moduleIdFor(source, ctx.getRoot())),
+		...(currentEnvironment === 'client' && { serverReadFacts: internalOptions.serverReadFacts }),
+		...(internalOptions.childServerReads && {
+			childServerReads: {
+				refused: internalOptions.childServerReads.refused.flatMap((read) =>
+					read.source === source ? [{ graphNodeId: read.graphNodeId, reason: read.reason }] : [],
+				),
+			},
+		}),
 		elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 		deviceTargetFacts: internalOptions.deviceTargetFacts,
 		routeRoot:
 			internalOptions.unimportedRouteModule?.(moduleIdFor(source, ctx.getRoot())) === true,
+		routeModule: internalOptions.routeModules?.(moduleIdFor(source, ctx.getRoot())) === true,
+		...(scriptRenderedExports ? { scriptRenderedExports } : {}),
+		changingProps: changingPropsOf(ctx, source),
 		dev: plan.dev,
 		buildId: internalOptions.buildId,
 		executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
@@ -194,6 +207,7 @@ export function planTransformHookRequest(
 		prerenderRecordData:
 			currentEnvironment === 'client' ? ctx.prerenderRecordsBySource?.get(source) : undefined,
 		serverRenderedPages: internalOptions.routeModules !== undefined,
+		pagesNameRecords: internalOptions.routeModules !== undefined && internalOptions.dev !== true,
 		// A route artifact emits its first pass unlinked, so its refusals have to stand.
 		linkPending: !clientRouteArtifact,
 		...(buildResults ? { buildResults } : {}),
@@ -219,6 +233,11 @@ export function tracksSourcePublication(request: TransformRequest): boolean {
 	return !request.renderDataRequest && !request.clientRouteArtifact;
 }
 
+// A dev server compiles a module before it has seen every caller, so there any prop may change.
+function changingPropsOf({ internalOptions }: MarklessHookContext, source: string) {
+	return internalOptions.dev === true ? true : internalOptions.changingProps?.get(source);
+}
+
 /** What a module's own first transform compiles it with, for readers that need only its interface. */
 export function interfaceCompileInput(ctx: MarklessHookContext) {
 	const { internalOptions } = ctx;
@@ -230,9 +249,11 @@ export function interfaceCompileInput(ctx: MarklessHookContext) {
 			source,
 			buildId: internalOptions.buildId,
 			serverOnlyProps: internalOptions.serverOnlyProps?.(moduleId),
+			pageAddressProps: internalOptions.pageAddressProps?.(moduleId),
 			elementOnlyAttributes: internalOptions.elementOnlyAttributes,
 			deviceTargetFacts: internalOptions.deviceTargetFacts,
 			routeRoot: internalOptions.unimportedRouteModule?.(moduleId) === true,
+			changingProps: changingPropsOf(ctx, filename),
 			executionLog: normalizeExecutionLogMode(internalOptions.executionLog),
 		});
 	};

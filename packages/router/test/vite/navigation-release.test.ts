@@ -5,6 +5,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { FRAGMENT_PREFETCH_TTL_MS } from '../../src/vite/fragment-navigation.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
 // In-place navigations between pages of one route, on a production build served by its own Nitro server in Chromium.
@@ -43,6 +44,8 @@ async function open(path: string): Promise<{ page: Page; errors: string[] }> {
 	const page = await browser!.newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
+	// Time runs as usual; the test jumps it only to let pages fetched ahead reach the end of the time they are kept.
+	await page.clock.install();
 	await page.goto(`${server!.origin}${path}`);
 	await page.waitForLoadState('load');
 	return { page, errors };
@@ -94,6 +97,8 @@ test('in-place navigations leave no window or document listeners behind and reta
 			await page.click('.count');
 			await expect.poll(() => page.locator('.count').textContent()).toBe('1');
 		}
+		// Pages shown after being fetched ahead stay held for that time by design; past it, only the visit cache remains.
+		await page.clock.fastForward(FRAGMENT_PREFETCH_TTL_MS);
 		// The page fetched ahead for the next visit is part of what each measurement holds.
 		await page.hover('.next');
 		await page.waitForFunction(

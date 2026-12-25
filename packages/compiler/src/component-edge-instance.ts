@@ -104,13 +104,40 @@ export function componentEdgeInstanceSegment(
 export function componentPlacementChains(
 	componentName: string,
 	edges: ReadonlyArray<SemanticComponentEdge>,
-	seen: ReadonlySet<string> = new Set(),
+	parentsOnChain: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<ReadonlyArray<SemanticComponentEdge>> {
 	return edges.flatMap((edge) => {
-		if (edge.importSource || edge.childComponentName !== componentName || seen.has(edge.id)) return [];
-		const above = componentPlacementChains(edge.parentComponentName, edges, new Set(seen).add(edge.id));
+		if (
+			edge.importSource ||
+			edge.childComponentName !== componentName ||
+			parentsOnChain.has(edge.parentComponentName)
+		)
+			return [];
+		const above = componentPlacementChains(
+			edge.parentComponentName,
+			edges,
+			new Set(parentsOnChain).add(edge.parentComponentName),
+		);
 		return above.length > 0 ? above.map((chain) => [...chain, edge]) : [[edge]];
 	});
+}
+
+/** Whether another file can enter a component's same-module chains partway: the component, or one above it, is both placed here and exported. */
+export function entersPlacementPartway(
+	componentName: string,
+	graph: {
+		readonly components: ReadonlyArray<SemanticComponent>;
+		readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
+	},
+): boolean {
+	const exported = new Set(
+		graph.components.flatMap((component) =>
+			component.exportName !== undefined || component.laterExportNames ? [component.name] : [],
+		),
+	);
+	return componentPlacementChains(componentName, graph.componentEdges).some((chain) =>
+		chain.some((edge) => exported.has(edge.childComponentName)),
+	);
 }
 
 // The path of a component-edge chain, outermost segment first. Each edge
@@ -134,17 +161,18 @@ export function componentEdgePathsEndingAt(
 		readonly components: ReadonlyArray<SemanticComponent>;
 		readonly componentEdges: ReadonlyArray<SemanticComponentEdge>;
 	},
-	seen: ReadonlySet<string> = new Set(),
+	parentsOnPath: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<ReadonlyArray<SemanticComponentEdge>> {
-	if (seen.has(edge.id)) return [];
-	const nextSeen = new Set(seen).add(edge.id);
+	// A cycle is walked once per component, not once per edge: sibling self edges would otherwise multiply into every ordering of them.
+	const parents = new Set(parentsOnPath).add(edge.parentComponentName);
 	const incoming = graph.componentEdges.filter(
 		(candidate) =>
-			candidate.childComponentName === edge.parentComponentName && !nextSeen.has(candidate.id),
+			candidate.childComponentName === edge.parentComponentName &&
+			!parents.has(candidate.parentComponentName),
 	);
 	if (incoming.length === 0) return [[edge]];
 	const placed = incoming.flatMap((parent) =>
-		componentEdgePathsEndingAt(parent, graph, nextSeen).map((path) => [...path, edge]),
+		componentEdgePathsEndingAt(parent, graph, parents).map((path) => [...path, edge]),
 	);
 	const entry = graph.components.some(
 		(component) => component.name === edge.parentComponentName && component.exportName !== undefined,
@@ -373,6 +401,45 @@ function instanceBoundSymbols(
 	return byEdge;
 }
 
+type ChildBoundRow = {
+	readonly row: BoundSymbolResolverRow;
+	readonly child: { readonly symbolId: string; readonly forwarded: boolean };
+};
+
+function childBoundRows(
+	captureAnalysis: Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>,
+): ReadonlyArray<ChildBoundRow> {
+	return (captureAnalysis.boundResolverRows ?? []).flatMap((row) => {
+		const child = boundRowChildSymbolId(row, captureAnalysis.extractedSymbols);
+		return child ? [{ row, child }] : [];
+	});
+}
+
+const suffixKey = (symbolId: string, path: ReadonlyArray<string>) => JSON.stringify([symbolId, ...path]);
+
+function pathRepresentatives(rows: ReadonlyArray<ChildBoundRow>): ReadonlyMap<string, string> {
+	const representatives = new Map<string, string>();
+	for (const { row, child } of rows)
+		for (let at = 0; at < row.componentEdgePath.length; at++) {
+			const key = suffixKey(child.symbolId, row.componentEdgePath.slice(at));
+			if (!representatives.has(key)) representatives.set(key, row.id);
+		}
+	return representatives;
+}
+
+/** The row that stands for a child symbol under a path of edges; each edge above that path binds it on. */
+export function placedBoundSymbolIds(
+	captureAnalysis:
+		| Pick<CaptureAnalysisArtifact, 'boundResolverRows' | 'extractedSymbols'>
+		| undefined,
+): (symbolId: string, componentEdgePath: ReadonlyArray<string>) => string | undefined {
+	const representatives = captureAnalysis && pathRepresentatives(childBoundRows(captureAnalysis));
+	return (symbolId, componentEdgePath) =>
+		componentEdgePath.length > 0
+			? representatives?.get(suffixKey(symbolId, componentEdgePath))
+			: undefined;
+}
+
 // An edge's table serves every instance under it, so an outer edge keys by the exact id its inner edge hands up, never by the symbol's base.
 export function componentEdgeBoundSymbolEntries(
 	captureAnalysis:
@@ -386,18 +453,8 @@ export function componentEdgeBoundSymbolEntries(
 	readonly forwarded?: true;
 }> {
 	if (!captureAnalysis) return [];
-	const rows = (captureAnalysis.boundResolverRows ?? []).flatMap((row) => {
-		const child = boundRowChildSymbolId(row, captureAnalysis.extractedSymbols);
-		return child ? [{ row, child }] : [];
-	});
-	const representatives = new Map<string, string>();
-	const suffixKey = (symbolId: string, path: ReadonlyArray<string>) =>
-		JSON.stringify([symbolId, ...path]);
-	for (const { row, child } of rows)
-		for (let at = 0; at < row.componentEdgePath.length; at++) {
-			const key = suffixKey(child.symbolId, row.componentEdgePath.slice(at));
-			if (!representatives.has(key)) representatives.set(key, row.id);
-		}
+	const rows = childBoundRows(captureAnalysis);
+	const representatives = pathRepresentatives(rows);
 	const entries: Array<{
 		edgeId: string;
 		key: string;

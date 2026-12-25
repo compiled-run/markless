@@ -9,7 +9,7 @@ import {
 } from '@markless/compiler';
 import { PROTOCOL_EVENT_ACTION_KIND } from '@markless/serializer';
 import type { RuntimeDemandMapManifest } from '../types.ts';
-import { runtimeModuleIdFromOrigin } from './bundle-graph.ts';
+import { runtimeModuleIdsOf } from './bundle-graph.ts';
 import {
 	CARRIES_UNLISTED_RECORDS,
 	undemandedRuntimeModules,
@@ -32,7 +32,7 @@ export function isAuthoredLazyImport(id: string): boolean {
 		!isCompilerStatefulModuleId(id) &&
 		!isMarklessRuntimeModule(id) &&
 		!/^\0|^virtual:|\.mdx(?:$|\?)|[\\/]@markless[\\/]/.test(id) &&
-		runtimeModuleIdFromOrigin(id.split('?')[0]!) === undefined
+		runtimeModuleIdsOf(id.split('?')[0]!).length === 0
 	);
 }
 
@@ -188,7 +188,7 @@ export function computeInteractionClosures(input: {
 	let cut: (from: string, to: string) => boolean = () => false;
 	// Every route's walks ask both of the same few thousand ids, and each answer normalizes a path.
 	const authoredLazy = memoById(isAuthoredLazyImport);
-	const runtimeIdOf = memoById((id: string) => runtimeModuleIdFromOrigin(id.split('?')[0]!));
+	const runtimeIdsOf = memoById((id: string) => runtimeModuleIdsOf(id.split('?')[0]!));
 	const sources = [...input.demand];
 	const demand = mergeDemand(sources, input.landingArmsServed === true);
 	// Each compile of a file names its groups by their members, so a symbol may sit in more than one group.
@@ -201,23 +201,30 @@ export function computeInteractionClosures(input: {
 			(groups.get(symbolId) ?? groups.set(symbolId, new Set()).get(symbolId)!).add(group);
 	}
 	// A symbol shipped in a group seeds the whole group: a page that needs one member loads all of it with the page.
+	// Every route seeds the same symbols, so each symbol's modules are looked up once.
+	const symbolModules = new Map<string, Map<string, string[]>>();
 	const seedSymbol = (seeds: Set<string>, file: string, symbolId: string): boolean => {
-		let found = false;
-		for (const id of [symbolId, ...(groupOf.get(file)?.get(symbolId) ?? [])]) {
-			const module = byVirtualId.get(symbolVirtualModuleId(file, id));
-			if (!module) continue;
-			seeds.add(module);
-			found = true;
+		let known = symbolModules.get(file);
+		if (!known) symbolModules.set(file, (known = new Map()));
+		let found = known.get(symbolId);
+		if (!found) {
+			found = [];
+			for (const id of [symbolId, ...(groupOf.get(file)?.get(symbolId) ?? [])]) {
+				const module = byVirtualId.get(symbolVirtualModuleId(file, id));
+				if (module) found.push(module);
+			}
+			known.set(symbolId, found);
 		}
-		return found;
+		for (const module of found) seeds.add(module);
+		return found.length > 0;
 	};
 	const byRuntimeId = new Map<string, string[]>();
 	const byVirtualId = new Map<string, string>();
 	const symbolsByFile = new Map<string, string[]>();
 	const siblings = new Map<string, string[]>();
 	for (const [id, module] of modules) {
-		const runtimeId = runtimeModuleIdFromOrigin(id.split('?')[0]!);
-		if (runtimeId) push(byRuntimeId, runtimeId, id);
+		for (const runtimeId of runtimeModuleIdsOf(id.split('?')[0]!))
+			push(byRuntimeId, runtimeId, id);
 		const virtualId = normalizeVirtualId(id);
 		byVirtualId.set(virtualId, id);
 		const symbolFile = symbolVirtualModuleSourceFile(virtualId);
@@ -286,12 +293,14 @@ export function computeInteractionClosures(input: {
 					!demand.get(symbolFile)!.missing
 				)
 					continue;
-				const runtimeId = runtimeIdOf(target);
+				const runtimeIds = runtimeIdsOf(target);
 				if (
 					bound.runtimeIds &&
-					runtimeId &&
-					knownRuntimeIds.has(runtimeId) &&
-					!bound.runtimeIds.has(runtimeId)
+					runtimeIds.length > 0 &&
+					runtimeIds.every(
+						(runtimeId) =>
+							knownRuntimeIds.has(runtimeId) && !bound.runtimeIds!.has(runtimeId),
+					)
 				)
 					continue;
 				pending.push([target, inside]);
@@ -317,7 +326,9 @@ export function computeInteractionClosures(input: {
 			for (const target of [...module.dependencies, ...(module.dynamicDependencies ?? [])]) {
 				const imported = reach.has(target) ? fileOf(target) : undefined;
 				if (imported && imported !== file)
-					(importers.get(imported) ?? importers.set(imported, new Set()).get(imported)!).add(file);
+					(
+						importers.get(imported) ?? importers.set(imported, new Set()).get(imported)!
+					).add(file);
 			}
 		}
 		const rootFiles = new Set(roots.flatMap((id) => fileOf(id) ?? []));
@@ -659,7 +670,9 @@ export function interactionClosuresAsset(input: {
 							...(route.consumers.some(
 								(consumer) =>
 									consumer.kind === 'reveal' &&
-									consumer.modules.some((id) => isRevealPack(input.packs.get(id))),
+									consumer.modules.some((id) =>
+										isRevealPack(input.packs.get(id)),
+									),
 							)
 								? { reveal: filesFor(route, 'reveal') }
 								: {}),
@@ -743,8 +756,8 @@ function routeUndemandedRuntime(
 	}
 	const undemanded = undemandedRuntimeModules({ demandMaps: maps, moduleIds });
 	for (const id of undemanded) {
-		const runtimeId = runtimeModuleIdFromOrigin(id.split('?')[0]!);
-		if (runtimeId && named.has(runtimeId)) undemanded.delete(id);
+		if (runtimeModuleIdsOf(id.split('?')[0]!).some((runtimeId) => named.has(runtimeId)))
+			undemanded.delete(id);
 	}
 	return undemanded;
 }

@@ -1,29 +1,4 @@
-/**
- * Parity for `emitSymbolModule` — the general symbol-module path — and for the
- * value-source cluster it reaches, sketch item 4 of stage 1 in
- * `specs/framework/14-emission-codegen-migration.md`.
- *
- * Two things are measured here, because the unit builds two things.
- *
- * The value-source cluster (`supportedValueSource` through
- * `binaryValueOperatorPrecedence`) is the reason the character scanners exist:
- * object literals, arrays, parenthesized expressions, and the top-level commas,
- * ternaries, and colons those scanners hunt for. Every case in `VALUE_CASES`
- * runs both paths over the same authored expression and asserts they agree on
- * two things — whether the shape is supported at all, and what the supported
- * shapes emit once the printer has normalized both sides.
- *
- * The dispatcher is then measured end to end: real compiled fixtures, every
- * planned symbol whose kind has an AST path, printed and compared against the
- * module the compiler ships today.
- *
- * The dispatcher swap has landed: `emitSymbolModule` now routes every kind in
- * `SYMBOL_MODULE_AST_KINDS` through `emitSymbolModuleNodes`, so the shipped
- * module and the printed one are the same bytes, and that is what the dispatcher
- * tests below assert. The string value cluster is gone with the rest of the
- * scanner band, so the value tests that remain gate the node path alone:
- * support decisions, determinism, and the TSRX-node assertion.
- */
+// Which value expressions emission supports, and that every kind the dispatcher prints is the module the compiler ships.
 import { expect, test } from 'vitest';
 import type { LoweredStateRead, SemanticModuleImport } from '../src/artifacts.ts';
 import { compileTsrxModule } from '../src/compile-module.ts';
@@ -239,8 +214,7 @@ test('value emission is deterministic and reaches a reparse fixpoint', () => {
 		expect(ast, `${valueCase.name} did not build`).not.toBeNull();
 
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(valueModule(ast!));
 
 		expect(emitted.map.sources ?? [], `${valueCase.name} map sources`).toEqual([VALUE_FILE]);
@@ -484,7 +458,7 @@ test('the swapped production path is byte-equal to the printed module for every 
 	expect([...migratedKinds].sort()).toEqual([...SYMBOL_MODULE_AST_KINDS].sort());
 });
 
-test('the dispatcher declines exactly the kinds with no AST path, and names their unit', async () => {
+test('the dispatcher declines exactly the kinds with no AST path, and names who emits them', async () => {
 	const declined = new Set<string>();
 	const built = new Set<string>();
 
@@ -503,7 +477,7 @@ test('the dispatcher declines exactly the kinds with no AST path, and names thei
 	for (const kind of declined) {
 		expect(
 			SYMBOL_MODULE_UNMIGRATED_KINDS.has(kind as never),
-			`${kind} was declined but no unit owns it`,
+			`${kind} was declined but no emitter owns it`,
 		).toBe(true);
 	}
 

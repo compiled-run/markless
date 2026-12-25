@@ -32,7 +32,7 @@ export function applyDirectJournalEntries(
 			if (node.textContent !== text) node.textContent = text;
 		} else if (entry.type === 'setAttr') {
 			marklessWriteAttribute(target, entry.name, marklessAttributeValue(entry.name, entry.value));
-		} else if (!marklessControlWriteHeld(target, entry.name, entry.value)) {
+		} else if (!marklessControlWriteHeld(target, entry)) {
 			(target as Record<string, unknown>)[entry.name] = entry.value;
 		}
 	}

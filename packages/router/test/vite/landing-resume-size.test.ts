@@ -118,7 +118,12 @@ describe('the code a landing page loads to resume', () => {
 				page.on('request', (request) => {
 					if (request.resourceType() === 'script') scripts.push(request.url());
 				});
+				// The idle tier fetches the next page and its code on its own timer, which can start after networkidle.
+				const nextPageFetched = page.waitForResponse((response) =>
+					response.url().endsWith('/_markless/fragment/shelf/item-2'),
+				);
 				await page.goto(`${few.server.origin}/shelf/item-1`);
+				await nextPageFetched;
 				await page.waitForLoadState('networkidle');
 				const loaded = scripts.length;
 				await page.locator('button.tap').click();

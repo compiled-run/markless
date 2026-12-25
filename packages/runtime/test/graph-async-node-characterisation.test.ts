@@ -748,7 +748,7 @@ test('a run on shown inputs that fails settles rejected and is not restarted for
 	expect(converted.runs).toHaveLength(2);
 });
 
-test('a re-block while a run on shown inputs is in flight aborts it and its landing is ignored', async () => {
+test('a run on shown inputs whose input fails meanwhile lands, and the value settles on its answer', async () => {
 	const { graph, revenue, converted } = await settledRevenue();
 	graph.write({ graphNodeId: 'state:range', value: '20d' });
 	await graph.flush();
@@ -762,7 +762,7 @@ test('a re-block while a run on shown inputs is in flight aborts it and its land
 	converted.runs[1]!.resolve('$1,100');
 	await tick();
 	expect(snapshot(graph, 'computed:perDay')).toMatchObject({
-		status: 'pending',
+		status: 'fulfilled',
 		value: '$1,100',
 	});
 });

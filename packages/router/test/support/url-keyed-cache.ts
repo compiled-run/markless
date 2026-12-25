@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-// A shared cache that keys every response on its URL and ignores Vary, as some CDNs do.
+// A shared cache that keys every response on its URL and ignores Vary, as some CDNs do; `no-store` is kept out.
 export async function urlKeyedCache(upstream: string) {
 	type Entry = { status: number; headers: Array<[string, string]>; body: Buffer };
 	const entries = new Map<string, Entry>();
@@ -18,6 +18,7 @@ export async function urlKeyedCache(upstream: string) {
 			response.on('close', () => abandoned.abort());
 			try {
 				const fetched = await fetch(upstream + key, {
+					method: request.method,
 					headers,
 					redirect: 'manual',
 					signal: abandoned.signal,
@@ -34,7 +35,8 @@ export async function urlKeyedCache(upstream: string) {
 				response.destroy();
 				return;
 			}
-			if (request.method === 'GET' && entry.status >= 200 && entry.status < 300)
+			const storable = !entry.headers.some(([name, value]) => name === 'cache-control' && value.includes('no-store'));
+			if (request.method === 'GET' && entry.status >= 200 && entry.status < 300 && storable)
 				entries.set(key, entry);
 		}
 		response.writeHead(entry.status, entry.headers);

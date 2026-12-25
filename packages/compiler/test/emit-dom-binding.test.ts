@@ -1,21 +1,4 @@
-/**
- * Parity for `emitDomBindingModule`, the last of the low-risk emitters in
- * stage 1 of `specs/framework/14-emission-codegen-migration.md`.
- *
- * The swap has landed: production emission at this site runs through the AST
- * printer, so the module the compiler ships and the module this suite prints
- * are one path. The pre-swap difference classes — dropped blank lines, tabs
- * becoming spaces, the collapsed object literal, the dropped trailing newline,
- * the redundant parentheses, and the import's quote style — no longer exist to
- * be measured, so this file pins the printed path alone: byte equality between
- * the two paths, plus the behavioral, determinism, source-map, and TSRX-node
- * gates that outlive the migration.
- *
- * This emitter synthesizes its whole module from render data, so unlike the
- * state-initializer site there is no authored text to splice and no authored
- * text to map back to. The map is non-null and names the authored file
- * (invariant 3) with no segments, which is asserted here rather than assumed.
- */
+// The DOM-binding module the compiler ships is the printed one; built from render data, its source map has no segments.
 import { expect, test } from 'vitest';
 import {
 	assertDeterministicEmission,
@@ -33,6 +16,7 @@ import {
 	type DomBindingEmissionInput,
 } from '../src/passes/symbol-modules.ts';
 import type { PlannedSymbol } from '../src/artifacts.ts';
+import { compileTsrxModule } from '../src/index.ts';
 
 type DomUpdateSymbol = Extract<PlannedSymbol, { readonly kind: 'dom-update' }>;
 
@@ -114,8 +98,8 @@ const FIXTURES: ReadonlyArray<Fixture> = [
 				expected: { type: 'setProp', locator: HOST_NODE_ID, name: 'value', value: 'abc' },
 			},
 			{
-				context: { value: 'abc', domUpdate: { hostNodeId: 'h9' } },
-				expected: { type: 'setProp', locator: 'h9', name: 'value', value: 'abc' },
+				context: { value: 'abc', domUpdate: { hostNodeId: 'h9', graphNodeId: 'state:draft' } },
+				expected: { type: 'setProp', locator: 'h9', name: 'value', value: 'abc', graphNodeId: 'state:draft' },
 			},
 		],
 	},
@@ -218,7 +202,8 @@ function bothPaths(fixture: Fixture): Paths {
 	const spliced = artifact.modules.find((module) => module.kind === 'dom-update');
 	if (!spliced) throw new Error(`fixture ${fixture.name} produced no dom-update module`);
 
-	const input: DomBindingEmissionInput = { symbol, sourceFileName: SOURCE_FILE_NAME };
+	// Compiled with no graph, so nothing says the value is not a loaded one.
+	const input: DomBindingEmissionInput = { symbol, sourceFileName: SOURCE_FILE_NAME, mayBeLoaded: true };
 	const emitted = emitDomBindingModuleNodes(input);
 
 	return {
@@ -365,8 +350,7 @@ test('emission is deterministic and reaches a reparse fixpoint at this site', ()
 	for (const fixture of FIXTURES) {
 		const paths = bothPaths(fixture);
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(buildDomBindingEmission(paths.input));
 
 		expect(emitted.code, `${fixture.name}: determinism helper disagreed with the emitter`).toBe(
@@ -383,7 +367,7 @@ test('every printed module carries a non-null source map naming the authored fil
 		expect(paths.mapFile).toBe(`${paths.exportName}.js`);
 		// Recorded, not wished away: this emitter synthesizes every node from
 		// render data, so no node carries a span into the authored file and the
-		// map has no segments. Invariant 3's requirement is a non-null map; a
+		// map has no segments. Only a non-null map is required; a
 		// segment-bearing map would need authored text this site never splices.
 		expect(paths.mapMappings, `${fixture.name}: unexpected map segments`).toBe('');
 	}
@@ -420,4 +404,52 @@ test('the marker comment survives a reparse of the printed leaf', () => {
 	// fixpoint check above would still pass on a module missing the marker the
 	// golden pins, so it is asserted separately.
 	expect(reprint(paths.printed)).toContain('/* text update leaf marker: type: "setText" */');
+});
+
+const boundField = async (declarations: string, attribute: string, parameters = '') => {
+	const { symbolModules } = await compileTsrxModule({
+		filename: SOURCE_FILE_NAME,
+		buildId: 'bound-field',
+		resolverId: 'bound-field',
+		symbols: [],
+		source: `import { computed, state } from '@markless/core';
+
+export default function Page(${parameters}) @{
+	let draft = state('');
+	${declarations}
+	<main>
+		<input ${attribute} onInput={(event) => (draft = event.currentTarget.value)} />
+	</main>
+}
+`,
+	});
+	const name = attribute.slice(0, attribute.indexOf('='));
+	return symbolModules.modules.flatMap((module) =>
+		module.kind === 'dom-update' && module.source.includes(`name: "${name}"`)
+			? [module.source.replaceAll(module.exportName, 'update')]
+			: [],
+	);
+};
+const unnamed = (name: string) => `export function update(context) {
+  return { type: "setProp", locator: context.domUpdate?.hostNodeId ?? "h1", name: "${name}", value: context.value };
+}`;
+const loaded = "const note = computed(async () => (await fetch('/note')).text());";
+
+test.each([
+	['state', '', 'value={draft}', 'value'],
+	['a computed over state', 'const loud = computed(() => draft.toUpperCase());', 'value={loud}', 'value'],
+	['an expression over state', '', "checked={draft === 'on'}", 'checked'],
+	['state, on a page that also loads a value', loaded, 'value={draft}', 'value'],
+])('a field that shows %s compiles as if no reload could write it', async (_, declarations, attribute, name) => {
+	const modules = await boundField(declarations, attribute);
+	expect(modules).toEqual([unnamed(name)]);
+});
+
+test.each([
+	['a loaded value', loaded, 'value={note.value}', ''],
+	['a computed over a loaded value', `${loaded}\n\tconst loud = computed(() => note.value.toUpperCase());`, 'value={loud}', ''],
+	['a prop, which another file may fill with one', '', 'value={text}', '{ text }: { readonly text: string }'],
+])('a field that shows %s names it', async (_, declarations, attribute, parameters) => {
+	const modules = await boundField(declarations, attribute, parameters);
+	expect(modules).toEqual([expect.stringContaining('graphNodeId: context.domUpdate?.graphNodeId')]);
 });

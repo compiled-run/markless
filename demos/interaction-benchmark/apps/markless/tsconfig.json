@@ -1,4 +1,11 @@
 {
+	"contentMappers": [
+		{
+			"package": "@tsrx/content-mapper",
+			"extensions": [".tsrx"],
+			"options": { "compiler": "@markless/compiler/editor-strict" }
+		}
+	],
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	},
@@ -9,10 +16,9 @@
 		"jsx": "preserve",
 		"strict": true,
 		"types": ["vite/client"],
-		"plugins": [{ "name": "@markless/typescript-plugin" }, { "name": "@markless/router/typescript-plugin" }],
 		"allowImportingTsExtensions": true,
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["markless-router-env.d.ts", "document.tsrx", "pages", "src", "vite.config.ts"]
+	"include": [".output/markless/types/routes.d.ts", "document.tsrx", "pages", "src", "vite.config.ts"]
 }

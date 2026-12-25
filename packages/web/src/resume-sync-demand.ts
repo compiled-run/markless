@@ -47,6 +47,8 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 	readonly loadSymbol: ResumeRuntimeInput['loadSymbol'];
 	readonly elementHandles: ResumePreparedCore['elementHandles'];
 	readonly storeContainerSubscription: (release: () => void) => void;
+	/** The records belong to markup the browser just built (an arm a press showed), not to the page it resumed. */
+	readonly built?: true;
 }): Promise<void> {
 	const records = [
 		...input.computed.filter(
@@ -87,14 +89,11 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 			);
 		}
 	}
-	// A module constant reads no node, so no write wakes it and the page does not carry it: its first read derives it.
+	// A value the page does not carry (a module constant, or a computed of a component the browser built) waits for no write: its first read derives it.
 	const constant =
 		batches &&
 		records.find(
-			(record) =>
-				record.deriveOnRead &&
-				!record.dependencies?.length &&
-				graph.read(record.graphNodeId, []) === undefined,
+			(record) => record.deriveOnRead && graph.read(record.graphNodeId, []) === undefined,
 		);
 	// An async value's key may read a sync computed nothing derived yet: the async plane derives it now.
 	const keys =
@@ -110,6 +109,7 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 						at(module, constant),
 						onReadBatches.get(graph)!,
 						true,
+						input.built,
 					),
 				)
 				.then(() => keys)

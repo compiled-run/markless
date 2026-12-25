@@ -24,7 +24,6 @@ afterAll(() =>
 	Promise.all([
 		rm(resolve(app, 'node_modules'), { force: true, recursive: true }),
 		rm(resolve(app, '.output'), { force: true, recursive: true }),
-		rm(resolve(app, 'markless-router-env.d.ts'), { force: true }),
 	]),
 );
 

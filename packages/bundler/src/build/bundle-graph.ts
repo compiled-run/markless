@@ -1,6 +1,6 @@
-import { defDGraph } from '@thi.ng/dgraph';
 import { normalize } from 'pathe';
 import { withoutLeadingSlash } from 'ufo';
+import { PACKED_MODULES } from '@markless/web/packed-modules';
 import type {
 	BundleGraphAdder,
 	PreloadGraphEntriesAdder,
@@ -9,7 +9,6 @@ import type {
 	MarklessBundleGraph,
 } from '../types.ts';
 
-type BundleGraphEdge = [string, string | null];
 type BundleGraphRecord = Partial<MarklessBundle>;
 
 const MINIMUM_CONNECTION_BYTES_PER_SECOND = (300 * 1024) / 8;
@@ -59,7 +58,10 @@ export function convertManifestToBundleGraph(
 	]);
 }
 
-function reducedStaticDependencies(graph: Record<string, BundleGraphRecord>) {
+export function reducedStaticDependencies(
+	graph: Record<string, BundleGraphRecord>,
+	onClosure?: (name: string) => void,
+) {
 	const dependencies = new Map(
 		Object.entries(graph).map(([name, bundle]) => [name, new Set(bundle.imports)] as const),
 	);
@@ -77,15 +79,29 @@ function reducedStaticDependencies(graph: Record<string, BundleGraphRecord>) {
 	}
 	// Cyclic ESM is valid; retain its edges instead of applying DAG-only reduction.
 	if (queue.length !== dependencies.size) return dependencies;
-	const dag = defDGraph(bundleGraphEdges(graph));
-	const reduced = dag.copy();
-	for (const name of dag.nodes()) {
-		for (const dep of dag.immediateDependencies(name)) {
-			for (const transitive of dag.transitiveDependencies(dep)) {
-				reduced.removeEdge(name, transitive);
-			}
+	const position = new Map(queue.map((name, index) => [name, index]));
+	const words = Math.ceil(queue.length / 32);
+	const reachable: Uint32Array[] = [];
+	for (let index = queue.length - 1; index >= 0; index--) {
+		const name = queue[index]!;
+		const imports = dependencies.get(name)!;
+		const reach = new Uint32Array(words);
+		for (const dep of imports) {
+			const depReach = reachable[position.get(dep)!]!;
+			for (let word = 0; word < words; word++) reach[word]! |= depReach[word]!;
 		}
-		dependencies.set(name, reduced.immediateDependencies(name));
+		onClosure?.(name);
+		const kept = new Set<string>();
+		for (const dep of imports) {
+			const bit = position.get(dep)!;
+			if ((reach[bit >>> 5]! & (1 << (bit & 31))) === 0) kept.add(dep);
+		}
+		for (const dep of imports) {
+			const bit = position.get(dep)!;
+			reach[bit >>> 5]! |= 1 << (bit & 31);
+		}
+		reachable[index] = reach;
+		dependencies.set(name, kept);
 	}
 	return dependencies;
 }
@@ -197,25 +213,35 @@ function runtimeBundleNamesByModuleId(
 	const entries = new Map<string, string[]>();
 	for (const [bundleName, bundle] of Object.entries(manifest.bundles)) {
 		for (const origin of bundle.origins ?? []) {
-			const runtimeModuleId = runtimeModuleIdFromOrigin(origin);
-			if (!runtimeModuleId) continue;
-			entries.set(runtimeModuleId, [...(entries.get(runtimeModuleId) ?? []), bundleName]);
+			for (const runtimeModuleId of runtimeModuleIdsOf(origin))
+				entries.set(runtimeModuleId, [...(entries.get(runtimeModuleId) ?? []), bundleName]);
 		}
 	}
 	for (const [id, names] of entries) entries.set(id, names.sort());
 	return entries;
 }
 
-export function runtimeModuleIdFromOrigin(origin: string): string | undefined {
-	const normalized = normalizeManifestOrigin(origin);
-	for (const [prefix, marker] of [
-		['web', 'packages/web/src/'],
-		['core', 'packages/core/src/'],
-	] as const) {
-		const index = normalized.lastIndexOf(marker);
-		if (index === -1 || !normalized.endsWith('.ts')) continue;
-		return `${prefix}/${normalized.slice(index + marker.length, -'.ts'.length)}`;
+/** The runtime modules a file holds, by the ids the compiler's demand maps name: one per source file, or what a published file packs. */
+export function runtimeModuleIdsOf(origin: string): ReadonlyArray<string> {
+	const path = normalizeManifestOrigin(origin);
+	for (const name of ['web', 'core'] as const) {
+		const source = pathAfter(path, `packages/${name}/src/`);
+		if (source?.endsWith('.ts')) return [`${name}/${source.slice(0, -'.ts'.length)}`];
+		const published = pathAfter(path, `@markless/${name}/dist/`);
+		if (!published?.endsWith('.js')) continue;
+		// Core publishes each entry under its source path; web also shares files between entries, which its own table names.
+		const held =
+			name === 'core'
+				? [published.slice(0, -'.js'.length)]
+				: (PACKED_MODULES[published] ?? []);
+		return held.map((module) => `${name}/${module}`);
 	}
+	return [];
+}
+
+function pathAfter(path: string, marker: string): string | undefined {
+	const index = path.lastIndexOf(marker);
+	return index === -1 ? undefined : path.slice(index + marker.length);
 }
 
 function dynamicImportMarker(
@@ -243,15 +269,6 @@ function hasRelatedOrigin(
 	return !!bundle?.origins?.some((origin) =>
 		dependency?.origins?.some((depOrigin) => depOrigin.startsWith(origin)),
 	);
-}
-
-function* bundleGraphEdges(graph: Record<string, BundleGraphRecord>): Generator<BundleGraphEdge> {
-	for (const [bundleName, bundle] of Object.entries(graph)) {
-		yield [bundleName, null];
-		for (const dep of bundle.imports ?? []) {
-			yield [bundleName, dep];
-		}
-	}
 }
 
 function normalizeManifestOrigin(origin: string) {

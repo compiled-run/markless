@@ -51,14 +51,19 @@ test('a custom server environment keeps its own config: the router claims only s
 	}
 }, 120_000);
 
-test("Vitest's own environment stays Vitest's under a routed app's config", async () => {
+test("Vitest runs a routed app's tests with no Nitro service, and its own environment stays Vitest's", async () => {
 	const vitest = await createVitest(
 		'test',
 		{ root: fixture, config: `${fixture}vite.config.ts`, watch: false, fsModuleCache: false },
 		{ logLevel: 'silent', server: { ws: false } },
 	);
 	try {
-		expectRouterOwnsOnlySsr(vitest.projects[0]!.vite, ['__vitest__']);
+		const server = vitest.projects[0]!.vite;
+		expect(Object.keys(server.environments)).not.toContain('nitro');
+		for (const name of ['ssr', '__vitest__']) {
+			expect(adoptedByNitro(server.environments[name]!), name).toBe(false);
+		}
+		expect(inputOf(server.environments.__vitest__!)).not.toContain(SERVER_ENTRY);
 	} finally {
 		await vitest.close();
 	}

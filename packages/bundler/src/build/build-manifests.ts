@@ -1,12 +1,10 @@
 import { copyFile, mkdir, rename, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'pathe';
+import { legacyBuildManifestDir, marklessBuildManifestDir } from '../output-layout.ts';
 import { MARKLESS_BUILD_METADATA_FILES, MARKLESS_PUBLIC_BUILD_METADATA_FILES } from './chunking.ts';
 import { MARKLESS_IMPORT_MAP_ASSET } from './content-hash-names.ts';
 
-/** Where build-time hand-off files for a client output live: beside it, never inside the directory a host serves. */
-export function marklessBuildManifestDir(clientOutDir: string): string {
-	return join(dirname(clientOutDir), '.markless', basename(clientOutDir));
-}
+export { marklessBuildManifestDir };
 
 /** Where a build metadata file such as `build/bundle-graph.json` lands for a client output. */
 export function marklessBuildManifestPath(clientOutDir: string, metadataFile: string): string {
@@ -48,4 +46,11 @@ export async function moveBuildMetadataOutOfClientOutput(
 		await mkdir(dirname(target), { recursive: true });
 		await (served.has(file) ? copyFile(written, target) : rename(written, target));
 	}
+}
+
+/** Removes the build facts folder earlier versions wrote, for outputs no host empties before a build (Nitro empties `.output` itself). */
+export async function removeLegacyBuildManifestDir(clientOutDir: string): Promise<void> {
+	const legacy = legacyBuildManifestDir(clientOutDir);
+	await rm(legacy, { recursive: true, force: true });
+	await rmdir(dirname(legacy)).catch(() => undefined);
 }

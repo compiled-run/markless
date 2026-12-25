@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
+import { armRender, evaluatePrerenderDataComponent } from '../src/prerender/evaluator.ts';
 
 // One component an arm places afresh that reads a shared() node: the build lists app-scoped nodes as page cells, never subtree-scoped ones.
 const user = 'shared:components/account.tsrx#accountState/state:user';
@@ -63,7 +63,6 @@ function surfaceFor(scope: 'app' | 'subtree' | undefined) {
 
 function renderFresh(scope: 'app' | 'subtree' | undefined, live: ReadonlyMap<string, unknown>) {
 	const reads: string[] = [];
-	const freshCellIds = new Set<string>();
 	const graph = {
 		read(graphNodeId: string, path: ReadonlyArray<string> = []) {
 			reads.push(graphNodeId);
@@ -73,6 +72,7 @@ function renderFresh(scope: 'app' | 'subtree' | undefined, live: ReadonlyMap<str
 			);
 		},
 	};
+	const arm = armRender(surfaceFor(scope) as never, graph as never, undefined, { rootName: 'Avatar', drawnAt: 'c1:' });
 	const rendered = evaluatePrerenderDataComponent({
 		surface: surfaceFor(scope) as never,
 		componentName: 'Avatar',
@@ -83,9 +83,9 @@ function renderFresh(scope: 'app' | 'subtree' | undefined, live: ReadonlyMap<str
 		graph: graph as never,
 		requireHtml: true,
 		freshInstance: true,
-		freshCellIds,
+		arm,
 	});
-	return { rendered, reads, freshCellIds };
+	return { rendered, reads, freshCellIds: arm.cellIds };
 }
 
 test('a component an arm places reads the live value of an app-scoped shared() node, under no instance path', async () => {
@@ -107,4 +107,24 @@ test('a subtree-scoped shared() node stays the placed instance its own', async (
 	const { rendered, freshCellIds } = renderFresh('subtree', new Map([[user, { name: 'ada' }]]));
 	expect((await rendered).html).toBe('<span></span>');
 	expect([...freshCellIds]).toEqual([`c1:${user}`]);
+});
+
+test('a list row drawn in the browser keeps the live shared() value where the starting value is worked out by code', async () => {
+	const surface = surfaceFor(undefined);
+	surface.components.Avatar.initialValues = [
+		{ graphNodeId: user, value: { kind: 'symbol-function', symbolId: 'symbol:user' } } as never,
+	];
+	const rendered = await evaluatePrerenderDataComponent({
+		surface: surface as never,
+		componentName: 'Avatar',
+		props: {},
+		idPrefix: 'c1:',
+		symbolPrefix: 'c1:',
+		loadSymbol: () => () => ({ name: 'start' }),
+		graph: undefined,
+		requireHtml: true,
+		sharedSeeds: new Map([[user, { name: 'ada' }]]),
+	});
+	expect(rendered.html).toBe('<span>ada</span>');
+	expect(rendered.state?.cells[0]).toMatchObject({ directValue: { name: 'ada' } });
 });

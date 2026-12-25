@@ -12,7 +12,7 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_STATE_UNRESOLVED_WRITE: The write to "<target>" runs imperatively, but Markless does not track it as graph state.',
 		'Member-expression writes can update host objects at runtime, but they do not produce resumable state graph updates.',
-		'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
+		'Keep the write as it is when the browser holds the value, as with document.cookie or a dataset. If the page shows the value, write it to state() as well.',
 		'MARKLESS_STATE_UNRESOLVED_WRITE: Cannot write to "<target>" because the compiler cannot resolve that target.',
 		'This write is not a known state() graph path, graph alias, declared plain local, or classified module-scope binding.',
 		'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
@@ -21,7 +21,7 @@ export const entry: ErrorEntry = {
 	structured: true,
 	why: 'Member-expression writes can update host objects at runtime, but they do not produce resumable state graph updates.',
 	suggestion:
-		'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
+		'Keep the write as it is when the browser holds the value, as with document.cookie or a dataset. If the page shows the value, write it to state() as well.',
 	allow: [
 		{
 			id: 'l0',

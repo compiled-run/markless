@@ -207,6 +207,7 @@ test('a stateful button inside the kept layout answers each press once after nav
 		() => document.querySelector('[data-title]')?.textContent === 'Alpha',
 	);
 	await page.click('[data-layout-press]');
+	await expect.poll(() => page.textContent('[data-layout-press]')).not.toBe('pressed 0');
 	await page.waitForTimeout(100);
 	expect(await page.textContent('[data-layout-press]')).toMatch(/^pressed [12]$/);
 	expect(errors).toEqual([]);

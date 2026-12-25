@@ -120,6 +120,7 @@ export function createResumeRuntime(
 	const registerComputedRefreshes = async (
 		records: ProtocolStatePayload['computed'],
 		sharedSeeds?: ProtocolStatePayload['sharedSeeds'],
+		built?: true,
 	) => {
 		const fresh = records.filter(
 			(record) =>
@@ -127,7 +128,13 @@ export function createResumeRuntime(
 				typeof record.deriveSymbolId === 'string' &&
 				!registeredComputedRefreshIds.has(record.graphNodeId),
 		);
-		if (fresh.length === 0 && !sharedSeeds?.length) return;
+		// An arm that opens again brings the records it brought before.
+		sharedSeeds = sharedSeeds?.filter(
+			(seed) =>
+				registeredComputedRefreshIds.size <
+				registeredComputedRefreshIds.add(seed.graphNodeId + seed.deriveSymbolId).size,
+		);
+		if (!fresh.length && !sharedSeeds?.length) return;
 		for (const record of fresh) {
 			registeredComputedRefreshIds.add(record.graphNodeId);
 			graphNodeIds?.add(record.graphNodeId);
@@ -143,6 +150,7 @@ export function createResumeRuntime(
 			loadSymbol: input.loadSymbol,
 			elementHandles,
 			storeContainerSubscription,
+			...(built && { built }),
 		});
 	};
 	onRegisterComputedRefreshes?.(registerComputedRefreshes);
@@ -268,10 +276,8 @@ export function createResumeRuntime(
 	async function buildBranchRuntime(): Promise<BranchRuntime> {
 		// Wired once; a retry after a failed startup activation only activates.
 		if (!branchRuntime) {
-			const eventTypesBefore = new Set(eventTypes),
-				behaviors =
-					behaviorRuntime ??
-					(viewHasBranchArmBehaviors(input.view) ? await loadBehaviorRuntime() : undefined);
+			const eventTypesBefore = new Set(eventTypes);
+			if (!behaviorRuntime && branchesHaveArmBehaviors(input.view.branches)) await loadBehaviorRuntime();
 			const { wireBranches } = await import('./resume-branches.ts');
 			const eventWiring = await getEvents();
 			branchRuntime = wireBranches(
@@ -290,7 +296,9 @@ export function createResumeRuntime(
 					eventTypes,
 					storeContainerSubscription,
 					storeHostSubscription,
-					addBehaviorRecords: behaviors?.addBehaviorRecords ?? (() => {}),
+					// Arms registered later (a @try arm's rows) can load the behavior runtime after this wiring.
+					addBehaviorRecords: (...args: Parameters<BehaviorRuntime['addBehaviorRecords']>) =>
+						behaviorRuntime?.addBehaviorRecords(...args),
 					activateBehaviors: (id: string) => behaviorRuntime?.activateBehaviors(id, { flush: false }),
 					commitArm: commitBoundaryArm,
 					prepareArmCommit: prepareBoundaryArmCommit,
@@ -364,7 +372,7 @@ export function createResumeRuntime(
 			loadSymbol: input.loadSymbol,
 			getElementHandle: elementHandles.get,
 			storeHostSubscription,
-			registerKeyedRepeats: async (records, painted, computed) => {
+			registerKeyedRepeats: async (records, painted, computed, shownArmComputed) => {
 				await eventWiring.prepareSyncPolicy(
 					[],
 					records.flatMap((repeat) => repeat.rowEvents),
@@ -378,6 +386,7 @@ export function createResumeRuntime(
 					rowComponentHost,
 					painted,
 					computed,
+					shownArmComputed,
 				);
 			},
 			addBehaviors: behaviors
@@ -389,9 +398,10 @@ export function createResumeRuntime(
 					}
 				: undefined,
 			asyncBoundaryWiring: () => asyncBoundaryWiring?.(),
-			registerArmBranches: async (boundaryId, records, armLists) => {
+			registerArmBranches: async (boundaryId, records, armLists, armComputed) => {
 				const branches = await loadBranchRuntime();
-				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists))
+				if (branchesHaveArmBehaviors(records)) await loadBehaviorRuntime();
+				for (const hostNodeId of await branches.registerArmBranches(boundaryId, records as never, armLists, armComputed))
 					await behaviorRuntime?.activateBehaviors(hostNodeId, { flush: false });
 			},
 		};
@@ -465,8 +475,10 @@ export function createResumeRuntime(
 				});
 		}
 	}
-	function viewHasBranchArmBehaviors(view: ResumeRuntimeInput['view']): boolean {
-		return (view.branches ?? []).some((branch) =>
+	function branchesHaveArmBehaviors(
+		branches: ReadonlyArray<{ readonly armRecords?: ReadonlyArray<{ readonly behaviors?: ReadonlyArray<unknown> }> }> | undefined,
+	): boolean {
+		return (branches ?? []).some((branch) =>
 			(branch.armRecords ?? []).some((arm) => (arm.behaviors?.length ?? 0) > 0),
 		);
 	}

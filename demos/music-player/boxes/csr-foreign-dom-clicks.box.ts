@@ -1,7 +1,7 @@
 import { box } from '@async/witness';
 
-// Product truth: `attach={installYouTubeController}` (App.tsrx:61) activates on
-// the FIRST dispatched click, and the YouTube IFrame API then replaces
+// Product truth: every control handler in App.tsrx calls `installYouTubeController`,
+// so the FIRST press starts it, and the YouTube IFrame API then replaces
 // `.youtube-player-target` with its own `<iframe>`. Every later control is a
 // different build-computed trigger group whose first wake re-resolves dom-order
 // locators against that mutated tree. This box clicks around after the foreign
@@ -37,9 +37,8 @@ export default box(
 			WAIT,
 		);
 
-		// First wake: the nav toggle's trigger group loads, and the same dispatch
-		// activates the App-root attach behavior that hands the target div to the
-		// IFrame API.
+		// First wake: the nav toggle's trigger group loads, and its handler starts
+		// the YouTube controller that hands the target div to the IFrame API.
 		await page.click(LIBRARY_BUTTON, WAIT);
 		await expect.page.attribute(page, '.library', 'class', 'library active-library', WAIT);
 		// Gate: everything below only proves something once the foreign element is

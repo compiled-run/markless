@@ -5,6 +5,7 @@ import {
 	PROTOCOL_TEMPLATE_CONTENT_TAG,
 } from '@markless/serializer/protocol';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { rawElementText } from '../../ast/raw-text.ts';
 import {
 	getDynamicTagExpression,
 	getElementAttributes,
@@ -63,8 +64,16 @@ export function refuseDynamicDetachedContent(
 			refuseDynamicDetachedContent(child, ownerTagName, state);
 		return;
 	}
+	if (node.type === 'JSXStyleElement' && rawElementText(node) === null) {
+		refuse(node, ownerTagName, state);
+		return;
+	}
 	const tagName =
-		node.type === 'Element' || node.type === 'JSXElement' ? getElementTagName(node) : null;
+		node.type === 'Element' || node.type === 'JSXElement'
+			? getElementTagName(node)
+			: node.type === 'JSXStyleElement'
+				? 'style'
+				: null;
 	if (!tagName || getDynamicTagExpression(node) || !isHostTagName(tagName)) {
 		refuse(node, ownerTagName, state);
 		return;
@@ -91,6 +100,7 @@ export function refuseDynamicDetachedContent(
 		)
 			refuse(attribute, ownerTagName, state);
 	}
+	if (node.type === 'JSXStyleElement') return;
 	for (const child of asNodes(node.children))
 		refuseDynamicDetachedContent(child, ownerTagName, state);
 }

@@ -209,3 +209,146 @@ export default function Admin({ http }: { http: { locals: { forbidden?: boolean;
 `);
 	expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([]);
 });
+
+async function propReads(body: string, params = '{ http }: { http: any }') {
+	const { compiled } = await serverOnlyDiagnostics(`
+import { computed } from '@markless/core';
+import { helper } from './helper.ts';
+
+export default function Invoice(${params}) @{
+${body}
+}
+`);
+	return compiled.semanticGraph.serverOnlyProps?.find((prop) => prop.propName === 'http');
+}
+
+test.each([
+	['a member read in the body', `\tconst id = http.locals.id;\n\t<p>{id}</p>`, ['locals']],
+	[
+		'a header read',
+		`\tconst lang = http.request.headers.get('accept-language');\n\t<p>{lang}</p>`,
+		['request'],
+	],
+	[
+		'the url and a response write',
+		`\tif (http.url.search) http.response.status = 404;\n\t<p>{http.url.pathname}</p>`,
+		['response', 'url'],
+	],
+	['a destructured member', `\tconst { url } = http;\n\t<p>{url.pathname}</p>`, ['url']],
+	[
+		'a read in an @try arm',
+		`\tconst later = computed(async () => helper());\n\t@try {\n\t\t<div><p>{http.locals.id}</p><p>{later}</p></div>\n\t} @pending {\n\t\t<p>wait</p>\n\t}`,
+		['locals'],
+	],
+])('the server render records %s of a server-only prop', async (_shape, body, reads) => {
+	expect(await propReads(body)).toMatchObject({ componentName: 'Invoice', reads });
+	expect((await propReads(body))?.wholeRead).toBeUndefined();
+});
+
+test('a read through the whole props object and a nested destructure are recorded by member', async () => {
+	expect(
+		await propReads(
+			`\tconst id = props.http.locals.id;\n\t<p>{id}</p>`,
+			'props: { http: any }',
+		),
+	).toMatchObject({
+		reads: ['locals'],
+	});
+	expect(
+		await propReads(`\t<p>{locals.id}</p>`, '{ http: { locals } }: { http: any }'),
+	).toMatchObject({ reads: ['locals'] });
+});
+
+test.each([
+	['handed to a function', `\tconst user = helper(http);\n\t<p>{user}</p>`],
+	['spread into an object', `\tconst copy = { ...http };\n\t<p>{copy.url.pathname}</p>`],
+	['read by a computed key', `\tconst key = 'locals';\n\t<p>{http[key].id}</p>`],
+])('a server-only prop %s is recorded as a whole read', async (_shape, body) => {
+	expect(await propReads(body)).toMatchObject({ wholeRead: true });
+});
+
+test('a component that never names the prop records no reads', async () => {
+	expect(await propReads(`\t<p>plain</p>`)).toMatchObject({ reads: [] });
+	expect((await propReads(`\t<p>plain</p>`))?.wholeRead).toBeUndefined();
+});
+
+const derivedPage = (arm: string) => `
+import { computed } from '@markless/core';
+
+function Tag({ mode }: { mode: boolean }) @{
+	<p>{mode ? 'slides' : 'still'}</p>
+}
+
+function slides(http: { request: Request }): boolean {
+	return http.request.headers.get('sec-fetch-mode') === 'cors';
+}
+
+export default function Jobs({ http }: { http: { request: Request } }) @{
+	const isSliding = slides(http);
+	const list = computed(async () => (await fetch('/jobs')).status);
+	<main>
+		@try {
+			${arm}
+		} @catch (error, reset) {
+			<button onClick={reset}>again</button>
+		}
+		<Tag mode={isSliding} />
+	</main>
+}
+`;
+
+test('a value derived from a server-only prop outside every arm the browser redraws compiles clean, and its browser reader never reads the prop', async () => {
+	const { compiled, diagnostics } = await serverOnlyDiagnostics(derivedPage('<p>{list}</p>'));
+	expect(diagnostics).toEqual([]);
+	const reader = compiled.publicRenderModule.componentDefinitions.find(
+		(definition) => definition.name === 'Jobs',
+	)?.residueReaderSource;
+	expect(typeof reader).toBe('string');
+	const read = new Function(`const slides = () => { throw new Error('read'); }; return (${reader});`)();
+	expect(read({ kind: 'authored-expression', source: 'isSliding' }, { read: () => undefined })).toBeUndefined();
+});
+
+test('a value derived from a server-only prop that a redrawn arm shows is still derived by its browser reader', async () => {
+	const { compiled } = await serverOnlyDiagnostics(derivedPage('<Tag mode={isSliding} />'));
+	const reader = compiled.publicRenderModule.componentDefinitions.find(
+		(definition) => definition.name === 'Jobs',
+	)?.residueReaderSource;
+	const read = new Function(`const slides = () => { throw new Error('read'); }; return (${reader});`)();
+	expect(() => read({ kind: 'authored-expression', source: 'isSliding' }, { read: () => undefined })).toThrow('read');
+});
+
+const rowPage = (row: string, value: string, list = `state([{ id: 'a' }])`) => `
+import { state } from '@markless/core';
+function Row({ id, own }: { id: string; own: boolean }) @{ <p>{id}@if (own) { <i>own</i> }</p> }
+export default function Invoice({ http }: { http: { request: Request } }) @{
+	const own = ${value};
+	let items = ${list};
+	<main>
+		<button onClick={() => { items = [...items, { id: 'b' }]; }}>add</button>
+		<div>@for (const item of items; key item.id) { ${row} }</div>
+	</main>
+}
+`;
+const signedIn = `http.request.headers.get('cookie') !== null`;
+
+test.for([
+	['the @if', '<p>{item.id}@if (own) { <i>own</i> }</p>', 'the @if of a row'],
+	['a component prop', '<Row id={item.id} own={own} />', 'a prop of a component in a row'],
+])('%s of a row the browser builds may not read a server-only prop', async ([, row, role]) => {
+	const { diagnostics } = await serverOnlyDiagnostics(rowPage(row!, signedIn));
+	expect(diagnostics).toHaveLength(1);
+	expect(diagnostics[0]!.message).toContain(role);
+
+	const copied = await serverOnlyDiagnostics(rowPage(row!, `state(${signedIn})`));
+	expect(copied.diagnostics).toEqual([]);
+});
+
+test('a list nothing changes may test a server-only prop in its rows', async () => {
+	const page = `
+export default function Invoice({ http }: { http: { request: Request } }) @{
+	const own = ${signedIn};
+	<div>@for (const item of [{ id: 'a' }]; key item.id) { <p>{item.id}@if (own) { <i>own</i> }</p> }</div>
+}
+`;
+	expect((await serverOnlyDiagnostics(page)).diagnostics).toEqual([]);
+});

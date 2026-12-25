@@ -67,7 +67,7 @@ With npm, everything after **`--`** goes to the CLI. Without it, npm reads `--ye
 
 ## Each starter's files
 
-Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/markless-doctor.mjs`, plus `.vscode/` or `.zed/` for the editor you pick.
+Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` or `.zed/` for the editor you pick. `tsconfig.json` type-checks the files and folders the starter writes, and nothing it doesn't.
 
 ```txt title="minimal"
 document.tsrx
@@ -93,8 +93,8 @@ document.tsrx
 pages/index.mdx
 pages/docs/index.mdx
 pages/docs/[...slug].mdx
-components/docs/Sidebar.tsrx
-components/layouts/DocsLayout.tsrx
+components/docs/Article.tsrx
+components/docs/Nav.tsrx
 ```
 
 ## A new app's scripts
@@ -104,17 +104,17 @@ components/layouts/DocsLayout.tsrx
 | `dev` | `vp dev` | Starts the dev server on `http://localhost:3000`. |
 | `build` | `vp build` | Builds the app and its server into `.output/`. |
 | `preview` | `vp preview` | Serves the build. |
-| `check` | `vp check && markless-tsc` | Checks formatting and lint, then type-checks `.tsrx` files (from the next release). |
-| `doctor` | `node scripts/markless-doctor.mjs` | Checks the Markless packages and `tsconfig.json`, then builds. Add `-- --no-build` to skip the build. |
+| `check` | `vp check && vp run typecheck` | Checks formatting and lint, then runs `typecheck`. |
 | `fmt` | `vp fmt` | Formats the code. |
 | `test` | `vp test` | Runs Vitest. |
+| `typecheck` | `node scripts/route-types.mjs && tsc --runExternalCode` | Writes the route types, then type-checks every `.ts` and `.tsrx` file with TypeScript 7.1. `--runExternalCode` lets TypeScript run `@tsrx/content-mapper`, which reads `.tsrx`. |
 
 `vp` is the Vite+ command line, so run `vp build`, not `vite build`. `node .output/server/index.mjs` runs the built server and reads the `PORT` variable.
 
 ## Exit codes and the environment
 
 - **Exit code 0:** the app was created, or you pressed Ctrl+C at a prompt.
-- **Exit code 1:** anything else. The CLI prints one line saying why: a Node.js it can't run on (it needs 22.18+, 24.11+ or 26+), an unknown option, a folder that isn't empty, a failed `install` or `git init`, or choosing Cancel.
+- **Exit code 1:** anything else. The CLI prints one line saying why: a Node.js it can't run on (it needs 22.22+, 24.11+ or 26+), an unknown option, a folder that isn't empty, a failed `install` or `git init`, or choosing Cancel.
 - **`npm_config_user_agent`:** the package manager that ran the CLI sets it. It decides which one installs the app.
 - **`TERM_PROGRAM`:** `vscode` or `zed` picks the default editor.
 
@@ -126,6 +126,8 @@ components/layouts/DocsLayout.tsrx
 - **Bun:** `bun create markless my-app --yes`. Add `--format bun` for a Bun app.
 
 Whichever one runs the CLI also installs the app. Run with `--yes` inside a workspace, the app stays out unless you pass `--workspace`. Bun and Yarn 1 can't install a member of their own workspace on its own, so if you keep a declared member out, the CLI skips the install and says so.
+
+npm before 11.6 stops with an error (`Cannot read properties of null (reading 'edgesOut')`) on the first install of Vite+ in a workspace. The CLI says so and runs that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as you keep `package-lock.json`. If you delete that file, run the same command again.
 
 ## Coding agents
 

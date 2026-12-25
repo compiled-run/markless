@@ -363,6 +363,29 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 		).toThrow('Typed route error: /blog/[slug] requires params:\n- slug');
 	});
 
+	it('keeps a query written after a route pattern and fills only the path', () => {
+		expect(
+			transform(
+				`export default () => <a href="/blog/[slug]?tab=notes" params={{ slug: "hello" }} />;`,
+			),
+		).toContain('href="/blog/hello?tab=notes"');
+		expect(
+			transform(
+				`export default ({ slug }) => <a href="/blog/[slug]?tab=notes" params={{ slug }} />;`,
+			),
+		).toContain('href={__marklessRouteHref("/blog/[slug]", { slug }) + "?tab=notes"}');
+		expect(() =>
+			transform(
+				`export default () => <a href="/missing/[slug]?tab=notes" params={{ slug: "x" }} />;`,
+			),
+		).toThrow('Typed route error: /missing/[slug] does not match any route in pages/.');
+	});
+
+	it('leaves a static link whose query holds brackets as written', () => {
+		const source = `export default () => <a href="/about?ids[]=1">About</a>;`;
+		expect(transform(source)).toBe(source);
+	});
+
 	it('encodes dynamic and catch-all params', () => {
 		expect(__marklessRouteHref('/blog/[slug]', { slug: 'hello world' })).toBe(
 			'/blog/hello%20world',

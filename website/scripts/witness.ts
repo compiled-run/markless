@@ -454,7 +454,7 @@ try {
 					html.includes(`<link rel="canonical" href="${siteOrigin}${entry.href}"`),
 					`${entry.href} names itself canonical`,
 				);
-				// `computed<T>(derive: () => T)` takes no argument, so a `{ signal }` parameter does not compile.
+				// `computed<T>(fn: () => T)` takes no argument, so a `{ signal }` parameter does not compile.
 				check(
 					!/computed\(async\s*\(\s*\{/.test(html.replace(/<[^>]+>/g, '')),
 					`${entry.href} prints no computed(async ({ … }) => …), which does not typecheck`,
@@ -2274,7 +2274,6 @@ try {
 		for (const name of [
 			'@markless/core',
 			'@markless/router',
-			'@markless/typescript-plugin',
 			'@markless/ui',
 			'@markless/vitest-browser',
 			'@markless/compiler',

@@ -10,18 +10,15 @@ export const entry: ErrorEntry = {
 	severity: 'error-or-warning',
 	description: 'A markup expression assigns a value, so its text never updates.',
 	printed: [
-		'MARKLESS_TEMPLATE_EXPRESSION_STATIC: <place> reads into <props> in `<source>`. The browser holds a prop only as the plain value the caller passed, and the build cannot tell whether <each> is a plain value or an object, so the expression renders its initial value and never changes when <changing> changes.',
-		'A child keeps each prop as one value the caller passed: a string, number or boolean, never the object behind it. An expression that reads into a prop is lowered only when that cannot be an object, so no subscription exists to wake it.',
-		'If <value> a string, number or boolean, move the whole expression into a function declared outside the component that takes <value>, and call it in its place: `<callSite>`. If one is an object, have the caller pass the value the expression needs as its own prop.',
 		'MARKLESS_TEMPLATE_EXPRESSION_STATIC: <place> reads `<readSource>`, but only plain reads like `{<readSource>}` update the page today. The expression renders its initial value and never changes when `<readSource>` changes.',
 		'Each template read compiles to a graph subscription with a DOM-update record; composite expressions are not lowered yet, so no subscription exists to wake this text.',
-		'<each> is',
+		"Hoist the logic into a derived value: `const label = computed(() => a ? 'x' : 'y');` with `<p>{label}</p>`.",
 		'https://markless.dev/errors/MARKLESS_TEMPLATE_EXPRESSION_STATIC',
 	],
 	structured: true,
-	why: 'A child keeps each prop as one value the caller passed: a string, number or boolean, never the object behind it. An expression that reads into a prop is lowered only when that cannot be an object, so no subscription exists to wake it.',
+	why: 'Each template read compiles to a graph subscription with a DOM-update record; composite expressions are not lowered yet, so no subscription exists to wake this text.',
 	suggestion:
-		'If <value> a string, number or boolean, move the whole expression into a function declared outside the component that takes <value>, and call it in its place: `<callSite>`. If one is an object, have the caller pass the value the expression needs as its own prop.',
+		"Hoist the logic into a derived value: `const label = computed(() => a ? 'x' : 'y');` with `<p>{label}</p>`.",
 	guide: {
 		summary: 'A markup expression assigns a value, so its text never updates.',
 		what: [

@@ -1,3 +1,4 @@
+import { savedEdits } from './control-edit-hold.ts';
 import { runtimeResumeError } from './inline/resume-errors.ts';
 import { isUncountedComment } from './resume-anchor-census.ts';
 import { boundaryArmRecordSet, materializeArmRecords } from './resume-arm-records.ts';
@@ -23,7 +24,7 @@ import type {
 	ResumeKeyedRepeatRecord,
 	ResumeRuntimeInput,
 } from './resume-types.ts';
-import type { ProtocolStatePayload } from '@markless/serializer';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID, type ProtocolStatePayload } from '@markless/serializer';
 import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 
 // D1 tier 4: commitArm replaces the DOM range between an async boundary's
@@ -40,9 +41,10 @@ export type ArmCommitUpdate = {
 	readonly elementsByHostId?: ReadonlyMap<string, ResumeDomElement>;
 	readonly eventElementsByHostId?: ReadonlyMap<string, ReadonlyArray<ResumeDomElement>>;
 	readonly computed?: ProtocolStatePayload['computed'];
+	readonly sharedSeeds?: ProtocolStatePayload['sharedSeeds'];
 	// Cells of components this render created: nothing in the live graph answers
 	// for them until the commit writes them in.
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true }>;
 	/** The async boundary arm this commit paints; rows written straight into it follow it. */
 	readonly arm?: number;
 	/** Keep the shown content and paint this arm after it, replacing only a previous `after` commit. */
@@ -114,6 +116,7 @@ export function createArmCommitter(
 			boundaryId: string,
 			records: ReadonlyArray<ResumeArmBranchRecord>,
 			armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
+			armComputed?: ArmCommitUpdate['computed'],
 		) => Promise<void>;
 		readonly graph?: import('@markless/runtime').RuntimeGraph;
 		// The live registration census: a born-late registration grows it, because a
@@ -121,6 +124,8 @@ export function createArmCommitter(
 		readonly graphNodeIds?: ReadonlySet<string> & { readonly add?: (id: string) => unknown };
 		readonly registerComputedRefreshes?: (
 			records: ProtocolStatePayload['computed'],
+			sharedSeeds?: ProtocolStatePayload['sharedSeeds'],
+			built?: true,
 		) => Promise<void> | void;
 		readonly loadSymbol?: (symbolId: string) => unknown | Promise<unknown>;
 		readonly getElementHandle?: (handleId: string) => ResumeElementHandleValue;
@@ -129,6 +134,7 @@ export function createArmCommitter(
 			records: ReadonlyArray<ResumeKeyedRepeatRecord>,
 			painted?: PaintSnapshot,
 			computed?: ArmCommitUpdate['computed'],
+			shownArmComputed?: ArmCommitUpdate['computed'],
 		) => Promise<void>;
 		readonly asyncBoundaryWiring?: () => Promise<AsyncBoundaryWiring> | undefined;
 		readonly documentHost?: CommitDocument;
@@ -153,11 +159,13 @@ export function createArmCommitter(
 			boundary.endAnchor,
 		);
 		const captured = captureFocusScroll(deps, outgoing);
+		const carryEdits = savedEdits.leaving?.(outgoing);
 		installArmEventTypes(update.armRecords, installEventType);
 		for (const hostNodeId of hostIdsInsideRemovedElements(deps.elementsByHostId, outgoing)) {
 			deps.disposeHost(hostNodeId);
 		}
 		replaceAnchorRange(boundary, fresh);
+		carryEdits?.(elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor));
 		spliceDomOrderCensus(deps.root, outgoing, fresh);
 		// Arm content is in the DOM before its records; a press inside this range waits on this entry.
 		const pending = ((deps.root as { __marklessArmRegistering?: Set<ResumeArmRegistration> })
@@ -190,7 +198,7 @@ export async function registerArmRecordSet(
 	deps: ArmRegistrationDeps,
 	installEventType: (eventType: string) => void,
 	boundary: ResumeArmRange,
-	update: Pick<ArmCommitUpdate, 'armRecords' | 'elementsByHostId' | 'computed' | 'cells' | 'painted'> & {
+	update: Pick<ArmCommitUpdate, 'armRecords' | 'elementsByHostId' | 'computed' | 'sharedSeeds' | 'cells' | 'painted'> & {
 		// A minted row has no anchors around it, so it hands over the comments its @try records count in.
 		readonly comments?: ReadonlyArray<ResumeDomComment>;
 	},
@@ -203,17 +211,19 @@ export async function registerArmRecordSet(
 	// Before any refresh subscribes: a derive that runs first would read nothing.
 	for (const cell of update.cells ?? []) {
 		if (!deps.graph) throw new Error('Markless arm state registration is unavailable.');
+		// The render already derived it, so what the last showing left pending is not run.
+		if (cell.derived) deps.graph.pullBeforeRead?.(cell.graphNodeId, () => {});
 		deps.graph.write({ graphNodeId: cell.graphNodeId, value: cell.value });
 		deps.graphNodeIds?.add?.(cell.graphNodeId);
 	}
 	const computedRefreshes = (update.computed ?? []).filter(
 		(computed) => computed.async === false && typeof computed.deriveSymbolId === 'string',
 	);
-	if (computedRefreshes.length) {
+	if (computedRefreshes.length || update.sharedSeeds?.length) {
 		if (!deps.registerComputedRefreshes)
 			throw new Error('Markless async arm computed-refresh registration is unavailable.');
 		// The async records ride along: a derive over an unsettled async value waits for it instead of running.
-		await deps.registerComputedRefreshes(update.computed!);
+		await deps.registerComputedRefreshes(update.computed ?? [], update.sharedSeeds, true);
 	}
 	if (deferred.repeats.length)
 		await deps.registerKeyedRepeats?.(deferred.repeats, update.painted, update.computed);
@@ -291,7 +301,7 @@ function registerArmNow(
 			for (const [hostNodeId, records] of byHost) await deps.addBehaviors(hostNodeId, records);
 		}
 		if (materialized.branches.length)
-			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats);
+			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed);
 		if (update.armRecords.asyncBoundaries?.length)
 			await registerNestedAsyncBoundaries(
 				deps,
@@ -336,8 +346,10 @@ function assertNativeArmRecordHosts(update: ArmCommitUpdate): void {
 		for (const record of records)
 			if (!elements.has(record.hostNodeId))
 				throw armRecordHostMissingError(record.hostNodeId, 'native');
+	// A list whose parent an @if arm renders is its branch's to wire.
+	const armLists = (update.armRecords.branches ?? []).flatMap((branch) => (branch.armRecords ?? []).flatMap((arm) => arm.repeatParents ?? []));
 	const repeat = (update.armRecords.keyedRepeats ?? []).find(
-		(record) => !elements.has(record.parentHostNodeId),
+		(record) => !elements.has(record.parentHostNodeId) && !armLists.some((list) => list.repeatId === record.id),
 	);
 	if (repeat) throw armRecordHostMissingError(repeat.parentHostNodeId, 'keyed repeat');
 }
@@ -358,7 +370,9 @@ function registerArmDomUpdates(
 			typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' &&
 			__MARKLESS_DEBUG_ENABLED__ &&
 			(deps.graphNodeIds?.size ?? 0) > 0 &&
-			!deps.graphNodeIds?.has(domUpdate.graphNodeId)
+			!deps.graphNodeIds?.has(domUpdate.graphNodeId) &&
+			// A row component's prop cell is served only when something reads it; the row's next item writes it.
+			!domUpdate.graphNodeId.endsWith(`:${PROTOCOL_PROPS_GRAPH_NODE_ID}`)
 		)
 			throw new Error(`Markless DOM update expected graph node ${domUpdate.graphNodeId}.`);
 		deps.storeHostSubscription(

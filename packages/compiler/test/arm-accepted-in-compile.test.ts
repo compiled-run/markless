@@ -15,10 +15,10 @@ function Ledger({ account }: { account: number }) @{
 }
 
 export default function Accounts() @{
-	let picked = state<number | null>(null);
+	let picked = state(0);
 	<div>
 		<button onClick={() => (picked = 7)}>open</button>
-		@if (picked !== null) {
+		@if (picked > 0) {
 			<Ledger account={picked} />
 		}
 	</div>
@@ -32,6 +32,17 @@ test('a same-file component that has to run ships from the compile alone, with t
 	const result = await compileTsrxModule({ filename: 'src/accounts.tsrx', source: OWN_STATE_CHILD, symbols: [] });
 	expect(codes(result)).not.toContainEqual(['MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED', 'error']);
 	expect(codes(result)).toContainEqual(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'warning']);
+});
+
+test('an @if that only checks the value its component reads for null ships without the warning', async () => {
+	const source = OWN_STATE_CHILD.replace('state(0)', 'state<number | null>(null)').replace(
+		'@if (picked > 0)',
+		'@if (picked !== null)',
+	);
+	const result = await compileTsrxModule({ filename: 'src/accounts.tsrx', source, symbols: [] });
+	expect(codes(result)).not.toContainEqual(['MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED', 'error']);
+	expect(codes(result)).not.toContainEqual(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER', 'warning']);
+	expect(result.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
 });
 
 test('the escalation symbol the link emits is the arm the compile accepted', async () => {

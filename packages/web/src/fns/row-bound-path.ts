@@ -184,7 +184,7 @@ function valueAt(value: unknown, path: ReadonlyArray<string>): unknown {
 	return current;
 }
 
-// Widget and page ids keep the row-free path: the dispatch's row scope and, when given, the widget registry place those.
+// A widget rooted in this row answers to the rowed path, since the dispatch's row scope is spelled in host ids that a projected part's instance path does not share; any other widget or page id keeps the row-free path.
 export function marklessRowBoundGraphNodeId(
 	graphNodeId: string,
 	path: string,
@@ -192,5 +192,10 @@ export function marklessRowBoundGraphNodeId(
 	registry?: MarklessWidgetRegistry,
 ): string {
 	if (!marklessPageSpaceId(graphNodeId)) return rowedPath + graphNodeId;
-	return registry ? marklessComposedGraphNodeId(graphNodeId, path, registry) : path + graphNodeId;
+	if (!registry) return path + graphNodeId;
+	if (rowedPath !== path) {
+		const rowed = marklessComposedGraphNodeId(graphNodeId, rowedPath, registry);
+		if (marklessInstancePath(rowed).includes('r:')) return rowed;
+	}
+	return marklessComposedGraphNodeId(graphNodeId, path, registry);
 }

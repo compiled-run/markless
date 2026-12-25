@@ -252,7 +252,11 @@ export function readChunkDynamicImports(
 	const parsed = parseChunkCode(fileName, code);
 	if (parsed.errors.length) return undefined;
 	const found: ChunkDynamicImport[] = [];
+	const starts = new Set<number>();
 	for (const entry of parsed.module.dynamicImports) {
+		// Rolldown lists an import() twice when it reads the code around it a second time.
+		if (starts.has(entry.start)) continue;
+		starts.add(entry.start);
 		const request = entry.moduleRequest;
 		const text = code.slice(request.start, request.end);
 		const quote = text[0];

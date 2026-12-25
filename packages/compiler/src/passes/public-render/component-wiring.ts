@@ -199,20 +199,51 @@ export function componentEdgeGraphRoutes(
 				}
 			: {
 					name: prop.name,
-					kind: prop.kind === 'serializable' ? 'compiler-known-constant' : prop.kind,
+					kind: neverMoves(prop) ? 'compiler-known-constant' : prop.kind,
 					// A child that hands this prop to an event as is cancels with it during the dispatch.
 					...(prop.kind === 'callback' && prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
+					...(rowItemProp(prop) ? { rowItem: true as const } : {}),
+					...(prop.kind === 'spread'
+						? { graphNodeId: prop.graphNodeId, path: prop.path, excludeNames: prop.excludeNames }
+						: {}),
 				},
 	);
 	if (!hasProjection || routes.some((route) => route.name === 'children')) return routes;
-	// Text-only children are one text node whose value the child follows like any prop.
+	return [...routes, childrenRoute(edge)];
+}
+
+export function neverMoves(prop: ComponentEdge['props'][number]): boolean {
+	return (
+		prop.kind === 'serializable' ||
+		(prop.kind === 'opaque' && !prop.rowRead && Boolean(prop.fixedValue || prop.buildTimeValue))
+	);
+}
+
+/** A row's item or index under its key, or a value worked out from one: it can change, and the child's own prop cell follows it there. */
+export function rowItemProp(prop: ComponentEdge['props'][number]): boolean {
+	return prop.kind === 'opaque' && (!!prop.rowRead || !!prop.readsRow) && !prop.fixedValue;
+}
+
+// Text-only children are one text node the child follows like any prop; text opening or closing mixed children rides the projection.
+function childrenRoute(edge: ComponentEdge | undefined) {
 	const text = edge?.children.text;
-	return [
-		...routes,
-		text
-			? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
-			: { name: 'children', kind: 'projection' },
-	];
+	const end = edge?.children.endText;
+	return text
+		? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
+		: {
+				name: 'children',
+				kind: 'projection',
+				...(end ? { text: endTextRoute(end) } : {}),
+			};
+}
+
+// The value and the one text node the child's `{children}` write keeps to.
+export function endTextRoute(end: NonNullable<ComponentEdge['children']['endText']>) {
+	return {
+		graphNodeId: end.graphNodeId,
+		path: end.path,
+		target: { kind: 'text', textNode: end.at === 'start' ? 0 : -1 },
+	};
 }
 
 function hasChildrenProjection(node: AnyNode): boolean {

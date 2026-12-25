@@ -157,7 +157,8 @@ async function resolveModuleLinkRequests(
 				moduleLinkResolutionKey(request.specifier, request.parent),
 				id === undefined
 					? {
-							id: pathname(fallbackSource(request.parent, request.specifier)),
+							// Already query-free; pathname() would read a `#` subpath import as a URL hash and return "".
+							id: fallbackSource(request.parent, request.specifier),
 							external: false,
 							kind: 'fallback' as const,
 						}
@@ -704,13 +705,14 @@ function buildDelegateSpecifierResolve(context: LinkResolveContext): DelegateSpe
 export function moduleLinkArtifact(
 	result: Pick<
 		TransformTsrxModuleResult,
-		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren'
+		'interfaceHash' | 'moduleGraphInterface' | 'moduleImports' | 'artifactChildren' | 'compiledRecords'
 	>,
 ): MarklessModuleLinkArtifact {
 	return {
 		interfaceHash: result.interfaceHash,
 		moduleGraphInterface: result.moduleGraphInterface,
 		moduleImports: result.moduleImports,
+		...(result.compiledRecords ? { compiledRecords: result.compiledRecords } : {}),
 		delegateChildren: delegateChildResolutionRequests(result.artifactChildren).length > 0,
 	};
 }

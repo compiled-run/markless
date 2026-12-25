@@ -9,6 +9,14 @@ export interface FragmentNavigationConfig {
 	readonly entryImports: readonly string[];
 	// Marks the list of swap modules a page that keeps state across a navigation needs to be left.
 	readonly swapModulesAttribute: string;
+	// On a document's scripts: the texts they hold. A page fetch names them in the header, and the answer refers to those.
+	readonly heldTexts: readonly [attribute: string, header: string];
+	// On a head script or style an answer names because its asker said, in the header, that it holds the text; and the shortest such text.
+	readonly heldHead?: readonly [attribute: string, header: string, chars: number];
+	// A page fetch names in it the records files this browser has loaded; the answer refers only to records those hold.
+	readonly recordsHeader?: string;
+	// HELD_REFERENCES of @markless/web/held-script.
+	readonly heldReferences: readonly [attribute: string, start: number, mark: string];
 	readonly linkAttribute: string;
 	readonly prefetchAttribute: string;
 	readonly replaceAttribute: string;
@@ -23,6 +31,12 @@ export interface FragmentNavigationConfig {
 	readonly handlingProperty: string;
 	// Set on a container Back or Forward shows again as it was left, so its async values re-ask once its runtime wires.
 	readonly reaskProperty: string;
+	// The document property holding the fields changed since the navigation was asked for.
+	readonly editedProperty: string;
+	// The document property holding a promise of every save sent so far being answered.
+	readonly savesProperty: string;
+	// Marks the link bridge script of a page the build wrote.
+	readonly builtAttribute: string;
 	// Where the document (or a container element) holds its live shared() instances, which the swap keeps,
 	// and the resumer script attribute naming the module that binds the next page to them.
 	readonly sharedInstances: readonly [property: string, resumeModuleAttribute: string];
@@ -60,10 +74,14 @@ export interface FragmentNavigationConfig {
 	readonly heldChars: number;
 	// At most this many unused prefetches may still be streaming; starting another cancels the oldest.
 	readonly prefetchConnections: number;
+	// How long after a press the page starts nothing new ahead of need.
+	readonly pressHoldMs: number;
 	// Wire bytes viewport and idle fetches may spend per page shown.
 	readonly guessBudget: number;
 	// Development and tests: a move a lifecycle does not allow throws; in production it is reported and recovers.
 	readonly strictMoves: boolean;
+	// Development only: the document property where the dev client answers whether this tab's code predates a page edit.
+	readonly devStaleCode?: string;
 	// Performance mark names: [budget spent, guessing skipped].
 	readonly prefetchMarks: readonly [budgetSpent: string, skipped: string];
 	// [intent, viewport, idle]: 0 never, 1 on a fast link, 2 on any (never under Save-Data or in a hidden tab).
@@ -84,7 +102,11 @@ export interface FragmentNavigationConfig {
 }
 
 // What a link's destination needs before it shows: its code, and the stylesheets the page that links it lacks.
-export type FragmentPreload = ModulePreloadInput | { readonly href: string; readonly as: 'style' };
+// `records`: a file with the records later answers may name. The answer on its way carries its own, so nothing waits on it.
+export type FragmentPreload =
+	| ModulePreloadInput
+	| { readonly href: string; readonly as: 'style' }
+	| { readonly href: string; readonly records: true };
 export type FragmentRouteCode = Record<string, readonly FragmentPreload[]>;
 
 export type FragmentFetched = {
@@ -116,18 +138,22 @@ export type FragmentNavigationState = {
 	readonly routes: FragmentRouteCode;
 	readonly prefetches: Map<string, FragmentPrefetch>;
 	readonly visited: Map<string, string>;
+	// The page the document was loaded with, fetched for Back and kept past its time; a write drops it.
+	landing?: readonly [key: string, entry: FragmentPrefetch];
 	// Writes this page has started or finished: each one makes every page fetched before it stale.
 	writes: number;
 	readonly fresh: (entry: FragmentPrefetch, now: number) => boolean;
 	shown: string;
 	readonly eligible: (anchor: Element | null | undefined, forClick?: boolean) => URL | undefined;
-	readonly preloadCode: (url: URL, low: boolean) => void;
+	readonly preloadCode: (url: URL | undefined, low: boolean, following?: boolean) => void;
 	// speculative: a prefetch (low priority, `Purpose: prefetch`), not a click.
 	readonly request: (url: URL, speculative: boolean) => FragmentPrefetch;
 	readonly prefetch: (url: URL) => void;
 	readonly parse: (url: string, text: string) => FragmentFetched;
 	// Schedules the idle tier: at idle, fetch a few page fragments of the links in view; their code waits for intent.
 	readonly rescan: () => void;
+	// Loads a document, from the entry the click left when the click has `written` one.
+	readonly leave: (href: string, written: unknown) => void;
 	// Bumped by Back, Forward, a hash link and a click on the page shown: each cancels a navigation whose page has not swapped in.
 	stops?: number;
 	readonly scrolled: Set<Element>;
@@ -151,16 +177,27 @@ export type FragmentEntryModule = {
 		// When the click asked for it: a page fetched ahead is judged fresh as of then, not once this code arrived.
 		askedAt?: number,
 		written?: FragmentWritten,
+		asked?: FragmentPrefetch,
 	) => Promise<void>;
+	/** Loads the async values of the page shown again, quietly, as Back to a page does. */
+	readonly reread: (d: Document) => void;
 };
 
-// The history entry a click wrote for a page already fetched, and the entry it left; the swap writes none.
+// The history entry a click wrote, and the entry it left; the swap only completes it.
 export type FragmentWritten = { readonly id: string; readonly from?: string };
 export type FragmentHistoryState = {
-	readonly __marklessFragment?: { readonly id?: string; readonly x: number; readonly y: number };
+	readonly __marklessFragment?: {
+		readonly id?: string;
+		readonly x: number;
+		readonly y: number;
+		// Set while the entry waits for its page to arrive: it still names the page shown. `by` is the `timeOrigin` of the document asking for the page; one reloaded meanwhile asks no more.
+		readonly waiting?: { readonly from?: string; readonly by?: number };
+	};
 } | null;
 
-type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
+export type FragmentHost = Document & { __marklessFragmentNav?: FragmentNavigationState };
+// The build replaces it with whether the app fetches pages ahead (vite/index.ts), so an app that never does ships none of that code.
+declare const __MARKLESS_ROUTER_LINK_INTENT__: boolean;
 type Session = {
 	navigation: number;
 	streaming?: AbortController;
@@ -198,6 +235,77 @@ function sessionFor(d: Document): Session {
 	return created;
 }
 
+// The inline script texts this tab holds, by the file that numbers them: a newer build's page names that build's own.
+const heldTexts = new Map<string, Record<number, string>>();
+
+function holdTexts(file: string, texts: Readonly<Record<number, string>>): Record<number, string> {
+	const held = heldTexts.get(file) ?? {};
+	heldTexts.set(file, Object.assign(held, texts));
+	return held;
+}
+
+// These two read what @markless/web/held-script writes. Importing them from there would bring the server's renderer along.
+/** The texts the page shown holds, by the file that numbers them. */
+export function textsHeldBy(attribute: string, text: string): readonly [string, Record<number, string>] {
+	const [file, places] = attribute.split('#') as [string, string];
+	const texts: Record<number, string> = {};
+	for (const place of places.split(',')) {
+		const [index, start, length] = place.split('.').map(Number) as [number, number, number];
+		texts[index] = text.substr(start, length);
+	}
+	return [file, texts];
+}
+
+/** The whole script a served reference stands for and where it holds each text, or undefined while a text it names is not held. */
+export function resolveReferences(
+	script: string,
+	file: string,
+	texts: Readonly<Record<number, string | undefined>>,
+	[, start, mark]: readonly [attribute: string, start: number, mark: string],
+): { readonly text: string; readonly places: string } | undefined {
+	const places: string[] = [];
+	let text = '';
+	for (const [index, part] of (JSON.parse(script.slice(start, -1)) as string).split(mark).entries()) {
+		const held = index % 2 ? texts[+part] : part;
+		if (held === undefined) return undefined;
+		if (index % 2) places.push(`${part}.${text.length}.${held.length}`);
+		text += held;
+	}
+	return { text, places: `${file}#${places.join()}` };
+}
+
+/** Writes out the scripts of an arrived page that refer to texts, fetching their file only for a text this tab lacks. */
+function fillScripts(
+	d: Document,
+	next: Document,
+	{ heldTexts: [holding], heldReferences }: FragmentNavigationConfig,
+): Promise<unknown> | undefined {
+	const [referring] = heldReferences;
+	for (const script of d.querySelectorAll(`script[${holding}]`))
+		holdTexts(...textsHeldBy(script.getAttribute(holding)!, script.textContent!));
+	const waits: Promise<unknown>[] = [];
+	for (const script of next.querySelectorAll(`script[${referring}]`)) {
+		const file = script.getAttribute(referring)!;
+		const fill = (texts: Readonly<Record<number, string>>) => {
+			const whole = resolveReferences(script.textContent!, file, texts, heldReferences);
+			if (!whole) return false;
+			script.removeAttribute(referring);
+			script.setAttribute(holding, whole.places);
+			script.textContent = whole.text;
+			return true;
+		};
+		const url = new URL(file, d.baseURI).href;
+		if (!fill(heldTexts.get(file) ?? {}))
+			waits.push(
+				import(/* @vite-ignore */ url).then(
+					(module: { readonly heldScripts: readonly string[] }) =>
+						fill(holdTexts(file, { ...module.heldScripts })),
+				),
+			);
+	}
+	return waits.length ? Promise.all(waits) : undefined;
+}
+
 function saveScroll(w: Window, id: string): void {
 	w.history.replaceState(
 		{ ...w.history.state, __marklessFragment: { id, x: w.scrollX, y: w.scrollY } },
@@ -217,10 +325,15 @@ function take(
 	url: URL,
 	traverse: boolean,
 	now: number,
+	asked?: FragmentPrefetch,
 ): FragmentPrefetch {
 	const key = pageKey(url);
 	const existing = state.prefetches.get(key);
 	state.prefetches.delete(key);
+	if (asked) {
+		existing?.abort();
+		return asked;
+	}
 	// Back and Forward restore the page as it was left, never waiting on a newer fetch of it.
 	const cached = traverse ? state.visited.get(key) : undefined;
 	if (cached !== undefined) {
@@ -236,13 +349,33 @@ function take(
 			abort: () => {},
 		};
 	}
-	if (existing && state.fresh(existing, now)) {
+	state.preloadCode(url, false, true);
+	const landing = traverse && state.landing?.[0] === key ? state.landing[1] : undefined;
+	if (landing) state.landing = undefined;
+	if (existing && (state.fresh(existing, now) || (traverse && existing.phase === 2 && existing.writes === state.writes))) {
 		existing.want();
 		return existing;
 	}
 	existing?.abort();
-	state.preloadCode(url, false);
+	if (landing) {
+		landing.want();
+		return landing;
+	}
 	return state.request(url, false);
+}
+
+// Module scope, so a page held again after it was shown keeps only its text, not the navigation that showed it.
+function holdShown(
+	state: FragmentNavigationState,
+	entry: FragmentPrefetch,
+	key: string,
+	href: string,
+	text: string,
+): void {
+	state.prefetches.set(
+		key,
+		Object.defineProperty(entry, 'result', { get: () => Promise.resolve(state.parse(href, text)) }),
+	);
 }
 
 function regionOf(state: FragmentNavigationState, doc: Document): Element | null {
@@ -696,15 +829,12 @@ const scriptsIn = (element: Element): Element[] =>
 const isMedia = (element: Element): boolean =>
 	element.localName === 'video' || element.localName === 'audio';
 
-// A media element starts loading where it is parsed, and the parsed page has no window to load into: the live document makes each one anew.
+// A media element loads where it is made and again where it is moved to, so what holds one is copied into the live page, never moved.
 function adoptArriving<T extends ChildNode>(d: Document, node: T): T {
-	const adopted = d.adoptNode(node);
-	if (adopted.nodeType !== 1) return adopted;
-	const element = adopted as unknown as Element;
-	if (isMedia(element)) return d.importNode(element, true) as unknown as T;
-	for (const media of element.querySelectorAll('video, audio'))
-		media.replaceWith(d.importNode(media, true));
-	return adopted;
+	const element = node as unknown as Element;
+	return node.nodeType === 1 && (isMedia(element) || element.querySelector('video, audio'))
+		? d.importNode(node, true)
+		: d.adoptNode(node);
 }
 
 const serverHostAttributes = new WeakMap<Document, Set<string>>();
@@ -958,8 +1088,60 @@ function morphNode(
 	for (const attribute of incoming.attributes)
 		if (element.getAttribute(attribute.name) !== attribute.value)
 			element.setAttribute(attribute.name, attribute.value);
-	if (page) resetControl(element);
+	if (page && !edited?.has(element)) resetControl(element);
 	if (name !== 'script') morphChildren(d, element, incoming, fresh, page);
+}
+
+// Set while a swap that keeps the path runs: the fields the person changed since it was asked for.
+let edited: ReadonlySet<EventTarget> | undefined;
+
+type Choice = boolean | string | readonly string[] | undefined;
+type Edit = { field: Element; readonly box: ScrolledBox; readonly choice: Choice };
+
+// What the person left in a field; a chosen file cannot be written, so it only stays with its own node.
+function choiceOf(field: Element): Choice {
+	const { localName, type, checked, value } = field as HTMLInputElement;
+	if (localName === 'select')
+		return Array.from((field as HTMLSelectElement).selectedOptions, (option) => option.value);
+	if (localName !== 'input') return localName === 'textarea' ? value : undefined;
+	return type === 'checkbox' || type === 'radio' ? checked : type === 'file' ? undefined : value;
+}
+
+function choose(field: Element, choice: Choice): void {
+	const input = field as HTMLInputElement;
+	if (typeof choice === 'boolean') {
+		if (input.checked !== choice) input.checked = choice;
+	} else if (typeof choice === 'string') {
+		if (input.value !== choice) input.value = choice;
+	} else if (choice) {
+		const options = [...(field as HTMLSelectElement).options];
+		// An answer without the option the person chose decides for itself.
+		if (choice.length && !options.some((option) => choice.includes(option.value))) return;
+		for (const option of options)
+			if (option.selected !== choice.includes(option.value))
+				option.selected = !option.selected;
+	}
+}
+
+// A field the swap or a streamed part replaced hands its edit and its selection to the one at its place.
+function carryEdits(scope: Element, edits: Edit[]): void {
+	for (const edit of edits) {
+		const from = edit.field as HTMLInputElement;
+		if (from.isConnected) continue;
+		const same = (other: Element | undefined): other is HTMLInputElement =>
+			other?.localName === from.localName &&
+			(other as HTMLInputElement).type === from.type &&
+			(other as HTMLInputElement).name === from.name;
+		const placed = sameBox(scope, edit.box);
+		// Wrapped differently now, it is still the page's only field of that name.
+		const named = from.name && !same(placed) ? [...scope.querySelectorAll(from.localName)].filter(same) : [];
+		const to = same(placed) ? placed : named.length === 1 ? named[0]! : undefined;
+		if (!to) continue;
+		choose(to, choiceOf(from));
+		if (from.selectionStart != null)
+			to.setSelectionRange(from.selectionStart, from.selectionEnd, from.selectionDirection!);
+		edit.field = to;
+	}
 }
 
 // A kept control shows what the server rendered for the next page, as a landing would.
@@ -1083,6 +1265,15 @@ function elementAt(root: Element, path: string): Element | undefined {
 	return node;
 }
 
+const boxOf = (root: Element, element: Element, top = 0, left = 0): ScrolledBox => ({
+	element,
+	path: elementPath(root, element),
+	id: element.id,
+	kind: boxKind(element),
+	top,
+	left,
+});
+
 function sameBox(root: Element, box: ScrolledBox): Element | undefined {
 	const placed = box.path === undefined ? undefined : elementAt(root, box.path);
 	if (placed) return placed;
@@ -1095,10 +1286,10 @@ type HeldStream = {
 	readonly ended: boolean;
 };
 
-// Reads ahead until the stream ends or `ms` pass, then hands back a reader that replays what it read.
+// Reads ahead until the stream ends or `ms` pass, if given, then hands back a reader that replays what it read.
 function holdStream(
 	reader: ReadableStreamDefaultReader<Uint8Array>,
-	ms: number,
+	ms: number | undefined,
 	w: Window,
 ): Promise<HeldStream> {
 	const chunks: Uint8Array[] = [];
@@ -1115,10 +1306,10 @@ function holdStream(
 		cancel: (reason?: unknown) => reader.cancel(reason),
 	} as ReadableStreamDefaultReader<Uint8Array>;
 	return new Promise((resolve) => {
-		const timer = w.setTimeout(
-			() => resolve({ reader: replay, ended: false }),
-			Math.max(0, ms),
-		);
+		const timer =
+			ms === undefined
+				? undefined
+				: w.setTimeout(() => resolve({ reader: replay, ended: false }), Math.max(0, ms));
 		void (async () => {
 			try {
 				for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
@@ -1194,6 +1385,8 @@ export async function navigate(
 	stops?: number,
 	askedAt?: number,
 	written?: FragmentWritten,
+	// The page the click asked for while this module was on its way.
+	asked?: FragmentPrefetch,
 ): Promise<void> {
 	const state = (d as FragmentHost).__marklessFragmentNav;
 	const w = d.defaultView;
@@ -1202,17 +1395,24 @@ export async function navigate(
 	keepAttributes = state.config.keepAttributes ?? ['', '', '', '', ''];
 	const session = sessionFor(d);
 	const id = ++session.navigation;
-	// Unless the click wrote it, the history entry changes only when the page swaps in, so Back before then goes back from the page still shown.
 	const stale = () => id !== session.navigation || (mode !== 'traverse' && stops !== state.stops);
-	if (stale()) return;
+	if (stale()) return asked?.abort();
 	const fallback = (href: string) => {
 		if (mode === 'traverse') w.location.reload();
-		else if (mode === 'replace' || written) w.location.replace(href);
-		else w.location.assign(href);
+		else if (mode === 'replace') w.location.replace(href);
+		else state.leave(href, written);
 	};
+	// Development: code this tab loaded before a page edit cannot resume a page rendered after it.
+	const devStaleCode = state.config.devStaleCode;
+	if (devStaleCode && (d as unknown as Record<string, (() => boolean) | undefined>)[devStaleCode]?.())
+		return fallback(url.href);
 	const started = w.performance.now();
-	const restored = mode === 'traverse' && state.visited.has(pageKey(url));
-	let taken = take(state, url, mode === 'traverse', askedAt ?? started);
+	const same = mode !== 'traverse' && pageKey(url) === state.shown;
+	const ahead = __MARKLESS_ROUTER_LINK_INTENT__ && state.prefetches.get(pageKey(url));
+	const restored =
+		mode === 'traverse' &&
+		(state.visited.has(pageKey(url)) || state.landing?.[0] === pageKey(url) || (!!ahead && !state.fresh(ahead, started)));
+	let taken = take(state, url, mode === 'traverse', askedAt ?? started, asked);
 	// The next page is served with shared() defaults; once a runtime has bound an instance it takes the
 	// live values before it is shown. A document whose instances hold no values swaps in this task.
 	const [sharedProperty, resumeAttribute] = state.config.sharedInstances;
@@ -1234,8 +1434,26 @@ export async function navigate(
 			? import('@markless/web/kept-swap')
 			: undefined;
 	keptSwapping?.catch(() => {});
-	const abandon = () => taken.abort();
-	let fetched: FragmentFetched;
+	let fetched!: FragmentFetched;
+	// A later click won before this page swapped in: its answer, parsed again from its text, waits for the next link to it.
+	const abandon = () => {
+		const key = pageKey(url);
+		const copy = fetched;
+		const other = state.prefetches.get(key);
+		if (!copy || same || (other && other.phase > 1) || !state.fresh(taken, w.performance.now()))
+			return taken.abort();
+		other?.abort();
+		state.prefetches.set(key, {
+			...taken,
+			phase: 2,
+			result: Promise.resolve().then(() => ({
+				...state.parse(copy.url, copy.prefix + state.config.regionEndMarker + copy.tail),
+				rest: copy.rest,
+			})),
+			want() {},
+			abort: () => void copy.rest?.cancel().catch(() => {}),
+		});
+	};
 	for (let again = false; ; again = true) {
 		try {
 			fetched = await taken.result;
@@ -1254,13 +1472,23 @@ export async function navigate(
 	if (fetched.rest) {
 		const held = await holdStream(
 			fetched.rest,
-			state.config.pendingDeadlineMs - (w.performance.now() - started),
+			// The page shown again never gives way to its own @pending arms.
+			same ? undefined : state.config.pendingDeadlineMs - (w.performance.now() - started),
 			w,
 		);
 		arrived = held.ended;
 		fetched = { ...fetched, rest: held.reader };
 	}
 	if (stale()) return abandon();
+	const filling = fillScripts(d, fetched.doc, state.config);
+	if (filling) {
+		try {
+			await filling;
+		} catch {
+			return fallback(url.href);
+		}
+		if (stale()) return abandon();
+	}
 	// A prefetch is shared by every link to the page, so the address takes the clicked link's #fragment.
 	const landed = new URL(fetched.url);
 	landed.hash = url.hash;
@@ -1337,6 +1565,8 @@ export async function navigate(
 		if (stale()) return abandon();
 		keptSwap = swapping;
 	}
+	const samePath = new URL(leaving.key, landed).pathname === landed.pathname;
+	const edits: Edit[] = [];
 	let restore = scroll;
 	let region!: Element;
 	let end!: Comment;
@@ -1359,23 +1589,23 @@ export async function navigate(
 			const entry = { __marklessFragment: { id: (session.current = written?.id ?? entryId()), x: 0, y: 0 } };
 			// An entry the click wrote changes only to take the address the page landed at, as after a redirect.
 			if (mode === 'push' && !written) w.history.pushState(entry, '', landed.href);
-			else if (!written || landed.href !== w.location.href)
+			else if (
+				!written ||
+				landed.href !== w.location.href ||
+				(w.history.state as FragmentHistoryState)?.__marklessFragment?.waiting
+			)
 				w.history.replaceState(entry, '', landed.href);
 		}
 		// The leaving page keeps its stream until now: closed early, its unanswered @try runs the recipe in the browser.
 		session.streaming?.abort();
-		const settle = withoutTransitions(d, read.running);
+		const settle =
+			samePath
+				? () => {}
+				: withoutTransitions(d, read.running);
 		const offsets: ScrolledBox[] = [];
 		for (const [element, top, left] of read.boxes)
 			if (element.isConnected && scope.contains(element))
-				offsets.push({
-					element,
-					path: elementPath(scope, element),
-					id: element.id,
-					kind: boxKind(element),
-					top,
-					left,
-				});
+				offsets.push(boxOf(scope, element, top, left));
 		state.scrolled.clear();
 		retire(state, outgoing);
 		forgetRuntimeState(outgoing, sharedProperty);
@@ -1439,8 +1669,15 @@ export async function navigate(
 		else syncHostAttributes(d, outgoing, incoming, own);
 		const fresh: Element[] = [];
 		region = outgoing;
+		edited = samePath ? (d as unknown as Record<string, Set<EventTarget> | undefined>)[state.config.editedProperty] : undefined;
+		for (const field of (edited ?? []) as Iterable<Element>)
+			if (scope.contains(field)) edits.push({ field, box: boxOf(scope, field), choice: choiceOf(field) });
 		for (const [parent, cursor, stop, nodes, page] of ranges)
 			morphRange(d, parent, cursor, stop, nodes, fresh, page);
+		edited = undefined;
+		// Resetting its neighbours, or new options, may have moved a choice the swap left alone.
+		for (const { field, choice } of edits) if (field.isConnected) choose(field, choice);
+		carryEdits(scope, edits);
 		const container = isContainer(outgoing)
 			? outgoing
 			: outgoing.querySelector(`[${containerAttribute}]`);
@@ -1464,6 +1701,18 @@ export async function navigate(
 		if (next.title && d.title !== next.title) d.title = next.title;
 		settle();
 		return true;
+	};
+	// A query-only navigation is the page changing its own state: a control its swap or a streamed arm replaced hands focus to the one at its place.
+	const held = d.activeElement;
+	const refocus: ScrolledBox | undefined =
+		held && held !== d.body && scope.contains(held) && new URL(leaving.key, d.baseURI).pathname === url.pathname
+			? boxOf(scope, held)
+			: undefined;
+	const focusBack = () => {
+		if (!refocus || refocus.element.isConnected || id !== session.navigation) return;
+		if (d.activeElement && d.activeElement !== d.body) return;
+		const placed = sameBox(scope, refocus) as HTMLElement | undefined;
+		if (placed && boxKind(placed) === refocus.kind) placed.focus({ preventScroll: true });
 	};
 	const committed = commit();
 	if (!committed) return;
@@ -1495,7 +1744,9 @@ export async function navigate(
 	wakeShared?.();
 	const active = d.activeElement as HTMLElement | null;
 	if (active && active !== d.body && !region.contains(active)) active.blur?.();
-	(region.querySelector('[autofocus]') as HTMLElement | null)?.focus();
+	const autofocus = region.querySelector('[autofocus]') as HTMLElement | null;
+	if (autofocus && !edits.some(({ box }) => box.element === held)) autofocus.focus();
+	else focusBack();
 	if (restore === 'reset') {
 		const target = url.hash ? d.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
 		if (target) target.scrollIntoView({ behavior: 'instant' });
@@ -1506,14 +1757,28 @@ export async function navigate(
 	d.dispatchEvent(new CustomEvent(state.config.renderedEvent));
 	state.rescan();
 	const key = state.shown;
+	const armsShown = () => {
+		const arms = (w as unknown as Record<string, { idle?: (then: () => void) => void } | undefined>)[
+			state.config.streamExecutorGlobal
+		];
+		const back = () => {
+			if (id === session.navigation) carryEdits(scope, edits);
+			focusBack();
+		};
+		if (arms?.idle) arms.idle(back);
+		else back();
+	};
 	void streamAppends(d, state, fetched, end, controller.signal, arrived).then(
 		(rest) => {
 			ended();
+			if (refocus || edits.length) armsShown();
 			if (rest === undefined) return;
 			state.visited.delete(key);
 			const text = `${fetched.prefix}${state.config.regionEndMarker}${rest}`;
 			state.visited.set(key, text);
 			while (state.visited.size > 8) state.visited.delete(state.visited.keys().next().value!);
+			if (__MARKLESS_ROUTER_LINK_INTENT__ && taken === ahead && state.fresh(taken, w.performance.now()))
+				holdShown(state, taken, pageKey(url), fetched.url, text);
 			const parsed = parsedVisits.get(state) ?? new Map<string, FragmentFetched>();
 			parsedVisits.set(state, parsed);
 			// Parsing runs no page code; done at idle, a Back to this page only swaps.
@@ -1532,6 +1797,29 @@ export async function navigate(
 		},
 	);
 	await ran;
+}
+
+export function reread(d: Document): void {
+	const state = (d as FragmentHost).__marklessFragmentNav;
+	if (!state) return;
+	const { reaskProperty, sharedInstances, containerAttributes } = state.config;
+	const [, resumeAttribute] = sharedInstances;
+	for (const element of d.querySelectorAll(`[${containerAttributes[0]}]`)) {
+		const root = element as Element & Record<string, unknown>;
+		// A runtime that started after the save was sent never heard it.
+		const running = root[reaskProperty];
+		if (typeof running === 'function') {
+			running();
+			continue;
+		}
+		const url = root.querySelector(`[${resumeAttribute}]`)?.getAttribute(resumeAttribute);
+		if (!url) continue;
+		root[reaskProperty] = true;
+		root.__marklessDelegatedDispatch = true;
+		void import(/* @vite-ignore */ new URL(url, d.baseURI).href)
+			.then((module) => root.isConnected && module.resumeContainerEvent({ root, event: 0 }))
+			.catch(reportAsync);
+	}
 }
 
 // Tells screen readers which page a swap landed on, as Next.js's route announcer does.

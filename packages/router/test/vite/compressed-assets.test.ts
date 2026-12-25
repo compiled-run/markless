@@ -68,6 +68,7 @@ beforeAll(async () => {
 			'}',
 		].join('\n'),
 	);
+	await cp(join(root, 'pages/large.tsrx'), join(root, 'pages/cached.tsrx'));
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -81,6 +82,7 @@ beforeAll(async () => {
 	try {
 		await buildFixture({
 			root,
+			nitro: { routeRules: { '/cached': { swr: 7200 } } },
 		});
 	} finally {
 		if (nodeEnv === undefined) delete process.env.NODE_ENV;
@@ -175,6 +177,30 @@ test('the node server compresses a rendered page for a client that accepts it, a
 	const fragment = await get('/_markless/fragment/large', 'gzip, br');
 	expect(fragment.headers['content-encoding']).toBe('br');
 	expect(brotliDecompressSync(fragment.body).toString()).toContain('data-page="large"');
+});
+
+test('a page under a cache rule is compressed for each client, stored or fresh, and a check of it stays empty', async () => {
+	const fresh = await get('/cached', 'gzip, br');
+	expect(fresh.headers['content-encoding']).toBe('br');
+	const html = brotliDecompressSync(fresh.body).toString();
+	expect(html).toContain('data-page="large"');
+
+	const stored = await get('/cached', 'gzip, br');
+	expect(stored.headers['content-encoding']).toBe('br');
+	expect(String(stored.headers.vary)).toMatch(/accept-encoding/i);
+	expect(brotliDecompressSync(stored.body).toString()).toBe(html);
+	const gzip = await get('/cached', 'gzip');
+	expect(gzip.headers['content-encoding']).toBe('gzip');
+	expect(gunzipSync(gzip.body).toString()).toBe(html);
+	const plain = await get('/cached');
+	expect(plain.headers['content-encoding']).toBeUndefined();
+	expect(plain.body.toString()).toBe(html);
+
+	const same = await fetch(`${origin}/cached`, {
+		headers: { 'accept-encoding': 'br', 'if-none-match': String(stored.headers.etag) },
+	});
+	expect(same.status).toBe(304);
+	expect(same.headers.get('content-encoding')).toBeNull();
 });
 
 for (const encoding of ['br', 'gzip'] as const)

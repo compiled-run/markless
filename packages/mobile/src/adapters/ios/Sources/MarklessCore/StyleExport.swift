@@ -334,6 +334,26 @@ public struct StyleAtom: Sendable {
 	public let keyword: String
 }
 
+/// The part of a hidden title bar that window controls leave free, which `env(titlebar-area-x|y|width|height)` reads, in CSS px from
+/// the page's top left. A page without one (a phone, a standard title bar, full screen) reads each name's fallback.
+public struct TitlebarArea: Equatable, Sendable {
+	public let x: Double, y: Double, width: Double, height: Double
+
+	public init(x: Double, y: Double, width: Double, height: Double) {
+		self.x = x
+		self.y = y
+		self.width = width
+		self.height = height
+	}
+
+	/// Reads the window's area now; set by a Mac host that can see its window's controls.
+	nonisolated(unsafe) public static var reader: (() -> TitlebarArea?)?
+
+	var jsonText: String {
+		"{\"x\":\(JSONValue.number(x).jsonText),\"y\":\(JSONValue.number(y).jsonText),\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)}"
+	}
+}
+
 /// The pointing device a page's `@media` reads: a phone's finger (a coarse pointer that does not hover), or a Mac's mouse or
 /// trackpad (a fine pointer that hovers).
 public enum StylePointer: Sendable {
@@ -1665,7 +1685,7 @@ public struct StyleExport: Sendable {
 		}
 	}
 
-	/// This export laid out again by Dragon's plan for a page `width` x `height` points at `scale`: every assignment's frames,
+	/// This export laid out again by Dragon's plan for a page `width` x `height` points at `scale`, under `titlebar`: every assignment's frames,
 	/// border widths, text lines, dashed borders and scroll ranges, in this screen's device pixels. `layout` is Dragon's
 	/// translated `runMarklessLayoutWithPlan`, given the plan sent once (`sentPlan`) and a line without it. `slots` holds a value
 	/// for each of the export's `slots`, in that order; the colours that follow them are written into each assignment's nodes.
@@ -1673,7 +1693,8 @@ public struct StyleExport: Sendable {
 	/// inputs (`planSameLayout`) takes that entry's answer without calling Dragon; so does each interaction state a touch can show
 	/// next, made when first read (`laidAlike`).
 	public func laidOut(
-		width: Double, height: Double, scale: Double, slots values: [Double] = [], layout: @escaping (SentPlan, String) -> String,
+		width: Double, height: Double, scale: Double, titlebar: TitlebarArea? = nil, slots values: [Double] = [],
+		layout: @escaping (SentPlan, String) -> String,
 		rows: ((Int) throws -> [String: [LaidOutRow]])? = nil, rowsLayout: ((SentPlan, String) -> String)? = nil,
 		texts: [String: String] = [:], entries: Set<Int>? = nil, previous: StyleExport? = nil,
 		naturals: [String: [Double]] = [:]
@@ -1749,6 +1770,7 @@ public struct StyleExport: Sendable {
 			let planFields = groupedPlan.map { g in "\(g.line),\"entries\":[\((sentEntries ?? []).map(String.init).joined(separator: ","))]" } ?? ""
 			let keyFields = sentEntries.map { ",\"classes\":[\($0.map { String(sameLayout($0)) }.joined(separator: ","))]" } ?? ""
 			let size = ",\"dpr\":\(JSONValue.number(scale).jsonText),\"viewport\":{\"width\":\(JSONValue.number(width).jsonText),\"height\":\(JSONValue.number(height).jsonText)},\"safeArea\":{\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}"
+				+ (titlebar.map { ",\"titlebarArea\":\($0.jsonText)" } ?? "")
 			var line = "{\"assignment\":\(groupedPlan == nil ? planEntry(k) : 0)\(size)\(planFields)\(slotLine)"
 			var key = "{\"assignment\":\(groupedPlan == nil ? sameLayout(planEntry(k)) : 0)\(size)\(keyFields)\(slotLine)"
 			if let sentLists { line += ",\"rows\":\(JSONValue.array(sentLists).jsonText)" }

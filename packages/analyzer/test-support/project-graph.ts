@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, join, matchesGlob, normalize, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { Project, walk, type Core, type SourceFile as Module } from 'yuku';
 
 export type WorkspacePackage = {
 	dir: string;
 	name: string;
 	exports?: unknown;
+	/** Node subpath imports: `#name` specifiers the package's own files may use. */
+	imports?: unknown;
 	main?: string;
 	dependencies?: Record<string, string>;
 };
@@ -50,6 +53,27 @@ export type ProjectGraphInput = {
 
 export type Selection = { tests: string[]; runAll: string | null };
 
+/** Whether two package.json sources, both present, parse to objects that differ only in their top-level `version`. */
+export function isVersionOnlyManifestChange(before: string | null, after: string | null): boolean {
+	if (before === null || after === null) return false;
+	let previous: unknown;
+	let next: unknown;
+	try {
+		previous = JSON.parse(before);
+		next = JSON.parse(after);
+	} catch {
+		return false;
+	}
+	const isObject = (value: unknown): value is Record<string, unknown> =>
+		typeof value === 'object' && value !== null && !Array.isArray(value);
+	if (!isObject(previous) || !isObject(next)) return false;
+	if (typeof previous.version !== 'string' || typeof next.version !== 'string') return false;
+	if (previous.version === next.version) return false;
+	const withoutVersion = (manifest: Record<string, unknown>) =>
+		Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'version'));
+	return isDeepStrictEqual(withoutVersion(previous), withoutVersion(next));
+}
+
 type PathRule = { glob: string; reason: string };
 
 export const CODE_EXTENSIONS = [
@@ -86,7 +110,6 @@ export const RUN_ALL_PATHS: readonly PathRule[] = [
 	{ glob: '.github/**', reason: 'a CI workflow changed' },
 	{ glob: 'scripts/ci/**', reason: 'a CI script changed' },
 	{ glob: 'scripts/test-utils/**', reason: 'a shared test helper changed' },
-	{ glob: 'packages/typescript-plugin/**', reason: 'the TypeScript plugin changed' },
 	{
 		glob: 'packages/analyzer/test-support/project-graph.ts',
 		reason: 'the test selector changed',
@@ -100,14 +123,11 @@ export const NO_UNIT_TEST_PATHS: readonly string[] = [
 	'CLAUDE.md',
 	'.claude/skills/**',
 	'.codex/skills/**',
-	'.codex/config.toml',
-	'.mcp.json',
 ];
 
 /** Prose and editor settings: they select no test unless a graph edge or a disk reader below names them. */
 export const PROSE_PATHS: readonly string[] = [
 	'docs/**',
-	'specs/**',
 	'**/*.md',
 	'.agents/**',
 	'.vscode/**',
@@ -120,7 +140,10 @@ export const DISK_INPUT_READERS: readonly { glob: string; tests: readonly string
 	{ glob: 'packages/cli/README.md', tests: ['packages/cli/'] },
 	{
 		glob: 'packages/core/agent/**',
-		tests: ['packages/core/test/storage-types.test.ts', 'packages/compiler/test/agent-async-doc.test.ts'],
+		tests: [
+			'packages/core/test/storage-types.test.ts',
+			'packages/compiler/test/agent-async-doc.test.ts',
+		],
 	},
 	{
 		glob: 'packages/bundler/README.md',
@@ -199,19 +222,29 @@ export const DYNAMIC_IMPORT_DECLARATIONS: readonly DynamicImportDeclaration[] = 
 		"publish() wakes a dormant container by importing its script's data-markless-resume-module URL: the page's resume module.",
 	),
 	appBuildOutput(
+		'packages/web/src/fns/outliving-handles.ts',
+		1,
+		"A handler whose navigate() retired its page wakes the page shown by importing its data-markless-resume-module URL: the page's resume module.",
+	),
+	appBuildOutput(
 		'packages/web/src/shared-swap.ts',
 		1,
 		"A swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/web/src/kept-swap.ts',
-		1,
+		2,
 		"A kept swap imports the incoming page's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/router/src/vite/entries/resume-entry.ts',
-		1,
-		"loadRouteResumeModule() imports the route script's built chunk URL, or the dev loader's URL for the route file: the route's resume module from the app build.",
+		2,
+		"loadRouteResumeModule() imports the route script's built chunk URL, and in dev the route file's resume-module URL again under a fresh query after a failed load: the route's resume module from the app build.",
+	),
+	appBuildOutput(
+		'packages/router/src/vite/entries/fragment-entry.ts',
+		2,
+		"fillScripts() imports the data-markless-held URL of a page swapped in: the page-scripts file the client build of its app wrote. reread() imports a container's resume-module attribute URL: the page's resume module.",
 	),
 	appBuildOutput(
 		'packages/bundler/src/build/delegate-loader.ts',
@@ -372,25 +405,35 @@ const leaves = (value: unknown): string[] => {
 	return [];
 };
 
+/** The targets a subpath map gives a key: an exact entry, or the first `*` pattern it matches. */
+const subpathTargets = (map: Record<string, unknown>, key: string): string[] => {
+	if (key in map) return leaves(map[key]);
+	for (const [pattern, value] of Object.entries(map)) {
+		const star = pattern.indexOf('*');
+		if (star === -1) continue;
+		const prefix = pattern.slice(0, star);
+		const suffix = pattern.slice(star + 1);
+		if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+		const middle = key.slice(prefix.length, key.length - suffix.length);
+		return leaves(value).map((target) => target.replaceAll('*', middle));
+	}
+	return [];
+};
+
 const exportTargets = (exports: unknown, subpath: string): string[] => {
 	if (exports === undefined || exports === null) return [];
 	const isSubpathMap =
 		typeof exports === 'object' &&
 		!Array.isArray(exports) &&
 		Object.keys(exports).some((key) => key.startsWith('.'));
-	const map = isSubpathMap ? (exports as Record<string, unknown>) : { '.': exports };
-	if (subpath in map) return leaves(map[subpath]);
-	for (const [key, value] of Object.entries(map)) {
-		const star = key.indexOf('*');
-		if (star === -1) continue;
-		const prefix = key.slice(0, star);
-		const suffix = key.slice(star + 1);
-		if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
-		const middle = subpath.slice(prefix.length, subpath.length - suffix.length);
-		return leaves(value).map((target) => target.replaceAll('*', middle));
-	}
-	return [];
+	return subpathTargets(
+		isSubpathMap ? (exports as Record<string, unknown>) : { '.': exports },
+		subpath,
+	);
 };
+
+// npm's rule for new package names: a specifier whose first segment breaks it can only be an alias.
+const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
 type AstNode = { type: string; [key: string]: any };
 
@@ -469,7 +512,9 @@ export class ProjectGraph {
 
 	dependenciesOf(path: string): string[] {
 		const module = this.analyzer.files.get(path);
-		const dependencies = module ? module.dependencies.map((dependency) => dependency.path!) : [];
+		const dependencies = module
+			? module.dependencies.map((dependency) => dependency.path!)
+			: [];
 		return [...dependencies, ...(this.extraDependencies.get(path) ?? [])];
 	}
 
@@ -483,7 +528,11 @@ export class ProjectGraph {
 	affectedTests(
 		changedPaths: readonly string[],
 		testFiles: readonly string[],
-		options: { ignoreUndeclaredImports?: boolean } = {},
+		options: {
+			ignoreUndeclaredImports?: boolean;
+			/** Manifests whose change `isVersionOnlyManifestChange` proved: a release bump selects no test. */
+			versionOnlyManifests?: ReadonlySet<string>;
+		} = {},
 	): Selection {
 		const tests = new Set(testFiles);
 		const selected = new Set<string>();
@@ -498,6 +547,8 @@ export class ProjectGraph {
 		});
 
 		for (const path of changedPaths) {
+			if (options.versionOnlyManifests?.has(path) && matchesGlob(path, '**/package.json'))
+				continue;
 			const ruled = RUN_ALL_PATHS.find((rule) => matchesGlob(path, rule.glob));
 			if (ruled) return runAll(`${ruled.reason}: ${path}`);
 			if (matchesAny(path, NO_UNIT_TEST_PATHS)) continue;
@@ -648,13 +699,38 @@ export async function createProjectGraph(input: ProjectGraphInput): Promise<Proj
 		return null;
 	};
 
+	const packagesByDepth = [...input.packages].sort((a, b) => b.dir.length - a.dir.length);
+	const resolveSubpathImport = (specifier: string, importer: string): string | false | null => {
+		const owner = packagesByDepth.find(
+			(pkg) => pkg.dir === '.' || importer.startsWith(`${pkg.dir}/`),
+		);
+		const imports = owner?.imports;
+		const key = `#${specifier.slice(1).replace(/[?#].*$/, '')}`;
+		const [target] =
+			imports && typeof imports === 'object' && !Array.isArray(imports)
+				? subpathTargets(imports as Record<string, unknown>, key)
+				: [];
+		if (!owner || target === undefined) {
+			recordUnresolved(importer, specifier);
+			return null;
+		}
+		return target.startsWith('./')
+			? probe(importer, normalize(posix.join(owner.dir, target)), specifier)
+			: resolve(target, importer);
+	};
+
 	const resolve = (specifier: string, importer: string): string | false | null => {
 		if (isExternalScheme(specifier)) return false;
 		const base = localBase(importer, specifier);
 		if (base !== null && isInstalledPackagePath(base)) return false;
 		if (base !== null) return probe(importer, base, specifier);
+		if (specifier.startsWith('#')) return resolveSubpathImport(specifier, importer);
 		const name = packageNameOf(specifier);
 		const pkg = packagesByName.get(name);
+		if (!pkg && !NPM_NAME.test(name)) {
+			recordUnresolved(importer, specifier);
+			return null;
+		}
 		if (!pkg) return false;
 		const subpath = `.${specifier.slice(name.length).replace(/[?#].*$/, '')}`;
 		if (pkg.exports === undefined) {
@@ -895,9 +971,7 @@ const scanImportSites = (graph: ProjectGraph, module: Module, sites: ImportSites
 	const opaque: string[] = [];
 	const link = (targets: string[] | null, label: string) => {
 		if (targets === null) opaque.push(label);
-		else
-			for (const target of targets)
-				if (target !== path) graph.addExtraEdge(path, target);
+		else for (const target of targets) if (target !== path) graph.addExtraEdge(path, target);
 	};
 	const computedTargets = (node: AstNode, bareIsRelative = false) => {
 		const parts = specifierParts(node);

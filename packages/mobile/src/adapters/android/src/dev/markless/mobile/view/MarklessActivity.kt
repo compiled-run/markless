@@ -593,12 +593,13 @@ abstract class MarklessActivity : Activity() {
 		if (!firstFrameLogged) logFirstFrame(page)
 		if (warmsScriptEngine) host.warmScriptWhenIdle()
 		warmWhenIdle(page)
-		if (host.style != null) page.post { android.util.Log.i(MarklessHost.TAG, "frames max gap ${host.frameDeviation()} device px") }
+		if (layoutDump && host.style != null) page.post { android.util.Log.i(MarklessHost.TAG, "frames max gap ${host.frameDeviation()} device px") }
 	}
 
 	/**
 	 * Once per process, after the first page draws, does one item per idle pass of what a later page's touch would otherwise pay:
-	 * the first radio or checkbox (about 11 ms: classes, theme drawable) and each system face the styles name (7 to 11 ms to load).
+	 * the first radio or checkbox (about 11 ms: classes, theme drawable), each system face the styles name (7 to 11 ms to load)
+	 * and each route's styles, in the app's route order (3 to 11 ms to decode).
 	 */
 	private fun warmWhenIdle(page: View) {
 		if (warmed) return
@@ -612,6 +613,7 @@ abstract class MarklessActivity : Activity() {
 			val fonts = SystemFonts(faces, AssetFonts(this))
 			for (id in faces.keys) work.add { fonts.typeface(id) }
 		}
+		appPages?.second?.let { styles -> for (pattern in styles.patterns) work.add { styles.ahead(pattern) } }
 		if (work.isEmpty()) return
 		page.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
 			var seen = false

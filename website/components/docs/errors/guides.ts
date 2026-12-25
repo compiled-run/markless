@@ -116,26 +116,20 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'}',
 		],
 	},
-	MARKLESS_ATTACH_HOST_HIDDEN: {
-		summary: 'This `attach` starts when its element is on screen, but the element is drawn hidden and nothing shows it.',
-		what: 'An `attach` with no `onVisible`, `onIdle` or event handler on its element starts once the element is on screen. This element, or one around it, has the `hidden` attribute or `display: none` written as a fixed value, so it never comes on screen and the function never runs.',
-		how: 'Add `onIdle` to the element to start it once the page is idle, or put `attach` on an element that is shown. If state decides whether the element shows, write `hidden={!open}`: the function then starts when the element first comes on screen.',
-		example: ['<canvas', '\thidden', '\tattach={(canvas) => drawChart(canvas)}', '\tonIdle={() => {}}', '/>'],
-	},
 	MARKLESS_ROW_BEHAVIOR_INPUT_UNSUPPORTED: {
 		summary: 'An `attach` argument in a `@for` row reads the row in a way the browser cannot pass.',
 		what: 'Each row runs its `attach` with arguments read from that row, when it starts and again whenever they change. The browser can pass the row item or a field path in it (`row`, `row.id`, `row.owner.name`), a constant, or state. It cannot pass the row index, a row of an enclosing `@for`, or an expression computed from the row, so that argument would arrive as `undefined`.',
 		how: 'Pass the row item or the field you need, and compute the rest inside the `attach` function.',
 		example: [
 			'@for (const row of rows; key row.id) {',
-			'\t<li attach={highlight(row.tags)} onIdle={() => {}}>{row.name}</li>',
+			'\t<li attach={highlight(row.tags)}>{row.name}</li>',
 			'}',
 		],
 	},
 	MARKLESS_GLOBAL_EVENT_UNKNOWN: {
 		summary: 'An `onDocument…` or `onWindow…` prop names an event that never reaches the document or the window.',
 		what: '`onDocument…` listens on the document and `onWindow…` on the window. Some events fire on one element and do not bubble up, such as `focus`, `mouseenter` or a video\'s `play`, so a listener on the document never hears them. Others exist only on the window, such as `resize`, or the name is not an event at all.',
-		how: 'The error names the prop to write when there is one: the bubbling form on the same target (`onDocumentFocusIn` for `onDocumentFocus`, `onDocumentPointerOver` for `onDocumentPointerEnter`), or the same event on the other target (`onWindowResize` for `onDocumentResize`). For an event on one element, put an ordinary `on…` prop on that element.',
+		how: 'The error names the prop to write when there is one: the bubbling form on the same target (`onDocumentFocusIn` for `onDocumentFocus`, `onDocumentPointerOver` for `onDocumentPointerEnter`), or the same event on the other target (`onWindowResize` for `onDocumentResize`). For an event on one element, put an ordinary `on…` prop on that element. An event of the app\'s own is not one the browser sends to the document: to let one component react to something another did, write it to a `shared()` state both read.',
 		before: [
 			"import { state } from '@markless/core';",
 			'',
@@ -289,6 +283,16 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		what: 'A `computed()` reads values and returns a result. This one also writes to state, and that write wakes the same computed again.',
 		how: 'Keep `computed()` free of writes. Move the write into an event handler.',
 	},
+	MARKLESS_UPDATE_MOMENT_WRITES_STATE: {
+		summary: 'A function given to onBeforeUpdate, onAfterUpdate or onBeforeRemove writes to state.',
+		what: 'These functions run while Markless changes an element on screen to match new state. A write there starts another change from inside this one, and that change can call the same function again.',
+		how: 'Write state in the event handler that started the change. Use these functions only to read and animate the element they are given.',
+		example: [
+			'let count = state(0);',
+			'<button onClick={() => (count = count + 1)}>Add</button>',
+			'<p onAfterUpdate={(paragraph) => paragraph.animate([{ opacity: 0.4 }, { opacity: 1 }], 200)}>{count}</p>',
+		],
+	},
 	MARKLESS_STATE_WRITE_IN_TEMPLATE: {
 		summary: 'An expression in the markup writes to state.',
 		what: 'Expressions in markup only read values. This one also writes to state, and the write wakes the same expression again.',
@@ -367,8 +371,8 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 		how: 'Pick a key field that is unique across the whole list, like an id. Then check the data for repeated values.',
 	},
 	MARKLESS_ASYNC_BOUNDARY_REQUIRED: {
-		summary: 'The markup reads an async computed() outside an @try block.',
-		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases.',
+		summary: 'The markup or a component body statement reads an async computed() outside an @try block.',
+		what: 'An async `computed()` can still be loading, or it can fail. The page needs to know what to show in both cases. A statement in the component body runs once, before the value arrives. The one exception is a page body statement that also sets `http.response`: the server runs it once the value has arrived, before the response starts.',
 		how: 'Put the read inside `@try`, with a `@pending` branch for loading and a `@catch` branch for failure.',
 		example: [
 			'@try {',
@@ -712,6 +716,20 @@ export const guides: Readonly<Record<string, GuideSource>> = {
 			'export const STARTER_DEV_PORTS = { minimal: 5173 } as const;',
 			'',
 			"import { STARTER_DEV_PORTS } from './starter-ports.ts';",
+		],
+	},
+	MARKLESS_SERVER_IN_BROWSER: {
+		summary: 'Code the browser loads reads a server env value or imports an env file.',
+		what: 'A `process.env` read in code the browser keeps is `undefined` there: Vite fills in only `NODE_ENV` for the browser. The build stops and lists every module from the page to the read. Importing a `.env` file stops it the same way, since its text would ship to every visitor. The dev server refuses to send `.env` files, and a `process.env` read throws this error when the browser runs it.',
+		how: 'Load server code inside `if (import.meta.env.SSR)` with `await import(…)`, and in the browser half fetch an [API route](/router/api-routes) that calls it. The build drops the server half from the browser. A value the browser really needs goes in a `VITE_` variable, which is public. See [Data](/router/data).',
+		example: [
+			'export async function loadQuote(jobs: number) {',
+			'\tif (import.meta.env.SSR) {',
+			"\t\tconst { quote } = await import('../server/quotes.ts');",
+			'\t\treturn quote(jobs);',
+			'\t}',
+			'\treturn (await fetch(`/api/quote?jobs=${jobs}`)).json();',
+			'}',
 		],
 	},
 };

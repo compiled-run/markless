@@ -1,6 +1,6 @@
 import { extname, join, normalize, relative } from 'pathe';
 import { decode, joinURL, withLeadingSlash, withoutLeadingSlash, withoutTrailingSlash } from 'ufo';
-import { parseRequestFile } from './request-files.ts';
+import { requestFileRoute } from './request-files.ts';
 
 const PAGES_DIR = 'pages';
 const PAGE_EXTENSIONS = new Set(['.tsrx', '.mdx']);
@@ -238,7 +238,7 @@ export function assertNoEndpointConflicts(
 	endpointFileIds: readonly string[],
 ): void {
 	for (const fileId of endpointFileIds) {
-		const endpoint = parseRequestFile(fileId, '');
+		const endpoint = requestFileRoute(fileId);
 		if (endpoint.kind !== 'api' || !PAGE_METHODS.has(endpoint.method)) continue;
 		const segments = pathSegments(endpoint.route.pathname);
 		for (const route of manifest.routes) {

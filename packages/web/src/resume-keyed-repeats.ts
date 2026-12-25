@@ -17,6 +17,8 @@ import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '../../serializer/src/protocol-prop-prefix.ts';
 import { elementsOf, marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 declare const __MARKLESS_JOINED_KEYS__: boolean;
+declare const __MARKLESS_UNBUILT_ROWS__: boolean;
+declare const __MARKLESS_DEV_ENABLED__: boolean;
 
 // Nothing has moved yet, so deriving a computed collection reproduces the served rows.
 export async function primeKeyedRepeatCollections(input: {
@@ -67,7 +69,8 @@ const rowNodes = (row: ResumeRowRoot): ResumeDomNode[] =>
 // The mint loader is written into `__marklessRowMint` by the app's resume module only when a repeat can build; naming it here would ship it to every app.
 type RowMint = typeof import('./fns/row-mint.ts') &
 	Partial<import('./fns/row-component-mint.ts').RowComponentMintApi> &
-	Partial<ReturnType<typeof import('./fns/row-branch-mint.ts').marklessRowBranches>>;
+	Partial<ReturnType<typeof import('./fns/row-branch-mint.ts').marklessRowBranches>> &
+	Partial<ReturnType<typeof import('./fns/update-moments-exit.ts').marklessExitPart>>;
 type RowComponentHost = import('./fns/row-component-mint.ts').RowComponentMintHost;
 type RowMintHost = {
 	readonly __marklessRowMint?: (
@@ -75,8 +78,8 @@ type RowMintHost = {
 		graph?: RuntimeGraph,
 		host?: RowComponentHost,
 	) => Promise<RowMint>;
-	// Written beside the mint loader only on a page whose rows hold an @if.
-	readonly __marklessRowBranches?: () => Promise<Partial<RowMint>>;
+	// Row parts by name (a row's @if, a live @empty arm, leaving rows); each page adds its own.
+	readonly __marklessRowParts?: Readonly<Record<string, () => Promise<Partial<RowMint>>>>;
 };
 type RowMintCell = { mint?: RowMint; load?: Promise<RowMint>; hosted?: boolean };
 const rowMintCells = new WeakMap<object, RowMintCell>();
@@ -92,14 +95,14 @@ function loadRowMint(
 	graph?: RuntimeGraph,
 	host?: RowComponentHost,
 ): Promise<RowMint> | undefined {
-	const { __marklessRowMint: load, __marklessRowBranches: branches } = globalThis as RowMintHost;
+	const { __marklessRowMint: load, __marklessRowParts: parts = {} } = globalThis as RowMintHost;
 	if (!load) return undefined;
 	const cell = rowMintCell(graph);
 	// A @try's repeat may load it hostless.
 	if (host && !cell.hosted) cell.load = undefined;
 	cell.hosted ||= !!host;
-	return (cell.load ||= load(renderData, graph, host).then(
-		async (module) => (cell.mint = branches ? { ...module, ...(await branches()) } : module),
+	return (cell.load ||= Promise.all([load(renderData, graph, host), ...Object.values(parts).map((part) => part())]).then(
+		(loaded) => (cell.mint = Object.assign({}, ...loaded)),
 	));
 }
 
@@ -190,8 +193,8 @@ export function wireKeyedRepeats(
 			!!each.collectionGraphNodeId &&
 			!isProp(each.collectionGraphNodeId),
 	);
-	// An onIdle or onVisible handler started this runtime and no reader has acted yet: building rows is not its code to run.
-	const deferredStart = typeof input.root?.__marklessDelegatedDispatch === 'string';
+	// An onIdle or onVisible handler started this runtime and no reader has acted yet: only a row it built needs its lists drawn.
+	const deferredStart = !input.built && typeof input.root?.__marklessDelegatedDispatch === 'string';
 	const nested = !onRow && (globalThis as ResumeNestedRepeatsHost).__marklessNestedRepeats;
 	if (nested) return nested({ ...input, pageRepeats, painted }, rowComponentHost);
 	if (!armRows && input.view.keyedRepeats?.some((repeat) => repeat.branchArm))
@@ -229,10 +232,10 @@ export function wireKeyedRepeats(
 		painted.collections?.delete(repeat.id);
 		const registerRowEvents = (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true): void => {
 			rowRoot.__marklessRowLocals = () => rowLocals(input.graph, repeat, rowKey);
+			const armHost = (at: Parameters<NonNullable<RowMint['armEventHost']>>[2]) =>
+				cell?.mint?.armEventHost?.(rowRoot as ResumeDomElement, repeat, at, slots.values.get(rowKey));
 			if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
-				rowBehaviors?.row(input, repeat, rowRoot, rowKey, arms, built, (at) =>
-					cell?.mint?.armEventHost?.(rowRoot as ResumeDomElement, repeat, at, slots.values.get(rowKey)),
-				);
+				rowBehaviors?.row(input, repeat, rowRoot, rowKey, arms, built, armHost);
 			// A ranged row holds no @if and no nested list: its events address the nodes between its comments.
 			if (rowRoot.nodeType !== 1) {
 				for (const rowEvent of repeat.rowEvents) {
@@ -244,16 +247,16 @@ export function wireKeyedRepeats(
 			for (const rowEvent of repeat.rowEvents) {
 				if (arms && !rowEvent.arm) continue;
 				const host = rowEvent.arm
-					? cell?.mint?.armEventHost?.(rowRoot, repeat, rowEvent, slots.values.get(rowKey))
+					? armHost(rowEvent)
 					: marklessElementAt(rowRoot, rowEvent.hostPath);
 				if (!host) continue;
 				input.events.addRowEvent(host, { repeat, parent, rowRoot, rowKey, rowEvent });
 			}
-			onRow?.(repeat, rowRoot, rowKey, (at) => cell?.mint?.armEventHost?.(rowRoot, repeat, at, slots.values.get(rowKey)), arms, built);
+			onRow?.(repeat, rowRoot, rowKey, armHost, arms, built);
 		};
 		// A server-painted `@empty` arm is not this runtime's to remove.
 		const arm: MountedEmptyArm = { mounted: false, nodes: [] };
-		const builds = Boolean(repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent),
+		const builds = repeat.rowTemplate ?? repeat.emptyArm ?? repeat.rowComponent,
 			cell = builds ? rowMintCell(input.graph) : undefined;
 		const stale = () => slotReadGroups(repeat).map((reads) => reads.some(painted.moved));
 		const adopt = (rows: ReadonlyArray<ResumeDomNode>, from: ReadonlyArray<unknown>): void => {
@@ -336,7 +339,7 @@ export function wireKeyedRepeats(
 			});
 		let loading: Promise<RowMint> | undefined;
 		const startLoading = (): void => {
-			if (!builds || loading) return;
+			if (!builds || repeat.lazy) return;
 			loading = readyMint();
 			// Rows adopted from these very items: a reconcile would only undo the browser's own edit, as in a contenteditable.
 			void loading
@@ -348,30 +351,22 @@ export function wireKeyedRepeats(
 							readKeyedRepeatCollection(input.graph, repeat) === items) ||
 						apply(mint),
 				)
-				.catch(() => undefined);
+				.catch(() => {});
 		};
-		// No gesture changes a fixed prop list, so none waits for its row code: it loads when idle.
+		// No gesture changes a fixed prop list, so its row code loads when idle.
 		const propCollection = !rowsChange && isProp(repeat.collectionGraphNodeId);
-		// An event inside a row's @if arm is wired by row code, so it cannot wait for the reader.
-		if (deferredStart && !repeat.rowEvents.some((each) => each.arm)) afterReaderInput(startLoading);
-		else if (propCollection) (globalThis.requestIdleCallback ?? setTimeout)(startLoading);
-		else startLoading();
+		// Row code wires the events inside a row's @if arm, so those wait for nothing.
+		if (repeat.rowEvents.some((each) => each.arm) || !(deferredStart || propCollection)) startLoading();
+		else (deferredStart ? afterReaderInput : (globalThis.requestIdleCallback ?? setTimeout))(startLoading);
 		if (repeat.rowTemplate?.branchSlots && loading) armsWired.push(loading.catch(() => undefined));
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
-		const settledMint = (): { readonly mint: RowMint | undefined } | undefined => {
-			if (!builds) return { mint: undefined };
-			if (!cell?.mint || !(slots.ready || slots.settled)) return undefined;
-			if (repeat.rowComponent && (!pending || typeof pending === 'function'))
-				pending = cell.mint.rows?.(
-					repeat,
-					parent,
-					rowRootsByKey,
-					served,
-					registerRowEvents,
-				);
-			return !repeat.rowComponent || typeof pending === 'function'
-				? { mint: cell.mint }
-				: undefined;
+		const drawRows = (mint: RowMint) =>
+			mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents);
+		const settledMint = (): { mint?: RowMint } | undefined => {
+			if (!builds) return {};
+			if (!cell?.mint || !(slots.ready || slots.settled)) return;
+			if (repeat.rowComponent && typeof pending !== 'object') pending = drawRows(cell.mint);
+			if (!repeat.rowComponent || typeof pending === 'function') return cell;
 		};
 		// Rows mint AT the write, so the handler's next statement sees them through an element() handle.
 		const observeWrites = input.graph.subscribeWrite?.({
@@ -380,17 +375,15 @@ export function wireKeyedRepeats(
 			settle: () =>
 				(builds && !propCollection && (!cell?.mint || !(slots.ready || slots.settled))
 					? loading
-					: typeof pending === 'object'
-						? pending
-						: undefined
-				)?.then(() => undefined),
+					: (pending as Promise<unknown> | undefined)
+				)?.then?.(() => undefined),
 			run(): void {
 				try {
+					// Rows still being drawn hold an earlier write.
+					if (typeof pending === 'object') pending = pending.then(() => drawRows(cell!.mint!)!);
 					const settled = settledMint();
-					if (!settled) return;
-					if (!uniqueRepeatKeys(repeat, readKeyedRepeatCollection(input.graph, repeat)))
-						return;
-					apply(settled.mint);
+					if (settled && uniqueRepeatKeys(repeat, readKeyedRepeatCollection(input.graph, repeat)))
+						apply(settled.mint);
 				} catch {}
 			},
 		});
@@ -421,11 +414,10 @@ export function wireKeyedRepeats(
 						held = pending;
 					pending = undefined;
 					if (settled)
-						return () => (apply(settled.mint), typeof held === 'function' ? held() : undefined);
+						return () => (apply(settled.mint), (held as (() => Promise<void>) | undefined)?.());
 					return (
 						readyMint()?.then(async (mint) => {
-							const commit = await (held ??
-								mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents));
+							const commit = await (held ?? drawRows(mint));
 							return () => (apply(mint), commit?.());
 						}) ?? apply(undefined)
 					);
@@ -474,7 +466,7 @@ function applyKeyedRepeatRowOrder(
 		const focus =
 			rowRoot &&
 			mint &&
-			(!repeat.rowComponent || repeat.rowComponent.slotPath) &&
+			(!repeat.rowComponent || repeat.rowTemplate) &&
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
 			(rowRoot.nodeType !== 1 ||
 				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
@@ -485,6 +477,14 @@ function applyKeyedRepeatRowOrder(
 				: undefined;
 		if (focus) rowRoot = undefined;
 		if (!rowRoot) {
+			if (
+				(typeof __MARKLESS_UNBUILT_ROWS__ === 'undefined' || __MARKLESS_UNBUILT_ROWS__) &&
+				!(repeat.rowTemplate ?? repeat.rowComponent)
+			) {
+				if (typeof __MARKLESS_DEV_ENABLED__ === 'undefined' || __MARKLESS_DEV_ENABLED__)
+					void import('./fns/unbuilt-row.ts').then((m) => m.marklessReportUnbuiltRow(repeat, rowKey));
+				continue;
+			}
 			if (!(repeat.rowTemplate ?? repeat.rowComponent) || !mint || !values) return;
 			if (repeat.emptyArm && arm.mounted && arm.nodes.length === 0)
 				arm.nodes = mint.servedEmptyArm(parent, repeat, rangeEnd);
@@ -541,6 +541,7 @@ function applyKeyedRepeatRowOrder(
 			for (const node of rowNodes(rowRoot)) mutableParent.removeChild?.(node);
 		else {
 			mint?.dropRow?.(rowRoot, repeat);
+			mint?.leaveRow?.(rowRoot);
 			mutableParent.removeChild?.(rowRoot);
 			(rowRoot as DisposedRepeatRow).__marklessRowParent = parent;
 		}
@@ -699,7 +700,7 @@ function servedSlotValues(
 	return values.map((value, at) => (moved[Math.min(at, moved.length - 1)] ? UNPAINTED : value));
 }
 // So a write in place still reads as a moved item.
-function itemCopy(item: unknown): unknown {
+export function itemCopy(item: unknown): unknown {
 	try {
 		return structuredClone(item);
 	} catch {

@@ -1,11 +1,17 @@
+import { rowDrawnBranchIds } from '../row-chunk-plan.ts';
 import { componentCatchErrorNames } from './boundary-runner.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createResidueDependencyReader, residueReferences } from './residue-dependencies.ts';
 import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
 import type { PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
 import { nodeSourceWithBuildResults } from '../semantic-graph/build-results.ts';
-import { sharedInstanceVisibleFrom } from '../semantic-graph/collect-shared.ts';
+import { patternIdentifiers } from '../semantic-graph/collect-aliases.ts';
+import {
+	resolveSharedInstanceGraphPath,
+	sharedInstanceVisibleFrom,
+} from '../semantic-graph/collect-shared.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import {
 	componentEdgesFor,
@@ -118,10 +124,12 @@ export function renderDecisionSources(
 	if (withInitializers)
 		for (const source of Object.values(componentInitializerResidues(input, componentName)))
 			sources.add(source);
+	// A row the browser draws whole asks for its test by source even where a flip reads the one node behind it.
+	const drawnWithRow = rowDrawnBranchIds(input.renderData.chunks, input.protocolView);
 	for (const branch of input.renderData.branches)
 		if (
 			branchIds.has(branch.branchSiteId) &&
-			branch.testReads.length !== 1 &&
+			(branch.testReads.length !== 1 || drawnWithRow.has(branch.branchSiteId)) &&
 			branch.testSource
 		)
 			sources.add(branch.armIndexSource ?? branch.testSource);
@@ -159,9 +167,21 @@ export function clientResidueSources(
 	const chunks = input.renderData.chunks.filter(
 		(chunk) => chunk.componentName === componentName && (!scope || scope.inChunk(chunk.id)),
 	);
+	const wholeTexts = new Set(
+		(input.protocolView.keyedRepeats ?? []).flatMap((repeat) =>
+			(repeat.rowTemplate?.textSlots ?? []).flatMap((slot) =>
+				'source' in slot ? [slot.source] : [],
+			),
+		),
+	);
 	return [
 		...new Set([
 			...authoredResidueSources(chunks),
+			...chunks.flatMap((chunk) =>
+				(input.semanticGraph.markup.rowTextRuns?.[chunk.id] ?? []).flatMap((run) =>
+					wholeTexts.has(run.source) ? [run.source] : [],
+				),
+			),
 			...renderDecisionSources(
 				input,
 				componentName,
@@ -248,7 +268,7 @@ export function branchArmIndexSource(
 	testSource: string | undefined,
 ): string {
 	return branch.armTests
-		? `(()=>{const marklessArmValue=(${testSource});const marklessArmTests=${JSON.stringify(branch.armTests)};const marklessArmMatch=marklessArmTests.findIndex((marklessTest)=>marklessTest!==null&&Object.is(marklessTest,marklessArmValue));return marklessArmMatch===-1?Math.max(0,marklessArmTests.indexOf(null)):marklessArmMatch;})()`
+		? `(()=>{const marklessArmValue=(${testSource});const marklessArmTests=${JSON.stringify(branch.armTests)};const marklessArmMatch=marklessArmTests.findIndex((marklessTest)=>marklessTest!==null&&Object.is(marklessTest,marklessArmValue));return marklessArmMatch===-1?marklessArmTests.indexOf(null):marklessArmMatch;})()`
 		: `((${testSource})?0:1)`;
 }
 
@@ -477,15 +497,41 @@ export function sharedInstancePreludeLines(
 	bound: ReadonlySet<string>,
 	readSource: (graphNodeId: string, path: ReadonlyArray<string>) => string,
 ): string[] {
-	return sharedInstanceReads(semanticGraph, componentName, text, bound).map(
-		(rebuild) =>
-			`const ${rebuild.localName} = {${rebuild.members
-				.map(
-					(member) =>
-						`${JSON.stringify(member.name)}: ${readSource(member.graphNodeId, member.path)}`,
-				)
-				.join(', ')}};`,
-	);
+	return [
+		...sharedInstanceReads(semanticGraph, componentName, text, bound).map(
+			(rebuild) =>
+				`const ${rebuild.localName} = {${rebuild.members
+					.map(
+						(member) =>
+							`${JSON.stringify(member.name)}: ${readSource(member.graphNodeId, member.path)}`,
+					)
+					.join(', ')}};`,
+		),
+		...sharedPathNames(semanticGraph, componentName, text, bound).map(
+			(read) => `const ${read.name} = ${readSource(read.graphNodeId, read.path)};`,
+		),
+	];
+}
+
+/** The body names this text reads that stand for a path in a shared instance (`const won = trophies.won`). */
+function sharedPathNames(
+	semanticGraph: PublicRenderModuleInput['semanticGraph'],
+	componentName: string | undefined,
+	text: string,
+	bound: ReadonlySet<string>,
+): ReadonlyArray<SharedInstanceMember> {
+	return semanticGraph.aliases.flatMap((alias) => {
+		if (
+			!alias.componentName ||
+			alias.componentName !== componentName ||
+			alias.sharedDefinitionId !== undefined ||
+			bound.has(alias.name) ||
+			!references(text, alias.name)
+		)
+			return [];
+		const read = resolveSharedInstanceGraphPath(alias.target, semanticGraph, componentName);
+		return read ? [{ name: alias.name, graphNodeId: read.binding.id, path: read.path }] : [];
+	});
 }
 
 /**
@@ -498,9 +544,12 @@ export function sharedInstanceReadGraphNodeIds(
 	componentName: string | undefined,
 	text: string,
 ): ReadonlyArray<string> {
-	return sharedInstanceReads(semanticGraph, componentName, text, new Set()).flatMap((rebuild) =>
-		rebuild.members.map((member) => member.graphNodeId),
-	);
+	return [
+		...sharedInstanceReads(semanticGraph, componentName, text, new Set()).flatMap(
+			(rebuild) => rebuild.members,
+		),
+		...sharedPathNames(semanticGraph, componentName, text, new Set()),
+	].map((member) => member.graphNodeId);
 }
 
 /**
@@ -739,6 +788,16 @@ function componentResidueLocals(
 			return asNodes(statement.declarations).flatMap((declaration) => {
 				const name = getIdentifierName(declaration.id as AnyNode | undefined);
 				const init = declaration.init as AnyNode | undefined;
+				if (!name && init)
+					return patternIdentifiers(declaration.id as AnyNode).flatMap((local) => {
+						const alias = input.semanticGraph.aliases.find(
+							(candidate) =>
+								candidate.name === local.name &&
+								candidate.componentName === componentName &&
+								sharedNames.has(splitStaticGraphPath(candidate.target)[0] ?? ''),
+						);
+						return alias ? [{ name: alias.name, source: alias.target }] : [];
+					});
 				return name && init && !graphNames.has(name) && !sharedNames.has(name)
 					? [
 							{
@@ -779,6 +838,61 @@ function componentResidueLocals(
 	};
 }
 
+// Expressions the browser never shows that read a server-only prop, directly or through a body `const`: it has no such prop.
+function unshownServerOnlyResidues(
+	input: PublicRenderModuleInput,
+	componentName: string,
+	componentAst: AnyNode | undefined,
+	sources: ReadonlyArray<string>,
+	shown: ClientResidueScope,
+	readDependencies: ReturnType<typeof createResidueDependencyReader>,
+): ReadonlySet<string> {
+	const propNames = new Set(
+		(input.semanticGraph.serverOnlyProps ?? []).flatMap((prop) =>
+			prop.componentName === componentName ? [prop.propName] : [],
+		),
+	);
+	if (propNames.size === 0) return new Set();
+	const names = new Set(
+		input.semanticGraph.componentPropBindings.flatMap((declaration) =>
+			declaration.componentName === componentName &&
+			declaration.propPath.length === 1 &&
+			propNames.has(declaration.propPath[0]!)
+				? [declaration.localName]
+				: [],
+		),
+	);
+	if (names.size === 0) return new Set();
+	const kept = new Set(clientResidueSources(input, componentName, shown));
+	return new Set(
+		sources.filter(
+			(source) =>
+				!kept.has(source) &&
+				residueReadsAny(input, componentAst, source, names, readDependencies),
+		),
+	);
+}
+
+/** Whether one of a component's authored expressions reads any of `names`, itself or through a body `const`. */
+export function residueReadsAny(
+	input: PublicRenderModuleInput,
+	componentAst: AnyNode | undefined,
+	source: string,
+	names: ReadonlySet<string>,
+	readDependencies: ReturnType<typeof createResidueDependencyReader>,
+): boolean {
+	const readsName = (text: string) => {
+		const dependencies = readDependencies(text, 'expression');
+		return !dependencies.analysisFailed && [...names].some((name) => dependencies.names.has(name));
+	};
+	return (
+		readsName(source) ||
+		componentResidueLocals(input, componentAst, [source], readDependencies).declarations.some(
+			(local) => readsName(local.source),
+		)
+	);
+}
+
 // The client reader is the same compiled switch the server module emits; only
 // its prelude differs, because the browser has no render body to stand in for
 // component scope and must bind each referenced name from the evaluated graph.
@@ -788,6 +902,8 @@ export function emitClientResidueReader(
 	rootComponentName: string | undefined,
 	componentAst: AnyNode | undefined,
 	scope?: ClientResidueScope,
+	// What the browser shows; the rest it draws only around a @try it settles, and drops.
+	shown?: ClientResidueScope,
 ): string | null {
 	const componentChunks = input.renderData.chunks.filter(
 		(chunk) => chunk.componentName === componentName,
@@ -796,8 +912,20 @@ export function emitClientResidueReader(
 	const handles = elementHandleIdSources(componentChunks);
 	if (sources.length === 0 && handles.length === 0) return null;
 	const literals = constantPropLiterals(input, componentName);
-	const evaluatedSources = sources.filter((source) => !literals.has(source));
 	const readDependencies = createResidueDependencyReader();
+	const serverOnly = shown
+		? unshownServerOnlyResidues(
+				input,
+				componentName,
+				componentAst,
+				sources.filter((source) => !literals.has(source)),
+				shown,
+				readDependencies,
+			)
+		: new Set<string>();
+	const evaluatedSources = sources.filter(
+		(source) => !literals.has(source) && !serverOnly.has(source),
+	);
 	const {
 		declarations: locals,
 		text,
@@ -845,7 +973,7 @@ export function emitClientResidueReader(
 			input.semanticGraph,
 			componentName,
 			text,
-			bound,
+			new Set([...bound, ...locals.map((local) => local.name)]),
 			(graphNodeId, path) =>
 				`${CONTEXT}.read(${JSON.stringify(graphNodeId)}, ${JSON.stringify(path)})`,
 		),
@@ -925,6 +1053,7 @@ export function emitClientResidueReader(
 				return entry.replace(':return ', `:{${declarations}return `) + '}';
 			})
 			.join(''),
+		[...serverOnly].map((source) => `case ${JSON.stringify(source)}:return undefined;`).join(''),
 		sources
 			.flatMap((source) => {
 				const literal = literals.get(source);

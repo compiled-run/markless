@@ -7,6 +7,7 @@
  */
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
+import { componentEdgeGraphRoutes } from '../src/passes/public-render/component-wiring.ts';
 
 async function compile(source: string) {
 	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
@@ -117,10 +118,10 @@ export function Live() @{
 // Text-only children render as one text node inside the child, so the edge records the
 // value that text follows and the child's `{children}` update is bound to it per edge.
 function boundChildrenRoutes(result: Awaited<ReturnType<typeof compile>>) {
-	return result.boundSymbolResolver.rows.flatMap((row) =>
-		row.captureSlots.flatMap((slot) =>
-			slot.legacyGraphRead?.path[0] === 'children'
-				? [{ edge: row.componentEdgePath.at(-1), route: slot.route }]
+	return result.captureAnalysis.extractedSymbols.flatMap((symbol) =>
+		symbol.captureSlots.flatMap((slot) =>
+			slot.propName === 'children'
+				? slot.routes.map((route) => ({ edge: route.componentEdgeId, route }))
 				: [],
 		),
 	);
@@ -316,4 +317,59 @@ export function Joined() @{
 	expect(new Function('first', 'last', `return (${binding?.functionSource})();`)('c', 'b')).toBe(
 		'c and b',
 	);
+});
+
+// Text opening or closing mixed children beside a component has no element of the caller's to sit beside.
+test('text opening or closing children beside a component rides the projection route to the child', async () => {
+	const result = await compile(`import { computed, state } from '@markless/core';
+export function Trigger(props) @{
+	<button type="button">{props.children}</button>
+}
+export function Icon() @{
+	<svg aria-hidden="true" />
+}
+export function Picker() @{
+	let value = state('a');
+	const label = computed(() => 'Pick ' + value);
+	<div>
+		<Trigger>{label}<Icon /></Trigger>
+		<Trigger><Icon />Now {value}</Trigger>
+		<Trigger>{label}<i>!</i></Trigger>
+		<Trigger>{label}</Trigger>
+	</div>
+}`);
+	const edges = result.semanticGraph.componentEdges.filter(
+		(edge) => edge.childComponentName === 'Trigger',
+	);
+	expect(edges.map((edge) => edge.children.endText?.at)).toEqual([
+		'start',
+		'end',
+		undefined,
+		undefined,
+	]);
+	expect(edges[0]!.children.endText).toMatchObject({ graphNodeId: 'computed:label', path: [] });
+	expect(edges[0]!.children.text).toBeUndefined();
+	const joined = result.semanticGraph.graphBindings.find(
+		(binding) => binding.id === edges[1]!.children.endText!.graphNodeId,
+	);
+	expect(new Function('value', `return (${joined?.functionSource})();`)('b')).toBe('Now b');
+	expect(componentEdgeGraphRoutes(edges[0], true)).toEqual([
+		{
+			name: 'children',
+			kind: 'projection',
+			text: { graphNodeId: 'computed:label', path: [], target: { kind: 'text', textNode: 0 } },
+		},
+	]);
+});
+
+test('text beside passed-through children, which may open with text, routes nothing', async () => {
+	const result = await compile(`import { state } from '@markless/core';
+export function Box({ children }) @{
+	<p>{children}</p>
+}
+export function Relay({ children }) @{
+	let hits = state(1);
+	<Box>{hits}{children}</Box>
+}`);
+	expect(result.semanticGraph.componentEdges[0]!.children.endText).toBeUndefined();
 });

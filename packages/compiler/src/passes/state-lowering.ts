@@ -735,19 +735,13 @@ export function staticTemplateReadDiagnostic(
 		sourceSpan: read.sourceSpan,
 		filename: semanticGraph.filename,
 		target: read.target,
-		...(read.propMemberReads?.length
-			? {
-					propMembers: read.propMemberReads,
-					changingProps: (read.readNames ?? []).filter(
-						(name) => resolveGraphPath(name, lookup.bindings, lookup.aliases)?.binding.kind === 'prop',
-					),
-				}
-			: {}),
 	});
-	const props = read.componentName
-		? propsOnlyReads(read.readNames ?? [], lookup, semanticGraph.moduleImports)
+	const decided = read.componentName
+		? propsOnlyReads(read, lookup, semanticGraph.moduleImports)
 		: null;
-	return props ? { ...diagnostic, decidedByProps: { componentName: read.componentName!, props } } : diagnostic;
+	return decided
+		? { ...diagnostic, decidedByProps: { componentName: read.componentName!, ...decided } }
+		: diagnostic;
 }
 
 // The read holds a prop call the semantic graph already refused, so its staleness is beside the point.
@@ -767,14 +761,19 @@ function callsPropInRender(
 	);
 }
 
-// Every name the expression reads is a prop or an import: anything else, a body local included, keeps the warning unsettled.
+// Every name the expression reads is a prop, an import or a global: anything else, a body local included, keeps the warning unsettled.
 function propsOnlyReads(
-	names: ReadonlyArray<string>,
+	read: StateLoweringInput['semanticGraph']['templateReads'][number],
 	lookup: GraphLookup,
 	imports: StateLoweringInput['semanticGraph']['moduleImports'],
-): ReadonlyArray<string> | null {
+): { readonly props: ReadonlyArray<string>; readonly readsGlobals?: true } | null {
 	const props = new Set<string>();
-	for (const name of names) {
+	let readsGlobals = false;
+	for (const name of read.readNames ?? []) {
+		if (read.globalReadNames?.includes(name)) {
+			readsGlobals = true;
+			continue;
+		}
 		const resolved = resolveGraphPath(name, lookup.bindings, lookup.aliases);
 		if (!resolved && imports.some((imported) => imported.localName === name && !imported.typeOnly))
 			continue;
@@ -786,21 +785,8 @@ function propsOnlyReads(
 		if (prop === undefined) return null;
 		props.add(prop);
 	}
-	return props.size > 0 ? [...props] : null;
-}
-
-function listed(items: ReadonlyArray<string>, joiner = 'and'): string {
-	return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${joiner} ${items.at(-1)}`;
-}
-
-function callSite(
-	target: SemanticGraphArtifact['templateReads'][number]['target'] | undefined,
-	prop: string,
-): string {
-	if (target?.kind === 'class') return `class={classFor(${prop})}`;
-	if (target?.kind === 'attribute' || target?.kind === 'property')
-		return `${target.name}={valueFor(${prop})}`;
-	return `{textFor(${prop})}`;
+	if (props.size === 0) return null;
+	return { props: [...props], ...(readsGlobals ? { readsGlobals: true as const } : {}) };
 }
 
 function templateExpressionStaticDiagnostic({
@@ -809,24 +795,13 @@ function templateExpressionStaticDiagnostic({
 	sourceSpan,
 	filename,
 	target,
-	propMembers,
-	changingProps,
 }: {
 	readonly source: string;
 	readonly readSource: string;
 	readonly sourceSpan?: SourceSpan;
 	readonly filename: string;
 	readonly target?: SemanticGraphArtifact['templateReads'][number]['target'];
-	readonly propMembers?: ReadonlyArray<string>;
-	readonly changingProps?: ReadonlyArray<string>;
 }): StateLoweringDiagnostic {
-	const names = propMembers?.map((name) => `\`${name}\``);
-	const props = names && (names.length === 1 ? `the prop ${names[0]}` : `the props ${listed(names)}`);
-	const each = names && (names.length === 1 ? names[0]! : listed(names, 'or'));
-	const changing = listed(
-		(changingProps?.length ? changingProps : (propMembers ?? [])).map((name) => `\`${name}\``),
-		'or',
-	);
 	const place =
 		target?.kind === 'class'
 			? 'This class attribute'
@@ -840,12 +815,8 @@ function templateExpressionStaticDiagnostic({
 		severity: 'warning',
 		phase: 'state-lowering',
 		title: 'This expression reads state but never updates',
-		message: props
-			? `${place} reads into ${props} in \`${source}\`. The browser holds a prop only as the plain value the caller passed, and the build cannot tell whether ${each} is a plain value or an object, so the expression renders its initial value and never changes when ${changing} changes.`
-			: `${place} reads \`${readSource}\`, but only plain reads like \`{${readSource}}\` update the page today. The expression renders its initial value and never changes when \`${readSource}\` changes.`,
-		why: props
-			? 'A child keeps each prop as one value the caller passed: a string, number or boolean, never the object behind it. An expression that reads into a prop is lowered only when that cannot be an object, so no subscription exists to wake it.'
-			: 'Each template read compiles to a graph subscription with a DOM-update record; composite expressions are not lowered yet, so no subscription exists to wake this text.',
+		message: `${place} reads \`${readSource}\`, but only plain reads like \`{${readSource}}\` update the page today. The expression renders its initial value and never changes when \`${readSource}\` changes.`,
+		why: 'Each template read compiles to a graph subscription with a DOM-update record; composite expressions are not lowered yet, so no subscription exists to wake this text.',
 		primarySpan: sourceSpan ?? fallbackSpan(filename),
 		passId: 'state-lowering',
 		artifactKeys: ['semanticGraph', 'stateLowering'],
@@ -853,9 +824,8 @@ function templateExpressionStaticDiagnostic({
 		source,
 		suggestions: [
 			{
-				message: propMembers?.length
-					? `If ${names!.length === 1 ? `${each} is` : `${listed(names!)} are each`} a string, number or boolean, move the whole expression into a function declared outside the component that takes ${names!.length === 1 ? 'the prop' : 'those props'}, and call it in its place: \`${callSite(target, propMembers.join(', '))}\`. If one is an object, have the caller pass the value the expression needs as its own prop.`
-					: "Hoist the logic into a derived value: `const label = computed(() => a ? 'x' : 'y');` with `<p>{label}</p>`.",
+				message:
+					"Hoist the logic into a derived value: `const label = computed(() => a ? 'x' : 'y');` with `<p>{label}</p>`.",
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_TEMPLATE_EXPRESSION_STATIC',
@@ -925,8 +895,9 @@ function unresolvedWriteDiagnostic(
 		source: write.target,
 		suggestions: [
 			{
-				message:
-					'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
+				message: memberExpression
+					? 'Keep the write as it is when the browser holds the value, as with document.cookie or a dataset. If the page shows the value, write it to state() as well.'
+					: 'Declare the local before writing it, or move UI-changing values into state() so Markless can serialize and resume the update.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_STATE_UNRESOLVED_WRITE',

@@ -7,7 +7,8 @@ import {
 } from './js-ast.ts';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { rawElementText } from './ast/raw-text.ts';
-import type { CompilerDiagnostic } from './diagnostics.ts';
+import { applyMarklessAllowDirectives, type CompilerDiagnostic } from './diagnostics.ts';
+import { boundaryArmRendersInBrowserDiagnostic } from './passes/arm-renders-in-browser.ts';
 import { buildSemanticGraphSync } from './passes/semantic-graph/index.ts';
 import { frameworkApiSources } from './passes/semantic-graph/imports.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
@@ -126,6 +127,7 @@ export function compileTsrxForTypeService(
 	const sourceAst = parseModule(source, filename, {
 		...options,
 		authoredAttributeNames: true,
+		authoredEmptyArms: true,
 		collect: true,
 		loose: !!options?.loose,
 		errors,
@@ -205,7 +207,18 @@ export function collectTsrxAuthorWarnings(
 		(entry) => entry.typeOnly === true || FRAMEWORK_API_SOURCES.has(entry.source),
 	);
 	const lowering = seesEveryBinding ? lowerStateAccess({ semanticGraph }).diagnostics : [];
-	return [...semanticGraph.diagnostics, ...lowering].filter(
+	const armWarnings = applyMarklessAllowDirectives(
+		{
+			source,
+			filename,
+			phase: 'public-render',
+			diagnostics: semanticGraph.branchSites.flatMap(
+				(site) => boundaryArmRendersInBrowserDiagnostic(site, semanticGraph) ?? [],
+			),
+		},
+		{ reportUnused: false },
+	);
+	return [...semanticGraph.diagnostics, ...lowering, ...armWarnings].filter(
 		(diagnostic) => diagnostic.severity === 'warning' && diagnostic.suppressed !== true,
 	);
 }
@@ -320,7 +333,7 @@ function emitProgramForTypeService(
 		if (emitted) parts.push(emitted);
 		if (span) cursor = Math.max(cursor, span.end);
 	}
-	return `/** @jsxImportSource @markless/typescript-plugin */\n${parts.join('\n')}`;
+	return `/** @jsxImportSource @markless/compiler */\n${parts.join('\n')}`;
 }
 
 function emitTopLevelStatement(statement: TsrxAstNode, source: string): string {
@@ -350,7 +363,63 @@ function emitFunctionWithTsrxBody(node: TsrxAstNode, source: string): string {
 	if (!isNode(body)) return sourceSlice(node, source);
 	const prefix = sourcePrefixBefore(node, body, source);
 	if (!prefix) return sourceSlice(node, source);
-	return `${prefix}${emitTsrxCodeBlock(body, source)}`;
+	const props = destructuredProps(node);
+	const nodeSpan = sourceSpan(node);
+	const bodySpan = sourceSpan(body);
+	if (!props || !nodeSpan || !bodySpan) return `${prefix}${emitTsrxCodeBlock(body, source)}`;
+	const header = `${sourceSliceRange(node, source, nodeSpan.start, props.start)}${emitPropsParameter(props, source)}${sourceSliceRange(node, source, props.end, bodySpan.start)}`;
+	return `${header}{\nreturn (${emitPropsPattern(props, source)} => ${emitTsrxCodeBlock(body, source)})(props);\n}`;
+}
+
+type DestructuredProps = {
+	readonly param: TsrxAstNode;
+	readonly pattern: TsrxAstNode;
+	readonly start: number;
+	readonly end: number;
+	readonly patternStart: number;
+	readonly patternEnd: number;
+	readonly annotationStart: number;
+};
+
+// A destructured component parameter is declared as `props: <its type>`, so a hover prints the call rather than the pattern; the authored pattern then destructures `props` as an inner arrow's parameter, so its names stay parameters at their authored positions.
+function destructuredProps(fn: TsrxAstNode): DestructuredProps | null {
+	if (fn.async || fn.generator) return null;
+	const params = asNodes(fn.params);
+	if (params.length !== 1) return null;
+	const [param] = params;
+	const pattern = param.type === 'AssignmentPattern' ? param.left : param;
+	if (!isNode(pattern) || (pattern.type !== 'ObjectPattern' && pattern.type !== 'ArrayPattern'))
+		return null;
+	const paramSpan = sourceSpan(param);
+	const patternSpan = sourceSpan(pattern);
+	const annotationSpan = sourceSpan(pattern.typeAnnotation);
+	if (!paramSpan || !patternSpan || !annotationSpan || namesProps(fn)) return null;
+	return {
+		param,
+		pattern,
+		start: paramSpan.start,
+		end: paramSpan.end,
+		patternStart: patternSpan.start,
+		patternEnd: patternSpan.end,
+		annotationStart: annotationSpan.start,
+	};
+}
+
+// Any `props` the component binds or reads would meet the declared parameter, so such a component keeps its authored parameter.
+function namesProps(fn: TsrxAstNode): boolean {
+	let found = false;
+	walkNode(fn, (node) => {
+		if (node.type === 'Identifier' && node.name === 'props') found = true;
+	});
+	return found;
+}
+
+function emitPropsParameter(props: DestructuredProps, source: string): string {
+	return `props${sourceSliceRange(props.pattern, source, props.annotationStart, props.patternEnd)}${sourceSliceRange(props.param, source, props.patternEnd, props.end)}`;
+}
+
+function emitPropsPattern(props: DestructuredProps, source: string): string {
+	return `(${sourceSliceRange(props.pattern, source, props.patternStart, props.annotationStart).trimEnd()}: typeof props)`;
 }
 
 function emitTsrxCodeBlock(block: TsrxAstNode, source: string): string {
@@ -522,7 +591,10 @@ function emitFragment(node: TsrxAstNode, source: string): string {
 	const last = children.at(-1);
 	const openingEnd = first?.start ?? source.indexOf('>', span.start) + 1;
 	const closingStart = last?.end ?? source.lastIndexOf('</', span.end);
-	return `${markSourceText(span.start, source.slice(span.start, openingEnd), 'gap')}${emitTemplateChildren(children, source)}${markSourceText(closingStart, source.slice(closingStart, span.end), 'gap')}`;
+	const opening = tagBracketSpans({ sourceOffset: span.start, text: source.slice(span.start, openingEnd) })
+		.map((part) => markSourceText(part.sourceOffset, part.text, 'gap'))
+		.join('');
+	return `${opening}${emitTemplateChildren(children, source)}${markSourceText(closingStart, source.slice(closingStart, span.end), 'gap')}`;
 }
 
 function emitText(node: TsrxAstNode, source: string): string {
@@ -642,9 +714,9 @@ function emitForExpression(node: TsrxAstNode, source: string): string {
 		isNode(node.left) && node.left.type === 'VariableDeclaration'
 			? emitValue(node.left, source)
 			: `const ${emitValue(node.left, source)}`;
-	const setup = index ? `\nlet ${emitValue(index, source)} = 0;` : '';
+	const setup = index ? '\nlet __index = 0;' : '';
 	const keyCheck = key ? `\nvoid (${emitValue(key, source)});` : '';
-	const increment = index ? `\n${rawSourceSlice(index, source)} += 1;` : '';
+	const increment = index ? '\n__index += 1;' : '';
 	let empty = '';
 	if (isNode(node.empty)) {
 		const emptyKeywordOffset = findKeywordBefore('@empty', node.empty.start, node.body, source);
@@ -656,7 +728,7 @@ function emitForExpression(node: TsrxAstNode, source: string): string {
 			empty = `\n${emptyKeyword} (__rows.length === 0) {\n${emptyArm.statements.join('\n')}\n__rows.push(<>${emptyArm.render}</>);\n}`;
 		}
 	}
-	return `(() => {\nconst __rows: Array<__MarklessTypeService.Element> = [];${setup}\n${emitKeywordAt(node.start, '@for', 'for', source)} (${left} of ${emitValue(node.right, source)}) {${keyCheck}\n${body.statements.join('\n')}\n__rows.push(<>${body.render}</>);${increment}\n}${empty}\nreturn __rows;\n})()`;
+	return `(() => {\nconst __rows: Array<Markless.Element> = [];${setup}\n${emitKeywordAt(node.start, '@for', 'for', source)} (${left} of ${emitValue(node.right, source)}) {${index ? `\n__rows.push(((${emitValue(index, source)}: number) => {${keyCheck}\n${body.statements.join('\n')}\nreturn <>${body.render}</>;\n})(__index));` : `${keyCheck}\n${body.statements.join('\n')}\n__rows.push(<>${body.render}</>);`}${increment}\n}${empty}\nreturn __rows;\n})()`;
 }
 
 function emitTryExpression(node: TsrxAstNode, source: string): string {
@@ -666,13 +738,19 @@ function emitTryExpression(node: TsrxAstNode, source: string): string {
 	let catchBlock: string;
 	if (handler) {
 		const catchKeyword = emitKeywordAt(handler.start, '@catch', 'catch', source);
-		const declaration =
-			(isNode(handler.param) ? `const ${emitValue(handler.param, source)}: any = __caught;\n` : '') +
-			(isNode(handler.resetParam)
-				? `const ${emitValue(handler.resetParam, source)} = (): void => {};\n`
-				: '');
+		// Parameters, not consts, so an unused one follows noUnusedParameters and its `_` exemption.
+		const parameters: string[] = [];
+		const values: string[] = [];
+		if (isNode(handler.param)) {
+			parameters.push(`${emitValue(handler.param, source)}: any`);
+			values.push('__caught');
+		}
+		if (isNode(handler.resetParam)) {
+			parameters.push(`${emitValue(handler.resetParam, source)}: () => void`);
+			values.push('() => {}');
+		}
 		const arm = emitArmParts(handler.body, source);
-		catchBlock = `${catchKeyword} (__caught) {\n${declaration}${arm.statements.join('\n')}\nreturn <>${arm.render}</>;\n}`;
+		catchBlock = `${catchKeyword} (__caught) {\nreturn ((${parameters.join(', ')}) => {\n${arm.statements.join('\n')}\nreturn <>${arm.render}</>;\n})(${values.join(', ')});\n}`;
 	} else {
 		catchBlock = 'catch (__caught) {\nreturn null;\n}';
 	}
@@ -734,11 +812,6 @@ function emitValue(node: unknown, source: string): string {
 	return span && isNode(node)
 		? sourceSliceRange(node, source, span.start, span.end, 'value')
 		: '';
-}
-
-function rawSourceSlice(node: unknown, source: string): string {
-	const span = sourceSpan(node);
-	return span ? source.slice(span.start, span.end) : '';
 }
 
 function emitKeywordAt(
@@ -938,6 +1011,19 @@ function collectPlainStatementTemplateReplacements(
 	replacements: Array<{ readonly start: number; readonly end: number; readonly text: string }>,
 ): void {
 	if (!isNode(node)) return;
+	const props = node.type === 'ArrowFunctionExpression' && isFunctionWithTsrxBody(node) ? destructuredProps(node) : null;
+	const bodySpan = props ? sourceSpan(node.body) : undefined;
+	if (props && bodySpan) {
+		replacements.push(
+			{ start: props.start, end: props.end, text: emitPropsParameter(props, source) },
+			{
+				start: bodySpan.start,
+				end: bodySpan.end,
+				text: `(${emitPropsPattern(props, source)} => ${emitTemplateExpression(node.body as TsrxAstNode, source)})(props)`,
+			},
+		);
+		return;
+	}
 	if (isExpressionPositionTemplateNode(node)) {
 		const span = sourceSpan(node);
 		if (!span) return;
@@ -1214,7 +1300,47 @@ function collectSourceMappingSpans(
 		if (childEnd <= start || childSpan.sourceOffset >= end) continue;
 		spans.push(...collectSourceMappingSpans(child, source, start, end));
 	}
+	if (span && isTagNode(node)) spans.push(...tagPunctuationSpans(span, spans, source, start, end));
 	return spans;
+}
+
+// A tag's `<`, `</`, `>` and `/>` map too, so the editor can find the tag the author just typed.
+function isTagNode(node: TsrxAstNode): boolean {
+	return (
+		node.type === 'JSXOpeningElement' ||
+		node.type === 'JSXClosingElement' ||
+		node.type === 'JSXOpeningFragment' ||
+		node.type === 'JSXClosingFragment'
+	);
+}
+
+function tagPunctuationSpans(
+	tag: SourceTextSpan,
+	inner: readonly SourceTextSpan[],
+	source: string,
+	start: number,
+	end: number,
+): SourceTextSpan[] {
+	const gaps: SourceTextSpan[] = [];
+	let cursor = Math.max(tag.sourceOffset, start);
+	const tagEnd = Math.min(tag.sourceOffset + tag.text.length, end);
+	for (const span of [...inner].sort((left, right) => left.sourceOffset - right.sourceOffset)) {
+		if (span.sourceOffset > cursor) {
+			gaps.push({ sourceOffset: cursor, text: source.slice(cursor, Math.min(span.sourceOffset, tagEnd)) });
+		}
+		cursor = Math.max(cursor, span.sourceOffset + span.text.length);
+	}
+	if (tagEnd > cursor) gaps.push({ sourceOffset: cursor, text: source.slice(cursor, tagEnd) });
+	return gaps.filter((gap) => gap.text.length > 0).flatMap(tagBracketSpans);
+}
+
+// The editor looks a typed tag's `<` and `>` up as mappings of their own, so a `<>` maps as two.
+function tagBracketSpans(gap: SourceTextSpan): SourceTextSpan[] {
+	if (gap.text !== '<>') return [gap];
+	return [
+		{ sourceOffset: gap.sourceOffset, text: '<' },
+		{ sourceOffset: gap.sourceOffset + 1, text: '>' },
+	];
 }
 
 function shouldMapWholeSourceNode(node: TsrxAstNode): boolean {

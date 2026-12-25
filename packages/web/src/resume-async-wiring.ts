@@ -230,8 +230,8 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 						(asyncPlanes.busy?.set ?? setBoundaryBusy)(boundary, true);
 					// Blocks settling in one pass load first, then the pass lands all their commits in one task.
 					return prepareBoundarySettle(input, boundary, snapshot, claim).then((result) => {
-						// After the pass: what updates in place lands with the rest of this flush.
-						if (!disposed) void input.graph.flush().then(() => asyncPlanes.busy?.apply(boundary));
+						// After the pass, even a failed one: what updates in place lands with the rest of this flush.
+						if (!disposed) void input.graph.flush().finally(() => asyncPlanes.busy?.apply(boundary));
 						return result;
 					});
 				},
@@ -543,11 +543,12 @@ async function prepareBoundarySettle(
 		if (rawArmRecords !== undefined && !armRecords) throw emptySettleRenderError(boundary.id);
 		if (armRecords) {
 			if (claim?.() === false) return;
-			const { computed, cells, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'cells'> & {
+			const { computed, sharedSeeds, cells, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'sharedSeeds' | 'cells'> & {
 				readonly moduleRootPath?: string;
 			};
 			const own = {
 				...(computed && { computed }),
+				...(sharedSeeds && { sharedSeeds }),
 				...(cells && { cells }),
 				...(moduleRootPath !== undefined && { moduleRootPath }),
 				armRecords,

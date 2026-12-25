@@ -184,3 +184,39 @@ export function Page() @{
 		expect.stringContaining('[context.getElementHandle("element:box")].map('),
 	]);
 });
+
+test('an attach function reads a shared() handle another component binds as the element', async () => {
+	const result = await compile(`
+import { element, shared } from '@markless/core';
+
+export const sheet = shared(
+	() => {
+		const surfaceEl = element<HTMLDivElement | undefined>();
+		return { surfaceEl };
+	},
+	{ scope: 'subtree' },
+);
+
+export function Surface({ children }) @{
+	const s = sheet();
+	<div el={s.surfaceEl}>{children}</div>
+}
+
+export function Reader() @{
+	const s = sheet();
+	<div attach={(node) => { node.title = String(s.surfaceEl === undefined); s.surfaceEl?.focus(); }}>reader</div>
+}
+`);
+
+	expect(result.symbolModules.diagnostics).toEqual([]);
+	const behaviors = result.symbolModules.modules.filter((module) => module.kind === 'behavior');
+	expect(behaviors).toHaveLength(1);
+	const source = behaviors[0]!.source;
+	expect(source).not.toContain('graph.read');
+	expect(source).toContain(
+		'String(context.getElementHandle("shared:src/Handles.tsrx#sheet/element:surfaceEl") === undefined)',
+	);
+	expect(source).toContain(
+		'context.getElementHandle("shared:src/Handles.tsrx#sheet/element:surfaceEl")?.focus()',
+	);
+});

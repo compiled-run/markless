@@ -51,13 +51,31 @@ public final class MarklessNavigationController: UINavigationController {
 		#endif
 	}
 
-	/// A Mac window stays inside the page sizes its plans reach (Mac Catalyst); a phone's scene has no size restrictions.
+	/// A Mac window stays inside the page sizes its plans reach (Mac Catalyst); a phone's scene has no size restrictions. An app
+	/// with `titlebar: "hiddenInset"` hides the Mac window's title bar: its content reaches the window's top, under the window buttons.
 	public override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
+		#if targetEnvironment(macCatalyst)
+		if app.hiddenTitlebar, let titlebar = view.window?.windowScene?.titlebar {
+			titlebar.titleVisibility = .hidden
+			titlebar.toolbar = nil
+			titlebar.separatorStyle = .none
+		}
+		#endif
 		guard let reach = styles?.reach, let window = view.window, let restrictions = window.windowScene?.sizeRestrictions else { return }
-		let bar = window.safeAreaInsets.top + window.safeAreaInsets.bottom
+		let bar = (app.hiddenTitlebar ? 0 : window.safeAreaInsets.top) + window.safeAreaInsets.bottom
 		restrictions.minimumSize = CGSize(width: reach.widths.lowerBound, height: reach.heights.lowerBound + bar)
 		restrictions.maximumSize = CGSize(width: reach.widths.upperBound, height: reach.heights.upperBound)
+	}
+
+	/// A hidden title bar still counts as unsafe on a Mac; the page reaches the window's top anyway, as the web's does.
+	public override func viewSafeAreaInsetsDidChange() {
+		super.viewSafeAreaInsetsDidChange()
+		#if targetEnvironment(macCatalyst)
+		guard app.hiddenTitlebar else { return }
+		let inherited = view.safeAreaInsets.top - additionalSafeAreaInsets.top
+		if additionalSafeAreaInsets.top != -inherited { additionalSafeAreaInsets.top = -inherited }
+		#endif
 	}
 
 	@available(*, unavailable)

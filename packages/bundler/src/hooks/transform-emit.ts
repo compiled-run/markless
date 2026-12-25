@@ -24,10 +24,12 @@ import { registerRenderDataStyles, registerTransformArtifacts } from '../plugin-
 import type { TransformTsrxModuleInput, TransformTsrxModuleResult } from '../types.ts';
 import {
 	clientRouteArtifactReference,
+	clientRouteLoadsFromServer,
 	isClientPrimarySourceRequest,
 	isBehaviorsSourceRequest,
 	isResumeSourceRequest,
 	renderDataReachedFromQuery,
+	resolveVirtualId,
 } from '../virtual-ids.ts';
 import { sourceBarrelComponents, type LinkedTransformChildren } from './transform-link.ts';
 import { type TransformRequest, tracksSourcePublication } from './transform-request.ts';
@@ -54,7 +56,10 @@ export async function emitClientRouteArtifact(
 	}
 	registerClientRouteArtifactSource(ctx, source);
 	return {
-		code: clientRouteArtifactReference(source),
+		code:
+			transformed.drawnInBrowser === false
+				? clientRouteLoadsFromServer()
+				: clientRouteArtifactReference(source),
 		map: null,
 	};
 }
@@ -86,9 +91,7 @@ export function registerFirstPassArtifacts(
 			updateDevPrerenderHashes: internalOptions.updateDevPrerenderHashes,
 		});
 	} else {
-		moduleMetadata.recordCaptureMetadata(source, transformed.manifest, {
-			provisional: internalOptions.dev !== true,
-		});
+		moduleMetadata.recordCaptureMetadata(source, transformed.manifest, { provisional: true });
 		moduleMetadata.recordSymbolClaims(
 			manifestSource,
 			renderDataClaimManifest(transformed.manifest, manifestSource),
@@ -120,6 +123,7 @@ export function registerFinalTransformArtifacts(
 			finalPublication: true,
 			tracksSourceClaimPublication: tracksSourcePublication(request),
 			replaceOwnedArtifacts: true,
+			devServer: internalOptions.dev === true,
 			updateDevPrerenderHashes: internalOptions.updateDevPrerenderHashes,
 		});
 	else {
@@ -351,6 +355,7 @@ export async function emitTransformResult(
 					? 'allow-extension'
 					: 'strict',
 			});
+			internalOptions.graphChunkEmitted?.(resolveVirtualId(module.id));
 			if (module.type === 'resolver') {
 				emittedClientResolverSources.add(source);
 			}
@@ -428,7 +433,8 @@ function renderDataNativeDependencies(
 				!module ||
 				(module.type !== 'symbol' &&
 					module.type !== 'symbol-bundle' &&
-					module.type !== 'render-data-served')
+					module.type !== 'render-data-served' &&
+					module.type !== 'render-data-shared')
 			)
 				continue;
 			selected.set(id, module);
@@ -488,6 +494,6 @@ function treeModuleSpecifiers(code: string): string[] {
 
 // Empty when the analysis found no attach or onVisible, so an importer that needs neither ships nothing.
 function behaviorsLoaderModule(transformed: TransformTsrxModuleResult): string {
-	const rendersBehaviors = transformed.moduleGraphInterface.behaviorRecords === true;
-	return behaviorsLoader(transformed.manifest.runtimeDemandMap, rendersBehaviors) ?? 'export {};';
+	const { behaviorRecords, behaviorCallbacks } = transformed.moduleGraphInterface;
+	return behaviorsLoader(transformed.manifest.runtimeDemandMap, behaviorRecords, behaviorCallbacks) ?? 'export {};';
 }

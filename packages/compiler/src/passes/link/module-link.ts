@@ -5,6 +5,7 @@
 // loaded from here, and a child's kind is decided from its resolution and its
 // compiled artifact rather than from the name of its file.
 import type {
+	BoundSymbolResolverRow,
 	CaptureAnalysisArtifact,
 	CompilerDiagnostic,
 	ExtractedCaptureSymbol,
@@ -24,6 +25,7 @@ import type {
 	SemanticModuleImport,
 	SymbolResolverModuleInput,
 } from '../../artifacts.ts';
+import { protocolInstanceSegment } from '@markless/serializer';
 import { computeLinkedInterfaces } from './interface-link.ts';
 
 export const MODULE_LINK_PASS_ID = 'module-link';
@@ -410,8 +412,9 @@ function childComponentNames(
  * The claims a child could not bind itself because they route through its own
  * props: its composer binds them, the way it binds the child's own claims.
  *
- * A row with a slot naming the child's own symbols stays behind: those ids
- * resolve only in the child's module.
+ * A callback of the child's own goes along, named under the child's place. A row
+ * whose callback is placed by the child's own keyed rows stays behind: only the
+ * child's module knows those rows.
  */
 function republishedClaimInputs(
 	child: LinkedModuleChildResolution,
@@ -427,7 +430,11 @@ function republishedClaimInputs(
 					kind !== 'passthrough-route' &&
 					kind !== 'compiler-known-constant' &&
 					kind !== 'graph-reference' &&
+					kind !== 'callback-route' &&
 					kind !== 'row-local',
+			) ||
+			row.captureSlots.some(
+				(slot) => slot.route.kind === 'callback-route' && slot.route.callbackRowPieces !== undefined,
 			)
 		)
 			return [];
@@ -437,15 +444,22 @@ function republishedClaimInputs(
 		const bound = new Map(row.captureSlots.map((slot) => [slot.slotId, slot.route]));
 		const rowSlots = (symbol: ExtractedCaptureSymbol) =>
 			symbol.captureSlots.flatMap((slot) => {
+				if (!bound.has(slot.id)) return [];
 				const routes = slot.routes
 					.filter(onRow)
-					.map((route) => (route.kind === 'graph-reference' ? (bound.get(slot.id) ?? route) : route));
+					.map((route) =>
+						route.kind === 'graph-reference' || route.kind === 'row-local' || route.kind === 'callback-route'
+							? (bound.get(slot.id) ?? route)
+							: route,
+					);
 				return routes.length ? [{ ...slot, routes }] : [];
 			});
 		// A render symbol's forwarded prop reads compose through the edge's graph props already.
 		const extracted = captureMetadata.extractedSymbols.find(
 			(symbol) =>
 				(symbol.kind === 'event-handler' ||
+					symbol.kind === 'callback-prop' ||
+					symbol.kind === 'behavior' ||
 					symbol.kind === 'sync-computed-derive' ||
 					symbol.kind === 'async-computed-runner') &&
 				(row.loaderSymbolId
@@ -464,7 +478,15 @@ function republishedClaimInputs(
 		const captureSymbol: ExtractedCaptureSymbol = {
 			...extracted,
 			symbolId: row.id,
-			...(row.instancePath ? { innerInstancePath: row.instancePath } : {}),
+			...(row.instancePath
+				? {
+						innerInstancePath: row.instancePath,
+						innerRowPieces: row.rowPieces ?? [
+							...rowFreePieces(row.componentEdgePath, captureMetadata),
+							...(extracted.innerRowPieces ?? []),
+						],
+					}
+				: {}),
 			captureSlots: rowSlots(extracted),
 		};
 		const claimKind = linkedImportedClaimKind(captureSymbol);
@@ -485,6 +507,19 @@ function republishedClaimInputs(
 				captureSymbol,
 			},
 		];
+	});
+}
+
+// The place each edge on a child's path takes, for a child that keeps it in no list of its own.
+function rowFreePieces(
+	componentEdgePath: ReadonlyArray<string>,
+	{ componentComposition, componentEdgeInstancePaths }: CaptureAnalysisArtifact,
+): NonNullable<BoundSymbolResolverRow['rowPieces']> {
+	const parents = componentComposition?.edgeParents ?? {};
+	return componentEdgePath.map((edgeId) => {
+		const siblings = Object.keys(parents).filter((id) => parents[id] === parents[edgeId]);
+		const placed = componentEdgeInstancePaths?.find((edge) => edge.componentEdgeId === edgeId);
+		return [protocolInstanceSegment(siblings.indexOf(edgeId)), placed?.instancePath ?? '', 0] as const;
 	});
 }
 
@@ -523,7 +558,11 @@ function claimedSymbolChunk(
 	const row = input
 		.captureMetadataForSource(source)
 		?.boundResolverRows?.find((candidate) => candidate.id === symbolId);
-	return row ? claimedSymbolChunk(row.baseSymbolId, input, seen) : undefined;
+	if (!row) return undefined;
+	return (
+		claimedSymbolChunk(row.baseSymbolId, input, seen) ??
+		input.symbolClaimsForSource(source)?.symbols.find((symbol) => symbol.symbolId === row.baseSymbolId)
+	);
 }
 
 function linkedImportedClaimsMissingDiagnostic(

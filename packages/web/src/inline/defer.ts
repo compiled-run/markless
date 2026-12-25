@@ -132,6 +132,7 @@ export function createMarklessDefer(
 		const fired = (root.__mFired ||= new WeakSet());
 		const claimed = new WeakSet<Element>();
 		let pending = 0;
+		let waiting: Element[] | undefined;
 		// A visible handler a started runtime would run itself is marked fired only once a lean run has.
 		const claim = (host: Element): void => {
 			if (fired.has(host) || claimed.has(host) || root.__mL !== life) return;
@@ -142,8 +143,18 @@ export function createMarklessDefer(
 			};
 			// A gesture already forwarded owns the root until its queue exists; join that queue behind it.
 			const queue = root.__marklessDispatch;
-			if (!queue && root.__marklessDelegatedDispatch === true)
-				return idle(root, () => claim(host));
+			if (!queue && root.__marklessDelegatedDispatch === true) {
+				// They wait as one, or a queue that lands between two checks lets the later host start first.
+				if (waiting) waiting.push(host);
+				else {
+					const due = (waiting = [host]);
+					idle(root, () => {
+						waiting = undefined;
+						due.forEach(claim);
+					});
+				}
+				return;
+			}
 			claimed.add(host);
 			if (lane !== 'visible') fired.add(host);
 			root.__marklessCensus ||= census(root);

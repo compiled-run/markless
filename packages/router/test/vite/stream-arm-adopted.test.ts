@@ -18,6 +18,7 @@ let root = '';
 let server: BuiltServer | undefined;
 let browser: Browser | undefined;
 
+// The build waits for the one build slot a 16 GB runner has; starter-build.test.ts holds it for its whole file (131 s and 175 s on CI).
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-stream-arm-adopted-'));
 	await cp(resolve(import.meta.dirname, '../fixtures/stream-arm-adopted-app'), root, {
@@ -38,7 +39,7 @@ beforeAll(async () => {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 	browser = await launchBrowser(chromium);
-});
+}, 240_000);
 
 afterAll(async () => {
 	await browser?.close();
@@ -118,6 +119,125 @@ test('a streamed arm the woken runtime adopted before the stream commits it show
 		proxy.release();
 		await page.close();
 		await proxy.close();
+	}
+});
+
+// A page still streaming, pressed once so its runtime is awake; its reads answer when `release` names them.
+async function pressEarly(path: string) {
+	const page = await browser!.newPage();
+	const errors: string[] = [];
+	const asked: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	page.on('request', (request) => request.url().includes('/_markless/values/') && asked.push(request.url()));
+	await page.goto(`${server!.origin}${path}`, { waitUntil: 'commit' });
+	await page.click('.tap');
+	await expect.poll(() => page.locator('.tap').textContent()).toBe('1');
+	const release = (name: string) => fetch(`${server!.origin}/api/release`, { method: 'POST', body: name });
+	return { page, errors, asked, release };
+}
+
+test('after an early press, each copy of an imported component shows its own value as it streams', async () => {
+	const { page, errors, asked, release } = await pressEarly('/cards');
+	const card = (name: string) => page.locator(`[data-card="${name}"]`).textContent();
+	try {
+		expect([await card('slow'), await card('fast')]).toEqual(['wait', 'wait']);
+		await release('fast');
+		await expect.poll(() => card('fast')).toBe('fast 1 server');
+		expect(await card('slow')).toBe('wait');
+		await release('slow');
+		await expect.poll(() => card('slow')).toBe('slow 1 server');
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('fast');
+		await release('slow');
+		await page.close();
+	}
+});
+
+for (const press of ['before', 'after'])
+	test(`a shared value several blocks show is loaded once and streams to each, pressed ${press} it lands`, async () => {
+		const page = await browser!.newPage();
+		const errors: string[] = [];
+		const asked: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('request', (request) => request.url().includes('/_markless/values/') && asked.push(request.url()));
+		const release = (name: string) => fetch(`${server!.origin}/api/release`, { method: 'POST', body: name });
+		const text = (at: string) => page.locator(at).textContent();
+		const tap = async () => {
+			await page.click('.tap');
+			await expect.poll(() => text('.tap')).toBe('1');
+		};
+		try {
+			await page.goto(`${server!.origin}/session`, { waitUntil: 'commit' });
+			if (press === 'before') await tap();
+			expect(await text('[data-header="top"]')).toBe('wait');
+			await release('user');
+			await expect.poll(() => text('[data-header="top"]')).toMatch(/^top: user \d+ server$/);
+			const user = (await text('[data-header="top"]'))!.slice('top: '.length);
+			await expect.poll(() => text('[data-header="foot"]')).toBe(`foot: ${user}`);
+			expect(await text('[data-body]')).toBe('wait');
+			if (press === 'after') await tap();
+			await release('stats');
+			await expect.poll(() => text('[data-body]')).toMatch(new RegExp(`^${user}, stats \\d+ server$`));
+			expect(await text('[data-header="top"]')).toBe(`top: ${user}`);
+			expect(await text('[data-header="foot"]')).toBe(`foot: ${user}`);
+			expect([asked, errors]).toEqual([[], []]);
+		} finally {
+			await release('user');
+			await release('stats');
+			await page.close();
+		}
+	});
+
+test('two copies of a widget each load the value of their own subtree shared()', async () => {
+	const { page, errors, asked, release } = await pressEarly('/panes');
+	const panes = () => page.locator('[data-pane]').allTextContents();
+	try {
+		expect(await panes()).toEqual(['wait', 'wait']);
+		await release('pane');
+		await expect.poll(async () => (await panes()).sort()).toEqual(['pane 1 server', 'pane 2 server']);
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('pane');
+		await page.close();
+	}
+});
+
+test('two copies of a widget whose shared() holds only async values each show their own', async () => {
+	const { page, errors, asked, release } = await pressEarly('/loaded');
+	const copies = () => page.locator('[data-loaded]').allTextContents();
+	try {
+		expect(await copies()).toEqual(['wait', 'wait']);
+		await release('loaded');
+		await expect.poll(async () => (await copies()).sort()).toEqual(['loaded 1 server', 'loaded 2 server']);
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('loaded');
+		await page.close();
+	}
+});
+
+test('every part of a widget shows the one answer of that widget', async () => {
+	const { page, errors, asked, release } = await pressEarly('/parts');
+	const shown = async () =>
+		Object.fromEntries(
+			await Promise.all(
+				['[data-whole]', '[data-frame="outer"]', '[data-frame="inner"]'].map(
+					async (at) => [at, await page.locator(at).allTextContents()] as const,
+				),
+			),
+		);
+	try {
+		await release('parts');
+		await expect.poll(async () => Object.values(await shown()).flat()).not.toContain('wait');
+		const answers = Object.values(await shown());
+		expect(answers.map((parts) => parts.length)).toEqual([2, 2, 2]);
+		expect(answers.map((parts) => new Set(parts).size)).toEqual([1, 1, 1]);
+		expect(answers.map(([first]) => first).sort()).toEqual(['parts 1 server', 'parts 2 server', 'parts 3 server']);
+		expect([asked, errors]).toEqual([[], []]);
+	} finally {
+		await release('parts');
+		await page.close();
 	}
 });
 
@@ -207,5 +327,20 @@ test('a child with its own slower async value inside a streamed arm settles', as
 		expect(errors).toEqual([]);
 	} finally {
 		await page.close();
+	}
+});
+
+test('without scripting, a late value shows in a @try without @pending and stays on @pending in one with it', async () => {
+	const context = await browser!.newContext({ javaScriptEnabled: false });
+	try {
+		const page = await context.newPage();
+		await page.goto(`${server!.origin}/waited`, { waitUntil: 'load' });
+		expect(await page.locator('.profile').textContent()).toBe('value waited');
+		// The whole response has arrived at load: the settled arm is in the document but only a script places it.
+		await page.goto(`${server!.origin}/profile`, { waitUntil: 'load' });
+		expect(await page.locator('template[m\\:arm]').count()).toBe(1);
+		expect(await page.locator('.profile').textContent()).toBe('loading');
+	} finally {
+		await context.close();
 	}
 });

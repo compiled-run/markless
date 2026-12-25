@@ -13,7 +13,7 @@ import { expect, test } from 'vitest';
 import { transformTsrxModule } from '../../bundler/src/transform.ts';
 import { emitQueuedResumeContainerEvent } from '../../bundler/src/source-module.ts';
 import { sharedInlineSourcesModuleSource } from '../../bundler/src/shared-inline-sources.ts';
-import { compileTsrxModule } from '../../compiler/src/index.ts';
+import { compileTsrxModule, componentEdgeSymbolRoutes } from '../../compiler/src/index.ts';
 import { render, renderToString } from '../src/index.ts';
 import { marklessBoundSymbolId } from '../src/fns/bound-symbol.ts';
 import { renderCsrRuntime } from '../src/render-csr.ts';
@@ -658,10 +658,16 @@ async function captureDispatchClientLoader(
 			),
 		),
 	);
+	const sameFileRoutes = componentEdgeSymbolRoutes(
+		await compileTsrxModule({ filename, source, symbols: [] }),
+		undefined,
+	).filter((route) => 'self' in route);
 	const loadSymbol: CompiledCaptureDispatch['output']['loadSymbol'] = (symbolId) => {
 		const route = transformed.manifest.symbolRoutes?.find((candidate) =>
 			symbolId.startsWith(candidate.prefix),
 		);
+		const own = sameFileRoutes.find((candidate) => symbolId.startsWith(candidate.prefix));
+		if (!route && own) return loadSymbol(symbolId.slice(own.prefix.length));
 		if (!route) return resolverModule.loadSymbol(symbolId);
 		const childLoader = childLoaders.get(route.importSource);
 		if (!childLoader) return resolverModule.loadSymbol(symbolId);
@@ -1389,16 +1395,13 @@ export default function MusicPlayer() @{
 	await withCompiledCaptureDispatch(
 		'src/MusicPlayer.tsrx',
 		source,
-		async ({ compiled, output, runtime }) => {
+		async ({ compiled, loadedIds, output, runtime }) => {
 			const updateSymbol = compiled.captureAnalysis.extractedSymbols.find(
 				(symbol) =>
 					symbol.kind === 'dom-update' && symbol.owner?.componentName === 'Library',
 			)!;
 			const update = output.view.domUpdates.find(
 				(candidate) => candidate.target.kind === 'class',
-			)!;
-			const boundUpdate = compiled.boundSymbolResolver.rows.find(
-				(row) => row.baseSymbolId === updateSymbol.symbolId,
 			)!;
 			const button = descendants(output.root, 'BUTTON')[0]!;
 			const sidebar = descendants(output.root, 'ASIDE')[0] as FakeElement & {
@@ -1409,13 +1412,15 @@ export default function MusicPlayer() @{
 				expect.objectContaining({
 					hostNodeId: 'c0:h0',
 					graphNodeId: 'state:libraryOpen',
-					symbolId: boundUpdate.id,
+					symbolId: `c0:${updateSymbol.symbolId}`,
 				}),
 			);
 			expect(sidebar.getAttribute('class')).toBe('library');
 			await runtime.runtime.dispatch(event('click', button) as never);
 			expect(sidebar.getAttribute('class')).toBe('library active-library');
+			expect(loadedIds).toContain(update.symbolId);
 		},
+		{ expectResolver: false },
 	);
 });
 
@@ -1666,6 +1671,7 @@ export default function Dashboard() @{
 			expect(status.getAttribute('aria-label')).toBe('Ready status');
 			expect(renderedText(status)).toBe('Ready');
 		},
+		{ expectResolver: false },
 	);
 });
 
@@ -3703,7 +3709,8 @@ test('renderToString execution log activation stays inline and mirrors summary w
 	expect(resumerSource).not.toContain('preloadedModuleCount');
 	expect(resumerSource).toContain('const __MARKLESS_INLINE_EXECUTION_LOG__="always";');
 	expect(resumerSource).toContain('globalScope.__mxLog ||= new Set()');
-	expect(resumerSource).toContain('console.log(summary)');
+	expect(resumerSource).toContain('page loaded · ');
+	expect(resumerSource).not.toContain('console.log(summary)');
 	expect(resumerSource).toContain('setAttribute("data-markless-log-summary", summary)');
 	expect(resumerSource).toContain('setAttribute("data-markless-log-app-bytes", "0")');
 	expect(resumerSource).toContain('setAttribute("data-markless-log-instrument-bytes", "0")');

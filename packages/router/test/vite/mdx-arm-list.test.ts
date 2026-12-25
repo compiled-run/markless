@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { buildFixture } from '../support/fixture-build.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
@@ -179,3 +180,27 @@ for (const path of ['/nested', '/nested-host'])
 		await page.close();
 	}, 60_000);
 
+
+// A component's list, filled and emptied, shows the words of its own values: not the page's, not the other copy's.
+for (const type of [chromium, webkit, ...(existsSync(firefox.executablePath()) ? [firefox] : [])])
+	for (const path of ['/finder', '/page-finder'])
+		test(`an emptied list in a component says its own @empty words: ${path} (${type.name()})`, async () => {
+			const own = await launchBrowser(type);
+			const page = await own.newPage();
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(error.message));
+			await page.goto(`${server!.origin}${path}`);
+			const second = page.locator('.finder').nth(1);
+			const words = () =>
+				page.evaluate(() =>
+					[...document.querySelectorAll('.finder > p')].map((p) => `${p.textContent} ${p.getAttribute('title')}`),
+				);
+			await second.locator('[data-fill]').click();
+			await expect.poll(words).toEqual(['Nothing found idle', 'one null']);
+			await second.locator('[data-clear]').click();
+			await expect.poll(words).toEqual(['Nothing found idle', 'Nothing found idle']);
+			await second.locator('[data-load]').click();
+			await expect.poll(words).toEqual(['Nothing found idle', 'Loading busy']);
+			expect(errors).toEqual([]);
+			await own.close();
+		}, 60_000);

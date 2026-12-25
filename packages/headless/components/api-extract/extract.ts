@@ -240,10 +240,32 @@ const collectProps = (
 	return props;
 };
 
+const unparenthesized = (node: AstNode | undefined): AstNode | undefined =>
+	node?.type === 'ParenthesizedExpression' ? unparenthesized(node['expression'] as AstNode) : node;
+
+// The type service declares a destructured parameter as `props` and destructures it in `return ((pattern: typeof props) => ...)(props)`.
+const propsPattern = (component: AstNode): AstNode | undefined => {
+	const param = (component['params'] as AstNode[] | undefined)?.[0];
+	if (param?.type !== 'Identifier') return param;
+	const statements = ((component['body'] as AstNode | undefined)?.['body'] ?? []) as AstNode[];
+	for (const statement of statements) {
+		const call = unparenthesized(statement['argument'] as AstNode | undefined);
+		if (statement.type !== 'ReturnStatement' || call?.type !== 'CallExpression') continue;
+		const inner = unparenthesized(call['callee'] as AstNode);
+		const pattern = (inner?.['params'] as AstNode[] | undefined)?.[0];
+		const query = (pattern?.['typeAnnotation'] as AstNode | undefined)?.['typeAnnotation'] as
+			| AstNode
+			| undefined;
+		const named = query?.['exprName'] as (AstNode & { name?: string }) | undefined;
+		if (query?.type === 'TSTypeQuery' && named?.name === param['name']) return pattern;
+	}
+	return param;
+};
+
 /** The destructuring defaults a component gives its own props, by prop name. */
 const componentDefaults = (module: YukuModule, component: AstNode): Map<string, string> => {
 	const defaults = new Map<string, string>();
-	const pattern = (component['params'] as AstNode[] | undefined)?.[0];
+	const pattern = propsPattern(component);
 	if (!pattern || pattern.type !== 'ObjectPattern') return defaults;
 	for (const property of pattern['properties'] as AstNode[]) {
 		if (property.type !== 'Property') continue;

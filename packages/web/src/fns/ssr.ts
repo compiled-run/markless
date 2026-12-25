@@ -19,6 +19,7 @@ import type {
 	ComposeChildOutput,
 	ComposeGraphProps,
 	ComposeGraphRead,
+	ComposeMappedKeyedRepeat,
 	ComposeRowTemplate,
 	ComposeStateDraft,
 	ComposeStateNode,
@@ -85,6 +86,7 @@ type SsrKeyedRepeatRecord = SsrRecord & {
 	readonly collectionGraphNodeId?: string;
 	readonly collectionPath: ReadonlyArray<string>;
 	readonly rowTemplate?: ComposeRowTemplate;
+	readonly emptyArm?: ComposeMappedKeyedRepeat['emptyArm'];
 	readonly rowEvents: ReadonlyArray<SsrRowEventRecord>;
 	rowBehaviors?: ReadonlyArray<SsrRecord & { readonly symbolId: string; readonly inputGraphReads?: ReadonlyArray<ComposeGraphRead> }>;
 	readonly enclosingRow?: { readonly repeatId: string; readonly prefix?: string };
@@ -94,7 +96,7 @@ type SsrAnchoredRecord = SsrRecord & {
 	readonly startAnchor?: SsrRecord;
 	readonly endAnchor?: SsrRecord;
 };
-type SsrBranchRecord = SsrAnchoredRecord & {
+export type SsrBranchRecord = SsrAnchoredRecord & {
 	readonly testReads?: ReadonlyArray<ComposeGraphRead>;
 	readonly contentReads?: ReadonlyArray<ComposeGraphRead>;
 	readonly symbolId?: string;
@@ -189,6 +191,7 @@ export type SsrAsyncArmPlacement =
 export type MarklessSsrComposedChild = ComposeChild & SsrAsyncArmPlacement & {
 	readonly callbackProps?: Readonly<Record<string, string>>;
 	readonly output?: SsrChildOutput;
+	readonly rowCellProps?: ComposeGraphProps;
 };
 type SsrComposedChild = MarklessSsrComposedChild;
 // The composed child once its rendered view is known: composition also carries
@@ -205,6 +208,8 @@ type SsrPrefixChild = {
 	readonly boundSymbols?: Readonly<Record<string, string>>;
 	readonly boundSymbolPrefix?: string;
 	readonly graphProps?: ComposeGraphProps;
+	/** The routes its @if blocks and lists read by, where a row's values are read from the child's own prop cell. */
+	readonly rowCellProps?: ComposeGraphProps;
 	readonly externalSymbolIds?: ReadonlySet<string>;
 };
 type SsrBranchArmSelection = {
@@ -234,6 +239,8 @@ type SsrAsyncRunner = (context: {
 }) => unknown;
 type SsrAsyncRunnerDefinition = {
 	readonly run: SsrAsyncRunner;
+	/** The dependency values the browser keys this value on, so a served answer is not fetched again for the same key. */
+	readonly key?: (read: SsrAsyncRead) => unknown;
 	readonly dependencies?: ReadonlyArray<string>;
 	readonly async?: boolean;
 };
@@ -247,6 +254,8 @@ type SsrRenderContext = SsrRecord & {
 	readonly idPrefix?: string;
 	// The composed graph's name for this instance, which can differ from its host prefix.
 	readonly instancePath?: string;
+	// Per widget family, the instance path of the root this component stands in.
+	readonly widgetPlaces?: Readonly<Record<string, string>>;
 	readonly prerender?: boolean;
 	readonly prerenderSettle?: {
 		readonly graph?: {
@@ -291,7 +300,25 @@ export function marklessSsrComposeState<T extends ComposeStateDraft>(
 				(cell) => marklessRoutedPropCells.get(cell)?.(child.graphProps) ?? [cell],
 			);
 	}
-	return marklessComposeState(state, children);
+	const composed = marklessComposeState(state, children);
+	return marklessCarryWidgetRegistry(composed, { ...composed, computed: marklessMergedAsyncRecords(composed.computed ?? []) });
+}
+
+// Every component showing a shared() async value carries its record; the one that ran it holds the answer.
+function marklessMergedAsyncRecords(
+	computed: NonNullable<ComposeStateDraft['computed']>,
+): NonNullable<ComposeStateDraft['computed']> {
+	const answers = new Map(
+		computed.flatMap((record) => (record.async === true && record.snapshot ? [[record.graphNodeId, record.snapshot] as const] : [])),
+	);
+	const placed = new Set<string>();
+	return computed.flatMap((record) => {
+		if (record.async !== true) return [record];
+		if (placed.has(record.graphNodeId)) return [];
+		placed.add(record.graphNodeId);
+		const snapshot = answers.get(record.graphNodeId);
+		return [snapshot ? { ...record, snapshot } : record];
+	});
 }
 export const marklessSsrRemapChildGraph = marklessCsrRemapChildGraph;
 // A prop with no live route was seeded into this instance's own prop cell, so the read follows the instance.
@@ -598,9 +625,7 @@ export async function marklessSsrRunAsyncComputed(
 	const streaming = renderContext?.streaming;
 	const definitions: ReadonlyMap<string, SsrAsyncRunnerDefinition> =
 		runnerDefinitions ?? new Map([[graphNodeId, { run, dependencies: [] }]]);
-	const runs: SsrAsyncRuns = streaming?.runs
-		? marklessSsrInstanceRuns(streaming.runs, renderContext?.instancePath ?? '')
-		: (requestRuns ?? new Map());
+	const runs = requestRuns ?? marklessSsrRequestRuns(renderContext, {});
 	const entry = marklessSsrEnsureAsyncComputedRun(
 		graphNodeId,
 		definitions,
@@ -650,6 +675,39 @@ export async function marklessSsrRunAsyncComputed(
 	return snapshot;
 }
 
+/**
+ * The values a page-body statement that sets the response reads, awaited as a @try without @pending
+ * awaits them, so the statement runs before the first byte. Undefined while runners only start (the
+ * discovery pass, prerender); a value that failed fails the render, which the router answers with 500.
+ */
+export async function marklessSsrSettledValues(
+	snapshots: SsrAsyncSnapshotEntry[],
+	graphNodeIds: ReadonlyArray<string>,
+	renderContext: SsrRenderContext | undefined,
+	runnerDefinitions: ReadonlyMap<string, SsrAsyncRunnerDefinition>,
+	requestRuns: SsrAsyncRuns,
+): Promise<unknown[] | undefined> {
+	const values: unknown[] = [];
+	for (const graphNodeId of graphNodeIds) {
+		const definition = runnerDefinitions.get(graphNodeId);
+		if (!definition) throw new Error('MARKLESS_SSR_RESPONSE_VALUE_MISSING: ' + graphNodeId);
+		const snapshot = await marklessSsrRunAsyncComputed(
+			snapshots,
+			graphNodeId,
+			definition.run,
+			renderContext,
+			false,
+			runnerDefinitions,
+			requestRuns,
+		);
+		if (snapshot?.status === 'rejected')
+			throw snapshot.error ?? new Error('MARKLESS_SSR_RESPONSE_VALUE_REJECTED: ' + graphNodeId);
+		if (snapshot?.status !== 'fulfilled') return undefined;
+		values.push(snapshot.value);
+	}
+	return values;
+}
+
 /** The instance path a placed child's own graph nodes compose under, which is where its request runs are filed. */
 export function marklessSsrChildInstancePath(
 	renderContext: SsrRenderContext | undefined,
@@ -658,12 +716,35 @@ export function marklessSsrChildInstancePath(
 	return (renderContext?.instancePath ?? '') + marklessComposedInstancePath(placed);
 }
 
-// The request registry is shared by every component instance, so a child's runs live under its instance path.
-function marklessSsrInstanceRuns(runs: SsrAsyncRuns, prefix: string): SsrAsyncRuns {
-	if (!prefix) return runs;
+/** The context the parts of these widgets render in, outermost widget first: where each family's root stands. */
+export function marklessSsrWidgetPlaces(
+	renderContext: SsrRenderContext | undefined,
+	roots: ReadonlyArray<readonly [place: string, families: ReadonlyArray<string>]>,
+): SsrRenderContext {
+	const widgetPlaces = { ...renderContext?.widgetPlaces };
+	for (const [place, families] of roots) for (const family of families) widgetPlaces[family] = place;
+	return { ...renderContext, widgetPlaces };
+}
+
+/**
+ * The runs of one component's values in the request's registry. Its own live under its instance path. A `shared()`
+ * value (`families`) lives where its instance does, so every reader waits on one run: under its plain id for the
+ * whole request, under the widget root's place for a widget's.
+ */
+export function marklessSsrRequestRuns(
+	renderContext: SsrRenderContext | undefined,
+	families: Readonly<Record<string, string>>,
+): SsrAsyncRuns {
+	const runs = renderContext?.streaming?.runs;
+	const path = renderContext?.instancePath;
+	if (!runs || !path) return runs ?? new Map();
+	const filed = (graphNodeId: string) => {
+		const family = families[graphNodeId];
+		return (family === '' ? '' : ((family && renderContext.widgetPlaces?.[family]) ?? path)) + graphNodeId;
+	};
 	const scoped: SsrAsyncRuns = {
-		get: (graphNodeId) => runs.get(prefix + graphNodeId),
-		set: (graphNodeId, entry) => (runs.set(prefix + graphNodeId, entry), scoped as never),
+		get: (graphNodeId) => runs.get(filed(graphNodeId)),
+		set: (graphNodeId, entry) => (runs.set(filed(graphNodeId), entry), scoped as never),
 	};
 	return scoped;
 }
@@ -733,6 +814,7 @@ function marklessSsrEnsureAsyncComputedRun(
 				(readGraphNodeId, path) =>
 					marklessSsrReadAsyncComputedSnapshot(readGraphNodeId, path, runs, snapshots),
 				signal,
+				definition.key,
 			);
 		})
 		.then((settledSnapshot) => {
@@ -799,12 +881,17 @@ async function marklessSsrSettleAsyncComputed(
 	run: SsrAsyncRunner,
 	read: SsrAsyncRead,
 	signal: AbortSignal = new AbortController().signal,
+	keyValues?: SsrAsyncRunnerDefinition['key'],
 ): Promise<SsrAsyncSnapshot> {
+	let key: unknown = null;
 	try {
-		const value = await run({ key: null, signal, read });
-		return { status: 'fulfilled', version: 1, key: null, value };
+		key = keyValues ? keyValues(read) : null;
+	} catch {}
+	try {
+		const value = await run({ key, signal, read });
+		return { status: 'fulfilled', version: 1, key, value };
 	} catch (error) {
-		return { status: 'rejected', version: 1, key: null, error };
+		return { status: 'rejected', version: 1, key, error };
 	}
 }
 export function marklessSsrAttachSnapshots<T extends ComposeStateDraft>(
@@ -1439,7 +1526,10 @@ export function marklessSsrArmizeBranches(
 	});
 }
 // A list inside another list's rows is wired through its enclosing list, so it stays wherever that list's record goes.
-function withEnclosedLists(ids: ReadonlyArray<string>, repeats: ReadonlyArray<SsrKeyedRepeatRecord>): Set<string> {
+export function withEnclosedLists(
+	ids: ReadonlyArray<string>,
+	repeats: ReadonlyArray<Pick<SsrKeyedRepeatRecord, 'id' | 'enclosingRow'>>,
+): Set<string> {
 	const lists = new Set(ids);
 	for (let grew = lists.size > 0; grew; ) {
 		grew = false;
@@ -1452,7 +1542,11 @@ function withEnclosedLists(ids: ReadonlyArray<string>, repeats: ReadonlyArray<Ss
 	return lists;
 }
 // The page record ids of the lists whose parent element the branches' arms render.
-function marklessSsrArmListIds(branches: ReadonlyArray<SsrBranchRecord>): string[] {
+export function marklessSsrArmListIds(
+	branches: ReadonlyArray<{
+		readonly armRecords?: ReadonlyArray<{ readonly repeatParents?: ReadonlyArray<{ readonly repeatId: string }> }>;
+	}>,
+): string[] {
 	return branches.flatMap((branch) =>
 		(branch.armRecords ?? []).flatMap((arm) => (arm.repeatParents ?? []).map((list) => list.repeatId)),
 	);
@@ -1675,19 +1769,20 @@ export function marklessSsrAppendChildView(context: {
 			],
 		};
 	}
+	const keepsCells = !!context.child.output?.state?.cells?.length;
 	for (const update of childView.domUpdates) {
 		const mapped = marklessCsrRemapChildDomUpdate(
 			update,
 			context.child.graphProps,
 			context.child.hostPrefix,
 			childInstancePath,
+			keepsCells,
 		);
 		if (!mapped) continue;
 		context.domUpdates.push({
 			...update,
+			...mapped,
 			hostNodeId: context.child.hostPrefix + update.hostNodeId,
-			graphNodeId: mapped.graphNodeId,
-			path: mapped.path,
 			...(update.symbolId
 				? { symbolId: marklessDomUpdateSymbolId(context.child, update.symbolId) }
 				: {}),
@@ -1696,7 +1791,7 @@ export function marklessSsrAppendChildView(context: {
 	for (const repeat of childView.keyedRepeats ?? []) {
 		const mapped = marklessCsrRemapChildKeyedRepeat(
 			repeat,
-			context.child.graphProps,
+			context.child.rowCellProps ?? context.child.graphProps,
 			context.child.hostPrefix,
 			childInstancePath,
 		);
@@ -1726,18 +1821,17 @@ export function marklessSsrAppendChildView(context: {
 				context.child.graphProps,
 			),
 		);
+		const { graphNodeId, path, ...composed } = mapped;
 		context.keyedRepeats.push({
 			...repeat,
+			...composed,
 			...marklessPrefixedRepeatId(repeat, context.child.hostPrefix),
 			parentHostNodeId: context.child.hostPrefix + repeat.parentHostNodeId,
 			...(repeat.ownerHostNodeId
 				? { ownerHostNodeId: context.child.hostPrefix + repeat.ownerHostNodeId }
 				: {}),
-			...(mapped.instancePath ? { instancePath: mapped.instancePath } : {}),
-			collectionGraphNodeId: mapped.graphNodeId,
-			collectionPath: mapped.path,
-			...(repeat.rowTemplate ? { rowTemplate: mapped.rowTemplate } : {}),
-			...(mapped.propRoutes ? { propRoutes: mapped.propRoutes } : {}),
+			collectionGraphNodeId: graphNodeId,
+			collectionPath: path,
 			rowEvents,
 		});
 		if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) {
@@ -1834,9 +1928,10 @@ export function marklessSsrAppendChildView(context: {
 // One branch record lifted one composition level, for the page's own branches and a boundary arm's alike.
 function marklessSsrLiftBranch(
 	branch: SsrBranchRecord,
-	child: SsrPrefixChild,
+	owner: SsrPrefixChild,
 	instancePath: string,
 ): SsrBranchRecord | undefined {
+	const child = owner.rowCellProps ? { ...owner, graphProps: owner.rowCellProps } : owner;
 	const liveTestReads = (branch.testReads ?? []).filter(
 		(read) => !marklessCsrChildReadIsStatic(read, child.graphProps),
 	);
@@ -1892,7 +1987,9 @@ function marklessSsrLiftBranch(
 				graphNodeId: marklessComposedGraphNodeId(seed.graphNodeId, instancePath),
 			})),
 		}),
-		...(keepSymbol && marklessSsrComposedRoutes(branch, child, instancePath)),
+		// A row child's own @if reads the row's values from its own prop cell already; a table would only hand its arm another graph.
+		...(keepSymbol &&
+			marklessSsrComposedRoutes(branch, branch.composedInstancePath === undefined ? owner : child, instancePath)),
 		// The served arm keeps its arm-relative coordinates; only ids and symbols take the prefixes.
 		...(servedArmRecords && {
 			servedArmRecords: marklessSsrPrefixBoundaryArmRecords(servedArmRecords, child),
@@ -1954,9 +2051,8 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				? [
 						{
 							...update,
+							...mapped,
 							hostNodeId: child.hostPrefix + update.hostNodeId,
-							graphNodeId: mapped.graphNodeId,
-							path: mapped.path,
 							...(update.symbolId
 								? { symbolId: marklessBoundSymbolId(child, update.symbolId) }
 								: {}),
@@ -1990,38 +2086,36 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				child.hostPrefix,
 				instancePath,
 			);
-			return mapped
-				? [
-						{
-							...repeat,
-							...marklessPrefixedRepeatId(repeat, child.hostPrefix),
-							parentHostNodeId: child.hostPrefix + repeat.parentHostNodeId,
-							...(repeat.ownerHostNodeId
-								? { ownerHostNodeId: child.hostPrefix + repeat.ownerHostNodeId }
-								: {}),
-							...(mapped.instancePath ? { instancePath: mapped.instancePath } : {}),
-							collectionGraphNodeId: mapped.graphNodeId,
-							collectionPath: mapped.path,
-							...(repeat.rowTemplate ? { rowTemplate: mapped.rowTemplate } : {}),
-							...(mapped.propRoutes ? { propRoutes: mapped.propRoutes } : {}),
-							rowEvents: repeat.rowEvents.map((event) => ({
-								...event,
-								symbolIds: event.symbolIds.map((symbolId) =>
-									marklessBoundSymbolId(child, symbolId),
-								),
-								...(event.syncPolicy
-									? {
-											syncPolicy: marklessComposedSyncPolicy(
-												event.syncPolicy,
-												child.graphProps,
-												instancePath,
-											),
-										}
-									: {}),
-							})),
-						},
-					]
-				: [];
+			if (!mapped) return [];
+			const { graphNodeId, path, ...composed } = mapped;
+			return [
+				{
+					...repeat,
+					...composed,
+					...marklessPrefixedRepeatId(repeat, child.hostPrefix),
+					parentHostNodeId: child.hostPrefix + repeat.parentHostNodeId,
+					...(repeat.ownerHostNodeId
+						? { ownerHostNodeId: child.hostPrefix + repeat.ownerHostNodeId }
+						: {}),
+					collectionGraphNodeId: graphNodeId,
+					collectionPath: path,
+					rowEvents: repeat.rowEvents.map((event) => ({
+						...event,
+						symbolIds: event.symbolIds.map((symbolId) =>
+							marklessBoundSymbolId(child, symbolId),
+						),
+						...(event.syncPolicy
+							? {
+									syncPolicy: marklessComposedSyncPolicy(
+										event.syncPolicy,
+										child.graphProps,
+										instancePath,
+									),
+								}
+							: {}),
+					})),
+				},
+			];
 		}),
 		...(set.branches
 			? {
@@ -2161,8 +2255,7 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 				? [
 						{
 							...update,
-							graphNodeId: mapped.graphNodeId,
-							path: mapped.path,
+							...mapped,
 							...(update.symbolId
 								? { symbolId: marklessDomUpdateSymbolId(child, update.symbolId) }
 								: {}),

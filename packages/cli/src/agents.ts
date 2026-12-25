@@ -64,8 +64,8 @@ export const AGENT_REGISTRY: readonly AgentRegistryEntry[] = [
 
 export const AGENT_NOTE_COPY = `Markless apps are built to be agent-debuggable.
 Set this up and your agent knows Markless inside
-and out: it can run the doctor, watch your app's
-live state, and find and fix problems for you —
+and out: it can watch your app's live state,
+and find and fix problems for you —
 instead of guessing from stack traces.
 
 This updates your agent's own config (e.g. ~/.claude),

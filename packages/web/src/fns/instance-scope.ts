@@ -1107,6 +1107,11 @@ function composedBoundaryPrefixes(
 	return { prefix, symbols };
 }
 
+type BehaviorReads = {
+	readonly inputGraphReads?: ReadonlyArray<{ readonly graphNodeId: string; readonly path?: ReadonlyArray<string> }>;
+	readonly symbolId?: string;
+};
+
 // Composed child-owned boundaries load their update symbol through the
 // instance prefix riding boundary.id (c0:boundary:1 -> prefix "c0:"). The
 // arm-render module mints records in the child module's own id space, so
@@ -1157,6 +1162,17 @@ function composedBoundaryArmRecords(
 			graphNodeId: marklessComposedGraphNodeId(read.graphNodeId, instancePath, registry),
 		}),
 	});
+	const ownSymbol = (record: { readonly symbolId?: unknown }) =>
+		record.symbolId ? { symbolId: symbol(String(record.symbolId)) } : {};
+	const qualifyBehavior = <T extends BehaviorReads>(behavior: T): T => ({
+		...behavior,
+		...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
+		...ownSymbol(behavior),
+	});
+	const ownHandle = <T extends { readonly handleId: string }>(handle: T): T => ({
+		...handle,
+		handleId: marklessWidgetHandleId(handle.handleId, instancePath, registry),
+	});
 	const contentReadsOf = (branch: unknown): BranchContentReads | undefined => {
 		const reads = (branch as { readonly contentReads?: unknown }).contentReads;
 		return Array.isArray(reads) && reads.length > 0 ? (reads as BranchContentReads) : undefined;
@@ -1179,7 +1195,14 @@ function composedBoundaryArmRecords(
 		const read = qualifyRead({ graphNodeId: loose.graphNodeId, path: loose.graphPath ?? [] });
 		return { ...loose, graphNodeId: read.graphNodeId, graphPath: read.path } as unknown as S;
 	};
-	const qualifySlots = <T extends Pick<RowTemplate, 'textSlots' | 'attributeSlots'>>(owner: T): T => ({
+	const qualifySlots = <
+		T extends {
+			readonly textSlots?: ReadonlyArray<RowTemplateSlot>;
+			readonly attributeSlots?: ReadonlyArray<RowTemplateSlot>;
+		},
+	>(
+		owner: T,
+	): T => ({
 		...owner,
 		...(owner.textSlots && { textSlots: owner.textSlots.map(qualifyRowSlot) }),
 		...(owner.attributeSlots && { attributeSlots: owner.attributeSlots.map(qualifyRowSlot) }),
@@ -1200,11 +1223,7 @@ function composedBoundaryArmRecords(
 				repeat.rowBehaviors
 					? {
 							...repeat,
-							rowBehaviors: repeat.rowBehaviors.map((behavior) => ({
-								...behavior,
-								...(behavior.inputGraphReads && { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }),
-								symbolId: symbol(behavior.symbolId),
-							})),
+							rowBehaviors: repeat.rowBehaviors.map(qualifyBehavior),
 						}
 					: repeat,
 			),
@@ -1213,23 +1232,14 @@ function composedBoundaryArmRecords(
 		locators: set.locators.map(prefixHost),
 		events: set.events.map((event) => ({
 			...prefixHost(event),
-			symbolIds: event.symbolIds.map((symbolId) => symbol(symbolId)),
+			symbolIds: event.symbolIds.map(symbol),
 		})),
 		domUpdates: set.domUpdates?.map((update) => ({
 			...prefixHost(qualifyRead(update)),
-			...(update.symbolId ? { symbolId: symbol(update.symbolId) } : {}),
+			...ownSymbol(update),
 		})),
-		behaviors: set.behaviors.map((behavior) => ({
-			...prefixHost(behavior),
-			...(behavior.inputGraphReads
-				? { inputGraphReads: behavior.inputGraphReads.map(qualifyRead) }
-				: {}),
-			...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
-		})),
-		elementHandles: set.elementHandles.map((handle) => ({
-			...prefixHost(handle),
-			handleId: marklessWidgetHandleId(handle.handleId, instancePath, registry),
-		})),
+		behaviors: set.behaviors.map((behavior) => qualifyBehavior(prefixHost(behavior))),
+		elementHandles: set.elementHandles.map((handle) => ownHandle(prefixHost(handle))),
 		keyedRepeats: set.keyedRepeats?.map((repeat) => ({
 			...repeat,
 			...marklessPrefixedRepeatId(repeat, prefix),
@@ -1240,13 +1250,15 @@ function composedBoundaryArmRecords(
 					qualifyRead({ graphNodeId: repeat.collectionGraphNodeId, path: repeat.collectionPath }),
 				)),
 			instancePath: instancePath + (repeat.instancePath ?? ''),
+			rowElementHandles: repeat.rowElementHandles?.map(ownHandle),
 			...(routes.length > 0 && {
 				propRoutes: routes.map((route) => ({ ...route, path: route.path ?? [] })),
 			}),
 			...(repeat.rowTemplate && { rowTemplate: qualifyRowTemplate(repeat.rowTemplate) }),
+			...(repeat.emptyArm && { emptyArm: qualifySlots(repeat.emptyArm) }),
 			rowEvents: repeat.rowEvents.map((event) => ({
 				...event,
-				symbolIds: event.symbolIds.map((symbolId) => symbol(symbolId)),
+				symbolIds: event.symbolIds.map(symbol),
 			})),
 		})),
 		...(set.branches
@@ -1262,7 +1274,9 @@ function composedBoundaryArmRecords(
 						...(contentReadsOf(branch)
 							? { contentReads: contentReadsOf(branch)!.map(qualifyRead) }
 							: {}),
-						...(branch.symbolId ? { symbolId: symbol(branch.symbolId) } : {}),
+						...ownSymbol(branch),
+						// The arm it was first drawn with, already in the owner's own space as the rest of the set is.
+						...(branch.servedArmRecords && { servedArmRecords: composedBoundaryArmRecords(boundary, branch.servedArmRecords, graph, symbolPrefix, moduleRootPath) }),
 						...(branch.armRecords
 							? {
 									armRecords: branch.armRecords.map((arm) => ({
@@ -1270,16 +1284,13 @@ function composedBoundaryArmRecords(
 										...marklessPrefixedRepeatParents(arm, prefix),
 										events: (arm.events ?? []).map((event) => ({
 											...event,
-											symbolIds: (event.symbolIds ?? []).map(
-												(symbolId) => symbol(symbolId),
-											),
+											symbolIds: (event.symbolIds ?? []).map(symbol),
 										})),
 										domUpdates: (arm.domUpdates ?? []).map((update) => ({
 											...qualifyLooseRead(update),
-											...(update.symbolId
-												? { symbolId: symbol(String(update.symbolId)) }
-												: {}),
+											...ownSymbol(update),
 										})),
+										behaviors: ((arm.behaviors ?? []) as ReadonlyArray<BehaviorReads>).map(qualifyBehavior),
 									})),
 								}
 							: {}),
@@ -1343,13 +1354,16 @@ function composedBoundaryArmRecords(
 
 type ComposedUpdate = {
 	readonly armRecords: ResumeArmRecordSet;
-	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown }>;
+	readonly cells?: ReadonlyArray<{ readonly graphNodeId: string; readonly value: unknown; readonly derived?: true; readonly callback?: boolean }>;
 	readonly moduleRootPath?: string;
-	readonly computed?: ReadonlyArray<{
-		readonly graphNodeId: string;
-		readonly deriveSymbolId?: string | null;
-		readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>;
-	}>;
+	readonly computed?: ReadonlyArray<ComposedDerive>;
+	readonly sharedSeeds?: ReadonlyArray<ComposedDerive>;
+};
+type ComposedRead = { readonly graphNodeId: string; readonly path: ReadonlyArray<string>; readonly reads?: ComposedRead };
+type ComposedDerive = {
+	readonly graphNodeId: string;
+	readonly deriveSymbolId?: string | null;
+	readonly dependencies?: ReadonlyArray<ComposedRead>;
 };
 
 // An escalated @if render of a composed child: its records, the cells of what it created, and its computeds, in page space.
@@ -1398,32 +1412,39 @@ function composedUpdateNodes<U extends ComposedUpdate>(
 	const instancePath = marklessInstancePath(symbolPrefix);
 	const registry = marklessGraphWidgetRegistry(graph);
 	const node = (graphNodeId: string) => marklessComposedGraphNodeId(graphNodeId, instancePath, registry);
-	const read = <R extends { readonly graphNodeId: string; readonly path: ReadonlyArray<string> }>(dependency: R): R => ({
+	const read = (dependency: ComposedRead): ComposedRead => ({
 		...dependency,
 		graphNodeId: node(dependency.graphNodeId),
 		...marklessPropRoute(owner.composedGraphProps, dependency.graphNodeId, dependency.path),
+		// The read the seed's own symbol makes stays in this instance, wherever its value comes from.
+		...(dependency.reads && { reads: { ...dependency.reads, graphNodeId: node(dependency.reads.graphNodeId) } }),
+	});
+	const symbol = (symbolId: string) =>
+		(update.moduleRootPath !== undefined && protocolBoundSymbolBase(symbolId) ? update.moduleRootPath : symbolPrefix) +
+		symbolId;
+	const derive = (record: ComposedDerive) => ({
+		...record,
+		graphNodeId: node(record.graphNodeId),
+		...(record.deriveSymbolId && { deriveSymbolId: symbol(record.deriveSymbolId) }),
+		...(record.dependencies && { dependencies: record.dependencies.map(read) }),
 	});
 	return {
 		...qualified,
-		...(update.cells && { cells: update.cells.map((cell) => ({ ...cell, graphNodeId: node(cell.graphNodeId) })) }),
-		...(update.computed && {
-			computed: update.computed.map((computed) => ({
-				...computed,
-				graphNodeId: node(computed.graphNodeId),
-				...(computed.deriveSymbolId && {
-					deriveSymbolId:
-						(update.moduleRootPath !== undefined && protocolBoundSymbolBase(computed.deriveSymbolId)
-							? update.moduleRootPath
-							: symbolPrefix) + computed.deriveSymbolId,
-				}),
-				...(computed.dependencies && { dependencies: computed.dependencies.map(read) }),
+		...(update.cells && {
+			cells: update.cells.map((cell) => ({
+				...cell,
+				graphNodeId: node(cell.graphNodeId),
+				// A widget's callback slot holds a symbol id, placed as the arm's event records are.
+				...(cell.callback && { value: symbol(cell.value as string) }),
 			})),
 		}),
+		...(update.computed && { computed: update.computed.map(derive) }),
+		...(update.sharedSeeds && { sharedSeeds: update.sharedSeeds.map(derive) }),
 	};
 }
 
 // A prop composition routed to the caller's node, read there; anything else is undefined.
-function marklessPropRoute(
+export function marklessPropRoute(
 	routes: ResumeAsyncBoundaryRecord['composedGraphProps'],
 	graphNodeId: string,
 	path: ReadonlyArray<string> = [],

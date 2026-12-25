@@ -7,7 +7,7 @@ export const entry: ErrorEntry = {
 	area: 'lists',
 	packageName: '@markless/compiler',
 	stage: 'compile',
-	severity: 'error',
+	severity: 'error-or-warning',
 	description: 'This value in a @for row never updates in the browser: a Markless build error.',
 	printed: [
 		"MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED: This @for row over <itemName> <value>, which reads page state, but the row has a value on an element that stands between two nested @for lists in one parent element. After the page loads, the browser finds that element by counting from one end of its parent, and the nested lists' rows on both sides leave no count, so the row ships no markup to patch and keeps every value the server rendered.",
@@ -22,6 +22,18 @@ export const entry: ErrorEntry = {
 	why: 'The browser updates a @for row from one row of markup the payload carries. A row this cannot address or rebuild ships no markup, so every value in it stays as the server rendered it.',
 	suggestion:
 		'Wrap one of the two nested @for lists in its own element, so every element with a value in the row has nested rows on one side only.',
+	allow: [
+		{
+			id: 'l0',
+			runs: [
+				{
+					id: 'r0',
+					text: '// markless-allow MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED: the reason you accept it',
+					style: 'color:#6a737d;--shiki-dark:var(--syntax-comment)',
+				},
+			],
+		},
+	],
 	sources: [
 		{
 			id: 'f0',

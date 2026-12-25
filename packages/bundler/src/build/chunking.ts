@@ -9,6 +9,8 @@ export const MARKLESS_EXECUTION_SIZES = `${MARKLESS_BUILD_PREFIX}execution-sizes
 export const MARKLESS_EXECUTION_DEMAND = `${MARKLESS_BUILD_PREFIX}execution-demand.json`;
 export const MARKLESS_INTERACTION_CLOSURES = `${MARKLESS_BUILD_PREFIX}interaction-closures.json`;
 export const MARKLESS_BYTE_ATTRIBUTION = `${MARKLESS_BUILD_PREFIX}byte-attribution.json`;
+// The compiled records each route's pages may refer to; the server build reads it.
+export const MARKLESS_COMPILED_RECORDS = `${MARKLESS_BUILD_PREFIX}compiled-records.json`;
 export const MARKLESS_ASSETS = `${MARKLESS_BUILD_PREFIX}assets.json`;
 // A 78 MB server chunk crashed V8's Maglev compiler on arm64 (`Check failed: is_int26(x)`); compiled modules split well below it.
 export const MARKLESS_SERVER_CHUNK_MAX_BYTES = 4 * 1024 * 1024;
@@ -22,11 +24,12 @@ export const MARKLESS_BUILD_METADATA_FILES = [
 	MARKLESS_INTERACTION_CLOSURES,
 	MARKLESS_BYTE_ATTRIBUTION,
 	MARKLESS_ASSETS,
+	MARKLESS_COMPILED_RECORDS,
 ] as const;
 // The in-page execution log fetches this one, so it also stays served (and revalidated) while the log can activate.
 export const MARKLESS_PUBLIC_BUILD_METADATA_FILES = [MARKLESS_EXECUTION_SIZES] as const;
 
-// Progressive runtime execution (specs/framework/06-runtime-resumer.md): each web
+// Progressive runtime execution (docs/specs/framework/06-runtime-resumer.md): each web
 // runtime capability chunks separately so an action never executes untouched
 // capabilities and no runtime chunk can absorb the others (per-chunk walls in
 // fixture-builds.test.ts). Named groups FORCE-merge their matches into one chunk,
@@ -174,7 +177,12 @@ export function outputDefaults(
 		return output;
 	}
 
-	const next: OutputOptions = { ...output, hoistTransitiveImports: false };
+	// Rolldown splits an oversized group by module path, not import order, so its pieces can import each other.
+	const next: OutputOptions = {
+		...output,
+		hoistTransitiveImports: false,
+		strictExecutionOrder: true,
+	};
 	if (environment === 'server') {
 		next.entryFileNames ??= '[name].js';
 		next.chunkFileNames ??= 'chunk-[hash].js';
@@ -189,7 +197,6 @@ export function outputDefaults(
 	next.entryFileNames ??= `${MARKLESS_BUILD_PREFIX}chunk-[hash].js`;
 	next.chunkFileNames ??= `${MARKLESS_BUILD_PREFIX}chunk-[hash].js`;
 	next.minifyInternalExports = true;
-	next.strictExecutionOrder = true;
 	next.codeSplitting = marklessCodeSplitting(next.codeSplitting);
 	return next;
 }

@@ -1,4 +1,5 @@
 import type { SerializedRecord, SerializedSlot } from './value.ts';
+import type { SharedRecord } from './protocol.ts';
 
 type Envelope = { readonly root: SerializedSlot; records: ReadonlyArray<SerializedRecord> };
 type Holder = Record<string, unknown> | null | undefined;
@@ -22,13 +23,14 @@ function renamed(record: SerializedRecord, copy: (id: number) => number): Serial
 
 /**
  * Gives every envelope of a freshly parsed state payload, in place, a copy of each shared subtree
- * it references, under ids of its own: two references to one shared record are two objects.
+ * it references, under ids of its own: two references to one shared record are two objects, unless
+ * a record above them lists it in `once`.
  */
 export function expandSharedRecords<T>(state: T): T {
 	const payload = state as {
 		readonly cells?: ReadonlyArray<Holder>;
 		readonly computed?: ReadonlyArray<Holder>;
-		sharedRecords?: ReadonlyArray<SerializedRecord>;
+		sharedRecords?: ReadonlyArray<SharedRecord>;
 	} | null;
 	const shared = payload?.sharedRecords;
 	if (!shared) return state;
@@ -39,10 +41,16 @@ export function expandSharedRecords<T>(state: T): T {
 		let next = 0;
 		for (const record of records) next = Math.max(next, record.id + 1);
 		const copies: SerializedRecord[] = [];
+		// 0 until the copy being made reaches it; a copy's own id never is, being past the envelope's records.
+		const once = new Map<number, number>();
 		const copy = (id: number): number => {
 			const record = byId.get(id);
 			if (!record) return id;
+			const held = once.get(id);
+			if (held) return held;
 			const at = next++;
+			if (held === 0) once.set(id, at);
+			record.once?.forEach((inner) => once.set(inner, 0));
 			const slot = copies.push(record) - 1;
 			copies[slot] = { ...renamed(record, copy), id: at };
 			return at;

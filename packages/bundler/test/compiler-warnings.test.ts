@@ -83,6 +83,24 @@ test('a production build prints each compiler warning once, at its file and line
 	expect(printed[0]).toContain('https://markless.dev/errors/MARKLESS_REPEAT_KEY_IS_INDEX');
 });
 
+// A server build that evaluates the app's config again makes a second markless() in the same build.
+test('a build whose config is evaluated twice still prints each warning once', async () => {
+	const root = await createFixture();
+	const { logger, warnings } = capturingLogger();
+	for (let pass = 0; pass < 2; pass++) {
+		const builder = await createBuilder({
+			configFile: false,
+			root,
+			customLogger: logger,
+			plugins: [markless({ executionLog: 'never' })],
+			resolve: { alias: marklessSourceAliases(repoRoot) },
+			build: { write: false },
+		});
+		await builder.buildApp();
+	}
+	expect(keyedByIndex(warnings)).toHaveLength(1);
+});
+
 test('the dev server prints a warning once across environments, and again after each edit, even one back from a warning-free source', async () => {
 	const root = await createFixture();
 	const { logger, warnings } = capturingLogger();
@@ -125,7 +143,7 @@ test('the dev server prints a warning once across environments, and again after 
 	}
 });
 
-// The build follows `open` to every caller and fails on one that can change it, so a build that ships has proven it fixed.
+// The build follows `open` to every caller and ships a flip only for one that can change it; a dev server, which has not seen every caller, always does.
 const PROP_DECIDED_SOURCE = `import { state } from '@markless/core';
 
 function Counter() @{
@@ -149,9 +167,9 @@ export function App() @{
 `;
 
 const propDecided = (warnings: ReadonlyArray<string>) =>
-	warnings.filter((message) => message.includes('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED'));
+	warnings.flatMap((message) => /MARKLESS_BRANCH_ARM_[A-Z_]+/.exec(message)?.[0] ?? []);
 
-test('a build prints no warning the caller check already proved, and the dev server still does', async () => {
+test('a build prints no warning about an @if no caller changes, and the dev server says it renders in the browser', async () => {
 	const root = await createFixture();
 	await writeFile(join(root, 'src/root.tsrx'), PROP_DECIDED_SOURCE);
 	const built = capturingLogger();
@@ -177,7 +195,7 @@ test('a build prints no warning the caller check already proved, and the dev ser
 	});
 	try {
 		await server.environments.client.transformRequest('/src/root.tsrx');
-		expect(propDecided(served.warnings)).toHaveLength(1);
+		expect([...new Set(propDecided(served.warnings))]).toEqual(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER']);
 	} finally {
 		await server.close();
 	}
@@ -228,4 +246,106 @@ test('a route request prints no warning about a write its unlinked compile could
 	} finally {
 		await server.close();
 	}
+});
+
+// The router renders a page anew instead of changing its props, so a page reading into them is not stale.
+const PAGE_SOURCE = (name: string) => `export default function ${name}({ params, url }) @{
+	<main>
+		<a href={((id) => '/jobs/' + id + '/edit?')(params.id) + url.searchParams}>Edit</a>
+		<p>{((id) => id.toUpperCase())(params.id)}</p>
+	</main>
+}
+`;
+
+const staleRead = (warnings: ReadonlyArray<string>) =>
+	warnings.filter((message) => message.includes('MARKLESS_TEMPLATE_EXPRESSION_STATIC'));
+
+test('the dev server prints no stale-read warning for a page reading its own props, and still does for a component', async () => {
+	const root = await createFixture();
+	await mkdir(join(root, 'src/pages'), { recursive: true });
+	await writeFile(join(root, 'src/pages/job.tsrx'), PAGE_SOURCE('Job'));
+	await writeFile(join(root, 'src/job-card.tsrx'), PAGE_SOURCE('JobCard'));
+	const { logger, warnings } = capturingLogger();
+	const plugins = [markless({ executionLog: 'never' })].flat();
+	const api = plugins.find((plugin) => 'api' in plugin && plugin.api?.declareRouteModules) as
+		| { api: { declareRouteModules(isRoute: (moduleId: string) => boolean): void } }
+		| undefined;
+	api!.api.declareRouteModules((moduleId) => moduleId.startsWith('src/pages/'));
+	const server = await createServer({
+		configFile: false,
+		root,
+		customLogger: logger,
+		plugins,
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		server: { middlewareMode: true, ws: false },
+	});
+	try {
+		await server.environments.client.transformRequest('/src/pages/job.tsrx');
+		expect(staleRead(warnings)).toEqual([]);
+		await server.environments.client.transformRequest('/src/job-card.tsrx');
+		expect(staleRead(warnings)).toHaveLength(2);
+		expect(staleRead(warnings).every((message) => message.includes('src/job-card.tsrx'))).toBe(true);
+	} finally {
+		await server.close();
+	}
+});
+
+const PAGE_CALLING_GLOBALS = (name: string) => `export default function ${name}({ params }) @{
+	<main>
+		<a href={((id) => '/jobs/' + encodeURIComponent(id))(params.id) + '?page=' + (Number(params.page) + 1)}>Next</a>
+		<p>{((id) => String(id).trim())(params.id)}</p>
+	</main>
+}
+`;
+
+const routePlugins = () => {
+	const plugins = [markless({ executionLog: 'never' })].flat();
+	const api = plugins.find((plugin) => 'api' in plugin && plugin.api?.declareRouteModules) as
+		| { api: { declareRouteModules(isRoute: (moduleId: string) => boolean): void } }
+		| undefined;
+	api!.api.declareRouteModules((moduleId) => moduleId.startsWith('src/pages/'));
+	return plugins;
+};
+
+test('a page calling a global on its own props gets no stale-read warning from the dev server or a build, and a component still does', async () => {
+	const root = await createFixture();
+	await mkdir(join(root, 'src/pages'), { recursive: true });
+	await writeFile(join(root, 'src/pages/next.tsrx'), PAGE_CALLING_GLOBALS('Next'));
+	await writeFile(join(root, 'src/pager.tsrx'), PAGE_CALLING_GLOBALS('Pager'));
+
+	const served = capturingLogger();
+	const server = await createServer({
+		configFile: false,
+		root,
+		customLogger: served.logger,
+		plugins: routePlugins(),
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		server: { middlewareMode: true, ws: false },
+	});
+	try {
+		await server.environments.client.transformRequest('/src/pages/next.tsrx');
+		await server.environments.client.transformRequest('/src/pager.tsrx');
+	} finally {
+		await server.close();
+	}
+	expect(staleRead(served.warnings)).toHaveLength(2);
+	expect(staleRead(served.warnings).every((message) => message.includes('src/pager.tsrx'))).toBe(true);
+
+	const built = capturingLogger();
+	const builder = await createBuilder({
+		configFile: false,
+		root,
+		customLogger: built.logger,
+		plugins: routePlugins(),
+		resolve: { alias: marklessSourceAliases(repoRoot) },
+		build: {
+			write: false,
+			rolldownOptions: {
+				input: { next: join(root, 'src/pages/next.tsrx'), pager: join(root, 'src/pager.tsrx') },
+			},
+		},
+	});
+	await builder.buildApp();
+	expect(staleRead(built.warnings)).toHaveLength(2);
+	expect(staleRead(built.warnings).every((message) => message.includes('src/pager.tsrx'))).toBe(true);
 });

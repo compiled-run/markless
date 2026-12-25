@@ -5,9 +5,9 @@ import { compileTsrxModule } from '../../src/index.ts';
 /**
  * What lifting method calls in template positions costs a page. The refusal it
  * replaced was written to save bytes, so the ceiling it owed is pinned here:
- * a page with no method-call read pays nothing, a call that only reads props
- * pays nothing, and each newly reactive call pays one computed record, one
- * update record and one derive module - and no more.
+ * a page with no method-call read pays nothing, and each newly reactive call,
+ * one that reads only props included, pays one computed record, one update
+ * record and one derive module - and no more.
  *
  * Measured on this tree: payload JSON plus derive-module source grew 1,366 B raw
  * (964 B payload, 402 B derive module) and 125 B gzip for the second reactive
@@ -39,8 +39,6 @@ const sources: Record<string, string> = {
 	'one-call': page(CALL),
 	'two-calls': page(CALL + SECOND_CALL),
 	'three-calls': page(CALL + SECOND_CALL + THIRD_CALL),
-	// A prop is settled by the render that produced it, so a call reading only
-	// props is the one call shape that must stay free.
 	'props-only-call': `
 function Card({ formatter }: { formatter: { format(value: number): string } }) @{
 	<p data-out={formatter.format(1)}>{formatter.format(2)}</p>
@@ -89,11 +87,15 @@ test('a page with no method-call template read carries no lifted computed at all
 	expect(JSON.stringify(result.payloadScripts ?? null)).not.toContain('templateExpression');
 });
 
-test('a call reading only props carries no lifted computed at all', () => {
+test('a call reading only into a prop buys one computed and one update record per read', () => {
 	const result = compiled['props-only-call']!;
+	const minted = mintedComputeds(result);
 
-	expect(mintedComputeds(result)).toEqual([]);
-	expect(JSON.stringify(result.payloadScripts ?? null)).not.toContain('templateExpression');
+	expect(minted).toHaveLength(2);
+	for (const computed of minted)
+		expect(
+			result.payloadArena.view.domUpdates.filter((update) => update.graphNodeId === computed.id),
+		).toHaveLength(1);
 });
 
 test('each lifted call buys exactly one computed and one update record', () => {

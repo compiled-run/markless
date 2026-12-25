@@ -1,3 +1,4 @@
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
 	globalEventAttribute,
@@ -13,6 +14,7 @@ import {
 	walkNode,
 	type AnyNode,
 } from '../../ast/nodes.ts';
+import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise, isFunctionNode } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
@@ -34,6 +36,7 @@ import type {
 	SemanticElementHandleBinding,
 	ElementHandleAbsence,
 	SemanticEvent,
+	SemanticGraphArtifact,
 	SemanticGraphDiagnostic,
 	SemanticGraphBinding,
 	SemanticSyncPolicy,
@@ -50,7 +53,7 @@ import {
 } from '../../artifact-helpers/graph-paths.ts';
 import { collectAttachDefaultStart, isProjectedChildren } from './attach-start.ts';
 import { collectComponentEdge, receivedHandlerRelay } from './collect-components.ts';
-import { namedHandler } from './named-handler.ts';
+import { moduleHandlerCall, namedHandler } from './named-handler.ts';
 import {
 	detachedContentMode,
 	isDeclarativeShadowRoot,
@@ -61,6 +64,7 @@ import { constantPropValue } from './constant-props.ts';
 import { overlayLiteralValue } from './overlay-attribute.ts';
 import {
 	collectCompositeTemplateExpression,
+	collectLiteralTemplateExpression,
 	type CompositeReadOptions,
 	isCompositeTemplateExpression,
 	isDottedPath,
@@ -72,15 +76,15 @@ import {
 	type GraphReadScope,
 	pureCompositeReadSources,
 	readsUnroutedGraphCell,
-	refusedPropMemberReads,
 } from './composite-reads.ts';
 import {
 	collectExpressionReads,
+	expressionGlobalNames,
 	expressionReadNames,
 	resolvedSymbolAt,
 } from './collect-expressions.ts';
 import { collectRowLocalReads } from './row-local-reads.ts';
-import { catchErrorScope, computedReads } from './catch-error-cell.ts';
+import { catchErrorScope, computedReads, type CaughtErrorPart } from './catch-error-cell.ts';
 import { takesStyleScopeClass } from '../public-render/style-scopes.ts';
 import {
 	extractSyncPolicy,
@@ -102,6 +106,7 @@ import {
 	type ElementHandleMaybeAbsentReason,
 	elementHandleRequiredDiagnostic,
 	elementHandleDeriveReadDiagnostic,
+	elementHandlePropUnresolvedDiagnostic,
 	elementHandlePropUnsupportedDiagnostic,
 	elementHandleRenderReadDiagnostic,
 	eventSpreadUnsupportedDiagnostic,
@@ -135,6 +140,10 @@ import {
 	inlineRenderLocals,
 	liftRenderLocalComposite,
 	liftArmShownValue,
+	callsBodyFunction,
+	holdsMarkupOrWrite,
+	readsGraphRoot,
+	writesOutside,
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
@@ -171,7 +180,16 @@ import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
  * A newly reactive call costs about 1.4 kB raw and 100 B gzip, pinned in
  * test/emit-byte-equality/template-method-call-bytes.test.ts.
  */
-const TEMPLATE_READ_OPTIONS: CompositeReadOptions = { methodCalls: true, unaryOperators: true };
+const TEMPLATE_READ_OPTIONS: CompositeReadOptions = {
+	methodCalls: true,
+	unaryOperators: true,
+	throughTypeAssertions: true,
+};
+const BEHAVIOR_INPUT_READ_OPTIONS: CompositeReadOptions = {
+	...TEMPLATE_READ_OPTIONS,
+	literalBranches: true,
+	readsIntoProps: true,
+};
 
 export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGraphWalk): void {
 	const elementTagName = getElementTagName(node);
@@ -211,14 +229,19 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 	collectDuplicateAttributeDiagnostics(node, state, tagName, isHostElement);
 	if (isHostElement && hostNodeId) collectAuthoredAriaMarks(node, tagName, hostNodeId, state);
 	const formSpan = tagName === 'form' ? sourceSpan(node, state.filename) : undefined;
-	if (tagName === 'form' && hostNodeId && formMayPost(node))
-		state.postForms.push({
+	const methods = tagName === 'form' && hostNodeId ? formMethods(node) : undefined;
+	if (methods && hostNodeId)
+		state.forms.push({
 			hostNodeId,
+			...methods,
 			...(state.currentCatchBoundaryId ? { catchBoundaryId: state.currentCatchBoundaryId } : {}),
 			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...(formSpan ? { sourceSpan: formSpan } : {}),
 			...(formLeavesByDesign(node) ? { leavesByDesign: true as const } : {}),
 		});
+	if (isHostElement && hostNodeId && hasWrittenAttribute(node, 'formmethod'))
+		state.formMethodHosts.push(hostNodeId);
+	if (isHostElement && hostNodeId && resetLeavesValue(node, tagName)) state.resetLeavesValueHosts.push(hostNodeId);
 	const componentScopeClass = state.currentStyleScopeClass;
 	if (tagName && !takesStyleScopeClass(tagName)) state.currentStyleScopeClass = null;
 	for (const attribute of getElementAttributes(node)) {
@@ -235,7 +258,7 @@ export function collectElement(node: AnyNode, state: WalkState, walk: SemanticGr
 
 	if (isHostElement) {
 		joinHostText(node, state);
-		if (hostNodeId) collectAttachDefaultStart(node, hostNodeId, tagName ?? '*', state);
+		if (hostNodeId) collectAttachDefaultStart(node, hostNodeId, state);
 	}
 	const previousTextTarget = state.currentTextTarget;
 	const previousProjectionScope = state.currentProjectionScope;
@@ -343,8 +366,8 @@ function rowAsyncGateReads(
 	state: WalkState,
 ): Pick<SemanticTemplateRead, 'asyncGateReads'> {
 	if (!state.currentAsyncBoundaryId || state.currentKeyedRepeatScopeIds.length === 0) return {};
-	const bindings = graphBindingMap(state.graph, state.currentSharedDefinitionId);
-	const aliases = semanticAliasMap(state.graph, state.currentSharedDefinitionId);
+	const bindings = graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined);
+	const aliases = semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined);
 	const reads = new Map<string, string>();
 	for (const source of freeReadSources(expression, state, true)) {
 		if (repeatRowBindsName(source, state)) continue;
@@ -364,15 +387,18 @@ function unroutedReadNames(
 	expression: AnyNode,
 	composite: { readonly graphNodeId: string } | null | undefined,
 	state: WalkState,
-): { readonly readNames?: ReadonlyArray<string>; readonly propMemberReads?: ReadonlyArray<string> } {
+): Pick<SemanticTemplateRead, 'readNames' | 'globalReadNames'> {
 	if (composite) return {};
 	const unwrapped =
 		expression.type === 'ChainExpression' ? (expression.expression as AnyNode) : expression;
 	if (isDottedPath(unwrapped)) return {};
 	const names = expressionReadNames(expression, state);
 	if (names.length === 0) return {};
-	const members = refusedPropMemberReads(expression, state, TEMPLATE_READ_OPTIONS);
-	return { readNames: names, ...(members.length > 0 ? { propMemberReads: members } : {}) };
+	const globals = expressionGlobalNames(expression, state);
+	return {
+		readNames: names,
+		...(globals.length > 0 ? { globalReadNames: globals } : {}),
+	};
 }
 
 function templateReadSource(
@@ -503,11 +529,39 @@ function routeProjectedText(node: AnyNode, edgeId: string, state: WalkState): vo
 			? directTextRoute(expression, state)
 			: null;
 	const text = route ?? joinTextParts(children, state, 1);
-	if (!text) return;
+	const endText = text ? undefined : projectedEndText(children, state);
+	if (!text && !endText) return;
 	const edges = state.graph.componentEdges;
 	const at = edges.findIndex((edge) => edge.id === edgeId);
 	const edge = edges[at];
-	if (edge) edges[at] = { ...edge, children: { ...edge.children, text } };
+	if (edge)
+		edges[at] = { ...edge, children: { ...edge.children, ...(text ? { text } : { endText }) } };
+}
+
+// Text opening or closing mixed children beside a component has no element here to sit beside, so the child's `{children}` hole locates it.
+function projectedEndText(
+	children: ReadonlyArray<AnyNode>,
+	state: WalkState,
+): NonNullable<SemanticComponentEdge['children']['endText']> | undefined {
+	const shapes = children.map(hostChildShape);
+	const runs = textRuns(shapes);
+	const opening = runs[0]?.start === 0 ? runs[0] : undefined;
+	const closing = runs.at(-1)?.end === shapes.length ? runs.at(-1) : undefined;
+	for (const [run, end] of [
+		[opening, 'start'],
+		[closing, 'end'],
+	] as const) {
+		const neighbour = run && children[end === 'start' ? run.end : run.start - 1];
+		if (!run || !neighbour || hostChildShape(neighbour) !== 'dynamic') continue;
+		if (isTemplateExpressionChild(neighbour)) continue;
+		const parts = children
+			.slice(run.start, run.end)
+			.filter((_, at) => shapes[run.start + at] !== 'none');
+		const lone = parts.length === 1 ? (parts[0]!.expression as AnyNode | undefined) : undefined;
+		const text = (lone && directTextRoute(lone, state)) ?? joinTextParts(parts, state, 1);
+		if (text) return { ...text, at: end };
+	}
+	return undefined;
 }
 
 // A lone interpolation naming a graph node is that node, as the same value in an attribute would be.
@@ -533,6 +587,19 @@ function directTextRoute(
 	};
 }
 
+// A value beside others in one text, written so the browser can work it out again; null when it cannot.
+function joinedValue(value: AnyNode, state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
+	const opaque = !pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
+	if (opaque && holdsMarkupOrWrite(value)) return null;
+	const inlineFunctions = opaque && callsBodyFunction(value, state);
+	const inlined = inlineRenderLocals(value, state, { catchErrors: true, inlineFunctions });
+	return inlineFunctions &&
+		inlined.kind === 'inlined' &&
+		inlined.definitions.some((definition) => writesOutside(definition, state))
+		? null
+		: inlined;
+}
+
 // Several interpolations that render into one text node update as one joined derive.
 function joinTextParts(
 	children: ReadonlyArray<AnyNode>,
@@ -551,7 +618,7 @@ function joinTextParts(
 	const shared = Boolean(state.currentSharedDefinitionId);
 	const inlined = new Map<
 		AnyNode,
-		{ readonly source: string; readonly definitions: AnyNode[]; readonly instanceofs: ReadonlyArray<AnyNode> }
+		{ readonly source: string; readonly definitions: AnyNode[] } & Pick<CaughtErrorPart, 'instanceofs' | 'fields'>
 	>();
 	const catchErrors = new Map<string, string>();
 	for (const value of values as AnyNode[]) {
@@ -562,9 +629,10 @@ function joinTextParts(
 					definitions: [],
 					catchErrors: new Map<string, string>(),
 					catchErrorInstanceofs: [],
+					catchErrorFields: new Map<string, Array<string | null>>(),
 				}
-			: inlineRenderLocals(value, state, { catchErrors: true });
-		if (entry.kind !== 'inlined') return null;
+			: joinedValue(value, state);
+		if (entry?.kind !== 'inlined') return null;
 		for (const [name, boundaryId] of entry.catchErrors) {
 			if ((catchErrors.get(name) ?? boundaryId) !== boundaryId) return null;
 			catchErrors.set(name, boundaryId);
@@ -573,6 +641,7 @@ function joinTextParts(
 			source: entry.source ?? '',
 			definitions: [...entry.definitions],
 			instanceofs: entry.catchErrorInstanceofs,
+			fields: entry.catchErrorFields,
 		});
 	}
 	const baseScope = {
@@ -586,7 +655,11 @@ function joinTextParts(
 	const valueSources = new Map<AnyNode, ReadonlySet<string>>();
 	const readSources = joinReadSources([
 		...values.map((value) => {
-			const sources = pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
+			const sources =
+				pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS) ??
+				(shared
+					? null
+					: collectGraphDependencies(value as AnyNode, state).filter((read) => readsGraphRoot(read.source, state)));
 			valueSources.set(value as AnyNode, new Set(sources?.map((read) => read.source)));
 			return shared
 				? sources
@@ -624,6 +697,7 @@ function joinTextParts(
 				node: value,
 				reads: compositeReads.filter((read) => valueSources.get(value)!.has(read.source)),
 				instanceofs: inlined.get(value)!.instanceofs,
+				fields: inlined.get(value)!.fields,
 			})),
 		)
 	)
@@ -653,8 +727,8 @@ function readsRenderDefinition(source: string, state: WalkState, caught?: GraphR
 	return (
 		!resolveGraphPath(
 			root,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		) && !resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName)
 	);
 }
@@ -664,8 +738,8 @@ function readsAsyncComputed(source: string, state: WalkState): boolean {
 	return (
 		resolveGraphPath(
 			source,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		)?.binding.asyncCapable === true
 	);
 }
@@ -694,8 +768,8 @@ function refuseUnroutedExpression(expression: AnyNode, target: string, state: Wa
 	});
 	if (owned) return false;
 	const scope = {
-		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId),
-		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 	};
 	if (!readsUnroutedGraphCell(expression, state, scope, TEMPLATE_READ_OPTIONS, true))
 		return false;
@@ -917,6 +991,8 @@ export function collectConditionalBranchText(node: AnyNode, state: WalkState): v
 	if (!consequent || !alternate) return;
 	if (consequent.tagName !== alternate.tagName) return;
 	if (consequent.staticAttributesKey !== alternate.staticAttributesKey) return;
+	// A test that is no plain read has no node to write the text from; the @if's own flip shows the other arm.
+	if (unroutedReadNames(test, null, state).readNames) return;
 
 	const source = expressionSource(test, state.source);
 	const sourceSpanValue = sourceSpan(test, state.filename);
@@ -933,7 +1009,6 @@ export function collectConditionalBranchText(node: AnyNode, state: WalkState): v
 			sourceSpan: sourceSpanValue,
 			target,
 			asyncBoundaryId: state.currentAsyncBoundaryId ?? undefined,
-			...unroutedReadNames(test, null, state),
 			componentName: state.currentComponentName ?? undefined,
 		});
 	}
@@ -1026,7 +1101,11 @@ export function collectElementHandleDiagnostics(
 			continue;
 		}
 		if (graphBinding?.kind === 'prop') {
-			graph.diagnostics.push(elementHandlePropUnsupportedDiagnostic(binding));
+			graph.diagnostics.push(
+				resolved?.path.length === 1
+					? elementHandlePropUnresolvedDiagnostic(binding)
+					: elementHandlePropUnsupportedDiagnostic(binding),
+			);
 			continue;
 		}
 		if (!graphBinding || graphBinding.kind !== 'element' || resolved.path.length > 0) {
@@ -1542,6 +1621,10 @@ function collectAttribute(
 							}
 						: eventHandlerExpression(entry, state);
 			const factoryCall = named?.kind === 'factory' ? entry : undefined;
+			const moduleCall =
+				named?.kind === 'function' && named.moduleName
+					? moduleHandlerCall(named.moduleName, 1)
+					: undefined;
 			const syncPolicy = extractSyncPolicy(handler?.node, state);
 			const hasSyncPolicyCandidate = handler
 				? hasSyncEventPolicyCandidate(handler.node) ||
@@ -1588,11 +1671,11 @@ function collectAttribute(
 				: null;
 			const inlined = factoryCall
 				? factory
-				: handler && !relayed
+				: handler && !relayed && !moduleCall
 					? inlineHandlerRenderLocals(handler.node, state, attributeName)
 					: null;
 			// A handler named by a body function reads at its definition, which the attribute walk never visits.
-			if (handler && !relayed && !factoryCall && handler.node !== entry)
+			if (handler && !relayed && !factoryCall && !moduleCall && handler.node !== entry)
 				collectDefinitionReads(handler.node, state);
 			state.graph.events.push({
 				id: `event:${state.nextEventId++}`,
@@ -1601,7 +1684,7 @@ function collectAttribute(
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				...(handler
 					? {
-							handlerSource: relayed?.source ?? inlined?.source ?? handler.source,
+							handlerSource: moduleCall?.source ?? relayed?.source ?? inlined?.source ?? handler.source,
 							handlerSpan: handler.span,
 						}
 					: {}),
@@ -1615,6 +1698,9 @@ function collectAttribute(
 								boundaryId,
 							})),
 						}
+					: {}),
+				...(handler && isFunctionNode(handler.node) && handler.node.async === true
+					? { handlerIsAsync: true as const }
 					: {}),
 				...(handler && !relayed && handlerMayReturnPromise(handler.node)
 					? {
@@ -1635,19 +1721,28 @@ function collectAttribute(
 				...(relayed ? { relayedPropName: relayed.propName } : {}),
 				handlerParameters: relayed
 					? [relayed.parameter]
-					: factory
-						? factory.parameters
+					: (factory ?? moduleCall)
+						? (factory ?? moduleCall)!.parameters
 					: handler
 						? handlerParameterNames(handler.node)
 						: [],
 				hasSyncPolicyCandidate,
 				syncPolicy,
+				...eventFieldReadsField(handler?.node, normalizeEventName(attributeName), ownerTagName ?? undefined, state),
 				...(NATIVE_FACTS
 					? handlerStatementsField(handler && !factoryCall ? handler.node : undefined, state)
 					: {}),
 			});
 		}
+		const readsBefore = state.graph.stateReads.length;
 		collectExpressionReads(expressionValue, state);
+		// The behavior runtime runs this handler too, so it needs the one that can run a callback.
+		if (
+			state.currentComponentName &&
+			normalizeEventName(attributeName) === PROTOCOL_VISIBLE_EVENT_NAME &&
+			callsPropRead(expressionValue, state, readsBefore, true)
+		)
+			state.behaviorCallbackComponentNames.add(state.currentComponentName);
 		walk(expressionValue, state);
 		return;
 	}
@@ -1661,6 +1756,8 @@ function collectAttribute(
 				behavior,
 				parts: behaviorSourceParts(behavior, state),
 			}));
+			if (state.currentComponentName && callsPropRead(expressionValue, state, readsBefore))
+				state.behaviorCallbackComponentNames.add(state.currentComponentName);
 			const readSources = [
 				...new Set(state.graph.stateReads.slice(readsBefore).map((read) => read.source)),
 			];
@@ -1676,6 +1773,7 @@ function collectAttribute(
 					: [];
 				state.graph.behaviors.push({
 					hostNodeId,
+					...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 					...parts,
 					...(catchResets.length > 0 ? { catchResets } : {}),
 					...(state.currentKeyedRepeatScopeIds.length > 0
@@ -1946,8 +2044,8 @@ function rendersStyleValue(value: AnyNode, state: WalkState): boolean {
 			value,
 			state,
 			{
-				bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId),
-				aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+				bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+				aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 			},
 			TEMPLATE_READ_OPTIONS,
 			true,
@@ -2047,19 +2145,29 @@ function collectAuthoredAriaMarks(
 }
 
 // A written method of "post", or one an expression decides at render; a spread may hide the method, so it is left to the browser.
-function formMayPost(node: AnyNode): boolean {
-	let posts = false;
+// What a form's written method may be when it is sent: undefined when a spread may hide it. A missing or unknown method is get.
+function formMethods(node: AnyNode): { readonly mayPost: boolean; readonly mayGet: boolean } | undefined {
+	let methods = { mayPost: false, mayGet: true };
 	for (const attribute of getElementAttributes(node)) {
-		if (isSpreadAttribute(attribute)) return false;
+		if (isSpreadAttribute(attribute)) return undefined;
 		if (getIdentifierName(attribute.name as AnyNode | undefined) !== 'method') continue;
 		const value = attribute.value as AnyNode | undefined;
 		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
-		posts =
-			literal?.type === 'Literal'
-				? typeof literal.value === 'string' && literal.value.toLowerCase() === 'post'
-				: literal !== undefined && literal !== null;
+		if (literal?.type !== 'Literal') {
+			methods = { mayPost: !!literal, mayGet: true };
+			continue;
+		}
+		const written = typeof literal.value === 'string' ? literal.value.toLowerCase() : '';
+		methods = { mayPost: written === 'post', mayGet: written !== 'post' && written !== 'dialog' };
 	}
-	return posts;
+	return methods;
+}
+
+function hasWrittenAttribute(node: AnyNode, name: string): boolean {
+	return getElementAttributes(node).some(
+		(attribute) =>
+			!isSpreadAttribute(attribute) && getIdentifierName(attribute.name as AnyNode | undefined) === name,
+	);
 }
 
 // The form's own attributes send it elsewhere: a target, rel="external", or an action on another site.
@@ -2093,6 +2201,22 @@ function submitsItsForm(node: AnyNode, tagName: string | null | undefined): bool
 		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
 	}
 	return type === 'submit' || (tagName === 'input' && type === 'image');
+}
+
+// A hidden input or a button carries its value attribute as its value, which a form reset never changes.
+function resetLeavesValue(node: AnyNode, tagName: string | null | undefined): boolean {
+	if (tagName === 'button') return true;
+	if (tagName !== 'input') return false;
+	let type: unknown;
+	for (const attribute of getElementAttributes(node)) {
+		if (isSpreadAttribute(attribute)) return false;
+		if (getIdentifierName(attribute.name as AnyNode | undefined) !== 'type') continue;
+		const value = attribute.value as AnyNode | undefined;
+		const literal = value?.type === 'Literal' ? value : unwrapExpressionContainer(value);
+		if (literal?.type !== 'Literal') return false;
+		type = typeof literal.value === 'string' ? literal.value.toLowerCase() : literal.value;
+	}
+	return type === 'hidden' || type === 'submit' || type === 'reset' || type === 'button' || type === 'image';
 }
 
 function authoredAttributeName(attribute: AnyNode, source: string): string {
@@ -2250,24 +2374,56 @@ function resolvePropForwardedElementHandle(
 	const propName = resolved.path[0];
 	if (!propName || resolved.path.length !== 1) return null;
 
-	const edgeProp = graph.componentEdges
-		.filter((edge) => edge.childComponentName === binding.componentName)
-		.flatMap((edge) => edge.props)
-		.find(
-			(prop): prop is Extract<SemanticComponentPropBinding, { kind: 'graph-reference' }> =>
-				prop.name === propName &&
-				prop.kind === 'graph-reference' &&
-				prop.graphBindingKind === 'element' &&
-				prop.path.length === 0,
+	const handle = propForwardedElementHandle(binding.componentName, propName, graph, new Set());
+	return handle ? { name: handle.name, handle } : null;
+}
+
+// Follows a prop up through every caller in this module, through any number of
+// components that pass it on, to the one element() handle all of them hand down.
+export function propForwardedElementHandle(
+	componentName: string,
+	propName: string,
+	graph: Pick<SemanticGraphArtifact, 'componentEdges' | 'graphBindings'>,
+	visiting = new Set<string>(),
+): SemanticGraphBinding | null {
+	const key = `${componentName}\u0000${propName}`;
+	if (visiting.has(key)) return null;
+	visiting.add(key);
+	let found: SemanticGraphBinding | null = null;
+	for (const edge of graph.componentEdges) {
+		if (edge.childComponentName !== componentName) continue;
+		const prop = edge.props.find(
+			(candidate): candidate is Extract<SemanticComponentPropBinding, { kind: 'graph-reference' }> =>
+				candidate.name === propName && candidate.kind === 'graph-reference',
 		);
-	if (!edgeProp) return null;
-
-	const handle = graph.graphBindings.find(
-		(graphBinding) => graphBinding.id === edgeProp.graphNodeId,
-	);
-	if (!handle || handle.kind !== 'element') return null;
-
-	return { name: handle.name, handle };
+		if (!prop) continue;
+		let handle: SemanticGraphBinding | null = null;
+		if (prop.graphBindingKind === 'element' && prop.path.length === 0) {
+			handle =
+				graph.graphBindings.find(
+					(candidate) =>
+						candidate.kind === 'element' &&
+						candidate.id === prop.graphNodeId &&
+						candidate.componentName === edge.parentComponentName,
+				) ??
+				graph.graphBindings.find(
+					(candidate) => candidate.kind === 'element' && candidate.id === prop.graphNodeId,
+				) ??
+				null;
+		} else if (prop.graphBindingKind === 'prop' && prop.path.length === 1) {
+			handle = propForwardedElementHandle(
+				edge.parentComponentName,
+				prop.path[0]!,
+				graph,
+				visiting,
+			);
+		}
+		if (!handle) continue;
+		if (found && found !== handle) return null;
+		found = handle;
+	}
+	visiting.delete(key);
+	return found;
 }
 
 type IdrefValueClassification =
@@ -2664,6 +2820,35 @@ function behaviorExpressions(node: AnyNode): AnyNode[] {
 	return [node];
 }
 
+function callsPropRead(
+	expression: AnyNode | undefined,
+	state: WalkState,
+	readsFrom: number,
+	// A prop given by name is itself the handler, so it is called without a call written here.
+	givenByName = false,
+): boolean {
+	if (!expression) return false;
+	const props = new Set(
+		state.graph.stateReads
+			.slice(readsFrom)
+			.flatMap((read) =>
+				state.graph.componentPropBindings.some((prop) => prop.bindingId === read.bindingId)
+					? [read.source]
+					: [],
+			),
+	);
+	if (props.size === 0) return false;
+	let calls = false;
+	const isProp = (node: AnyNode) => props.has(expressionSource(node, state.source));
+	if (givenByName && isProp(expression)) return true;
+	for (const behavior of behaviorExpressions(expression).filter(isFunctionExpressionLike))
+		walkNode(behavior, (node) => {
+			if (node.type !== 'CallExpression' && node.type !== 'NewExpression') return;
+			calls ||= isProp(node.callee as AnyNode) || asNodes(node.arguments).some(isProp);
+		});
+	return calls;
+}
+
 function behaviorSourceParts(
 	node: AnyNode,
 	state: WalkState,
@@ -2676,11 +2861,14 @@ function behaviorSourceParts(
 		// Only an inline behavior lowers its own reads; a named one carries like a factory.
 		const carried = fn ? carriedBehaviorFunction(fn, state, fn === node) : null;
 		const span = fn === node ? sourceSpan(node, state.filename) : undefined;
+		const declared = carried?.source ?? localFunctionDeclarationSource(node, state);
 		return {
 			source: behaviorSource,
-			functionSource:
-				carried?.source ?? localFunctionDeclarationSource(node, state) ?? behaviorSource,
+			functionSource: declared ?? behaviorSource,
 			inputSources: [],
+			...(declared === null && namesModuleScopeDeclaration(node, state)
+				? { moduleScopeFactory: true as const }
+				: {}),
 			...(span ? { functionSpan: span, functionParameters: handlerParameterNames(fn!) } : {}),
 			...(NATIVE_FACTS && span ? behaviorStatementsField(fn, state) : {}),
 			...(carried ? { carriesBodyFunctions: true as const } : {}),
@@ -2695,7 +2883,7 @@ function behaviorSourceParts(
 		? carriedBehaviorFunction(localFactory, state, false)
 		: null;
 
-	const inputs = asNodes(node.arguments);
+	const inputs = asNodes(node.arguments).map((argument) => unwrapTypeAssertion(argument) ?? argument);
 	const rowItemInputs = behaviorRowItemInputs(inputs, state);
 	const constantInputs = inputs.flatMap((argument, inputIndex) => {
 		const constant = constantPropValue(argument, state).value;
@@ -2703,16 +2891,54 @@ function behaviorSourceParts(
 			? [{ inputIndex, value: constant.value }]
 			: [];
 	});
+	const derivedInputs = inputs.flatMap((argument, inputIndex) => {
+		if (constantInputs.some((constant) => constant.inputIndex === inputIndex)) return [];
+		if (rowItemInputs.some((input) => input.inputIndex === inputIndex)) return [];
+		const lifted =
+			collectCompositeTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS) ??
+			collectLiteralTemplateExpression(argument, state, BEHAVIOR_INPUT_READ_OPTIONS) ??
+			liftBodyConstInput(argument, state);
+		return lifted ? [{ inputIndex, graphNodeId: lifted.graphNodeId }] : [];
+	});
+	const declaredFactory = carriedFactory?.source ?? localFunctionDeclarationSource(callee, state);
 	return {
 		source: behaviorSource,
-		functionSource:
-			carriedFactory?.source ?? localFunctionDeclarationSource(callee, state) ?? calleeSource,
+		functionSource: declaredFactory ?? calleeSource,
 		inputSources: inputs.map((argument) => expressionSource(argument, state.source)),
+		...(declaredFactory === null && namesModuleScopeDeclaration(callee, state)
+			? { moduleScopeFactory: true as const }
+			: {}),
 		...(constantInputs.length > 0 ? { constantInputs } : {}),
+		...(derivedInputs.length > 0 ? { derivedInputs } : {}),
 		...(rowItemInputs.length > 0 ? { rowItemInputs } : {}),
 		...(carriedFactory ? { carriesBodyFunctions: true as const } : {}),
 		callsFactory: true,
 	};
+}
+
+// A behavior runs with no component body, so an argument naming a body const is worked out from that const's definition.
+function liftBodyConstInput(
+	argument: AnyNode,
+	state: WalkState,
+): { readonly graphNodeId: string } | null {
+	if (state.currentSharedDefinitionId) return null;
+	const inlined = inlineRenderLocals(argument, state);
+	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	const parts = [argument, ...inlined.definitions];
+	let holdsFunction = false;
+	for (const part of parts)
+		walkNode(part, (child) => {
+			holdsFunction ||= isFunctionNode(child);
+		});
+	if (holdsFunction) return null;
+	const reads = parts.flatMap((part) => collectGraphDependencies(part, state));
+	const elementIds = new Set(
+		state.graph.graphBindings.flatMap((binding) => (binding.kind === 'element' ? [binding.id] : [])),
+	);
+	if (reads.some((read) => elementIds.has(read.graphNodeId))) return null;
+	const lifted = mintTemplateExpressionComputed(`(${inlined.source})`, joinReadSources([reads])!, state, undefined, true);
+	if (lifted) for (const definition of new Set(inlined.definitions)) collectDefinitionReads(definition, state);
+	return lifted;
 }
 
 // An argument in a @for row is the innermost row's item or a field path in it, or reads no row at all; any other row read is refused.
@@ -2750,12 +2976,22 @@ function carriedBehaviorFunction(
 		leaveRowItems: true,
 		inlineFunctions: true,
 	});
-	if (inlined.kind !== 'inlined') return null;
+	if (inlined.kind !== 'inlined') {
+		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);
+		return null;
+	}
 	// A reset binds only through a lowered span, which a factory does not have.
 	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
 	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
-	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0))
+	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0)) {
+		const derived = [...new Set(inlined.definitions)].findIndex(
+			(definition) =>
+				!isFunctionNode(definition) && collectGraphDependencies(definition, state).length > 0,
+		);
+		if (ownReadsLower && derived >= 0)
+			refuseBehaviorRenderLocal(fn, [...inlined.names][derived]!, state);
 		return null;
+	}
 	// Only the behavior's own body lowers, so every other source it carries must name no state or prop.
 	const unloweredSources = [
 		...unlowered.map((definition) => expressionSource(definition, state.source)),
@@ -2770,6 +3006,21 @@ function carriedBehaviorFunction(
 	};
 }
 
+function refuseBehaviorRenderLocal(fn: AnyNode, localName: string, state: WalkState): void {
+	state.graph.diagnostics.push(
+		handlerReadsRenderLocalDiagnostic({
+			handlerLabel: 'attach',
+			localName,
+			handler: fn,
+			filename: state.filename,
+			unroutable: {
+				why: 'An attach function runs in the browser from graph reads, props, and module values. A `const` local built only from module values is recomputed in place; any other local has no value the browser can reach.',
+				rewrite: `Declare \`${localName}\` inside the attach function when only this element uses it, or make it state when the page shows it: \`const ${localName} = state(...)\`.`,
+			},
+		}),
+	);
+}
+
 // A name declared once and never written stands for its initializer; any other binding's value at the attach is unknown.
 function carriableLocalFunction(node: AnyNode | undefined, state: WalkState): AnyNode | undefined {
 	if (!node || typeof node.start !== 'number') return undefined;
@@ -2779,6 +3030,17 @@ function carriableLocalFunction(node: AnyNode | undefined, state: WalkState): An
 	if (!binding || binding.declarations.length !== 1) return undefined;
 	if (binding.references.some((reference) => reference.isWrite)) return undefined;
 	return localFunctionValueSource(node, state)?.node;
+}
+
+// A factory the file declares at module scope by a name, not imported: its declaration travels with the behavior module.
+function namesModuleScopeDeclaration(node: AnyNode | undefined, state: WalkState): boolean {
+	if (!node || node.type !== 'Identifier' || typeof node.start !== 'number') return false;
+	const semantic = state.semantic();
+	const symbolId = resolvedSymbolAt(semantic, node.start);
+	const binding = symbolId === null ? undefined : semantic.bindings[symbolId];
+	if (!binding || binding.import || binding.scope.kind !== 'module') return false;
+	// A reassigned binding's value at the attach is not its declaration.
+	return binding.declarations.length === 1 && !binding.references.some((reference) => reference.isWrite);
 }
 
 function namesGraphBinding(source: string, state: WalkState): boolean {
