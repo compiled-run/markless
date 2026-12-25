@@ -285,7 +285,7 @@ function isObjectAssignCall(callee: AnyNode): boolean {
 
 const moduleFunctionWritesByState = new WeakMap<WalkState, FunctionWritesAnalysis>();
 
-function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
+export function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
 	let analysis = moduleFunctionWritesByState.get(state);
 	if (!analysis) {
 		analysis = new FunctionWritesAnalysis(state.semantic());

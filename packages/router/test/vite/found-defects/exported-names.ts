@@ -45,6 +45,31 @@ export function Values() @{
 		<li>body {own.length}</li>
 	</ul>
 }`,
+		'lib/exported/picked.tsrx': `import { state } from '@markless/core';
+import { Listed } from './list.tsrx';
+import * as cards from './const.tsrx';
+${card.slice(card.indexOf('export function First'))}
+const list = [First, Card];
+const by = { listed: Listed, deep: [Card] };
+const One = list[1];
+export function Picked() @{
+	const Own = list[1];
+	const Imported = by.listed;
+	const Deep = by.deep[0];
+	const Part = cards.Renamed;
+	let open = state(false);
+	<div>
+		<One name="module" />
+		<Own name="own" />
+		<Imported name="map" />
+		<Deep name="deep" />
+		<Part name="part" />
+		<i data-open onClick={() => { open = !open; }}>open</i>
+		@if (open) { <Own name="later" /> }
+	</div>
+}`,
+		'pages/component-picks.tsrx': `import { Picked } from '../lib/exported/picked.tsrx';
+export default function Page() @{ <main><Picked /></main> }`,
 		'pages/component-values.tsrx': `import { Values } from '../lib/exported/values.tsrx';
 export default function Page() @{ <main><Values /></main> }`,
 		'pages/exported-names.tsrx': `import { Listed } from '../lib/exported/list.tsrx';
@@ -76,6 +101,17 @@ export default function Page() @{
 		test('a component held as a value is there when the code of its file runs', async () => {
 			await visit('/component-values', async (page) => {
 				expect(await page.locator('li').allInnerTexts()).toEqual(values);
+			});
+		});
+		test('a component picked from a list or an object the file writes out is drawn, and its button works', async () => {
+			await visit('/component-picks', async (page) => {
+				const picks = ['module', 'own', 'map', 'deep', 'part'];
+				const shown = () => page.locator('[data-t]').allInnerTexts();
+				expect(await shown()).toEqual(picks.map((name) => `${name} 0`));
+				await page.locator('[data-open]').click();
+				await expect.poll(shown).toEqual([...picks, 'later'].map((name) => `${name} 0`));
+				for (const name of [...picks, 'later']) await page.locator(`[data-t="${name}"]`).click();
+				await expect.poll(shown).toEqual([...picks, 'later'].map((name) => `${name} 1`));
 			});
 		});
 		test('a component exported after its declaration is the one a page draws, and its button works', async () => {

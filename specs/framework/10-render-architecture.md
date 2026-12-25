@@ -372,7 +372,10 @@ A tag links to a component by any name the component is declared, renamed or
 exported under, or through an object literal of components. Code may also hold a
 component as a value, in an array or a map for example. The server module
 declares such a component, exported or not, before the code that reads it, and
-fills it in at its end. A tag naming a value made by an expression is
+fills it in at its end. A tag may name a constant, of the file or of the
+component, that is another name for a component or that reads a fixed entry of a
+list or object the file writes out and nothing changes (`const Row = list[0]`).
+A tag naming any other value, such as a choice between two components, is
 `MARKLESS_COMPONENT_TAG_UNRESOLVED`, because the build cannot link it.
 
 ### Multi-File App Composition

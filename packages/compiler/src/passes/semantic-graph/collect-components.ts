@@ -40,6 +40,7 @@ import { constantPropValue } from './constant-props.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { readsRowItem, rowItemRead } from './row-item-read.ts';
 import { tagRenderedProp } from './prop-tag.ts';
+import { tagNamesValue, tagTarget } from './tag-target.ts';
 import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import {
 	type GraphReadScope,
@@ -62,6 +63,7 @@ import {
 	memberTagPartMissingDiagnostic,
 	memberTagUnresolvedDiagnostic,
 	componentTagUnresolvedDiagnostic,
+	componentPickedTagDiagnostic,
 	componentValueTagDiagnostic,
 	componentPropTagDiagnostic,
 } from './diagnostics.ts';
@@ -176,12 +178,11 @@ function tagNamesBinding(node: AnyNode, state: WalkState): boolean {
 	return resolvedSymbolAt(state.semantic(), tag.start) !== null;
 }
 
-/** Whether the tag names a constant of the module whose value is neither a component of this file nor another name for one. */
+/** Whether the tag names a constant of the module. */
 function moduleValueTag(node: AnyNode, state: WalkState): boolean {
 	const tag = getElementTagNode(node);
 	const tagName = getElementTagName(node);
 	if (typeof tag?.start !== 'number' || !tagName) return false;
-	if (state.memberTagTargets.has(tagName) || state.moduleComponents.has(tagName)) return false;
 	const module = state.semantic();
 	const declared = module.rootScope.find(tagName)?.id;
 	return declared !== undefined && resolvedSymbolAt(module, tag.start) === declared;
@@ -198,10 +199,11 @@ export function collectComponentEdge(
 	if (!state.currentComponentName) return null;
 
 	// A member tag off a local object names that object's component directly.
-	const localTarget = state.memberTagTargets.get(tagName) ?? tagName;
+	const localTarget = tagTarget(node, tagName, state);
 	const link = resolveImportedChildComponent(localTarget, state);
 	const childComponentName = link.childComponentName;
 	const importSource = link.importSource;
+	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (isMemberTagName(childComponentName) && !importSource.importSource) {
 		state.graph.diagnostics.push(
 			memberTagUnresolvedDiagnostic({
@@ -215,11 +217,13 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
-	} else if (!importSource.importSource && moduleValueTag(node, state)) {
+	} else if (!importSource.importSource && !renderedProp && tagNamesValue(node, state)) {
 		state.graph.diagnostics.push(
-			componentValueTagDiagnostic({ tagName, node, filename: state.filename }),
+			moduleValueTag(node, state)
+				? componentValueTagDiagnostic({ tagName, node, filename: state.filename })
+				: componentPickedTagDiagnostic({ tagName, node, filename: state.filename }),
 		);
-	} else if (link.missingPart && (isMemberTagName(tagName) || link.missingPart.certain)) {
+	} else if (link.missingPart && (isMemberTagName(localTarget) || link.missingPart.certain)) {
 		state.graph.diagnostics.push(
 			memberTagPartMissingDiagnostic({
 				tagName,
@@ -231,7 +235,7 @@ export function collectComponentEdge(
 				filename: state.filename,
 			}),
 		);
-	} else if (isMemberTagName(tagName) && link.nestedPart) {
+	} else if (isMemberTagName(localTarget) && link.nestedPart) {
 		state.graph.diagnostics.push(
 			memberTagNestedPartDiagnostic({
 				tagName,
@@ -244,7 +248,6 @@ export function collectComponentEdge(
 		);
 	}
 
-	const renderedProp = importSource.importSource ? undefined : tagRenderedProp(getElementTagNode(node), state);
 	if (renderedProp?.[0] !== undefined)
 		state.graph.diagnostics.push(
 			componentPropTagDiagnostic({

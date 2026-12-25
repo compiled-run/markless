@@ -371,6 +371,23 @@ export function componentPropTagDiagnostic(input: {
 	});
 }
 
+export function componentPickedTagDiagnostic(input: {
+	readonly tagName: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): SemanticGraphDiagnostic {
+	return semanticGraphDiagnostic({
+		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
+		title: 'Component tag must name one component, not one picked while the page renders',
+		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.tagName}\` is picked while the page renders, so the build cannot tell which component it is.`,
+		why: 'The compiler links each tag to one component at build time, so the page loads only the code it draws. A choice or a lookup is only known when the code runs.',
+		span: sourceSpan(input.node, input.filename),
+		suggestion:
+			'Give each component its own tag and choose between the tags: `@if (wide) { <Card /> } @else { <Row /> }`, or `@switch` for more than two.',
+		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
+	});
+}
+
 export function componentValueTagDiagnostic(input: {
 	readonly tagName: string;
 	readonly exportedFrom?: string;

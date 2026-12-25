@@ -67,3 +67,60 @@ test('a tag naming a value of its own file is refused', async () => {
 	const { cards } = await compile('const Wrapped = wrap(Card);\nexport function Out() @{ <p><Wrapped /></p> }');
 	expect(messages(cards)).toEqual([unknown('Wrapped', 'this file')]);
 });
+
+const picking = async (code: string) => {
+	const { page } = await compile(
+		'export { First, Card };',
+		`import { state } from '@markless/core';
+import { First, Card } from './cards.tsrx';
+import * as cards from './cards.tsrx';
+const list = [First, Card];
+const by = { card: Card, deep: { list: [First, Card] } };
+${code}`,
+	);
+	return page;
+};
+
+test.each([
+	['const One = Card;', 'Card'],
+	['const One = list[1];', 'Card'],
+	['const One = by.card;', 'Card'],
+	["const One = by['card'];", 'Card'],
+	['const One = by.deep.list[0];', 'First'],
+	['const One = cards.First;', 'First'],
+	['const own = [Card]; const One = own[0];', 'Card'],
+	['const First = list[1]; const One = First;', 'Card'],
+])('a tag naming `%s` in its component draws that component', async (picked, component) => {
+	const page = await picking(`export default function Page() @{ ${picked} <main><One /></main> }`);
+	expect(messages(page)).toEqual([]);
+	expect(page.semanticGraph.componentEdges).toMatchObject([
+		{ childComponentName: component, importSource: './cards.tsrx' },
+	]);
+});
+
+test('a constant of the file picked from a list is that component', async () => {
+	const page = await picking('const One = list[1];\nexport default function Page() @{ <main><One /></main> }');
+	expect(messages(page)).toEqual([]);
+	expect(page.semanticGraph.componentEdges).toMatchObject([{ childComponentName: 'Card' }]);
+});
+
+test.each([
+	['a condition', '{ wide }', 'const One = wide ? Card : First;'],
+	['a lookup by a prop', '{ kind }', 'const One = by[kind];'],
+	['state', '', 'let on = state(false); const One = on ? Card : First;'],
+	['a list the file changes', '', 'list.reverse(); const One = list[0];'],
+	['a list spread before it', '', 'const own = [...list, Card]; const One = own[2];'],
+	['an entry the list does not have', '', 'const One = list[5];'],
+	['a prop holding a component', 'props', 'const One = props.part;'],
+	['a let', '', 'let One = Card;'],
+])('a tag naming a component picked by %s is refused', async (_, props, picked) => {
+	const page = await picking(`export default function Page(${props}) @{ ${picked} <main><One /></main> }`);
+	expect(messages(page)).toEqual([
+		'MARKLESS_COMPONENT_TAG_UNRESOLVED: Cannot resolve `<One />` because `One` is picked while the page renders, so the build cannot tell which component it is.',
+	]);
+});
+
+test('a tag naming the item of a list of components is refused', async () => {
+	const page = await picking('export default function Page() @{ <main>@for (const One of list; key One.name) { <One /> }</main> }');
+	expect(messages(page)).toContainEqual(expect.stringContaining('`One` is picked while the page renders'));
+});
