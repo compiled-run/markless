@@ -372,12 +372,25 @@ export function listenForPresses(doc: Document, voices: Voices): void {
 			signal,
 		});
 	};
+	// A touched loop's condition comes true only once the press is over and its handler has loaded.
+	const TOUCH_WAIT_MS = 3000;
+	const working = (entry: Moment, element: Element) =>
+		new Promise<void>((ready, drop) => {
+			const until = view.performance.now() + TOUCH_WAIT_MS;
+			const look = () => {
+				if (gate(entry, element)) ready();
+				else if (view.performance.now() > until) drop();
+				else view.setTimeout(look, 50);
+			};
+			look();
+		});
 	const touched = (event: Event) => {
 		if (event instanceof view.KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
 		const target = event.target as Element;
 		for (const entry of moments('touch'))
 			if (target.closest?.((entry.when as Extract<When, { touch: string }>).touch))
-				for (const element of exampleOf(target).querySelectorAll(entry.control)) later(entry, element);
+				for (const element of exampleOf(target).querySelectorAll(entry.control))
+					later(entry, element, entry.loop && entry.while ? working(entry, element) : undefined);
 	};
 	doc.addEventListener('pointerdown', (event: PointerEvent & { starterTarget?: Element }) => {
 		if (event.button !== 0) return;

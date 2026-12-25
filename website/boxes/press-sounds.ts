@@ -69,11 +69,25 @@ const dragCamper = async (page: Page, by: { readonly x: number; readonly y: numb
 	const width = (await scene.boundingBox())!.width;
 	const at = (await camper.boundingBox())!;
 	const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+	// Each event carries its own time, so a flick stays a flick on a machine too slow to deliver it as one.
+	const input = await page.context().newCDPSession(page);
+	const began = Date.now();
+	const send = (type: 'mouseMoved' | 'mousePressed' | 'mouseReleased', share: number, after: number) =>
+		input.send('Input.dispatchMouseEvent', {
+			type,
+			x: from.x + by.x * width * share,
+			y: from.y + by.y * width * share,
+			button: 'left',
+			buttons: type === 'mouseReleased' ? 0 : 1,
+			clickCount: type === 'mouseMoved' ? 0 : 1,
+			timestamp: (began + after) / 1000,
+		});
 	await page.mouse.move(from.x, from.y);
-	await page.mouse.down();
-	await page.mouse.move(from.x + by.x * width, from.y + by.y * width, { steps: 6 });
+	await send('mousePressed', 0, 0);
+	for (let step = 1; step <= 6; step++) await send('mouseMoved', step / 6, step * 10);
 	await page.waitForTimeout(rest);
-	await page.mouse.up();
+	await send('mouseReleased', 1, 70 + rest);
+	await input.detach();
 };
 const keys = async (page: Page, selector: string, ...pressed: string[]) => {
 	const target = await listening(page,selector);
