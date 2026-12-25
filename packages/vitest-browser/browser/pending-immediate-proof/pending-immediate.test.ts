@@ -1,7 +1,17 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
 import PendingImmediateProof from './pending-immediate.tsrx';
 import { setLatency } from './latency-api.ts';
+
+// Loads the mount's and the press's code, so the samples time the framework and not a cold dev server.
+beforeAll(async () => {
+	setLatency(10);
+	const container = (await render(PendingImmediateProof)).container as HTMLElement;
+	container.querySelector<HTMLButtonElement>('[data-add]')!.click();
+	for (const slot of ['[data-mount-slot]', '[data-row-slot]'])
+		await vi.waitFor(() => expect(container.querySelector(`${slot} [data-content]`)?.textContent).toBe('Loaded'), 10_000);
+	await cleanup();
+});
 
 afterEach(() => cleanup());
 

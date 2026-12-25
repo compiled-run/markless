@@ -63,6 +63,7 @@ export type MutableSemanticGraphArtifact = {
 	moduleConstants?: SemanticModuleConstant[];
 	components: SemanticComponent[];
 	componentPropBindings: SemanticComponentPropDeclaration[];
+	pageQueryInPlace?: true;
 	responseStatements?: ReadonlyArray<import('../../artifacts.ts').SemanticResponseStatement>;
 	componentEdges: SemanticComponentEdge[];
 	moduleImports: SemanticModuleImport[];
@@ -196,12 +197,15 @@ export type WalkState = {
 	readonly hostParents: Map<string, string>;
 	/** Components whose own markup holds an `attach`. */
 	readonly attachComponentNames: Set<string>;
+	readonly behaviorCallbackComponentNames: Set<string>;
 	/** Template values already refused at their use site; the walk must not treat them as markup again. */
 	readonly handledTemplateValues: WeakSet<object>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
 	readonly stateClassBindings: Map<number, string>;
 	currentComponentName: string | null;
 	currentComponentId: string | null;
+	/** Where the walked component's body starts: an offset its own names resolve from. */
+	currentComponentBodyStart: number | null;
 	/** The <style> scope class of the component being walked; every class this component writes carries it. */
 	currentStyleScopeClass: string | null;
 	currentBranchScopeIds: string[];
@@ -249,6 +253,8 @@ export type WalkState = {
 	forms: FormCandidate[];
 	/** Elements with a `formmethod` attribute, which may submit their form with another method. */
 	formMethodHosts: string[];
+	/** Hidden inputs and buttons, whose bound `value` a form reset leaves as it is. */
+	resetLeavesValueHosts: string[];
 	/** The host element each component edge sits inside, in its parent's own markup. */
 	edgeHosts: Map<string, string>;
 	currentHelperCall: HelperStateCallSite | null;
@@ -268,6 +274,12 @@ export type WalkState = {
 		readonly graphNodeId: string;
 		readonly body: AnyNode | undefined;
 		readonly sharedDefinitionId: string | null;
+	}>;
+	/** The graph values each state()'s unfolded initial value reads, checked once async reach is known. */
+	stateInitializerReads: Array<{
+		readonly graphNodeId: string;
+		readonly initial: AnyNode;
+		readonly reads: ReadonlyArray<SemanticGraphDependency>;
 	}>;
 	componentLocalBindings: Map<
 		string,
@@ -398,10 +410,12 @@ export function createWalkState(input: {
 		relayCancelRefusals: [],
 		hostParents: new Map(),
 		attachComponentNames: new Set(),
+		behaviorCallbackComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),
 		currentComponentName: null,
 		currentComponentId: null,
+		currentComponentBodyStart: null,
 		currentStyleScopeClass: null,
 		currentBranchScopeIds: [],
 		currentBranchSiteIds: [],
@@ -429,6 +443,7 @@ export function createWalkState(input: {
 		authoredSubmitAriaDisabled: [],
 		forms: [],
 		formMethodHosts: [],
+		resetLeavesValueHosts: [],
 		edgeHosts: new Map(),
 		currentHelperCall: null,
 		helperFunctions: new Map(),
@@ -436,6 +451,7 @@ export function createWalkState(input: {
 		styleConstResolver: null,
 		computedBodies: new Map(),
 		pendingComputedDependencies: [],
+		stateInitializerReads: [],
 		componentLocalBindings: new Map(),
 		resolvedComponentLocalBindingsBySpan: new Map(),
 		walk: null,

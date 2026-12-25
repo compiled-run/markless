@@ -56,9 +56,10 @@ interface NavigationContext {
 }
 
 // A '#/...' hash is unambiguously a route path (in-page anchors never start
-// with '/'), so hash paths are first-class alongside pathnames — no modes.
+// with '/'), so hash paths are first-class alongside pathnames — no modes. No
+// route path starts with two slashes, forward or back.
 function hashRoutePath(url: URL): string | undefined {
-	return url.hash.startsWith('#/') ? url.hash.slice(1) : undefined;
+	return /^#\/(?![/\\])/.test(url.hash) ? url.hash.slice(1) : undefined;
 }
 
 // Route-table path for a destination URL: a '#/' hash wins (it is the
@@ -273,7 +274,11 @@ function handleLinkClick(
 	preloadRouteModule(context, match.route.file);
 	event.preventDefault();
 	navigation.navigate(url.href, {
-		history: anchor.hasAttribute(REPLACE_ATTRIBUTE) ? 'replace' : 'push',
+		// As a browser does, a link to the very address shown adds no entry.
+		history:
+			anchor.hasAttribute(REPLACE_ATTRIBUTE) || url.href === context.window.location.href
+				? 'replace'
+				: 'push',
 		info: {
 			[LINK_INFO]: true,
 			scroll: anchor.getAttribute(SCROLL_ATTRIBUTE) === 'manual' ? 'manual' : undefined,

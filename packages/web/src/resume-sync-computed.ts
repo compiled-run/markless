@@ -23,6 +23,8 @@ type ResumeSyncComputedRecord = {
 		};
 	}>;
 	readonly hostScope?: string;
+	readonly asyncFrom?: unknown;
+	readonly deriveOnRead?: true;
 };
 
 /**
@@ -115,7 +117,7 @@ function derive(
 	const shown = input.graph.asyncPlane?.()?.shownRead(input.computed.dependencies ?? []);
 	if (shown === false) return HELD;
 	const read = painted ? painted(shown || input.graph.read) : shown;
-	const graph = seedSourceGraph(read ? { ...input.graph, read } : input.graph, input.computed);
+	const graph = seedSourceGraph(read ? { ...input.graph, read } : input.graph, input.computed, input.graph);
 	return symbol({
 		graph,
 		read: graph.read,
@@ -201,7 +203,7 @@ export async function refreshSyncComputed(
 // reach the value the enclosing instance now holds rather than the props its
 // component was rendered with once. The symbol runs instance-scoped, so the ids
 // reaching here are already qualified and the record's read matches exactly.
-function seedSourceGraph(graph: RuntimeGraph, record: ResumeSyncComputedRecord): RuntimeGraph {
+function seedSourceGraph(graph: RuntimeGraph, record: ResumeSyncComputedRecord, page: RuntimeGraph): RuntimeGraph {
 	const routes = record.dependencies;
 	if (!routes?.some((route) => route.reads)) return graph;
 	const read: RuntimeGraph['read'] = (graphNodeId, path = []) => {
@@ -212,7 +214,8 @@ function seedSourceGraph(graph: RuntimeGraph, record: ResumeSyncComputedRecord):
 		);
 		return route ? graph.read(route.graphNodeId, route.path) : graph.read(graphNodeId, path);
 	};
-	return { ...graph, read };
+	// A copy names the graph that knows the widgets drawn since the page started (fns/instance-scope.ts).
+	return { marklessWidgetHostGraph: page, ...graph, read } as RuntimeGraph;
 }
 
 type OnReadRecord = ResumeSyncComputedRecord & {
@@ -251,6 +254,7 @@ export async function refreshWhenShown(
 	batches: ReadonlyArray<NonNullable<RefreshInput['records']>>,
 	// Nothing wrote it: every value the page does not carry, this one included, derives at its first read.
 	unwritten?: true,
+	built?: true,
 ): Promise<void> {
 	const { graph } = input;
 	let state = onReadGraphs.get(graph);
@@ -324,9 +328,14 @@ export async function refreshWhenShown(
 		const id = node.record.graphNodeId;
 		// A read while the derive settles still answers the held value; the next one derives.
 		if (node.pending) return graph.pullBeforeRead!(id, () => pull(node));
+		const waits = [prepare(node)];
+		// Reading a stale source starts its own derive, which this one waits for.
+		for (const { graphNodeId } of node.record.dependencies ?? []) {
+			const source = nodes.get(graphNodeId);
+			if (source?.stale) waits.push((graph.read(graphNodeId), source.pending));
+		}
 		// A derive the page already loaded answers this read.
-		if (!node.derive) void prepare(node);
-		const derived = node.derive && deriveSyncComputedNow(at(node.record), node.derive);
+		const derived = !waits.some(Boolean) && deriveSyncComputedNow(at(node.record), node.derive!);
 		if (derived === true) node.stale = false;
 		else if (derived) {
 			const version = node.version;
@@ -345,7 +354,7 @@ export async function refreshWhenShown(
 			graph.pullBeforeRead!(id, () => pull(node));
 			const cleared = () => void (node.pending = undefined);
 			// Held in pending, so a flip settling the write observers waits for this derive too.
-			node.pending = Promise.resolve(prepare(node))
+			node.pending = Promise.all(waits)
 				.then(() => (node.stale ? refresh(node) : undefined))
 				.then(cleared, cleared);
 		}
@@ -368,13 +377,12 @@ export async function refreshWhenShown(
 			if (record.async === true)
 				for (const { graphNodeId } of record.dependencies ?? []) asyncRead.add(graphNodeId);
 			else if (
-				record.deriveOnRead &&
 				record.deriveSymbolId &&
-				!nodes.has(record.graphNodeId)
+				!nodes.has(record.graphNodeId) &&
+				(record.deriveOnRead || graph.read(record.graphNodeId, []) === undefined)
 			) {
-				const onRead = record as OnReadRecord;
-				fresh.push(onRead);
-				nodes.set(record.graphNodeId, { record: onRead, stale: false, version: 0 });
+				fresh.push(record as OnReadRecord);
+				nodes.set(record.graphNodeId, { record: record as OnReadRecord, stale: false, version: 0 });
 				for (const { graphNodeId } of record.dependencies ?? []) {
 					readers.set(
 						graphNodeId,
@@ -388,12 +396,16 @@ export async function refreshWhenShown(
 	state.scanned = batches.length;
 	// No value is served for a computed only other computeds read: it derives at its first read.
 	for (const record of fresh.filter(
-		(candidate) =>
-			candidate.graphNodeId !== input.computed.graphNodeId &&
-			graph.read(candidate.graphNodeId, []) === undefined,
+		({ graphNodeId }) =>
+			graphNodeId !== input.computed.graphNodeId && graph.read(graphNodeId, []) === undefined,
 	))
 		markStale(record.graphNodeId);
 	markStale(input.computed.graphNodeId);
+	// Markup the browser just built reads them next: their derives load now, so its first read derives each.
+	for (const r of built ? fresh : []) {
+		const n = nodes.get(r.graphNodeId)!;
+		if (n.stale) await prepare(n);
+	}
 	if (!unwritten && shown(input.computed.graphNodeId))
 		await refresh(nodes.get(input.computed.graphNodeId)!);
 }

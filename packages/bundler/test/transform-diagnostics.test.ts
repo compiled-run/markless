@@ -29,6 +29,21 @@ test('rejects a module with a parse error', async () => {
 	await expect(transform(filename, source)).rejects.toThrow(filename);
 });
 
+test('fails the build with the tag, file and line of a component tag nothing declares', async () => {
+	const filename = 'src/Aside.tsrx';
+	const source = `export function Aside() @{
+	<aside>
+		<MergeIcon size={16} />
+	</aside>
+}`;
+	const failure = await transform(filename, source).then(
+		() => undefined,
+		(error: Error) => error.message,
+	);
+	expect(failure).toContain('MARKLESS_COMPONENT_TAG_UNRESOLVED: Cannot resolve `<MergeIcon />`');
+	expect(failure).toContain(`${filename}:3:`);
+});
+
 test('throws a typed compile error whose structured payload survives Vite prepareError', async () => {
 	const filename = 'src/BrokenCard.tsrx';
 	const source = `export function BrokenCard() @{

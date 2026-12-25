@@ -62,6 +62,7 @@
 		"packages/bundler/test/composition-grid-build.test.ts",
 		"packages/bundler/test/computed-chain-growth.test.ts",
 		"packages/bundler/test/dense-async-symbol-table.test.ts",
+		"packages/bundler/test/dev-build-route-verdict.test.ts",
 		"packages/bundler/test/dev-edit-during-compile.test.ts",
 		"packages/bundler/test/dev-edit-shared-helper.test.ts",
 		"packages/bundler/test/dev-error-client-browser.test.ts",
@@ -84,10 +85,13 @@
 		"packages/bundler/test/prerender-late-event-types.test.ts",
 		"packages/bundler/test/prerender-wake-try.test.ts",
 		"packages/bundler/test/projection-live-arm.test.ts",
+		"packages/bundler/test/prop-decided-arm-build.test.ts",
 		"packages/bundler/test/prop-decided-arm-callers.test.ts",
 		"packages/bundler/test/prop-decided-row-callers.test.ts",
 		"packages/bundler/test/render-data-capabilities.test.ts",
 		"packages/bundler/test/rolldown.test.ts",
+		"packages/bundler/test/runtime-parts-rebuild.test.ts",
+		"packages/bundler/test/same-file-widget-build.test.ts",
 		"packages/bundler/test/separate-client-build.test.ts",
 		"packages/bundler/test/server-chunk-order.test.ts",
 		"packages/bundler/test/server-chunk-size.test.ts",
@@ -117,32 +121,40 @@
 		"packages/bundler/test/template-dynamic-import.test.ts",
 		"packages/bundler/test/transform-memos-released.test.ts",
 		"packages/cli/test/starter-build.test.ts",
+		"packages/cli/test/starter-packed-install.test.ts",
 		"packages/mobile/test/app-server.test.ts",
 		"packages/mobile/test/harness-android-release-build.test.ts",
 		"packages/mobile/test/harness-release-build.test.ts",
 		"packages/router/test/navigate-promise.test.ts",
 		"packages/router/test/vite/api-pages.test.ts",
+		"packages/router/test/vite/app-found-defects.test.ts",
 		"packages/router/test/vite/app-needs-no-nitro.test.ts",
 		"packages/router/test/vite/arm-close-async-run.test.ts",
 		"packages/router/test/vite/arm-flip-owner-renders.test.ts",
+		"packages/router/test/vite/asset-addresses.test.ts",
 		"packages/router/test/vite/async-child-ssr.test.ts",
 		"packages/router/test/vite/async-graph.test.ts",
 		"packages/router/test/vite/attach-idle-start.test.ts",
 		"packages/router/test/vite/back-revalidate.test.ts",
 		"packages/router/test/vite/branch-rows-after-navigation.test.ts",
+		"packages/router/test/vite/build-file-cache.test.ts",
 		"packages/router/test/vite/build-results.test.ts",
 		"packages/router/test/vite/child-async-catch.test.ts",
 		"packages/router/test/vite/child-component-styles.test.ts",
 		"packages/router/test/vite/children-text-beside-element.test.ts",
-		"packages/router/test/vite/cloudflare-output.test.ts",
 		"packages/router/test/vite/closed-arm-preload.test.ts",
+		"packages/router/test/vite/cloudflare-output.test.ts",
 		"packages/router/test/vite/compile-error-cascade.test.ts",
+		"packages/router/test/vite/compiled-records.test.ts",
 		"packages/router/test/vite/component-link-build.test.ts",
 		"packages/router/test/vite/compressed-assets.test.ts",
 		"packages/router/test/vite/css-pack-order.test.ts",
 		"packages/router/test/vite/css-repeats.test.ts",
 		"packages/router/test/vite/destructured-rows.test.ts",
+		"packages/router/test/vite/dev-assets-folder.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
+		"packages/router/test/vite/dev-worker-gap.test.ts",
+		"packages/router/test/vite/dev-worker-start.test.ts",
 		"packages/router/test/vite/document-components.test.ts",
 		"packages/router/test/vite/document-html-attributes.test.ts",
 		"packages/router/test/vite/document-html-element-build.test.ts",
@@ -156,6 +168,8 @@
 		"packages/router/test/vite/fixed-route-rows.test.ts",
 		"packages/router/test/vite/foreign-dom-before-wake.test.ts",
 		"packages/router/test/vite/form-in-place.test.ts",
+		"packages/router/test/vite/found-defects-components.test.ts",
+		"packages/router/test/vite/found-defects-loading.test.ts",
 		"packages/router/test/vite/fragment-cache.test.ts",
 		"packages/router/test/vite/fragment-entry-write-after-take.test.ts",
 		"packages/router/test/vite/fragment-head-merge.test.ts",
@@ -167,8 +181,10 @@
 		"packages/router/test/vite/fragment-scripts.test.ts",
 		"packages/router/test/vite/get-form-in-place.test.ts",
 		"packages/router/test/vite/handler-inline-import.test.ts",
+		"packages/router/test/vite/handler-saves-and-prop-branches.test.ts",
 		"packages/router/test/vite/handles-after-navigation.test.ts",
 		"packages/router/test/vite/hash-route-settle.test.ts",
+		"packages/router/test/vite/idle-links-at-once-built.test.ts",
 		"packages/router/test/vite/idle-wake-refresh.test.ts",
 		"packages/router/test/vite/if-arm-guard.test.ts",
 		"packages/router/test/vite/inline-css.test.ts",
@@ -186,7 +202,6 @@
 		"packages/router/test/vite/mdx-row-arm-popover.test.ts",
 		"packages/router/test/vite/migration-defects.test.ts",
 		"packages/router/test/vite/migration-shapes.test.ts",
-		"packages/router/test/vite/modal-in-if-arm.test.ts",
 		"packages/router/test/vite/native-packing-build.test.ts",
 		"packages/router/test/vite/navigation-pending-deadline.test.ts",
 		"packages/router/test/vite/navigation-release.test.ts",
@@ -202,22 +217,31 @@
 		"packages/router/test/vite/palette-port.test.ts",
 		"packages/router/test/vite/prefetch-placement-build.test.ts",
 		"packages/router/test/vite/prefetch-policy-browser.test.ts",
+		"packages/router/test/vite/prefetch-renewal-browser.test.ts",
+		"packages/router/test/vite/prefetch-renewal-built.test.ts",
 		"packages/router/test/vite/prefetched-click-push.test.ts",
 		"packages/router/test/vite/prefetched-storage-derived.test.ts",
 		"packages/router/test/vite/prerender-build.test.ts",
 		"packages/router/test/vite/prerender-stale-output.test.ts",
-		"packages/router/test/vite/production-error-page.test.ts",
 		"packages/router/test/vite/preset-client-output.test.ts",
+		"packages/router/test/vite/production-error-page.test.ts",
+		"packages/router/test/vite/query-in-place.test.ts",
 		"packages/router/test/vite/repeat-key-from-fields.test.ts",
 		"packages/router/test/vite/request-context.test.ts",
 		"packages/router/test/vite/resume-first-gestures.test.ts",
+		"packages/router/test/vite/retry-failed-gate.test.ts",
+		"packages/router/test/vite/retry-resume-locator.test.ts",
 		"packages/router/test/vite/retry-server-only.test.ts",
 		"packages/router/test/vite/route-bound-kept-part.test.ts",
 		"packages/router/test/vite/route-css.test.ts",
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
+		"packages/router/test/vite/rows-rendered-in-browser.test.ts",
+		"packages/router/test/vite/same-address.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
+		"packages/router/test/vite/save-after-deploy.test.ts",
 		"packages/router/test/vite/select-value-ssr.test.ts",
+		"packages/router/test/vite/served-answer-kept.test.ts",
 		"packages/router/test/vite/served-arm-events.test.ts",
 		"packages/router/test/vite/server-boundary.test.ts",
 		"packages/router/test/vite/server-half-loader.test.ts",
@@ -230,7 +254,6 @@
 		"packages/router/test/vite/shared-async-method.test.ts",
 		"packages/router/test/vite/shared-child-reader.test.ts",
 		"packages/router/test/vite/shared-composition.test.ts",
-		"packages/router/test/vite/shared-import.test.ts",
 		"packages/router/test/vite/shared-layout-navigation.test.ts",
 		"packages/router/test/vite/shared-method-imports.test.ts",
 		"packages/router/test/vite/shared-navigation.test.ts",
@@ -254,6 +277,7 @@
 		"packages/router/test/vite/top-level-control-flow.test.ts",
 		"packages/router/test/vite/tracked-files.test.ts",
 		"packages/router/test/vite/tsrx-function-import.test.ts",
+		"packages/router/test/vite/typed-stays.test.ts",
 		"packages/router/test/vite/unminified-build.test.ts",
 		"packages/router/test/vite/vercel-isr-navigation.test.ts",
 		"packages/router/test/vite/vercel-output.test.ts",
@@ -277,20 +301,12 @@
 			"why": "starts the bundler's build-worker pool, whose worker file src/build-workers.ts picks at run time (.ts or .js)"
 		},
 		{
-			"test": "packages/cli/test/starter-packed-install.test.ts",
-			"why": "runs `pnpm build`, packs every release package, installs each starter with pnpm 12 and runs its `vp build` through spawnSync"
-		},
-		{
 			"test": "packages/router/test/navigation-chunk.test.ts",
 			"why": "runs `pnpm --filter @markless/fixture-router build` through execFile"
 		},
 		{
 			"test": "packages/router/test/package-build.test.ts",
 			"why": "runs `pnpm exec vp pack` on @markless/router through execFile"
-		},
-		{
-			"test": "packages/typescript-plugin/test/language.test.ts",
-			"why": "runs `vp pack` through spawnSync"
 		},
 		{
 			"test": "scripts/benchmarks/perf-guards/first-use.test.ts",
@@ -325,11 +341,19 @@
 				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
 			{
+				"test": "packages/bundler/test/dev-build-route-verdict.test.ts",
+				"why": "compares a build's verdict with a dev server's on the same module through a route plugin written in the test, which cannot cross a process boundary"
+			},
+			{
 				"test": "packages/bundler/test/failed-build-compile-store.test.ts",
 				"why": "checks the compile store on disk at the moment the build's promise settles in this process"
 			},
 			{
 				"test": "packages/bundler/test/joined-repeat-keys-build.test.ts",
+				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
+			},
+			{
+				"test": "packages/bundler/test/runtime-parts-rebuild.test.ts",
 				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
 			{
@@ -339,6 +363,10 @@
 			{
 				"test": "packages/bundler/test/projection-live-arm.test.ts",
 				"why": "builds one entry with marklessClient (write: false) for its compile diagnostic; buildFixture builds whole apps with markless() and router()"
+			},
+			{
+				"test": "packages/bundler/test/prop-decided-arm-build.test.ts",
+				"why": "reads the build's in-memory output (write: false) through plugins written in the test, which cannot cross a process boundary"
 			},
 			{
 				"test": "packages/bundler/test/prop-decided-arm-callers.test.ts",
@@ -512,6 +540,12 @@
 				"peakMb": 1695,
 				"run": "44705540466",
 				"why": "runs `pnpm exec vp pack` on @markless/router through execFile, outside the build slot"
+			},
+			{
+				"test": "packages/router/test/vite/server-boundary.test.ts",
+				"peakMb": 1068,
+				"run": "50978844618",
+				"why": "keeps one dev server for the whole file, outside the build slot"
 			},
 			{
 				"test": "packages/vitest-browser/test/ssr-module-cache-rerun.test.ts",

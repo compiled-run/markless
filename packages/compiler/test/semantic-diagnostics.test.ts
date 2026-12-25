@@ -1795,6 +1795,35 @@ export function App() @{
 	]);
 });
 
+test.each([
+	['@if', '<li>@if (item.on) { <b el={marks}>x</b> }</li>'],
+	['@if', '<li>@if (item.on) { <i>n</i> } @else { <b el={marks}>x</b> }</li>'],
+	['@switch', '<li>@switch (item.id) { @case "a": { <b el={marks}>x</b> } @default: { <i>n</i> } }</li>'],
+	['<Card>', '<li><Card><b el={marks}>x</b></Card></li>'],
+	['', '<li el={marks}>@if (item.on) { <b>x</b> }</li>'],
+	['', '<li><Card>c</Card><b el={marks}>x</b>@if (item.on) { <i>n</i> }</li>'],
+])('a handle bound inside %s in a row is refused, and one the row always has is not: %s', async (block, row) => {
+	const result = await compileTsrxModule({
+		filename: 'src/RowMarks.tsrx',
+		source: `import { element, state } from '@markless/core';
+function Card({ children }: { readonly children?: unknown }) @{ <section>{children}</section> }
+export default function App() @{
+	let items = state([{ id: 'a', on: true }]);
+	const marks = element<HTMLElement[]>();
+	<ul><button onClick={() => { items = [...items]; marks[0]?.focus(); }}>go</button>@for (const item of items; key item.id) { ${row} }</ul>
+}`,
+		symbols: [],
+	});
+	const errors = Object.values(result)
+		.flatMap((artifact) => artifact?.diagnostics ?? [])
+		.filter((diagnostic) => diagnostic.severity === 'error');
+	expect([...new Set(errors.map(({ code, message }) => `${code}: ${message.split(':')[0]}`))]).toEqual(
+		block
+			? [`MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED: Cannot bind el={marks} inside ${block} in a @for row`]
+			: [],
+	);
+});
+
 test('a repeat with neither a graph node nor a readable collection expression fails closed', () => {
 	const filename = 'src/UnreadableCollection.tsrx';
 	const source = `export function App() @{

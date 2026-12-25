@@ -24,7 +24,7 @@ export default function Chip({ label }) @{
 }
 `;
 
-// A row holding a component beside an @if over the list's own state is one the browser cannot build after load.
+// A row whose @if over the list's own state renders a component beside a nested list is one the browser cannot build after load.
 const list = `
 import { state } from '@markless/core';
 import Chip from './chip.tsrx';
@@ -35,9 +35,8 @@ export function List({ marks }) @{
 		@for (const mark of marks; key mark.key) {
 			<li>
 				@if (open) {
-					<b>on</b>
+					<div><Chip label={mark.key} /><p>@for (const part of mark.parts; key part) { <i>{part}</i> }</p></div>
 				}
-				<Chip label={mark.key} />
 			</li>
 		}
 	</ul>
@@ -49,9 +48,8 @@ export function Tree({ nodes }) @{
 		@for (const node of nodes; key node.key) {
 			<li>
 				@if (open) {
-					<b>on</b>
+					<div><Chip label={node.key} /><p>@for (const part of node.parts; key part) { <i>{part}</i> }</p></div>
 				}
-				<Chip label={node.key} />
 				<Tree nodes={node.children} />
 			</li>
 		}
@@ -59,7 +57,7 @@ export function Tree({ nodes }) @{
 }
 `;
 
-async function buildPage(name: string, files: Readonly<Record<string, string>>) {
+async function buildPage(name: string, files: Readonly<Record<string, string>>, warnings?: string[]) {
 	const directory = await mkdtemp(resolve(root, `.prop-decided-rows-${name}-`));
 	try {
 		for (const [file, source] of Object.entries({
@@ -77,6 +75,7 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>) 
 				write: false,
 				target: 'es2022',
 				rolldownOptions: {
+					onwarn: (warning) => void warnings?.push(warning.message ?? String(warning)),
 					input: resolve(directory, 'page.tsrx'),
 					preserveEntrySignatures: 'exports-only',
 				},
@@ -93,11 +92,11 @@ test('rows a browser cannot build ship when every caller passes a list that neve
 			'page.tsrx': `
 import { List, Tree } from './list.tsrx';
 
-const TREE = [{ key: 'a', children: [{ key: 'b', children: [] }] }];
+const TREE = [{ key: 'a', parts: ['p'], children: [{ key: 'b', parts: [], children: [] }] }];
 
 export default function Page() @{
 	<main>
-		<List marks={[{ key: 'x' }, { key: 'y' }]} />
+		<List marks={[{ key: 'x', parts: ['p'] }, { key: 'y', parts: [] }]} />
 		<Tree nodes={TREE} />
 	</main>
 }
@@ -114,9 +113,9 @@ import { state } from '@markless/core';
 import { List } from './list.tsrx';
 
 export default function Page() @{
-	let marks = state([{ key: 'x' }]);
+	let marks = state([{ key: 'x', parts: ['p'] }]);
 	<main>
-		<button type="button" onClick={() => marks.push({ key: 'z' })}>add</button>
+		<button type="button" onClick={() => marks.push({ key: 'z', parts: [] })}>add</button>
 		<List marks={marks} />
 	</main>
 }
@@ -135,15 +134,61 @@ import { state } from '@markless/core';
 import { Tree } from './list.tsrx';
 
 export default function Page() @{
-	let nodes = state([{ key: 'a', children: [] }]);
+	let nodes = state([{ key: 'a', parts: ['p'], children: [] }]);
 	<main>
-		<button type="button" onClick={() => nodes.push({ key: 'b', children: [] })}>add</button>
+		<button type="button" onClick={() => nodes.push({ key: 'b', parts: [], children: [] })}>add</button>
 		<Tree nodes={nodes} />
 	</main>
 }
 `,
 		}),
 	).rejects.toThrow(/<Page> in .*page\.tsrx passes it `nodes`, which changes\./);
+});
+
+const shown = `
+import Chip from './chip.tsrx';
+
+const FIXED = [{ key: 'a' }, { key: 'b' }];
+
+export function Shown({ openKey }) @{
+	<ul>
+		@for (const mark of FIXED; key mark.key) {
+			<li>@if (openKey === mark.key) { <Chip label={mark.key} /> }</li>
+		}
+	</ul>
+}
+`;
+
+test('a component in an @if only a prop picks, in rows only props decide, ships while callers pass a fixed value, and fails when one passes state', async () => {
+	await expect(
+		buildPage('shown-fixed', {
+			'shown.tsrx': shown,
+			'page.tsrx': `
+import { Shown } from './shown.tsrx';
+
+export default function Page() @{
+	<Shown openKey="a" />
+}
+`,
+		}),
+	).resolves.toBeUndefined();
+	await expect(
+		buildPage('shown-changing', {
+			'shown.tsrx': shown,
+			'page.tsrx': `
+import { state } from '@markless/core';
+import { Shown } from './shown.tsrx';
+
+export default function Page() @{
+	let openKey = state('a');
+	<main>
+		<button type="button" onClick={() => (openKey = 'b')}>open b</button>
+		<Shown openKey={openKey} />
+	</main>
+}
+`,
+		}),
+	).rejects.toThrow(/MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED: .*<Page> in .*page\.tsrx passes it `openKey`, which changes\./);
 });
 
 const tag = (title: string) => `
@@ -342,9 +387,9 @@ import { state } from '@markless/core';
 import { PillTable } from './pill-table.tsrx';
 
 export default function Page() @{
-	let rows = state([{ id: 'a', label: 'A' }]);
+	let rows = state([{ id: 'a', label: 'A', parts: ['p'] }]);
 	<main>
-		<button type="button" onClick={() => rows.push({ id: 'b', label: 'B' })}>add</button>
+		<button type="button" onClick={() => rows.push({ id: 'b', label: 'B', parts: [] })}>add</button>
 		<PillTable rows={rows} />
 	</main>
 }
@@ -364,7 +409,68 @@ for (const [name, imports, tag] of [
 	test(`a row component imported ${name} builds in rows fed by a changing prop, and a row that cannot grow names its real cause`, async () => {
 		await expect(buildPage(`pill-${tag}`, files('<li><TAG label={row.label} /></li>'))).resolves.toBeUndefined();
 		await expect(
-			buildPage(`pill-${tag}-if`, files('<li>@if (open) { <b>on</b> }<TAG label={row.label} /></li>')),
+			buildPage(`pill-${tag}-beside-if`, files('<li>@if (open) { <b>on</b> }<TAG label={row.label} /></li>')),
+		).resolves.toBeUndefined();
+		await expect(
+			buildPage(`pill-${tag}-if`, files('<li>@if (open) { <TAG label={row.label} /> }</li>')),
+		).resolves.toBeUndefined();
+		await expect(
+			buildPage(
+				`pill-${tag}-if-list`,
+				files('<li>@if (open) { <div><TAG label={row.label} /><p>@for (const part of row.parts; key part) { <i>{part}</i> }</p></div> }</li>'),
+			),
 		).rejects.toThrow(/<PillTable>: This @for row holds @if/);
 	});
 }
+
+// Rows of a list that never changes, whose text the browser cannot place when the prop changes.
+const slots = `
+import Chip from './chip.tsrx';
+
+const SLOTS = [0, 1, 2, 3];
+const at = (items, slot) => items[slot] ?? '';
+
+export function Slots({ items }) @{
+	<ul>
+		@for (const slot of SLOTS; key slot) {
+			<li><Chip label={'slot'} /><Chip label={'value'} /><b>{at(items, slot)} so far</b></li>
+		}
+	</ul>
+}
+`;
+
+test('a row value a changing prop leaves stale warns with what to do, and says nothing when callers pass a fixed value', async () => {
+	const fixed: string[] = [];
+	await buildPage('stale-fixed', {
+		'slots.tsrx': slots,
+		'page.tsrx': `
+import { Slots } from './slots.tsrx';
+
+export default function Page() @{
+	<Slots items={['a', 'b']} />
+}
+`,
+	}, fixed);
+	expect(fixed.filter((message) => message.includes('ROW_VALUE_UNPAINTED'))).toEqual([]);
+	const changing: string[] = [];
+	await buildPage('stale-changing', {
+		'slots.tsrx': slots,
+		'page.tsrx': `
+import { state } from '@markless/core';
+import { Slots } from './slots.tsrx';
+
+export default function Page() @{
+	let items = state(['a', 'b']);
+	<main>
+		<button type="button" onClick={() => (items = ['c'])}>swap</button>
+		<Slots items={items} />
+	</main>
+}
+`,
+	}, changing);
+	expect(changing.filter((message) => message.includes('ROW_VALUE_UNPAINTED'))).toEqual([
+		expect.stringMatching(
+			/slots\.tsrx:\d+:\d+: <Slots>: This @for row over slot .*The prop `items` changes: <Page> in .*page\.tsrx passes it `items`, which changes\. .*(element of its own|component of its own)/s,
+		),
+	]);
+});

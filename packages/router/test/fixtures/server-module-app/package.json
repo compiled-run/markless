@@ -1,0 +1,8 @@
+{
+	"name": "markless-server-module-app",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#features/*": "./features/*"
+	}
+}

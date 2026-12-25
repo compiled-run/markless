@@ -9,7 +9,7 @@ import {
 	splitStaticGraphPath,
 } from '../../artifact-helpers/graph-paths.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
-import { resolveSharedInstanceGraphPath } from './collect-shared.ts';
+import { collectCalledSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { graphDestructureDefaultUnsupportedDiagnostic } from './diagnostics.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
@@ -25,10 +25,15 @@ export function collectDestructuredAliases(
 
 	const resolved = resolveGraphPath(
 		expressionSource(init, state.source),
-		graphBindingMap(state.graph, currentGraphScope(state)),
-		semanticAliasMap(state.graph, currentGraphScope(state)),
+		graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
+		semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
 	);
-	if (!resolved) return;
+	if (!resolved) {
+		const base = sharedInstanceSource(init, state);
+		if (base && id.type === 'ObjectPattern' && declarationKind === 'const')
+			collectSharedInstancePatternAliases(id, base, state);
+		return;
+	}
 	// Inside a handler, `let { b } = obj; b++` changes that handler's copy, never obj.b.
 	if (
 		declarationKind !== 'const' &&
@@ -93,8 +98,8 @@ export function collectWholeBindingAlias(
 	const initSource = expressionSource(init, state.source);
 	const resolved = resolveGraphPath(
 		initSource,
-		graphBindingMap(state.graph, currentGraphScope(state)),
-		semanticAliasMap(state.graph, currentGraphScope(state)),
+		graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
+		semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
 	);
 	if (!resolved) {
 		collectSharedInstancePathAlias(local, initSource, declarationKind, state);
@@ -117,6 +122,7 @@ export function collectWholeBindingAlias(
 	state.graph.aliases.push({
 		name: local.name,
 		target: graphPathSource(resolved.binding, resolved.path),
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		...sharedScope(state),
 		declarationKind,
 		sourceSpan: sourceSpan(local, state.filename),
@@ -155,6 +161,39 @@ function collectSharedInstancePathAlias(
 	});
 }
 
+// The name a body reads the instance by: the local of `const s = session()`, or `session` for the call itself.
+function sharedInstanceSource(init: AnyNode, state: WalkState): string | null {
+	if (!state.currentComponentName || state.currentFunctionSite || state.currentSharedDefinitionId)
+		return null;
+	return init.type === 'CallExpression'
+		? collectCalledSharedInstance(init, state)
+		: expressionSource(init, state.source);
+}
+
+function collectSharedInstancePatternAliases(
+	pattern: AnyNode,
+	base: string,
+	state: WalkState,
+): void {
+	for (const property of asNodes(pattern.properties)) {
+		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		if (property.type !== 'Property' || !key) continue;
+		const target = graphMemberSource(base, key);
+		const value = property.value as AnyNode | undefined;
+		if (value?.type === 'ObjectPattern') {
+			collectSharedInstancePatternAliases(value, target, state);
+			continue;
+		}
+		if (value?.type === 'AssignmentPattern') {
+			if (resolveSharedInstanceGraphPath(target, state.graph, state.currentComponentName))
+				diagnoseDefaultAlias(value, target, state);
+			continue;
+		}
+		const local = localAliasIdentifier(value);
+		if (local) collectSharedInstancePathAlias(local, target, 'const', state);
+	}
+}
+
 export function collectObjectPatternAliases(
 	pattern: AnyNode,
 	targetBase: string,
@@ -175,6 +214,7 @@ export function collectObjectPatternAliases(
 			state.graph.aliases.push({
 				name: local.name,
 				target: targetBase,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				...(propOwner
 					? {
 							bindingId,
@@ -252,6 +292,7 @@ export function collectObjectPatternAliases(
 		state.graph.aliases.push({
 			name: local.name,
 			target,
+			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...(ownedProp
 				? {
 						bindingId,
@@ -328,6 +369,7 @@ export function collectArrayPatternAliases(
 		state.graph.aliases.push({
 			name: local.name,
 			target,
+			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			...(ownedProp
 				? {
 						bindingId,
@@ -482,6 +524,7 @@ function recordDefaultedPropComputed(
 			...collectGraphDependencies(fallback, state),
 		],
 		functionSource: `() => ${target} === undefined ? (${defaultSource}) : ${target}`,
+		writtenAt: span.start,
 	});
 	state.graph.componentPropBindings.push({
 		componentId: owner.componentId,

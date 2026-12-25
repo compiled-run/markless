@@ -1,0 +1,10 @@
+{
+	"extends": "./tsconfig.json",
+	"contentMappers": [
+		{
+			"package": "@tsrx/content-mapper",
+			"extensions": [".tsrx"],
+			"options": { "compiler": "@markless/compiler/editor-strict" }
+		}
+	]
+}

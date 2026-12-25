@@ -8,7 +8,7 @@ import { type Page } from '@playwright/test';
 import { resolve } from 'pathe';
 import { afterEach, describe, expect, test } from 'vitest';
 import { marklessBuildManifestPath } from '../src/build/build-manifests.ts';
-import { runtimeModuleIdFromOrigin } from '../src/build/bundle-graph.ts';
+import { runtimeModuleIdsOf } from '../src/build/bundle-graph.ts';
 import { MARKLESS_INTERACTION_CLOSURES } from '../src/build/chunking.ts';
 import { readInteractionClosuresAsset } from '../src/build/interaction-closures.ts';
 import { lazyRenderDataEntryId, servedRenderDataEntryId } from '../src/transform.ts';
@@ -88,7 +88,11 @@ async function serve(fixture: string, options: { clientHead?: boolean } = {}): P
 function rows(page: Page) {
 	return page.evaluate(() =>
 		[...document.querySelectorAll('li')].map((row) => {
-			const state = row.classList.contains('chosen') ? 'chosen' : row.classList.contains('idle') ? 'idle' : '?';
+			const state = row.classList.contains('chosen')
+				? 'chosen'
+				: row.classList.contains('idle')
+					? 'idle'
+					: '?';
 			return `${row.dataset.slug}:${state}:${row.querySelector('.flag')?.textContent}:${row.querySelector('.mark')?.textContent}`;
 		}),
 	);
@@ -114,10 +118,14 @@ async function exerciseOuterReads(url: string, ready: (page: Page) => Promise<vo
 
 		await page.click('li[data-slug="b"] .choose');
 		await expect.poll(() => page.textContent('#chosen')).toBe('b');
-		await expect.poll(() => rows(page)).toEqual(['a:idle:off:B', 'b:chosen:on:B', 'c:idle:off:B']);
+		await expect
+			.poll(() => rows(page))
+			.toEqual(['a:idle:off:B', 'b:chosen:on:B', 'c:idle:off:B']);
 
 		await page.click('#choose-c');
-		await expect.poll(() => rows(page)).toEqual(['a:idle:off:C', 'b:idle:off:C', 'c:chosen:on:C']);
+		await expect
+			.poll(() => rows(page))
+			.toEqual(['a:idle:off:C', 'b:idle:off:C', 'c:chosen:on:C']);
 
 		await page.click('#append');
 		await expect
@@ -156,12 +164,18 @@ const titles = (page: Page, shelf: number) =>
 async function leftOutOfThePage(): Promise<{ files: Set<string>; runtime: string[] }> {
 	const asset = readInteractionClosuresAsset(
 		await readFile(
-			marklessBuildManifestPath(resolve(componentRows, 'dist'), MARKLESS_INTERACTION_CLOSURES),
+			marklessBuildManifestPath(
+				resolve(componentRows, 'dist'),
+				MARKLESS_INTERACTION_CLOSURES,
+			),
 			'utf8',
 		),
 	);
 	const routeFiles = new Set(
-		asset.routes.flatMap((route) => [...(route.files?.firstUse ?? []), ...(route.files?.render ?? [])]),
+		asset.routes.flatMap((route) => [
+			...(route.files?.firstUse ?? []),
+			...(route.files?.render ?? []),
+		]),
 	);
 	const files = new Set<string>();
 	const runtime: string[] = [];
@@ -169,8 +183,7 @@ async function leftOutOfThePage(): Promise<{ files: Set<string>; runtime: string
 		if (packFiles.some((file) => routeFiles.has(file))) continue;
 		for (const file of packFiles) files.add(`/${file}`);
 		for (const id of asset.packs[name] ?? []) {
-			const runtimeId = runtimeModuleIdFromOrigin(resolve(componentRows, id));
-			if (runtimeId) runtime.push(runtimeId);
+			runtime.push(...runtimeModuleIdsOf(resolve(componentRows, id)));
 		}
 	}
 	return { files, runtime };
@@ -246,14 +259,19 @@ function holdIdle() {
 	const held: Array<() => void> = ((globalThis as HeldIdle).__heldIdle = []);
 	Object.defineProperty(Element.prototype, '__mClock', {
 		configurable: true,
-		get: () => ({ frame: (run: () => void) => requestAnimationFrame(run), idle: (run: () => void) => held.push(run) }),
+		get: () => ({
+			frame: (run: () => void) => requestAnimationFrame(run),
+			idle: (run: () => void) => held.push(run),
+		}),
 	});
 	globalThis.requestIdleCallback = ((run: IdleRequestCallback) =>
-		held.push(() => run({ didTimeout: false, timeRemaining: () => 50 }))) as typeof requestIdleCallback;
+		held.push(() =>
+			run({ didTimeout: false, timeRemaining: () => 50 }),
+		)) as typeof requestIdleCallback;
 }
 
 async function drainIdle(page: Page) {
-	for (let quiet = 0; quiet < 3; ) {
+	for (let quiet = 0; quiet < 3;) {
 		const ran = await page.evaluate(() => {
 			const due = (globalThis as HeldIdle).__heldIdle.splice(0);
 			for (const run of due) run();
@@ -268,12 +286,18 @@ async function drainIdle(page: Page) {
 async function routePackRenderData(): Promise<{ served: boolean; whole: boolean }> {
 	const asset = readInteractionClosuresAsset(
 		await readFile(
-			marklessBuildManifestPath(resolve(componentRows, 'dist'), MARKLESS_INTERACTION_CLOSURES),
+			marklessBuildManifestPath(
+				resolve(componentRows, 'dist'),
+				MARKLESS_INTERACTION_CLOSURES,
+			),
 			'utf8',
 		),
 	);
 	const routeFiles = new Set(
-		asset.routes.flatMap((route) => [...(route.files?.firstUse ?? []), ...(route.files?.render ?? [])]),
+		asset.routes.flatMap((route) => [
+			...(route.files?.firstUse ?? []),
+			...(route.files?.render ?? []),
+		]),
 	);
 	const inRoutePacks = new Set(
 		Object.entries(asset.packs).flatMap(([name, ids]) =>
@@ -290,37 +314,45 @@ async function routePackRenderData(): Promise<{ served: boolean; whole: boolean 
 // The row mint leaves the page's render data to the first row build: a press that adds a component row
 // evaluates it from the pack the page already loaded, right after load or once the page is idle, and fetches no script.
 for (const path of Object.keys(renderDataPaths) as RenderDataPath[])
-test(`a component row added right after load or once the page is idle fetches no script (${path} render data)`, async () => {
-	const url = await serveComponentRows(path);
-	expect(await routePackRenderData()).toEqual(
-		path === 'served' ? { served: true, whole: false } : { served: false, whole: true },
-	);
-	const browser = await launchBrowser();
-	try {
-		for (const idle of ['held', 'reached'] as const) {
-			const page = await browser.newPage();
-			const errors: string[] = [];
-			page.on('pageerror', (error) => errors.push(error.message));
-			await page.addInitScript(holdIdle);
-			await page.goto(url, { waitUntil: 'networkidle' });
-			const afterLoad: string[] = [];
-			page.on('request', (request) => {
-				if (request.resourceType() === 'script') afterLoad.push(new URL(request.url()).pathname);
-			});
-			// Held, no idle callback has run when the press arrives.
-			if (idle === 'reached') await drainIdle(page);
-			await page.locator('[data-add-shelf]').click();
-			await expect.poll(() => page.locator('section[data-shelf]').count()).toBe(3);
-			await expect.poll(() => titles(page, 2), { timeout: 10_000 }).toEqual(['Dune', 'Emma']);
-			await page.locator('section[data-shelf="2"] [data-toggle]').click();
-			await expect
-				.poll(() => page.locator('section[data-shelf="2"] [data-detail]').textContent())
-				.toBe('Filter: e');
-			await page.waitForLoadState('networkidle');
-			expect({ path, idle, errors, afterLoad }).toEqual({ path, idle, errors: [], afterLoad: [] });
-			await page.close();
+	test(`a component row added right after load or once the page is idle fetches no script (${path} render data)`, async () => {
+		const url = await serveComponentRows(path);
+		expect(await routePackRenderData()).toEqual(
+			path === 'served' ? { served: true, whole: false } : { served: false, whole: true },
+		);
+		const browser = await launchBrowser();
+		try {
+			for (const idle of ['held', 'reached'] as const) {
+				const page = await browser.newPage();
+				const errors: string[] = [];
+				page.on('pageerror', (error) => errors.push(error.message));
+				await page.addInitScript(holdIdle);
+				await page.goto(url, { waitUntil: 'networkidle' });
+				const afterLoad: string[] = [];
+				page.on('request', (request) => {
+					if (request.resourceType() === 'script')
+						afterLoad.push(new URL(request.url()).pathname);
+				});
+				// Held, no idle callback has run when the press arrives.
+				if (idle === 'reached') await drainIdle(page);
+				await page.locator('[data-add-shelf]').click();
+				await expect.poll(() => page.locator('section[data-shelf]').count()).toBe(3);
+				await expect
+					.poll(() => titles(page, 2), { timeout: 10_000 })
+					.toEqual(['Dune', 'Emma']);
+				await page.locator('section[data-shelf="2"] [data-toggle]').click();
+				await expect
+					.poll(() => page.locator('section[data-shelf="2"] [data-detail]').textContent())
+					.toBe('Filter: e');
+				await page.waitForLoadState('networkidle');
+				expect({ path, idle, errors, afterLoad }).toEqual({
+					path,
+					idle,
+					errors: [],
+					afterLoad: [],
+				});
+				await page.close();
+			}
+		} finally {
+			await browser.close();
 		}
-	} finally {
-		await browser.close();
-	}
-}, 180_000);
+	}, 180_000);

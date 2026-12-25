@@ -221,6 +221,8 @@ export type DomJournalEntry =
 			readonly locator: string;
 			readonly name: string;
 			readonly value: unknown;
+			/** On a form control's own property: the value it paints, when that can be a loaded one. */
+			readonly graphNodeId?: string;
 	  }
 	| {
 			readonly type: 'insertRange';
@@ -394,6 +396,8 @@ export type RuntimeGraph = {
 	/** Code outside the graph changed the value at `path` in place; everything reading it updates. */
 	readonly changed: (change: RuntimeGraphChange) => void;
 	readonly subscribe: (subscription: RuntimeGraphSubscription) => () => void;
+	/** Whether a value was ever stored for `graphNodeId`, `undefined` included. */
+	readonly holds?: (graphNodeId: string) => boolean;
 	/** How many subscriptions are registered on `graphNodeId`. */
 	readonly subscriptionCount?: (graphNodeId: string) => number;
 	/**
@@ -552,6 +556,8 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	// The pass from its scheduling until it lands.
 	let pass: { readonly landed: Promise<void>; readonly start: () => void } | undefined;
 	let flushHolds = 0;
+	let flushReleased: (() => void) | undefined;
+	const nextRelease = () => new Promise<void>((resolve) => (flushReleased = resolve));
 	const moveFlush = (to: FlushPhase): void => {
 		if (import.meta.env?.DEV) assertFlushMove(flushPhase, to);
 		flushPhase = to;
@@ -559,7 +565,9 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	const hasPendingFlush = () => flushPhase !== FLUSH_IDLE || dirtyPaths.length > 0;
 
 	for (const cell of input.cells) {
-		cells.set(cell.graphNodeId, cell.value);
+		// A derived value listed without one stays unseeded, so `write` sees its first `undefined`.
+		if (cell.value !== undefined || !computedNodes.has(cell.graphNodeId))
+			cells.set(cell.graphNodeId, cell.value);
 		if (cell.readInitializer) readInitializers.set(cell.graphNodeId, cell.readInitializer);
 	}
 
@@ -766,9 +774,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 		flush() {
 			return flush();
 		},
-		isQuiet() {
-			return quietDepth > 0;
-		},
+		isQuiet: () => quietDepth > 0,
 		hasPendingFlush() {
 			return hasPendingFlush();
 		},
@@ -817,12 +823,15 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 	const landCommit = async (commit: RuntimeGraphCommit): Promise<void> => commit();
 
 	const runFlush = async (): Promise<void> => {
+		const holdsAtStart = flushHolds;
 		moveFlush(FLUSH_RUNNING);
 
 		try {
 			try {
 				// The runs arm-owned values deferred start last, and what they dirty lands in this pass.
 				while (dirtyPaths.length > 0 || (asyncPlane?.startWritten?.(true), dirtyPaths.length > 0)) {
+					// A hold taken since this pass started covers writes the pass would otherwise paint without the rest.
+					while (flushHolds > holdsAtStart) await nextRelease();
 					asyncPlane?.startWritten?.();
 					if (plane) paint(() => plane.recomputeSubscribed());
 					const pending = dirtyPaths.splice(0);
@@ -863,6 +872,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 						// The next round's code and the journal's own load first, so the journal paints in the task these commits do.
 						const waits = [...codeThePassWaitsOn(), ...codeTheJournalWaitsOn()];
 						if (waits.length > 0) await Promise.all(waits.map((code) => code.then(undefined, () => {})));
+						while (flushHolds > holdsAtStart) await nextRelease();
 						const landing = paint(() => commits.map((commit) => landCommit(commit)));
 						await notifyJournalListeners();
 						for (const landed of await Promise.allSettled(landing))
@@ -980,18 +990,14 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return outcome.result;
 		},
 		changed: ({ graphNodeId, path }) => markDirtyPath(graphNodeId, path),
-		asyncPlane() {
-			return asyncPlane;
-		},
+		asyncPlane: () => asyncPlane,
 		markQuietStart() {
 			quietDepth++;
 		},
 		markQuietEnd() {
 			quietDepth = Math.max(0, quietDepth - 1);
 		},
-		isQuiet() {
-			return quietDepth > 0;
-		},
+		isQuiet: () => quietDepth > 0,
 		defineAsyncComputed(asyncComputed, factory, held) {
 			const id = asyncComputed.graphNodeId;
 			if (asyncPlane?.nodes.has(id) || cells.has(id)) return false;
@@ -1013,6 +1019,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 				held = undefined;
 			};
 		},
+		holds: (id) => cells.has(id),
 		subscriptionCount: (graphNodeId) => subscriptionsByNode.get(graphNodeId)?.length ?? 0,
 		pullBeforeRead(graphNodeId, pull) {
 			// The pull writes the node itself, so the initializer answers what it held before.
@@ -1054,6 +1061,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return () => {
 				if (!held) return;
 				held = false;
+				flushReleased?.();
 				if (!--flushHolds && (flushPhase === FLUSH_SCHEDULED || flushPhase === FLUSH_REARMED))
 					queueMicrotask(runScheduledFlush);
 			};

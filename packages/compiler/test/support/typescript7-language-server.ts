@@ -106,7 +106,17 @@ export class TypeScript7LanguageServer {
 			capabilities: {
 				workspace: { configuration: true },
 				textDocument: {
-					completion: { completionItem: { snippetSupport: true } },
+					// What VS Code sends: without resolveSupport the server offers no automatic imports.
+					completion: {
+						contextSupport: true,
+						completionItem: {
+							snippetSupport: true,
+							labelDetailsSupport: true,
+							resolveSupport: { properties: ['documentation', 'detail', 'additionalTextEdits'] },
+						},
+						completionList: { itemDefaults: ['commitCharacters', 'editRange', 'data'] },
+					},
+					definition: { linkSupport: true },
 					hover: { contentFormat: ['markdown'] },
 				},
 			},
@@ -216,6 +226,27 @@ export class TypeScript7LanguageServer {
 		if (!item) return '';
 		const resolved = await this.#request('completionItem/resolve', item);
 		return String(resolved?.detail ?? item.detail ?? '');
+	}
+
+	/** The text edits accepting the completion `label` makes elsewhere in the file, such as its import. */
+	async completionEdits(
+		file: string,
+		position: LspPosition,
+		label: string,
+	): Promise<Array<{ line: number; newText: string }>> {
+		const result = await this.#request('textDocument/completion', {
+			textDocument: { uri: pathToFileURL(file).href },
+			position,
+			context: { triggerKind: 1 },
+		});
+		const items: any[] = Array.isArray(result) ? result : (result?.items ?? []);
+		const item = items.find((candidate) => candidate.label === label);
+		if (!item) return [];
+		const resolved = await this.#request('completionItem/resolve', item);
+		return (resolved?.additionalTextEdits ?? []).map((edit: any) => ({
+			line: edit.range.start.line,
+			newText: edit.newText,
+		}));
 	}
 
 	/** Where go to definition lands from `position`, as file path and LSP range start. */

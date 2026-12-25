@@ -152,7 +152,8 @@ test("a child's answer goes through the table's forwarded rows, and a bound row 
 		}),
 		(symbolId: string) => `local ${symbolId}`,
 		(...args: unknown[]) => ({ rebound: args.filter((arg) => typeof arg === 'string') }),
-		async (loaded: unknown, forwarded: unknown, prefix: string) => ({
+		async (loaded: unknown, forwarded: unknown, prefix: string, _local: unknown, asked: string) => ({
+			asked,
 			forwarded,
 			prefix,
 			child: await loaded,
@@ -161,6 +162,7 @@ test("a child's answer goes through the table's forwarded rows, and a bound row 
 	) as (symbolId: string) => unknown;
 
 	expect(await route('c0:c0:symbol:0')).toEqual({
+		asked: 'c0:symbol:0',
 		forwarded: '0',
 		prefix: 'c0:',
 		child: '/list.tsrx c0:symbol:0',
@@ -169,4 +171,44 @@ test("a child's answer goes through the table's forwarded rows, and a bound row 
 		rebound: ['local bound:symbol%3A0:1', 'c1:', 'bound:symbol%3A0:1'],
 	});
 	expect(await route('c1:symbol:4')).toBe('/own.tsrx symbol:4');
+});
+
+test('a symbol that needs it is told the path its component stands at in its own file', () => {
+	const source = emitSymbolRouteTable({
+		routes: [
+			{ prefix: 'c0:' },
+			{ prefix: 'c1:', importSource: './self.tsrx', selfRecursive: true },
+			{ prefix: 'c2:', importSource: './other.tsrx' },
+		],
+		functionName: 'route',
+		fallbackName: 'local',
+		reboundName: 'rebound',
+		ownerFilePathSymbols: ['symbol:1'],
+	})
+		.replace(/^import .*$/gm, '')
+		.replace(/\bimport\(/g, 'load(');
+	const asked: unknown[][] = [];
+	const route = new Function(
+		'load',
+		'local',
+		'routeOwnerFilePath',
+		'routeWhenLoaded',
+		`${source}\nreturn route;`,
+	)(
+		(file: string) => ({ loadSymbol: (...args: unknown[]) => void asked.push([file, ...args]) }),
+		(symbolId: string) => symbolId,
+		(symbolId: string, path: string) => `${symbolId} at ${path || 'its root'}`,
+		(mod: unknown, use: (mod: unknown) => unknown) => use(mod),
+	) as (symbolId: string, consumed?: string, above?: string) => unknown;
+
+	expect(route('symbol:1')).toBe('symbol:1 at its root');
+	expect(route('c0:symbol:1')).toBe('symbol:1 at c0:');
+	expect(route('c0:symbol:2')).toBe('symbol:2');
+	expect(route('c0:symbol:1', '', 'c1:')).toBe('symbol:1 at c1:c0:');
+	route('c0:c1:symbol:1');
+	route('c0:c2:symbol:1');
+	expect(asked).toEqual([
+		['./self.tsrx', 'symbol:1', '', 'c0:c1:'],
+		['./other.tsrx', 'symbol:1', '', ''],
+	]);
 });

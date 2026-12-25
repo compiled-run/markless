@@ -58,3 +58,37 @@ test('the same arm without a stateful component keeps its records per arm', asyn
 			.armRecords?.[0]?.domUpdates.map((update) => update.graphNodeId),
 	).toContain('state:total');
 });
+
+const inTry = (body: string) => `@try { <div>${body}</div> } @pending { <p>Loading</p> }`;
+test.each([
+	['@if', '@if (admin) { <p title={order.id}><i>{order.title}</i><Label /></p> }'],
+	['@switch', `@switch (admin) { @case true: { <p title={order.id}><i>{order.title}</i><Label /></p> } @default: { <p>No</p> } }`],
+	['@if in another', '@if (admin) { <div>@if (admin) { <p title={order.id}><i>{order.title}</i><Label /></p> }</div> }'],
+])('what a component stands beside in an %s only the server decides keeps its records in the flat streams', async (_, arm) => {
+	const compile = async (markup: string) =>
+		(
+			await compileTsrxModule({
+				filename: 'src/Page.tsrx',
+				source: `import { computed } from '@markless/core';
+import { load } from './load.ts';
+function Label() @{
+	<small>label</small>
+}
+export default function Page({ http }) @{
+	const admin = http.request.headers.get('x-role') === 'admin';
+	const order = computed(async () => load());
+	<main>${inTry(markup)}</main>
+}
+`,
+				symbols: [],
+			})
+		).protocolView;
+	const beside = (await compile(arm)).domUpdates;
+	expect(beside.map((update) => [update.target.kind, update.path.at(-1)]).sort()).toEqual([
+		['attribute', 'id'],
+		['text', 'title'],
+	]);
+	expect(beside.every((update) => update.symbolId)).toBe(true);
+	// With no component the arm keeps its own records, and the flat streams none.
+	expect((await compile(arm.replace('<Label />', ''))).domUpdates).toEqual([]);
+});

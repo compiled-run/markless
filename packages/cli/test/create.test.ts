@@ -432,7 +432,6 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 		dev: 'vp dev',
 		fmt: 'vp fmt',
 		lint: 'vp lint',
-		postinstall: "node -e \"import('@tsrx/oxc/compat').then((oxc) => oxc.setupCompatibility())\"",
 		preview: 'vp preview',
 		test: 'vp test run',
 		'test:watch': 'vp test',
@@ -446,7 +445,6 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(packageJson.dependencies).not.toHaveProperty('nitro');
 	expect(Object.keys(packageJson.devDependencies ?? {}).toSorted()).toEqual([
 		'@markless/compiler',
-		'@markless/typescript-plugin',
 		'@tsrx/content-mapper',
 		'@tsrx/oxc',
 		'typescript',
@@ -690,7 +688,7 @@ test('scaffolded manifests pin every dependency to an exact version, @markless t
 			expect(appManifest.dependencies['@markless/router']).toBe(expectedRange);
 			expect(appManifest.devDependencies['@markless/analyzer']).toBeUndefined();
 			expect(appManifest.devDependencies['@markless/compiler']).toBe(expectedRange);
-			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBe(expectedRange);
+			expect(appManifest.devDependencies['@markless/typescript-plugin']).toBeUndefined();
 			for (const [name, range] of [
 				...Object.entries(appManifest.dependencies),
 				...Object.entries(appManifest.devDependencies),
@@ -718,16 +716,57 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 	};
 
 	// The alias installs under vite-plus-core's own version, outside the exact vite peer the router and bundler declare:
-	// npm refuses the install unless the override names it; pnpm's rule lives in pnpm-workspace.yaml.
+	// npm refuses the install unless the override names it, written out because npm 10 cannot follow `$vite`; pnpm's rule lives in pnpm-workspace.yaml.
 	expect(manifest.devDependencies.vite).toMatch(/^npm:@voidzero-dev\/vite-plus-core@/);
-	expect(manifest.overrides).toEqual({ vite: '$vite' });
+	expect(manifest.overrides).toMatchObject({ vite: manifest.devDependencies.vite });
 	// pnpm 12 ignores the `pnpm` field and warns about it on every command.
 	expect(manifest.pnpm).toBeUndefined();
 });
 
+const TSRX_OXC = 'npm:@tsrx/oxc@0.25.0';
+const VITE = 'npm:@voidzero-dev/vite-plus-core@1.3.0';
+
+test('an app of its own names the .tsrx linter where its package manager reads overrides, with no postinstall', async () => {
+	const linters = { oxfmt: TSRX_OXC, oxlint: TSRX_OXC };
+	const cases = [
+		['npm/11.6.2', 'node', { overrides: { ...linters, vite: VITE } }],
+		['bun/1.3.14', 'bun', { overrides: linters }],
+		['yarn/4.17.1', 'node', { overrides: { vite: VITE }, resolutions: linters }],
+		['pnpm/12.29.0', 'node', { overrides: { vite: VITE } }],
+	] as const;
+	for (const [userAgent, format, settings] of cases) {
+		const root = await makeWorkspace();
+		await new CreateProgram().run(
+			['app', '--yes', '--format', format, '--no-install', '--no-git', '--agents', 'none'],
+			runtime(root, { env: { npm_config_user_agent: userAgent } }),
+		);
+		const { overrides, resolutions, scripts } = JSON.parse(
+			await readFile(join(root, 'app/package.json'), 'utf-8'),
+		) as Record<string, Record<string, string>>;
+		expect({ overrides, resolutions }, userAgent).toEqual(settings);
+		expect(scripts, userAgent).not.toHaveProperty('postinstall');
+	}
+});
+
+test('an app inside a workspace sets up the .tsrx linter itself, because only the root is read for overrides', async () => {
+	const root = await makeWorkspace();
+	await writeFiles(root, {
+		'package.json': '{ "name": "host", "private": true, "workspaces": ["packages/*"] }\n',
+	});
+	await new CreateProgram().run(
+		['packages/app', '--yes', '--no-install', '--no-git', '--agents', 'none'],
+		runtime(root, { env: { npm_config_user_agent: 'npm/11.6.2' } }),
+	);
+	const manifest = JSON.parse(
+		await readFile(join(root, 'packages/app/package.json'), 'utf-8'),
+	) as { scripts: Record<string, string>; overrides: Record<string, string> };
+	expect(manifest.scripts.postinstall).toContain('setupCompatibility()');
+	expect(manifest.overrides).toEqual({ vite: VITE });
+});
+
 test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing pnpm reads', async () => {
 	const cases = [
-		['pnpm/12.29.0 npm/? node/v24.15.0', "overrides:\n  'vite:peer': '*'\n"],
+		['pnpm/12.29.0 npm/? node/v24.15.0', "  'vite:peer': '*'\n"],
 		['pnpm/12.16.0 npm/? node/v24.15.0', 'peerDependencyRules:\n  allowAny:\n    - vite\n'],
 		['pnpm/10.33.2 npm/? node/v24.15.0', 'peerDependencyRules:\n  allowAny:\n    - vite\n'],
 	] as const;
@@ -740,7 +779,7 @@ test('a pnpm app gets its own pnpm-workspace.yaml in the syntax the installing p
 		await expect(
 			readFile(join(root, 'pnpm-app/pnpm-workspace.yaml'), 'utf-8'),
 			userAgent,
-		).resolves.toBe(settings);
+		).resolves.toBe(`overrides:\n  oxfmt: ${TSRX_OXC}\n  oxlint: ${TSRX_OXC}\n${settings}`);
 	}
 
 	const root = await makeWorkspace();
@@ -1404,6 +1443,44 @@ test('scaffolding the frameless shape installs only the new app', async () => {
 	await expect(exists(join(root, 'pnpm-lock.yaml'))).resolves.toBe(false);
 	await expect(exists(join(root, 'nested/newapp/package.json'))).resolves.toBe(true);
 	expect(stdoutWrites.join('')).toContain('is not one of its members');
+});
+
+test('installs into a workspace with a fixed npm where the running npm would stop with an error', async () => {
+	const root = await makeWorkspace();
+	await writeFiles(root, { 'package.json': hostManifest(['packages/*']) });
+	const npm = (version: string) => ({
+		...lane('npm'),
+		userAgent: `npm/${version} node/v22.22.0`,
+	});
+	const fixed = { command: 'npx', args: ['--yes', 'npm@11.21.3', 'install'] };
+
+	for (const version of ['10.9.4', '11.5.2']) {
+		const member = await runThroughCli(root, npm(version), `packages/member-${version}`);
+		expect(member.spawnCalls, version).toMatchObject([{ ...fixed, cwd: member.targetDir }]);
+		expect(member.stdoutWrites[0]).toContain(`npm ${version} stops with an error`);
+
+		const joined = await runThroughCli(root, npm(version), `joined-${version}`, [
+			'--workspace',
+		]);
+		expect(joined.spawnCalls, version).toMatchObject([{ ...fixed, cwd: root }]);
+
+		const later = await runThroughCli(root, npm(version), `packages/later-${version}`, [
+			'--no-install',
+		]);
+		expect(later.spawnCalls).toEqual([]);
+		expect(later.stdoutWrites.join('')).toContain('npx npm@11.21.3 install');
+
+		const alone = await runThroughCli(root, npm(version), `apart/alone-${version}`);
+		expect(alone.spawnCalls).toMatchObject([
+			{ command: 'npm', args: ['install', '--workspaces=false'] },
+		]);
+	}
+
+	for (const version of ['11.6.0', '12.0.1']) {
+		const member = await runThroughCli(root, npm(version), `packages/member-${version}`);
+		expect(member.spawnCalls, version).toMatchObject([{ command: 'npm', args: ['install'] }]);
+		expect(member.stdoutWrites.join('')).not.toContain('npx');
+	}
 });
 
 test('leaves the install command alone when there is no enclosing workspace', () => {

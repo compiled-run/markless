@@ -197,20 +197,64 @@ test('a @for projected into a hole the child does not repeat raises no refusal',
 });
 
 // A sibling the CONSUMER writes before the loop, inside the same children, is
-// counted from the projection chunk. A plain element counts as one; a component
-// part's element count is only known while rendering, so `rowStartOffset` comes
-// out 'unknown' and `resumableKeyedRepeats` (protocol-view.ts) drops the record
-// rather than pair a key with the wrong element. The rows the server sent then
-// render and never grow, and nothing says so. Red until the prefix is counted
-// (or the drop is announced).
-test.fails('a part written before a projected repeat leaves the repeat in the protocol view', async () => {
-	const consumer = await compileConsumer(
-		holes[0]!,
-		'identifier',
-		`<Panel data-lead="">lead</Panel>
-			${constructs['@for']}`,
-	);
-	expect(consumer.protocolView.keyedRepeats ?? []).toHaveLength(1);
+// counted from the projection chunk. A plain element counts as one. How many an
+// @if or a component part renders only the render knows, so the rows are placed
+// from the end of the child's element instead: what the children hold behind
+// the loop, and what the child renders behind the hole.
+const lead = {
+	'an @if': `@if (box.open) { <p>open</p> }`,
+	'a part': `<Panel data-lead="">lead</Panel>`,
+	'another list': `@for (const row of box.rows; key row.id) { <b>{row.id}</b> }`,
+} as const;
+const tailed = `export function Panel({ children, ...rest }) @{
+	<ol {...rest} ui-panel="">{children}<li>foot</li><li>end</li></ol>
+}`;
+
+for (const [name, sibling] of Object.entries(lead)) {
+	test(`rows behind ${name} in a component's children are placed from the end of the child's element`, async () => {
+		const consumer = await compileConsumer(holes[0]!, 'identifier', `${sibling}
+			${constructs['@for']}`);
+		const repeat = consumer.protocolView.keyedRepeats?.at(-1);
+		expect(repeat?.parentHostNodeId).toBe('c0:h0');
+		expect(repeat?.rowEndOffset).toBe(0);
+	});
+}
+
+test('what the children hold behind the rows and what the child renders behind the hole are both counted', async () => {
+	const consumer = await compileConsumer({ ...holes[0]!, child: tailed }, 'identifier', `${lead['an @if']}
+		${constructs['@for']}
+		<p>after</p>`);
+	expect(consumer.protocolView.keyedRepeats?.at(-1)?.rowEndOffset).toBe(3);
+});
+
+test('rows behind an @if under the consumer’s own element inside the projection are placed from its end', async () => {
+	const consumer = await compileConsumer(holes[0]!, 'identifier', `<ul>${lead['an @if']}${constructs['@for']}<li>last</li></ul>`);
+	const repeat = consumer.protocolView.keyedRepeats?.at(-1);
+	expect(repeat?.parentHostNodeId).toBe('h1');
+	expect(repeat?.rowEndOffset).toBe(1);
+});
+
+test('rows between two siblings only the render can count are refused by name, not dropped', async () => {
+	const consumer = await compileConsumer(holes[0]!, 'identifier', `${lead['an @if']}${constructs['@for']}${lead['an @if']}`);
+	expect(consumer.publicRenderPlan.diagnostics.map((entry) => entry.code)).toContain('MARKLESS_KEYED_REPEAT_ROWS_UNPLACED');
+});
+
+const optionalHeading = (tail: string) => `export function Panel({ children, on }) @{
+	<section>@if (on) { <h2>heading</h2> }{children}${tail}</section>
+}`;
+
+test('rows behind something only the render can count in the child are placed in its element, from the end', async () => {
+	const consumer = await compileConsumer({ ...holes[0]!, child: optionalHeading('<p>foot</p>') }, 'identifier', constructs['@for']);
+	const repeat = consumer.protocolView.keyedRepeats?.at(-1);
+	expect(repeat?.parentHostNodeId).toBe('c0:h0');
+	expect(repeat?.rowEndOffset).toBe(1);
+	expect(consumer.publicRenderPlan.diagnostics).toEqual([]);
+});
+
+test('rows the child itself leaves uncounted on both sides are refused by name', async () => {
+	const child = optionalHeading('@if (on) { <p>foot</p> }');
+	const consumer = await compileConsumer({ ...holes[0]!, child }, 'identifier', constructs['@for']);
+	expect(consumer.publicRenderPlan.diagnostics.map((entry) => entry.code)).toEqual(['MARKLESS_KEYED_REPEAT_ROWS_UNPLACED']);
 });
 
 test('a plain element written before a projected repeat stands in front of the rows', async () => {

@@ -4,7 +4,7 @@ import type { markless } from '@markless/bundler/vite';
 import type { MarklessRouterOptions } from '../../src/vite/index.ts';
 import { takeBuildSlot } from './build-slots.ts';
 
-export { holdBuildSlot } from './build-slots.ts';
+export { holdBuildSlot, waitForBuildSlotBeforeEachTest } from './build-slots.ts';
 
 /** The JSON-serializable part of a fixture's `createBuilder` config. */
 export type FixtureBuild = {

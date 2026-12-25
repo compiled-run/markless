@@ -21,9 +21,8 @@ import {
 	matchRouteManifest,
 	type RouteManifest,
 } from '@markless/router';
-import { iconSourceTransform, type IconsOptions } from '@markless/icons/vite';
 import type { NativeAppPayload, NativeViewPayload } from '@markless/serializer';
-import { uiIconsOptions } from '@markless/ui-tools';
+import { ui, type UiOptions } from '@markless/ui/vite';
 import { NATIVE_APP_VERSION, NATIVE_NOT_FOUND_ROUTE } from '@markless/serializer/native-view';
 import {
 	booleanCellsOf,
@@ -140,7 +139,31 @@ const withJsonModules = (read: ReadModule | undefined): ReadModule | undefined =
 
 /** Compiles one `.tsrx` module through the real compiler, then lowers its analysis to the native view payload. */
 /** What the web build's `ui()` plugin does to each source before markless compiles it: icon tags become inline `<svg>`. */
-export type NativeSourceTransform = ReturnType<typeof iconSourceTransform>;
+export type NativeSourceTransform = (
+	code: string,
+	filename: string,
+) => Promise<{ code: string | undefined; warnings: string[] }>;
+
+type IconsOptions = Exclude<UiOptions['icons'], false | undefined>;
+type TransformHandler = (
+	this: { warn(message: string): void; info(message: string): void },
+	code: string,
+	id: string,
+) => Promise<{ code: string } | undefined>;
+
+/** The app's own `ui()` plugin run without Vite, so a phone build rewrites icon tags exactly as the web build does. */
+const uiPluginTransform = (icons?: IconsOptions): NativeSourceTransform => {
+	const handler = (ui({ icons }).transform as { handler: TransformHandler }).handler;
+	return async (code, filename) => {
+		const warnings: string[] = [];
+		const result = await handler.call(
+			{ warn: (message) => warnings.push(message), info: () => {} },
+			code,
+			filename,
+		);
+		return { code: result?.code, warnings };
+	};
+};
 
 let uiIcons: NativeSourceTransform | undefined;
 /** `ui()`'s icons, as an app's web build applies them unless its config turns them off; one per process, so packs load once. */
@@ -150,8 +173,8 @@ const sourceTransformOf = (icons: false | IconsOptions | NativeSourceTransform |
 		: typeof icons === 'function'
 			? icons
 			: icons
-				? iconSourceTransform(uiIconsOptions(icons))
-				: (uiIcons ??= iconSourceTransform(uiIconsOptions()));
+				? uiPluginTransform(icons)
+				: (uiIcons ??= uiPluginTransform());
 
 const transformed = async (
 	module: { readonly filename: string; readonly source: string },

@@ -6,7 +6,10 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadProjectGraph } from '../../packages/analyzer/test-support/project-graph.ts';
+import {
+	isVersionOnlyManifestChange,
+	loadProjectGraph,
+} from '../../packages/analyzer/test-support/project-graph.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const NODE_PROJECT = 'node';
@@ -68,13 +71,40 @@ const testsInTree = (paths, { include, exclude }) =>
 			!exclude.some((glob) => matchesGlob(path, glob)),
 	);
 
-async function select(changed, withHeavy) {
+/** `git show <rev>:<path>`, or null when the path is absent at that revision. */
+const showAt = (rev, path) => {
+	try {
+		return execFileSync('git', ['-C', repoRoot, 'show', `${rev}:${path}`], {
+			encoding: 'utf8',
+			maxBuffer: 1 << 30,
+			stdio: ['ignore', 'pipe', 'ignore'],
+		});
+	} catch {
+		return null;
+	}
+};
+
+/** The changed package.json files whose parsed before and after differ only in their top-level version. */
+const versionOnlyManifests = (changed, before, after) =>
+	new Set(
+		changed.filter(
+			(path) =>
+				matchesGlob(path, '**/package.json') &&
+				isVersionOnlyManifestChange(before(path), after(path)),
+		),
+	);
+
+async function select(changed, withHeavy, sources) {
 	const started = performance.now();
 	const [{ graph, buildMs, fileCount }, project] = await Promise.all([
 		loadProjectGraph(repoRoot),
 		nodeProjectTests(),
 	]);
-	const selection = graph.affectedTests(changed, project.files);
+	const selection = graph.affectedTests(changed, project.files, {
+		versionOnlyManifests: sources
+			? versionOnlyManifests(changed, sources.before, sources.after)
+			: undefined,
+	});
 	const heavy = withHeavy ? new Set() : heavyTests();
 	const tests = selection.runAll ? null : selection.tests;
 	return {
@@ -92,7 +122,9 @@ async function select(changed, withHeavy) {
 
 // Tests that build an app or launch a browser run in the PR's unit job; a local selection leaves them out unless asked.
 const heavyTests = () => {
-	const manifest = JSON.parse(readFileSync(join(repoRoot, 'scripts/ci/heavy-tests.json'), 'utf8'));
+	const manifest = JSON.parse(
+		readFileSync(join(repoRoot, 'scripts/ci/heavy-tests.json'), 'utf8'),
+	);
 	return new Set([...manifest.tests, ...(manifest.declared ?? []).map((entry) => entry.test)]);
 };
 
@@ -168,9 +200,17 @@ async function history(count, rev, durationsPath, durationsRoot = repoRoot) {
 		);
 		const { graph, buildMs } = await loadProjectGraph(repoRoot, { rev: sha });
 		const tests = testsInTree(lines(git('ls-tree', '-r', '--name-only', sha)), project);
-		const strict = graph.affectedTests(changed, tests);
+		const versionOnly = versionOnlyManifests(
+			changed,
+			(path) => showAt(`${sha}^`, path),
+			(path) => showAt(sha, path),
+		);
+		const strict = graph.affectedTests(changed, tests, { versionOnlyManifests: versionOnly });
 		// The same change if undeclared fully dynamic imports added no tests, for comparison only.
-		const lenient = graph.affectedTests(changed, tests, { ignoreUndeclaredImports: true });
+		const lenient = graph.affectedTests(changed, tests, {
+			ignoreUndeclaredImports: true,
+			versionOnlyManifests: versionOnly,
+		});
 		rows.push({
 			sha: sha.slice(0, 10),
 			subject: git('log', '-1', '--format=%s', sha).trim(),
@@ -276,18 +316,27 @@ if (flag('--history')) {
 }
 
 let changed;
-if (flag('--staged')) changed = lines(git('diff', '--cached', '--name-only', '--no-renames'));
-else if (flag('--base')) {
+let sources;
+if (flag('--staged')) {
+	changed = lines(git('diff', '--cached', '--name-only', '--no-renames'));
+	sources = { before: (path) => showAt('HEAD', path), after: (path) => showAt('', path) };
+} else if (flag('--base')) {
 	const ref = value('--base')?.startsWith('--') ? undefined : value('--base');
 	const mergeBase = git('merge-base', ref ?? 'origin/main', 'HEAD').trim();
+	sources = {
+		before: (path) => showAt(mergeBase, path),
+		after: (path) => {
+			const file = join(repoRoot, path);
+			return existsSync(file) ? readFileSync(file, 'utf8') : null;
+		},
+	};
 	changed = [
 		...new Set([
 			...lines(git('diff', '--name-only', '--no-renames', mergeBase)),
 			...lines(git('ls-files', '--others', '--exclude-standard')),
 		]),
 	].sort();
-}
-else if (flag('--files')) {
+} else if (flag('--files')) {
 	const start = argv.indexOf('--files') + 1;
 	changed = [];
 	for (const arg of argv.slice(start)) {
@@ -299,7 +348,7 @@ else if (flag('--files')) {
 	process.exit(2);
 }
 
-const result = await select(changed, flag('--with-heavy'));
+const result = await select(changed, flag('--with-heavy'), sources);
 if (flag('--print'))
 	console.log(result.runAll ? `ALL: ${result.runAll}` : result.selected.join('\n'));
 else console.log(JSON.stringify(result));

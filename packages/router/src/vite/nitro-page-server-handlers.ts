@@ -2,12 +2,8 @@ import type { Plugin as RolldownPlugin } from 'rolldown';
 import type { Plugin } from 'vite';
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'pathe';
-import { DEV_APP_CLOSE_ID } from './nitro-dev-close.ts';
-import {
-	parseRequestFile,
-	requestFileId,
-	requestHandlerModuleSource,
-} from './request-file-exports.ts';
+import { DEV_SERVER_MODULES_ID } from './nitro-dev-server-modules.ts';
+import { requestFileId, requestFileModule } from './request-file-exports.ts';
 
 // Nitro's scanned handlers (api/, middleware/) and the app's own Nitro plugins run from the page server's build, so all share one instance of each module.
 
@@ -128,10 +124,28 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				const file = id.slice(REQUEST_HANDLER_PREFIX.length + 1);
 				this.addWatchFile(file);
 				const fileId = requestFileId(state.nitro?.options?.rootDir ?? '', file) ?? file;
-				return requestHandlerModuleSource(
-					parseRequestFile(fileId, await readFile(file, 'utf8')),
+				const handler = await requestFileModule(
+					fileId,
 					file,
+					await readFile(file, 'utf8'),
+					{
+						resolve: async (specifier, importer) => {
+							const resolved = await this.resolve(specifier, importer, {
+								skipSelf: true,
+							});
+							const found = resolved && !resolved.external && resolved.id;
+							if (!found || !isAbsolute(found) || found.includes('?'))
+								return undefined;
+							return found;
+						},
+						read: (module) => {
+							this.addWatchFile(module);
+							return readFile(module, 'utf8');
+						},
+					},
 				);
+				if ('error' in handler) this.error(handler.error);
+				return handler.source;
 			}
 			if (id.startsWith(HANDLER_ENTRY_PREFIX)) {
 				const file = id.slice(HANDLER_ENTRY_PREFIX.length);
@@ -252,11 +266,12 @@ function devHandlerSource(module: string): string {
 `;
 }
 
-// Nitro does not await a plugin, so the dev close waits on each start before it runs the close hooks.
 function devPluginSource(file: string): string {
-	return `import { started } from ${JSON.stringify(DEV_APP_CLOSE_ID)};
-export default function pageServerPlugin(nitroApp) {
-	started(globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(file)}).then((plugin) => plugin.default(nitroApp)));
+	return `import { disposeInEveryEnvironment } from ${JSON.stringify(DEV_SERVER_MODULES_ID)};
+export default async function pageServerPlugin(nitroApp) {
+	const plugin = await globalThis.__VITE_ENVIRONMENT_RUNNER_IMPORT__("ssr", ${JSON.stringify(file)});
+	disposeInEveryEnvironment();
+	return plugin.default(nitroApp);
 }
 `;
 }

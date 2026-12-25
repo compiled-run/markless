@@ -2,6 +2,7 @@ import { PROTOCOL_IDLE_EVENT_NAME, PROTOCOL_VISIBLE_EVENT_NAME } from '@markless
 import { isUpdateMomentEvent } from '@markless/web/fns/update-moment-names';
 import type { ModuleGraphInterfaceArtifact, SemanticGraphArtifact } from '../../artifacts.ts';
 import { importedEdgeComponent } from '../link/component-target.ts';
+import { componentSharedSeedWrite } from './collect-shared.ts';
 
 type ImportedInterfaces = Readonly<Record<string, ModuleGraphInterfaceArtifact>> | undefined;
 type InterfaceComponent = ModuleGraphInterfaceArtifact['render']['components'][number];
@@ -64,6 +65,20 @@ export function componentsWithBehaviors(
 	);
 }
 
+/** Components with an `attach` or `onVisible` that calls one of their props, or that render a component with one. */
+export function componentsWithBehaviorCallbacks(
+	graph: Pick<SemanticGraphArtifact, 'componentEdges'>,
+	callbackComponents: Iterable<string>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		callbackComponents,
+		importedModuleInterfaces,
+		(component) => component.behaviorCallbacks === true,
+	);
+}
+
 /** Components that have an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove themselves, or render a component that does. */
 export function componentsWithUpdateMoments(
 	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges'>,
@@ -76,6 +91,49 @@ export function componentsWithUpdateMoments(
 		),
 		importedModuleInterfaces,
 		(component) => component.updateMoments === true,
+	);
+}
+
+/** Components with an async value the page asks its own address for after a save, or that render a component with one. */
+export function componentsAskingPage(
+	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'componentEdges' | 'sharedInstances' | 'composedSharedInstances'>,
+	pageReloads: ReadonlyArray<{ readonly graphNodeId: string }>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	const asking = graph.graphBindings.filter((binding) => binding.asksPage || reloads.has(binding.id));
+	const definitions = new Set(asking.flatMap((binding) => binding.sharedDefinitionId ?? []));
+	// A definition whose factory resolves one of these asks through it.
+	for (const definitionId of definitions)
+		for (const instance of graph.composedSharedInstances ?? [])
+			if (instance.composedBy && instance.definitionId === definitionId) definitions.add(instance.composedBy);
+	return componentsRenderingAny(
+		graph,
+		[
+			...asking.flatMap((binding) => binding.componentName ?? []),
+			...graph.sharedInstances.flatMap((instance) =>
+				instance.componentName && definitions.has(instance.definitionId) ? [instance.componentName] : [],
+			),
+		],
+		importedModuleInterfaces,
+		(component) => component.asksPage === true,
+	);
+}
+
+/** Components with a `@pending` themselves, or that render a component with one. */
+export function componentsWithPendingArms(
+	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.markup.chunks.flatMap((chunk) =>
+			chunk.componentName && chunk.slots.some((slot) => slot.kind === 'async' && slot.armTemplateIds.pending !== undefined)
+				? [chunk.componentName]
+				: [],
+		),
+		importedModuleInterfaces,
+		(component) => component.pendingArms === true,
 	);
 }
 
@@ -109,6 +167,37 @@ export function componentsWithLiveShared(
 		),
 		importedModuleInterfaces,
 		(component) => component.liveShared === true,
+	);
+}
+
+/** Components that write a shared() instance's first value while they render, or that render a component that does. */
+export function componentsSeedingShared(
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		[
+			...graph.stateWrites.flatMap((write) => componentSharedSeedWrite(write, graph)?.componentName ?? []),
+			...(graph.sharedCallbackBindings ?? []).map((binding) => binding.componentName),
+		],
+		importedModuleInterfaces,
+		(component) => component.sharedSeeds === true,
+	);
+}
+
+/** Whether a @try of this module holds a component that seeds a shared() instance, itself or through what it renders. */
+export function asyncArmsSeedShared(
+	graph: SemanticGraphArtifact,
+	importedModuleInterfaces: ImportedInterfaces,
+): boolean {
+	const seeding = componentsSeedingShared(graph, importedModuleInterfaces);
+	return graph.componentEdges.some(
+		(edge) =>
+			edge.asyncBoundaryId !== undefined &&
+			(edge.importSource
+				? importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])?.sharedSeeds === true
+				: seeding.has(edge.childComponentName)),
 	);
 }
 

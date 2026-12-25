@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 364,
+	total: 369,
 	guided: 68,
 	groups: [
 		{
@@ -362,6 +362,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a shared() value read through a namespace import markless_shared_namespace_reference a shared() value read through a namespace import: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_STATE_INITIAL_ASYNC_VALUE',
+					title: 'A state cannot start from an async computed',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a state cannot start from an async computed markless_state_initial_async_value a state cannot start from an async computed: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
@@ -876,6 +884,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a component in a position-keyed row has its own state markless_row_component_interactive a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE',
+					title: 'A list that cannot build new rows needs Vite’s app builder to keep updating',
+					chip: 'warning',
+					kind: 'build warning',
+					guided: false,
+					words: 'a list that cannot build new rows needs vite’s app builder to keep updating markless_row_skip_rebuild_unavailable a markless build tooling warning from @markless/bundler.',
+				},
+				{
 					code: 'MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE',
 					title: 'A nested list read from an expression needs Vite’s app builder',
 					chip: 'error',
@@ -999,7 +1015,7 @@ export const errorIndex: ErrorIndex = {
 					code: 'MARKLESS_KEYED_REPEAT_ROW_VALUE_UNPAINTED',
 					title: 'This value in a @for row never updates in the browser',
 					chip: 'error',
-					kind: 'compile error',
+					kind: 'compile error or warning',
 					guided: false,
 					words: 'this value in a @for row never updates in the browser markless_keyed_repeat_row_value_unpainted this value in a @for row never updates in the browser: a markless build error.',
 				},
@@ -1237,11 +1253,11 @@ export const errorIndex: ErrorIndex = {
 				},
 				{
 					code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
-					title: 'A component tag like <ui.Tabs> is not imported',
+					title: 'A component tag is not imported or declared',
 					chip: 'error',
 					kind: 'compile error',
 					guided: false,
-					words: 'a component tag like <ui.tabs> is not imported markless_component_tag_unresolved member component tag must come from an import: a markless build error.',
+					words: 'a component tag is not imported or declared markless_component_tag_unresolved component tag must name an imported or declared component: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_COMPONENT_EXPORT_NAME_RESERVED',
@@ -1724,14 +1740,6 @@ export const errorIndex: ErrorIndex = {
 					words: 'a behavior’s element is missing markless_csr_behavior_host_missing a markless runtime error from @markless/web.',
 				},
 				{
-					code: 'MARKLESS_PRERENDER_PROJECTED_PROP_READ',
-					title: 'A browser-built row reads its owner’s prop',
-					chip: 'error',
-					kind: 'runtime error',
-					guided: false,
-					words: 'a browser-built row reads its owner’s prop markless_prerender_projected_prop_read a markless runtime error from @markless/web.',
-				},
-				{
 					code: 'MARKLESS_PRERENDER_OWNER_UNPLACED',
 					title: 'A browser-drawn part has no component to start from',
 					chip: 'error',
@@ -1802,6 +1810,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a component passed its checks but has no render plan markless_public_render_gate_plan_disagreement <label> passed render support checks but has no usable render plan: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE',
+					title: 'A component with shared state in an @if needs Vite’s app builder',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a component with shared state in an @if needs vite’s app builder markless_arm_widgets_rebuild_unavailable a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_SSR_DATA_CHILD_STRUCTURE_MISSING',
@@ -2052,6 +2068,14 @@ export const errorIndex: ErrorIndex = {
 					words: 'a new list row is empty markless_repeat_row_mint_empty a markless runtime error from @markless/web.',
 				},
 				{
+					code: 'MARKLESS_COMPILED_RECORDS_MISSING',
+					title: 'A page and its code are from different builds',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page and its code are from different builds markless_compiled_records_missing a markless runtime error from @markless/serializer.',
+				},
+				{
 					code: 'MARKLESS_ASYNC_PLANE_MISSING',
 					title: 'A page reads an async value no compiled code set up',
 					chip: 'error',
@@ -2066,6 +2090,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a page sets its response from a value the server cannot load markless_ssr_response_value_missing a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_COMPILED_RECORDS_UNFILLED',
+					title: 'A page was read before its records were filled in',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'a page was read before its records were filled in markless_compiled_records_unfilled a markless runtime error from @markless/serializer.',
 				},
 				{
 					code: 'MARKLESS_SYMBOL_UNKNOWN',
@@ -2170,6 +2202,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'a scoped style is missing from the build markless_render_data_style_unlinked render data links a scoped style module the link does not carry: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SERVER_READ_IN_BROWSER_BRANCH',
+					title: 'A server read shows only in a branch the browser opens',
+					chip: 'error',
+					kind: 'build error',
+					guided: false,
+					words: 'a server read shows only in a branch the browser opens markless_server_read_in_browser_branch a markless build tooling error from @markless/bundler.',
 				},
 				{
 					code: 'MARKLESS_SSR_DATA_ANCHOR_MISSING',

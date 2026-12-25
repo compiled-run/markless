@@ -73,10 +73,10 @@ export function planModulePreloads(input: ModulePreloadPlanInput): ModulePreload
 			readonly order: number;
 		}
 	>();
-	const bestVisitByNode = new Map<
-		string,
-		{ readonly probability: number; readonly priorityRank: number }
-	>();
+	type Visits = Map<string, { readonly probability: number; readonly priorityRank: number }>;
+	const bestVisits: Visits = new Map();
+	// A suppressed visit plans less than another one, so each kind only stands for its own.
+	const bestSuppressedVisits: Visits = new Map();
 	let order = 0;
 
 	const addModule = (
@@ -118,9 +118,10 @@ export function planModulePreloads(input: ModulePreloadPlanInput): ModulePreload
 	) => {
 		if (probability < minProbability || planned.size >= maxPreloads) return;
 
-		if (!suppressed) {
+		if (!suppressRootOnly) {
+			const visits = suppressed ? bestSuppressedVisits : bestVisits;
 			const priorityRank = PRIORITY_RANK[priority];
-			const previousBest = bestVisitByNode.get(name);
+			const previousBest = visits.get(name);
 			if (
 				previousBest &&
 				(previousBest.priorityRank > priorityRank ||
@@ -129,7 +130,7 @@ export function planModulePreloads(input: ModulePreloadPlanInput): ModulePreload
 			) {
 				return;
 			}
-			bestVisitByNode.set(name, { priorityRank, probability });
+			visits.set(name, { priorityRank, probability });
 		}
 
 		if (seen.has(name)) return;

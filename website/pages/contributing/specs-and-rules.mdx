@@ -12,17 +12,17 @@ import ExplorerFigure from '../../components/figures/specs-rules/explorer-figure
 
 <PageMeta time="2 min" assumes="nothing" />
 
-<Subtitle text="Two folders steer the repo: specs/ says how Markless behaves, and .ruler/ is the source of every agent's instructions." />
+<Subtitle text="Two folders steer the repo: docs/specs/ says how Markless behaves, and .ruler/ is the source of every agent's instructions." />
 
 ```text title="markless/"
-specs/framework-design.md
-specs/framework/03-state-graph.md
+docs/specs/framework-design.md
+docs/specs/framework/03-state-graph.md
 .ruler/AGENTS.md
 AGENTS.md
 CLAUDE.md
 ```
 
-**`specs/`** holds the behavior contract, one file per area. **`.ruler/AGENTS.md`** is the source; **`AGENTS.md`** and **`CLAUDE.md`** are written from it.
+**`docs/specs/`** holds the behavior contract, one file per area. **`.ruler/AGENTS.md`** is the source; **`AGENTS.md`** and **`CLAUDE.md`** are written from it.
 
 ## Two folders, two plain rules
 
@@ -30,8 +30,8 @@ Step through them:
 
 <ExplorerFigure />
 
-- Change how Markless behaves, and change its spec in the same pull request. Start at `specs/framework-design.md`, the index.
-- `specs/framework/08-deferred-decisions.md` lists the topics left open on purpose, and `specs/framework/archive/` is history, not the contract.
+- Change how Markless behaves, and change its spec in the same pull request. Start at `docs/specs/framework-design.md`, the index.
+- `docs/specs/framework/08-deferred-decisions.md` lists the topics left open on purpose.
 - Never edit `AGENTS.md` or `CLAUDE.md`. Edit `.ruler/`, run `pnpm rules`, and commit what it writes. The pre-commit hook checks this too when you stage a `.ruler/` file.
 
 <Callout

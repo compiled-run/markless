@@ -85,6 +85,14 @@ describe('ecosystem-ci.yml', () => {
 		expect(report.if).toContain("needs.plan.outputs.skip != 'true'");
 	});
 
+	test('a suite job fails on a regression in its own routes, after its results are uploaded', () => {
+		const upload = suites.steps.findIndex((step) => step.uses?.startsWith('actions/upload-artifact@'));
+		const judge = suites.steps.findIndex((step) => step.run?.includes('ecosystem-ci.ts compare'));
+		expect(judge).toBeGreaterThan(upload);
+		expect(suites.steps[judge]!.run).toContain('--shard "$SHARD"');
+		expect(report.if).toContain('always()');
+	});
+
 	test('every scheduled main commit gets a complete run of its own', () => {
 		expect(workflow.concurrency.group).toContain(
 			"github.event_name == 'schedule' && format('main-{0}', github.sha)",

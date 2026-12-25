@@ -23,15 +23,11 @@ type ChunkJob = {
 	readonly context?: unknown;
 };
 
-// Compiles run in child processes and chunk reads on threads, so each loads only the code its jobs need.
-let chunkTasks: Promise<typeof import('./build/chunk-tasks.ts')> | undefined;
-let chunkAst: Promise<typeof import('./build/chunk-ast.ts')> | undefined;
-let compiler: Promise<typeof import('@markless/compiler')> | undefined;
 let native: Promise<typeof import('@markless/compiler/native')> | undefined;
 
 // A parent that finished its build may exit before this process boots or answers; nothing is left to tell.
-const post = (message: unknown, transfer?: ArrayBuffer[]): void => {
-	if (parentPort) parentPort.postMessage(message, transfer);
+const post = (message: unknown): void => {
+	if (parentPort) parentPort.postMessage(message);
 	else if (process.connected) process.send!(message, undefined, undefined, () => {});
 };
 const writes = new Set<Promise<void>>();
@@ -43,23 +39,23 @@ const writes = new Set<Promise<void>>();
 	} else if (job.kind === 'chunk') await runChunkJob(job);
 	else await runCompileJob(job);
 });
-if (!parentPort) {
+if (!parentPort)
 	process.once('disconnect', () => void Promise.all(writes).then(() => process.exit(0)));
-	post({ ready: true });
-}
+
+// Compiles run in child processes and chunk reads on threads, so each loads only the code its jobs need.
+const chunkCode = parentPort
+	? Promise.all([import('./build/chunk-tasks.ts'), import('./build/chunk-ast.ts')])
+	: undefined;
+const compiler = parentPort ? undefined : import('@markless/compiler');
+await (chunkCode ?? compiler);
+post({ ready: true, ms: Date.now() - Number(process.argv[2]) });
 
 async function runChunkJob({ id, task, fileName, code, context }: ChunkJob): Promise<void> {
-	chunkTasks ??= import('./build/chunk-tasks.ts');
-	chunkAst ??= import('./build/chunk-ast.ts');
-	const [{ runChunkTaskInline }, { clearParsedChunkCode }] = await Promise.all([
-		chunkTasks,
-		chunkAst,
-	]);
+	const [{ runChunkTaskInline }, { clearParsedChunkCode }] = await chunkCode!;
+	const from = performance.now();
 	try {
-		post({
-			id,
-			result: runChunkTaskInline(task, fileName, code, context as never),
-		});
+		const result = runChunkTaskInline(task, fileName, code, context as never);
+		post({ id, result, ms: performance.now() - from });
 	} catch (error) {
 		post({
 			id,
@@ -78,11 +74,11 @@ async function runCompileJob({
 	key,
 	store,
 }: CompileJob): Promise<void> {
-	compiler ??= import('@markless/compiler');
 	if (deviceTargetFacts) native ??= import('@markless/compiler/native');
-	const { clearCompileCache, compileTsrxModule } = await compiler;
+	const { clearCompileCache, compileTsrxModule } = await compiler!;
 	const facts = native && deviceTargetFacts ? (await native).DEVICE_TARGET_FACTS : undefined;
 	let bytes: Buffer;
+	const from = performance.now();
 	try {
 		bytes = serialize(
 			await compileTsrxModule(facts ? { ...input, deviceTargetFacts: facts } : input),
@@ -97,10 +93,9 @@ async function runCompileJob({
 	const storePath = store
 		? compileStoreEntry(store.directory, store.fingerprint, input.source, key).path
 		: undefined;
-	const copy = storePath === undefined ? undefined : new Uint8Array(bytes);
-	post({ id, bytes }, parentPort ? [bytes.buffer as ArrayBuffer] : undefined);
-	if (copy && storePath) {
-		const write = writeCompileStoreEntry(storePath, copy).then(() =>
+	post({ id, bytes, ms: performance.now() - from });
+	if (storePath) {
+		const write = writeCompileStoreEntry(storePath, bytes).then(() =>
 			post({ id, written: true }),
 		);
 		writes.add(write);

@@ -145,6 +145,43 @@ export default function Queue({ jobs }) @{
 	expect(staticRowProps(written, 'Queue')).toBeUndefined();
 });
 
+test('a list only an @if or @switch arm shows keeps its data, since the browser may be the first to draw its rows', async () => {
+	for (const arm of [
+		(list: string) => `@if (open) { <ol>${list}</ol> }`,
+		(list: string) => `@if (open) { <div>@if (open) { <ol>${list}</ol> }</div> }`,
+		(list: string) => `@switch (open) { @case true: { <ol>${list}</ol> } }`,
+	]) {
+		const result = await compile(`
+import { state } from '@markless/core';
+function Shelf({ books }) @{
+	let open = state(false);
+	<section>
+		<button onClick={() => (open = !open)}>Books</button>
+		${arm('@for (const book of books; key book.isbn) { <li>{book.title}</li> }')}
+	</section>
+}
+export default function Library() @{
+	<main><Shelf books={[{ isbn: '1', title: 'One' }]} /></main>
+}
+`);
+		expect(staticRowProps(result, 'Shelf')).toBeUndefined();
+		expect(stamps(result)).toEqual([]);
+	}
+});
+
+test('an @if only the fixed list itself decides never flips, so its list still leaves its data out', async () => {
+	const result = await compile(`
+function Shelf({ books }) @{
+	<section>@if (books.length > 0) { <ol>@for (const book of books; key book.isbn) { <li>{book.title}</li> }</ol> }</section>
+}
+export default function Library() @{
+	<main><Shelf books={[{ isbn: '1', title: 'One' }]} /></main>
+}
+`);
+	expect(staticRowProps(result, 'Shelf')).toEqual(['books']);
+	expect(stamps(result)).toEqual(['{"fixed":["books"]}']);
+});
+
 test("an imported child is stamped only when its module's interface names the prop", async () => {
 	const source = `
 import Shelf from './shelf.tsrx';

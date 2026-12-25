@@ -807,8 +807,7 @@ function stageOf(site: Site, sites: readonly Site[]): ErrorStage {
 	const f = site.file;
 	if (
 		f.startsWith('packages/compiler/') ||
-		f.startsWith('packages/bundler/') ||
-		f.startsWith('packages/typescript-plugin/')
+		f.startsWith('packages/bundler/')
 	)
 		return 'build';
 	if (
@@ -1103,11 +1102,12 @@ export async function writeErrorData(root: string = repoRoot): Promise<boolean> 
 	return true;
 }
 
-/** Regenerates the error data at the start of every dev server and build. */
+/** Regenerates the error data when the dev server starts; builds read the committed data, which CI checks. */
 export function errors(): Plugin {
 	let written: Promise<boolean> | undefined;
 	return {
 		name: 'markless-website:errors',
+		apply: 'serve',
 		async buildStart() {
 			// buildStart fires once per environment; one scan per process is enough.
 			written ??= writeErrorData();

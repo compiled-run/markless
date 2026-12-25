@@ -1,4 +1,4 @@
-// Imported only by file modules the build announces (specs/framework/15-static-assets.md, "Interactions").
+// Imported only by file modules the build announces (docs/specs/framework/15-static-assets.md, "Interactions").
 const added = new Set<string>();
 
 /** Starts a low-priority fetch of a file the code being evaluated will read, once per address. */

@@ -26,10 +26,10 @@ test('default compiler passes declare stable artifact boundaries', () => {
 		'symbol-resolver',
 		'render-data',
 		'projection-arms',
-		'public-render-plan',
 		'capture-analysis',
 		'protocol-state',
 		'protocol-view',
+		'public-render-plan',
 		'public-render-module',
 		'server-only-props',
 		'payload-scripts',
@@ -76,7 +76,7 @@ test('default compiler passes declare stable artifact boundaries', () => {
 			expect.objectContaining({
 				passId: 'public-render-plan',
 				description: expect.stringContaining('public render'),
-				consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver'],
+				consumes: ['source', 'semanticGraph', 'payloadArena', 'symbolResolver', 'protocolView'],
 				produces: ['publicRenderPlan'],
 			}),
 			expect.objectContaining({
@@ -107,12 +107,12 @@ test('default compiler passes declare stable artifact boundaries', () => {
 					'protocolState',
 					'protocolView',
 				],
-				produces: ['serverOnlyProps'],
+				produces: ['serverOnlyProps', 'serverModuleReach'],
 			}),
 			expect.objectContaining({
 				passId: 'capture-analysis',
 				description: expect.stringContaining('capture'),
-				consumes: ['source', 'semanticGraph', 'symbolResolver', 'symbols'],
+				consumes: ['source', 'semanticGraph', 'symbolResolver', 'symbols', 'renderData'],
 				produces: ['captureAnalysis'],
 			}),
 			expect.objectContaining({
@@ -151,6 +151,8 @@ test('default compiler passes declare stable artifact boundaries', () => {
 					'publicRenderModule',
 					'protocolState',
 					'protocolView',
+					// A page that asks its own address for a value starts every event from full resume, where the save watch installs.
+					'serverModuleReach',
 				],
 				produces: ['runtimeDemandMap', 'runtimeDemandMaps'],
 			}),

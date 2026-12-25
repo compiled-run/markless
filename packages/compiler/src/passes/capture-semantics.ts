@@ -40,6 +40,8 @@ export type SymbolSourceSemantics = {
 	 * expression such as `props.onSelect` matches the read it came from.
 	 */
 	invokes(expression: string): boolean;
+	/** True when `expression` is passed as it stands to a call, whose callee may call it. */
+	passesToCall(expression: string): boolean;
 	/**
 	 * The property names `name` is read through when every free use of it is a
 	 * static member read (`props.title`, `props['title']`), or null when any use
@@ -48,6 +50,8 @@ export type SymbolSourceSemantics = {
 	staticMemberKeys(name: string): ReadonlySet<string> | null;
 	/** The source with nested functions blanked out: what runs on its own turn. Absent when the source is not an analyzable function. */
 	readonly ownTurnSource?: string;
+	/** The source with these free names spelled another way; undefined when it cannot be analyzed. */
+	renamed(names: ReadonlyMap<string, string>): string | undefined;
 	/**
 	 * The first use of the free name `name` (or of `name.key`, when `name` is a whole props object) that is
 	 * not provably safe while its value is undefined: a call or member read no `?.` or guard protects, or any
@@ -101,7 +105,9 @@ const UNANALYZABLE_SOURCE: SymbolSourceSemantics = {
 	freeNames: new Set(),
 	analysisFailed: true,
 	invokes: () => false,
+	passesToCall: () => false,
 	staticMemberKeys: () => null,
+	renamed: () => undefined,
 	absentUse: (name) => ({ kind: 'use', source: name, offset: 0 }),
 	memberChain: null,
 };
@@ -113,7 +119,9 @@ const SOURCELESS_SYMBOL: SymbolSourceSemantics = {
 	freeNames: new Set(),
 	analysisFailed: false,
 	invokes: () => false,
+	passesToCall: () => false,
 	staticMemberKeys: () => new Set(),
+	renamed: () => '',
 	absentUse: () => null,
 	memberChain: null,
 };
@@ -125,14 +133,17 @@ function symbolSourceSemantics(source: string): SymbolSourceSemantics {
 	if (!module) return UNANALYZABLE_SOURCE;
 
 	const calleeSources = calleeSourceText(module);
+	const argumentSources = argumentSourceText(module);
 	const absentUses = new Map<string, AbsentUse | null>();
 
 	return {
 		freeNames: freeValueNames(module),
 		analysisFailed: false,
 		invokes: (expression) => calleeSources.has(expression),
+		passesToCall: (expression) => argumentSources.has(expression),
 		staticMemberKeys: (name) => staticMemberKeys(module, name),
 		ownTurnSource: ownTurnSource(module, source),
+		renamed: (names) => renamedSource(module, source, names),
 		absentUse(name, key) {
 			const cacheKey = `${name}\0${key ?? ''}`;
 			if (!absentUses.has(cacheKey)) absentUses.set(cacheKey, firstAbsentUse(module, name, key));
@@ -140,6 +151,25 @@ function symbolSourceSemantics(source: string): SymbolSourceSemantics {
 		},
 		memberChain: memberChain(module),
 	};
+}
+
+function renamedSource(module: Module, source: string, names: ReadonlyMap<string, string>): string {
+	const edits = new Map<number, { readonly end: number; readonly text: string }>();
+	for (const reference of unresolvedReferences(module)) {
+		const name = reference.inTypePosition ? undefined : names.get(reference.name);
+		if (!name) continue;
+		const { start, end } = reference.node as unknown as AstNode;
+		const parent = module.parentOf(reference.node) as { readonly type?: string; readonly shorthand?: boolean } | null;
+		const shorthand = parent?.type === 'Property' && parent.shorthand === true;
+		edits.set(start - SYMBOL_SOURCE_PREFIX.length, {
+			end: end - SYMBOL_SOURCE_PREFIX.length,
+			text: shorthand ? `${reference.name}: ${name}` : name,
+		});
+	}
+	let renamed = source;
+	for (const [start, { end, text }] of [...edits].sort(([left], [right]) => right - left))
+		renamed = renamed.slice(0, start) + text + renamed.slice(end);
+	return renamed;
 }
 
 const FUNCTION_NODES = ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'] as const;
@@ -193,6 +223,13 @@ function calleeSourceText(module: Module): ReadonlySet<string> {
 	}
 
 	return callees;
+}
+
+function argumentSourceText(module: Module): ReadonlySet<string> {
+	const passed = new Set<string>();
+	for (const call of findAll(module.program, ['CallExpression', 'NewExpression']) as unknown as Array<{ arguments: ReadonlyArray<{ start: number; end: number }> }>)
+		for (const argument of call.arguments) passed.add(module.source.slice(argument.start, argument.end));
+	return passed;
 }
 
 function staticMemberKeys(module: Module, name: string): ReadonlySet<string> | null {

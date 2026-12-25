@@ -26,12 +26,19 @@ function loaders(forwarded: string | Readonly<Record<string, string>>, held = [p
 					childRow,
 				)
 			: rowSymbol(`list ${symbolId}`);
-	const pageTable = (symbolId: string) =>
-		marklessForwardedSymbol(childTable(symbolId.slice('c0:'.length)), forwarded, 'c0:', (id) =>
-			held.includes(id)
-				? rowSymbol('page row')
-				: Promise.reject(Object.assign(new Error(id), { code: MARKLESS_SYMBOL_UNKNOWN })),
+	const pageTable = (symbolId: string) => {
+		const asked = symbolId.slice('c0:'.length);
+		return marklessForwardedSymbol(
+			childTable(asked),
+			forwarded,
+			'c0:',
+			(id) =>
+				held.includes(id)
+					? rowSymbol('page row')
+					: Promise.reject(Object.assign(new Error(id), { code: MARKLESS_SYMBOL_UNKNOWN })),
+			asked,
 		);
+	};
 	return { load: marklessInstanceScopedLoadSymbol(pageTable), ran };
 }
 
@@ -67,4 +74,42 @@ test('a child row the composer did not republish under the suffix stays with the
 	const { load, ran } = loaders('0', []);
 	await click(load, 'c0:r:left:c0:symbol:0');
 	expect(ran).toEqual(['list row page graph']);
+});
+
+test("a row bound further in keeps its own symbol when the child has a row of the same id", async () => {
+	const { load, ran } = loaders('0');
+	await click(load, 'c0:c0:c0:symbol:0');
+	expect(ran).toEqual(['list row page graph']);
+});
+
+test("a child's row asked for by its own id, as an arm the browser rendered spells it, runs as the composer's row", async () => {
+	const ran: string[] = [];
+	const named = (name: string): ResumeSymbol => () => void ran.push(name);
+	const pageTable = (symbolId: string) => {
+		const asked = symbolId.slice('c0:'.length);
+		return marklessForwardedSymbol(named('list row'), '0', 'c0:', () => named('page row'), asked);
+	};
+	await click(marklessInstanceScopedLoadSymbol(pageTable), `c0:${childRow}`);
+	await click(marklessInstanceScopedLoadSymbol(pageTable), 'c0:symbol:4');
+	expect(ran).toEqual(['page row', 'list row']);
+});
+
+test("a composer's row for a child placed in the composer's own keyed row reads the composer's values, not the row's", async () => {
+	const read: string[] = [];
+	const pageTable = (symbolId: string) =>
+		marklessForwardedSymbol(
+			() => undefined,
+			'0',
+			'c0:',
+			() => (context) => void context.graph!.read('state:value'),
+			symbolId.slice('c0:'.length),
+		);
+	for (const owner of ['', 'c2:']) {
+		const load = marklessInstanceScopedLoadSymbol((id) => pageTable(id.slice(owner.length)));
+		const symbol = await load(`${owner}r:1:c0:${childRow}`);
+		await symbol({
+			graph: { read: (id: string) => void read.push(id) },
+		} as unknown as ResumeSymbolContext);
+	}
+	expect(read).toEqual(['state:value', 'c2:state:value']);
 });

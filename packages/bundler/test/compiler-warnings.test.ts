@@ -143,7 +143,7 @@ test('the dev server prints a warning once across environments, and again after 
 	}
 });
 
-// The build follows `open` to every caller and fails on one that can change it, so a build that ships has proven it fixed.
+// The build follows `open` to every caller and ships a flip only for one that can change it; a dev server, which has not seen every caller, always does.
 const PROP_DECIDED_SOURCE = `import { state } from '@markless/core';
 
 function Counter() @{
@@ -167,9 +167,9 @@ export function App() @{
 `;
 
 const propDecided = (warnings: ReadonlyArray<string>) =>
-	warnings.filter((message) => message.includes('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED'));
+	warnings.flatMap((message) => /MARKLESS_BRANCH_ARM_[A-Z_]+/.exec(message)?.[0] ?? []);
 
-test('a build prints no warning the caller check already proved, and the dev server still does', async () => {
+test('a build prints no warning about an @if no caller changes, and the dev server says it renders in the browser', async () => {
 	const root = await createFixture();
 	await writeFile(join(root, 'src/root.tsrx'), PROP_DECIDED_SOURCE);
 	const built = capturingLogger();
@@ -195,7 +195,7 @@ test('a build prints no warning the caller check already proved, and the dev ser
 	});
 	try {
 		await server.environments.client.transformRequest('/src/root.tsrx');
-		expect(propDecided(served.warnings)).toHaveLength(1);
+		expect([...new Set(propDecided(served.warnings))]).toEqual(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER']);
 	} finally {
 		await server.close();
 	}

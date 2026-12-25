@@ -39,7 +39,7 @@ const handlerSource = (result: Awaited<ReturnType<typeof compileApp>>['pageModul
 
 const awaitedWrites = [
 	'context.graph.write({ graphNodeId: "shared:src/account.tsrx#accountState/state:user", path: ["status"], value: \'loading\' })',
-	'await response.text()',
+	'await (context.releaseQueue?.(), response.text())',
 	'path: ["status"], value: \'in\'',
 ];
 

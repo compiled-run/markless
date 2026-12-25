@@ -20,12 +20,14 @@ import {
 	addWorkspaceMember,
 	detectEnclosingWorkspace,
 	joinsWorkspace,
+	npmVersion,
 	planInstall,
 	standsAlone,
 	workspaceJoinNote,
 	type EnclosingWorkspace,
 } from './workspace.ts';
 import { pnpmWorkspaceYaml } from './pnpm-settings.ts';
+import { tsrxLinters, withTsrxLinters } from './tsrx-lint.ts';
 import { STARTER_DEV_PORTS } from './starter-ports.ts';
 
 export { STARTER_DEV_PORTS } from './starter-ports.ts';
@@ -451,6 +453,9 @@ export class CreateProgram {
 
 		if (options.install) {
 			await installDependencies(options, targetDir, runtime);
+		} else if (options.packageManager === 'npm') {
+			const plan = installPlan(options, runtime);
+			if (plan.command === 'npx' && plan.note) runtime.stdout?.write(plan.note);
 		}
 
 		const agentResults = await addAgentSkills(options.agents, runtime);
@@ -811,12 +816,22 @@ async function writeStarter(
 ): Promise<void> {
 	const fs = runtime.fs;
 	const files = await starterFiles(options, fs);
-	if (
-		options.packageManager === 'pnpm' &&
-		standsAlone({ enclosing: options.enclosingWorkspace, workspace: options.workspace })
-	) {
-		files.push({ path: 'pnpm-workspace.yaml', contents: pnpmWorkspaceYaml(runtime.env) });
+	const manager = options.packageManager;
+	const alone = standsAlone({
+		enclosing: options.enclosingWorkspace,
+		workspace: options.workspace,
+	});
+	const manifest = files.find((file) => file.path === 'package.json')!;
+	if (manager === 'pnpm' && alone) {
+		files.push({
+			path: 'pnpm-workspace.yaml',
+			contents: pnpmWorkspaceYaml(runtime.env, tsrxLinters(manifest.contents)),
+		});
 	}
+	files[files.indexOf(manifest)] = {
+		...manifest,
+		contents: withTsrxLinters(manifest.contents, { manager, standsAlone: alone }),
+	};
 
 	await Promise.all(
 		files.map(async (file) => {
@@ -1047,6 +1062,16 @@ async function joinEnclosingWorkspace(
 	runtime.stdout?.write(workspaceJoinNote(enclosing));
 }
 
+function installPlan(options: CreateOptions, runtime: ProgramRuntime) {
+	return planInstall({
+		enclosing: options.enclosingWorkspace,
+		manager: options.packageManager,
+		npm: npmVersion(runtime.env.npm_config_user_agent),
+		target: options.target,
+		workspace: options.workspace,
+	});
+}
+
 /**
  * Installs the new app's dependencies. Exported so a real-binary test can run
  * the same command this CLI runs instead of rebuilding the arguments itself.
@@ -1056,12 +1081,7 @@ export async function installDependencies(
 	targetDir: string,
 	runtime: ProgramRuntime,
 ): Promise<void> {
-	const plan = planInstall({
-		enclosing: options.enclosingWorkspace,
-		manager: options.packageManager,
-		target: options.target,
-		workspace: options.workspace,
-	});
+	const plan = installPlan(options, runtime);
 
 	if (plan.skipped) {
 		// A deliberate outcome, not a failure: the files are written, git is set

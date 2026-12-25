@@ -150,6 +150,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (localBindingAlias) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: localBindingAlias.kind,
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -159,6 +160,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isFunctionValue(init)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'function',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -168,6 +170,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isClassInstanceValue(init, state.semantic)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'class-instance',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -177,6 +180,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isDomNodeValue(init)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'dom-node',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -186,6 +190,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isNonSerializableConstantValue(init, state)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'non-serializable-constant',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -299,6 +304,12 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 			};
 			state.graph.graphBindings.push(binding);
 			rememberStateClassBinding(id, binding, state);
+			if (initial && binding.initializerSource !== undefined)
+				state.stateInitializerReads.push({
+					graphNodeId: binding.id,
+					initial,
+					reads: collectGraphDependencies(initial, state),
+				});
 		}
 
 		// The render lowering already treats an in-body storage() declaration as a state initializer.
@@ -404,6 +415,20 @@ function isArrayTypeNode(node: AnyNode): boolean {
 // node in source: a declared local, or the property key when a shared() factory
 // returns the call inline. Returns the node it declared, or null when a
 // diagnostic was reported instead.
+/** Value names read inside `node` whose binding is declared outside it, in the function around it. */
+export function enclosingFunctionLocals(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+	const start = node.start as number;
+	const end = node.end as number;
+	const names = new Set<string>();
+	for (const { binding, inTypePosition, node: read, name } of state.semantic().references) {
+		if (inTypePosition || !binding || binding.scope.kind === 'module') continue;
+		if (read.start < start || read.start >= end) continue;
+		const declared = binding.declarations[0]?.start;
+		if (declared !== undefined && (declared < start || declared >= end)) names.add(name);
+	}
+	return [...names].sort();
+}
+
 export function collectComputedBinding(input: {
 	readonly name: string;
 	readonly init: AnyNode;
@@ -469,6 +494,7 @@ export function collectComputedBinding(input: {
 	const dependencies = [body, ...definitions].flatMap((node) =>
 		collectGraphDependencies(node, state),
 	);
+	const factoryLocals = body && state.currentSharedDefinitionId ? enclosingFunctionLocals(body, state) : [];
 	const binding: SemanticGraphBinding = {
 		id: graphBindingId('computed', name, state),
 		name: graphBindingName(name, state),
@@ -482,6 +508,8 @@ export function collectComputedBinding(input: {
 		dependencies,
 		functionSource:
 			inlined?.source ?? (body ? expressionSource(body, state.source) : undefined),
+		writtenAt: (declaredId ?? init).start as number,
+		...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
 	state.graph.graphBindings.push(binding);
@@ -592,7 +620,7 @@ function collectModuleReexports(
 	return reexports;
 }
 
-function exportSpecifierName(node: AnyNode | undefined): string | null {
+export function exportSpecifierName(node: AnyNode | undefined): string | null {
 	if (!node) return null;
 	return typeof node.value === 'string'
 		? node.value
@@ -779,7 +807,7 @@ function collectUnsupportedHelperReturnShape(
 ): boolean {
 	if (id.type !== 'ObjectPattern' && id.type !== 'ArrayPattern') return false;
 	const helperName = getCallName(init);
-	if (!helperName) return false;
+	if (!helperName || resolveSharedCall(init, state)) return false;
 	if (!crossModuleHelperSource(helperName, state) && !sameModuleStateHelper(helperName, state)) {
 		return false;
 	}
@@ -819,6 +847,7 @@ function collectHelperReturnAlias(
 			state.graph.aliases.push({
 				name: localName,
 				target,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				...sharedScope(state),
 				declarationKind: 'let',
 				sourceSpan: sourceSpan(id, state.filename),
@@ -856,6 +885,7 @@ function collectHelperReturnAlias(
 	state.graph.aliases.push({
 		name: localName,
 		target,
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		...sharedScope(state),
 		declarationKind: 'let',
 		sourceSpan: sourceSpan(id, state.filename),
@@ -1317,6 +1347,7 @@ function collectUnsupportedDestructuredLocalBindings(
 		for (const local of bindingPatternIdentifiers(id)) {
 			state.graph.localBindings.push({
 				name: local.name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: binding.kind,
 				declarationKind,
 				sourceSpan: sourceSpan(local, state.filename),
@@ -1343,6 +1374,7 @@ function collectUnsupportedInlineDestructuredLocalBindings(
 
 		state.graph.localBindings.push({
 			name: pattern.name,
+			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			kind,
 			declarationKind,
 			sourceSpan: sourceSpan(pattern, state.filename),
@@ -1465,7 +1497,11 @@ function aliasedLocalBinding(node: AnyNode, state: WalkState): SemanticLocalBind
 
 	for (let index = state.graph.localBindings.length - 1; index >= 0; index--) {
 		const binding = state.graph.localBindings[index];
-		if (binding?.name === name) return binding;
+		if (
+			binding?.name === name &&
+			(!binding.componentName || binding.componentName === state.currentComponentName)
+		)
+			return binding;
 	}
 
 	return null;

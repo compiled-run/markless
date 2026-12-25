@@ -91,6 +91,7 @@ export function forwardedSpreadViewRecords(input: ProtocolViewPayloadInput): {
 					// callback symbol, which lands after the native default action:
 					// a forwarded onSubmit navigates the page.
 					...(prop.syncPolicy ? { syncPolicy: prop.syncPolicy } : {}),
+					...(prop.fieldReads ? { fieldReads: prop.fieldReads } : {}),
 				});
 				continue;
 			}

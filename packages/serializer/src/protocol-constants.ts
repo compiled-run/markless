@@ -27,6 +27,9 @@ export {
 	PROTOCOL_CONTAINER_START_COMMENT,
 } from './protocol-page-markers.ts';
 
+/** What a payload script's text holds only when it refers to compiled records: a quote inside a value is escaped. */
+export const COMPILED_RECORDS_MARK = '"compiled":{';
+
 export const ASYNC_BOUNDARY_ARM_MIN = 0;
 export const ASYNC_BOUNDARY_ARM_PENDING = 1;
 export const ASYNC_BOUNDARY_ARM_MAX = 2;

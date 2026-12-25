@@ -10,12 +10,12 @@ export const entry: ErrorEntry = {
 	severity: 'error-or-warning',
 	description: 'This list can never grow in the browser: a Markless build error.',
 	printed: [
-		'MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED: <message> The browser has no renderer, so a row that arrives after the page loads has no markup to be built from: this list will render the rows the server sent, reorder them and remove them, and silently ignore every new one.',
-		'The payload carries one row of finished markup so the browser can build a row the server never rendered. It can fill text and attributes read off the row item or off a state cell the page holds, and nothing else, so a row needing anything more ships no template at all.',
+		'MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED: <message> The browser cannot build a row like this for an item that arrives after the page loads: this list will render the rows the server sent, reorder them and remove them, and silently ignore every new one.',
+		'The browser builds a new row from its markup, or by running the components in it, and then has to find every element in the row that handles an event or shows a value the page can change. A row it cannot draw, or cannot keep current once drawn, ships nothing to build from.',
 		'https://markless.dev/errors/MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED',
 	],
 	structured: true,
-	why: 'The payload carries one row of finished markup so the browser can build a row the server never rendered. It can fill text and attributes read off the row item or off a state cell the page holds, and nothing else, so a row needing anything more ships no template at all.',
+	why: 'The browser builds a new row from its markup, or by running the components in it, and then has to find every element in the row that handles an event or shows a value the page can change. A row it cannot draw, or cannot keep current once drawn, ships nothing to build from.',
 	allow: [
 		{
 			id: 'l0',
@@ -35,6 +35,10 @@ export const entry: ErrorEntry = {
 		},
 		{
 			id: 'f1',
+			file: 'packages/web/src/fns/unbuilt-row.ts',
+		},
+		{
+			id: 'f2',
 			file: 'packages/bundler/src/prop-flow.ts',
 		},
 	],

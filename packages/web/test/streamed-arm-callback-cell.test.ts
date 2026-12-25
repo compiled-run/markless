@@ -10,7 +10,12 @@ import { marklessStreamedArms } from '../src/fns/streamed-arms.ts';
 // A streamed arm's state patch carries a callback slot (a function prop a shared() family keeps) with no value,
 // as the shell's state does; the runtime adopting that arm reads it as undefined instead of decoding nothing.
 
-type FakeElement = { readonly textContent?: string; readonly innerHTML?: string; remove(): void };
+type FakeElement = {
+	readonly textContent?: string;
+	readonly innerHTML?: string;
+	readonly nextElementSibling?: FakeElement;
+	remove(): void;
+};
 
 function fakePage(scripts: Record<string, FakeElement>) {
 	const document = {
@@ -78,17 +83,17 @@ test('a streamed arm whose state patch holds a callback slot is adopted, the slo
 			},
 		],
 	} as never);
+	const statePatch = { textContent: JSON.stringify(patch), remove() {} };
 	const root = fakePage({
 		'script[type="markless/view"]': { textContent: JSON.stringify(view), remove() {} },
 		'template[m\\:arm="filters:0"]': { innerHTML: '<ul><li>WO-7</li></ul>', remove() {} },
 		'script[type="markless/arm"][data-boundary="filters:0"]': {
 			textContent: JSON.stringify([ASYNC_BOUNDARY_ARM.try, { locators: [], events: [], behaviors: [], elementHandles: [] }]),
+			// The server sends an arm's state patch right after its records.
+			nextElementSibling: statePatch,
 			remove() {},
 		},
-		'script[type="markless/state-patch"][data-graph-node="computed:orders"]': {
-			textContent: JSON.stringify(patch),
-			remove() {},
-		},
+		'script[type="markless/state-patch"][data-graph-node="computed:orders"]': statePatch,
 	});
 	const streamed = marklessStreamedArms(root as never, (() => () => undefined) as never);
 	const runner = streamed.loadSymbol('symbol:orders') as (context: unknown) => Promise<unknown>;

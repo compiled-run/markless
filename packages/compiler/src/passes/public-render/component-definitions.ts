@@ -34,8 +34,9 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, endTextRoute } from './component-wiring.ts';
+import { collectSsrPropEvents, endTextRoute, neverMoves, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
+import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPlacementChains } from '../../component-edge-instance.ts';
 import { armEscalationCandidateSiteIds } from '../symbol-modules.ts';
@@ -89,7 +90,7 @@ export function collectPublicRenderComponentDefinitions(
 		renderData: input.renderData,
 	});
 	const pageSpaceGraphNodeIds = pageSpaceStateNodeIds(input);
-	return [...componentNames].flatMap((componentName) => {
+	return withoutSiblingDerives([...componentNames].flatMap((componentName) => {
 		const componentNode = componentMap.get(componentName);
 		const componentRoot = componentNode ? firstComponentRoot(componentNode) : null;
 		const chunks = input.renderData.chunks.filter(
@@ -139,11 +140,12 @@ export function collectPublicRenderComponentDefinitions(
 					),
 					...edge.props.map((prop) => ({
 						name: prop.name,
-						kind: prop.kind,
+						kind: prop.kind === 'opaque' && neverMoves(prop) ? 'compiler-known-constant' : prop.kind,
 						...('graphNodeId' in prop
 							? { graphNodeId: prop.graphNodeId, path: prop.path }
 							: {}),
 						...('excludeNames' in prop ? { excludeNames: prop.excludeNames } : {}),
+						...(rowItemProp(prop) ? { rowItem: true as const } : {}),
 						...('value' in prop ? { value: prop.value } : {}),
 						...(prop.kind === 'callback'
 							? {
@@ -290,7 +292,7 @@ export function collectPublicRenderComponentDefinitions(
 				];
 			}),
 		);
-		const nativeChunks = chunks.map(({ statics: _statics, ...chunk }) => ({
+		const nativeChunks = chunks.map(({ statics: _statics, noscriptContents: _noscript, ...chunk }) => ({
 			...foldInertHosts(chunk, addressedHosts),
 			nativeTemplateId: `markless-render-data:${encodeURIComponent(moduleIdOf(input.source))}:${encodeURIComponent(componentName)}:template:${encodeURIComponent(chunk.id)}`,
 		}));
@@ -387,6 +389,9 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 				// A build-time gate: the render-data module attaches the per-row record qualifier only here.
 				...(projectsElementsIntoRows(chunks) ? { projectsIntoRows: true } : {}),
+				...(passesRowValues(input, componentName) ? { passesRowValues: true } : {}),
+				// A build-time gate: only a component that spreads props on another one routes them by name.
+				...(edges.some((edge) => edge.props.some((prop) => prop.kind === 'spread')) ? { spreadsProps: true } : {}),
 				// A build-time gate: only a module that spreads attributes hands the renderer the camelCase name table.
 				...(spreadsAttributes(input.renderData.chunks) ? { spreadsAttributes: true } : {}),
 				...rootPropEvents(componentName),
@@ -466,6 +471,49 @@ export function collectPublicRenderComponentDefinitions(
 					: {}),
 			};
 		}
+	}));
+}
+
+type DefinitionRecord = Readonly<Record<string, unknown>> & {
+	readonly stateGraphNodeIds?: ReadonlyArray<string>;
+	readonly initialValues?: PublicRenderModuleInput['renderData']['initialValues'];
+	readonly initialValueKinds?: Readonly<Record<string, string>>;
+};
+
+// A derive belongs to the one component that claims its node; a served page strips walked-through siblings' claims, so the record a sibling evaluates must not carry it.
+function withoutSiblingDerives(
+	definitions: ReadonlyArray<DefinitionRecord>,
+): ReadonlyArray<Readonly<Record<string, unknown>>> {
+	const claimants = new Map<string, number>();
+	for (const definition of definitions)
+		for (const id of definition.stateGraphNodeIds ?? [])
+			claimants.set(id, (claimants.get(id) ?? 0) + 1);
+	return definitions.map((definition) => {
+		const own = new Set(definition.stateGraphNodeIds ?? []);
+		const kinds = definition.initialValueKinds ?? {};
+		const foreign = (initial: NonNullable<DefinitionRecord['initialValues']>[number]) =>
+			initial.value.kind === 'symbol-function' &&
+			kinds[initial.graphNodeId] !== 'shared-seed' &&
+			kinds[initial.value.symbolId] !== 'shared-seed' &&
+			!own.has(initial.graphNodeId) &&
+			claimants.has(initial.graphNodeId);
+		const initialValues = definition.initialValues ?? [];
+		if (!initialValues.some(foreign)) return definition;
+		const kept = initialValues.filter((initial) => !foreign(initial));
+		const named = new Set(
+			kept.flatMap((initial) =>
+				initial.value.kind === 'symbol-function'
+					? [initial.graphNodeId, initial.value.symbolId]
+					: [initial.graphNodeId],
+			),
+		);
+		return {
+			...definition,
+			initialValues: kept,
+			initialValueKinds: Object.fromEntries(
+				Object.entries(kinds).filter(([key]) => named.has(key)),
+			),
+		};
 	});
 }
 

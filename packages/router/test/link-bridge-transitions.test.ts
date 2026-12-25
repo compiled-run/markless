@@ -40,7 +40,14 @@ function bridge() {
 			pathname: '/',
 			search: '',
 			assign: () => {},
+			replace: () => {},
 			reload: () => {},
+		},
+		history: {
+			state: null as unknown,
+			pushState(state: unknown) {
+				this.state = state;
+			},
 		},
 		navigator: {},
 		performance: { now: () => 0, getEntriesByName: () => [], getEntriesByType: () => [] },
@@ -58,7 +65,7 @@ function bridge() {
 		readyState: 'loading',
 		head: { querySelectorAll: () => [], appendChild: () => {} },
 		createElement: () => ({}),
-		querySelectorAll: () => [table],
+		querySelectorAll: (selector: string) => (selector.includes('data-texts') ? [] : [table]),
 		querySelector: () => null,
 		addEventListener: () => {},
 	};
@@ -75,6 +82,7 @@ function bridge() {
 	startFragmentNavigation(
 		d as unknown as Document,
 		() => 'data-link',
+		'data-replace',
 		'data-links',
 		async () => ({}),
 		() =>
@@ -89,11 +97,13 @@ function bridge() {
 			intent: 2,
 			hoverDwellMs: 100,
 			requestPrefix: '/_fragment',
+			heldTexts: ['data-texts', 'x-texts'],
 			prefetchAttribute: 'data-prefetch',
 			idleBytesPerSecond: 1,
 			idleMeasuredBytes: 1,
 		}),
 		1000,
+		Infinity,
 		(from, to) => {
 			checkBridgeMove(from, to);
 			moves.push(`${named[from]} -> ${named[to]}`);

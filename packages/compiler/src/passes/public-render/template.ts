@@ -5,6 +5,7 @@ import {
 	isIgnorableStaticTextNode as isIgnorableTextNode,
 	isConstantTextNode,
 } from '../../ast/tsrx.ts';
+import { rootRenderedByScript } from '../semantic-graph/script-rendered-root.ts';
 
 export type PublicRenderRootSelection = {
 	readonly component: AnyNode;
@@ -121,8 +122,13 @@ export function firstComponentRoot(component: AnyNode | undefined): AnyNode | nu
 	return null;
 }
 
-export function selectPublicRenderRoot(ast: AnyNode): PublicRenderRootSelection | null {
-	let firstExported: PublicRenderRootSelection | null = null;
+export function selectPublicRenderRoot(
+	ast: AnyNode,
+	scriptRenderedExports?: readonly string[],
+): PublicRenderRootSelection | null {
+	type Candidate = { readonly selection: PublicRenderRootSelection; readonly exportName?: string };
+	const exported: Candidate[] = [];
+	let defaultExport: PublicRenderRootSelection | null = null;
 	let fallback: PublicRenderRootSelection | null = null;
 	for (const statement of asNodes(ast.body)) {
 		const component = getComponentFunction(statement);
@@ -130,11 +136,21 @@ export function selectPublicRenderRoot(ast: AnyNode): PublicRenderRootSelection 
 		const root = firstComponentRoot(component.node);
 		if (!root) continue;
 		const selection = { component: component.node, componentName: component.name, root };
-		if (statement.type === 'ExportDefaultDeclaration') return selection;
-		if (statement.type === 'ExportNamedDeclaration') firstExported ??= selection;
+		if (statement.type === 'ExportDefaultDeclaration') {
+			defaultExport ??= selection;
+			exported.push({ selection, exportName: 'default' });
+		} else if (statement.type === 'ExportNamedDeclaration')
+			exported.push({ selection, exportName: component.name });
 		fallback ??= selection;
 	}
-	return firstExported ?? fallback;
+	const ruleRoot = defaultExport ?? exported[0]?.selection ?? fallback;
+	const ruleEntry: Candidate | undefined =
+		exported.find((entry) => entry.selection === ruleRoot) ??
+		(ruleRoot ? { selection: ruleRoot } : undefined);
+	return (
+		rootRenderedByScript(ruleEntry, exported, (entry) => entry.exportName, scriptRenderedExports)
+			?.selection ?? null
+	);
 }
 
 export function supportedFragmentRoot(fragment: AnyNode): AnyNode | null {
