@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { evaluatePreloadIntegrity } from '../src/preload-integrity.ts';
+import { evaluatePreloadIntegrity } from '../../src/checks/preload-integrity.ts';
 
 describe('MLA-S1 preload integrity', () => {
 	test('passes when a declared action module was loaded before the interaction', () => {

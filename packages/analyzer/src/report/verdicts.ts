@@ -7,7 +7,7 @@ import type {
 	AnalyzerVerdictReportV2,
 	CreateBenchmarkVerdictReportInput,
 	CreateVerdictReportInput,
-} from './contracts.ts';
+} from '../contracts.ts';
 
 const browserSuffixes = new Set([
 	'I1-CONSOLE',

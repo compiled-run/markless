@@ -3,7 +3,7 @@ import type {
 	AnalyzerInvariantResult,
 	AnalyzerKnownAuditResult,
 	PendingPolicy,
-} from './contracts.ts';
+} from '../contracts.ts';
 
 export const QA_LIVENESS_DEADLINE_MS = 5_000;
 

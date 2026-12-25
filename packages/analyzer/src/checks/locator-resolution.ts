@@ -1,4 +1,4 @@
-import type { AnalyzerCanonicalInvariantResult } from './contracts.ts';
+import type { AnalyzerCanonicalInvariantResult } from '../contracts.ts';
 
 export type LocatorKind =
 	| 'dom-order-path'
