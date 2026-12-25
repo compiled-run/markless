@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { collectTsrxModuleDiagnostics } from '../src/index.ts';
-import { asNodes, type AnyNode } from '../src/ast/nodes.ts';
 import { parseJavaScriptModule } from '../src/js-ast.ts';
 import { collectModuleImports } from '../src/passes/semantic-graph/imports.ts';
 import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support.ts';
@@ -10,8 +9,8 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 // the same binding itself, the module must still import it once.
 
 function importedLocalNames(source: string): string[] {
-	const ast = parseJavaScriptModule(source, 'symbol.js') as unknown as AnyNode;
-	return collectModuleImports(asNodes(ast.body), new Set()).map((item) => item.localName);
+	const { body } = parseJavaScriptModule(source, 'symbol.js');
+	return collectModuleImports(body, new Set()).map((item) => item.localName);
 }
 
 async function compileConsumer(

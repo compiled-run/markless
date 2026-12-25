@@ -1,6 +1,5 @@
-import { parseModule } from '../../js-ast.ts';
+import { parseModule, type Program } from '../../js-ast.ts';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
 import { componentMarkupRoot } from './component-markup-root.ts';
 import { collectSsrAsyncRunners } from './html.ts';
 import { renderBodyLines } from './render-body.ts';
@@ -67,7 +66,7 @@ export function ssrComponentFunctionName(componentName: string): string {
 // questions read different roots on purpose.
 export function sameModuleSsrComponentNames(
 	input: PublicRenderModuleInput,
-	ast: AnyNode,
+	ast: Program,
 	rootComponentName: string,
 ): ReadonlyArray<string> {
 	const componentMap = sameModuleComponentMap(ast);
@@ -100,7 +99,7 @@ export function emitSameModuleSsrComponents(
 	componentDataLines: (componentName: string) => SsrDataLines,
 ): string[] {
 	const remapsGraphProps = hasPropDependentComputed(input);
-	const ast = parseModule(input.source.source, input.source.filename) as unknown as AnyNode;
+	const ast = parseModule(input.source.source, input.source.filename);
 	const componentMap = sameModuleComponentMap(ast);
 	const localNames = new Map(
 		references.flatMap((reference) =>

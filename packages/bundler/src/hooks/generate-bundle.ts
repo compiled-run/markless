@@ -8,6 +8,15 @@ import type { PackOwnership } from '../build/native-packing.ts';
 import { throwLinkedModuleChildDiagnostics } from '../link-driver.ts';
 import type { MarklessHookContext } from './hook-context.ts';
 
+// A changing prop found too late for this build is compiled in by the next one.
+function anotherBuildLinks(
+	{ joinedKeysRebuild, finalClientBuild, changingProps }: MarklessHookContext['internalOptions'],
+	propFlow: MarklessHookContext['state']['moduleMetadata']['propFlow'],
+): boolean {
+	if (joinedKeysRebuild !== true || finalClientBuild) return false;
+	return !changingProps || propFlow.changingProps().size > 0;
+}
+
 export async function generateBundleHook(
 	ctx: MarklessHookContext,
 	pluginContext: FinalizeBundleContext & { readonly warn: (message: string) => void },
@@ -22,7 +31,7 @@ export async function generateBundleHook(
 	if (ctx.getEnvironment(pluginContext) !== 'client') return;
 	const refusals = internalOptions.clientBuildRunsAgain?.()
 		? []
-		: moduleMetadata.propFlow.refusals(internalOptions.joinedKeysRebuild === true && !internalOptions.changingProps);
+		: moduleMetadata.propFlow.refusals(anotherBuildLinks(internalOptions, moduleMetadata.propFlow));
 	if (refusals.length > 0) throw new Error(refusals.join('\n\n'));
 	const warned = (internalOptions.warnedPropFlow ??= new Set());
 	for (const warning of moduleMetadata.propFlow.warnings()) {
