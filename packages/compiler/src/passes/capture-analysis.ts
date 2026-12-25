@@ -414,6 +414,32 @@ function importedCaptureSymbols(
 	});
 }
 
+// The resolver takes a republished claim's node ids as they are, so a value another component of this module holds is named under that component's place here.
+function placedAtOwner(
+	route: CaptureSlotRoute,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): CaptureSlotRoute {
+	const placed = (graphNodeId: string, ownerEdgeCount: number) =>
+		protocolInstanceQualifies(graphNodeId) === true
+			? componentEdgeInstancePath(path.slice(0, ownerEdgeCount), input.semanticGraph.componentEdges) +
+				graphNodeId
+			: graphNodeId;
+	if (route.kind === 'graph-reference')
+		return {
+			...route,
+			graphNodeId: placed(route.graphNodeId, route.ownerEdgeCount ?? path.length - 1),
+		};
+	if (route.kind !== 'row-local' || !route.rows) return route;
+	const rowEdge = path.findIndex((edge) => edge.id === route.rowEdgeId);
+	return {
+		...route,
+		rows: route.rows.map((step) =>
+			step.graphNodeId ? { ...step, graphNodeId: placed(step.graphNodeId, rowEdge) } : step,
+		),
+	};
+}
+
 // What reads the slot: the symbol itself, or a computed's derive it runs.
 const slotKind = (kind: PlannedSymbol['kind'], slot: CaptureSlot): PlannedSymbol['kind'] =>
 	slot.deriveSymbolId ? 'sync-computed-derive' : kind;
@@ -469,32 +495,6 @@ function republishedGraphNodeId(
 					graphNodeId,
 			}
 		: {};
-}
-
-// The resolver takes a republished claim's node ids as they are, so a value another component of this module holds is named under that component's place here.
-function placedAtOwner(
-	route: CaptureSlotRoute,
-	path: ReadonlyArray<SemanticComponentEdge>,
-	input: CaptureAnalysisInput,
-): CaptureSlotRoute {
-	const placed = (graphNodeId: string, ownerEdgeCount: number) =>
-		protocolInstanceQualifies(graphNodeId) === true
-			? componentEdgeInstancePath(path.slice(0, ownerEdgeCount), input.semanticGraph.componentEdges) +
-				graphNodeId
-			: graphNodeId;
-	if (route.kind === 'graph-reference')
-		return {
-			...route,
-			graphNodeId: placed(route.graphNodeId, route.ownerEdgeCount ?? path.length - 1),
-		};
-	if (route.kind !== 'row-local' || !route.rows) return route;
-	const rowEdge = path.findIndex((edge) => edge.id === route.rowEdgeId);
-	return {
-		...route,
-		rows: route.rows.map((step) =>
-			step.graphNodeId ? { ...step, graphNodeId: placed(step.graphNodeId, rowEdge) } : step,
-		),
-	};
 }
 
 // A child counts a row's pieces from its own root, which sits below this path.
