@@ -50,6 +50,8 @@ export async function resolveIdHook(
 		return (
 			(await optimizedRuntimeImport(pluginContext, source, runtimeCatalogId)) ?? {
 				id: runtimeCatalogId,
+				// What the package declares, and what its own relative imports get: Rolldown keeps the first answer it hears.
+				moduleSideEffects: false,
 			}
 		);
 	const normalized = normalizeVirtualId(source);
