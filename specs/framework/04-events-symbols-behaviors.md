@@ -560,7 +560,7 @@ Semantics:
 #### Which events, and the build error for the rest
 
 The names are generated from TypeScript's `DocumentEventMap` and
-`WindowEventMap` (`packages/typescript-plugin/scripts/generate-global-event-types.ts`
+`WindowEventMap` (`packages/compiler/scripts/generate-global-event-types.ts`
 writes both the compiler's list and the prop types), less the events that never
 reach that target in the bubble phase:
 
@@ -692,9 +692,8 @@ an `@if` removal stops it and a re-inserted dialog listens; two owners;
 stop rules across owners; the first Escape cancelled before code loads; a route
 change), `packages/bundler/test/global-event-relay.test.ts`
 (a page without such a record has no relay, owner attribute or relay import; one
-with it has all three), and the prop types and completions in
-`packages/typescript-plugin/test/markless-tsc.test.ts` and
-`completion-matrix.test.ts`.
+with it has all three), and the prop types in
+`packages/compiler/test/typecheck-typescript7.test.ts`.
 
 A pure pull graph also deletes a class of resumability hazards: resume is
 always re-derivation, with no effect-ordering or "did it already run during
@@ -1007,3 +1006,7 @@ The same resolver path is used for event handlers, DOM update symbols,
 runtime behavior. Captures are materialized by the runtime from graph references,
 serializable constants, props/shared references, and element locators; they are
 not serialized as arbitrary function closures.
+
+A DOM update symbol has no captures: its record hands it the value to write. Every
+place a component is used therefore runs the same update symbol, and the compiler
+plans no bound resolver row for it.

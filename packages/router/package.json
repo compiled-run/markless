@@ -14,13 +14,6 @@
 	],
 	"type": "module",
 	"sideEffects": false,
-	"typesVersions": {
-		"*": {
-			"typescript-plugin": [
-				"dist/typescript-plugin.cjs"
-			]
-		}
-	},
 	"exports": {
 		".": "./src/index.ts",
 		"./vite": "./src/vite/index.ts",
@@ -30,8 +23,7 @@
 		"./vite/runtime/request-handler": "./src/vite/runtime/request-handler.ts",
 		"./vite/runtime/cached-request-handler": "./src/vite/runtime/cached-request-handler.ts",
 		"./vite/route-href": "./src/vite/entries/route-href.ts",
-		"./vite/route-types": "./src/vite/route-typegen.ts",
-		"./typescript-plugin": "./dist/typescript-plugin.cjs"
+		"./vite/route-types": "./src/vite/route-typegen.ts"
 	},
 	"publishConfig": {
 		"access": "public",
@@ -71,20 +63,13 @@
 			"./vite/route-types": {
 				"types": "./dist/vite/route-types.d.ts",
 				"default": "./dist/vite/route-types.js"
-			},
-			"./typescript-plugin": {
-				"types": "./dist/typescript-plugin.d.ts",
-				"require": "./dist/typescript-plugin.cjs",
-				"default": "./dist/typescript-plugin.js"
 			}
 		},
 		"provenance": true
 	},
 	"scripts": {
-		"build:cjs": "vp pack src/typescript-plugin/index.ts --no-config --format cjs --platform node --out-dir dist --clean=false --no-dts --no-report && node -e \"require('node:fs').renameSync('dist/index.cjs','dist/typescript-plugin.cjs')\"",
-		"build:vsix": "vp pack src/typescript-plugin/index.ts --no-config --format cjs --platform node --out-dir ../vscode-plugin/dist/vsix-build/router --clean --no-dts --no-report --deps.alwaysBundle '/.*/' --deps.never-bundle typescript",
 		"test:boxes": "witness run",
-		"prepublishOnly": "pnpm run build:cjs && node ../../scripts/release/verify-publish-ready.mjs"
+		"prepublishOnly": "node ../../scripts/release/verify-publish-ready.mjs"
 	},
 	"dependencies": {
 		"@markless/bundler": "workspace:*",
@@ -107,7 +92,6 @@
 		"wrangler": "4.156.0"
 	},
 	"peerDependencies": {
-		"typescript": "^5.9.3 || ^7.1.0",
 		"vite": "8.3.4"
 	},
 	"peerDependenciesMeta": {

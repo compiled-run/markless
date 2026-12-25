@@ -19,14 +19,13 @@ import ChecksFigure from '../../components/figures/ci/checks-figure.tsrx';
 $ pnpm ci:local --fast
 ci.yml local run (fast)
   passed  agent-files  0s
-  passed  typecheck  17s
-  passed  typecheck-ts7  6s
+  passed  typecheck  23s
   passed  unit  160s
   not run browser  [full]
   …
 ```
 
-**`--fast`** runs the four fast jobs, the ones the pre-commit hook runs too. **`not run`** marks the heavier jobs, which run on GitHub, where the pull request's green run is the proof.
+**`--fast`** runs the three fast jobs, the ones the pre-commit hook runs too. **`not run`** marks the heavier jobs, which run on GitHub, where the pull request's green run is the proof.
 
 ## Each step lands in one of three groups
 
@@ -50,7 +49,7 @@ The *merge queue* tests the exact commit it lands on `main`. Click a check to ma
 
 `ci:local` sorts every job into a mode:
 
-- **fast:** `agent-files`, `typecheck`, `typecheck-ts7` and `unit`.
+- **fast:** `agent-files`, `typecheck` and `unit`.
 - **full:** the browser, box, build and perf jobs, and `test`.
 - **CI only:** `benchmark` and `benchmark-guard`.
 

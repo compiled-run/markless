@@ -60,7 +60,7 @@ const NON_TEST_JOBS = new Set([
 ]);
 
 // Lanes without a content hash; the gate needs them like any other.
-const UNHASHED_LANES = new Set(['typecheck-ts7', 'package-manager-matrix']);
+const UNHASHED_LANES = new Set(['package-manager-matrix']);
 
 const GATE_JOB = 'test';
 const BOX_JOB_PREFIX = 'boxes-';
