@@ -701,10 +701,8 @@ export function emitGlobalEventRelayInstall(names: ReadonlyArray<string>): strin
  */
 export function emitOverlayLoaderInstall(): string {
 	return [
-		'globalThis.__marklessOverlay = (root) =>',
-		"\troot.querySelector('[overlay]')",
-		"\t\t? import('@markless/web/fns/overlay').then((m) => m.installOverlayBehavior(root))",
-		'\t\t: undefined;',
+		"import { marklessInstallOverlay } from '@markless/web/fns/overlay-loader';",
+		"globalThis.__marklessOverlay = (root) => marklessInstallOverlay(root, () => import('@markless/web/fns/overlay'));",
 	].join('\n');
 }
 

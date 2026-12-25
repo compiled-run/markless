@@ -54,7 +54,7 @@ const ELEMENT_BINDING_SEGMENT = '/element:';
  * app without the capability pays for neither.
  */
 type MarklessOverlayHost = {
-	__marklessOverlay?: (root: Element) => Promise<(() => void) | undefined> | undefined;
+	__marklessOverlay?: (root: Element) => Promise<(() => void) | undefined> | (() => void) | undefined;
 };
 
 /**

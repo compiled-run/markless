@@ -169,8 +169,11 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 			if (isShown) enlist(element, true);
 			else release(element);
 		}
+		// Content the page takes away while its surface is open gives the page back.
+		for (const { element } of [...stack].reverse()) if (!element.isConnected) release(element);
 	});
 	observer.observe(root as Node, {
+		childList: true,
 		attributes: true,
 		attributeFilter: ['hidden'],
 		attributeOldValue: true,

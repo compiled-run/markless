@@ -1,3 +1,4 @@
+import { marklessInstallOverlay } from '@markless/web/fns/overlay-loader';
 import {
 	resumeFromPayloadDocument,
 	type ResumePayloadDocumentInput,
@@ -58,7 +59,7 @@ type MarklessRosterResumeHost = {
 };
 
 type MarklessOverlayHost = {
-	__marklessOverlay?: (root: Element) => Promise<(() => void) | undefined> | undefined;
+	__marklessOverlay?: (root: Element) => Promise<(() => void) | undefined> | (() => void) | undefined;
 };
 
 type IslandResumeInput = {
@@ -93,9 +94,7 @@ export function createIslandResumeContainerEvent(
 	return async function resumeContainerEvent(input) {
 		// Matches emitComposedMdxRoute; per wake, not per evaluation, because the browser caches this module across mounts.
 		(globalThis as MarklessOverlayHost).__marklessOverlay ??= (root) =>
-			root.querySelector('[overlay]')
-				? import('@markless/web/fns/overlay').then((m) => m.installOverlayBehavior(root))
-				: undefined;
+			marklessInstallOverlay(root, () => import('@markless/web/fns/overlay'));
 		input.root.__asyncResumeRuntimeStarted = true;
 		const { runtime } = await resumeFromPayloadDocument({
 			document: input.root as never,

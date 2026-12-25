@@ -178,7 +178,10 @@ function emitMdxClientRoute(route: MdxRoute, id: string, resume: boolean): strin
 }
 
 function renderOverlayLoader(): string {
-	return "globalThis.__marklessOverlay ??= (root) => root.querySelector('[overlay]') ? import('@markless/web/fns/overlay').then((m) => m.installOverlayBehavior(root)) : undefined;";
+	return [
+		"import { marklessInstallOverlay } from '@markless/web/fns/overlay-loader';",
+		"globalThis.__marklessOverlay ??= (root) => marklessInstallOverlay(root, () => import('@markless/web/fns/overlay'));",
+	].join('\n');
 }
 
 function emitComposedMdxRoute(route: MdxRoute, id: string): string {
