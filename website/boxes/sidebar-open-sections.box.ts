@@ -14,7 +14,9 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, browser, expect, receipt }) => {
-		await pipeline.dev();
+		await pipeline.dev({
+			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
+		});
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		for (const route of ['/ui/accordion', '/ui/collapsible', '/ui/checkbox', '/ui/checklist'])
 			await browser.request(route);
