@@ -1,0 +1,60 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/control-edit-hold"
+			],
+			"delta": 72,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/queued-edits"
+			],
+			"set": 644,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 195,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 195,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 195,
+			"reason": "text typed while a served page handles its first press is kept; only pages that handle input or change load the check",
+			"date": "2026-12-25"
+		}
+	]
+}
