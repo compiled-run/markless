@@ -1,0 +1,102 @@
+{
+	"name": "tsui",
+	"displayName": "TSUI",
+	"version": "0.2.0",
+	"private": true,
+	"description": "TypeScript with user interface elements.",
+	"categories": [
+		"Programming Languages"
+	],
+	"keywords": [
+		"markless",
+		"tsui",
+		"typescript",
+		"ui"
+	],
+	"homepage": "https://markless.dev",
+	"bugs": "https://github.com/compiled-run/markless/issues",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/compiled-run/markless.git",
+		"directory": "packages/vscode"
+	},
+	"publisher": "compiled",
+	"type": "module",
+	"main": "dist/extension.cjs",
+	"scripts": {
+		"build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node22 --external:vscode --minify --outfile=dist/extension.cjs",
+		"typecheck": "tsc",
+		"test:editor": "node test/editor/run.ts",
+		"package": "npm run build && vsce package --no-dependencies --baseContentUrl https://github.com/compiled-run/markless/blob/main/packages/vscode --baseImagesUrl https://github.com/compiled-run/markless/raw/main/packages/vscode"
+	},
+	"devDependencies": {
+		"@types/node": "24.19.5",
+		"@types/vscode": "1.110.0",
+		"@vscode/test-electron": "4.0.0",
+		"@vscode/vsce": "4.1.1",
+		"esbuild": "0.28.2",
+		"playwright-core": "1.66.1",
+		"typescript": "7.1.2"
+	},
+	"contributes": {
+		"languages": [
+			{
+				"id": "tsui",
+				"aliases": [
+					"TSUI"
+				],
+				"extensions": [
+					".tsui"
+				],
+				"icon": {
+					"light": "images/ui-violet-light.svg",
+					"dark": "images/ui-violet-dark.svg"
+				},
+				"configuration": "./language-configuration.json"
+			}
+		],
+		"grammars": [
+			{
+				"language": "tsui",
+				"scopeName": "source.tsui",
+				"path": "./syntaxes/tsui.tmLanguage.json",
+				"embeddedLanguages": {
+					"source.css": "css",
+					"source.ts": "typescript"
+				}
+			}
+		],
+		"breakpoints": [
+			{
+				"language": "tsui"
+			}
+		],
+		"configuration": {
+			"title": "TSUI",
+			"properties": {
+				"tsui.autoClosingTags.enabled": {
+					"type": "boolean",
+					"default": true,
+					"scope": "language-overridable",
+					"markdownDescription": "Close an element when you type the `>` of its opening tag in a `.tsui` file."
+				}
+			}
+		}
+	},
+	"icon": "images/store-violet.png",
+	"galleryBanner": {
+		"color": "#6f5fb8",
+		"theme": "dark"
+	},
+	"engines": {
+		"vscode": "^1.110.0"
+	},
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": "limited",
+			"description": "In Restricted Mode, .tsui files are not registered with TypeScript, because a project's content mapper is code from the workspace."
+		},
+		"virtualWorkspaces": true
+	}
+}

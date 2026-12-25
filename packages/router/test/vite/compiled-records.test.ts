@@ -260,6 +260,29 @@ describe('a page served as references to its compiled records', () => {
 		}
 	}, 60_000);
 
+	test.each(engines)('a page fetched by a resting mouse shows at the press while its records file is on its way in %s', async (_name, type) => {
+		const files = (await recordsFiles())['pages/shelf/[id].tsrx']!;
+		const browser = await launchBrowser(type);
+		try {
+			const page = await browser.newPage();
+			await page.route(
+				(url) => files.includes(url.pathname),
+				() => {},
+			);
+			await page.goto(`${server!.origin}/shelf/top`);
+			await page.locator('.jar').first().click();
+			const fetched = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith(`${FRAGMENT_PATH_PREFIX}/`));
+			const link = page.getByRole('link', { name: 'other shelf' });
+			await link.hover();
+			await (await fetched).finished();
+			await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+			await link.click();
+			await expect.poll(() => page.locator('.jar').allTextContents()).toEqual(['oats 0', 'rye 1']);
+		} finally {
+			await browser.close();
+		}
+	}, 60_000);
+
 	test.each(engines)('answers the first press, a move, the way back and a new row in %s', async (_name, type) => {
 		const browser = await launchBrowser(type);
 		try {
