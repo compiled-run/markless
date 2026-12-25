@@ -89,7 +89,8 @@ import {
 	type ScriptRenderedExportsFor,
 } from '../hooks/script-rendered-exports.ts';
 import type { ChildReadRefusal } from '../prop-flow.ts';
-import { type CallerDecided, createCallerDecided, mergeChangingProps, mergeRefusals } from '../hooks/caller-decided.ts';
+import { type CallerDecided, createCallerDecided } from '../hooks/caller-decided.ts';
+import { mergeChangingProps, mergeRefusals } from '../hooks/caller-relink.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { callReachResolver } from './call-reach-resolver.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';

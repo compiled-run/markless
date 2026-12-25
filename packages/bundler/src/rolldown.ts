@@ -60,7 +60,7 @@ import type {
 	MarklessTransformManifest,
 } from './types.ts';
 import { clientSymbolEntries } from './virtual-ids.ts';
-import { relinkCallerDecided } from './hooks/caller-decided.ts';
+import { relinkCallerDecided } from './hooks/caller-relink.ts';
 import type { BuiltPrerenderRecords } from './build/prerender.ts';
 
 export type {
