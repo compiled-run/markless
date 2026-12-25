@@ -4,6 +4,7 @@ import {
 	componentEdgeSymbolRoutes,
 	importedSymbolRoutes,
 } from '../src/component-edge-instance.ts';
+import { parseModule } from '../src/js-ast.ts';
 import { sameModuleSsrComponentNames } from '../src/passes/public-render/same-module.ts';
 
 // T055: a PLAIN component (no shared(), no widget) that composes ITSELF behind a
@@ -136,9 +137,9 @@ test('the semantic graph plans the self edge, and no pass refuses the cycle', as
 });
 
 test.each([
-	['tree', selfComposing],
-	['alternate', alternateSelfComposing],
-])('public render binds the root as its own child surface (%s)', async (_name, source) => {
+	['TreeNode', selfComposing],
+	['Crumb', alternateSelfComposing],
+])('public render binds the root as its own child surface (%s)', async (rootName, source) => {
 	const compiled = await compile(source);
 	const emitted = compiled.publicRenderModule.ssrModuleSource ?? '';
 
@@ -153,7 +154,11 @@ test.each([
 	// The root is still not one of the module's same-module CHILD components: it
 	// is reached as itself, not emitted a second time under a child name.
 	expect(
-		sameModuleSsrComponentNames(compiled as never, { type: 'Program' } as never, 'TreeNode'),
+		sameModuleSsrComponentNames(
+			compiled as never,
+			parseModule(source, 'src/tree-node.tsrx'),
+			rootName,
+		),
 	).toEqual([]);
 });
 

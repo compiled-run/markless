@@ -1,5 +1,7 @@
 packages:
   - packages/*
+  # Built and packed with npm in its own folder, so nobody else installs an editor's tools.
+  - '!packages/vscode'
   - packages/*/fixtures/*
   - packages/headless/*
   - apps/*
@@ -41,4 +43,3 @@ overrides:
   vitest: 5.0.5
 patchedDependencies:
   '@async/witness@0.11.0': patches/@async__witness@0.11.0.patch
-  '@guidepup/virtual-screen-reader@0.32.1': patches/@guidepup__virtual-screen-reader@0.32.1.patch

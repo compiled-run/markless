@@ -9,7 +9,8 @@
 		"directory": "packages/compiler"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"THIRD-PARTY-NOTICES.md"
 	],
 	"type": "module",
 	"sideEffects": false,
@@ -20,11 +21,22 @@
 		"./type-service": "./src/type-service.ts",
 		"./editor": "./src/editor.ts",
 		"./editor-strict": "./src/editor-strict.ts",
+		"./content-mapper": "./src/content-mapper/host.ts",
 		"./jsx-runtime": {
 			"types": "./src/markless-tsrx.d.ts"
 		},
 		"./jsx-dev-runtime": {
 			"types": "./src/markless-tsrx.d.ts"
+		}
+	},
+	"typescript": {
+		"contentMapper": {
+			"exec": [
+				"node",
+				"--input-type=module",
+				"--eval",
+				"import '@markless/compiler/content-mapper'"
+			]
 		}
 	},
 	"publishConfig": {
@@ -53,6 +65,10 @@
 			"./editor-strict": {
 				"types": "./dist/editor-strict.d.ts",
 				"default": "./dist/editor-strict.js"
+			},
+			"./content-mapper": {
+				"types": "./dist/content-mapper.d.ts",
+				"default": "./dist/content-mapper.js"
 			},
 			"./jsx-runtime": {
 				"types": "./dist/markless-tsrx.d.ts"

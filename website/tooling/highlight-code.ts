@@ -9,7 +9,7 @@ import {
 	type QuickInfoService,
 } from './twoslash-quickinfo.ts';
 import { sharedFencePool } from './fence-pool.ts';
-import { DARK_THEME, LIGHT_THEME, siteDarkTheme, useSiteSurface } from './shiki-surface.ts';
+import { DARK_THEME, LIGHT_THEME, NO_TIME_LIMIT, siteDarkTheme, useSiteSurface } from './shiki-surface.ts';
 
 /** Fence language -> the language shiki is asked for. */
 const FENCE_ALIASES: Readonly<Record<string, string>> = {
@@ -267,6 +267,7 @@ export function signaturePainter(
 			highlighter.codeToHtml(signature, {
 				lang: 'typescript',
 				themes: { light: LIGHT_THEME, dark: DARK_THEME },
+				...NO_TIME_LIMIT,
 				defaultColor: 'light',
 			}),
 			light,
@@ -313,6 +314,7 @@ export async function renderFence(
 	const rendered = highlighter.codeToHtml(code, {
 		lang: language,
 		themes: { light: LIGHT_THEME, dark: DARK_THEME },
+		...NO_TIME_LIMIT,
 		// The light colour stays the span's `color`, so the light output is the
 		// single-theme output with one extra custom property beside it.
 		defaultColor: 'light',

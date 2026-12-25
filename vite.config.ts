@@ -183,6 +183,7 @@ const buildOrder: PackUserConfig[] = [
 			'type-service': './src/type-service.ts',
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
+			'content-mapper': './src/content-mapper/host.ts',
 		},
 		// The markup types behind `./jsx-runtime`.
 		copy: [
