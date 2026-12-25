@@ -1,4 +1,4 @@
-import { asNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { CallExpression, Node } from 'yuku';
 import { sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
 import {
@@ -17,8 +17,8 @@ export function derivedStorageKey(identifier: string): string {
 
 export function collectStorageBinding(input: {
 	readonly name: string;
-	readonly id: AnyNode | undefined;
-	readonly init: AnyNode;
+	readonly id: Node | undefined;
+	readonly init: CallExpression;
 	readonly declarationKind: 'const' | 'let';
 	readonly state: WalkState;
 	readonly scope?: {
@@ -27,7 +27,7 @@ export function collectStorageBinding(input: {
 		readonly sharedDefinitionId?: string;
 	};
 }): void {
-	const args = asNodes(input.init.arguments);
+	const args = input.init.arguments;
 	if (args.length > 2) {
 		input.state.graph.diagnostics.push(
 			storageExtraArgumentDiagnostic({ argument: args[2]!, filename: input.state.filename }),
@@ -97,6 +97,6 @@ export function storageGraphId(key: string): string {
 	return `storage:${key}`;
 }
 
-function stringLiteral(node: AnyNode | undefined): string | null {
+function stringLiteral(node: Node | undefined): string | null {
 	return node?.type === 'Literal' && typeof node.value === 'string' ? node.value : null;
 }

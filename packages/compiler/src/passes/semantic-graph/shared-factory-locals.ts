@@ -1,23 +1,20 @@
 // What a shared() factory declares beside its state: functions and fixed values its methods and returned object use.
-import {
-	asNodes,
-	childNodes,
-	getIdentifierName,
-	isFunctionExpressionNode,
-	type AnyNode,
-} from '../../ast/nodes.ts';
+import type { Expression, Node, ObjectExpression, VariableDeclarator } from 'yuku';
+import { asNodes, childNodes, getIdentifierName, isFunctionExpressionNode, isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { moduleFunctionWrites } from './collect-expressions.ts';
 import type { WalkState } from './types.ts';
 
-export type FactoryLocal = {
+type FactoryLocalValue =
+	| { readonly kind: 'object'; readonly node: ObjectExpression }
 	/** `'once'`: a value only the run that made it has, such as what a call returned. */
-	readonly kind: 'function' | 'value' | 'object' | 'once';
+	| { readonly kind: 'function'; readonly node: FunctionNode }
+	| { readonly kind: 'value' | 'once'; readonly node: Expression };
+
+export type FactoryLocal = FactoryLocalValue & {
 	/** Every copy of the declaration gives the same value, so what uses it can hold one. */
 	readonly copies: boolean;
 	readonly name: string;
-	/** The function, or the initializer. */
-	readonly node: AnyNode;
 	/** The declaration as a statement of its own. */
 	readonly source: string;
 	readonly start: number;
@@ -25,94 +22,95 @@ export type FactoryLocal = {
 };
 
 export function factoryLocals(
-	factory: AnyNode | undefined,
+	factory: FunctionNode | undefined,
 	state: WalkState,
 ): ReadonlyMap<string, FactoryLocal> {
 	const locals = new Map<string, FactoryLocal>();
-	const body = factory?.body as AnyNode | undefined;
+	const body = factory?.body;
 	if (body?.type !== 'BlockStatement') return locals;
-	for (const statement of asNodes(body.body)) {
+	for (const statement of body.body) {
 		if (statement.type === 'FunctionDeclaration') {
-			const name = getIdentifierName(statement.id as AnyNode | undefined);
-			if (name) locals.set(name, local('function', name, statement, statement, expressionSource(statement, state.source)));
+			const name = getIdentifierName(statement.id);
+			if (name)
+				locals.set(name, {
+					kind: 'function',
+					node: statement,
+					copies: true,
+					name,
+					source: expressionSource(statement, state.source),
+					start: statement.start,
+					end: statement.end,
+				});
 			continue;
 		}
 		if (statement.type !== 'VariableDeclaration') continue;
-		for (const declarator of asNodes(statement.declarations)) {
-			const name = getIdentifierName(declarator.id as AnyNode | undefined);
-			const init = declarator.init as AnyNode | undefined;
+		for (const declarator of statement.declarations) {
+			const name = getIdentifierName(declarator.id);
+			const { init } = declarator;
 			if (!name || !init) continue;
 			const copies =
-				(statement.kind === 'const' || !isReassigned(declarator.id as AnyNode, state)) &&
+				(statement.kind === 'const' || !isReassigned(declarator, state)) &&
 				isConstantValue(init, locals, state) &&
-				!isChanged(declarator.id as AnyNode, init, state);
-			const kind =
-				init.type === 'ObjectExpression'
-					? 'object'
-					: !copies
-						? 'once'
-						: isFunctionExpressionNode(init)
-							? 'function'
-							: 'value';
+				!isChanged(declarator, init, state);
 			locals.set(name, {
-				...local(kind, name, init, declarator, `const ${expressionSource(declarator, state.source)};`),
+				...localValue(init, copies),
 				copies,
+				name,
+				source: `const ${expressionSource(declarator, state.source)};`,
+				start: declarator.start,
+				end: declarator.end,
 			});
 		}
 	}
 	return locals;
 }
 
-function local(
-	kind: FactoryLocal['kind'],
-	name: string,
-	node: AnyNode,
-	declared: AnyNode,
-	source: string,
-): FactoryLocal {
-	return { kind, copies: true, name, node, source, start: declared.start as number, end: declared.end as number };
+function localValue(node: Expression, copies: boolean): FactoryLocalValue {
+	if (node.type === 'ObjectExpression') return { kind: 'object', node };
+	if (!copies) return { kind: 'once', node };
+	return isFunctionExpressionNode(node) ? { kind: 'function', node } : { kind: 'value', node };
 }
 
-function isReassigned(declared: AnyNode, state: WalkState): boolean {
+function isReassigned({ id }: VariableDeclarator, state: WalkState): boolean {
 	return state
 		.semantic()
-		.references.some(({ binding, isWrite }) => isWrite && binding?.declarations[0]?.start === declared.start);
+		.references.some(({ binding, isWrite }) => isWrite && binding?.declarations[0]?.start === id.start);
 }
 
-const PRIMITIVE_RESULTS = new Set(['Literal', 'TemplateLiteral', 'UnaryExpression', 'BinaryExpression']);
+const PRIMITIVE_RESULTS: ReadonlySet<Node['type']> = new Set(['Literal', 'TemplateLiteral', 'UnaryExpression', 'BinaryExpression']);
 
 // A list or object that is changed in one place would keep its old content in the copies.
-function isChanged(declared: AnyNode, init: AnyNode, state: WalkState): boolean {
-	if (PRIMITIVE_RESULTS.has(init.type ?? '') || isFunctionExpressionNode(init)) return false;
-	const binding = state.semantic().bindings.find(({ declarations }) => declarations[0]?.start === declared.start);
+function isChanged({ id }: VariableDeclarator, init: Expression, state: WalkState): boolean {
+	if (PRIMITIVE_RESULTS.has(init.type) || isFunctionExpressionNode(init)) return false;
+	const binding = state.semantic().bindings.find(({ declarations }) => declarations[0]?.start === id.start);
 	const held =
 		init.type === 'ArrayExpression'
 			? asNodes(init.elements)
 			: init.type === 'ObjectExpression'
-				? asNodes(init.properties).map((property) => (property.type === 'Property' ? (property.value as AnyNode) : property))
+				? init.properties.map((property) => (property.type === 'Property' ? property.value : property))
 				: [init];
-	const flat = held.every((value) => !value || PRIMITIVE_RESULTS.has(value.type ?? ''));
+	const flat = held.every((value) => PRIMITIVE_RESULTS.has(value.type));
 	return !!binding && moduleFunctionWrites(state).changesValue(binding, flat);
 }
 
 /** A value every copy of the expression gives again: written out, or made of the file's own values and `locals` that are. */
 export function isConstantValue(
-	node: AnyNode,
+	node: Node,
 	locals: ReadonlyMap<string, FactoryLocal>,
 	state: WalkState,
 ): boolean {
-	const constant = (child: unknown) => isConstantValue(child as AnyNode, locals, state);
+	const constant = (child: Node) => isConstantValue(child, locals, state);
 	switch (node.type) {
 		case 'Literal':
 			// A `g` or `y` pattern remembers where it stopped.
-			return !/[gy]/.test((node.regex as { readonly flags: string } | undefined)?.flags ?? '');
+			return !('regex' in node) || !/[gy]/.test(node.regex.flags);
 		case 'ArrowFunctionExpression':
 		case 'FunctionExpression':
 			return true;
 		case 'Identifier':
 			return isConstantName(node, locals, state);
 		case 'TemplateLiteral':
-			return asNodes(node.expressions).every(constant);
+			return node.expressions.every(constant);
 		case 'UnaryExpression':
 			return node.operator !== 'delete' && constant(node.argument);
 		case 'BinaryExpression':
@@ -121,15 +119,15 @@ export function isConstantValue(
 		case 'ConditionalExpression':
 			return constant(node.test) && constant(node.consequent) && constant(node.alternate);
 		case 'MemberExpression':
-			return constant(node.object) && (node.computed !== true || constant(node.property));
+			return constant(node.object) && (!node.computed || constant(node.property));
 		case 'ArrayExpression':
-			return asNodes(node.elements).every((element) => !element || constant(element));
+			return asNodes(node.elements).every(constant);
 		case 'ObjectExpression':
-			return asNodes(node.properties).every((property) =>
+			return node.properties.every((property) =>
 				property.type === 'SpreadElement'
 					? constant(property.argument)
 					: property.kind === 'init' &&
-						(property.computed !== true || constant(property.key)) &&
+						(!property.computed || constant(property.key)) &&
 						constant(property.value),
 			);
 		case 'SpreadElement':
@@ -145,10 +143,10 @@ export function isConstantValue(
 	}
 }
 
-function isConstantName(node: AnyNode, locals: ReadonlyMap<string, FactoryLocal>, state: WalkState): boolean {
+function isConstantName(node: Node, locals: ReadonlyMap<string, FactoryLocal>, state: WalkState): boolean {
 	const module = state.semantic();
 	const binding = module.references.find(({ node: at }) => at.start === node.start)?.binding;
-	if (!binding) return node.name === 'undefined';
+	if (!binding) return getIdentifierName(node) === 'undefined';
 	if (binding.scope === module.rootScope) return !binding.references.some(({ isWrite }) => isWrite);
 	const found = locals.get(binding.name);
 	const declared = binding.declarations[0];
@@ -163,7 +161,7 @@ function isConstantName(node: AnyNode, locals: ReadonlyMap<string, FactoryLocal>
 
 /** The factory's functions and values `node` uses, with what those use, in the order they are declared. One that has no copy is left out. */
 export function localsUsedBy(
-	node: AnyNode,
+	node: Node,
 	locals: ReadonlyMap<string, FactoryLocal>,
 	state: WalkState,
 ): ReadonlyArray<FactoryLocal> {
@@ -180,36 +178,36 @@ export function localsUsedBy(
 			visit(found);
 		}
 	};
-	visit({ start: node.start as number, end: node.end as number });
+	visit({ start: node.start, end: node.end });
 	return [...used].sort((left, right) => left.start - right.start);
 }
 
-const OWN_THIS = new Set(['FunctionExpression', 'FunctionDeclaration', 'ClassExpression', 'ClassDeclaration']);
+const OWN_THIS: ReadonlySet<Node['type']> = new Set(['FunctionExpression', 'FunctionDeclaration', 'ClassExpression', 'ClassDeclaration']);
 
 /** The first `this` a returned method or getter reads for itself. */
-export function readsOwnThis(node: AnyNode | undefined): AnyNode | undefined {
+export function readsOwnThis(node: Node | null | undefined): Node | undefined {
 	if (!node) return undefined;
 	if (node.type === 'ThisExpression') return node;
 	for (const child of childNodes(node)) {
-		const found = OWN_THIS.has(child.type ?? '') ? undefined : readsOwnThis(child);
+		const found = OWN_THIS.has(child.type) ? undefined : readsOwnThis(child);
 		if (found) return found;
 	}
 	return undefined;
 }
 
 /** The name `node` has when it is bound to a function declared outside the factory; `'unknown'` for an import the build knows no function for. */
-export function moduleFunctionName(node: AnyNode, state: WalkState): { readonly name: string } | 'unknown' | undefined {
+export function moduleFunctionName(node: Node, state: WalkState): { readonly name: string } | 'unknown' | undefined {
 	const name = getIdentifierName(node);
 	if (!name) return undefined;
 	const module = state.semantic();
 	const binding = module.references.find(({ node: at }) => at.start === node.start)?.binding;
 	if (!binding || binding.scope !== module.rootScope) return undefined;
 	if (binding.import) return importedFunction(name, state);
-	const declared = binding.declarations[0] as unknown as AnyNode | undefined;
-	const parent = declared && (module.parentOf(declared as never) as AnyNode | null);
+	const [declared] = binding.declarations;
+	const parent = declared && module.parentOf(declared);
 	if (parent?.type === 'FunctionDeclaration') return { name };
-	const init = parent?.type === 'VariableDeclarator' ? (parent.init as AnyNode | null) : null;
-	return init && isFunctionExpressionNode(init) ? { name } : undefined;
+	const init = parent?.type === 'VariableDeclarator' ? parent.init : null;
+	return isFunctionExpressionNode(init) ? { name } : undefined;
 }
 
 function importedFunction(name: string, state: WalkState): { readonly name: string } | 'unknown' {
@@ -226,7 +224,7 @@ function importedFunction(name: string, state: WalkState): { readonly name: stri
 }
 
 /** Whether `node` declares a name that the copies of `used` declare or read. */
-export function hidesNamesOf(node: AnyNode, used: ReadonlyArray<FactoryLocal>, state: WalkState): boolean {
+export function hidesNamesOf(node: Node, used: ReadonlyArray<FactoryLocal>, state: WalkState): boolean {
 	const module = state.semantic();
 	const within = (at: { readonly start: number; readonly end: number }, span: { readonly start: number; readonly end: number }) =>
 		at.start >= span.start && at.end <= span.end;
@@ -234,29 +232,30 @@ export function hidesNamesOf(node: AnyNode, used: ReadonlyArray<FactoryLocal>, s
 		module.references.flatMap(({ node: at, name }) => (used.some((entry) => within(at, entry)) ? [name] : [])),
 	);
 	for (const { node: declared } of used) {
-		const name = getIdentifierName((module.parentOf(declared as never) as AnyNode | null)?.id as AnyNode | undefined);
+		const parent = module.parentOf(declared);
+		const name = parent?.type === 'VariableDeclarator' ? getIdentifierName(parent.id) : null;
 		if (name) names.add(name);
-		const own = getIdentifierName(declared.id as AnyNode | undefined);
+		const own = isFunctionNode(declared) ? getIdentifierName('id' in declared ? declared.id : null) : null;
 		if (own) names.add(own);
 	}
-	const span = node as unknown as { readonly start: number; readonly end: number };
-	return module.bindings.some(({ name, declarations }) => names.has(name) && declarations.some((at) => within(at, span)));
+	return module.bindings.some(({ name, declarations }) => names.has(name) && declarations.some((at) => within(at, node)));
 }
 
 /** A function written as a method of the returned object, holding a copy of the factory's locals it uses. */
 export function methodSource(
 	name: string,
-	value: AnyNode,
+	value: FunctionNode,
 	used: ReadonlyArray<FactoryLocal>,
 	state: WalkState,
 ): string {
-	const body = value.body as AnyNode;
-	const parameters = asNodes(value.params)
+	const { body } = value;
+	if (!body) return expressionSource(value, state.source);
+	const parameters = value.params
 		.map((parameter) => expressionSource(parameter, state.source))
 		.join(', ');
 	const helpers = used.map(({ source }) => source).join(' ');
 	const text = expressionSource(body, state.source);
-	const async = value.async === true ? 'async ' : '';
+	const async = value.async ? 'async ' : '';
 	// The copied functions keep the names they had, whatever the method calls its own.
 	if (used.length > 0 && hidesNamesOf(value, used, state))
 		return `${async}${name}(...values) {${helpers} return (${async}(${parameters}) => ${body.type === 'BlockStatement' ? text : `(${text})`})(...values); }`;
@@ -266,8 +265,8 @@ export function methodSource(
 }
 
 /** `() => count * step`, holding a copy of the factory's locals it uses. */
-export function computedSource(body: AnyNode, used: ReadonlyArray<FactoryLocal>, state: WalkState): string {
+export function computedSource(body: Node, used: ReadonlyArray<FactoryLocal>, state: WalkState): string {
 	const helpers = used.map(({ source }) => source).join(' ');
-	const async = body.async === true ? 'async ' : '';
+	const async = isFunctionNode(body) && body.async ? 'async ' : '';
 	return `${async}() => {${helpers} return (${expressionSource(body, state.source)})(); }`;
 }

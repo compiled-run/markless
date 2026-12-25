@@ -1,18 +1,30 @@
-import { isFunctionExpressionNode, type AnyNode } from '../../ast/nodes.ts';
+import type { CallExpression, ChainExpression, MemberExpression, Node } from 'yuku';
+import { is, type Wrapper } from 'yuku/utils';
+import {
+	isFunctionExpressionNode,
+	isFunctionNode,
+	memberKey,
+	type FunctionNode,
+} from '../../ast/nodes.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
 import type {
 	FunctionParameterWrites,
 	ModuleFunctionWrites,
 	ParameterWrite,
 } from '../../artifacts.ts';
 import { isMutatingCollectionMethod } from './collect-expressions.ts';
-import { moduleSemantics, type ModuleSemantics } from './shared-ast.ts';
+import {
+	moduleSemantics,
+	soleDefinition,
+	type ModuleBinding as Binding,
+	type ModuleSemantics,
+} from './shared-ast.ts';
 import {
 	COPYING_METHODS,
 	ELEMENT_CALLBACK_METHODS,
 	ELEMENT_RETURNING_METHODS,
 } from './write-through-locals.ts';
 
-type Binding = ModuleSemantics['bindings'][number];
 type Path = ReadonlyArray<string>;
 
 const WHOLE_ASSUMED: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
@@ -97,16 +109,7 @@ const READING_GLOBAL_CALLS = new Set([
 	'console.debug',
 ]);
 
-const VALUE_WRAPPERS = new Set([
-	'ParenthesizedExpression',
-	'TSNonNullExpression',
-	'TSAsExpression',
-	'TSSatisfiesExpression',
-	'TSTypeAssertion',
-	'ChainExpression',
-]);
-
-const READING_PARENTS = new Set([
+const READING_PARENTS: ReadonlySet<Node['type']> = new Set([
 	'BinaryExpression',
 	'ExpressionStatement',
 	'IfStatement',
@@ -165,7 +168,7 @@ export class FunctionWritesAnalysis {
 		return fn ? this.ofFunction(fn) : null;
 	}
 
-	ofFunction(fn: AnyNode): FunctionParameterWrites {
+	ofFunction(fn: FunctionNode): FunctionParameterWrites {
 		const known = this.#memo.get(fn);
 		if (known) return known;
 		if (this.#visiting.has(fn)) return { parameters: [], rest: WHOLE_ASSUMED };
@@ -185,16 +188,16 @@ export class FunctionWritesAnalysis {
 		const seen = new Set<string>();
 		for (const { inTypePosition, isWrite, node } of binding.references) {
 			if (inTypePosition || isWrite) continue;
-			if (flat && this.#readsMember(node as unknown as AnyNode)) continue;
-			this.#use(node as unknown as AnyNode, [], true, out, seen);
+			if (flat && this.#readsMember(node)) continue;
+			this.#use(node, [], true, out, seen);
 		}
 		return out.list().length > 0;
 	}
 
-	#readsMember(node: AnyNode): boolean {
-		const member = parentOf(this.#module, node);
+	#readsMember(node: Node): boolean {
+		const member = this.#module.parentOf(node);
 		if (member?.type !== 'MemberExpression' || member.object !== node) return false;
-		const parent = parentOf(this.#module, member);
+		const parent = this.#module.parentOf(member);
 		return (
 			(parent?.type !== 'CallExpression' || parent.callee !== member) &&
 			(parent?.type !== 'AssignmentExpression' || parent.left !== member) &&
@@ -203,8 +206,8 @@ export class FunctionWritesAnalysis {
 		);
 	}
 
-	#analyze(fn: AnyNode): FunctionParameterWrites {
-		const params = (fn.params as AnyNode[] | undefined) ?? [];
+	#analyze(fn: FunctionNode): FunctionParameterWrites {
+		const { params } = fn;
 		if (usesArguments(fn, this.#module)) {
 			return { parameters: params.map(() => WHOLE_ASSUMED), rest: WHOLE_ASSUMED };
 		}
@@ -213,13 +216,17 @@ export class FunctionWritesAnalysis {
 		for (const param of params) {
 			const out = new WriteSet();
 			if (param.type === 'RestElement') {
-				for (const binding of patternBindings(param.argument as AnyNode, this.#module))
+				for (const binding of patternBindings(param.argument, this.#module))
 					this.#track(binding, [], false, out, new Set());
 				rest = out.list().length > 0 ? [...WHOLE_ASSUMED] : [];
 				continue;
 			}
-			const target = param.type === 'AssignmentPattern' ? (param.left as AnyNode) : param;
-			if (isPrimitiveType(target.typeAnnotation as AnyNode | undefined)) {
+			const target = param.type === 'AssignmentPattern' ? param.left : param;
+			const annotation = 'typeAnnotation' in target ? target.typeAnnotation : null;
+			if (
+				annotation?.type === 'TSTypeAnnotation' &&
+				isPrimitiveType(annotation.typeAnnotation)
+			) {
 				parameters.push([]);
 				continue;
 			}
@@ -244,12 +251,12 @@ export class FunctionWritesAnalysis {
 		seen.add(key);
 		for (const reference of binding.references) {
 			if (reference.inTypePosition || reference.isWrite || reference.node === skip) continue;
-			this.#use(reference.node as unknown as AnyNode, base, exact, out, seen);
+			this.#use(reference.node, base, exact, out, seen);
 		}
 	}
 
 	// Follows one use of a tracked value up to the expression that decides what happens to it.
-	#use(node: AnyNode, base: Path, exactBase: boolean, out: WriteSet, seen: Set<string>): void {
+	#use(node: Node, base: Path, exactBase: boolean, out: WriteSet, seen: Set<string>): void {
 		const module = this.#module;
 		const path = [...base];
 		let exact = exactBase;
@@ -258,10 +265,10 @@ export class FunctionWritesAnalysis {
 		let top = node;
 		let member = false;
 		for (;;) {
-			const parent = parentOf(module, top);
+			const parent = module.parentOf(top);
 			if (!parent) return;
 			if (
-				(VALUE_WRAPPERS.has(parent.type ?? '') && parent.expression === top) ||
+				(isValueWrapper(parent) && parent.expression === top) ||
 				(parent.type === 'AwaitExpression' && parent.argument === top)
 			) {
 				top = parent;
@@ -269,7 +276,7 @@ export class FunctionWritesAnalysis {
 			}
 			if (parent.type === 'MemberExpression' && parent.object === top) {
 				receiver = path.slice();
-				method = staticKey(parent);
+				method = memberKey(parent);
 				if (exact && method !== null) path.push(method);
 				else exact = false;
 				member = true;
@@ -279,14 +286,13 @@ export class FunctionWritesAnalysis {
 			if (
 				(parent.type === 'ConditionalExpression' && parent.test !== top) ||
 				parent.type === 'LogicalExpression' ||
-				(parent.type === 'SequenceExpression' &&
-					(parent.expressions as AnyNode[]).at(-1) === top)
+				(parent.type === 'SequenceExpression' && parent.expressions.at(-1) === top)
 			) {
 				top = parent;
 				continue;
 			}
 			// A new object or array holding the value is followed in its place, at no finer path.
-			const holder = parentOf(module, parent);
+			const holder = module.parentOf(parent);
 			if (
 				(parent.type === 'Property' &&
 					parent.value === top &&
@@ -308,8 +314,8 @@ export class FunctionWritesAnalysis {
 	}
 
 	#decide(
-		parent: AnyNode,
-		top: AnyNode,
+		parent: Node,
+		top: Node,
 		use: {
 			readonly path: Path;
 			readonly exact: boolean;
@@ -328,7 +334,7 @@ export class FunctionWritesAnalysis {
 					return;
 				}
 				// Storing changes nothing; whatever it is stored in is followed, or assumed written when unnamed.
-				this.#store(parent.left as AnyNode, path, out, seen);
+				this.#store(parent.left, path, out, seen);
 				return;
 			case 'UpdateExpression':
 				if (member) out.add(path);
@@ -340,25 +346,13 @@ export class FunctionWritesAnalysis {
 				return;
 			case 'VariableDeclarator':
 				if (parent.init !== top) return;
-				for (const alias of patternBindings(parent.id as AnyNode, this.#module))
-					this.#track(
-						alias,
-						path,
-						exact && (parent.id as AnyNode | undefined)?.type === 'Identifier',
-						out,
-						seen,
-					);
+				for (const alias of patternBindings(parent.id, this.#module))
+					this.#track(alias, path, exact && parent.id.type === 'Identifier', out, seen);
 				return;
 			case 'AssignmentPattern':
 				if (parent.right !== top) return;
-				for (const alias of patternBindings(parent.left as AnyNode, this.#module))
-					this.#track(
-						alias,
-						path,
-						exact && (parent.left as AnyNode).type === 'Identifier',
-						out,
-						seen,
-					);
+				for (const alias of patternBindings(parent.left, this.#module))
+					this.#track(alias, path, exact && parent.left.type === 'Identifier', out, seen);
 				return;
 			case 'ForOfStatement':
 			case 'ForInStatement':
@@ -367,50 +361,43 @@ export class FunctionWritesAnalysis {
 					return;
 				}
 				if (parent.type === 'ForInStatement' || parent.right !== top) return;
-				for (const alias of declaredBindings(parent.left as AnyNode, this.#module))
+				for (const alias of declaredBindings(parent.left, this.#module))
 					this.#track(alias, path, false, out, seen);
 				return;
-			case 'CallExpression':
+			case 'CallExpression': {
 				if (parent.callee === top) {
 					if (member) this.#methodCall(parent, receiver, method, out, seen);
 					return;
 				}
-				if ((parent.arguments as AnyNode[]).includes(top)) {
-					this.#argument(
-						parent,
-						(parent.arguments as AnyNode[]).indexOf(top),
-						path,
-						exact,
-						out,
-					);
+				const index = parent.arguments.findIndex((argument) => argument === top);
+				if (index >= 0) {
+					this.#argument(parent, index, path, exact, out);
 					// What the call returns may be the value it was handed.
 					this.#use(parent, path, false, out, seen);
 				}
 				return;
+			}
 			case 'MemberExpression':
 			case 'Property':
 				if (parent.type === 'MemberExpression' && parent.property === top) return;
-				if (parent.type === 'Property' && parent.key === top && parent.computed === true)
-					return;
+				if (parent.type === 'Property' && parent.key === top && parent.computed) return;
 				out.add(path, true);
 				return;
 			default:
-				if (!READING_PARENTS.has(parent.type ?? '')) out.add(path, true);
+				if (!READING_PARENTS.has(parent.type)) out.add(path, true);
 		}
 	}
 
-	#store(target: AnyNode, path: Path, out: WriteSet, seen: Set<string>): void {
+	#store(target: Node, path: Path, out: WriteSet, seen: Set<string>): void {
 		if (target.type !== 'MemberExpression') {
 			for (const alias of patternBindings(target, this.#module))
 				this.#track(alias, path, false, out, seen);
 			return;
 		}
 		let root = unwrap(target);
-		while (root.type === 'MemberExpression') root = unwrap(root.object as AnyNode);
+		while (root.type === 'MemberExpression') root = unwrap(root.object);
 		const binding =
-			root.type === 'Identifier'
-				? (this.#module.referenceOf(root as never)?.binding ?? null)
-				: null;
+			root.type === 'Identifier' ? this.#module.referenceOf(root)?.binding : null;
 		if (!binding) {
 			out.add(path, true);
 			return;
@@ -422,7 +409,7 @@ export class FunctionWritesAnalysis {
 	}
 
 	#methodCall(
-		call: AnyNode,
+		call: CallExpression,
 		receiver: Path,
 		method: string | null,
 		out: WriteSet,
@@ -440,7 +427,7 @@ export class FunctionWritesAnalysis {
 			out.add(receiver, true);
 			return;
 		}
-		const args = (call.arguments as AnyNode[] | undefined) ?? [];
+		const args = call.arguments;
 		if (method.startsWith('reduce'))
 			// A reduce with no seed starts its accumulator at the first element.
 			this.#callback(call, receiver, args.length < 2 ? [0, 1, 3] : [1, 3], out, seen);
@@ -453,25 +440,21 @@ export class FunctionWritesAnalysis {
 
 	// `indexes` are the callback parameters handed an element or the array itself.
 	#callback(
-		call: AnyNode,
+		call: CallExpression,
 		receiver: Path,
 		indexes: ReadonlyArray<number>,
 		out: WriteSet,
 		seen: Set<string>,
 	): void {
-		const args = (call.arguments as AnyNode[] | undefined) ?? [];
-		const callback = unwrap((args[0] ?? call) as AnyNode);
+		const callback = unwrap(call.arguments[0] ?? call);
 		if (isFunctionExpressionNode(callback)) {
-			const params = (callback.params as AnyNode[]) ?? [];
 			for (const index of indexes)
-				for (const alias of patternBindings(params[index], this.#module))
+				for (const alias of patternBindings(callback.params[index], this.#module))
 					this.#track(alias, receiver, false, out, seen);
 			return;
 		}
 		const binding =
-			callback.type === 'Identifier'
-				? (this.#module.referenceOf(callback as never)?.binding ?? null)
-				: null;
+			callback.type === 'Identifier' ? this.#module.referenceOf(callback)?.binding : null;
 		const facts = binding ? this.ofBinding(binding) : null;
 		if (!facts) {
 			out.add(receiver, true);
@@ -481,31 +464,25 @@ export class FunctionWritesAnalysis {
 			for (const write of argumentWrites(facts, index)) out.add(receiver, write.assumed);
 	}
 
-	#argument(call: AnyNode, index: number, path: Path, exact: boolean, out: WriteSet): void {
-		const callee = unwrap(call.callee as AnyNode);
+	#argument(call: CallExpression, index: number, path: Path, exact: boolean, out: WriteSet): void {
+		const callee = unwrap(call.callee);
 		// A spread before the value moves it to a parameter position no fact names.
-		if (
-			(call.arguments as AnyNode[])
-				.slice(0, index)
-				.some((arg) => arg.type === 'SpreadElement')
-		) {
+		if (call.arguments.slice(0, index).some((arg) => arg.type === 'SpreadElement')) {
 			out.add(path, true);
 			return;
 		}
 		if (callee.type === 'Identifier') {
-			const binding = this.#module.referenceOf(callee as never)?.binding ?? null;
-			if (!binding && READING_GLOBAL_CALLS.has(String(callee.name))) return;
+			const binding = this.#module.referenceOf(callee)?.binding;
+			if (!binding && READING_GLOBAL_CALLS.has(callee.name)) return;
 			const facts = binding ? this.ofBinding(binding) : null;
 			if (facts) {
 				for (const write of argumentWrites(facts, index))
 					out.add(exact ? [...path, ...write.path] : path, write.assumed);
 				return;
 			}
-		} else if (callee.type === 'MemberExpression' && readsItsArguments(staticKey(callee))) {
-			return;
 		} else if (
 			callee.type === 'MemberExpression' &&
-			isGlobalReadingCall(callee, this.#module)
+			(readsItsArguments(memberKey(callee)) || isGlobalReadingCall(callee, this.#module))
 		) {
 			return;
 		}
@@ -539,7 +516,7 @@ class WriteSet {
 	}
 }
 
-const PRIMITIVE_TYPES = new Set([
+const PRIMITIVE_TYPES = [
 	'TSStringKeyword',
 	'TSNumberKeyword',
 	'TSBooleanKeyword',
@@ -548,75 +525,33 @@ const PRIMITIVE_TYPES = new Set([
 	'TSNullKeyword',
 	'TSUndefinedKeyword',
 	'TSLiteralType',
-]);
+] as const satisfies readonly Node['type'][];
 
 // A value declared a primitive has no members for the function to change.
-function isPrimitiveType(annotation: AnyNode | undefined): boolean {
-	const type =
-		annotation?.type === 'TSTypeAnnotation'
-			? (annotation.typeAnnotation as AnyNode)
-			: annotation;
-	if (!type) return false;
-	if (type.type === 'TSUnionType')
-		return ((type.types as AnyNode[]) ?? []).every((member) => isPrimitiveType(member));
-	return PRIMITIVE_TYPES.has(type.type ?? '');
+function isPrimitiveType(type: Node): boolean {
+	return type.type === 'TSUnionType'
+		? type.types.every(isPrimitiveType)
+		: is.oneOf(type, PRIMITIVE_TYPES);
 }
 
-function functionOfBinding(binding: Binding, module: ModuleSemantics): AnyNode | null {
-	if (binding.declarations.length !== 1) return null;
-	if (binding.references.some((reference) => reference.isWrite)) return null;
-	const name = binding.declarations[0] as unknown as AnyNode;
-	const parent = parentOf(module, name);
-	if (!parent) return null;
-	if (parent.type === 'FunctionDeclaration' && parent.id === name) return parent;
-	if (parent.type === 'VariableDeclarator' && parent.id === name && parent.init) {
-		const init = unwrap(parent.init as AnyNode);
-		return isFunctionExpressionNode(init) ? init : null;
-	}
-	return null;
+function functionOfBinding(binding: Binding, module: ModuleSemantics): FunctionNode | null {
+	const definition = soleDefinition(binding, module);
+	const fn = definition && unwrap(definition);
+	return isFunctionNode(fn) ? fn : null;
 }
 
-function patternBindings(pattern: AnyNode | undefined, module: ModuleSemantics): Binding[] {
-	const bindings: Binding[] = [];
-	const visit = (node: AnyNode | undefined): void => {
-		if (!node) return;
-		switch (node.type) {
-			case 'Identifier': {
-				const binding = module.bindingOf(node as never);
-				if (binding) bindings.push(binding);
-				return;
-			}
-			case 'ObjectPattern':
-				for (const property of (node.properties as AnyNode[]) ?? [])
-					visit(property.type === 'RestElement' ? property : (property.value as AnyNode));
-				return;
-			case 'ArrayPattern':
-				for (const element of (node.elements as Array<AnyNode | null>) ?? [])
-					visit(element ?? undefined);
-				return;
-			case 'RestElement':
-				visit(node.argument as AnyNode);
-				return;
-			case 'AssignmentPattern':
-				visit(node.left as AnyNode);
-				return;
-		}
-	};
-	visit(pattern);
-	return bindings;
+function patternBindings(pattern: Node | undefined, module: ModuleSemantics): Binding[] {
+	return patternIdentifiers(pattern).flatMap((name) => module.bindingOf(name) ?? []);
 }
 
-function declaredBindings(left: AnyNode, module: ModuleSemantics): Binding[] {
+function declaredBindings(left: Node, module: ModuleSemantics): Binding[] {
 	if (left.type !== 'VariableDeclaration') return patternBindings(left, module);
-	return ((left.declarations as AnyNode[]) ?? []).flatMap((declarator) =>
-		patternBindings(declarator.id as AnyNode, module),
-	);
+	return left.declarations.flatMap((declarator) => patternBindings(declarator.id, module));
 }
 
-function usesArguments(fn: AnyNode, module: ModuleSemantics): boolean {
+function usesArguments(fn: Node, module: ModuleSemantics): boolean {
 	if (fn.type === 'ArrowFunctionExpression') return false;
-	const start = fn.start as number;
-	const end = fn.end as number;
+	const { start, end } = fn;
 	return module.references.some(
 		(reference) =>
 			reference.binding === null &&
@@ -626,12 +561,12 @@ function usesArguments(fn: AnyNode, module: ModuleSemantics): boolean {
 	);
 }
 
-function isGlobalReadingCall(callee: AnyNode, module: ModuleSemantics): boolean {
-	const object = unwrap(callee.object as AnyNode);
-	const property = staticKey(callee);
+function isGlobalReadingCall(callee: MemberExpression, module: ModuleSemantics): boolean {
+	const object = unwrap(callee.object);
+	const property = memberKey(callee);
 	if (object.type !== 'Identifier' || property === null) return false;
-	if (module.referenceOf(object as never)?.binding) return false;
-	return READING_GLOBAL_CALLS.has(`${String(object.name)}.${property}`);
+	if (module.referenceOf(object)?.binding) return false;
+	return READING_GLOBAL_CALLS.has(`${object.name}.${property}`);
 }
 
 // A reduce hands its seed to the callback, which may change it.
@@ -662,23 +597,12 @@ function readsItsArguments(method: string | null): boolean {
 	return method !== null && ARGUMENT_READING_METHODS.has(method);
 }
 
-function staticKey(member: AnyNode): string | null {
-	const property = member.property as AnyNode | undefined;
-	if (!property) return null;
-	if (member.computed !== true) return typeof property.name === 'string' ? property.name : null;
-	return property.type === 'Literal' &&
-		(typeof property.value === 'string' || typeof property.value === 'number')
-		? String(property.value)
-		: null;
-}
+/** A cast, parentheses or an optional chain, which leave what they hold the same value. */
+const isValueWrapper = (node: Node | null): node is Wrapper | ChainExpression =>
+	is.Wrapper(node) || node?.type === 'ChainExpression';
 
-function unwrap(node: AnyNode): AnyNode {
+function unwrap(node: Node): Node {
 	let current = node;
-	while (VALUE_WRAPPERS.has(current.type ?? '') && current.expression)
-		current = current.expression as AnyNode;
+	while (isValueWrapper(current)) current = current.expression;
 	return current;
-}
-
-function parentOf(module: ModuleSemantics, node: AnyNode): AnyNode | null {
-	return module.parentOf(node as never) as unknown as AnyNode | null;
 }

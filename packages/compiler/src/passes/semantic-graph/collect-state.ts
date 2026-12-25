@@ -1,11 +1,33 @@
 import {
+	type ArrayExpression,
+	type BinaryExpression,
+	type BindingPattern,
+	type BlockStatement,
+	type Expression,
+	type FunctionDeclaration,
+	type Identifier,
+	type MemberExpression,
+	type ModuleExportName,
+	type Node,
+	type ObjectExpression,
+	type ObjectPattern,
+	type ProgramStatement,
+	type TSType,
+	type UnaryExpression,
+	type VariableDeclaration,
+} from 'yuku';
+import { is } from 'yuku/utils';
+import {
 	asNodes,
 	childNodes,
 	getIdentifierName,
 	isFunctionExpressionNode,
+	isFunctionNode,
+	memberKey,
+	ownReturns,
+	propertyKey,
 	unwrapTypeAssertion,
 	walkNode,
-	type AnyNode,
 } from '../../ast/nodes.ts';
 import { SERIALIZABLE_BUILT_IN_CONSTRUCTORS } from '@markless/serializer';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
@@ -28,11 +50,8 @@ import {
 	isFrameworkApiName,
 	type FrameworkApiName,
 } from './imports.ts';
-import {
-	collectDestructuredAliases,
-	collectWholeBindingAlias,
-	patternIdentifiers,
-} from './collect-aliases.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
+import { collectDestructuredAliases, collectWholeBindingAlias } from './collect-aliases.ts';
 import { collectAsyncComputedPostAwaitReads, collectGraphDependencies } from './collect-async.ts';
 import {
 	collectExpressionReads,
@@ -58,7 +77,7 @@ import {
 } from './diagnostics.ts';
 import { computedSource, localsUsedBy, type FactoryLocal } from './shared-factory-locals.ts';
 import { inlineRenderLocals, writesOutside } from './render-local-inline.ts';
-import { ownedModuleAst, type ModuleSemantics } from './shared-ast.ts';
+import { bindingDeclaredAt, constInitializer, type ModuleSemantics } from './shared-ast.ts';
 import { rememberComputedBody } from './storage-lookup.ts';
 import type { WalkState } from './types.ts';
 import { collectSharedInstance, resolveSharedCall } from './collect-shared.ts';
@@ -66,40 +85,33 @@ import { collectStorageBinding } from './collect-storage.ts';
 import { rememberStateClassBinding, stateClassInstances } from './state-class-instance.ts';
 import { NATIVE_FACTS, nativeCollectors } from './native-facts-flag.ts';
 
-export function collectVariableDeclaration(node: AnyNode, state: WalkState): void {
+export function collectVariableDeclaration(node: VariableDeclaration, state: WalkState): void {
 	const declarationKind = variableDeclarationKind(node);
 
-	for (const declaration of asNodes(node.declarations)) {
-		const id = declaration.id as AnyNode | undefined;
-		const init = declaration.init as AnyNode | undefined;
+	for (const { id, init } of node.declarations) {
 		if (init) {
 			collectDestructuredAliases(id, init, declarationKind, state);
 			collectWholeBindingAlias(id, init, declarationKind, state);
 			collectUnsupportedDestructuredLocalBindings(id, init, declarationKind, state);
 		}
 
-		const name = getIdentifierName(id);
 		const callName = getCallName(init);
 		const frameworkApi = getFrameworkApiForCall(init, state.frameworkApiImports);
 
-		if (id && init && !name && collectUnsupportedHelperReturnShape(id, init, state)) {
-			continue;
-		}
-		if (id && !name && (id.type === 'ObjectPattern' || id.type === 'ArrayPattern'))
+		if (id.type !== 'Identifier') {
+			if (init && collectUnsupportedHelperReturnShape(init, state)) continue;
 			for (const local of patternIdentifiers(id)) {
-				const localName = getIdentifierName(local);
-				if (
-					!localName ||
-					state.graph.aliases.some((alias) => alias.sourceSpan?.start === local.start)
-				)
-					continue;
+				if (state.graph.aliases.some((alias) => alias.sourceSpan?.start === local.start)) continue;
 				state.graph.localDeclarations.push({
-					name: localName,
+					name: local.name,
 					scope: localDeclarationScope(state),
 					componentName: state.currentComponentName ?? undefined,
 				});
 			}
-		if (!id || !name || !init) continue;
+			continue;
+		}
+		if (!init) continue;
+		const { name } = id;
 
 		state.graph.localDeclarations.push({
 			name,
@@ -320,7 +332,10 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 				reportUnstableCreationSite(name, 'storage', init, state.currentCreationSite, state);
 				continue;
 			}
-			if (declarationKind === 'let' || declarationKind === 'const') {
+			if (
+				init.type === 'CallExpression' &&
+				(declarationKind === 'let' || declarationKind === 'const')
+			) {
 				collectStorageBinding({
 					name,
 					id,
@@ -376,40 +391,42 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
  * Fail closed: an unreadable spelling stays singular and the duplicate-binding
  * refusal names the literal forms that widen it.
  */
-function pluralElementTypeArgument(init: AnyNode): boolean {
-	const declared = asNodes((init.typeArguments as AnyNode | undefined)?.params)[0];
-	return declared ? isArrayTypeNode(declared) : false;
+function pluralElementTypeArgument(init: Expression): boolean {
+	const declared = elementTypeArgument(init);
+	return declared !== undefined && isArrayTypeNode(declared);
 }
 
-function elementTypeSource(init: AnyNode, state: WalkState): { readonly elementType?: string } {
-	const declared = asNodes((init.typeArguments as AnyNode | undefined)?.params)[0];
+const elementTypeArgument = (init: Expression): TSType | undefined =>
+	init.type === 'CallExpression' ? init.typeArguments?.params[0] : undefined;
+
+function elementTypeSource(init: Expression, state: WalkState): { readonly elementType?: string } {
+	const declared = elementTypeArgument(init);
 	return declared ? { elementType: expressionSource(declared, state.source) } : {};
 }
 
-function optionalArrayTypeArgument(init: AnyNode): AnyNode | undefined {
-	const declared = asNodes((init.typeArguments as AnyNode | undefined)?.params)[0];
-	if (!optionalElementTypeArgument(init) || !declared) return undefined;
-	return asNodes(declared.types).find(isArrayTypeNode);
+function optionalArrayTypeArgument(init: Expression): TSType | undefined {
+	const declared = elementTypeArgument(init);
+	return declared?.type === 'TSUnionType' && optionalElementTypeArgument(init)
+		? declared.types.find(isArrayTypeNode)
+		: undefined;
 }
 
 // Read from the spelling like `plural`, so an alias of `T | undefined` reads as required.
-function optionalElementTypeArgument(init: AnyNode): boolean {
-	const declared = asNodes((init.typeArguments as AnyNode | undefined)?.params)[0];
+function optionalElementTypeArgument(init: Expression): boolean {
+	const declared = elementTypeArgument(init);
 	return (
 		declared?.type === 'TSUnionType' &&
-		asNodes(declared.types).some((member) => member.type === 'TSUndefinedKeyword')
+		declared.types.some((member) => member.type === 'TSUndefinedKeyword')
 	);
 }
 
-function isArrayTypeNode(node: AnyNode): boolean {
+function isArrayTypeNode(node: TSType): boolean {
 	if (node.type === 'TSArrayType') return true;
 	// `readonly T[]` is TSTypeOperator over the array type.
-	if (node.type === 'TSTypeOperator' && node.operator === 'readonly') {
-		const inner = node.typeAnnotation as AnyNode | undefined;
-		return inner ? isArrayTypeNode(inner) : false;
-	}
+	if (node.type === 'TSTypeOperator')
+		return node.operator === 'readonly' && isArrayTypeNode(node.typeAnnotation);
 	if (node.type !== 'TSTypeReference') return false;
-	const name = getIdentifierName(node.typeName as AnyNode | undefined);
+	const name = getIdentifierName(node.typeName);
 	return name === 'Array' || name === 'ReadonlyArray';
 }
 
@@ -419,11 +436,11 @@ function isArrayTypeNode(node: AnyNode): boolean {
 // diagnostic was reported instead.
 export function collectComputedBinding(input: {
 	readonly name: string;
-	readonly init: AnyNode;
+	readonly init: Expression;
 	readonly declarationKind: SemanticGraphBinding['declarationKind'];
 	// The declarator name node, when one exists. A shared() factory property has
 	// no declaration, so its self-read has no symbol to resolve against.
-	readonly declaredId?: AnyNode;
+	readonly declaredId?: Identifier;
 	readonly state: WalkState;
 }): SemanticGraphBinding | null {
 	const { name, init, declarationKind, declaredId, state } = input;
@@ -478,7 +495,7 @@ export function collectComputedBinding(input: {
 	}
 	const held = body && state.currentSharedDefinitionId ? localsUsedBy(body, state.currentFactoryLocals, state) : [];
 	const definitions = inlined?.definitions ?? held.map((entry) => entry.node);
-	const isAsync = body?.async === true;
+	const isAsync = isAsyncFunction(body);
 	const dependencies = [body, ...definitions].flatMap((node) =>
 		collectGraphDependencies(node, state),
 	);
@@ -501,7 +518,7 @@ export function collectComputedBinding(input: {
 				: body
 					? expressionSource(body, state.source)
 					: undefined),
-		writtenAt: (declaredId ?? init).start as number,
+		writtenAt: (declaredId ?? init).start,
 		...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
 	};
@@ -520,17 +537,17 @@ export function collectComputedBinding(input: {
 
 /** Value names `nodes` read whose binding is declared outside them, in the function around them, and which no copy `held` beside them gives. */
 export function enclosingFunctionLocals(
-	nodes: ReadonlyArray<AnyNode>,
+	nodes: ReadonlyArray<Node>,
 	state: WalkState,
 	held: ReadonlyArray<FactoryLocal>,
 ): ReadonlyArray<string> {
 	const names = new Set<string>();
 	for (const { binding, inTypePosition, node: read, name } of state.semantic().references) {
 		if (inTypePosition || !binding || binding.scope.kind === 'module') continue;
-		const within = nodes.find((node) => read.start >= (node.start as number) && read.start < (node.end as number));
+		const within = nodes.find((node) => read.start >= node.start && read.start < node.end);
 		const declared = binding.declarations[0]?.start;
 		if (!within || declared === undefined) continue;
-		if (declared >= (within.start as number) && declared < (within.end as number)) continue;
+		if (declared >= within.start && declared < within.end) continue;
 		if (!held.some(({ start, end }) => declared >= start && declared < end)) names.add(name);
 	}
 	return [...names].sort();
@@ -541,7 +558,7 @@ export function declareComputed(input: {
 	readonly name: string;
 	readonly functionSource: string;
 	readonly declarationKind: SemanticGraphBinding['declarationKind'];
-	readonly reads: ReadonlyArray<AnyNode>;
+	readonly reads: ReadonlyArray<Node>;
 	readonly held: ReadonlyArray<FactoryLocal>;
 	readonly state: WalkState;
 }): SemanticGraphBinding {
@@ -573,8 +590,11 @@ export function declareComputed(input: {
 	return binding;
 }
 
+const isAsyncFunction = (node: Node | undefined): boolean =>
+	isFunctionExpressionNode(node) && node.async;
+
 // A body function the recipe calls is spliced in, unless it writes; that one stays a capture to refuse.
-function inlineRecipeLocals(body: AnyNode, state: WalkState) {
+function inlineRecipeLocals(body: Node, state: WalkState) {
 	const spliced = inlineRenderLocals(body, state, {
 		leaveCaptureOwned: true,
 		inlineFunctions: true,
@@ -586,7 +606,7 @@ function inlineRecipeLocals(body: AnyNode, state: WalkState) {
 }
 
 export function collectModuleGraphInterface(input: {
-	readonly statements: ReadonlyArray<AnyNode>;
+	readonly statements: ReadonlyArray<ProgramStatement>;
 	readonly state: WalkState;
 }): ModuleGraphInterfaceArtifact {
 	const exportedHelpers: ModuleGraphInterfaceExport[] = [];
@@ -594,11 +614,10 @@ export function collectModuleGraphInterface(input: {
 
 	for (const statement of input.statements) {
 		if (statement.type !== 'ExportNamedDeclaration') continue;
-		const declaration = statement.declaration as AnyNode | undefined;
+		const { declaration } = statement;
 		if (declaration?.type === 'VariableDeclaration') {
-			for (const declarator of asNodes(declaration.declarations)) {
-				const localName = getIdentifierName(declarator.id as AnyNode | undefined);
-				const init = declarator.init as AnyNode | undefined;
+			for (const { id, init } of declaration.declarations) {
+				const localName = getIdentifierName(id);
 				const frameworkApi = getFrameworkApiForCall(init, input.state.frameworkApiImports);
 				if (
 					!localName ||
@@ -618,7 +637,7 @@ export function collectModuleGraphInterface(input: {
 		}
 		if (declaration?.type !== 'FunctionDeclaration') continue;
 
-		const localName = getIdentifierName(declaration.id as AnyNode | undefined);
+		const localName = declaration.id?.name;
 		if (!localName) continue;
 
 		const returns = directHelperGraphReturn(declaration, input.state);
@@ -646,34 +665,29 @@ export function collectModuleGraphInterface(input: {
 // `export { default as root } from './x.tsrx'`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
-	statements: ReadonlyArray<AnyNode>,
+	statements: ReadonlyArray<ProgramStatement>,
 ): ReadonlyArray<ModuleGraphInterfaceReexport> {
 	const reexports: ModuleGraphInterfaceReexport[] = [];
 	for (const statement of statements) {
-		const source = (statement.source as { readonly value?: unknown } | undefined)?.value;
-		if (typeof source !== 'string') continue;
 		if (statement.type === 'ExportAllDeclaration') {
-			const exported = statement.exported as AnyNode | undefined | null;
-			const exportName = exported ? exportSpecifierName(exported) : '*';
-			if (exportName) reexports.push({ exportName, source, importedName: '*' });
-			continue;
-		}
-		if (statement.type !== 'ExportNamedDeclaration') continue;
-		for (const specifier of asNodes(statement.specifiers)) {
-			const exportName = exportSpecifierName(specifier.exported as AnyNode | undefined);
-			const importedName = exportSpecifierName(specifier.local as AnyNode | undefined);
-			if (exportName && importedName) reexports.push({ exportName, source, importedName });
+			const { exported, source } = statement;
+			const exportName = exported ? moduleExportName(exported) : '*';
+			reexports.push({ exportName, source: source.value, importedName: '*' });
+		} else if (statement.type === 'ExportNamedDeclaration' && statement.source) {
+			for (const { exported, local } of statement.specifiers)
+				reexports.push({
+					exportName: moduleExportName(exported),
+					source: statement.source.value,
+					importedName: moduleExportName(local),
+				});
 		}
 	}
 	return reexports;
 }
 
-export function exportSpecifierName(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	return typeof node.value === 'string'
-		? node.value
-		: (getIdentifierName(node) ?? (node.name === 'default' ? 'default' : null));
-}
+/** A name of an import or export list: `a`, or `'a name'` in quotes. */
+export const moduleExportName = (node: ModuleExportName): string =>
+	node.type === 'Literal' ? node.value : node.name;
 
 function reportImportedModuleScopeGraphBindings(state: WalkState): void {
 	for (const moduleImport of state.graph.moduleImports) {
@@ -698,26 +712,26 @@ function reportImportedModuleScopeGraphBindings(state: WalkState): void {
 }
 
 function directHelperGraphReturn(
-	declaration: AnyNode,
+	declaration: FunctionDeclaration,
 	state: WalkState,
 ): ModuleGraphInterfaceHelperReturn | null {
-	const body = declaration.body as AnyNode | undefined;
-	const returnedName = getIdentifierName(findDirectReturnArgument(body));
+	const statements = declaration.body?.body ?? [];
+	const direct = statements.find((statement) => statement.type === 'ReturnStatement');
+	const returnedName = getIdentifierName(direct?.argument);
 	if (!returnedName) return null;
 
-	for (const statement of asNodes(body?.body)) {
+	for (const statement of statements) {
 		if (statement.type !== 'VariableDeclaration') continue;
 
 		const declarationKind = variableDeclarationKind(statement);
-		for (const declarator of asNodes(statement.declarations)) {
-			if (getIdentifierName(declarator.id as AnyNode | undefined) !== returnedName) continue;
+		for (const { id, init } of statement.declarations) {
+			if (getIdentifierName(id) !== returnedName) continue;
 
-			const init = declarator.init as AnyNode | undefined;
 			const frameworkApi = getFrameworkApiForCall(init, state.frameworkApiImports);
 			if (frameworkApi !== 'state' && frameworkApi !== 'computed') return null;
 
 			if (frameworkApi === 'state') {
-				const initial = firstArgument(init!);
+				const initial = firstArgument(init);
 				const evaluatedInitial = evaluateInitialStateValue(initial, state);
 				const parameters = plainParameterNames(declaration);
 				return {
@@ -738,14 +752,14 @@ function directHelperGraphReturn(
 				};
 			}
 
-			const bodyArgument = firstArgument(init!);
+			const bodyArgument = firstArgument(init);
 			return {
 				kind: 'computed',
 				localName: returnedName,
 				declarationKind,
 				writable: false,
-				async: bodyArgument?.async === true,
-				asyncCapable: bodyArgument?.async === true,
+				async: isAsyncFunction(bodyArgument),
+				asyncCapable: isAsyncFunction(bodyArgument),
 				functionSource: bodyArgument
 					? expressionSource(bodyArgument, state.source)
 					: undefined,
@@ -756,60 +770,45 @@ function directHelperGraphReturn(
 	return null;
 }
 
-function plainParameterNames(declaration: AnyNode): ReadonlyArray<string> | null {
-	const names = asNodes(declaration.params).map((param) => getIdentifierName(param));
+function plainParameterNames({ params }: FunctionDeclaration): ReadonlyArray<string> | null {
+	const names = params.map((param) => getIdentifierName(param));
 	return names.every((name): name is string => !!name) ? names : null;
 }
 
-// Every name an expression reads that this file declares; globals are in scope anywhere.
-function freeNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+// Every name an expression takes from this file around it; globals are in scope anywhere, and its own functions bring theirs.
+function freeNames(node: Node, state: WalkState): ReadonlyArray<string> {
 	const names = new Set<string>();
-	const visit = (current: AnyNode, parent: AnyNode | null) => {
-		const isKey =
-			parent &&
-			((parent.type === 'MemberExpression' &&
-				parent.property === current &&
-				parent.computed !== true) ||
-				(parent.type === 'Property' && parent.key === current && parent.computed !== true));
+	for (const { binding, inTypePosition, name, node: read } of state.semantic().references)
 		if (
-			current.type === 'Identifier' &&
-			!isKey &&
-			typeof current.start === 'number' &&
-			resolvedSymbolAt(state.semantic(), current.start) !== null
+			binding &&
+			!inTypePosition &&
+			startsIn(read, node) &&
+			!startsIn(binding.scope.node, node)
 		)
-			names.add(String(current.name));
-		for (const child of childNodes(current)) visit(child, current);
-	};
-	visit(node, null);
+			names.add(name);
 	return [...names];
 }
+
+const startsIn = (inner: Node, outer: Node): boolean =>
+	inner.start >= outer.start && inner.start < outer.end;
 
 // `counterFrom(5)` seeds the helper's cell from the argument the call passes.
 function initializerForCall(
 	initializerSource: string,
 	parameters: ReadonlyArray<string>,
-	call: AnyNode,
+	call: Expression,
 	state: WalkState,
 ): string {
 	if (parameters.length === 0) return initializerSource;
-	const args = asNodes(call.arguments).map((argument) =>
-		expressionSource(argument, state.source),
-	);
+	const given = call.type === 'CallExpression' ? call.arguments : [];
+	const args = given.map((argument) => expressionSource(argument, state.source));
 	return `((${parameters.join(', ')}) => (${initializerSource}))(${args.join(', ')})`;
-}
-
-function findDirectReturnArgument(body: AnyNode | undefined): AnyNode | undefined {
-	for (const statement of asNodes(body?.body)) {
-		if (statement.type === 'ReturnStatement') return statement.argument as AnyNode | undefined;
-	}
-
-	return undefined;
 }
 
 // A state() written directly in an arm body with a starting value the compiler can read restarts each time the arm opens.
 function armLocalStateScope(
-	declaration: AnyNode,
-	init: AnyNode,
+	declaration: VariableDeclaration,
+	init: Expression,
 	state: WalkState,
 ): SemanticBranchArm | null {
 	if (state.currentCreationSite !== 'arm' || !state.armBodyStatements.has(declaration))
@@ -822,7 +821,7 @@ function armLocalStateScope(
 function reportUnstableCreationSite(
 	name: string,
 	apiName: 'state' | 'computed' | 'storage',
-	init: AnyNode,
+	init: Node,
 	site: NonNullable<WalkState['currentCreationSite']>,
 	state: WalkState,
 ): void {
@@ -848,12 +847,7 @@ function reportUnstableCreationSite(
 	);
 }
 
-function collectUnsupportedHelperReturnShape(
-	id: AnyNode,
-	init: AnyNode,
-	state: WalkState,
-): boolean {
-	if (id.type !== 'ObjectPattern' && id.type !== 'ArrayPattern') return false;
+function collectUnsupportedHelperReturnShape(init: Expression, state: WalkState): boolean {
 	const helperName = getCallName(init);
 	if (!helperName || resolveSharedCall(init, state)) return false;
 	if (!crossModuleHelperSource(helperName, state) && !sameModuleStateHelper(helperName, state)) {
@@ -871,9 +865,9 @@ function collectUnsupportedHelperReturnShape(
 }
 
 function collectHelperReturnAlias(
-	id: AnyNode,
+	id: Identifier,
 	localName: string,
-	init: AnyNode,
+	init: Expression,
 	declarationKind: SemanticGraphBinding['declarationKind'],
 	state: WalkState,
 ): boolean {
@@ -955,7 +949,7 @@ function sameModuleStateHelper(
 	if (!helper || visiting.has(helperName)) return false;
 	const inner = new Set([...visiting, helperName]);
 	let creates = false;
-	walkNode(helper.body as AnyNode | undefined, (node) => {
+	walkNode(helper.body, (node) => {
 		if (creates || node.type !== 'CallExpression') return;
 		const callee = getCallName(node);
 		creates =
@@ -973,7 +967,7 @@ const UNREACHABLE_INITIALIZER = Symbol('unreachable initializer');
 function collectImportedHelperBindingForCall(
 	moduleImport: SemanticModuleImport,
 	localName: string,
-	call: AnyNode,
+	call: Expression,
 	state: WalkState,
 ): string | typeof UNREACHABLE_INITIALIZER | null {
 	if (!state.currentComponentName) return null;
@@ -1066,7 +1060,7 @@ function graphBindingFromInterfaceReturn(
 function collectHelperBindingForCall(
 	helperName: string,
 	localName: string,
-	call: AnyNode,
+	call: Expression,
 	state: WalkState,
 ): string | typeof UNREACHABLE_INITIALIZER | null {
 	if (!state.currentComponentName) return null;
@@ -1076,7 +1070,7 @@ function collectHelperBindingForCall(
 	if (returns?.kind === 'state' && returns.initializerSource !== undefined) {
 		const helperLocals = new Set([
 			...(returns.parameters ? [] : ['a parameter pattern']),
-			...declaredNamesIn(helper.body as AnyNode | undefined),
+			...declaredNamesIn(helper.body),
 		]);
 		const unreachable = (returns.initializerNames ?? []).filter((name) =>
 			helperLocals.has(name),
@@ -1103,8 +1097,8 @@ function collectHelperBindingForCall(
 		helperName,
 	};
 	state.currentFunctionSite = 'helper';
-	state.walk?.(helper.body as AnyNode | undefined, state);
-	const target = helperReturnTarget(helper.body as AnyNode | undefined, state);
+	state.walk?.(helper.body ?? undefined, state);
+	const target = helperReturnTarget(helper.body, state);
 	state.currentFunctionSite = previousFunctionSite;
 	state.currentHelperCall = previousCall;
 	const index = state.graph.graphBindings.findIndex((binding) => binding.name === target);
@@ -1124,39 +1118,22 @@ function collectHelperBindingForCall(
 	return target;
 }
 
-function declaredNamesIn(body: AnyNode | undefined): ReadonlyArray<string> {
+function declaredNamesIn(body: BlockStatement | null): ReadonlyArray<string> {
 	const names: string[] = [];
-	const visit = (node: AnyNode) => {
-		if (node.type === 'VariableDeclarator' || node.type === 'FunctionDeclaration') {
-			const name = getIdentifierName(node.id as AnyNode | undefined);
-			if (name) names.push(name);
-		}
-		for (const child of childNodes(node)) visit(child);
-	};
-	if (body) visit(body);
+	walkNode(body, (node) => {
+		if (node.type !== 'VariableDeclarator' && node.type !== 'FunctionDeclaration') return;
+		const name = getIdentifierName(node.id);
+		if (name) names.push(name);
+	});
 	return names;
 }
 
-function helperReturnTarget(body: AnyNode | undefined, state: WalkState): string | null {
-	const returned = findReturnArgument(body);
-	if (!returned || !state.currentHelperCall) return null;
+function helperReturnTarget(body: BlockStatement | null, state: WalkState): string | null {
+	const returned = body && ownReturns(body).find(({ argument }) => argument)?.argument;
+	if (returned?.type !== 'Identifier' || !state.currentHelperCall) return null;
 
-	const returnedName = getIdentifierName(returned);
-	if (returnedName) {
-		const target = graphBindingName(returnedName, state);
-		return state.graph.graphBindings.some((binding) => binding.name === target) ? target : null;
-	}
-	return null;
-}
-
-function findReturnArgument(node: AnyNode | undefined): AnyNode | undefined {
-	if (!node) return undefined;
-	if (node.type === 'ReturnStatement') return node.argument as AnyNode | undefined;
-	for (const child of childNodes(node)) {
-		const returned = findReturnArgument(child);
-		if (returned) return returned;
-	}
-	return undefined;
+	const target = graphBindingName(returned.name, state);
+	return state.graph.graphBindings.some((binding) => binding.name === target) ? target : null;
 }
 
 function crossModuleHelperSource(helperName: string, state: WalkState): string | null {
@@ -1204,16 +1181,10 @@ function collidingComponentLocalCells(state: WalkState): ReadonlySet<string> {
 	if (cached) return cached;
 
 	const declarers = new Map<string, Set<string>>();
-	const ast = parseModule(state.source, state.filename) as unknown as AnyNode;
-	for (const statement of asNodes(ast.body)) {
-		const componentFunction = getComponentFunction(statement);
-		if (!componentFunction) continue;
-		collectComponentLocalCellDeclarers(
-			componentFunction.node.body as AnyNode | undefined,
-			componentFunction.name,
-			declarers,
-			state,
-		);
+	for (const statement of parseModule(state.source, state.filename).body) {
+		const component = getComponentFunction(statement);
+		if (component?.node.body)
+			collectComponentLocalCellDeclarers(component.node.body, component.name, declarers, state);
 	}
 
 	const colliding = new Set<string>();
@@ -1225,30 +1196,20 @@ function collidingComponentLocalCells(state: WalkState): ReadonlySet<string> {
 }
 
 function collectComponentLocalCellDeclarers(
-	node: AnyNode | undefined,
+	node: Node,
 	componentName: string,
 	declarers: Map<string, Set<string>>,
 	state: WalkState,
 ): void {
-	if (!node) return;
 	// A cell declared inside a nested function is never component-local: a
 	// shared() factory, a computed body and a handler each mint under their own
 	// scope, so descending into one would count a name this rule cannot qualify.
-	if (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	) {
-		return;
-	}
+	if (isFunctionNode(node)) return;
 
 	if (node.type === 'VariableDeclaration') {
-		for (const declaration of asNodes(node.declarations)) {
-			const name = getIdentifierName(declaration.id as AnyNode | undefined);
-			const api = getFrameworkApiForCall(
-				declaration.init as AnyNode | undefined,
-				state.frameworkApiImports,
-			);
+		for (const { id, init } of node.declarations) {
+			const name = getIdentifierName(id);
+			const api = getFrameworkApiForCall(init, state.frameworkApiImports);
 			if (!name || (api !== 'state' && api !== 'computed' && api !== 'element')) continue;
 			const cell = `${api}:${name}`;
 			const components = declarers.get(cell) ?? new Set<string>();
@@ -1293,7 +1254,7 @@ function localDeclarationScope(state: WalkState): 'component' | 'function' {
 	return state.currentFunctionSite ? 'function' : 'component';
 }
 
-function frameworkApiValueReference(node: AnyNode, state: WalkState): FrameworkApiName | null {
+function frameworkApiValueReference(node: Node, state: WalkState): FrameworkApiName | null {
 	const name = getIdentifierName(node);
 	return name ? (state.frameworkApiImports.get(name) ?? null) : null;
 }
@@ -1305,31 +1266,21 @@ function frameworkApiValueReference(node: AnyNode, state: WalkState): FrameworkA
  * missing import. Comparing names cannot separate the two, because it also
  * matches a same-named binding declared in some other scope of the file.
  */
-function isLocalFrameworkApiShadow(call: AnyNode, state: WalkState): boolean {
-	const callee = call.callee as AnyNode | undefined;
-	if (typeof callee?.start !== 'number') return false;
-
-	return resolvedSymbolAt(state.semantic(), callee.start) !== null;
+function isLocalFrameworkApiShadow(call: Expression, state: WalkState): boolean {
+	return (
+		call.type === 'CallExpression' &&
+		resolvedSymbolAt(state.semantic(), call.callee.start) !== null
+	);
 }
 
 function findNestedFrameworkApiCall(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): FrameworkApiName | null {
 	let found: FrameworkApiName | null = null;
-
-	const visit = (candidate: AnyNode | undefined): void => {
-		if (!candidate || found) return;
-		const frameworkApi = getFrameworkApiForCall(candidate, state.frameworkApiImports);
-		if (frameworkApi) {
-			found = frameworkApi;
-			return;
-		}
-
-		for (const child of childNodes(candidate)) visit(child);
-	};
-
-	visit(node);
+	walkNode(node, (candidate) => {
+		found ??= getFrameworkApiForCall(candidate, state.frameworkApiImports);
+	});
 	return found;
 }
 
@@ -1340,41 +1291,14 @@ function findNestedFrameworkApiCall(
  * property name in `view.repos` - and a false match rejects a legal computed
  * as a dependency cycle.
  */
-function readsOwnBinding(body: AnyNode | undefined, id: AnyNode, state: WalkState): boolean {
-	if (typeof body?.start !== 'number' || typeof body.end !== 'number') return false;
-	if (typeof id.start !== 'number') return false;
-
-	const semantic = state.semantic();
-	const symbolId = declaredSymbolAt(semantic, id.start);
-	if (symbolId === null) return false;
-
-	for (let reference = 0; reference < semantic.references.length; reference += 1) {
-		if ((semantic.references[reference]!.binding?.id ?? null) !== symbolId) continue;
-		if (semantic.references[reference]!.inTypePosition) continue;
-		const start = semantic.references[reference]!.node.start;
-		if (start >= body.start && start < body.end) return true;
-	}
-
-	return false;
+function readsOwnBinding(body: Node | undefined, id: Identifier, state: WalkState): boolean {
+	const own = body && bindingDeclaredAt(state.semantic(), id.start);
+	return !!own?.references.some(
+		({ inTypePosition, node }) => !inTypePosition && startsIn(node, body!),
+	);
 }
 
-/** The binding a declaration site introduces, found by where its name starts. */
-function declaredSymbolAt(semantic: ModuleSemantics, offset: number): number | null {
-	for (let symbolId = 0; symbolId < semantic.bindings.length; symbolId += 1) {
-		for (
-			let declIndex = 0;
-			declIndex < semantic.bindings[symbolId]!.declarations.length;
-			declIndex += 1
-		) {
-			if (semantic.bindings[symbolId]!.declarations[declIndex]!.start === offset)
-				return symbolId;
-		}
-	}
-
-	return null;
-}
-
-function moduleAliasTarget(init: AnyNode, state: WalkState): string | undefined {
+function moduleAliasTarget(init: Node, state: WalkState): string | undefined {
 	const source = expressionSource(init, state.source);
 	const declaration = state.graph.localDeclarations.find(
 		(candidate) => candidate.scope === 'module' && candidate.name === source,
@@ -1383,16 +1307,16 @@ function moduleAliasTarget(init: AnyNode, state: WalkState): string | undefined 
 }
 
 function collectUnsupportedDestructuredLocalBindings(
-	id: AnyNode | undefined,
-	init: AnyNode,
+	id: BindingPattern,
+	init: Expression,
 	declarationKind: SemanticGraphBinding['declarationKind'],
 	state: WalkState,
 ): void {
-	if (id?.type !== 'ObjectPattern' && id?.type !== 'ArrayPattern') return;
+	if (id.type !== 'ObjectPattern' && id.type !== 'ArrayPattern') return;
 
 	const binding = aliasedLocalBinding(init, state);
 	if (binding) {
-		for (const local of bindingPatternIdentifiers(id)) {
+		for (const local of patternIdentifiers(id)) {
 			state.graph.localBindings.push({
 				name: local.name,
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
@@ -1409,14 +1333,14 @@ function collectUnsupportedDestructuredLocalBindings(
 }
 
 function collectUnsupportedInlineDestructuredLocalBindings(
-	pattern: AnyNode | undefined,
-	value: AnyNode | undefined,
+	pattern: Node | null,
+	value: Node | null | undefined,
 	declarationKind: SemanticGraphBinding['declarationKind'],
 	state: WalkState,
 ): void {
 	if (!pattern || !value) return;
 
-	if (typeof pattern.name === 'string') {
+	if (pattern.type === 'Identifier') {
 		const kind = unsupportedLocalBindingKind(value, state);
 		if (!kind) return;
 
@@ -1436,11 +1360,10 @@ function collectUnsupportedInlineDestructuredLocalBindings(
 	}
 
 	if (pattern.type === 'ArrayPattern' && value.type === 'ArrayExpression') {
-		const elements = asNodes(value.elements);
-		asNodes(pattern.elements).forEach((element, index) => {
+		pattern.elements.forEach((element, index) => {
 			collectUnsupportedInlineDestructuredLocalBindings(
 				element,
-				elements[index],
+				value.elements[index],
 				declarationKind,
 				state,
 			);
@@ -1449,11 +1372,9 @@ function collectUnsupportedInlineDestructuredLocalBindings(
 	}
 
 	if (pattern.type === 'AssignmentPattern') {
-		const left = pattern.left as AnyNode | undefined;
-		const fallback = pattern.right as AnyNode | undefined;
 		collectUnsupportedInlineDestructuredLocalBindings(
-			left,
-			unsupportedLocalBindingKind(value, state) ? value : fallback,
+			pattern.left,
+			unsupportedLocalBindingKind(value, state) ? value : pattern.right,
 			declarationKind,
 			state,
 		);
@@ -1461,19 +1382,19 @@ function collectUnsupportedInlineDestructuredLocalBindings(
 }
 
 function collectUnsupportedObjectPatternValueBindings(
-	pattern: AnyNode,
-	value: AnyNode,
+	pattern: ObjectPattern,
+	value: ObjectExpression,
 	declarationKind: SemanticGraphBinding['declarationKind'],
 	state: WalkState,
 ): void {
-	for (const property of asNodes(pattern.properties)) {
+	for (const property of pattern.properties) {
 		if (property.type !== 'Property') continue;
 
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (!key) continue;
 
 		collectUnsupportedInlineDestructuredLocalBindings(
-			property.value as AnyNode | undefined,
+			property.value,
 			objectExpressionPropertyValue(value, key),
 			declarationKind,
 			state,
@@ -1481,19 +1402,17 @@ function collectUnsupportedObjectPatternValueBindings(
 	}
 }
 
-function objectExpressionPropertyValue(node: AnyNode, key: string): AnyNode | undefined {
-	for (const property of asNodes(node.properties)) {
-		if (property.type !== 'Property') continue;
-		if (objectPropertyKey(property.key as AnyNode | undefined) !== key) continue;
-
-		return property.value as AnyNode | undefined;
-	}
-
+function objectExpressionPropertyValue(
+	{ properties }: ObjectExpression,
+	key: string,
+): Expression | undefined {
+	for (const property of properties)
+		if (property.type === 'Property' && propertyKey(property) === key) return property.value;
 	return undefined;
 }
 
 function unsupportedLocalBindingKind(
-	node: AnyNode,
+	node: Node,
 	state: WalkState,
 ): SemanticLocalBinding['kind'] | null {
 	const binding = aliasedLocalBinding(node, state);
@@ -1506,41 +1425,8 @@ function unsupportedLocalBindingKind(
 	return null;
 }
 
-function bindingPatternIdentifiers(
-	node: AnyNode | undefined,
-): Array<{ readonly name: string } & AnyNode> {
-	if (!node) return [];
-	if (typeof node.name === 'string') return [node as { readonly name: string } & AnyNode];
-
-	if (node.type === 'ObjectPattern') {
-		return asNodes(node.properties).flatMap((property) => {
-			if (property.type === 'RestElement') {
-				return bindingPatternIdentifiers(property.argument as AnyNode | undefined);
-			}
-
-			if (property.type !== 'Property') return [];
-
-			return bindingPatternIdentifiers(property.value as AnyNode | undefined);
-		});
-	}
-
-	if (node.type === 'ArrayPattern') {
-		return asNodes(node.elements).flatMap((element) => bindingPatternIdentifiers(element));
-	}
-
-	if (node.type === 'RestElement') {
-		return bindingPatternIdentifiers(node.argument as AnyNode | undefined);
-	}
-
-	if (node.type === 'AssignmentPattern') {
-		return bindingPatternIdentifiers(node.left as AnyNode | undefined);
-	}
-
-	return [];
-}
-
-function aliasedLocalBinding(node: AnyNode, state: WalkState): SemanticLocalBinding | null {
-	const name = localBindingReferenceName(node);
+function aliasedLocalBinding(node: Node, state: WalkState): SemanticLocalBinding | null {
+	const name = getIdentifierName(node);
 	if (!name) return null;
 
 	for (let index = state.graph.localBindings.length - 1; index >= 0; index--) {
@@ -1555,59 +1441,24 @@ function aliasedLocalBinding(node: AnyNode, state: WalkState): SemanticLocalBind
 	return null;
 }
 
-function localBindingReferenceName(node: AnyNode): string | null {
-	const name = getIdentifierName(node);
-	if (!name) return null;
-
-	return name.startsWith('...') ? name.slice(3) : name;
-}
-
 /**
  * True for `new X()` when X is not a built-in the serializer encodes. With the
  * module's semantics, a name that resolves to any declaration or import (a local
  * `class Map`) is not the global built-in; without them only the name is read.
  */
-export function isClassInstanceValue(node: AnyNode, semantic?: () => ModuleSemantics): boolean {
-	const constructorName = getNewConstructorName(node);
-	if (constructorName) {
-		if (!isSerializableBuiltInConstructorName(constructorName)) return true;
-		return semantic !== undefined && !constructsGlobal(node, semantic);
-	}
-
-	return node.type === 'NewExpression';
+export function isClassInstanceValue(node: Node, semantic?: () => ModuleSemantics): boolean {
+	if (node.type !== 'NewExpression') return false;
+	const { callee } = node;
+	if (callee.type !== 'Identifier' || !SERIALIZABLE_BUILT_IN_CONSTRUCTORS.includes(callee.name))
+		return true;
+	return semantic !== undefined && resolvedSymbolAt(semantic(), callee.start) !== null;
 }
 
-function constructsGlobal(node: AnyNode, semantic: () => ModuleSemantics): boolean {
-	const callee = node.callee as AnyNode | undefined;
-	if (node.type !== 'NewExpression' || callee?.type !== 'Identifier') return true;
-	return typeof callee.start !== 'number' || resolvedSymbolAt(semantic(), callee.start) === null;
-}
+function isDomNodeValue(node: Node): boolean {
+	if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
 
-function getNewConstructorName(node: AnyNode): string | null {
-	if (node.type === 'NewExpression') {
-		return getIdentifierName(node.callee as AnyNode | undefined);
-	}
-
-	if (node.type !== 'CallExpression') return null;
-
-	const calleeName = getIdentifierName(node.callee as AnyNode | undefined);
-	if (typeof calleeName !== 'string' || !calleeName.startsWith('new ')) return null;
-
-	return calleeName.slice('new '.length);
-}
-
-function isSerializableBuiltInConstructorName(name: string | null): boolean {
-	return name !== null && SERIALIZABLE_BUILT_IN_CONSTRUCTORS.includes(name);
-}
-
-function isDomNodeValue(node: AnyNode): boolean {
-	if (node.type !== 'CallExpression') return false;
-
-	const callee = node.callee as AnyNode | undefined;
-	if (callee?.type !== 'MemberExpression') return false;
-
-	const objectName = getIdentifierName(callee.object as AnyNode | undefined);
-	const propertyName = getIdentifierName(callee.property as AnyNode | undefined);
+	const objectName = getIdentifierName(node.callee.object);
+	const propertyName = memberKey(node.callee);
 
 	return (
 		objectName === 'document' &&
@@ -1617,49 +1468,23 @@ function isDomNodeValue(node: AnyNode): boolean {
 	);
 }
 
-function isNonSerializableConstantValue(node: AnyNode, state: WalkState): boolean {
-	const constructorName = getNewConstructorName(node);
-	if (isSerializableBuiltInConstructorName(constructorName)) {
-		return asNodes(node.arguments).some((argument) =>
-			containsNonSerializableConstantValue(argument, state),
-		);
-	}
-
-	if (node.type === 'ObjectExpression') {
-		return asNodes(node.properties).some((property) => {
-			if (property.type === 'SpreadElement') {
-				return containsNonSerializableConstantValue(
-					property.argument as AnyNode | undefined,
-					state,
-				);
-			}
-
-			if (property.type !== 'Property') return false;
-
-			return containsNonSerializableConstantValue(
-				property.value as AnyNode | undefined,
-				state,
-			);
-		});
-	}
-
-	if (node.type === 'ArrayExpression') {
-		return asNodes(node.elements).some((element) =>
-			containsNonSerializableConstantValue(element, state),
-		);
-	}
-
-	return false;
+function isNonSerializableConstantValue(node: Node, state: WalkState): boolean {
+	const parts =
+		node.type === 'NewExpression' && !isClassInstanceValue(node)
+			? node.arguments
+			: node.type === 'ObjectExpression'
+				? node.properties.map((property) =>
+						property.type === 'SpreadElement' ? property : property.value,
+					)
+				: node.type === 'ArrayExpression'
+					? node.elements
+					: [];
+	return parts.some((part) => part && containsNonSerializableConstantValue(part, state));
 }
 
-function containsNonSerializableConstantValue(
-	node: AnyNode | undefined,
-	state: WalkState,
-): boolean {
-	if (!node) return false;
-	if (node.type === 'SpreadElement') {
-		return containsNonSerializableConstantValue(node.argument as AnyNode | undefined, state);
-	}
+function containsNonSerializableConstantValue(node: Node, state: WalkState): boolean {
+	if (node.type === 'SpreadElement')
+		return containsNonSerializableConstantValue(node.argument, state);
 	if (aliasedLocalBinding(node, state)) return true;
 	if (isFunctionExpressionNode(node) || isClassInstanceValue(node, state.semantic) || isDomNodeValue(node))
 		return true;
@@ -1668,27 +1493,15 @@ function containsNonSerializableConstantValue(
 }
 
 // A literal's own values only: a function that returns data is a value that never reaches state.
-function findFunctionStateValue(node: AnyNode | undefined): AnyNode | null {
+function findFunctionStateValue(node: Node | undefined): Node | null {
 	if (!node) return null;
-	if (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'ClassExpression'
-	)
-		return node;
-	if (
-		node.type === 'TSAsExpression' ||
-		node.type === 'TSSatisfiesExpression' ||
-		node.type === 'ParenthesizedExpression'
-	)
-		return findFunctionStateValue(node.expression as AnyNode | undefined);
+	if (isFunctionExpressionNode(node) || node.type === 'ClassExpression') return node;
+	if (is.Wrapper(node)) return findFunctionStateValue(node.expression);
 	if (node.type === 'ObjectExpression')
-		for (const property of asNodes(node.properties)) {
-			if (property.type === 'Property' && property.method === true) return property;
+		for (const property of node.properties) {
+			if (property.type === 'Property' && property.method) return property;
 			const found = findFunctionStateValue(
-				(property.type === 'SpreadElement' ? property.argument : property.value) as
-					| AnyNode
-					| undefined,
+				property.type === 'SpreadElement' ? property.argument : property.value,
 			);
 			if (found) return found;
 		}
@@ -1701,13 +1514,11 @@ function findFunctionStateValue(node: AnyNode | undefined): AnyNode | null {
 }
 
 function findElementHandleStateValue(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	state: WalkState,
 ): { readonly name: string; readonly source: string; readonly sourceSpan?: SourceSpan } | null {
 	if (!node) return null;
-	if (node.type === 'SpreadElement') {
-		return findElementHandleStateValue(node.argument as AnyNode | undefined, state);
-	}
+	if (node.type === 'SpreadElement') return findElementHandleStateValue(node.argument, state);
 
 	const handleName = elementHandleName(node, state);
 	if (handleName) {
@@ -1719,19 +1530,11 @@ function findElementHandleStateValue(
 	}
 
 	if (node.type === 'ObjectExpression') {
-		for (const property of asNodes(node.properties)) {
-			if (property.type === 'SpreadElement') {
-				const spread = findElementHandleStateValue(
-					property.argument as AnyNode | undefined,
-					state,
-				);
-				if (spread) return spread;
-				continue;
-			}
-
-			if (property.type !== 'Property') continue;
-
-			const value = findElementHandleStateValue(property.value as AnyNode | undefined, state);
+		for (const property of node.properties) {
+			const value = findElementHandleStateValue(
+				property.type === 'SpreadElement' ? property : property.value,
+				state,
+			);
 			if (value) return value;
 		}
 	}
@@ -1746,7 +1549,7 @@ function findElementHandleStateValue(
 	return null;
 }
 
-function elementHandleName(node: AnyNode, state: WalkState): string | null {
+function elementHandleName(node: Node, state: WalkState): string | null {
 	const name = getIdentifierName(node);
 	if (!name) return null;
 
@@ -1756,21 +1559,18 @@ function elementHandleName(node: AnyNode, state: WalkState): string | null {
 	return binding ? name : null;
 }
 
-function variableDeclarationKind(node: AnyNode): SemanticGraphBinding['declarationKind'] {
-	if (node.kind === 'const' || node.kind === 'let' || node.kind === 'var') {
-		return node.kind;
-	}
-
-	return undefined;
+function variableDeclarationKind({
+	kind,
+}: VariableDeclaration): SemanticGraphBinding['declarationKind'] {
+	return kind === 'const' || kind === 'let' || kind === 'var' ? kind : undefined;
 }
 
-function firstArgument(node: AnyNode): AnyNode | undefined {
-	return asNodes(node.arguments)[0];
-}
+const firstArgument = (node: Node | null): Node | undefined =>
+	node?.type === 'CallExpression' ? node.arguments[0] : undefined;
 
 function reportTemplateAsValue(
 	state: WalkState,
-	node: AnyNode,
+	node: Node,
 	siteSource: string,
 	name?: string,
 ): void {
@@ -1780,87 +1580,92 @@ function reportTemplateAsValue(
 }
 
 function findComputedTemplateValue(
-	node: AnyNode | undefined,
+	node: Node | undefined,
 	handled: WeakSet<object>,
-): AnyNode | null {
-	if (!node) return null;
-	if (node.type === 'ArrowFunctionExpression') {
-		const body = node.body as AnyNode | undefined;
-		const template = findTemplateValue(body, handled);
-		if (template) return template;
-		return findReturnTemplateValue(body, handled);
-	}
-	if (node.type === 'FunctionExpression') {
-		return findReturnTemplateValue(node.body as AnyNode | undefined, handled);
-	}
-	return null;
+): Node | null {
+	if (!isFunctionExpressionNode(node) || !node.body) return null;
+	return findTemplateValue(node.body, handled) ?? findReturnTemplateValue(node.body, handled);
 }
 
-function findReturnTemplateValue(
-	node: AnyNode | undefined,
-	handled: WeakSet<object>,
-): AnyNode | null {
-	if (!node) return null;
-	if (node.type === 'ReturnStatement') {
-		const argument = node.argument as AnyNode | undefined;
-		return findTemplateValue(argument, handled);
-	}
-	for (const child of asNodes(node.body)) {
+function findReturnTemplateValue(node: Node, handled: WeakSet<object>): Node | null {
+	if (node.type === 'ReturnStatement') return findTemplateValue(node.argument, handled);
+	if (node.type !== 'BlockStatement') return null;
+	for (const child of node.body) {
 		const found = findReturnTemplateValue(child, handled);
 		if (found) return found;
 	}
 	return null;
 }
 
-function initialValueKind(rawNode: AnyNode | undefined): SemanticGraphBinding['valueKind'] {
+function initialValueKind(rawNode: Node | undefined): SemanticGraphBinding['valueKind'] {
 	const node = unwrapTypeAssertion(rawNode);
 	if (!node) return 'unknown';
 
 	if (node.type === 'ObjectExpression') return 'object';
 	if (node.type === 'ArrayExpression') return 'array';
 	if (node.type === 'Literal') return 'scalar';
-	if (node.type === 'Identifier' && getIdentifierName(node) === 'undefined') return 'scalar';
+	if (node.type === 'Identifier' && node.name === 'undefined') return 'scalar';
 
 	return 'unknown';
 }
 
+type Evaluated<T = unknown> = { readonly ok: true; readonly value: T } | { readonly ok: false };
+type Evaluate = (node: Node | null) => Evaluated;
+
 function evaluateInitialStateValue(
-	rawNode: AnyNode | undefined,
+	rawNode: Node | null | undefined,
 	state?: WalkState,
 	visiting?: ReadonlySet<string>,
-): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+): Evaluated {
 	const node = unwrapTypeAssertion(rawNode);
 	if (!node) return { ok: false };
 
+	const evaluate: Evaluate = (part) => evaluateInitialStateValue(part, state, visiting);
 	if (node.type === 'Literal') return { ok: true, value: node.value };
 	if (node.type === 'Identifier') {
-		if (getIdentifierName(node) === 'undefined') return { ok: true, value: undefined };
+		if (node.name === 'undefined') return { ok: true, value: undefined };
 		return evaluateNamedConstant(node, state, visiting);
 	}
 	if (node.type === 'MemberExpression') return evaluateGlobalMemberConstant(node, state);
-	if (node.type === 'ObjectExpression') return evaluateObjectExpression(node, state, visiting);
-	if (node.type === 'ArrayExpression') {
-		const values: unknown[] = [];
-		for (const element of asNodes(node.elements)) {
-			const value = evaluateInitialStateValue(element, state, visiting);
-			if (!value.ok) return { ok: false };
-			values.push(value.value);
-		}
-		return { ok: true, value: values };
-	}
-	if (node.type === 'UnaryExpression') {
-		const argument = evaluateInitialStateValue(
-			node.argument as AnyNode | undefined,
-			state,
-			visiting,
-		);
-		if (!argument.ok) return { ok: false };
-		if (node.operator === '-') return { ok: true, value: -Number(argument.value) };
-		if (node.operator === '+') return { ok: true, value: Number(argument.value) };
-		if (node.operator === '!') return { ok: true, value: !argument.value };
-	}
+	if (node.type === 'ObjectExpression') return evaluateObject(node, evaluate);
+	if (node.type === 'ArrayExpression') return evaluateArray(node, evaluate);
+	if (node.type === 'UnaryExpression') return evaluateUnary(node, evaluate);
 
 	return { ok: false };
+}
+
+function evaluateUnary({ operator, argument }: UnaryExpression, evaluate: Evaluate): Evaluated {
+	const given = evaluate(argument);
+	if (!given.ok) return { ok: false };
+	if (operator === '-') return { ok: true, value: -Number(given.value) };
+	if (operator === '+') return { ok: true, value: Number(given.value) };
+	return operator === '!' ? { ok: true, value: !given.value } : { ok: false };
+}
+
+/** An array's values; one with an empty index is left to the page. */
+function evaluateArray({ elements }: ArrayExpression, evaluate: Evaluate): Evaluated<unknown[]> {
+	const values: unknown[] = [];
+	for (const element of elements) {
+		const value = evaluate(element);
+		if (!value.ok) return { ok: false };
+		values.push(value.value);
+	}
+	return { ok: true, value: values };
+}
+
+function evaluateObject(
+	{ properties }: ObjectExpression,
+	evaluate: Evaluate,
+): Evaluated<Record<string, unknown>> {
+	const output: Record<string, unknown> = {};
+	for (const property of properties) {
+		const key = property.type === 'Property' && propertyKey(property);
+		if (!key) return { ok: false };
+		const value = evaluate(property.value);
+		if (!value.ok) return { ok: false };
+		output[key] = value.value;
+	}
+	return { ok: true, value: output };
 }
 
 /**
@@ -1874,7 +1679,7 @@ function evaluateInitialStateValue(
  * answer, so neither admits a partial fold at all.
  */
 function partialInitialStateValue(
-	rawNode: AnyNode | undefined,
+	rawNode: Node | undefined,
 	state: WalkState | undefined,
 ): { readonly value: Record<string, unknown> } | null {
 	const node = unwrapTypeAssertion(rawNode);
@@ -1882,13 +1687,12 @@ function partialInitialStateValue(
 
 	const output: Record<string, unknown> = {};
 	let folded = 0;
-	for (const property of asNodes(node.properties)) {
-		if (property.type !== 'Property' || property.computed === true) return null;
-
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+	for (const property of node.properties) {
+		if (property.type !== 'Property') return null;
+		const key = propertyKey(property);
 		if (key === null) return null;
 
-		const value = evaluateInitialStateValue(property.value as AnyNode | undefined, state);
+		const value = evaluateInitialStateValue(property.value, state);
 		if (value.ok) folded++;
 		output[key] = value.ok ? value.value : undefined;
 	}
@@ -1922,222 +1726,90 @@ function frozenGlobalProperty(
 const FOLDABLE_GLOBAL_BASES = new Set(['Number', 'Math']);
 
 function evaluateGlobalMemberConstant(
-	node: AnyNode,
+	node: MemberExpression,
 	state: WalkState | undefined,
-): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
-	if (!state || node.computed === true) return { ok: false };
+): Evaluated {
+	if (!state || !is.StaticMemberExpression(node)) return { ok: false };
 
-	const object = node.object as AnyNode | undefined;
-	const property = node.property as AnyNode | undefined;
-	if (object?.type !== 'Identifier' || !property) return { ok: false };
-
-	const holderName = getIdentifierName(object);
-	const propertyName = getIdentifierName(property);
-	if (!holderName || !propertyName || !FOLDABLE_GLOBAL_BASES.has(holderName))
+	const { object, property } = node;
+	if (object.type !== 'Identifier' || !FOLDABLE_GLOBAL_BASES.has(object.name))
 		return { ok: false };
 	// A module that declares its own `Number` means that one, not the global.
-	if (typeof object.start !== 'number') return { ok: false };
 	if (resolvedSymbolAt(state.semantic(), object.start) !== null) return { ok: false };
 
-	return frozenGlobalProperty(holderName, propertyName);
+	return frozenGlobalProperty(object.name, property.name);
 }
 
 function evaluateNamedConstant(
-	node: AnyNode,
+	{ name, start }: Identifier,
 	state: WalkState | undefined,
 	visiting: ReadonlySet<string> | undefined,
-): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
-	const name = getIdentifierName(node);
-	if (!state || !name) return { ok: false };
-
-	if (typeof node.start !== 'number') return { ok: false };
+): Evaluated {
+	if (!state) return { ok: false };
 	const semantic = state.semantic();
-	const symbolId = resolvedSymbolAt(semantic, node.start);
+	const symbolId = resolvedSymbolAt(semantic, start);
 	if (symbolId === null) return frozenGlobalProperty('globalThis', name);
 	if (visiting?.has(name)) return { ok: false };
 
-	const init = moduleConstantInitializer(name, symbolId, state);
+	const binding = semantic.bindings[symbolId]!;
+	const init = binding.scope.kind === 'module' ? constInitializer(binding, semantic) : null;
 	if (!init) return { ok: false };
 
 	return evaluateInitialStateValue(init, state, new Set([...(visiting ?? []), name]));
 }
 
-/** The initializer of a module-scope `const` this identifier actually resolves to. */
-export function moduleConstantInitializer(
-	name: string,
-	symbolId: number,
-	state: WalkState,
-): AnyNode | undefined {
-	const ast = ownedModuleAst(state, state.source, state.filename);
-	for (const statement of asNodes(ast.body)) {
-		const declaration =
-			statement.type === 'ExportNamedDeclaration'
-				? (statement.declaration as AnyNode | undefined)
-				: statement;
-		if (declaration?.type !== 'VariableDeclaration') continue;
-		if (variableDeclarationKind(declaration) !== 'const') continue;
-
-		for (const declarator of asNodes(declaration.declarations)) {
-			const id = declarator.id as AnyNode | undefined;
-			if (!id || typeof id.start !== 'number' || getIdentifierName(id) !== name) continue;
-			if (declaredSymbolAt(state.semantic(), id.start) !== symbolId) continue;
-			return declarator.init as AnyNode | undefined;
-		}
-	}
-
-	return undefined;
-}
-
-/** The initializer of a `const` declared inside a function or component body, by its binding. */
-export function localConstantInitializer(
-	name: string,
-	symbolId: number,
-	state: WalkState,
-): AnyNode | undefined {
-	for (const declarator of constDeclaratorsByName(
-		ownedModuleAst(state, state.source, state.filename),
-	).get(name) ?? []) {
-		if (declaredSymbolAt(state.semantic(), declarator.start) === symbolId)
-			return declarator.init;
-	}
-	return undefined;
-}
-
-type ConstDeclarator = { readonly start: number; readonly init: AnyNode | undefined };
-
-// One walk per module AST: walking the whole module for every constant prop read was 4.5 s of a 122-page build.
-const constDeclaratorsByAst = new WeakMap<
-	AnyNode,
-	ReadonlyMap<string, ReadonlyArray<ConstDeclarator>>
->();
-
-function constDeclaratorsByName(ast: AnyNode): ReadonlyMap<string, ReadonlyArray<ConstDeclarator>> {
-	const cached = constDeclaratorsByAst.get(ast);
-	if (cached) return cached;
-	const byName = new Map<string, ConstDeclarator[]>();
-	walkNode(ast, (node) => {
-		if (node.type !== 'VariableDeclaration' || variableDeclarationKind(node) !== 'const')
-			return;
-		for (const declarator of asNodes(node.declarations)) {
-			const id = declarator.id as AnyNode | undefined;
-			const name = id ? getIdentifierName(id) : null;
-			if (!id || typeof id.start !== 'number' || !name) continue;
-			const list = byName.get(name) ?? [];
-			list.push({ start: id.start, init: declarator.init as AnyNode | undefined });
-			byName.set(name, list);
-		}
-	});
-	constDeclaratorsByAst.set(ast, byName);
-	return byName;
-}
-
 export function evaluateSyncPolicyConstant(
-	node: AnyNode | undefined,
-): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+	node: Node | null | undefined,
+): Evaluated {
 	if (!node) return { ok: false };
 
 	if (node.type === 'Literal') return { ok: true, value: node.value };
-	if (node.type === 'ParenthesizedExpression') {
-		return evaluateSyncPolicyConstant(node.expression as AnyNode | undefined);
-	}
-	if (node.type === 'ObjectExpression') return evaluateSyncPolicyConstantObjectExpression(node);
-	if (node.type === 'ArrayExpression') return evaluateSyncPolicyConstantArrayExpression(node);
-	if (node.type === 'UnaryExpression') {
-		const argument = evaluateSyncPolicyConstant(node.argument as AnyNode | undefined);
-		if (!argument.ok) return { ok: false };
-
-		if (node.operator === '-') return { ok: true, value: -Number(argument.value) };
-		if (node.operator === '+') return { ok: true, value: Number(argument.value) };
-		if (node.operator === '!') return { ok: true, value: !argument.value };
-	}
+	if (node.type === 'ParenthesizedExpression') return evaluateSyncPolicyConstant(node.expression);
+	if (node.type === 'ObjectExpression') return evaluateObject(node, evaluateSyncPolicyConstant);
+	if (node.type === 'ArrayExpression') return evaluateArray(node, evaluateSyncPolicyConstant);
+	if (node.type === 'UnaryExpression') return evaluateUnary(node, evaluateSyncPolicyConstant);
 	if (node.type === 'LogicalExpression') {
-		const left = evaluateSyncPolicyConstant(node.left as AnyNode | undefined);
+		const left = evaluateSyncPolicyConstant(node.left);
 		if (!left.ok) return { ok: false };
-
-		if (node.operator === '&&') {
-			if (!left.value) return { ok: true, value: left.value };
-			return evaluateSyncPolicyConstant(node.right as AnyNode | undefined);
-		}
-		if (node.operator === '||') {
-			if (left.value) return { ok: true, value: left.value };
-			return evaluateSyncPolicyConstant(node.right as AnyNode | undefined);
-		}
-		if (node.operator === '??') {
-			if (left.value !== null && left.value !== undefined) {
-				return { ok: true, value: left.value };
-			}
-			return evaluateSyncPolicyConstant(node.right as AnyNode | undefined);
-		}
+		const settled =
+			node.operator === '&&'
+				? !left.value
+				: node.operator === '||'
+					? !!left.value
+					: left.value !== null && left.value !== undefined;
+		return settled ? left : evaluateSyncPolicyConstant(node.right);
 	}
 	if (node.type === 'BinaryExpression') {
-		const left = evaluateSyncPolicyConstant(node.left as AnyNode | undefined);
-		const right = evaluateSyncPolicyConstant(node.right as AnyNode | undefined);
+		const left = evaluateSyncPolicyConstant(node.left);
+		const right = evaluateSyncPolicyConstant(node.right);
 		if (!left.ok || !right.ok) return { ok: false };
 
 		return evaluateSyncPolicyBinaryConstant(node.operator, left.value, right.value);
 	}
 	if (node.type === 'ConditionalExpression') {
-		const test = evaluateSyncPolicyConstant(node.test as AnyNode | undefined);
-		if (!test.ok) return { ok: false };
-
-		return evaluateSyncPolicyConstant(
-			(test.value ? node.consequent : node.alternate) as AnyNode | undefined,
-		);
+		const test = evaluateSyncPolicyConstant(node.test);
+		return test.ok
+			? evaluateSyncPolicyConstant(test.value ? node.consequent : node.alternate)
+			: { ok: false };
 	}
 
 	return { ok: false };
 }
 
-function evaluateSyncPolicyConstantObjectExpression(
-	node: AnyNode,
-): { readonly ok: true; readonly value: Record<string, unknown> } | { readonly ok: false } {
-	const output: Record<string, unknown> = {};
-
-	for (const property of asNodes(node.properties)) {
-		if (property.type !== 'Property') return { ok: false };
-
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
-		if (!key) return { ok: false };
-
-		const value = evaluateSyncPolicyConstant(property.value as AnyNode | undefined);
-		if (!value.ok) return { ok: false };
-
-		output[key] = value.value;
-	}
-
-	return { ok: true, value: output };
-}
-
-function evaluateSyncPolicyConstantArrayExpression(
-	node: AnyNode,
-): { readonly ok: true; readonly value: unknown[] } | { readonly ok: false } {
-	const output: unknown[] = [];
-
-	for (const element of asNodes(node.elements)) {
-		const value = evaluateSyncPolicyConstant(element);
-		if (!value.ok) return { ok: false };
-
-		output.push(value.value);
-	}
-
-	return { ok: true, value: output };
-}
-
 function evaluateSyncPolicyBinaryConstant(
-	operator: unknown,
+	operator: BinaryExpression['operator'],
 	left: unknown,
 	right: unknown,
-): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
-	if (typeof operator !== 'string') return { ok: false };
-
+): Evaluated {
 	if (operator === '===') return { ok: true, value: left === right };
 	if (operator === '!==') return { ok: true, value: left !== right };
-	if (operator === '==') return { ok: true, value: left === right };
-	if (operator === '!=') return { ok: true, value: left !== right };
-	if (operator === '<') return { ok: true, value: Number(left) < Number(right) };
-	if (operator === '<=') return { ok: true, value: Number(left) <= Number(right) };
-	if (operator === '>') return { ok: true, value: Number(left) > Number(right) };
-	if (operator === '>=') return { ok: true, value: Number(left) >= Number(right) };
+	if (operator === '==') return { ok: true, value: left == right };
+	if (operator === '!=') return { ok: true, value: left != right };
+	// The casts keep JavaScript's own comparison, which orders two strings as text.
+	if (operator === '<') return { ok: true, value: (left as number) < (right as number) };
+	if (operator === '<=') return { ok: true, value: (left as number) <= (right as number) };
+	if (operator === '>') return { ok: true, value: (left as number) > (right as number) };
+	if (operator === '>=') return { ok: true, value: (left as number) >= (right as number) };
 	if (operator === '+') return evaluateSyncPolicyAddConstant(left, right);
 	if (operator === '-') return { ok: true, value: Number(left) - Number(right) };
 	if (operator === '*') return { ok: true, value: Number(left) * Number(right) };
@@ -2158,51 +1830,19 @@ function evaluateSyncPolicyAddConstant(
 	return { ok: true, value: Number(left) + Number(right) };
 }
 
-function evaluateObjectExpression(
-	node: AnyNode,
-	state?: WalkState,
-	visiting?: ReadonlySet<string>,
-): { readonly ok: true; readonly value: Record<string, unknown> } | { readonly ok: false } {
-	const output: Record<string, unknown> = {};
-
-	for (const property of asNodes(node.properties)) {
-		if (property.type !== 'Property') return { ok: false };
-
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
-		if (!key) return { ok: false };
-
-		const value = evaluateInitialStateValue(
-			property.value as AnyNode | undefined,
-			state,
-			visiting,
-		);
-		if (!value.ok) return { ok: false };
-		output[key] = value.value;
-	}
-
-	return { ok: true, value: output };
-}
-
-function objectPropertyKey(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
-	return null;
-}
-
-function nativeInitializer(initial: AnyNode, state: WalkState): Pick<SemanticGraphBinding, 'nativeExpression'> {
-	const nativeExpression = state.nativeFacts && nativeCollectors(state.nativeFacts).expression(initial as never);
+function nativeInitializer(initial: Node, state: WalkState): Pick<SemanticGraphBinding, 'nativeExpression'> {
+	const nativeExpression = state.nativeFacts && nativeCollectors(state.nativeFacts).expression(initial);
 	return nativeExpression ? { nativeExpression } : {};
 }
 
 function nativeComputed(
-	fn: AnyNode | undefined,
+	fn: Node | undefined,
 	state: WalkState,
 ): Pick<SemanticGraphBinding, 'nativeExpression' | 'nativeFunctionSpan' | 'nativeReturns'> {
 	if (!fn || !state.nativeFacts) return {};
 	const collectors = nativeCollectors(state.nativeFacts);
-	const nativeExpression = collectors.computedValue(fn as never);
-	const nativeReturns = collectors.returns(fn as never);
+	const nativeExpression = collectors.computedValue(fn);
+	const nativeReturns = collectors.returns(isFunctionNode(fn) ? fn : undefined);
 	return {
 		...(nativeExpression ? { nativeExpression } : {}),
 		nativeFunctionSpan: sourceSpan(fn, state.filename),
