@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import { parseModule } from '../src/js-ast.ts';
 import { selectPublicRenderRoot } from '../src/passes/public-render/plan.ts';
 import { collectUndeclaredTemplateReadDiagnostics } from '../src/passes/public-render/validation.ts';
-import type { AnyNode } from '../src/ast/nodes.ts';
 
 /**
  * `collectUndeclaredTemplateReadDiagnostics` used to answer "which name in this
@@ -23,14 +22,10 @@ const filename = 'src/Probe.tsrx';
 function undeclaredRead(
 	source: string,
 ): { readonly name: string; readonly start: number; readonly end: number } | null {
-	const ast = parseModule(source, filename) as unknown as AnyNode;
-	const selected = selectPublicRenderRoot(ast);
+	const selected = selectPublicRenderRoot(parseModule(source, filename));
 	if (!selected) throw new Error('probe source has no public render root');
 	const [diagnostic] = collectUndeclaredTemplateReadDiagnostics({
-		ast,
-		component: selected.component,
 		filename,
-		moduleImports: [],
 		root: selected.root,
 		source,
 	});

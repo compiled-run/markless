@@ -6,6 +6,7 @@
 		"../../../../packages/*/test",
 		"../../../../packages/headless/*/test",
 		"../../../../packages/bundler/fixtures",
+		"../../../../packages/vscode",
 		"vitest.config.ts"
 	],
 	"include": [
