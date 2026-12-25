@@ -1,0 +1,4 @@
+js:
+    codecs:
+        # a bigint cast to numeric comes back as a number, and throws past 2^53 rather than rounding
+        decimal: number
