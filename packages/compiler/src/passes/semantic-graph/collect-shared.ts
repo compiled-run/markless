@@ -1,3 +1,4 @@
+import { componentExportedAs } from '../link/component-target.ts';
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
@@ -924,7 +925,7 @@ function reportUnresolvedSharedCall(init: AnyNode, state: WalkState): void {
 	// export being used, not a shared definition that failed to resolve.
 	if (
 		moduleInterface?.exports.some((candidate) => candidate.exportName === memberName) ||
-		moduleInterface?.render.components.some((candidate) => candidate.exportName === memberName)
+		(moduleInterface && componentExportedAs(moduleInterface, memberName))
 	) {
 		return;
 	}

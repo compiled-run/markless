@@ -6,6 +6,7 @@ import {
 	walkNode,
 	type AnyNode,
 } from '../../ast/nodes.ts';
+import { exportSpecifierName } from '../../ast/component-exports.ts';
 import { SERIALIZABLE_BUILT_IN_CONSTRUCTORS } from '@markless/serializer';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { parseModule } from '../../js-ast.ts';
@@ -568,7 +569,7 @@ export function collectModuleGraphInterface(input: {
 		});
 	}
 
-	const reexports = collectModuleReexports(input.statements);
+	const reexports = collectModuleReexports(input.statements, input.state.graph.moduleImports);
 	return {
 		passId: 'module-graph-interface',
 		filename: input.state.filename,
@@ -579,14 +580,28 @@ export function collectModuleGraphInterface(input: {
 	};
 }
 
-// `export { default as root } from './x.tsrx'`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
+// `export { default as root } from './x.tsrx'`, `import { Card } from './x.tsrx'; export { Card }`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
 	statements: ReadonlyArray<AnyNode>,
+	moduleImports: WalkState['graph']['moduleImports'],
 ): ReadonlyArray<ModuleGraphInterfaceReexport> {
 	const reexports: ModuleGraphInterfaceReexport[] = [];
 	for (const statement of statements) {
 		const source = (statement.source as { readonly value?: unknown } | undefined)?.value;
+		if (statement.type === 'ExportNamedDeclaration' && typeof source !== 'string')
+			for (const specifier of asNodes(statement.specifiers)) {
+				const exportName = exportSpecifierName(specifier.exported as AnyNode | undefined);
+				const localName = getIdentifierName(specifier.local as AnyNode | undefined);
+				const imported = moduleImports.find((entry) => entry.localName === localName && !entry.typeOnly);
+				if (exportName && imported)
+					reexports.push({
+						exportName,
+						source: imported.source,
+						importedName:
+							imported.kind === 'namespace' ? '*' : (imported.importedName ?? 'default'),
+					});
+			}
 		if (typeof source !== 'string') continue;
 		if (statement.type === 'ExportAllDeclaration') {
 			const exported = statement.exported as AnyNode | undefined | null;
@@ -602,13 +617,6 @@ function collectModuleReexports(
 		}
 	}
 	return reexports;
-}
-
-export function exportSpecifierName(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	return typeof node.value === 'string'
-		? node.value
-		: (getIdentifierName(node) ?? (node.name === 'default' ? 'default' : null));
 }
 
 function reportImportedModuleScopeGraphBindings(state: WalkState): void {

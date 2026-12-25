@@ -1243,7 +1243,7 @@ function captureSlot(
 		...(behaviorMayCall ? { mayCall: true as const } : {}),
 		...(propName &&
 		routes.some((route) => route.componentEdgeId !== undefined) &&
-		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.laterExportNames))
+		input.semanticGraph.components.some((component) => component.name === componentName && (component.exportName || component.otherExportNames))
 			? { exportedOwner: true as const }
 			: {}),
 		path: routePath,

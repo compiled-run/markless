@@ -103,19 +103,20 @@ export function emitPublicRenderModule(input: PublicRenderModuleInput): PublicRe
 	const ssrComponentExports =
 		root && ssrModuleSource
 			? input.semanticGraph.components.flatMap((component) =>
-					component.exportName &&
-					component.exportName !== 'default' &&
-					(component.name === root.componentName ||
-						sameModuleSsrComponents.includes(component.name))
-						? [
-								{
-									exportName: component.exportName,
-									ssrFunctionName:
-										component.name === root.componentName
-											? 'marklessRenderSsr'
-											: ssrComponentFunctionName(component.name),
-								},
-							]
+					component.name === root.componentName || sameModuleSsrComponents.includes(component.name)
+						? [component.exportName, ...(component.otherExportNames ?? [])].flatMap((exportName) =>
+								exportName && exportName !== 'default'
+									? [
+											{
+												exportName,
+												ssrFunctionName:
+													component.name === root.componentName
+														? 'marklessRenderSsr'
+														: ssrComponentFunctionName(component.name),
+											},
+										]
+									: [],
+							)
 						: [],
 				)
 			: [];

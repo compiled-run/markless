@@ -1741,7 +1741,9 @@ export function createNativeViewPayload(
 	/** What `name` exported from `module` is, following re-exports (`export * as base`, `export { default as button }`). */
 	const exported = (module: ModuleFacts, name: string, depth = 0): Exported | undefined => {
 		if (depth > 16) return undefined;
-		const own = module.graph.components.find((component) => component.exportName === name);
+		const own = module.graph.components.find(
+			(component) => component.exportName === name || component.otherExportNames?.includes(name),
+		);
 		if (own) return { kind: 'component', module, component: own.name };
 		const reexports = module.graph.moduleGraphInterface?.reexports ?? [];
 		const direct = reexports.find((entry) => entry.exportName === name);

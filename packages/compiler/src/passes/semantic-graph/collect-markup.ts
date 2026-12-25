@@ -5,6 +5,7 @@ import {
 } from '@markless/web/dom-attribute';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	escapeAttribute,
@@ -194,11 +195,11 @@ export function collectSemanticMarkup(input: {
 		readonly name: string;
 		readonly node: AnyNode;
 		readonly root: AnyNode;
-		readonly exported: boolean;
-		readonly defaultExport: boolean;
+		readonly exportNames: ReadonlyArray<string>;
 		readonly rootEligible: boolean;
 	}> = [];
 
+	const exportNames = componentExportNames(asNodes(input.ast.body));
 	for (const statement of asNodes(input.ast.body)) {
 		const component = getComponentFunction(statement);
 		if (!component || input.absentComponents?.has(component.name)) continue;
@@ -209,10 +210,7 @@ export function collectSemanticMarkup(input: {
 			node: component.node,
 			root,
 			rootEligible: isPublicRoot(root) && isPublicComponentBody(component.node, root),
-			exported:
-				statement.type === 'ExportNamedDeclaration' ||
-				statement.type === 'ExportDefaultDeclaration',
-			defaultExport: statement.type === 'ExportDefaultDeclaration',
+			exportNames: exportNames.get(component.name) ?? [],
 		});
 	}
 
@@ -235,12 +233,11 @@ export function collectSemanticMarkup(input: {
 
 	const rootCandidates = components.filter((component) => component.rootEligible);
 	const selected = rootRenderedByScript(
-		rootCandidates.find((component) => component.defaultExport) ??
-			rootCandidates.find((component) => component.exported) ??
+		rootCandidates.find((component) => component.exportNames[0] === 'default') ??
+			rootCandidates.find((component) => component.exportNames.length > 0) ??
 			rootCandidates[0],
 		rootCandidates,
-		(component) =>
-			component.defaultExport ? 'default' : component.exported ? component.name : undefined,
+		(component) => component.exportNames,
 		input.scriptRenderedExports,
 	);
 	return {

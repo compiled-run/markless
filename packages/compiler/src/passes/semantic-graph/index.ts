@@ -1,6 +1,7 @@
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { componentExportNames, exportSpecifierName, renamedComponent } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleAsyncPlanes,
@@ -107,7 +108,6 @@ import { armStatements, ifChainOf } from './if-chain.ts';
 import {
 	collectModuleGraphInterface,
 	collectVariableDeclaration,
-	exportSpecifierName,
 } from './collect-state.ts';
 import { moduleHandlerProps } from './handler-props.ts';
 import {
@@ -229,17 +229,16 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.deviceTarget?.componentsAbsentOnTarget(statements as never, state as never) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
 	const laterExportNames = namesExportedLater(statements);
+	const componentNames = componentExportNames(statements);
 	for (const statement of statements) {
 		const componentFunction = getComponentFunction(statement);
 		if (!componentFunction || absentComponents.has(componentFunction.name)) continue;
 
-		const exportName = componentExportName(statement, componentFunction.name);
+		const [exportName, ...otherNames] = componentNames.get(componentFunction.name) ?? [];
 		graph.components.push({
 			name: componentFunction.name,
 			...(exportName ? { exportName } : {}),
-			...(laterExportNames.has(componentFunction.name)
-				? { laterExportNames: laterExportNames.get(componentFunction.name) }
-				: {}),
+			...(otherNames.length > 0 ? { otherExportNames: otherNames } : {}),
 			...(NATIVE_FACTS && state.nativeFacts
 				? {
 						native: nativeCollectors(state.nativeFacts).component(
@@ -439,7 +438,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		),
 	);
 	const listedExports = new Set([
-		...graph.components.map((component) => component.exportName),
+		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
 	const otherExports = [...laterExportNames.values(), exportedVariableNames(statements)]
@@ -469,6 +468,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 					{
 						componentName: component.name,
 						...(component.exportName ? { exportName: component.exportName } : {}),
+						...(component.otherExportNames ? { otherExportNames: component.otherExportNames } : {}),
 						rootChunkId: root.id,
 						childChunks: chunks
 							.filter((chunk) => chunk.id !== root.id)
@@ -922,13 +922,6 @@ function walk(node: AnyNode | null | undefined, state: WalkState): void {
 	}
 }
 
-// How the module exports a component, so an importer can match its own local
-// name (or a barrel export name) back to the declared component.
-function componentExportName(statement: AnyNode, componentName: string): string | null {
-	if (statement.type === 'ExportDefaultDeclaration') return 'default';
-	return statement.type === 'ExportNamedDeclaration' ? componentName : null;
-}
-
 function exportedVariableNames(statements: ReadonlyArray<AnyNode>): ReadonlyArray<string> {
 	return statements.flatMap((statement) =>
 		statement.type === 'ExportNamedDeclaration'
@@ -962,12 +955,15 @@ function namesExportedLater(
 
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
 function collectMemberTagTargets(statements: ReadonlyArray<AnyNode>, state: WalkState): void {
+	const components = new Set(statements.flatMap((statement) => getComponentFunction(statement)?.name ?? []));
 	for (const statement of statements) {
 		const declaration =
 			statement.type === 'ExportNamedDeclaration'
 				? ((statement.declaration as AnyNode | undefined) ?? statement)
 				: statement;
 		if (declaration.type !== 'VariableDeclaration') continue;
+		const renamed = renamedComponent(declaration, components);
+		if (renamed) state.memberTagTargets.set(renamed.name, renamed.component);
 
 		for (const declarator of asNodes(declaration.declarations)) {
 			const objectName = getIdentifierName(declarator.id as AnyNode | undefined);

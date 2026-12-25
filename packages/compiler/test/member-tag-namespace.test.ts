@@ -244,3 +244,32 @@ export default function Page() @{ <main><Bear /><Listed /><Panda /></main> }`,
 
 	expect(page!.semanticGraph.diagnostics).toEqual([]);
 });
+
+test('a component is linked by any name its module exports it under', async () => {
+	const [parts, page] = await compileTsrxModulesWithInterfaces([
+		{
+			filename: 'src/parts.tsrx',
+			source: `export function First() @{ <i>first</i> }
+function Card() @{ <b>card</b> }
+export { Card as Listed };
+export const Row = Card;
+export default Card;`,
+			importSource: './parts.tsrx',
+		},
+		{
+			filename: 'src/Page.tsrx',
+			source: `import Card, { Listed, Row } from './parts.tsrx';
+export default function Page() @{ <main><Card /><Listed /><Row /></main> }`,
+		},
+	]);
+
+	expect(parts!.semanticGraph.moduleGraphInterface.render.components).toMatchObject([
+		{ componentName: 'First', exportName: 'First' },
+		{ componentName: 'Card', exportName: 'default', otherExportNames: ['Listed', 'Row'] },
+	]);
+	expect(page!.semanticGraph.componentEdges.map((edge) => [edge.childComponentName, edge.importKind])).toEqual([
+		['Card', 'default'],
+		['Card', 'default'],
+		['Card', 'default'],
+	]);
+});

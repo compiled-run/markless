@@ -20,6 +20,26 @@ const nativeView = async (source: string, options: NativeViewOptions = {}) =>
 /** The data vocabulary alone, as before handlers could fall back to JavaScript. */
 const dataOnly: NativeViewOptions = { scriptHandlers: 'never' };
 
+const payloadOf = async (files: Record<string, string>, entry: string) => {
+	const graphs = new Map<string, Awaited<ReturnType<typeof buildSemanticGraph>>>();
+	for (const [filename, source] of Object.entries(files))
+		graphs.set(
+			filename,
+			await buildSemanticGraph({
+				filename,
+				source,
+				nativeFacts: NATIVE_FACT_COLLECTORS,
+			}),
+		);
+	return createNativeViewPayload(graphs.get(entry)!, {
+		modules: {
+			graphs,
+			resolve: (specifier) => `src/${specifier.replace('./', '')}`,
+		},
+		readSource: (file) => files[file],
+	});
+};
+
 describe('native view payload', () => {
 	it('lowers a counter to nodes, a semantic event and an assignment', async () => {
 		const { payload, diagnostics } = await nativeView(`import { state } from '@markless/core';
@@ -2758,25 +2778,6 @@ export function Signup() @{
 	});
 
 	describe('a submit handler calling an app function that is not data', () => {
-		const payloadOf = async (files: Record<string, string>, entry: string) => {
-			const graphs = new Map<string, Awaited<ReturnType<typeof buildSemanticGraph>>>();
-			for (const [filename, source] of Object.entries(files))
-				graphs.set(
-					filename,
-					await buildSemanticGraph({
-						filename,
-						source,
-						nativeFacts: NATIVE_FACT_COLLECTORS,
-					}),
-				);
-			return createNativeViewPayload(graphs.get(entry)!, {
-				modules: {
-					graphs,
-					resolve: (specifier) => `src/${specifier.replace('./', '')}`,
-				},
-				readSource: (file) => files[file],
-			});
-		};
 		const scriptCalls = (tree: unknown): unknown[] =>
 			!tree || typeof tree !== 'object'
 				? []
@@ -6317,5 +6318,22 @@ export function Pressed() @{
 		expect(element.diagnostics.map((d) => d.message)).toContain(
 			'the contextmenu handler reads `event.target`, an element, which JavaScript on a phone cannot hold yet',
 		);
+	});
+
+	it('draws a component by each name its file exports it under', async () => {
+		const page = (used: string) =>
+			`import Card, { Card as Named, Row } from './Card.tsrx';\nexport function App() @{ <main><${used} /></main> }`;
+		const card = `export function First() @{ <i>first</i> }
+export function Card() @{ <b>card</b> }
+export const Row = Card;
+export default Card;`;
+		for (const used of ['Card', 'Named', 'Row']) {
+			const { payload, diagnostics } = await payloadOf(
+				{ 'src/Card.tsrx': card, 'src/App.tsrx': page(used) },
+				'src/App.tsrx',
+			);
+			expect(diagnostics, used).toEqual([]);
+			expect(JSON.stringify(payload!.nodes), used).toContain('"text":"card"');
+		}
 	});
 });
