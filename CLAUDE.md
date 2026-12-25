@@ -29,6 +29,12 @@ In the bundler and router, do not read or write the disk yourself: get modules t
 Work that only makes a build faster, such as extra processes, threads or a cache on disk, may use the host's own features behind one small host file, and a build without that file gives the same output.
 Older files still import `node:`; add no new ones, and remove the import when you change such a file if the replacement is in scope. Tests, scripts and the `create-markless` command may use Node. An experimental Vite or Rolldown API is fine; a deprecated one is not.
 
+## Strict types, above all for syntax trees
+
+A syntax tree keeps the types its parser gives it: Yuku's `Node` and its members, with the TSRX nodes `@tsrx/yuku` adds. Narrow on `node.type` and let the compiler check each field.
+Never describe a node with a home-made shape such as `{ type?: string; [key: string]: unknown }`, and never cast one with `as unknown as`. Write a union of literal names where a value has a known set of values, not `string`. `unknown` is for data from outside, checked once where it enters.
+Older code still has loose trees (`AnyNode` in the compiler, `Syntax` in the bundler): add no new uses, and type what you change. A cast that has to stay says why in one line.
+
 ## No library-specific code in the framework
 
 Markless supports JavaScript libraries by handing them an element, a moment and build facts; it never knows a library. No production package imports, names, detects or special-cases a third-party library (three.js, Babylon, Chart.js, MapLibre, GSAP, anime.js, Motion and the like): no check on a package name, and none on a library's classes, methods, file layout or object shapes, in code, diagnostics or specs.
