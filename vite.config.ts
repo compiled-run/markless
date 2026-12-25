@@ -347,6 +347,8 @@ export default defineConfig({
 			'packages/compiler/src/ast/global-event-types.generated.ts',
 			// Written by packages/mobile/test/write-conformance.ts: the phone engine's text, which native-script.ts holds as strings.
 			'packages/mobile/conformance/engine/**',
+			// T3 Code's sources, vendored byte for byte at a pinned commit.
+			'apps/agent-chat/vendor/t3code/**',
 		],
 		rules: {
 			'no-restricted-imports': [

@@ -1,0 +1,48 @@
+{
+	"rung": "AC-pair",
+	"name": "agent-chat on a phone: pair with the T3 Code server at app.json's origin, open a thread, send one message and see it come back from the server",
+	"steps": [
+		{
+			"visible": ["Pair with this environment", "Pairing token", "Pair"],
+			"absent": ["Showcase"]
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Pairing token",
+					"text": "${T3_PAIRING_TOKEN}"
+				}
+			},
+			"visible": ["Pair"]
+		},
+		{
+			"do": {
+				"tap": "Pair"
+			},
+			"visible": ["Showcase", "Command output"],
+			"absent": ["Pair with this environment"]
+		},
+		{
+			"do": {
+				"tap": "Showcase"
+			},
+			"visible": [{ "contains": "I added clamp next to sum" }, { "contains": "This turn is a replay" }],
+			"absent": ["Hello from the phone ${RUN}"]
+		},
+		{
+			"do": {
+				"type": {
+					"field": "Message",
+					"text": "Hello from the phone ${RUN}"
+				}
+			},
+			"visible": ["Send"]
+		},
+		{
+			"do": {
+				"tap": "Send"
+			},
+			"visible": ["Hello from the phone ${RUN}"]
+		}
+	]
+}
