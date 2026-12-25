@@ -40,6 +40,7 @@ import {
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
 	componentsWithOverlays,
+	componentsWithOwnState,
 	componentsWithPendingArms,
 	componentsWithUpdateMoments,
 	componentsSeedingShared,
@@ -413,6 +414,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const planes = moduleAsyncPlanes(graph, input.importedModuleInterfaces);
 	const idleComponents = componentsWithIdleRecords(graph, input.importedModuleInterfaces);
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
+	const statefulComponents = componentsWithOwnState(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
@@ -519,6 +521,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
+						...(statefulComponents.has(component.name) ? { ownState: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
 						...(importerRootedRoots.get(component.name)
 							? { importerRootedWidgets: importerRootedRoots.get(component.name)! }

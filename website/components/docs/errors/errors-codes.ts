@@ -2773,6 +2773,18 @@ export const errorCodes: Readonly<
 		allow: true,
 		load: () => import('./entries/MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED.ts'),
 	},
+	MARKLESS_ROW_BRANCH_REBUILDS_ROW: {
+		description:
+			'This <branchLabel> in a @for row resets the rest of the row: a Markless build warning.',
+		internal: false,
+		guide: false,
+		before: false,
+		example: false,
+		why: true,
+		suggestion: true,
+		allow: true,
+		load: () => import('./entries/MARKLESS_ROW_BRANCH_REBUILDS_ROW.ts'),
+	},
 	MARKLESS_ROW_COLLECTIONS_REBUILD_UNAVAILABLE: {
 		description: 'A Markless build tooling error from @markless/bundler.',
 		internal: false,

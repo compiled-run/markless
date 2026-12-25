@@ -120,6 +120,23 @@ export function componentsAskingPage(
 	);
 }
 
+/** Components that keep state() of their own, which starts again when they are built again, or that render a component that does. */
+export function componentsWithOwnState(
+	graph: Pick<SemanticGraphArtifact, 'graphBindings' | 'componentEdges'>,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	return componentsRenderingAny(
+		graph,
+		graph.graphBindings.flatMap((binding) =>
+			binding.kind === 'state' && binding.componentName && !binding.sharedDefinitionId && !binding.storage
+				? [binding.componentName]
+				: [],
+		),
+		importedModuleInterfaces,
+		(component) => component.ownState === true,
+	);
+}
+
 /** Components with a `@pending` themselves, or that render a component with one. */
 export function componentsWithPendingArms(
 	graph: Pick<SemanticGraphArtifact, 'markup' | 'componentEdges'>,

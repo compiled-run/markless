@@ -10,6 +10,7 @@ import { expressionSource } from '../../ast/source.ts';
 import type {
 	CompilerDiagnostic,
 	ModuleGraphInterfaceArtifact,
+	SemanticComponentEdge,
 	SemanticGraphArtifact,
 	SemanticMarkupArtifact,
 	SemanticMarkupSlot,
@@ -23,6 +24,7 @@ import {
 	resolveRowComponentMint,
 	rowBranchMints,
 	rowValueDecidedBy,
+	readsChangingItem,
 	stepsAfterNestedRows,
 	textRunIsPlaced,
 	textRunOf,
@@ -44,9 +46,12 @@ import {
 	keyedRepeatRowsUnplacedDiagnostic,
 	keyedRepeatRowValueUnpaintedDiagnostic,
 	rowBranchFlipUnsupportedDiagnostic,
+	rowBranchRebuildsRowDiagnostic,
 	type KeyedRepeatRowMintRefusal,
 	type KeyedRepeatRowValueUnpaintedCause,
 } from './diagnostics.ts';
+import { importedEdgeComponent } from '../link/component-target.ts';
+import { componentsWithOwnState } from '../semantic-graph/idle-records.ts';
 import { childRootBoundary, type ConstructReachInput } from '../construct-reach.ts';
 import {
 	repeatItemBinding,
@@ -79,6 +84,11 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 	const componentNames = input.semanticGraph.components.map((component) => component.name);
 	const paired = new Set<string>();
 	const diagnostics: CompilerDiagnostic[] = [];
+	const statefulComponents = componentsWithOwnState(input.semanticGraph, input.importedModuleInterfaces);
+	const statefulEdge = (edge: SemanticComponentEdge) =>
+		edge.importSource
+			? importedEdgeComponent(edge, input.importedModuleInterfaces?.[edge.importSource])?.ownState === true
+			: statefulComponents.has(edge.childComponentName);
 	walkNode(input.root, (node) => {
 		if (node.type !== 'JSXForExpression') return;
 		const repeat = pairedRepeat(node, input.semanticGraph, input.source, paired);
@@ -188,6 +198,21 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 		};
 		if (record?.rowTemplate ?? record?.rowComponent ?? record?.fixed) {
 			if (!record?.rowComponent?.rowChunkId) warnTextBesideNodes();
+			else if (shapeDecidedBy?.length !== 0)
+				for (const { site, stateful } of rowRebuildingBranches(repeat, input.semanticGraph, statefulEdge))
+					diagnostics.push({
+						...rowBranchRebuildsRowDiagnostic({
+							itemName: rowItemLabel(repeat),
+							branchLabel: site.kind === 'switch' ? '@switch' : '@if',
+							testSource: site.testSource,
+							stateful,
+							node,
+							filename: input.filename,
+						}),
+						...(shapeChecked.decidedByProps
+							? { decidedByProps: { ...shapeChecked.decidedByProps, warns: true as const } }
+							: {}),
+					});
 			return;
 		}
 		const refusal = rowMintRefusal({
@@ -286,6 +311,50 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 }
 
 type Repeat = SemanticGraphArtifact['keyedRepeats'][number];
+
+// The @ifs in a row's own markup that its item decides, each with a component beside it whose state building the row again loses.
+function rowRebuildingBranches(
+	repeat: Repeat,
+	graph: SemanticGraphArtifact,
+	statefulEdge: (edge: SemanticComponentEdge) => boolean,
+): Array<{ readonly site: SemanticGraphArtifact['branchSites'][number]; readonly stateful: string }> {
+	const chunkOf = (id: string) => graph.markup.chunks.find((candidate) => candidate.id === id);
+	const statefulIn = (slots: ReadonlyArray<SemanticMarkupSlot>): string | undefined => {
+		for (const slot of slots) {
+			const edge =
+				slot.kind === 'child-component'
+					? graph.componentEdges.find((candidate) => candidate.id === slot.componentEdgeId)
+					: undefined;
+			if (edge && statefulEdge(edge)) return edge.childComponentName;
+			const inside =
+				slot.kind === 'child-component'
+					? [slot.projectionChunkId]
+					: slot.kind === 'branch'
+						? slot.armTemplateIds
+						: slot.kind === 'repeat'
+							? [slot.rowTemplateId]
+							: [];
+			for (const id of inside) {
+				const found = statefulIn((id && chunkOf(id)?.slots) || []);
+				if (found) return found;
+			}
+		}
+		return undefined;
+	};
+	const within = (slots: ReadonlyArray<SemanticMarkupSlot>, around?: string): ReturnType<typeof rowRebuildingBranches> =>
+		slots.flatMap((slot) => {
+			if (slot.kind !== 'branch') return [];
+			const stateful = around ?? statefulIn(slots.filter((other) => other !== slot));
+			const site = graph.branchSites.find((candidate) => candidate.id === slot.branchSiteId);
+			return [
+				...(site && stateful && readsChangingItem(site.armIndexSource ?? site.testSource, repeat)
+					? [{ site, stateful }]
+					: []),
+				...slot.armTemplateIds.flatMap((id) => within(chunkOf(id)?.slots ?? [], stateful)),
+			];
+		});
+	return within(chunkOf(`repeat:${repeat.id}:row`)?.slots ?? []);
+}
 
 // Rows of a fixed list that the browser never has to find: nothing in them is wired, picked or kept current.
 function rowsStandAsServed(

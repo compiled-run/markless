@@ -284,6 +284,35 @@ export function rowBranchFlipUnsupportedDiagnostic(input: {
 	};
 }
 
+export const ROW_BRANCH_REBUILDS_ROW_CODE = 'MARKLESS_ROW_BRANCH_REBUILDS_ROW' as const;
+
+export function rowBranchRebuildsRowDiagnostic(input: {
+	readonly itemName: string;
+	readonly branchLabel: string;
+	readonly testSource: string;
+	readonly stateful: string;
+	readonly node: AnyNode;
+	readonly filename: string;
+}): CompilerDiagnostic {
+	return {
+		code: ROW_BRANCH_REBUILDS_ROW_CODE,
+		severity: 'warning',
+		phase: PUBLIC_RENDER_PHASE,
+		title: `This ${input.branchLabel} in a @for row resets the rest of the row`,
+		message: `When ${input.testSource} changes, the browser builds this whole row over ${input.itemName} again, not only the ${input.branchLabel}. <${input.stateful}> in the same row starts over: its state is lost, and so is text typed into the row.`,
+		why: `The browser changes a component's own ${input.branchLabel} in place. One written directly in a row that also holds components belongs to no component of its own, so the browser can only show its other arm by building the row again.`,
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: PUBLIC_RENDER_PLAN_PASS_ID,
+		artifactKeys: ['publicRenderPlan'],
+		suggestions: [
+			{
+				message: `Move the ${input.branchLabel} into a component of its own, and render that component in its place with ${input.itemName} as a prop.`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${ROW_BRANCH_REBUILDS_ROW_CODE}`,
+	};
+}
+
 export function keyedRepeatRowsUnplacedDiagnostic(input: {
 	readonly itemName: string;
 	readonly node: AnyNode;

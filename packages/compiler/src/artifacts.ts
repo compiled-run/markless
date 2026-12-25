@@ -867,6 +867,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly asksPage?: true;
 			/** This component or one it renders resolves a subtree-scoped shared() instance: a widget. */
 			readonly widgets?: true;
+			/** This component or one it renders has state() of its own, storage() left out. */
+			readonly ownState?: true;
 			/** This component or one it renders writes a shared() instance's first value while it renders. */
 			readonly sharedSeeds?: true;
 			/** Subtree definitions from a file with no component of their own that this component roots for its file. */

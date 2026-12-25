@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
+	total: 370,
 	guided: 68,
 	groups: [
 		{
@@ -978,6 +978,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error or warning',
 					guided: false,
 					words: 'this <branchlabel> in a @for row never changes in the browser markless_row_branch_flip_unsupported this <branchlabel> in a @for row never changes in the browser: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_ROW_BRANCH_REBUILDS_ROW',
+					title: 'This <branchLabel> in a @for row resets the rest of the row',
+					chip: 'warning',
+					kind: 'compile warning',
+					guided: false,
+					words: 'this <branchlabel> in a @for row resets the rest of the row markless_row_branch_rebuilds_row this <branchlabel> in a @for row resets the rest of the row: a markless build warning.',
 				},
 				{
 					code: 'MARKLESS_CHILD_REPEAT_WITHOUT_ELEMENT',

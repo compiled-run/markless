@@ -183,6 +183,12 @@ This holds for rows of a constant list too. When only props decide both the rows
 the arm, the build checks each caller instead: fixed values ship no drawing code, and
 a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
 
+When the row's item picks the arm instead (`@if (item.open) { ... }`), the browser builds
+the row again, so components beside the `@if` lose their state and fields lose typed text.
+If one of those components keeps state, the build warns with
+`MARKLESS_ROW_BRANCH_REBUILDS_ROW`. An `@if` in a component of its own is changed in place.
+A test that reads only the item's key or the row's index does not rebuild the row.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics
