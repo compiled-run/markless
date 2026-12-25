@@ -15,6 +15,7 @@ import {
 	textOffsets,
 } from './chunk-ast.ts';
 import { RolldownMagicString, type Plugin } from 'rolldown';
+import { isValidIdentifier } from 'yuku/utils';
 import { everyChunkArrived, watchRenderChunkFailures } from './render-barrier.ts';
 import { CHUNK_WORKER_MIN_CODE_LENGTH, runChunkTask } from './chunk-workers.ts';
 import {
@@ -1378,7 +1379,7 @@ function namespaceObjectEdits(
 		byTarget.set(target, edit);
 		const namespace = namespacesOf(target).get(local)!;
 		for (const [, value] of namespace.entries)
-			if (/^[A-Za-z_$][\w$]*$/.test(value)) edit.added.add(value);
+			if (isValidIdentifier(value)) edit.added.add(value);
 		const init = initOf.get(key);
 		if (init) edit.added.add(init);
 		if (!NAMESPACE_NAME_EXACT.test(local)) continue;

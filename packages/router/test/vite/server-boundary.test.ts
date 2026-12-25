@@ -518,6 +518,25 @@ describe('browser-run code that reaches a server module', () => {
 });
 
 describe('a page that renders a server read from another file', () => {
+	test('a child whose server read one page breaks is refused by the first client build', async () => {
+		const root = await app('child-read-literals', 'child-read-picked-state');
+		await writeFile(
+			join(root, 'vite.config.ts'),
+			`import { appendFileSync } from 'node:fs';
+import { markless } from '@markless/core/vite';
+import { router } from '@markless/router/vite';
+const countBuilds = {
+	name: 'count-builds',
+	applyToEnvironment: ({ config }) => config.consumer === 'client',
+	buildStart: () => appendFileSync(import.meta.dirname + '/client-builds', '.'),
+};
+export default { plugins: [markless(), router(), countBuilds] };
+`,
+		);
+		await expect(buildFixture({ root, configFile: join(root, 'vite.config.ts') })).rejects.toThrow();
+		expect(await readFile(join(root, 'client-builds'), 'utf8')).toBe('.');
+	});
+
 	test('a page that renders a child file with a server read and has no handler anywhere builds and ships no server module', async () => {
 		const root = await reloadApp();
 		expect((await shippedModules(root)).filter((key) => key.startsWith('server/'))).toEqual([]);
