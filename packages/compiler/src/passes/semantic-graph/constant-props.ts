@@ -71,7 +71,7 @@ export function constantPropValue(expression: AnyNode, state: WalkState): Consta
 
 const mutatedNamesByState = new WeakMap<WalkState, ReadonlySet<string>>();
 
-function mutatedModuleNames(state: WalkState): ReadonlySet<string> {
+export function mutatedModuleNames(state: WalkState): ReadonlySet<string> {
 	let names = mutatedNamesByState.get(state);
 	if (!names) {
 		names = namesMutatedInModule(ownedModuleAst(state, state.source, state.filename));

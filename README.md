@@ -115,7 +115,6 @@ More ports and their full reports: [markless.dev/start/migrate](https://markless
 | [`@markless/mobile`](./packages/mobile) | iOS and Android: the native build, the UIKit and Android Views hosts, and the proofs (private, in development) |
 | [`@markless/device`](./packages/device) | Camera, location, haptics, connectivity and the system sheet, the same calls on the web, iOS and Android (private, in development) |
 | [`@markless/vitest-browser`](./packages/vitest-browser) | Test components in a real browser with Vitest |
-| [`@markless/typescript-plugin`](./packages/typescript-plugin) | Types and editor support for `.tsrx` files |
 | [`@markless/analyzer`](./packages/analyzer) | Browser QA checks, with an optional Playwright driver |
 | [`@markless/compiler`](./packages/compiler), [`runtime`](./packages/runtime), [`web`](./packages/web), [`serializer`](./packages/serializer), [`bundler`](./packages/bundler) | The internals behind `@markless/core`. You don't import these directly. |
 
@@ -129,7 +128,7 @@ pnpm run typecheck
 
 Start with [CONTRIBUTING.md](./CONTRIBUTING.md) for the workspace layout and [markless.dev/contributing](https://markless.dev/contributing) for the guided version. Agent rules live in [`.ruler/`](./.ruler/) and are generated into `AGENTS.md` and `CLAUDE.md` with `pnpm rules`.
 
-For editor support, install [TSRX Syntax for VS Code](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin) (`TSRX.tsrx-vscode-plugin`), or get it [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin) in Cursor, Windsurf and other VS Code forks. Apps made with `npm create markless` come with the editor settings already in place.
+For editor support, install [TSRX Syntax for VS Code](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin) (`TSRX.tsrx-vscode-plugin`), or get it [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin) in Cursor, Windsurf and other VS Code forks. In VS Code, add the TypeScript 7 extension (`TypeScriptTeam.native-preview`) for types. Apps made with `npm create markless` come with the editor settings already in place.
 
 ## License
 

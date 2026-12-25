@@ -1,4 +1,5 @@
 // Finalize rewrites code after Rolldown fixed names, so hashed names are re-derived from the shipped bytes.
+import type { NormalizedOutputOptions } from 'rolldown';
 import { withoutMachinePaths } from './machine-paths.ts';
 import type { PackOwnership } from './native-packing.ts';
 import { packOfPart, packOfPiece, startupPackOfLazy } from './route-pack-groups.ts';
@@ -8,7 +9,11 @@ export type HashCharacters = 'base64' | 'base36' | 'hex';
 
 export type ContentHashNameOptions = {
 	readonly hashCharacters?: HashCharacters | undefined;
+	/** The output's asset name pattern; without it no asset is renamed. */
+	readonly assetFileNames?: AssetFileNames | undefined;
 };
+
+export type AssetFileNames = NormalizedOutputOptions['assetFileNames'];
 
 export type StaleChunkName = {
 	readonly fileName: string;
@@ -32,7 +37,14 @@ type Asset = {
 	readonly type: 'asset';
 	fileName: string;
 	source: string | Uint8Array;
+	readonly names?: readonly string[];
+	readonly originalFileNames?: readonly string[];
 };
+
+// An asset whose text names a hashed file: its bytes change when that file is renamed.
+type ListingAsset = Asset & { source: string };
+
+type HashedFile = Chunk | ListingAsset;
 
 type HashedName = {
 	readonly directory: string;
@@ -42,14 +54,13 @@ type HashedName = {
 
 type Scan = {
 	readonly segments: readonly string[];
-	readonly refs: readonly Chunk[];
+	readonly refs: readonly HashedFile[];
 };
 
 type Plan = {
 	readonly chunks: readonly Chunk[];
-	readonly names: ReadonlyMap<Chunk, string>;
-	readonly scans: ReadonlyMap<Chunk, Scan>;
-	readonly byBasename: ReadonlyMap<string, Chunk>;
+	readonly names: ReadonlyMap<HashedFile, string>;
+	readonly scans: ReadonlyMap<HashedFile, Scan>;
 	readonly matcher: RegExp | undefined;
 };
 
@@ -58,8 +69,8 @@ const HAS_PLACEHOLDER = /!~\{[\w$]+\}~/;
 const HASH_CHARACTER = '[A-Za-z0-9_-]';
 
 /**
- * Renames every hashed chunk to the hash of its final bytes and rewrites every chunk, asset and
- * import list that mentions a renamed chunk. Returns the renames as old file name -> new file name.
+ * Renames every hashed chunk, and every hashed asset that names one, to the hash of its final bytes and rewrites every
+ * chunk, asset and import list that mentions a renamed file. Returns the renames as old file name -> new file name.
  */
 export async function renameChunksToContentHashes(
 	bundle: Record<string, unknown>,
@@ -67,8 +78,8 @@ export async function renameChunksToContentHashes(
 ): Promise<Map<string, string>> {
 	const plan = await planContentHashNames(bundle, options);
 	const renames = new Map<string, string>();
-	for (const [chunk, next] of plan.names) {
-		if (chunk.fileName !== next) renames.set(chunk.fileName, next);
+	for (const [file, next] of plan.names) {
+		if (file.fileName !== next) renames.set(file.fileName, next);
 	}
 	if (renames.size === 0) return renames;
 
@@ -110,6 +121,8 @@ export async function renameChunksToContentHashes(
 			(match) => basenameRenames.get(match) ?? match,
 		);
 		if (source !== asset.source) asset.source = source;
+		const next = renames.get(asset.fileName);
+		if (next) asset.fileName = next;
 	}
 	return renames;
 }
@@ -121,8 +134,11 @@ export async function staleContentHashNames(
 ): Promise<StaleChunkName[]> {
 	const plan = await planContentHashNames(bundle, options);
 	const stale: StaleChunkName[] = [];
-	for (const [chunk, expected] of plan.names) {
-		if (chunk.fileName !== expected) stale.push({ fileName: chunk.fileName, expected });
+	for (const chunk of plan.chunks) {
+		// A plugin may emit its own list after the rename, under the name Rolldown gave those final bytes.
+		const expected = plan.names.get(chunk);
+		if (expected && chunk.fileName !== expected)
+			stale.push({ fileName: chunk.fileName, expected });
 	}
 	return stale.sort((a, b) => compare(a.fileName, b.fileName));
 }
@@ -134,24 +150,30 @@ async function planContentHashNames(
 	const chunks = Object.values(bundle)
 		.filter(isChunk)
 		.sort((a, b) => compare(identity(a), identity(b)) || compare(a.fileName, b.fileName));
-	const hashed = new Map<Chunk, HashedName>();
+	const hashed = new Map<HashedFile, HashedName>();
 	for (const chunk of chunks) {
 		const name = hashedName(chunk);
 		if (name) hashed.set(chunk, name);
 	}
-	const byBasename = new Map<string, Chunk>();
+	const byBasename = new Map<string, HashedFile>();
 	for (const chunk of hashed.keys()) byBasename.set(basename(chunk.fileName), chunk);
-	const matcher = basenameMatcher(hashed.values());
+	const assets = Object.values(bundle).filter(isAsset);
+	const matcher = includeListingAssets(assets, hashed, byBasename, options.assetFileNames);
 
-	const scans = new Map<Chunk, Scan>();
-	for (const chunk of chunks) scans.set(chunk, scanReferences(chunk.code, matcher, byBasename));
+	const scans = new Map<HashedFile, Scan>();
+	for (const file of new Set<HashedFile>([...chunks, ...hashed.keys()]))
+		scans.set(file, scanReferences(textOf(file), matcher, byBasename));
 
-	const names = new Map<Chunk, string>();
-	const taken = new Set(chunks.filter((chunk) => !hashed.has(chunk)).map((c) => c.fileName));
+	const names = new Map<HashedFile, string>();
+	const taken = new Set(
+		[...chunks, ...assets]
+			.filter((file) => !hashed.has(file as HashedFile))
+			.map((file) => file.fileName),
+	);
 	const characters = options.hashCharacters ?? 'base64';
 	for (const component of dependencyFirstComponents([...hashed.keys()], scans)) {
 		const members = new Set(component);
-		const local = new Map<Chunk, string>();
+		const local = new Map<HashedFile, string>();
 		for (const member of component) {
 			const scan = scans.get(member)!;
 			local.set(
@@ -197,7 +219,96 @@ async function planContentHashNames(
 			names.set(member, fileName);
 		}
 	}
-	return { chunks, names, scans, byBasename, matcher };
+	return { chunks, names, scans, matcher };
+}
+
+// Adds every hashed asset that names a file already in `hashed`, until none is left; returns the matcher for them all.
+function includeListingAssets(
+	assets: readonly Asset[],
+	hashed: Map<HashedFile, HashedName>,
+	byBasename: Map<string, HashedFile>,
+	assetFileNames: AssetFileNames | undefined,
+): RegExp | undefined {
+	let matcher = basenameMatcher(hashed.values());
+	if (!matcher || !assetFileNames) return matcher;
+	let candidates = assets
+		.filter((asset): asset is ListingAsset => typeof asset.source === 'string')
+		.flatMap((asset) => {
+			const name = hashedAssetName(asset, assetFileNames);
+			return name ? [{ asset, name, text: asset.source }] : [];
+		})
+		.sort((a, b) => compare(a.asset.fileName, b.asset.fileName));
+	for (;;) {
+		const listing = candidates.filter(
+			({ text }) => scanReferences(text, matcher, byBasename).refs.length > 0,
+		);
+		if (listing.length === 0) return matcher;
+		for (const { asset, name } of listing) {
+			hashed.set(asset, name);
+			byBasename.set(basename(asset.fileName), asset);
+		}
+		candidates = candidates.filter((candidate) => !listing.includes(candidate));
+		matcher = basenameMatcher(hashed.values());
+	}
+}
+
+// Rolldown keeps no preliminary name for an asset, so its hash is found by the pattern and the name it was emitted with.
+function hashedAssetName(asset: ListingAsset, pattern: AssetFileNames): HashedName | undefined {
+	if (!asset.names?.length) return undefined;
+	const text =
+		typeof pattern === 'function'
+			? pattern({
+					type: 'asset',
+					names: [...asset.names],
+					originalFileNames: [...(asset.originalFileNames ?? [])],
+					source: asset.source,
+				})
+			: pattern;
+	const slash = asset.fileName.lastIndexOf('/');
+	for (const name of asset.names) {
+		const extension = /\.[^./]*$/.exec(name)?.[0] ?? '';
+		const values: Record<string, string> = {
+			name: name.slice(0, name.length - extension.length),
+			ext: extension.slice(1),
+			extname: extension,
+		};
+		const lengths: number[] = [];
+		const expected = text
+			.split(/(\[(?:name|extname|ext|hash(?::\d+)?)\])/)
+			.map((part) => {
+				if (!part.startsWith('[') || !part.endsWith(']')) return escapeRegExp(part);
+				const [token, length = DEFAULT_HASH_LENGTH] = part.slice(1, -1).split(':');
+				if (token !== 'hash') return withSanitizedCharacters(values[token!]!);
+				lengths.push(Number(length));
+				return `(${HASH_CHARACTER}{${Number(length)}})`;
+			})
+			.join('');
+		const match = new RegExp(`^${expected}$`, 'du').exec(asset.fileName);
+		const spans = match?.indices?.slice(1) ?? [];
+		if (spans.length === 0 || spans.some((span) => span![0] <= slash)) continue;
+		const parts: string[] = [];
+		let cursor = slash + 1;
+		for (const span of spans) {
+			parts.push(asset.fileName.slice(cursor, span![0]));
+			cursor = span![1];
+		}
+		parts.push(asset.fileName.slice(cursor));
+		return { directory: asset.fileName.slice(0, slash + 1), parts, lengths };
+	}
+	return undefined;
+}
+
+const DEFAULT_HASH_LENGTH = 8;
+
+// Rolldown replaces characters a file name cannot hold.
+function withSanitizedCharacters(name: string): string {
+	return [...name]
+		.map((character) => (/[\w./-]/.test(character) ? escapeRegExp(character) : '[^/]'))
+		.join('');
+}
+
+function textOf(file: HashedFile): string {
+	return file.type === 'chunk' ? file.code : file.source;
 }
 
 function hashedName(chunk: Chunk): HashedName | undefined {
@@ -243,11 +354,11 @@ function basenameMatcher(names: Iterable<HashedName>): RegExp | undefined {
 function scanReferences(
 	code: string,
 	matcher: RegExp | undefined,
-	byBasename: ReadonlyMap<string, Chunk>,
+	byBasename: ReadonlyMap<string, HashedFile>,
 ): Scan {
 	if (!matcher) return { segments: [code], refs: [] };
 	const segments: string[] = [];
-	const refs: Chunk[] = [];
+	const refs: HashedFile[] = [];
 	let cursor = 0;
 	for (const match of code.matchAll(matcher)) {
 		const ref = byBasename.get(match[0]);
@@ -260,7 +371,7 @@ function scanReferences(
 	return { segments, refs };
 }
 
-function joinScan(scan: Scan, name: (ref: Chunk) => string): string {
+function joinScan(scan: Scan, name: (ref: HashedFile) => string): string {
 	let code = scan.segments[0]!;
 	for (let index = 0; index < scan.refs.length; index++)
 		code += name(scan.refs[index]!) + scan.segments[index + 1]!;
@@ -269,22 +380,22 @@ function joinScan(scan: Scan, name: (ref: Chunk) => string): string {
 
 // Tarjan's algorithm, iterative; components come out after every component they reference.
 function dependencyFirstComponents(
-	nodes: readonly Chunk[],
-	scans: ReadonlyMap<Chunk, Scan>,
-): Chunk[][] {
+	nodes: readonly HashedFile[],
+	scans: ReadonlyMap<HashedFile, Scan>,
+): HashedFile[][] {
 	const nodeSet = new Set(nodes);
-	const edges = new Map<Chunk, Chunk[]>();
+	const edges = new Map<HashedFile, HashedFile[]>();
 	for (const node of nodes)
 		edges.set(node, [...new Set(scans.get(node)!.refs.filter((ref) => nodeSet.has(ref)))]);
-	const index = new Map<Chunk, number>();
-	const low = new Map<Chunk, number>();
-	const onStack = new Set<Chunk>();
-	const stack: Chunk[] = [];
-	const components: Chunk[][] = [];
+	const index = new Map<HashedFile, number>();
+	const low = new Map<HashedFile, number>();
+	const onStack = new Set<HashedFile>();
+	const stack: HashedFile[] = [];
+	const components: HashedFile[][] = [];
 	let counter = 0;
 	for (const root of nodes) {
 		if (index.has(root)) continue;
-		const work: [Chunk, number][] = [[root, 0]];
+		const work: [HashedFile, number][] = [[root, 0]];
 		index.set(root, counter);
 		low.set(root, counter++);
 		stack.push(root);
@@ -311,8 +422,8 @@ function dependencyFirstComponents(
 			const parent = work[work.length - 1]?.[0];
 			if (parent) low.set(parent, Math.min(low.get(parent)!, low.get(node)!));
 			if (low.get(node) !== index.get(node)) continue;
-			const component: Chunk[] = [];
-			let member: Chunk;
+			const component: HashedFile[] = [];
+			let member: HashedFile;
 			do {
 				member = stack.pop()!;
 				onStack.delete(member);
@@ -352,7 +463,9 @@ function encodeHash(hash: Uint8Array, characters: HashCharacters): string {
 	return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
-function identity(chunk: Chunk): string {
+function identity(file: HashedFile): string {
+	if (file.type === 'asset') return (file.names ?? []).join('\0');
+	const chunk = file;
 	return [chunk.name ?? '', chunk.facadeModuleId ?? '', ...(chunk.moduleIds ?? [])].join('\0');
 }
 

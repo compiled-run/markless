@@ -1,0 +1,10 @@
+{
+	"extends": "../tsconfig.base.json",
+	"compilerOptions": {
+		"allowImportingTsExtensions": true,
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"paths": { "@markless/core": ["../../../../../core/src/index.ts"] },
+		"types": ["node", "vite-plus/client"]
+	},
+	"include": ["**/*.ts", "**/*.tsrx"]
+}

@@ -240,7 +240,7 @@ function rowReads(input: PublicRenderModuleInput, component: ServerOnlyComponent
 	) as AnyNode | undefined;
 	const readDependencies = createResidueDependencyReader();
 	const reads = (source: string) =>
-		residueReadsAny(input, ast, source, component.taintedNames, readDependencies);
+		residueReadsAny(input, componentName, ast, source, component.taintedNames, readDependencies);
 	const slots = [...inRows].flatMap((chunkId) => chunks.get(chunkId)!.slots);
 	return slots.flatMap((slot): BrowserRead[] => {
 		if (slot.kind === 'branch') {

@@ -193,7 +193,7 @@ arrow, Home and End rows only pass at all if the handle resolves, because the
 handler returns early when it does not. The history below is kept because two
 separate landings were needed and the second was not where the first looked.*
 
-The original wall: `specs/framework/04-events-symbols-behaviors.md` documents the
+The original wall: `docs/specs/framework/04-events-symbols-behaviors.md` documents the
 supported shape — `<input el={input} />` beside `onClick={() => input?.focus()}`
 — and `07-diagnostics.md:68` repeats it ("Use element() plus el={...}, then read
 the element handle inside the handler"), yet a handle declared in the component

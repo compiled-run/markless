@@ -1,3 +1,4 @@
+import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
@@ -300,6 +301,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	});
 	collectImplicitFamilyScopeDiagnostics(state);
 	collectComputedWriteDiagnostics(state);
+	markUnshownBrowserWrites(state);
 	finalizeComputedDependencies(state);
 	pairRowCollectionsWithRowValues(graph);
 	collectStorageLookups(state);
@@ -985,7 +987,7 @@ function collectMemberTagTargets(statements: ReadonlyArray<AnyNode>, state: Walk
 }
 
 // Fail-loud placeholder for TSRX submodules until the host boundary decision
-// in specs/framework/08-deferred-decisions.md is accepted and implemented.
+// in docs/specs/framework/08-deferred-decisions.md is accepted and implemented.
 function collectSubmoduleDiagnostics(statement: AnyNode, state: WalkState): void {
 	const declaration =
 		statement.type === 'ExportNamedDeclaration'
