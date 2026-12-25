@@ -1,0 +1,41 @@
+import { state } from '@markless/core';
+import Rows from './rows.tsrx';
+
+export default function Page() @{
+	let names = state(['a']);
+	let file = state({ mark: '', lines: [] as readonly { readonly key: string }[] });
+	let isOpen = state(false);
+
+	<div>
+		<button
+			type="button"
+			onClick={() => {
+				file = { mark: '-', lines: [{ key: 'one' }, { key: 'two' }] };
+			}}
+		>
+			Read
+		</button>
+		<button
+			type="button"
+			onClick={() => {
+				isOpen = !isOpen;
+			}}
+		>
+			Show
+		</button>
+		<button
+			type="button"
+			onClick={() => {
+				file = { mark: '+', lines: [...file.lines, { key: 'three' }] };
+			}}
+		>
+			Add
+		</button>
+		@if (isOpen) {
+			<Rows items={file.lines} mark={file.mark} />
+		}
+		@for (const name of names; key name) {
+			<i>{name}</i>
+		}
+	</div>
+}

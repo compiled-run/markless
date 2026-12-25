@@ -116,7 +116,14 @@ export function armChildOwnValueRefusal(
 	const own = semanticGraph.graphBindings.find(
 		(binding) => binding.componentName === componentName && binding.kind !== 'prop',
 	);
-	return own && `keeps a \`${own.name}\` of its own that only running it works out`;
+	if (own) return `keeps a \`${own.name}\` of its own that only running it works out`;
+	// Its rows read its own props, which markup copied into the caller has lost.
+	const holdsList = semanticGraph.markup.chunks.some(
+		(chunk) =>
+			chunk.componentName === componentName &&
+			chunk.slots.some((slot) => slot.kind === 'repeat'),
+	);
+	return holdsList ? 'shows a list that only running it keeps up to date' : undefined;
 }
 
 /**

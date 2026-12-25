@@ -165,12 +165,12 @@ test('SSR: the same list in an imported component is wired once', async () => {
 	await listKeepsOneWiring();
 });
 
-// Known gap: the list's record exists only once its component has rendered, so an arm shut at load has none to wire.
-test.fails('CSR: a list inside a same-file component an @if draws, shut at load (known gap)', async () => {
+// The list's record exists only once its component has rendered, so the component runs in the browser as the arm opens.
+test('CSR: a list inside a same-file component an @if draws, shut at load', async () => {
 	await render(ChildList);
 	await followsItsData(true);
 });
-test.fails('SSR: a list inside a same-file component an @if draws, shut at load (known gap)', async () => {
+test('SSR: a list inside a same-file component an @if draws, shut at load', async () => {
 	await renderSSR(ChildList);
 	await followsItsData(true);
 });
