@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { createRuntimeGraph as createGraph } from '../src/index.ts';
-import { createAsyncComputedPlane } from '../src/graph-async.ts';
-import { createHeldInputsPlane } from '../src/graph-held.ts';
-import { createDerivedReconcilePlane } from '../src/graph-reconcile.ts';
+import { createRuntimeGraph as createGraph } from '../../src/index.ts';
+import { createAsyncComputedPlane } from '../../src/graph-async.ts';
+import { createHeldInputsPlane } from '../../src/graph-held.ts';
+import { createDerivedReconcilePlane } from '../../src/graph-reconcile.ts';
 
 // A value blocked on an async input that re-runs runs again once the input settles, also when the answer is the same.
 

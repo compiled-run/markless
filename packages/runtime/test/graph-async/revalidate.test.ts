@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { createRuntimeGraph as createGraph } from '../src/index.ts';
-import { createAsyncComputedPlane } from '../src/graph-async.ts';
+import { createRuntimeGraph as createGraph } from '../../src/index.ts';
+import { createAsyncComputedPlane } from '../../src/graph-async.ts';
 
 const createRuntimeGraph: typeof createGraph = (input) =>
 	createGraph({ async: createAsyncComputedPlane, ...input });

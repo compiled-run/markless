@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
-import { createRuntimeGraph } from '../src/index.ts';
+import { createRuntimeGraph } from '../../src/index.ts';
 import {
 	createDerivedReconcilePlane,
 	type DerivedReconcilePlaneFactory,
-} from '../src/graph-reconcile.ts';
+} from '../../src/graph-reconcile.ts';
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const IDLE = 0;

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { createRuntimeGraph as createGraph } from '../src/index.ts';
-import { createAsyncComputedPlane, type RuntimeAsyncComputedNode } from '../src/graph-async.ts';
-import { createHeldInputsPlane } from '../src/graph-held.ts';
+import { createRuntimeGraph as createGraph } from '../../src/index.ts';
+import { createAsyncComputedPlane, type RuntimeAsyncComputedNode } from '../../src/graph-async.ts';
+import { createHeldInputsPlane } from '../../src/graph-held.ts';
 
 function instrumentedAsyncPlane() {
 	let nodes: ReadonlyMap<string, RuntimeAsyncComputedNode> | undefined;

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { createRuntimeGraph as createGraph } from '../src/index.ts';
-import { createAsyncComputedPlane } from '../src/graph-async.ts';
-import { createHeldInputsPlane } from '../src/graph-held.ts';
-import { createDerivedReconcilePlane } from '../src/graph-reconcile.ts';
+import { createRuntimeGraph as createGraph } from '../../src/index.ts';
+import { createAsyncComputedPlane } from '../../src/graph-async.ts';
+import { createHeldInputsPlane } from '../../src/graph-held.ts';
+import { createDerivedReconcilePlane } from '../../src/graph-reconcile.ts';
 
 // A resumed page carries the server's answer for an async value but no cell for a sync computed only that value reads,
 // so the browser's first derive of that computed is a write; an answer already held for the same key is not fetched again.

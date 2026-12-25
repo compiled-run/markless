@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { createRuntimeGraph, type RuntimeGraph } from '../src/index.ts';
+import { createRuntimeGraph, type RuntimeGraph } from '../../src/index.ts';
 
 const macrotask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 

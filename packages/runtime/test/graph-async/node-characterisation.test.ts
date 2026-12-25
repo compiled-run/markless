@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { createRuntimeGraph as createGraph } from '../src/index.ts';
-import { createAsyncComputedPlane } from '../src/graph-async.ts';
-import { createHeldInputsPlane } from '../src/graph-held.ts';
-import { assertHoldMove, HOLD_ENDING, HOLD_MARKING } from '../src/graph-async-load.ts';
+import { createRuntimeGraph as createGraph } from '../../src/index.ts';
+import { createAsyncComputedPlane } from '../../src/graph-async.ts';
+import { createHeldInputsPlane } from '../../src/graph-held.ts';
+import { assertHoldMove, HOLD_ENDING, HOLD_MARKING } from '../../src/graph-async-load.ts';
 
 // Pins what an async value does through its life, as seen from reads, runs and abort signals.
 
