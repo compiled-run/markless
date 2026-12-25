@@ -1,13 +1,13 @@
 import { expect, test, vi } from 'vitest';
 
 const parses = vi.hoisted(() => ({ count: 0, records: 0 }));
-vi.mock('@markless/compiler', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('@markless/compiler')>();
+vi.mock('yuku', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('yuku')>();
 	return {
 		...actual,
-		parseJavaScriptModule: (...args: Parameters<typeof actual.parseJavaScriptModule>) => {
+		parse: (...args: Parameters<typeof actual.parse>) => {
 			parses.count++;
-			return actual.parseJavaScriptModule(...args);
+			return actual.parse(...args);
 		},
 	};
 });
