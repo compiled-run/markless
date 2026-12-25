@@ -1,4 +1,4 @@
-import type { AnyNode } from '../../ast/nodes.ts';
+import { isFunctionExpressionNode, type AnyNode } from '../../ast/nodes.ts';
 import type {
 	FunctionParameterWrites,
 	ModuleFunctionWrites,
@@ -437,7 +437,7 @@ export class FunctionWritesAnalysis {
 	): void {
 		const args = (call.arguments as AnyNode[] | undefined) ?? [];
 		const callback = unwrap((args[0] ?? call) as AnyNode);
-		if (isFunctionNode(callback)) {
+		if (isFunctionExpressionNode(callback)) {
 			const params = (callback.params as AnyNode[]) ?? [];
 			for (const index of indexes)
 				for (const alias of patternBindings(params[index], this.#module))
@@ -547,7 +547,7 @@ function functionOfBinding(binding: Binding, module: ModuleSemantics): AnyNode |
 	if (parent.type === 'FunctionDeclaration' && parent.id === name) return parent;
 	if (parent.type === 'VariableDeclarator' && parent.id === name && parent.init) {
 		const init = unwrap(parent.init as AnyNode);
-		return isFunctionNode(init) ? init : null;
+		return isFunctionExpressionNode(init) ? init : null;
 	}
 	return null;
 }
@@ -653,10 +653,6 @@ function unwrap(node: AnyNode): AnyNode {
 	while (VALUE_WRAPPERS.has(current.type ?? '') && current.expression)
 		current = current.expression as AnyNode;
 	return current;
-}
-
-function isFunctionNode(node: AnyNode | undefined): boolean {
-	return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
 }
 
 function parentOf(module: ModuleSemantics, node: AnyNode): AnyNode | null {

@@ -53,7 +53,14 @@ import {
 	type ArmChildProp,
 	type ArmImportedInterfaces,
 } from './arm-child-content.ts';
-import { asNodes, getIdentifierName, isNode, walkNode, type AnyNode } from '../ast/nodes.ts';
+import {
+	asNodes,
+	getIdentifierName,
+	isFunctionNode,
+	isNode,
+	walkNode,
+	type AnyNode,
+} from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import {
 	asyncComputedGraphNodeIds,
@@ -7432,16 +7439,6 @@ function eventHandlerRewrite(
 	};
 }
 
-const FUNCTION_LIKE_NODE_TYPES: ReadonlySet<string> = new Set([
-	'ArrowFunctionExpression',
-	'FunctionExpression',
-	'FunctionDeclaration',
-]);
-
-function isFunctionLikeNode(node: AnyNode): boolean {
-	return FUNCTION_LIKE_NODE_TYPES.has(String(node.type));
-}
-
 // Nested bindings shadow component handles without changing the shared claim sets.
 function scopedEventHandlerRewrite(
 	fn: AnyNode,
@@ -7528,7 +7525,7 @@ function collectOwnScopeBindingNames(root: AnyNode, into: Set<string>): void {
 		}
 
 		const node = value as AnyNode;
-		if (isFunctionLikeNode(node)) {
+		if (isFunctionNode(node)) {
 			collectPatternNames(node.id, into);
 			continue;
 		}
@@ -7615,7 +7612,7 @@ function rewriteEventHandlerNode(
 		};
 	}
 
-	if (isFunctionLikeNode(node)) {
+	if (isFunctionNode(node)) {
 		const scoped = scopedEventHandlerRewrite(node, rewrite);
 		const rewritten = rewriteEventHandlerChildren(node, (child) =>
 			rewriteEventHandlerNode(child, node, scoped),
@@ -7694,7 +7691,7 @@ function containsOwnAwait(node: unknown): boolean {
 	if (Array.isArray(node)) return node.some((item) => containsOwnAwait(item));
 	if (!isNode(node)) return false;
 	if (node.type === 'AwaitExpression') return true;
-	if (isFunctionLikeNode(node)) return false;
+	if (isFunctionNode(node)) return false;
 
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
@@ -8017,7 +8014,7 @@ function rewriteCaptureArgumentNode(
 		};
 	}
 
-	const scoped = isFunctionLikeNode(node) ? scopedEventHandlerRewrite(node, rewrite) : rewrite;
+	const scoped = isFunctionNode(node) ? scopedEventHandlerRewrite(node, rewrite) : rewrite;
 	return rewriteEventHandlerChildren(node, (child) =>
 		rewriteCaptureArgumentNode(child, node, scoped),
 	);
@@ -8075,7 +8072,7 @@ const readsUpdated = (
 // An `await` or `yield` in the value itself, not in a function inside it: the read before it runs earlier than the write.
 function pausesOutsideFunctions(node: AnyNode): boolean {
 	if (node.type === 'AwaitExpression' || node.type === 'YieldExpression') return true;
-	if (isFunctionLikeNode(node)) return false;
+	if (isFunctionNode(node)) return false;
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
 		if (Array.isArray(child)) {
@@ -8144,7 +8141,7 @@ function replayedValueParts(
 		(node.type === 'CallExpression' && !callsAssignedStateMethod(node, target, rewrite))
 	)
 		return once(node, false);
-	const inside = insideFunction || isFunctionLikeNode(node);
+	const inside = insideFunction || isFunctionNode(node);
 	const iterated = node.type === 'ArrayExpression' || node.type === 'CallExpression' ? asNodes(node.type === 'ArrayExpression' ? node.elements : node.arguments) : [];
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
@@ -8245,7 +8242,7 @@ function readsAssignedState(
 	rewrite: EventHandlerRewrite,
 ): boolean {
 	if (isAssignedStateRead(node, target, rewrite)) return true;
-	if (isFunctionLikeNode(node)) return false;
+	if (isFunctionNode(node)) return false;
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
 		if (key === 'property' && node.type === 'MemberExpression' && node.computed !== true) continue;
@@ -8974,7 +8971,7 @@ function containsWriteExpression(node: AnyNode): boolean {
 }
 
 function containsFunctionLikeNode(node: AnyNode): boolean {
-	if (isFunctionLikeNode(node)) return true;
+	if (isFunctionNode(node)) return true;
 
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;

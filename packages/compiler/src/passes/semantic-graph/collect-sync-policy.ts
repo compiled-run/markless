@@ -1,4 +1,11 @@
-import { asNodes, childNodes, getIdentifierName, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	isFunctionNode,
+	walkNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	graphBindingMap,
@@ -538,7 +545,7 @@ function walkEventScope(
 }
 
 function rebindsName(node: AnyNode, name: string): boolean {
-	if (isFunctionNode(node) || node.type === 'ArrowFunctionExpression')
+	if (isFunctionNode(node))
 		return (
 			asNodes(node.params).some((parameter) => patternBindsName(parameter, name)) ||
 			declaresName(node.body as AnyNode | undefined, name, true)
@@ -610,14 +617,6 @@ function patternBindsName(pattern: AnyNode | undefined, name: string): boolean {
 		if (candidate.type === 'Identifier' && getIdentifierName(candidate) === name) binds = true;
 	});
 	return binds;
-}
-
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'FunctionExpression' ||
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	);
 }
 
 function extractSyncActions(
