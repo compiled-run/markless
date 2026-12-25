@@ -30,8 +30,8 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 50,
-			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"delta": 47,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called; measured again beside the newer main, where the same code compresses a little worse",
 			"date": "2026-12-24"
 		},
 		{
@@ -64,8 +64,8 @@
 				"maxRuntimeChunkGzipBytes",
 				"measured"
 			],
-			"delta": 43,
-			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"delta": 50,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called; measured again beside the newer main, where the same code compresses a little worse",
 			"date": "2026-12-24"
 		},
 		{
@@ -76,8 +76,8 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 36,
-			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called",
+			"delta": 66,
+			"reason": "a handler's callbacks load before it runs, and the dispatcher runs each one where it is called; measured again beside the newer main, where the same code compresses a little worse",
 			"date": "2026-12-24"
 		},
 		{
