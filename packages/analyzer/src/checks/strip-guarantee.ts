@@ -1,4 +1,4 @@
-import type { AnalyzerCanonicalInvariantResult } from './contracts.ts';
+import type { AnalyzerCanonicalInvariantResult } from '../contracts.ts';
 
 export const DEBUG_CHANNEL_SENTINELS = [
 	'__MARKLESS_DEBUG__',

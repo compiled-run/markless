@@ -1,4 +1,4 @@
-import type { AnalyzerInvariantResult } from './contracts.ts';
+import type { AnalyzerInvariantResult } from '../contracts.ts';
 
 export interface WitnessBoxOutcome {
 	readonly name: string;
