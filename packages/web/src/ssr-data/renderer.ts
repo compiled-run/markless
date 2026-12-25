@@ -359,11 +359,15 @@ type ProjectionSpan = {
 // Keyed by a counter rather than by the projection HTML: two renders in flight at
 // once (concurrent requests, or `@for` rows rendered with Promise.all) can produce
 // byte-identical projections whose tokens name different hosts.
-const projectionSpans = new Map<string, ProjectionSpan>();
-let nextProjectionKey = 0;
+// One table per process, not per module copy: a parent and its child may run different copies of this module, when a
+// dev server reloads it mid-render or a dependency ships its own.
+const projections = ((globalThis as Record<symbol, unknown>)[Symbol.for('markless.projection-spans')] ??= {
+	spans: new Map(),
+	nextKey: 0,
+}) as { readonly spans: Map<string, ProjectionSpan>; nextKey: number };
 
 function openProjectionSpan(tokens: ReadonlyArray<StructureToken>): ProjectionSpan {
-	const key = String(nextProjectionKey++);
+	const key = String(projections.nextKey++);
 	const span: ProjectionSpan = {
 		key,
 		mark: `${PROJECTION_MARK_PREFIX}${key}-->`,
@@ -371,7 +375,7 @@ function openProjectionSpan(tokens: ReadonlyArray<StructureToken>): ProjectionSp
 		consumed: false,
 		inAsyncArm: false,
 	};
-	projectionSpans.set(key, span);
+	projections.spans.set(key, span);
 	return span;
 }
 
@@ -389,7 +393,7 @@ function claimProjectionSpans(
 	if (!text.includes(PROJECTION_MARK_PREFIX)) return { text, tokens: [] };
 	const tokens: StructureToken[] = [];
 	const stripped = text.replaceAll(PROJECTION_MARK_PATTERN, (_match, key: string) => {
-		const span = projectionSpans.get(key);
+		const span = projections.spans.get(key);
 		if (!span) return '';
 		// A child that renders `{children}` twice puts one token stream in two
 		// places; the tokens are counted once, where the first copy landed.
@@ -444,7 +448,7 @@ export function withProjectionSpan<T>(
 	render: (mark: string) => Awaitable<T>,
 ): Awaitable<{ readonly result: T; readonly consumed: boolean }> {
 	const span = openProjectionSpan(tokens);
-	const release = () => projectionSpans.delete(span.key);
+	const release = () => projections.spans.delete(span.key);
 	let rendered;
 	try {
 		rendered = render(span.mark);
@@ -717,7 +721,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 									? openProjectionSpan(projection.tokens)
 									: undefined;
 							const release = () => {
-								if (span) projectionSpans.delete(span.key);
+								if (span) projections.spans.delete(span.key);
 							};
 							let pending;
 							try {
