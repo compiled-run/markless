@@ -18,7 +18,7 @@ import { replaceComposerContextReferences } from '@t3tools/shared/composerContex
 import * as DateTime from 'effect/DateTime';
 import type { CodeReader } from './code-blocks.ts';
 import type { MarkdownBlock, markdownReader } from './markdown.ts';
-import { messageTime } from './message-time.ts';
+import { dayAndTime, messageTime } from './message-time.ts';
 import { worktreeSetupAgentStarted } from '@t3tools/client-runtime/worktree-setup';
 import { setupPlace } from './worktree-setup.ts';
 
@@ -342,7 +342,7 @@ function retryOf(item: OrchestrationV2TurnItem, projection: OrchestrationV2Threa
 
 function problemEntry(key: string, activity: ThreadFeedActivity, { failure }: Extract<OrchestrationV2TurnItem, { type: 'error' }>, retry: string): TimelineEntry {
 	const isLimit = failure.class === 'usage_limit';
-	const until = failure.resetAt ? new Date(failure.resetAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+	const until = failure.resetAt ? dayAndTime(new Date(failure.resetAt)) : '';
 	const limit = until === '' ? 'Usage limit reached.' : `Usage limit reached. Retry after ${until}.`;
 	return { ...EMPTY, key, kind: 'problem', text: isLimit ? limit : activity.workEntry.label, icon: 'circle-alert', isFailed: !isLimit, isNotice: isLimit, reason: isLimit ? '' : failure.message, retry };
 }

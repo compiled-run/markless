@@ -582,6 +582,11 @@ let started: Promise<string> = Promise.resolve('');
 let reemit: () => void = () => {};
 let closeOpenThread: () => void = () => {};
 
+/** Shows the open thread again after something it is written with has changed. */
+export function redrawThread(): void {
+	reemit();
+}
+
 /** Opens or closes a settled run's "Worked for" fold in the open thread. */
 export function toggleRun(runId: string): void {
 	openRuns = toggled(openRuns, runId as RunId);
@@ -723,6 +728,16 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 	};
 	stops.push(environmentReady(origin, watch));
 	closeOpenThread = () => {
+		for (const stop of stops) stop();
+	};
+}
+
+/** Keeps a thread's content arriving until the answer is called, so a press finds it there. */
+export function holdThread(origin: string, threadId: string): () => void {
+	const { registry, threadState } = t3(origin);
+	const stops: (() => void)[] = [];
+	stops.push(environmentReady(origin, (environmentId) => stops.push(registry.mount(threadState.stateAtom(environmentId, ThreadId.make(threadId))))));
+	return () => {
 		for (const stop of stops) stop();
 	};
 }

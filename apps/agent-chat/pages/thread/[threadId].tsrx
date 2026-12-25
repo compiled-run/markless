@@ -10,14 +10,17 @@ import Messages from '../../components/Messages.tsrx';
 import ProblemBar from '../../components/ProblemBar.tsrx';
 import ProjectBadge from '../../components/ProjectBadge.tsrx';
 import PublishDialog from '../../components/PublishDialog.tsrx';
+import SettingsWindow from '../../components/SettingsWindow.tsrx';
 import Sidebar from '../../components/Sidebar.tsrx';
 import TerminalDrawer from '../../components/TerminalDrawer.tsrx';
 import ThreadDetails from '../../components/ThreadDetails.tsrx';
 import Timeline from '../../components/Timeline.tsrx';
 import { agentChat } from '../../lib/agent-chat.tsrx';
+import { settingsPage } from '../../lib/settings-pages.ts';
 import { isClosedFor, standsBeside } from '../../lib/details-card.ts';
 import { diffPanel } from '../../lib/diff-panel.tsrx';
 import { git } from '../../lib/git.tsrx';
+import { preferences } from '../../lib/preferences.tsrx';
 import { projectTitle } from '../../lib/t3-client.ts';
 import { isChangesKey, terminalCommand } from '../../lib/terminal-keys.ts';
 import { isInTerminal, readyTerminals } from '../../lib/terminal-session.ts';
@@ -25,9 +28,11 @@ import { terminals } from '../../lib/terminals.tsrx';
 
 export default function Thread({ params, url }: PageProps<{ threadId: string }>) @{
 	const chat = agentChat();
+	const settings = computed(() => settingsPage(url.searchParams.get('settings')));
 	const diff = diffPanel();
 	const repo = git();
 	const drawer = terminals();
+	const prefs = preferences();
 	const here = state({ isMac: false });
 	const conversation = element<HTMLElement | undefined>();
 	const project = computed(() => projectTitle(chat.projects, chat.threadProjectId));
@@ -36,6 +41,7 @@ export default function Thread({ params, url }: PageProps<{ threadId: string }>)
 	<div data-connection={chat.connection} attach={() => {
 		here.isMac = isMacPlatform(navigator.platform);
 		chat.connectShell(url.origin);
+		prefs.start();
 		chat.openThread(params.threadId);
 		const stops = [repo.watch(url.origin, params.threadId, diff.whitespace === 'hidden'), drawer.watch(url.origin, params.threadId)];
 		return () => stops.forEach((stop) => stop());
@@ -111,5 +117,6 @@ export default function Thread({ params, url }: PageProps<{ threadId: string }>)
 		<DefaultBranchDialog />
 		<PublishDialog origin={url.origin} threadId={params.threadId} />
 		<Messages />
+		<SettingsWindow page={settings} path={url.pathname} />
 	</div>
 }

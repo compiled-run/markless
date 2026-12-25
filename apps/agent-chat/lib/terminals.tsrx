@@ -39,6 +39,7 @@ export const terminals = shared(
 			},
 			askToClose(id: string) {
 				terminalDesk()?.askToClose(id);
+				if (box.view.count === 0) focusMessageBox();
 			},
 			answerClose(isConfirmed: boolean) {
 				terminalDesk()?.answerClose(isConfirmed);

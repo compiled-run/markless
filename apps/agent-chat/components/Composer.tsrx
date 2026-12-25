@@ -11,6 +11,8 @@ import { cloning } from '../lib/cloning.tsrx';
 import { commentsOf, diffPanel } from '../lib/diff-panel.tsrx';
 import { commentLabel } from '../lib/line-comments.ts';
 import { chosenModel, pickedModel } from '../lib/models.ts';
+import { needsModifier } from '../lib/send-key.ts';
+import { preferences } from '../lib/preferences.tsrx';
 import { draftOf } from '../lib/requests.ts';
 import { quoteLabel } from '../lib/terminal-quotes.ts';
 import { quotesOf, terminals } from '../lib/terminals.tsrx';
@@ -24,6 +26,7 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 	const chat = agentChat();
 	const diff = diffPanel();
 	const drawer = terminals();
+	const prefs = preferences();
 	const clone = cloning();
 	const message = element<HTMLTextAreaElement>();
 	const draftKey = computed(() => (inThread ? chat.threadId : `new:${projectParam}`));
@@ -37,6 +40,7 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 	const extras = computed(() => comments.length + quotes.length);
 	const isCloning = computed(() => !inThread && clone.view.phase !== 'none');
 	const sendable = computed(() => !isCloning && model !== null && chat.connection === 'live' && chat.send !== 'sending' && (text.trim() !== '' || extras > 0));
+	const asksModifier = computed(() => needsModifier(prefs.sendKey, text));
 	const showStop = computed(() => inThread && chat.stoppable && (question !== null || (text.trim() === '' && extras === 0)));
 
 	<form
@@ -132,7 +136,7 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 					}}
 					onKeyDown={(event) => {
 						// T3's composer: Enter sends, Shift+Enter starts a new line, and Enter that confirms an IME composition does neither.
-						if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+						if (event.key !== 'Enter' || event.shiftKey || event.isComposing || (asksModifier && !event.metaKey && !event.ctrlKey)) return;
 						event.preventDefault();
 						if (question ? question.canAdvance : sendable) event.currentTarget.form?.requestSubmit();
 					}}

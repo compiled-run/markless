@@ -14,6 +14,7 @@ import * as Equal from 'effect/Equal';
 import * as Option from 'effect/Option';
 import { AsyncResult, Atom } from 'effect/reactivity';
 import type { FileDiffLoadedFiles, FileDiffMetadata } from '@pierre/diffs';
+import { shortTime } from './message-time.ts';
 import { type DiffFile, diffFiles, lineTotals, matchesPatch, parsePatch, pathOf, pendingDiff, previousPathOf, sortedByPath } from './diff-patch.ts';
 import { connectedClient, readFresh, threadFolderAtom } from './t3-client.ts';
 
@@ -67,7 +68,6 @@ const FIRST_FILES = 4;
 const NO_STATS: ReadonlyMap<string, LineStat> = new Map();
 const NO_FAULTS: ReadonlyMap<string, 'failed' | 'cut'> = new Map();
 const CUT_SHORT = 'This preview exceeds the size limit. Changes shown are incomplete.';
-const shortTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 const EMPTY: ReviewData = {
 	section: '',
@@ -153,7 +153,7 @@ export async function openReview(
 		const shared = {
 			...EMPTY,
 			isRepository,
-			turns: turns.map((turn): ReviewTurn => ({ scope: `turn:${turn.runId}`, label: `Turn ${turn.count}`, time: shortTime.format(new Date(turn.completedAt)) })),
+			turns: turns.map((turn): ReviewTurn => ({ scope: `turn:${turn.runId}`, label: `Turn ${turn.count}`, time: shortTime(new Date(turn.completedAt)) })),
 		};
 		preview = null;
 		source = null;

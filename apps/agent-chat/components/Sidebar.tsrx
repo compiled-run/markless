@@ -3,6 +3,7 @@ import { agentChat } from '../lib/agent-chat.tsrx';
 import { focusMessageBox } from '../lib/focus.ts';
 import { machineIcon } from '../lib/machine.ts';
 import { newThreadPath, threadListNote, threadPath, threadRows } from '../lib/t3-client.ts';
+import { threadIntent } from '../lib/thread-intent.ts';
 import ProjectBadge from './ProjectBadge.tsrx';
 import ProviderBadge from './ProviderBadge.tsrx';
 import ThreadMark from './ThreadMark.tsrx';
@@ -24,6 +25,9 @@ export default function Sidebar({ home, threadId, projectId }: { readonly home: 
 	>
 		<div class="sticky top-0 z-10 flex shrink-0 items-center bg-phone-header px-5 pt-3 pb-1 md:static md:h-(--workspace-topbar-height) md:bg-transparent md:px-4 md:py-0">
 			<a href="/" class="text-[18px] font-extrabold text-phone-foreground md:text-sm md:font-medium md:tracking-tight md:text-foreground">agent-chat</a>
+			<a href="?settings=general" aria-label="Settings" class="-me-2 ms-auto flex size-11 items-center justify-center rounded-full text-phone-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden">
+				<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0" /></svg>
+			</a>
 		</div>
 		<div class="flex items-center gap-1 px-5 py-2 md:px-(--sidebar-content-inset) md:pt-2.5 md:pb-0">
 			<label class="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[10px] bg-phone-search px-3 text-phone-muted md:h-7 md:rounded-md md:bg-transparent md:px-2 md:py-1.5 md:text-sm md:font-medium md:text-sidebar-muted-foreground md:hover:bg-sidebar-row-hover md:focus-within:bg-sidebar-row-hover md:focus-within:ring-1 md:focus-within:ring-inset md:focus-within:ring-ring/70">
@@ -59,6 +63,15 @@ export default function Sidebar({ home, threadId, projectId }: { readonly home: 
 						attach={(card) => {
 							if (thread.id === threadId) card.scrollIntoView({ block: 'nearest' });
 						}}
+						onPointerEnter={(event) => {
+							if (event.pointerType === 'mouse') threadIntent.rest(chat.server, thread.id);
+						}}
+						onPointerLeave={() => threadIntent.leave(thread.id)}
+						onPointerDown={() => threadIntent.press(chat.server, thread.id)}
+						onClick={(event) => {
+							// Its content is often here already; the page that takes over then arrives with it.
+							if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) chat.openThread(thread.id);
+						}}
 						class="thread-card"
 					>
 						<ProjectBadge title={thread.projectTitle} />
@@ -83,6 +96,11 @@ export default function Sidebar({ home, threadId, projectId }: { readonly home: 
 				<li role="status" data-waiting={chat.connection === 'live' ? 'false' : 'true'} class="thread-list-note">{note}</li>
 			}
 		</ul>
+		<div class="hidden px-(--sidebar-content-inset) py-2 md:block">
+			<a href="?settings=general" aria-label="Settings" title="Settings" class="flex size-8 items-center justify-center rounded-(--control-radius) text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+				<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0" /></svg>
+			</a>
+		</div>
 		<p class="ps-5 pe-24 pb-6 text-xs text-phone-tertiary md:px-4 md:pe-4 md:pb-3 md:text-2xs md:text-muted-foreground">
 			agent-chat is an unofficial client based on the T3 Code source code, not affiliated with or endorsed by T3 Tools Inc.
 		</p>

@@ -9,6 +9,7 @@ import { resolveTerminalSessionLabel } from '@t3tools/shared/terminalLabelsCopy'
 import * as Cause from 'effect/Cause';
 import * as Option from 'effect/Option';
 import { AsyncResult, Atom } from 'effect/reactivity';
+import { asksBeforeClosing } from './close-question.ts';
 import { connectedClient, randomUUID } from './t3-client.ts';
 import {
 	DRAWER_HEIGHT,
@@ -424,6 +425,10 @@ export function openTerminals(origin: string, threadId: string, onView: (view: T
 		},
 		askToClose(terminalId) {
 			if (!grants.operate) return;
+			if (!asksBeforeClosing()) {
+				end(terminalId);
+				return focusActive();
+			}
 			closing = { isAsked: true, id: terminalId, label: label(terminalId) };
 			show();
 		},

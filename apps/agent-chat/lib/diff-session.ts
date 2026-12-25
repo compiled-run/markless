@@ -10,10 +10,12 @@ export interface DiffSettings {
 	readonly isWrapped: boolean;
 	readonly hideWhitespace: boolean;
 	readonly hideTests: boolean;
+	/** Files start open; one the reader folds or opens stays that way. */
+	readonly startsOpen: boolean;
 }
 
-export function diffSettings(layout: string, wrap: string, whitespace: string, tests: string): DiffSettings {
-	return { layout: layout === 'split' ? 'split' : 'stacked', isWrapped: wrap === 'on', hideWhitespace: whitespace === 'hidden', hideTests: tests === 'hidden' };
+export function diffSettings(layout: string, wrap: string, whitespace: string, tests: string, files: string): DiffSettings {
+	return { layout: layout === 'split' ? 'split' : 'stacked', isWrapped: wrap === 'on', hideWhitespace: whitespace === 'hidden', hideTests: tests === 'hidden', startsOpen: files === 'expanded' };
 }
 
 export interface DiffFileRow {
@@ -91,12 +93,12 @@ export interface DiffSession {
 	close(): void;
 }
 
-// Outlives the panel, so files are still open when it is closed and opened again; a reload folds them.
-const openedByThread = new Map<string, Map<string, ReadonlySet<string>>>();
+// Files not as they start. Outlives the panel, so they are still so when it is closed and opened again; a reload forgets them.
+const turnedByThread = new Map<string, Map<string, ReadonlySet<string>>>();
 
-function openedFiles(threadId: string): Map<string, ReadonlySet<string>> {
-	const known = openedByThread.get(threadId) ?? new Map<string, ReadonlySet<string>>();
-	openedByThread.set(threadId, known);
+function turnedFiles(threadId: string): Map<string, ReadonlySet<string>> {
+	const known = turnedByThread.get(threadId) ?? new Map<string, ReadonlySet<string>>();
+	turnedByThread.set(threadId, known);
 	return known;
 }
 
@@ -116,13 +118,14 @@ export function openDiffSession(input: {
 	let data: ReviewData | null = null;
 	let isClosed = false;
 	let isDrawn = false;
-	// Files start folded, new ones too. Kept by comparison, so going back to one finds it as it was left.
-	const opened = openedFiles(input.threadId);
+	// Kept by comparison, so going back to one finds it as it was left.
+	const turned = turnedFiles(input.threadId);
+	const section = () => `${settings.startsOpen ? 'open' : 'folded'}:${data?.section ?? ''}`;
 	let revealWhenLoaded = '';
 
 	const folded = () => {
-		const open = opened.get(data?.section ?? '');
-		return new Set((data?.files ?? []).map((file) => file.key).filter((key) => !open?.has(key)));
+		const others = turned.get(section());
+		return new Set((data?.files ?? []).map((file) => file.key).filter((key) => (others?.has(key) ?? false) === settings.startsOpen));
 	};
 	const files = () => (data?.files ?? []).filter((file) => !settings.hideTests || !isTestChangedFile(file.path));
 
@@ -160,7 +163,7 @@ export function openDiffSession(input: {
 		});
 	};
 	const setFolds = (next: Set<string>) => {
-		opened.set(data?.section ?? '', new Set((data?.files ?? []).map((file) => file.key).filter((key) => !next.has(key))));
+		turned.set(section(), new Set((data?.files ?? []).map((file) => file.key).filter((key) => next.has(key) === settings.startsOpen)));
 		draw();
 		tell();
 	};

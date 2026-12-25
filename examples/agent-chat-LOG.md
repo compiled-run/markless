@@ -710,3 +710,49 @@ dozen components, 14 s on a busy machine before the thread list stands. The prod
 
 Every check paired first, so none met a browser without a session. The page now asks the server at once whether it knows the browser: if not, the pairing page
 opens; a pairing link (`/pair#token=...`) pairs by itself; and a server that does not answer is named above the list, also when it goes away later.
+
+### Resting on a link fetched the page but not its code (fixed in the router)
+
+With 100 ms added, the first press on a thread took 0.7 s where T3 takes 0.15 s, though the page itself was there: it had come when the pointer rested on the link.
+The code files that page names in its own head started at the press, and the swap waited for them, up to its limit. They now come along when the pointer
+rests on a link or it is focused; a page the router only guesses at still leaves them.
+
+### This app's own part of the same delay: a thread's content was asked for at the press
+
+T3 subscribes to a thread once the pointer has rested on its row for 150 ms (or at the press), and lets go a second after it left. The sidebar does the same now
+(lib/thread-intent.ts).
+
+### The press itself: the content was drawn a frame too late
+
+The new page asked for the thread's content only after its first frame, so a press showed an empty thread under the old title first and the messages after it. The link
+now opens the thread in the store at the press; the content is mostly there already (the pointer rested on the row), so the new page's first frame has the title, the
+list and the reply. In turns on one machine with 100 ms added: 179 ms from press to reply, 480 ms before. Against T3's app in turns: 132 ms, T3 78 ms. A short thread
+opens as fast as T3's; the rest is the work of drawing a long one.
+
+### Two dialogs side by side: the second one shows but cannot be used (open)
+
+Settings asks before it puts everything back. With that question written beside the settings dialog, it shows above it and nothing in it can be pressed or focused: the
+first dialog makes the rest of the page inert, the second dialog's root is part of that rest, and opening it does not lift the mark. No message.
+
+```tsrx
+<>
+	<modal.root open={first} onChange={(open) => (first = open)}><modal.backdrop><modal.content>
+		<button onClick={() => (second = true)}>Ask</button>
+	</modal.content></modal.backdrop></modal.root>
+	<modal.root open={second} onChange={(open) => (second = open)}><modal.backdrop><modal.content>
+		<modal.close>Cannot be pressed</modal.close>
+	</modal.content></modal.backdrop></modal.root>
+</>
+```
+
+Written inside the first dialog's content it works, so that is what the app does.
+
+### `select` leaves the place of its list to the app
+
+`menu.content` comes with CSS that anchors it to its button and turns it over at the edge of the window; `select.content` has none. Bare, the list opens where it
+stands in the page, so the app adds the anchor, the right edge and the turn itself (`.setting-choices` in styles/app.css).
+
+### Two refusals that said what to do
+
+`attach` may not call a function declared in the component, and a document key handler that cancels a key may depend only on state and the event. Both were refused at
+once with the line and the reason; the settings search was rewritten in minutes.

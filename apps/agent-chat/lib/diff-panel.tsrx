@@ -1,5 +1,5 @@
 // The Changes panel beside a thread: which comparison it shows, how, and the comments waiting to be sent.
-import { shared, state, storage } from '@markless/core';
+import { computed, shared, state, storage } from '@markless/core';
 import { type DiffPanelView, diffSettings, NO_DIFF, openSession, startSession } from './diff-session.ts';
 import type { LineComment } from './line-comments.ts';
 import type { ReviewCommit, ReviewScope } from './review.ts';
@@ -16,6 +16,10 @@ export const diffPanel = shared(
 		let wrap = storage('changes-wrap', 'on');
 		let whitespace = storage('changes-whitespace', 'hidden');
 		let tests = storage('changes-tests', 'shown');
+		let files = storage('settings-diff-files', 'collapsed');
+		// The panel's own button changes it for this visit; the setting is where a visit starts.
+		let whitespaceNow = state('');
+		const shownWhitespace = computed(() => whitespaceNow || whitespace);
 		let fileList = storage('changes-files', 'closed');
 		let panelWidth = storage('changes-width', '');
 		let filesWidth = storage('changes-files-width', '');
@@ -38,7 +42,9 @@ export const diffPanel = shared(
 			panel,
 			layout,
 			wrap,
-			whitespace,
+			whitespace: shownWhitespace,
+			whitespaceSetting: whitespace,
+			files,
 			tests,
 			fileList,
 			panelWidth,
@@ -65,7 +71,7 @@ export const diffPanel = shared(
 					threadId,
 					scope: picked.scope,
 					baseRef: picked.baseRef,
-					settings: diffSettings(layout, wrap, whitespace, tests),
+					settings: diffSettings(layout, wrap, shownWhitespace, tests, files),
 					comments: kept(box.comments, threadId, NO_COMMENTS),
 					onView: (view) => {
 						box.view = view;
@@ -92,7 +98,7 @@ export const diffPanel = shared(
 				box.baseRefs = { ...box.baseRefs, [box.threadId]: ref };
 				savePick(box.threadId, 'branch', ref);
 				openSession(box.threadId)?.compare('branch', ref);
-				withGit((session) => session.compareWith(ref, whitespace === 'hidden'));
+				withGit((session) => session.compareWith(ref, shownWhitespace === 'hidden'));
 			},
 
 			async listCommits() {
@@ -111,21 +117,33 @@ export const diffPanel = shared(
 
 			setLayout(next: string) {
 				layout = next;
-				openSession(box.threadId)?.settings(diffSettings(layout, wrap, whitespace, tests));
+				openSession(box.threadId)?.settings(diffSettings(layout, wrap, shownWhitespace, tests, files));
 			},
 			toggleWrap() {
 				wrap = wrap === 'on' ? 'off' : 'on';
-				openSession(box.threadId)?.settings(diffSettings(layout, wrap, whitespace, tests));
+				openSession(box.threadId)?.settings(diffSettings(layout, wrap, shownWhitespace, tests, files));
 			},
 			toggleWhitespace() {
-				whitespace = whitespace === 'hidden' ? 'shown' : 'hidden';
-				openSession(box.threadId)?.settings(diffSettings(layout, wrap, whitespace, tests));
+				const next = shownWhitespace === 'hidden' ? 'shown' : 'hidden';
+				whitespaceNow = next;
+				openSession(box.threadId)?.settings(diffSettings(layout, wrap, next, tests, files));
 				const baseRef = kept(box.baseRefs, box.threadId, '');
-				withGit((session) => session.compareWith(baseRef, whitespace === 'hidden'));
+				withGit((session) => session.compareWith(baseRef, next === 'hidden'));
+			},
+			setWhitespace(next: string) {
+				whitespace = next;
+				const now = whitespaceNow || next;
+				openSession(box.threadId)?.settings(diffSettings(layout, wrap, now, tests, files));
+				const baseRef = kept(box.baseRefs, box.threadId, '');
+				withGit((session) => session.compareWith(baseRef, now === 'hidden'));
+			},
+			setFiles(next: string) {
+				files = next;
+				openSession(box.threadId)?.settings(diffSettings(layout, wrap, shownWhitespace, tests, files));
 			},
 			toggleTests() {
 				tests = tests === 'hidden' ? 'shown' : 'hidden';
-				openSession(box.threadId)?.settings(diffSettings(layout, wrap, whitespace, tests));
+				openSession(box.threadId)?.settings(diffSettings(layout, wrap, shownWhitespace, tests, files));
 			},
 			toggleFileList() {
 				fileList = fileList === 'open' ? 'closed' : 'open';
