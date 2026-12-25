@@ -1,0 +1,56 @@
+# Scratch branch only: runs the browser lane's jobs 20 times over, on at most five runners.
+name: Browser lane proof
+on:
+    push:
+        branches: ['proof/**']
+permissions:
+    contents: read
+jobs:
+    repeat:
+        runs-on: ubuntu-26.04
+        timeout-minutes: 75
+        strategy:
+            fail-fast: false
+            max-parallel: 5
+            matrix:
+                part: [1, 2, 3, 4, 5]
+                lane: ['browser 1/3', 'browser 2/3', 'browser 3/3', 'ui 1/2', 'ui 2/2']
+        env:
+            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+            PUPPETEER_SKIP_DOWNLOAD: '1'
+            CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 10.33.2
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: pnpm
+            - run: pnpm install --frozen-lockfile
+            - run: |
+                  sudo scripts/ci/apt-ubuntu-archive.sh
+                  pnpm --dir packages/vitest-browser exec playwright install --with-deps chromium
+            - name: Run the lane four times, each with a cold dev server
+              env:
+                  LANE: ${{ matrix.lane }}
+              run: |
+                  failed=0
+                  mkdir -p "$RUNNER_TEMP/logs"
+                  for i in 1 2 3 4; do
+                      rm -rf node_modules/.vite packages/vitest-browser/node_modules/.vite packages/headless/components/node_modules/.vite
+                      s=$(date +%s)
+                      if pnpm exec vp test --project "${LANE% *}" --shard="${LANE#* }" > "$RUNNER_TEMP/logs/$i.log" 2>&1; then r=pass; else r=FAIL; failed=1; fi
+                      echo "PROOF $LANE run $i $r $(( $(date +%s) - s ))s"
+                      [ $r = pass ] || grep -aE "FAIL|Error:" "$RUNNER_TEMP/logs/$i.log" | head -40
+                  done
+                  exit $failed
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: logs-${{ strategy.job-index }}
+                  path: ${{ runner.temp }}/logs
+                  retention-days: 5
