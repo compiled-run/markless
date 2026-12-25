@@ -9,9 +9,9 @@ import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundl
 import { type FixtureBuildError } from '../support/fixture-build.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
-import { wrappedDialogEscape } from './found-defects/wrapped-dialog-escape.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
+import { wrappedDialogEscape } from './found-defects/wrapped-dialog-escape.ts';
 import { port } from './found-defects/port.ts';
 import { saveReload } from './found-defects/save-reload.ts';
 import type { FoundDefects } from './found-defects/shared-app.ts';
@@ -26,9 +26,9 @@ vi.setConfig({ testTimeout: 60_000 });
 const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
 	behaviourInModuleConst,
-	wrappedDialogEscape,
 	layoutChildren,
 	modalInIfArm,
+	wrappedDialogEscape,
 	port,
 	saveReload,
 ];
