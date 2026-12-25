@@ -359,6 +359,8 @@ async function start(box: HTMLElement, starters: readonly CodeFile[]): Promise<C
 	const { signal } = listening;
 	box.dataset.code = 'loading';
 	const block = `block-${blockCount++}`;
+	// A page change reuses elements whose ids match; an opened block must not become the next page's.
+	box.id = `code-${block}`;
 	startCompiler();
 
 	const frame = document.createElement('iframe');
