@@ -151,6 +151,44 @@ export function componentsWithPendingArms(
 	);
 }
 
+type BlockGraph = Pick<SemanticGraphArtifact, 'branchSites' | 'asyncBoundaries' | 'components' | 'componentEdges'>;
+
+/** Components with an @if, @switch or @try themselves, or that render a component with one; a component nothing is known of may have one. */
+export function componentsWithBlocks(
+	graph: BlockGraph,
+	importedModuleInterfaces: ImportedInterfaces,
+): ReadonlySet<string> {
+	const names = new Set(graph.components.map((component) => component.name));
+	const unknown = graph.componentEdges.filter((edge) =>
+		edge.importSource
+			? !importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource])
+			: !names.has(edge.childComponentName),
+	);
+	return componentsRenderingAny(
+		graph,
+		[
+			...[...graph.branchSites, ...graph.asyncBoundaries].flatMap((block) => block.componentName ?? []),
+			...unknown.map((edge) => edge.parentComponentName),
+			...unknown.flatMap((edge) => (edge.importSource ? [] : [edge.childComponentName])),
+		],
+		importedModuleInterfaces,
+		(component) => component.blocks === true,
+	);
+}
+
+/** Whether this module places a component with an @if, @switch or @try, whose records then need the instance they belong to. */
+export function placesComponentWithBlocks(
+	graph: BlockGraph,
+	importedModuleInterfaces: ImportedInterfaces,
+): boolean {
+	const holding = componentsWithBlocks(graph, importedModuleInterfaces);
+	return graph.componentEdges.some((edge) => {
+		if (!edge.importSource) return holding.has(edge.childComponentName);
+		const child = importedEdgeComponent(edge, importedModuleInterfaces?.[edge.importSource]);
+		return !child || child.blocks === true;
+	});
+}
+
 /** Components that carry an `overlay` mark themselves, or render a component that does. */
 export function componentsWithOverlays(
 	graph: Pick<SemanticGraphArtifact, 'overlays' | 'componentEdges'>,

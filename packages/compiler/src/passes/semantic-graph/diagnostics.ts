@@ -1,6 +1,5 @@
 import { globalEventAlternative } from '../../ast/events.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
-import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { expressionSource, sourceSpan, type SourceNode } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 import type {
@@ -19,7 +18,7 @@ import type { UnwiredReason } from './static-repeat-lift.ts';
 import type { PendingElementHandleIdref, WalkState } from './types.ts';
 
 export function uiImportShapeDiagnostic(input: {
-	readonly statement: AnyNode;
+	readonly statement: SourceNode;
 	readonly filename: string;
 	readonly source: string;
 	readonly importSource: string;
@@ -44,7 +43,7 @@ export function uiImportShapeDiagnostic(input: {
 
 export function storageKeyStaticDiagnostic(input: {
 	readonly argument: 'key' | 'fallback';
-	readonly call: AnyNode;
+	readonly call: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const keyArgument = input.argument === 'key';
@@ -66,7 +65,7 @@ export function storageKeyStaticDiagnostic(input: {
 }
 
 export function storageExtraArgumentDiagnostic(input: {
-	readonly argument: AnyNode;
+	readonly argument: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -82,7 +81,7 @@ export function storageExtraArgumentDiagnostic(input: {
 
 export function frameworkImportRequiredDiagnostic(
 	apiName: FrameworkApiName,
-	call: AnyNode,
+	call: SourceNode,
 	filename: string,
 	shadowedLocal?: boolean,
 	source = '',
@@ -123,7 +122,7 @@ export function frameworkApiAliasUnsupportedDiagnostic(input: {
 	readonly localName: string;
 	readonly apiName: FrameworkApiName;
 	readonly declarationKind: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -142,7 +141,7 @@ export function nestedStateCreationDiagnostic(input: {
 	readonly outerApi: 'state' | 'computed';
 	readonly nestedApi: FrameworkApiName;
 	readonly name: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 	readonly source: string;
 }): SemanticGraphDiagnostic {
@@ -169,7 +168,7 @@ export function nestedStateCreationDiagnostic(input: {
 
 export function computedDependencyCycleDiagnostic(input: {
 	readonly name: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 	readonly source: string;
 }): SemanticGraphDiagnostic {
@@ -189,7 +188,7 @@ export function computedDependencyCycleDiagnostic(input: {
 export function computedReadsRenderLocalDiagnostic(input: {
 	readonly name: string;
 	readonly localName: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -206,7 +205,7 @@ export function computedReadsRenderLocalDiagnostic(input: {
 export function handlerReadsRenderLocalDiagnostic(input: {
 	readonly handlerLabel: string;
 	readonly localName: string;
-	readonly handler: AnyNode;
+	readonly handler: SourceNode;
 	readonly filename: string;
 	// A handler named by the local itself, with the reason its function cannot be rebuilt.
 	readonly unroutable?: { readonly why: string; readonly rewrite: string };
@@ -229,7 +228,7 @@ export function handlerWritesRenderLocalDiagnostic(input: {
 	readonly localName: string;
 	readonly write: string;
 	readonly call?: boolean;
-	readonly handler: AnyNode;
+	readonly handler: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const how = input.call
@@ -250,7 +249,7 @@ export function callbackPropArityUnsupportedDiagnostic(input: {
 	readonly propName: string;
 	readonly parameterCount: number;
 	readonly reason?: string;
-	readonly callback: AnyNode;
+	readonly callback: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -269,7 +268,7 @@ export function componentPropExpressionUnsupportedDiagnostic(input: {
 	readonly propName: string;
 	readonly source: string;
 	readonly childComponentName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -287,7 +286,7 @@ export function componentPropExpressionUnsupportedDiagnostic(input: {
 export function templateExpressionUnsupportedDiagnostic(input: {
 	readonly target: string;
 	readonly source: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -305,7 +304,7 @@ export function templateExpressionUnsupportedDiagnostic(input: {
 export function componentSpreadUnsupportedDiagnostic(input: {
 	readonly source: string;
 	readonly childComponentName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -322,7 +321,7 @@ export function componentSpreadUnsupportedDiagnostic(input: {
 
 export function componentTagUnresolvedDiagnostic(input: {
 	readonly tagName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -339,7 +338,7 @@ export function componentTagUnresolvedDiagnostic(input: {
 export function memberTagUnresolvedDiagnostic(input: {
 	readonly tagName: string;
 	readonly rootName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -357,7 +356,7 @@ export function componentPropTagDiagnostic(input: {
 	readonly tagName: string;
 	readonly componentName: string;
 	readonly propName: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -380,7 +379,7 @@ export function memberTagPartMissingDiagnostic(input: {
 	readonly partName: string;
 	readonly importSource: string;
 	readonly served: ReadonlyArray<string>;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const served = input.served.length
@@ -406,7 +405,7 @@ export function memberTagNestedPartDiagnostic(input: {
 	readonly surfacePath: ReadonlyArray<string>;
 	readonly importSource: string;
 	readonly served: ReadonlyArray<string>;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const served = input.served.length
@@ -473,7 +472,7 @@ export function childRepeatWithoutElementDiagnostic(input: {
 
 export function rowValueLocalUnfollowedDiagnostic(input: {
 	readonly localName: string;
-	readonly expression: AnyNode;
+	readonly expression: SourceNode;
 	readonly source: string;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
@@ -580,7 +579,7 @@ function semanticGraphDiagnostic(input: {
 export function moduleScopeGraphCreationDiagnostic(
 	name: string,
 	callName: 'state' | 'computed',
-	init: AnyNode | undefined,
+	init: SourceNode | undefined,
 	filename: string,
 ): SemanticGraphDiagnostic {
 	return {
@@ -605,7 +604,7 @@ export function moduleScopeGraphCreationDiagnostic(
 
 export function moduleScopeElementDiagnostic(
 	name: string,
-	init: AnyNode | undefined,
+	init: SourceNode | undefined,
 	filename: string,
 ): SemanticGraphDiagnostic {
 	return semanticGraphDiagnostic({
@@ -624,7 +623,7 @@ export function unstableStateCreationSiteDiagnostic(input: {
 	readonly name: string;
 	readonly apiName: 'state' | 'computed' | 'storage';
 	readonly site: 'computed' | 'handler' | 'branch' | 'arm' | 'loop' | 'row';
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const siteText = unstableCreationSiteText(input.site, input.name, input.apiName);
@@ -646,7 +645,7 @@ export function unstableStateCreationSiteDiagnostic(input: {
 export function helperStateReturnUnsupportedDiagnostic(input: {
 	readonly name: string;
 	readonly apiName: 'state' | 'computed' | 'storage';
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -672,7 +671,7 @@ export function helperStateReturnUnsupportedDiagnostic(input: {
 export function crossModuleHelperStateReturnUnsupportedDiagnostic(input: {
 	readonly helperName: string;
 	readonly sourceModule: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return helperReturnUnsupportedDiagnostic({
@@ -688,7 +687,7 @@ export function crossModuleHelperStateReturnUnsupportedDiagnostic(input: {
 export function callWritesAssumedDiagnostic(input: {
 	readonly call: string;
 	readonly argument: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -727,7 +726,7 @@ export function crossModuleStateImportDiagnostic(input: {
 export function unsupportedHelperStateReturnDiagnostic(input: {
 	readonly helperName: string;
 	readonly source: string;
-	readonly init: AnyNode;
+	readonly init: SourceNode;
 	readonly filename: string;
 	readonly reason?: string;
 }): SemanticGraphDiagnostic {
@@ -1203,7 +1202,7 @@ export function typeStripParameterPropertyDiagnostic(input: {
 export function templateAsValueDiagnostic(input: {
 	readonly siteSource: string;
 	readonly name?: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const target = input.name ? ` in "${input.name}"` : '';
@@ -2185,7 +2184,7 @@ export function unsupportedRowElementHandleDiagnostic(
 }
 
 export function repeatKeyRequiredDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly filename: string;
@@ -2210,7 +2209,7 @@ export function repeatKeyRequiredDiagnostic(input: {
 }
 
 export function repeatCollectionUnreadableDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
@@ -2237,7 +2236,7 @@ export function repeatCollectionUnreadableDiagnostic(input: {
 // source of rows it could evaluate. The text is specific to the undeclared root
 // so the fix is the one the author actually needs.
 export function repeatCollectionUndeclaredDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly rootName: string;
@@ -2261,7 +2260,7 @@ const REACTIVE_READ_NOUN = {
 } as const;
 
 export function repeatFrozenRowsDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly rootName: string;
@@ -2282,7 +2281,7 @@ export function repeatFrozenRowsDiagnostic(input: {
 }
 
 export function repeatKeyIsIndexDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly indexName: string;
 	readonly collectionSource: string;
@@ -2312,7 +2311,7 @@ export function repeatKeyIsIndexDiagnostic(input: {
 }
 
 export function repeatKeyUnstableDiagnostic(input: {
-	readonly keyNode: AnyNode;
+	readonly keyNode: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly keySource: string;
@@ -2338,7 +2337,7 @@ export function repeatKeyUnstableDiagnostic(input: {
 }
 
 export function repeatItemPatternUnsupportedDiagnostic(input: {
-	readonly pattern: AnyNode;
+	readonly pattern: SourceNode;
 	readonly patternSource: string;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
@@ -2363,7 +2362,7 @@ export function repeatItemPatternUnsupportedDiagnostic(input: {
 }
 
 export function detachedContentDynamicDiagnostic(
-	node: AnyNode,
+	node: SourceNode,
 	ownerTagName: string,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
@@ -2393,7 +2392,7 @@ export function detachedContentDynamicDiagnostic(
 
 export function attachHostElementRequiredDiagnostic(
 	ownerTagName: string | null,
-	value: AnyNode,
+	value: SourceNode,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
 	const source = expressionSource(value, state.source);
@@ -2420,7 +2419,7 @@ export function attachHostElementRequiredDiagnostic(
 }
 
 export function rowBehaviorInputUnsupportedDiagnostic(
-	argument: AnyNode,
+	argument: SourceNode,
 	state: Pick<WalkState, 'filename' | 'source'>,
 ): SemanticGraphDiagnostic {
 	const source = expressionSource(argument, state.source);
@@ -2493,7 +2492,7 @@ export function overlayHostElementRequiredDiagnostic(input: {
 	});
 }
 
-type AttributeDisciplineNode = { readonly node: AnyNode; readonly filename: string };
+type AttributeDisciplineNode = { readonly node: SourceNode; readonly filename: string };
 
 export function eventSpreadUnsupportedDiagnostic(
 	input: AttributeDisciplineNode & {
@@ -2559,7 +2558,7 @@ export function duplicateAttributeDiagnostic(input: {
 	readonly tagName: string | null;
 	readonly attributeName: string;
 	readonly spellings: ReadonlyArray<string>;
-	readonly duplicate: AnyNode;
+	readonly duplicate: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const tag = input.tagName ? `<${input.tagName}>` : 'this element';
@@ -2593,7 +2592,7 @@ export function styleObjectUnsupportedDiagnostic(
 }
 
 function attributeDisciplineDiagnostic(
-	node: AnyNode,
+	node: SourceNode,
 	filename: string,
 	input: {
 		readonly code: SemanticGraphDiagnostic['code'];
@@ -2625,7 +2624,7 @@ function attributeDisciplineDiagnostic(
 export function submoduleUnsupportedDiagnostic(
 	kind: 'module-block' | 'identifier-import',
 	name: string,
-	node: AnyNode,
+	node: SourceNode,
 	filename: string,
 ): SemanticGraphDiagnostic {
 	return {
@@ -2656,7 +2655,7 @@ export function submoduleUnsupportedDiagnostic(
 // escaped source instead of the branch the author wrote. Nothing downstream can
 // recover the intent, so the spelling is refused at the graph.
 export function branchElseSpellingDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2680,7 +2679,7 @@ export function branchElseSpellingDiagnostic(input: {
 
 // TSRX reads arms in the order @try, @pending, @catch: an @pending after @catch ends the @try and parses as text plus a stray block.
 export function asyncArmOrderDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2705,7 +2704,7 @@ export function asyncArmOrderDiagnostic(input: {
 }
 
 export function asyncCatchWithoutTryDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	return {
@@ -2751,7 +2750,7 @@ export const BARE_ARM_INTERPOLATION_CODE = 'MARKLESS_BARE_ARM_INTERPOLATION' as 
 
 export function bareArmInterpolationDiagnostic(input: {
 	readonly expressionSource: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const wrapped = `<>{${input.expressionSource}}</>`;
@@ -2780,7 +2779,7 @@ export function fallbackSpan(filename: string): SourceSpan {
 }
 
 export function repeatRowHandlersUnwiredDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly itemName: string;
 	readonly collectionSource: string;
 	readonly handlerName: string;
@@ -2864,7 +2863,7 @@ export function catchErrorFieldLostDiagnostic(input: {
 	readonly reads: { readonly field: string } | { readonly whole: true } | { readonly instanceof: true };
 	// The component the value is passed to, when it is a prop.
 	readonly child?: string;
-	readonly node: AnyNode;
+	readonly node: SourceNode;
 	readonly filename: string;
 }): SemanticGraphDiagnostic {
 	const kept = [...DURABLE_ERROR_FIELDS].join(' and ');
