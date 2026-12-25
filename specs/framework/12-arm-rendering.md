@@ -99,9 +99,9 @@ keeps no state is built again with the new item. Content that starts a `shared()
 its own. Validated by `packages/router/test/vite/found-defects/prop-decided-arm.ts`.
 
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
-line above it applies, and the editor and `markless-tsc` report it for an
-`@if` in an `@try` from the same analysis the build uses. Two cases are
-quiet. The first is content that needs the browser render only for a nested
+line above it applies, for an `@if` in an `@try` too. The build prints it;
+TypeScript 7.1 shows no Markless warnings yet (`08-deferred-decisions.md`).
+Two cases are quiet. The first is content that needs the browser render only for a nested
 `@if` or `@switch` and holds no component, `@try` block or dynamic tag at
 any depth: nothing in it keeps anything, so there is nothing to start fresh
 (`packages/compiler/test/arm-escalation-candidates.test.ts`). The second is a
