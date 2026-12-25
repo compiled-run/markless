@@ -365,6 +365,8 @@ export type MarklessRolldownPluginApi = {
 	/** Per component file of a route: the child files it imports only for arms no caller on the route renders. */
 	unreachableChildren: import('./build/interaction-closures.ts').UnreachableChildren;
 	/** The server reads in child components that a caller breaks, once the client graph is complete. */
+	/** Compiles again the components of the client graph whose callers, all known now, decide their code otherwise. */
+	relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) => Promise<void>;
 	refusedChildReads: (
 		graph: import('./child-server-reads.ts').ChildReadGraph,
 	) => Promise<ReadonlyArray<import('./prop-flow.ts').ChildReadRefusal>>;
