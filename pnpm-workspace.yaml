@@ -42,4 +42,5 @@ overrides:
   vite: npm:@voidzero-dev/vite-plus-core@1.3.0
   vitest: 5.0.5
 patchedDependencies:
+  '@async/witness@0.11.0': patches/@async__witness@0.11.0.patch
   '@guidepup/virtual-screen-reader@0.32.1': patches/@guidepup__virtual-screen-reader@0.32.1.patch

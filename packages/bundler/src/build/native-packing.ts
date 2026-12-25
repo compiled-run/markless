@@ -1,3 +1,4 @@
+import { plannedCode } from './runtime-parts.ts';
 import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'rolldown';
 import { isAbsolute, relative } from 'pathe';
@@ -175,7 +176,7 @@ export function nativePackingPlugins(
 					// Full render data only a client render imports is no sibling of its source: a page that runs the source's handlers never loads it.
 					const clientRenderOnly =
 						isRenderDataSourceRequest(id) && !isServedRenderDataRequest(id);
-					weighed.set(id, withoutMachinePaths(info.code ?? '', root()));
+					weighed.set(id, withoutMachinePaths(plannedCode(info) ?? '', root()));
 					modules.set(id, {
 						firstEvent:
 							!!eventSource ||
@@ -352,7 +353,8 @@ export function nativePackingPlugins(
 							if (!moduleHashes.has(id)) moduleHashes.set(id, '');
 				// An empty hash means the code was not available: a reader must treat that module as changed.
 				for (const id of moduleHashes.keys()) {
-					const code = this.getModuleInfo(id)?.code;
+					const info = this.getModuleInfo(id);
+					const code = info && plannedCode(info);
 					moduleHashes.set(id, typeof code === 'string' ? await codeHash(code) : '');
 				}
 				const stylesheetRoutes = new Map<string, readonly string[]>();

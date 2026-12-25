@@ -12,6 +12,8 @@ interface NitroDevEnvironment {
 
 // How long a request waits for a dev worker that is starting; one that never starts is answered with Nitro's own 503.
 const WORKER_START_TIMEOUT = 30_000;
+// How long after a dropped connection Nitro may take to notice that the worker stopped.
+const WORKER_STOP_TIMEOUT = 5_000;
 
 /** Nitro answers 503 at once between a dev worker that stopped and its replacement, so each request waits for a running one. */
 export function devWorkerGapPlugin(): Plugin {
@@ -31,37 +33,45 @@ export function devWorkerGapPlugin(): Plugin {
 function holdRequestsUntilWorkerRuns(environment: NitroDevEnvironment): void {
 	const { devServer } = environment;
 	const dispatch = environment.dispatchFetch.bind(environment);
+	let stops = 0;
+	devServer.onClose(() => stops++);
 	const workerRuns = async () => {
 		if (!devServer.ready)
 			await devServer.waitForReady(WORKER_START_TIMEOUT).catch(() => undefined);
 	};
 	environment.dispatchFetch = async (request) => {
 		await workerRuns();
+		const stopsBefore = stops;
 		try {
 			return await dispatch(request);
 		} catch (error) {
-			// Refused before it was sent, so the app never saw it; a body is already read and cannot be sent again.
-			if (
-				(error as NodeJS.ErrnoException | undefined)?.code !== 'ECONNREFUSED' ||
-				request.body
-			)
-				throw error;
+			if (!canAskAgain(request, error)) throw error;
+			const stopped =
+				stops > stopsBefore || !devServer.ready || (await workerStops(devServer));
+			if (!stopped) throw error;
 		}
-		if (devServer.ready) await workerStops(devServer);
 		await workerRuns();
 		return dispatch(request);
 	};
 }
 
-// A dying worker refuses connections before Nitro hears that it stopped.
-function workerStops(devServer: NitroDevEnvironment['devServer']): Promise<void> {
+// A refused request never reached the app, but a body is already read. One cut off may have, so only a read is repeated.
+function canAskAgain(request: Request, error: unknown): boolean {
+	const code = (error as NodeJS.ErrnoException | undefined)?.code;
+	if (code === 'ECONNREFUSED') return !request.body;
+	return code === 'ECONNRESET' && (request.method === 'GET' || request.method === 'HEAD');
+}
+
+// A dying worker drops connections before Nitro hears that it stopped; one that runs on dropped this request itself.
+function workerStops(devServer: NitroDevEnvironment['devServer']): Promise<boolean> {
 	return new Promise((done) => {
-		const stopped = () => {
+		const settle = (stopped: boolean) => {
 			clearTimeout(timeout);
-			devServer.offClose(stopped);
-			done();
+			devServer.offClose(onStop);
+			done(stopped);
 		};
-		const timeout = setTimeout(stopped, WORKER_START_TIMEOUT);
-		devServer.onClose(stopped);
+		const onStop = () => settle(true);
+		const timeout = setTimeout(() => settle(false), WORKER_STOP_TIMEOUT);
+		devServer.onClose(onStop);
 	});
 }

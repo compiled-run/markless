@@ -519,7 +519,8 @@ function routerConfigPlugin(
 				compressedAssets,
 				pageServerHandlers,
 			);
-			config.server = { ...config.server, watch: serverWatch };
+			if (config.server?.watch !== null)
+				config.server = { ...config.server, watch: serverWatch };
 		},
 		configResolved(config) {
 			productionBuild = config.command === 'build';
