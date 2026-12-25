@@ -248,7 +248,7 @@ or object literal over them (`label ?? ''`, `[points, max]`); the compiler
 derives such an expression as a computed, and the page carries each input's
 value, so a behavior that starts after resume receives what the server
 rendered. Validated by `packages/compiler/test/behavior-factory-inputs.test.ts`
-and `packages/router/test/vite/behaviour-factory-inputs.test.ts`. What happens when an input changes depends on what the behavior returned:
+and `packages/router/test/vite/found-defects/behaviour-inputs.ts`. What happens when an input changes depends on what the behavior returned:
 
 - **An object with `update`:** the behavior is not torn down. Markless calls
   `update(...inputs)` with the new values in the same order as the outer call's
@@ -336,7 +336,7 @@ declared once and never reassigned, carries that declaration and what it names
 into its symbol, so the browser builds its own copy of the value. Validated by
 `packages/compiler/test/attach-module-scope-factory.test.ts`,
 `packages/vitest-browser/browser/attach-module-const-factory.test.ts` and
-`packages/router/test/vite/behaviour-module-factory.test.ts`.
+`packages/router/test/vite/found-defects/behaviour-in-module-const.ts`.
 
 ### `onVisible` — visibility as an event, not a lifecycle
 
@@ -560,7 +560,7 @@ Semantics:
 #### Which events, and the build error for the rest
 
 The names are generated from TypeScript's `DocumentEventMap` and
-`WindowEventMap` (`packages/typescript-plugin/scripts/generate-global-event-types.ts`
+`WindowEventMap` (`packages/compiler/scripts/generate-global-event-types.ts`
 writes both the compiler's list and the prop types), less the events that never
 reach that target in the bubble phase:
 
@@ -692,9 +692,8 @@ an `@if` removal stops it and a re-inserted dialog listens; two owners;
 stop rules across owners; the first Escape cancelled before code loads; a route
 change), `packages/bundler/test/global-event-relay.test.ts`
 (a page without such a record has no relay, owner attribute or relay import; one
-with it has all three), and the prop types and completions in
-`packages/typescript-plugin/test/markless-tsc.test.ts` and
-`completion-matrix.test.ts`.
+with it has all three), and the prop types in
+`packages/compiler/test/typecheck-typescript7.test.ts`.
 
 A pure pull graph also deletes a class of resumability hazards: resume is
 always re-derivation, with no effect-ordering or "did it already run during

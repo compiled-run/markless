@@ -31,6 +31,7 @@ export declare function deriveSuiteMargin<Budget extends object>(
 	window?: number,
 	minimumRuns?: number,
 	landed?: ReadonlySet<string> | null,
+	readBy?: object,
 ): Budget & {
 	margin: {
 		suite: { files: number; everyFile: number; anchored: string | null; window: number; readings: number };

@@ -1,25 +1,4 @@
-/**
- * Parity for `emitBranchUpdateModule` and `emitAsyncBoundaryUpdateModule`, the
- * arm emitters — stage 1, sketch item 3 of
- * `specs/framework/14-emission-codegen-migration.md`.
- *
- * The swap has landed: production emission at both arm sites now runs through
- * the tree the additive emitters build and print via `emit-codegen.ts`, so the
- * module the compiler ships and the module this suite prints are one path and
- * are byte-equal at every fixture — which `the swapped production path is
- * byte-equal to the printed module` asserts. Both emitted modules are still run
- * against the same stub graph so the behavior claim stays executed rather than
- * asserted, and the structural reprint, determinism, and source-map tests stay
- * as permanent gates on the swapped path.
- *
- * These two sites are assembled, not extracted: not one character of their
- * output comes from authored text. So unlike every emitter migrated before them
- * there is no authored text to splice and none to map back to. The map is
- * non-null and names the authored file (invariant 3) with no segments, which is
- * asserted here rather than assumed — along with the finding that makes the
- * guard weaker than it reads: the `@tsrx/yuku` printer returns a non-null map for an
- * empty source too.
- */
+// The arm modules print deterministically with a source map naming the authored file; built from render data, that map has no segments.
 import { expect, test } from 'vitest';
 import {
 	assertDeterministicEmission,
@@ -748,8 +727,7 @@ test('emission is deterministic and reaches a reparse fixpoint at both arm sites
 	for (const fixture of FIXTURES) {
 		const paths = bothPaths(fixture);
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(paths.input);
 
 		expect(emitted.code, `${fixture.name}: determinism helper disagreed with the emitter`).toBe(
@@ -767,15 +745,15 @@ test('every printed arm module carries a non-null source map naming the authored
 		expect(paths.mapSourcesContent).toEqual([AUTHORED_SOURCE]);
 		// Recorded, not wished away: these emitters assemble every node from render
 		// data, so no node carries a span into the authored file and the map has no
-		// segments. Invariant 3's requirement is a non-null map; a segment-bearing
+		// segments. Only a non-null map is required; a segment-bearing
 		// map would need authored text these sites never splice.
 		expect(paths.mapMappings, `${fixture.name}: unexpected map segments`).toBe('');
 	}
 });
 
 test('the non-null-map guard does not distinguish a threaded source from an absent one', () => {
-	// The finding behind the spec gap this unit reports: `printEmittedModule`
-	// treats a null map as a hard failure (invariant 3), but the printer returns a
+	// `printEmittedModule`
+	// treats a null map as a hard failure, but the printer returns a
 	// non-null map for an empty source too. At an assembled site, where mappings
 	// are empty either way, the guard therefore proves only that `sourceMap` was
 	// passed at all — not that the authored source reached it.

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
@@ -177,7 +176,7 @@ const buildOrder: PackUserConfig[] = [
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
 		},
-		// The markup types behind `./jsx-runtime`; @markless/typescript-plugin finds them beside `type-service`.
+		// The markup types behind `./jsx-runtime`.
 		copy: [
 			{
 				from: [
@@ -218,7 +217,6 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
 			'vite/route-types': './src/vite/route-typegen.ts',
-			'typescript-plugin': './src/typescript-plugin/index.ts',
 		},
 	}),
 	marklessPack({
@@ -306,16 +304,12 @@ export default defineConfig({
 					],
 					exclude: [
 						'**/node_modules/**',
-						'packages/typescript-plugin/test/completion-matrix.test.ts',
 						'scripts/experiments/**/results/**',
 						...NATIVE_WEB_TESTS,
 						// The compiler project runs these.
 						'packages/compiler/test/*.test.ts',
 						`packages/compiler/test/!(${COMPILER_CACHE_TESTS.join('|')})/**`,
 					],
-					// One id per run: the typescript-plugin test files build the same
-					// dist/ from separate workers and lock on it to build it once.
-					env: { MARKLESS_TSPLUGIN_CJS_BUILD_RUN: randomUUID() },
 					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
@@ -364,8 +358,8 @@ export default defineConfig({
 			'.cache/**',
 			'website/public/**',
 			'website/components/docs/playground/generated/**',
-			// Editor-completion probes and deliberately unparsable inputs, not source.
-			'packages/typescript-plugin/test/fixtures/**',
+			// Type-check probes and deliberately unparsable inputs, not source.
+			'packages/compiler/test/fixtures/typecheck/**',
 			'demos/chained-async-comparison/**/routeTree.gen.ts',
 			'packages/compiler/src/element-attribute-names.generated.d.ts',
 			'packages/compiler/src/global-event-types.generated.d.ts',
@@ -411,8 +405,8 @@ export default defineConfig({
 			'.cache/**',
 			'website/public/**',
 			'website/components/docs/playground/generated/**',
-			// Editor-completion probes and deliberately unparsable inputs, not source.
-			'packages/typescript-plugin/test/fixtures/**',
+			// Type-check probes and deliberately unparsable inputs, not source.
+			'packages/compiler/test/fixtures/typecheck/**',
 			// Tool-written: TanStack's route tree and the bench baselines are regenerated, not authored.
 			'demos/chained-async-comparison/**/routeTree.gen.ts',
 			'demos/benchmarks/baselines/**/*.json',

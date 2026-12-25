@@ -18,17 +18,30 @@ const buildScript = resolve(import.meta.dirname, 'helpers/build-packing-fixture.
 const outRoots: string[] = [];
 afterAll(() => Promise.all(outRoots.map((path) => rm(path, { force: true, recursive: true }))));
 
-async function withBuiltPage(
-	page: string,
-	env: Record<string, string>,
-	run: (tab: Page) => Promise<void>,
-): Promise<void> {
-	const dist = resolve(fixture, 'node_modules/.markless-arm-children', page.replace(/\W/g, '-'));
+// Two tests may open one page: it is built once for each environment.
+const built = new Map<string, Promise<string>>();
+function buildPage(page: string, env: Record<string, string>): Promise<string> {
+	const key = JSON.stringify([page, env]);
+	if (!built.has(key)) built.set(key, runBuild(page, env, String(built.size)));
+	return built.get(key)!;
+}
+
+async function runBuild(page: string, env: Record<string, string>, folder: string): Promise<string> {
+	const dist = resolve(fixture, 'node_modules/.markless-arm-children', `${page.replace(/\W/g, '-')}-${folder}`);
 	outRoots.push(dist);
 	await exec(process.execPath, [buildScript, 'vite-prerender-multi-child', dist, '0'], {
 		cwd: fixture,
 		env: { ...process.env, ...env, MARKLESS_FIXTURE_PAGE: page },
 	});
+	return dist;
+}
+
+async function withBuiltPage(
+	page: string,
+	env: Record<string, string>,
+	run: (tab: Page) => Promise<void>,
+): Promise<void> {
+	const dist = await buildPage(page, env);
 	const server = createServer(async (request, response) => {
 		const path = new URL(request.url ?? '/', 'http://fixture.local').pathname;
 		try {

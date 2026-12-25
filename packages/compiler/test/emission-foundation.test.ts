@@ -1,12 +1,4 @@
-/**
- * Foundation tests for the emission codegen module
- * (`specs/framework/14-emission-codegen-migration.md`, stage 1 unit 1).
- *
- * These re-run, in-repo and against the installed `@tsrx/yuku` printer, the
- * printer capabilities the campaign's audit recorded in an ephemeral
- * scratchpad, and they hold invariants 3, 4, 7, and 8 for the module the
- * per-site migrations build on. No emitter is migrated here.
- */
+// The printer behaviors `emit-codegen.ts` depends on, checked against the installed `@tsrx/yuku`.
 import { expect, test } from 'vitest';
 import { print } from '@tsrx/yuku';
 import { PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
@@ -85,7 +77,7 @@ function collectNodeTypes(root: unknown): Set<string> {
 	return types;
 }
 
-// --- Printer options (invariant 8) -----------------------------------------
+// --- Printer options -----------------------------------------
 
 test('the print options are the ones the compiler depends on, stated once', () => {
 	// Unknown printer options are accepted silently upstream, so a misspelled
@@ -260,7 +252,7 @@ test('a `declare` statement is erased without a refusal', () => {
 	expect(printModuleText('declare const D: number;\nconst w = 1;')).toBe('const w = 1;');
 });
 
-// --- Source maps (invariant 3) ---------------------------------------------
+// --- Source maps ---------------------------------------------
 
 test('every printed module carries a non-null source map naming the authored file', () => {
 	const source = 'export function symbol_0(context) {\n  return context.key;\n}';
@@ -450,7 +442,7 @@ test('each write builder denotes the same call the current emitter text denotes'
 	}
 });
 
-// --- TSRX assertion (invariant 4) ------------------------------------------
+// --- TSRX assertion ------------------------------------------
 
 const TSRX_SOURCE =
 	'export function App({ value }: { value: string }) @{\n' +
@@ -514,7 +506,7 @@ test('the assertion does not fire on plain TypeScript or on plain JSX', () => {
 	expect(printJavaScript(jsx, EMISSION_PRINT_OPTIONS).diagnostics).toEqual([]);
 });
 
-// --- Determinism helper (invariant 7) --------------------------------------
+// --- Determinism helper --------------------------------------
 
 test('the determinism helper passes a stable tree and returns its emitted module', () => {
 	const source =

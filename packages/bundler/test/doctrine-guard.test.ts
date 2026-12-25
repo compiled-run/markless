@@ -139,7 +139,7 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Compiled app metadata emits module preloads from server output.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client'":
 		'Compiled app metadata omits server document fields from client output.',
-	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasComputedState === true":
+	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.rosterDerivation === true":
 		'Same reason for the live roster: a CSR mount reaches the runtime start through client output, so the roster loader is named there or a row added after mount is never renumbered.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasOverlayMarks === true":
 		'Same reason for elevation: a CSR mount reaches the runtime start without a resume module, and the overlay behaviour must be named by client output or its chunk is never emitted.',

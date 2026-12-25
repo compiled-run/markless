@@ -1110,6 +1110,20 @@ describe("the suite's own test files as the yardstick", () => {
 			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2).margin.suite.everyFile).toBe(0.112);
 			const landed = new Set(['20', '22']);
 			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2, landed).margin.suite.everyFile).toBe(0);
+			// After the suite is divided over more shards, the runs from before are read by the budget of their time.
+			const redivided = {
+				...split,
+				anchors: {
+					...split.anchors,
+					shards: Object.fromEntries(['1/3', '2/3', '3/3'].map((shard) => [shard, split.anchors.shards['1/2']])),
+				},
+			};
+			expect(() => deriveSuiteMargin(redivided, runs, 'six runs', '2026-11-29', 3, 3)).toThrow('0 runs counted');
+			expect(deriveSuiteMargin(redivided, runs, 'six runs', '2026-11-29', 3, 3, null, split).margin.suite).toMatchObject({
+				files: 0.03,
+				everyFile: 0.06,
+				anchored: anchorsKey(redivided),
+			});
 			// As in main's baseline, a run without file timings fills a place in the window and gives no reading.
 			const untimed = measured(31, 100, 1000);
 			for (const m of untimed.measurements) delete (m as { fileMs?: unknown }).fileMs;

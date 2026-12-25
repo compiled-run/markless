@@ -140,6 +140,10 @@ import {
 	inlineRenderLocals,
 	liftRenderLocalComposite,
 	liftArmShownValue,
+	callsBodyFunction,
+	holdsMarkupOrWrite,
+	readsGraphRoot,
+	writesOutside,
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
@@ -583,6 +587,19 @@ function directTextRoute(
 	};
 }
 
+// A value beside others in one text, written so the browser can work it out again; null when it cannot.
+function joinedValue(value: AnyNode, state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
+	const opaque = !pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
+	if (opaque && holdsMarkupOrWrite(value)) return null;
+	const inlineFunctions = opaque && callsBodyFunction(value, state);
+	const inlined = inlineRenderLocals(value, state, { catchErrors: true, inlineFunctions });
+	return inlineFunctions &&
+		inlined.kind === 'inlined' &&
+		inlined.definitions.some((definition) => writesOutside(definition, state))
+		? null
+		: inlined;
+}
+
 // Several interpolations that render into one text node update as one joined derive.
 function joinTextParts(
 	children: ReadonlyArray<AnyNode>,
@@ -614,8 +631,8 @@ function joinTextParts(
 					catchErrorInstanceofs: [],
 					catchErrorFields: new Map<string, Array<string | null>>(),
 				}
-			: inlineRenderLocals(value, state, { catchErrors: true });
-		if (entry.kind !== 'inlined') return null;
+			: joinedValue(value, state);
+		if (entry?.kind !== 'inlined') return null;
 		for (const [name, boundaryId] of entry.catchErrors) {
 			if ((catchErrors.get(name) ?? boundaryId) !== boundaryId) return null;
 			catchErrors.set(name, boundaryId);
@@ -638,7 +655,11 @@ function joinTextParts(
 	const valueSources = new Map<AnyNode, ReadonlySet<string>>();
 	const readSources = joinReadSources([
 		...values.map((value) => {
-			const sources = pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
+			const sources =
+				pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS) ??
+				(shared
+					? null
+					: collectGraphDependencies(value as AnyNode, state).filter((read) => readsGraphRoot(read.source, state)));
 			valueSources.set(value as AnyNode, new Set(sources?.map((read) => read.source)));
 			return shared
 				? sources
@@ -1752,6 +1773,7 @@ function collectAttribute(
 					: [];
 				state.graph.behaviors.push({
 					hostNodeId,
+					...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 					...parts,
 					...(catchResets.length > 0 ? { catchResets } : {}),
 					...(state.currentKeyedRepeatScopeIds.length > 0

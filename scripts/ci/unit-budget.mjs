@@ -43,7 +43,7 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
        node scripts/ci/unit-budget.mjs margin --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs models --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs suite --from <run id | dir>... --reason "<why>" [--budget <file>]
-       node scripts/ci/unit-budget.mjs landed-margin --from <run id | dir>... [--landed <run id>...] --reason "<why>" [--budget <file>]
+       node scripts/ci/unit-budget.mjs landed-margin --from <run id | dir>... [--landed <run id>...] [--read-by <older budget file>] --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs times --from <run id | dir>... [--out <file>]
 
   measure  runs the command; with MARKLESS_UNIT_BUDGET_OUT set (CI) it writes the process tree's
@@ -1178,7 +1178,8 @@ export function deriveMargin(budget, runs, reason, date = today(), minimumSample
  * The bands of the two suite readings, from landed runs in run order: each run's CPU by its own test files and its CPU
  * per unit of test file time, against the median of the `window` runs before it (of `landed` when given, as `check`
  * reads a run against main's landed runs).
- * Each band is the largest upward deviation seen. Derived against the committed anchors, which the second reading depends on.
+ * Each band is the largest upward deviation seen. Derived against the committed anchors, which the second reading depends on,
+ * or for runs from before the suite was divided over another number of shards, against `readBy`, the budget of that time.
  */
 export function deriveSuiteMargin(
 	budget,
@@ -1188,6 +1189,7 @@ export function deriveSuiteMargin(
 	window = MAIN_RUNS,
 	minimumRuns = 30,
 	landed = null,
+	readBy = budget,
 ) {
 	if (!reason?.trim())
 		throw new Error('landed-margin needs --reason "<one line: what the runs are>"');
@@ -1197,8 +1199,8 @@ export function deriveSuiteMargin(
 	for (const { source, measurements } of runs) {
 		const latest = latestPerShard(measurements);
 		if (!latest.size || validate([...latest.values()], budget).length) continue;
-		if (shardList(latest.keys()) !== shardList(Object.keys(budget.anchors.shards))) continue;
-		const counted = countShards(budget, latest);
+		if (shardList(latest.keys()) !== shardList(Object.keys(readBy.anchors.shards))) continue;
+		const counted = countShards(readBy, latest);
 		read.push({ run: [...latest.values()][0].run ?? source, work: counted.work, scale: counted.scale });
 	}
 	read.sort((a, b) => Number(a.run) - Number(b.run));
@@ -1612,7 +1614,7 @@ async function main(argv) {
 					: command === 'suite'
 						? deriveSuite(budget, runs, reason)
 						: command === 'landed-margin'
-							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null)
+							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null, args.includes('--read-by') ? readBudget(resolve(flags(args, '--read-by')[0])) : budget)
 							: deriveMargin(budget, runs, reason);
 		writeBudget(budgetPath, next);
 		const entry = next.history.at(-1);
