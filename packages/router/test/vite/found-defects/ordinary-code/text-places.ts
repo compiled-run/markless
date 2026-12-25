@@ -1,6 +1,6 @@
 import type { OrdinaryPage } from './page.ts';
 
-const parts = `import type { Children } from '@markless/core';
+const parts = `import { state, type Children } from '@markless/core';
 
 type Props = { readonly children?: Children; readonly title?: string };
 
@@ -9,11 +9,17 @@ export function Has({ children }: Props) @{ <div>has {children}</div> }
 export function Titled({ children, title }: Props) @{ <section><b>{title}</b>{children}</section> }
 export function Through({ children, title }: Props) @{ <Titled title={title}>{children}</Titled> }
 export function Plain({ children }: Props) @{ <p>{children}</p> }
+export function Lamp({ children, start }: Props & { readonly start?: boolean }) @{
+	let on = state(start === true);
+	<u><button type="button" data-t="lamp" onClick={() => (on = !on)}></button>@if (on) { <>{children}</> }</u>
+}
+export function PassedLamp({ children }: Props) @{ <Lamp>{children}</Lamp> }
+export function TwicePassedLamp({ children }: Props) @{ <PassedLamp>{children}</PassedLamp> }
 export function Icon() @{ <i>*</i> }
 `;
 
 const page = (body: string) => `import { state } from '@markless/core';
-import { Has, Icon, Plain, Seen, Through } from './parts.tsrx';
+import { Has, Icon, PassedLamp, Plain, Seen, Through, TwicePassedLamp } from './parts.tsrx';
 
 export default function Page() @{
 	let word = state('a');
@@ -73,6 +79,21 @@ export const textPlaces: readonly OrdinaryPage[] = [
 		presses: [
 			['word', 'x1yab q1:ab 1ab'],
 			['count', 'x2yab q2:ab 2ab'],
+		],
+	},
+	{
+		id: 'text-passed-into-closed-block',
+		says: 'children passed on into a block that opens later are shown when it opens',
+		files: { 'parts.tsrx': parts },
+		page: page(
+			'<PassedLamp>one</PassedLamp> <TwicePassedLamp>two</TwicePassedLamp> <PassedLamp><b>three</b></PassedLamp>',
+		),
+		shows: '',
+		presses: [
+			['lamp', 'one', 0],
+			['lamp', 'one two', 1],
+			['lamp', 'one two three', 2],
+			['lamp', 'two three', 0],
 		],
 	},
 ];

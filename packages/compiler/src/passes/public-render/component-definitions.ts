@@ -34,7 +34,7 @@ import {
 	sameModuleComponentMap,
 	staticHostLocators,
 } from './shared.ts';
-import { collectSsrPropEvents, markedTextRoute, neverMoves, rowItemProp } from './component-wiring.ts';
+import { collectSsrPropEvents, markedTextRoute, neverMoves, passedOnTexts, rowItemProp } from './component-wiring.ts';
 import { browserRenderedParts } from './browser-rendered.ts';
 import { passesRowValues } from './row-values.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
@@ -100,15 +100,14 @@ export function collectPublicRenderComponentDefinitions(
 		if (!rootChunk) return [];
 		const edges = componentEdgesFor(input, componentName).map((edge) => {
 			const declaredInputs = childComponentInputs(input, componentMap, edge);
-			const text = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
+			const authored = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME);
+			const texts = authored
 				? undefined
-				: edge.children.text;
-			const markedTexts = edge.props.some((prop) => prop.name === PROJECTION_PROP_NAME)
-				? undefined
-				: edge.children.markedTexts;
+				: (passedOnTexts(edge) ?? edge.children.markedTexts?.map(markedTextRoute));
+			const text = authored || passedOnTexts(edge) ? undefined : edge.children.text;
 			const passedInputs = new Set([
 				...edge.props.map((prop) => prop.name),
-				...(text || markedTexts ? [PROJECTION_PROP_NAME] : []),
+				...(text || texts ? [PROJECTION_PROP_NAME] : []),
 			]);
 			return {
 				...projectionProp(
@@ -167,12 +166,12 @@ export function collectPublicRenderComponentDefinitions(
 									projected: true,
 								},
 							]
-						: markedTexts
+						: texts
 							? [
 									{
 										name: PROJECTION_PROP_NAME,
 										kind: 'projection',
-										texts: markedTexts.map(markedTextRoute),
+										texts,
 									},
 								]
 							: []),

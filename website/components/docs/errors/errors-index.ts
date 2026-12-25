@@ -1708,14 +1708,6 @@ export const errorIndex: ErrorIndex = {
 			blurb: 'Markless checking itself. If you see one, it is a Markless bug: please open an issue.',
 			codes: [
 				{
-					code: 'MARKLESS_TEXT_MARK_MISSING',
-					title: '',
-					chip: 'error',
-					kind: 'runtime error',
-					guided: false,
-					words: ' markless_text_mark_missing a markless runtime error from @markless/web.',
-				},
-				{
 					code: 'MARKLESS_PLAIN_EXPORT_NAME_RESERVED',
 					title: 'A .tsrx file exports a name its compiled module already uses',
 					chip: 'error',
@@ -2882,6 +2874,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'the page has a different element than the server sent markless_resume_locator_mismatch a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_TEXT_MARK_MISSING',
+					title: 'The page has lost the place of a text',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'the page has lost the place of a text markless_text_mark_missing a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_PROTOCOL_VERSION_MISMATCH',

@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_TEXT_MARK_MISSING',
-	title: '',
+	title: 'The page has lost the place of a text',
 	area: 'internal',
 	packageName: '@markless/web',
 	stage: 'runtime',

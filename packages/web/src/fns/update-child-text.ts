@@ -26,15 +26,16 @@ export function marklessUpdateChildText(
 	readonly node?: (host: unknown) => unknown;
 } {
 	const { hostNodeId, target } = context.domUpdate ?? { hostNodeId: fallbackHostNodeId };
-	const { prefix, suffix, textNode, mark } = target ?? {};
+	const { prefix = '', suffix = '', textNode, mark } = target ?? {};
 	return {
 		type: 'setText',
 		locator: hostNodeId,
-		value: prefix || suffix ? `${prefix ?? ''}${context.value ?? ''}${suffix ?? ''}` : context.value,
-		...(mark !== undefined
-			? { node: (host: unknown) => marklessMarkedText(host, mark) }
-			: textNode !== undefined
-				? { node: (host: unknown) => marklessTextNode(host, textNode) }
-				: {}),
+		value: prefix || suffix ? prefix + (context.value ?? '') + suffix : context.value,
+		node:
+			mark !== undefined
+				? (host) => marklessMarkedText(host, mark)
+				: textNode !== undefined
+					? (host) => marklessTextNode(host, textNode)
+					: undefined,
 	};
 }

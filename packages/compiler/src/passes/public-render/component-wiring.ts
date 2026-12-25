@@ -1,3 +1,4 @@
+import { readsProjectedChildren } from './shared-seed-pass.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
@@ -224,16 +225,22 @@ export function rowItemProp(prop: ComponentEdge['props'][number]): boolean {
 	return prop.kind === 'opaque' && (!!prop.rowRead || !!prop.readsRow) && !prop.fixedValue;
 }
 
-// Text-only children are one text node the child follows like any prop; marked texts of mixed children ride the projection.
+/** Children this component was given and passes on: the child keeps its served copy, and its text follows this component's. */
+export function passedOnTexts(edge: ComponentEdge | undefined) {
+	const text = edge?.children.text;
+	return text && readsProjectedChildren(text) ? [{ graphNodeId: text.graphNodeId, path: text.path }] : undefined;
+}
+
+// Text-only children are one text node the child follows like any prop; marked and passed-on texts ride the projection.
 function childrenRoute(edge: ComponentEdge | undefined) {
 	const text = edge?.children.text;
-	const marked = edge?.children.markedTexts;
-	return text
+	const texts = passedOnTexts(edge) ?? edge?.children.markedTexts?.map(markedTextRoute);
+	return text && !passedOnTexts(edge)
 		? { name: 'children', graphNodeId: text.graphNodeId, path: text.path, projected: true }
 		: {
 				name: 'children',
 				kind: 'projection',
-				...(marked ? { texts: marked.map(markedTextRoute) } : {}),
+				...(texts ? { texts } : {}),
 			};
 }
 
