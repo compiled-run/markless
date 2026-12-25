@@ -6,6 +6,7 @@ import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.t
 import type {
 	ResumeArmRange,
 	ResumeArmRecordSet,
+	ResumeArmRegistration,
 	ResumeDispatchOptions,
 	ResumeDomElement,
 	ResumeDomEvent,
@@ -627,10 +628,13 @@ export function createResumeRuntime(
 		activateBehaviors: async (hostNodeId: string) =>
 			(await loadBehaviorRuntime()).activateBehaviors(hostNodeId),
 		whenAsyncBoundariesSettled: async () => {
-			const tracker = settleTracker();
-			if (!tracker) return;
-			await tracker.whenAllSettled();
-			await input.graph.flush();
+			// A @try inside a shown arm joins the tracker only once that arm has registered.
+			const root = input.root as { __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
+			do {
+				await Promise.all([...(root.__marklessArmRegistering ?? [])].map((arm) => arm.settled));
+				await settleTracker()?.whenAllSettled();
+			} while (root.__marklessArmRegistering?.size);
+			if (settleTracker()) await input.graph.flush();
 		},
 		holdPendingSettleCommits: (minVisibleMs: number) => {
 			settleTracker()?.holdSettleCommitsFor(minVisibleMs);
