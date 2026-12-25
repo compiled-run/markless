@@ -7,7 +7,9 @@ import { holdsSlotForFile } from './in-worker-builds.ts';
 import {
 	anchorsKey,
 	attribute,
+	deriveSuite,
 	deriveSuiteMargin,
+	fileTimes,
 	describePeak,
 	processLabel,
 	readSlots,
@@ -1109,6 +1111,20 @@ describe("the suite's own test files as the yardstick", () => {
 			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2).margin.suite.everyFile).toBe(0.112);
 			const landed = new Set(['20', '22']);
 			expect(deriveSuiteMargin(split, queue, 'queue', '2026-11-29', 1, 2, landed).margin.suite.everyFile).toBe(0);
+			// After the suite is divided over more shards, the runs from before are read by the budget of their time.
+			const redivided = {
+				...split,
+				anchors: {
+					...split.anchors,
+					shards: Object.fromEntries(['1/3', '2/3', '3/3'].map((shard) => [shard, split.anchors.shards['1/2']])),
+				},
+			};
+			expect(() => deriveSuiteMargin(redivided, runs, 'six runs', '2026-11-29', 3, 3)).toThrow('0 runs counted');
+			expect(deriveSuiteMargin(redivided, runs, 'six runs', '2026-11-29', 3, 3, null, split).margin.suite).toMatchObject({
+				files: 0.03,
+				everyFile: 0.06,
+				anchored: anchorsKey(redivided),
+			});
 			// As in main's baseline, a run without file timings fills a place in the window and gives no reading.
 			const untimed = measured(31, 100, 1000);
 			for (const m of untimed.measurements) delete (m as { fileMs?: unknown }).fileMs;
@@ -1177,6 +1193,11 @@ describe("the suite's own test files as the yardstick", () => {
 		expect(fitted.suite.files[files[0]]).toBe(1100);
 		expect(fitted.suite.pace.B / fitted.suite.pace.A).toBeCloseTo(1.25, 2);
 		expect(fitted.history.at(-1)).toMatchObject({ change: 'suite', reason: 'two models' });
+		const measured = runs.flatMap((shards, index) =>
+			shards.map((shard) => ({ version: 2, platform: 'linux-x64', exitCode: 0, attempt: 1, calibrationS: 1, ...shard, source: String(index) })),
+		);
+		const withoutShared = deriveSuite(anchored, [{ source: 'all', measurements: measured }], 'one file shares a worker', undefined, undefined, undefined, undefined, new Set([files[0]!]));
+		expect(Object.keys(withoutShared.suite.files)).toEqual(Object.keys(fitted.suite.files).filter((file) => file !== files[0]));
 		expect(run('accept', '--budget', path, ...args, '--reason', 'anchors').status).toBe(0);
 		const { anchors } = JSON.parse(readFileSync(path, 'utf8'));
 		expect(anchors.suite).toBe(suiteKey(fitted));
@@ -1407,5 +1428,18 @@ describe('memory held outside the build slot', () => {
 		expect(holdsSlotForFile(manifest, 'a.test.ts')).toBe(true);
 		expect(holdsSlotForFile(manifest, 'b.test.ts')).toBe(true);
 		expect(holdsSlotForFile(manifest, 'c.test.ts')).toBe(false);
+	});
+});
+
+test('the recorded file times are the median of the green measurements, for files of a second or more', () => {
+	const measured = (run: string, ms: number, exitCode = 0) => ({
+		run,
+		exitCode,
+		fileMs: { 'long.test.ts': ms, 'short.test.ts': 40 },
+	});
+	const runs = [measured('3', 5000), measured('1', 3000), measured('2', 4000), measured('4', 90_000, 1)];
+	expect(fileTimes(runs.map((m) => ({ measurements: [m] })))).toEqual({
+		runs: ['1', '2', '3'],
+		files: { 'long.test.ts': 4000 },
 	});
 });
