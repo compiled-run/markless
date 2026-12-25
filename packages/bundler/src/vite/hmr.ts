@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
+import { isAbsolute } from 'pathe';
 import { joinURL, parsePath } from 'ufo';
 import type {
 	DevEnvironment,

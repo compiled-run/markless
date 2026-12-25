@@ -4,8 +4,6 @@
 // what a child is or what it contributes; those verdicts belong to
 // `@markless/compiler`, whose passes have no resolve, no load and no import.
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import {
 	type ArtifactChildMaterialization,
 	type CaptureAnalysisArtifact,
@@ -40,10 +38,11 @@ import {
 	planLinkedModuleChildren,
 	uniqueLinkedModuleChildren,
 } from '@markless/compiler';
-import { dirname, relative, resolve } from 'pathe';
+import { dirname, isAbsolute, relative, resolve } from 'pathe';
 import { withQuery } from 'ufo';
 import type { BuildDelegateLoader, DelegateSpecifierResolve } from './build/delegate-loader.ts';
 import { yieldToEventLoop } from './event-loop.ts';
+import { fileUrlFor } from './file-url.ts';
 import type { ModuleMetadataRegistry } from './module-metadata-registry.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from './transform.ts';
 import type {
@@ -659,7 +658,7 @@ export function createDelegateModuleCache() {
 }
 
 function nodeImport(source: string): Promise<unknown> {
-	return import(pathToFileURL(source).href);
+	return import(fileUrlFor(source));
 }
 
 // The build's own module table and loader, so every delegate edge in a build

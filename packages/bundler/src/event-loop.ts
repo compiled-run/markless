@@ -5,6 +5,11 @@
 // between per-module compiles is what gives the poll phase its turn.
 export function yieldToEventLoop(): Promise<void> {
 	return new Promise<void>((resolve) => {
-		setImmediate(resolve);
+		const { port1, port2 } = new MessageChannel();
+		port1.onmessage = () => {
+			port1.close();
+			resolve();
+		};
+		port2.postMessage(null);
 	});
 }

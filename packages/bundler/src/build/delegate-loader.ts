@@ -4,7 +4,6 @@
 // through the pipeline's own two entry points and evaluated in process against
 // Vite's module-runner protocol.
 import { readFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 import { dirname, isAbsolute, join } from 'pathe';
 import { moduleRunnerTransform } from 'vite';
 import {
@@ -23,6 +22,7 @@ import {
 	stripEmittedTypes,
 	transformTsrxModule,
 } from '../transform.ts';
+import { fileUrlFor } from '../file-url.ts';
 import { moduleIdFor } from '../module-id.ts';
 import {
 	isSharedInlineSourcesModuleId,
@@ -136,7 +136,7 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 		if (!isAbsolute(pathname(resolved))) return await import(resolved);
 		return SOURCE_MODULE.test(pathname(resolved))
 			? await load(resolved, resolve, root)
-			: await import(pathToFileURL(pathname(resolved)).href);
+			: await import(fileUrlFor(pathname(resolved)));
 	}
 
 	async function evaluate(
