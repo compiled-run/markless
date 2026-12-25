@@ -729,6 +729,6 @@ export type JavaScriptAstNode = {
 export function parseJavaScriptModule(
 	source: string,
 	filename = 'generated.js',
-): JavaScriptAstNode {
-	return parseModuleWith(source, filename, {}, false) as unknown as JavaScriptAstNode;
+): Program & JavaScriptAstNode {
+	return parseModuleWith(source, filename, {}, false) as Program & JavaScriptAstNode;
 }
