@@ -9,8 +9,8 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import {
 	buildBehaviorEmission,
 	canEmitBehaviorModule,
@@ -287,14 +287,7 @@ test('the TSRX-node assertion is live at this site', async () => {
 
 	expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-	const program = clean.program as unknown as { readonly body: EmissionNode[] };
-	const poisoned = {
-		...clean,
-		program: {
-			...program,
-			body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-		} as unknown as EmissionNode,
-	};
+	const poisoned = withUnloweredComponent(clean);
 
 	expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 	try {

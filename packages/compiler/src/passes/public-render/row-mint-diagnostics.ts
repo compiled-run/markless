@@ -1,10 +1,14 @@
 import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
-import { asNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXForExpression, JSXIfExpression, JSXSwitchExpression } from '@tsrx/yuku';
+import type { Node, Program } from 'yuku';
+import { rootNamesIn } from '../../artifact-helpers/names.ts';
+import { walkNode } from '../../ast/nodes.ts';
 import {
 	isStaticTextNode,
 	literalContainerText,
 	markupInterpolationExpression,
 	staticTextValue,
+	tsrxNode,
 } from '../../ast/tsrx.ts';
 import { expressionSource } from '../../ast/source.ts';
 import type {
@@ -64,7 +68,7 @@ import {
  * channel otherwise mentions.
  */
 export function collectKeyedRepeatRowMintDiagnostics(input: {
-	readonly root: AnyNode;
+	readonly root: Program;
 	readonly semanticGraph: SemanticGraphArtifact;
 	readonly filename: string;
 	readonly source: string;
@@ -109,7 +113,7 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 							props: shapeDecidedBy,
 						},
 					};
-		const rowNodes = asNodes((node.body as AnyNode | undefined)?.body);
+		const rowNodes = node.body.body;
 		const emptyBranch = shapeDecidedBy?.length === 0 ? null : rowBranchWithEmptyArm(rowNodes);
 		if (emptyBranch) {
 			diagnostics.push({
@@ -118,9 +122,9 @@ export function collectKeyedRepeatRowMintDiagnostics(input: {
 					collectionSource: repeat.collectionSource,
 					branchLabel: emptyBranch.type === 'JSXSwitchExpression' ? '@switch' : '@if',
 					testSource: expressionSource(
-						(emptyBranch.type === 'JSXSwitchExpression'
+						emptyBranch.type === 'JSXSwitchExpression'
 							? emptyBranch.discriminant
-							: emptyBranch.test) as AnyNode,
+							: emptyBranch.test,
 						input.source,
 					),
 					node,
@@ -487,8 +491,8 @@ function testDecidedBy(
 		for (const name of rowBoundNames(at)) rowNames.add(name);
 	}
 	const props = new Set<string>();
-	for (const [, name] of testSource.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)/g)) {
-		if (rowNames.has(name!)) continue;
+	for (const name of rootNamesIn(testSource)) {
+		if (rowNames.has(name)) continue;
 		const prop = graph.componentPropBindings.find((candidate) => candidate.localName === name);
 		if (prop?.propPath[0] !== undefined) {
 			props.add(prop.propPath[0]);
@@ -504,7 +508,7 @@ function testDecidedBy(
 }
 
 // Mirrors how the markup collector counts a row's top-level nodes; null when the row is one element, or one @if or @switch whose every arm is.
-function rowShapeBesidesOneElement(nodes: ReadonlyArray<AnyNode>): string | null {
+function rowShapeBesidesOneElement(nodes: ReadonlyArray<Node>): string | null {
 	const top = topLevelNodes(nodes);
 	if (top.length === 1) {
 		const [only] = top;
@@ -520,7 +524,10 @@ function rowShapeBesidesOneElement(nodes: ReadonlyArray<AnyNode>): string | null
 	return nodesShape(top);
 }
 
-function nodesShape(top: ReadonlyArray<'text' | 'node' | AnyNode>): string | null {
+type RowBranch = JSXIfExpression | JSXSwitchExpression;
+type TopLevelNode = 'text' | 'node' | RowBranch;
+
+function nodesShape(top: ReadonlyArray<TopLevelNode>): string | null {
 	if (top.length === 1) return top[0] === 'text' ? 'only text' : null;
 	if (top.length < 2) return null;
 	const texts = top.filter((kind) => kind === 'text').length;
@@ -529,18 +536,19 @@ function nodesShape(top: ReadonlyArray<'text' | 'node' | AnyNode>): string | nul
 		: `${top.length} nodes side by side`;
 }
 
-function topLevelNodes(nodes: ReadonlyArray<AnyNode>): Array<'text' | 'node' | AnyNode> {
-	const top: Array<'text' | 'node' | AnyNode> = [];
-	const visit = (node: AnyNode | undefined): void => {
-		if (!node) return;
+function topLevelNodes(nodes: ReadonlyArray<Node>): TopLevelNode[] {
+	const top: TopLevelNode[] = [];
+	const visit = (node: Node): void => {
 		if (node.type === 'ExpressionStatement') {
-			const expression = node.expression as AnyNode | undefined;
-			if (expression?.type?.startsWith('JSX')) visit(expression);
+			if (node.expression.type.startsWith('JSX')) visit(node.expression);
 			return;
 		}
-		if (node.type === 'JSXCodeBlock') return visit(node.render as AnyNode | undefined);
-		if (node.type === 'Fragment' || node.type === 'JSXFragment') {
-			for (const child of asNodes(node.children)) visit(child);
+		if (node.type === 'JSXCodeBlock') {
+			if (node.render) visit(node.render);
+			return;
+		}
+		if (node.type === 'JSXFragment') {
+			for (const child of node.children) visit(child);
 			return;
 		}
 		if (isStaticTextNode(node)) {
@@ -553,8 +561,7 @@ function topLevelNodes(nodes: ReadonlyArray<AnyNode>): Array<'text' | 'node' | A
 			return;
 		}
 		if (node.type === 'JSXExpressionContainer') {
-			if ((node.expression as AnyNode | undefined)?.type !== 'JSXEmptyExpression')
-				top.push('text');
+			if (node.expression.type !== 'JSXEmptyExpression') top.push('text');
 			return;
 		}
 		if (markupInterpolationExpression(node)) {
@@ -562,37 +569,36 @@ function topLevelNodes(nodes: ReadonlyArray<AnyNode>): Array<'text' | 'node' | A
 			return;
 		}
 		if (node.type === 'JSXIfExpression' || node.type === 'JSXSwitchExpression') top.push(node);
-		else if (node.type?.startsWith('JSX') || node.type === 'Element') top.push('node');
+		else if (node.type.startsWith('JSX')) top.push('node');
 	};
 	for (const node of nodes) visit(node);
 	return top;
 }
 
 // A row that is one @if with no @else, or one @switch with no default, renders no element when its test fails.
-function rowBranchWithEmptyArm(nodes: ReadonlyArray<AnyNode>): AnyNode | null {
+function rowBranchWithEmptyArm(nodes: ReadonlyArray<Node>): RowBranch | null {
 	const top = topLevelNodes(nodes);
 	const [only] = top;
 	if (top.length !== 1 || !only || typeof only === 'string') return null;
 	if (only.type === 'JSXSwitchExpression')
-		return asNodes(only.cases).some((switchCase) => !switchCase.test) ? null : only;
-	let branch: AnyNode | undefined = only;
-	while (branch?.type === 'JSXIfExpression') {
-		const alternate = branch.alternate as AnyNode | undefined;
-		if (!alternate) return only;
-		branch = alternate;
+		return only.cases.some((switchCase) => !switchCase.test) ? null : only;
+	let branch: Node = only;
+	while (branch.type === 'JSXIfExpression') {
+		if (!branch.alternate) return only;
+		branch = branch.alternate;
 	}
 	return null;
 }
 
-function branchArmNodes(node: AnyNode): AnyNode[][] {
-	if (node.type === 'JSXIfExpression')
-		return [node.consequent, node.alternate].flatMap((arm) => {
-			const candidate = arm as AnyNode | undefined;
-			if (!candidate) return [];
-			if (candidate.type === 'JSXIfExpression') return branchArmNodes(candidate);
-			return [candidate.type === 'BlockStatement' ? asNodes(candidate.body) : [candidate]];
-		});
-	return asNodes(node.cases).map((switchCase) => asNodes(switchCase.consequent));
+function branchArmNodes(node: RowBranch): ReadonlyArray<ReadonlyArray<Node>> {
+	if (node.type === 'JSXSwitchExpression')
+		return node.cases.map((switchCase) => switchCase.consequent);
+	return [node.consequent, node.alternate].flatMap((arm) => {
+		if (!arm) return [];
+		const armNode = tsrxNode(arm);
+		if (armNode.type === 'JSXIfExpression') return branchArmNodes(armNode);
+		return [armNode.type === 'BlockStatement' ? armNode.body : [armNode]];
+	});
 }
 
 function componentOf(graph: SemanticGraphArtifact, repeatId: string): string {
@@ -605,21 +611,20 @@ function componentOf(graph: SemanticGraphArtifact, repeatId: string): string {
 // The same identity the markup collector paired chunks by, so the node this
 // reports on is the node whose row chunk was measured.
 function pairedRepeat(
-	node: AnyNode,
+	node: JSXForExpression,
 	semanticGraph: SemanticGraphArtifact,
 	source: string,
 	paired: ReadonlySet<string>,
 ): SemanticGraphArtifact['keyedRepeats'][number] | undefined {
 	const itemName = repeatItemBinding(node)?.itemName ?? 'item';
-	const collection = node.right as AnyNode | undefined;
-	const key = node.key as AnyNode | undefined;
+	const collectionSource = expressionSource(node.right, source);
+	const keySource = node.key ? expressionSource(node.key, source) : '';
 	return semanticGraph.keyedRepeats.find(
 		(candidate) =>
 			!paired.has(candidate.id) &&
 			candidate.itemName === itemName &&
-			candidate.collectionSource ===
-				(collection ? expressionSource(collection, source) : '') &&
-			candidate.keySource === (key ? expressionSource(key, source) : ''),
+			candidate.collectionSource === collectionSource &&
+			candidate.keySource === keySource,
 	);
 }
 

@@ -1,21 +1,18 @@
-import type {} from '@tsrx/yuku';
-import type {
-	ArrowFunctionExpression,
-	Expression,
-	FunctionDeclaration,
-	FunctionExpression,
-	Node,
-	TSInstantiationExpression,
+import type { JSXCodeBlock } from '@tsrx/yuku';
+import {
+	walk,
+	type ArrowFunctionExpression,
+	type BlockStatement,
+	type Expression,
+	type FunctionDeclaration,
+	type FunctionExpression,
+	type MemberExpression,
+	type Node,
+	type Property,
+	type ReturnStatement,
+	type TSInstantiationExpression,
 } from 'yuku';
 import { is, type Wrapper } from 'yuku/utils';
-
-/** A node read without its type, in the files that do not use Yuku's `Node` yet. */
-export type AnyNode = {
-	readonly type?: string;
-	readonly start?: number;
-	readonly end?: number;
-	readonly [key: string]: unknown;
-};
 
 type Maybe<T> = T | null | undefined;
 
@@ -32,86 +29,142 @@ const ignoredWalkKeys = new Set([
 	'trailingComments',
 ]);
 
-export function walkNode(node: Maybe<Node>, visit: (node: Node) => void): void;
-export function walkNode(node: Maybe<AnyNode>, visit: (node: AnyNode) => void): void;
-export function walkNode(node: Maybe<Node | AnyNode>, visit: (node: never) => void): void {
-	if (node && typeof node === 'object') walkFields(node as AnyNode, visit as (node: AnyNode) => void);
-}
-
-function walkFields(node: AnyNode, visit: (node: AnyNode) => void): void {
+export function walkNode(node: Maybe<Node>, visit: (node: Node) => void): void {
+	if (!node) return;
 	visit(node);
-
-	// Same order as childNodes, without building its array at every node.
-	for (const key in node) {
-		if (ignoredWalkKeys.has(key)) continue;
-		const value = node[key];
-		if (Array.isArray(value)) {
-			for (const item of value) if (isNode(item)) walkFields(item, visit);
-		} else if (isNode(value)) walkFields(value, visit);
-	}
+	forEachChildNode(node, (child) => walkNode(child, visit));
 }
 
-export function childNodes(node: Node): Node[];
-export function childNodes(node: AnyNode): AnyNode[];
-export function childNodes(node: Node | AnyNode): Array<Node | AnyNode> {
-	const children: AnyNode[] = [];
-	forEachChildNode(node as AnyNode, (child) => children.push(child));
+export function childNodes(node: Node): Node[] {
+	const children: Node[] = [];
+	forEachChildNode(node, (child) => children.push(child));
 	return children;
 }
 
 /** Calls `visit` on each child `childNodes` would list, in the same order, without building the list. */
-export function forEachChildNode(node: Node, visit: (child: Node) => void): void;
-export function forEachChildNode(node: AnyNode, visit: (child: AnyNode) => void): void;
-export function forEachChildNode(node: Node | AnyNode, visit: (child: never) => void): void {
-	const call = visit as (child: AnyNode) => void;
-	const fields = node as AnyNode;
+export function forEachChildNode(node: Node, visit: (child: Node) => void): void {
 	// for-in over these plain parser objects skips the entry-pair arrays Object.entries allocates.
-	for (const key in fields) {
+	for (const key in node) {
 		if (ignoredWalkKeys.has(key)) continue;
-		const value = fields[key];
+		const value: unknown = node[key as keyof Node];
 		if (Array.isArray(value)) {
-			for (const item of value) if (isNode(item)) call(item);
-		} else if (isNode(value)) call(value);
+			for (const item of value) if (isNode(item)) visit(item);
+		} else if (isNode(value)) visit(value);
 	}
+}
+
+/** A copy of a node with each child `childNodes` lists passed through `change`, which keeps a child of its field's type. */
+export const mapChildNodes = <T extends Node>(node: T, change: (child: Node) => Node): T =>
+	mapFields(node, change, ignoredWalkKeys);
+
+/** As `mapChildNodes`, for every child: declared names and a tag's own parts too. */
+export const mapEveryChild = <T extends Node>(node: T, change: (child: Node) => Node): T =>
+	mapFields(node, change, new Set(['comments']));
+
+function mapFields<T extends Node>(
+	node: T,
+	change: (child: Node) => Node,
+	kept: ReadonlySet<string>,
+): T {
+	const copy: Record<string, unknown> = { ...node };
+	for (const key in copy) {
+		if (kept.has(key)) continue;
+		const value = copy[key];
+		if (Array.isArray(value))
+			copy[key] = value.map((item: unknown) => (isNode(item) ? change(item) : item));
+		else if (isNode(value)) copy[key] = change(value);
+	}
+	return copy as unknown as T;
+}
+
+/** Whether a node of the tree passes `test`, not looking inside one `closed` names. */
+export function hasNode(
+	root: Node,
+	test: (node: Node, parent: Node | null) => boolean,
+	closed?: (node: Node) => boolean,
+): boolean {
+	let found = false;
+	walk(root, {
+		enter(node, path) {
+			if (test(node, path.parent)) {
+				found = true;
+				path.stop();
+			} else if (closed?.(node)) path.skip();
+		},
+	});
+	return found;
 }
 
 /** The nodes of a list field, without the holes of an array pattern. */
-export function asNodes<T extends Node>(value: Maybe<ReadonlyArray<T | null>>): T[];
-export function asNodes(value: unknown): AnyNode[];
-export function asNodes(value: unknown): unknown[] {
-	return Array.isArray(value) ? value.filter(isNode) : [];
-}
+export const asNodes = <T extends Node>(value: Maybe<ReadonlyArray<T | null>>): T[] =>
+	value?.filter((node) => node !== null) ?? [];
 
-export function isNode(value: unknown): value is AnyNode {
+export function isNode(value: unknown): value is Node {
 	return (
-		typeof value === 'object' && value !== null && typeof (value as AnyNode).type === 'string'
+		typeof value === 'object' &&
+		value !== null &&
+		'type' in value &&
+		typeof value.type === 'string'
 	);
 }
 
-export function getIdentifierName(node: Maybe<Node | AnyNode>): string | null {
-	const named = node as Maybe<AnyNode>;
-	if (named?.type === 'JSXNamespacedName') {
-		const namespace = getIdentifierName(named.namespace as AnyNode | undefined);
-		const name = getIdentifierName(named.name as AnyNode | undefined);
-		return namespace && name ? `${namespace}:${name}` : null;
-	}
-	return typeof named?.name === 'string' ? named.name : null;
+export function getIdentifierName(node: Maybe<Node>): string | null {
+	if (node?.type === 'JSXNamespacedName') return `${node.namespace.name}:${node.name.name}`;
+	return node && 'name' in node && typeof node.name === 'string' ? node.name : null;
 }
+
+/** The name a property or member is written under: `a`, `'a'` or `['a']`; null for any other key. */
+export function staticKey(key: Node, computed: boolean): string | null {
+	if (key.type === 'Identifier') return computed ? null : key.name;
+	return is.StringLiteral(key) ? key.value : null;
+}
+
+/** As `staticKey`, with numbers too: `0` for `[0]`. */
+function writtenKey(key: Node, computed: boolean): string | null {
+	return is.NumericLiteral(key) ? String(key.value) : staticKey(key, computed);
+}
+
+/** The name a member is read by: `b` of `a.b` and `a['b']`, `0` of `a[0]`; null for a key known only as it runs. */
+export const memberKey = ({ property, computed }: MemberExpression): string | null =>
+	writtenKey(property, computed);
+
+/** The name an object writes a value under, or a pattern takes it from; null for a key known only as it runs. */
+export const propertyKey = ({
+	key,
+	computed,
+}: Property): string | null =>
+	writtenKey(key, computed);
 
 export type FunctionExpressionNode = ArrowFunctionExpression | FunctionExpression;
 /** A function with a body, which leaves out the overloads and `declare function`s `is.Function` takes in. */
 export type FunctionNode = FunctionDeclaration | FunctionExpressionNode;
 
-export function isFunctionExpressionNode(node: Maybe<Node>): node is FunctionExpressionNode;
-export function isFunctionExpressionNode(node: Maybe<AnyNode>): boolean;
-export function isFunctionExpressionNode(node: Maybe<Node | AnyNode>): boolean {
+export function isFunctionExpressionNode(node: Maybe<Node>): node is FunctionExpressionNode {
 	return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
 }
 
-export function isFunctionNode(node: Maybe<Node>): node is FunctionNode;
-export function isFunctionNode(node: Maybe<AnyNode>): boolean;
-export function isFunctionNode(node: Maybe<Node | AnyNode>): boolean {
-	return node?.type === 'FunctionDeclaration' || isFunctionExpressionNode(node as AnyNode);
+export function isFunctionNode(node: Maybe<Node>): node is FunctionNode {
+	return node?.type === 'FunctionDeclaration' || isFunctionExpressionNode(node);
+}
+
+/** The `return`s that leave a function with this body, in source order: none of a function or class inside it. */
+export function ownReturns(body: BlockStatement | JSXCodeBlock): ReturnStatement[] {
+	const returns: ReturnStatement[] = [];
+	walk(body, {
+		enter(node, path) {
+			if (node.type === 'ReturnStatement') returns.push(node);
+			if (is.Function(node) || is.Class(node) || node.type === 'ReturnStatement') path.skip();
+		},
+	});
+	return returns;
+}
+
+/** The expressions a function can return: those its own `return`s give, or the whole of a concise arrow's body. */
+export function returnedExpressions({ body }: FunctionNode): Expression[] {
+	if (!body) return [];
+	return body.type === 'BlockStatement'
+		? ownReturns(body).flatMap(({ argument }) => argument ?? [])
+		: [body];
 }
 
 // `false as boolean | 'mixed'` is the value `false` wearing a type. Every pass
@@ -121,9 +174,8 @@ export function isFunctionNode(node: Maybe<Node | AnyNode>): boolean {
 export function unwrapTypeAssertion<T extends Maybe<Node>>(
 	node: T,
 ): T extends Wrapper | TSInstantiationExpression ? Expression : T;
-export function unwrapTypeAssertion(node: AnyNode | undefined): AnyNode | undefined;
-export function unwrapTypeAssertion(node: Maybe<Node | AnyNode>): Maybe<Node | AnyNode> {
-	let current = node as Maybe<Node>;
+export function unwrapTypeAssertion(node: Maybe<Node>): Maybe<Node> {
+	let current = node;
 	while (is.Wrapper(current) || current?.type === 'TSInstantiationExpression')
 		current = current.expression;
 	return current;
