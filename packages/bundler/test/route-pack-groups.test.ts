@@ -604,6 +604,40 @@ test('tiering skips a pack split that saves less than a file costs', () => {
 	expect(groups.get('a-idle')).toBe('route:/a');
 });
 
+test("a tiny file the author imports with import() stays out of the landing, whatever else is deferred", () => {
+	const plan = (runtimeSize: number) =>
+		planRoutePackGroups({
+			modules: new Map([
+				['page', { dependencies: ['tools', 'runtime'], source: 'page', app: true, size: 4_000 }],
+				[
+					'tools',
+					{ dependencies: [], dynamicDependencies: ['panel', 'made'], source: 'tools', app: true, authored: true, size: 90 },
+				],
+				['panel', { dependencies: ['words', 'both'], source: 'panel', app: true, authored: true, size: 80 }],
+				['words', { dependencies: [], source: 'words', app: true, authored: true, size: 40 }],
+				['both', { dependencies: [], source: 'both', app: true, authored: true, size: 40 }],
+				['made', { dependencies: ['both'], source: 'made', app: true, size: 40 }],
+				['runtime', { dependencies: [], dynamicDependencies: ['capability'], source: 'runtime', size: 4_000 }],
+				['capability', { dependencies: [], source: 'capability', size: runtimeSize }],
+			]),
+			routes: new Map([['/page', ['page']]]),
+			closures: [
+				{
+					route: '/page',
+					consumers: [{ key: 'boot', kind: 'boot' as const, modules: ['page', 'tools', 'runtime'] }],
+				},
+			],
+		});
+	for (const runtimeSize of [40, 40_000]) {
+		const groups = plan(runtimeSize);
+		expect(isMarklessDeferredPack(groups.get('panel')), `panel beside ${runtimeSize}`).toBe(true);
+		expect(groups.get('words')).toBe(groups.get('panel'));
+	}
+	// Everything else that small is not worth a file, and takes along what it imports itself.
+	const small = plan(40);
+	for (const id of ['capability', 'made', 'both']) expect(isStartupPack(small.get(id)!), id).toBe(true);
+});
+
 test('first-use code some routes share joins the shared pack when its bytes cost less than a file', () => {
 	const size = (id: string) => (id === 'large' ? 40_000 : 100);
 	const modules = new Map<string, TierModule>(

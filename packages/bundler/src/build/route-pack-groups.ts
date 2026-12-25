@@ -82,6 +82,8 @@ export function planRoutePackGroups(input: {
 			readonly size?: number;
 			// App source, as opposed to framework or dependency code: it changes with nearly every deploy.
 			readonly app?: boolean;
+			// A file the author wrote, not one the compiler made from it: an app import() of it asks for it to load only there.
+			readonly authored?: boolean;
 			// A style module: its pack's one stylesheet is linked by every route loading the pack.
 			readonly stylesheet?: boolean;
 			// Never joins a pack that a route not reaching it loads.
@@ -287,11 +289,15 @@ export function planRoutePackGroups(input: {
 	const renderIds = planned.filter((id) => !firstUse.has(id) && !reveal.has(id) && render.has(id));
 	const deferRender = deferralPays(gzipKb(renderIds));
 	if (!deferRender) for (const id of renderIds) firstUse.set(id, render.get(id)!);
-	const idleIds = planned.filter(
+	let idleIds = planned.filter(
 		(id) => !firstUse.has(id) && !reveal.has(id) && !render.has(id),
 	);
-	const deferIdle = deferralPays(gzipKb(idleIds));
-	if (!deferIdle) for (const id of idleIds) firstUse.set(id, owners.get(id)!);
+	if (!deferralPays(gzipKb(idleIds))) {
+		// The author's import() is a request to load later, so its code stays out of the landing at any size.
+		const asked = authoredLazyCode(input.modules, new Set(idleIds));
+		for (const id of idleIds) if (!asked.has(id)) firstUse.set(id, owners.get(id)!);
+		idleIds = idleIds.filter((id) => asked.has(id));
+	}
 
 	const ownKey = (id: string, routes: ReadonlySet<string>) =>
 		`${routeKey(routes)}${input.modules.get(id)?.pageOwn ? OWN_MARK : ''}`;
@@ -358,7 +364,7 @@ export function planRoutePackGroups(input: {
 			for (const id of ids) groups.set(id, name);
 		}
 	}
-	if (deferIdle) {
+	if (idleIds.length > 0) {
 		const deferred = new Map<string, string[]>();
 		for (const id of idleIds) push(deferred, ownKey(id, owners.get(id)!), id);
 		const reachingRoutes = new Set([...deferred.keys()].flatMap(routesOf));
@@ -895,6 +901,32 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 	const values = map.get(key);
 	if (values) values.push(value);
 	else map.set(key, [value]);
+}
+
+/** The app code of `idle` that only an app module's import() of an authored file reaches. */
+function authoredLazyCode(
+	modules: Parameters<typeof planRoutePackGroups>[0]['modules'],
+	idle: ReadonlySet<string>,
+): Set<string> {
+	const asked = new Set<string>();
+	const pending: string[] = [];
+	for (const module of modules.values())
+		if (module.app)
+			for (const target of module.dynamicDependencies ?? [])
+				if (modules.get(target)?.authored) pending.push(target);
+	while (pending.length) {
+		const id = pending.pop()!;
+		const module = modules.get(id);
+		if (!module?.app || !idle.has(id) || asked.has(id)) continue;
+		asked.add(id);
+		pending.push(...module.dependencies, ...(module.dynamicDependencies ?? []));
+	}
+	// What the rest of the idle code imports statically goes where that code goes.
+	const beside = [...idle].filter((id) => !asked.has(id));
+	while (beside.length)
+		for (const dependency of modules.get(beside.pop()!)?.dependencies ?? [])
+			if (asked.delete(dependency)) beside.push(dependency);
+	return asked;
 }
 
 /**

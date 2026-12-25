@@ -22,6 +22,7 @@ import {
 	computeInteractionClosures,
 	interactionClosuresAsset,
 	type InteractionDemandSource,
+	isAuthoredLazyImport,
 	type RouteInteractionClosures,
 	type UnreachableChildren,
 } from './interaction-closures.ts';
@@ -141,6 +142,7 @@ export function nativePackingPlugins(
 						handler?: boolean;
 						size?: number;
 						app?: boolean;
+						authored?: boolean;
 						stylesheet?: boolean;
 						reExportsOnly?: boolean;
 						pageOwn?: boolean;
@@ -194,6 +196,7 @@ export function nativePackingPlugins(
 						reachedFrom: renderDataReachedFromQuery(id),
 						size: weighed.get(id)!.length,
 						app: isAppModule(id, root()),
+						authored: isAuthoredLazyImport(id),
 						stylesheet: isStylesheet?.(id) ?? false,
 						reExportsOnly: isReExportDoor(info),
 						pageOwn: isPageOwnRuntime(id),

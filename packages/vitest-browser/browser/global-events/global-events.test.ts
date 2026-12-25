@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
-import { dispatchRouteUpdate, startRouteUpdateRenderer } from '@markless/core/router';
+import { dispatchRouteUpdate } from '@markless/core/router';
+import { startRouteUpdateRenderer } from '@markless/router/client';
 import { cleanup, render, renderSSRPhased } from '../../src/index.ts';
 import { executedModules, renderProgressiveSSR, resetExecutedModules } from '../support/progressive-helpers.ts';
 import { App as EscapeDialog } from './escape-dialog.tsrx';
