@@ -17,7 +17,7 @@ import {
 } from './composite-reads.ts';
 import { readsShadowingRowItem } from './collect-repeat.ts';
 import { ifChainOf, isElseIfLink } from './if-chain.ts';
-import { inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
+import { bodyScopedSource, inlineNestedTemplateLocals, nestedLocalTest } from './render-local-inline.ts';
 import { propTestOf, startTestOf } from './prop-test.ts';
 import {
 	stateWriteInTemplateDiagnostic,
@@ -190,9 +190,6 @@ type TestSourceReader = (test: AnyNode, state: WalkState) => string | null;
 const nestedLocalSource = (test: AnyNode, state: WalkState) =>
 	inlineNestedTemplateLocals(test, state, state.currentKeyedRepeatScopeIds.length > 0);
 const namesNestedLocal = (test: AnyNode, state: WalkState) => nestedLocalSource(test, state) !== null;
-const evaluatedSource = (test: AnyNode, state: WalkState) =>
-	nestedLocalSource(test, state) ?? expressionSource(test, state.source);
-
 // Records @if/@switch sites as first-class branch records sharing the unified
 // document-order comment-anchor allocator with async boundaries. The
 // public-render plan gates which sites become reactive; ungated sites keep
@@ -284,7 +281,7 @@ function collectIfChainSite(node: AnyNode, state: WalkState): void {
 			.map((test, index) => `(${sourceOf(test, state)}) ? ${index} : `)
 			.join('')
 			.concat(String(chain.tests.length));
-	const indexSource = indexOf(evaluatedSource);
+	const indexSource = indexOf(bodyScopedSource);
 	state.graph.branchSites.push({
 		id: `branch-site:${state.nextBranchSiteId++}`,
 		kind: 'if',
@@ -345,7 +342,7 @@ function switchArmIndexTest(
 			.concat(String(fallback));
 	return {
 		testSource: discriminantSource,
-		armIndexSource: indexOf(evaluatedSource),
+		armIndexSource: indexOf(bodyScopedSource),
 		...armIndexTest(
 			[...(discriminant ? [discriminant] : []), ...tests.map(({ test }) => test)],
 			indexOf,
@@ -382,7 +379,7 @@ function armIndexTest(
 		readSources.push(...sources);
 	}
 	const minted = mintTemplateExpressionComputed(
-		indexOf(evaluatedSource),
+		indexOf(bodyScopedSource),
 		readSources,
 		state,
 		undefined,

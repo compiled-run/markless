@@ -14,9 +14,11 @@ import type { SemanticGraphDependency } from '../../artifacts.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
 import {
 	graphBindingMap,
+	graphMemberSource,
 	resolveGraphPath,
 	semanticAliasMap,
 } from '../../artifact-helpers/graph-paths.ts';
+import { patternIdentifiers } from './collect-aliases.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { isClassInstanceValue } from './collect-state.ts';
 import { collectExpressionReads, readRoot, resolvedSymbolAt } from './collect-expressions.ts';
@@ -28,6 +30,7 @@ import {
 	pureCompositeReadSources,
 	staticMemberName,
 	type CompositeReadOptions,
+	type GraphReadSource,
 } from './composite-reads.ts';
 import {
 	handlerReadsRenderLocalDiagnostic,
@@ -36,6 +39,7 @@ import {
 import { rebuiltLocalWrite } from './rebuilt-local-writes.ts';
 import { findSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { repeatRowBindsName } from './collect-repeat.ts';
+import { patternPaths } from './repeat-item-binding.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedModuleAst } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
@@ -92,8 +96,10 @@ export function inlineRenderLocals(
 		readonly inlineFunctions?: boolean;
 		// Only locals declared where this answers true are spliced; any other is left as written.
 		readonly inlineOnly?: (declarationStart: number) => boolean;
-		// A local that only renames a graph read is spliced too, for code its name is not in scope of.
+		// A row or arm local that only renames a graph read is spliced too, as its name is in scope of no render body.
 		readonly inlineAliases?: boolean;
+		// A slot of a row or arm: a function declared there is spliced, as nothing else could supply it.
+		readonly inlineNestedFunctions?: boolean;
 		// A `@catch (error)` binding is left free, for the caller to read from the boundary's error cell.
 		readonly catchErrors?: boolean;
 	} = {},
@@ -110,7 +116,8 @@ export function inlineRenderLocals(
 		leaveRowItems: options.leaveRowItems === true,
 		inlineFunctions: options.inlineFunctions === true,
 		inlineOnly: options.inlineOnly,
-		inlineAliases: options.inlineAliases === true,
+		inlineAliases: options.inlineAliases ?? !options.leaveCaptureOwned,
+		inlineNestedFunctions: options.inlineNestedFunctions === true,
 		catchErrors: options.catchErrors === true,
 	});
 	return 'source' in result
@@ -136,6 +143,7 @@ function inlineWithin(
 		readonly inlineFunctions: boolean;
 		readonly inlineOnly: ((declarationStart: number) => boolean) | undefined;
 		readonly inlineAliases: boolean;
+		readonly inlineNestedFunctions: boolean;
 		readonly catchErrors: boolean;
 	},
 ):
@@ -161,6 +169,7 @@ function inlineWithin(
 			const symbolId = name ? resolvedSymbolAt(semantic, candidate.start) : null;
 			if (name && symbolId !== null) {
 				const scopeId = semantic.bindings[symbolId]!.scope.id;
+				const renamesRead = semantic.scopes[scopeId]!.kind !== 'module' && readsGraph(name, state);
 				if (
 					semantic.scopes[scopeId]!.node.start >= region.start &&
 					semantic.scopes[scopeId]!.node.end <= region.end
@@ -199,7 +208,8 @@ function inlineWithin(
 					else refusal = { kind: 'row-item', name };
 				} else if (
 					semantic.scopes[scopeId]!.kind === 'module' ||
-					(!options.inlineAliases && readsGraph(name, state)) ||
+					(renamesRead &&
+						!(options.inlineAliases && inNestedTemplate(declarationStartOf(semantic, symbolId), state))) ||
 					(options.inlineOnly &&
 						!options.inlineOnly(
 							semantic.bindings[symbolId]!.declarations[0]?.start ?? -1,
@@ -207,8 +217,15 @@ function inlineWithin(
 				) {
 					freeNames.add(name);
 				} else {
-					const local = classifyLocal(symbolId, name, state, options.inlineFunctions);
-					if (local.kind === 'definition' && local.named && inlining.has(symbolId)) {
+					const local = classifyLocal(
+						symbolId,
+						name,
+						state,
+						options.inlineFunctions || options.inlineNestedFunctions,
+					);
+					if (renamesRead && local.kind !== 'definition') {
+						freeNames.add(name);
+					} else if (local.kind === 'definition' && local.named && inlining.has(symbolId)) {
 						// A function declaration is spliced as a named function expression, which binds its own name.
 					} else if (
 						local.kind === 'graph' ||
@@ -261,9 +278,16 @@ function inlineWithin(
 							new Set([...inlining, symbolId]),
 							options,
 						);
+						const value =
+							'source' in inner && local.pattern
+								? patternValue(name, inner.source, local.pattern, state)
+								: null;
 						if (!('source' in inner)) {
 							refusal = inner;
+						} else if (local.pattern && value === null) {
+							refusal = { kind: 'render-local', name };
 						} else {
+							const spliced = value ?? inner.source;
 							for (const free of inner.freeNames) {
 								freeNames.add(free);
 								splicedNames.add(free);
@@ -279,8 +303,8 @@ function inlineWithin(
 										? candidate.end
 										: candidate.start + name.length,
 								text: shorthand
-									? `${name}: (${inner.source})`
-									: `(${inner.source})`,
+									? `${name}: (${spliced})`
+									: `(${spliced})`,
 							});
 						}
 					}
@@ -307,6 +331,23 @@ function inlineWithin(
 			replacement.text +
 			text.slice(replacement.end - region.start);
 	return { source: text, freeNames };
+}
+
+// What a destructuring `const` gives one of its names, from the source of the value it takes apart.
+function patternValue(name: string, value: string, pattern: AnyNode, state: WalkState): string | null {
+	const path = patternPaths(pattern)?.find((alias) => alias.name === name)?.path;
+	if (path) return path.reduce((source, key) => graphMemberSource(source, key), `(${value})`);
+	let readsLocal = false;
+	const names = new Set(patternIdentifiers(pattern).map((identifier) => identifier.start));
+	const semantic = state.semantic();
+	walkNode(pattern, (candidate) => {
+		if (candidate.type !== 'Identifier' || typeof candidate.start !== 'number') return;
+		if (names.has(candidate.start)) return;
+		const symbolId = resolvedSymbolAt(semantic, candidate.start);
+		if (symbolId !== null && semantic.bindings[symbolId]!.scope.kind !== 'module') readsLocal = true;
+	});
+	// A default that names another local has no scope to read it from here.
+	return readsLocal ? null : `((${expressionSource(pattern, state.source)}) => ${name})(${value})`;
 }
 
 // `message` for the `error` of `(error as Error)?.message`.
@@ -366,16 +407,44 @@ export function inlineNestedTemplateLocals(
 	state: WalkState,
 	inlineAliases = false,
 ): string | null {
-	const scopes = nestedTemplateScopes(state);
-	if (scopes.length === 0) return null;
+	if (nestedTemplateScopes(state).length === 0) return null;
 	const inlined = inlineRenderLocals(node, state, {
 		leaveCaptureOwned: true,
 		leaveRowItems: true,
 		inlineAliases,
-		inlineOnly: (start) => scopes.some((scope) => start >= scope.start && start < scope.end),
+		inlineNestedFunctions: true,
+		inlineOnly: (start) => inNestedTemplate(start, state),
 	});
-	return inlined.kind === 'inlined' && inlined.definitions.length > 0 ? inlined.source : null;
+	return inlined.kind === 'inlined' && inlined.source !== expressionSource(node, state.source)
+		? inlined.source
+		: null;
 }
+
+/** An expression as the component's own body can evaluate it. */
+export const bodyScopedSource = (node: AnyNode, state: WalkState): string =>
+	inlineNestedTemplateLocals(node, state, true) ?? expressionSource(node, state.source);
+
+/** An expression naming row or arm locals that rename graph reads, spelled as those reads; null when it names none. */
+export function spliceNestedRenames(
+	node: AnyNode,
+	state: WalkState,
+): { readonly source: string; readonly reads: ReadonlyArray<GraphReadSource> } | null {
+	if (nestedTemplateScopes(state).length === 0) return null;
+	const inlined = inlineRenderLocals(node, state, {
+		leaveCaptureOwned: true,
+		leaveRowItems: true,
+		inlineAliases: true,
+		inlineOnly: (start) => inNestedTemplate(start, state),
+	});
+	if (inlined.kind !== 'inlined' || inlined.definitions.length === 0) return null;
+	return {
+		source: inlined.source,
+		reads: inlined.definitions.flatMap((definition) => collectGraphDependencies(definition, state)),
+	};
+}
+
+const inNestedTemplate = (start: number, state: WalkState) =>
+	nestedTemplateScopes(state).some((scope) => start >= scope.start && start < scope.end);
 
 /** The computed a branch follows when its tests name a const of an arm; a row decides its own branches as it renders. */
 export function nestedLocalTest(
@@ -384,7 +453,7 @@ export function nestedLocalTest(
 	state: WalkState,
 ): { readonly testComputedGraphNodeId?: string } {
 	if (state.currentKeyedRepeatScopeIds.length > 0 || state.currentSharedDefinitionId) return {};
-	const inlined = new Map(reads.map((read) => [read, inlineRenderLocals(read, state)]));
+	const inlined = new Map(reads.map((read) => [read, inlineRenderLocals(read, state, { inlineNestedFunctions: true })]));
 	const definitions: AnyNode[] = [];
 	for (const read of inlined.values()) {
 		if (read.kind !== 'inlined') return {};
@@ -638,6 +707,8 @@ export function liftArmRenderLocalValue(
 		state.currentSharedDefinitionId
 	)
 		return null;
+	const read = memberReadPath(expression);
+	if (read && readsGraphRoot(read, state)) return null;
 	const inlined = inlineRenderLocals(expression, state);
 	if (inlined.kind !== 'inlined') return null;
 	// A plain read already resolves to its graph node; a props-only composite has no other route a flip can rebuild from.
@@ -821,7 +892,7 @@ function readsGraph(name: string, state: WalkState): boolean {
 
 type LocalKind =
 	| { readonly kind: 'graph' | 'capture-owned' | 'row-binding' | 'opaque' }
-	| { readonly kind: 'definition'; readonly init: AnyNode; readonly named?: boolean };
+	| { readonly kind: 'definition'; readonly init: AnyNode; readonly named?: boolean; readonly pattern?: AnyNode };
 
 // What a component-body local is, from its declaration: a graph cell declared later in the
 // body, a value the capture pass owns, a @for row binding, a `const` definition to recompute,
@@ -868,6 +939,14 @@ function classifyDeclaration(
 ): LocalKind {
 	const semantic = state.semantic();
 	const declarationStart = semantic.bindings[symbolId]!.declarations[0]!.start;
+	const nested = inNestedTemplate(declarationStart, state);
+	// In a row or an arm, a `let` nothing writes after its declaration holds its first value, as a `const` does.
+	const fixed = (declaration: AnyNode) =>
+		declaration.kind === 'const' ||
+		nested &&
+		!semantic.bindings[symbolId]!.references.some(
+			(reference) => reference.isWrite && reference.node.start !== declarationStart,
+		);
 	let found: LocalKind | null = null;
 	walkNode(ownedModuleAst(state, state.source, state.filename), (candidate) => {
 		if (found) return;
@@ -889,20 +968,27 @@ function classifyDeclaration(
 		if (candidate.type !== 'VariableDeclaration') return;
 		for (const declarator of (candidate.declarations as AnyNode[] | undefined) ?? []) {
 			const id = declarator.id as AnyNode | undefined;
-			if (id?.start !== declarationStart) continue;
 			const init = unwrapTypeAssertion(declarator.init as AnyNode | undefined);
+			if (nested && id && id.type !== 'Identifier' && patternIdentifiers(id).some((name) => name.start === declarationStart)) {
+				found =
+					init && fixed(candidate)
+						? { kind: 'definition', init: declarator.init as AnyNode, pattern: id }
+						: { kind: 'opaque' };
+				continue;
+			}
+			if (id?.start !== declarationStart) continue;
 			found =
 				id.type !== 'Identifier' || !init
 					? { kind: 'opaque' }
 					: callsFrameworkApi(init, state)
 						? { kind: 'graph' }
-						: inlineFunctions && candidate.kind === 'const' && isFunctionNode(init)
+						: inlineFunctions && fixed(candidate) && isFunctionNode(init)
 							? { kind: 'definition', init }
 							: init.type === 'ArrowFunctionExpression' ||
 								  init.type === 'FunctionExpression' ||
 								  isClassInstanceValue(init, state.semantic)
 								? { kind: 'capture-owned' }
-								: candidate.kind === 'const'
+								: fixed(candidate)
 									? { kind: 'definition', init: declarator.init as AnyNode }
 									: { kind: 'opaque' };
 		}
