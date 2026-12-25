@@ -1039,9 +1039,8 @@ test('a CSR mount installs the reconcile plane only when the payload carries com
 // sync computed's re-derive) run on every resumed page, so if either wrote
 // `import('@markless/web/fns/roster-resume')` every app would emit its chunk -
 // and, because the preload planner is exhaustive over dynamic edges, fetch it.
-// Writing the specifier here instead keeps it out of a build whose payload has
-// no computed nodes, which is exactly a payload that can hold no roster
-// derivation. Measured on the music-player-ssr fixture: naming it from the
+// Writing the specifier here instead keeps it out of a build in which no
+// computed reads an element() roster, however many other computeds it has. Measured on the music-player-ssr fixture: naming it from the
 // runtime cost 1,423 gzip on page-load download, almost none of it code.
 test('the live-roster loader is named only where a roster derivation can exist', () => {
 	const withComputed = emitResumeModule({
@@ -1052,9 +1051,8 @@ test('the live-roster loader is named only where a roster derivation can exist',
 			computed: [{ graphNodeId: 'computed:rows', dependencies: [] }],
 		},
 	});
-	expect(withComputed).toContain(
-		"globalThis.__marklessRosterResume ??= () => import('@markless/web/fns/roster-resume');",
-	);
+	expect(withComputed).toContain('installMarklessDerivedReconcile();');
+	expect(withComputed).not.toContain('roster-resume');
 
 	expect(
 		emitResumeModule({
@@ -1081,14 +1079,14 @@ test('the live-roster loader is named only where a roster derivation can exist',
 
 	// A CSR mount evaluates no resume module, so its rows would never be
 	// renumbered without the same line on the client source module.
-	expect(emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: true })).toContain(
+	expect(emitSourceModule({ ...baseInput, directCsr: true, rosterDerivation: true })).toContain(
 		"globalThis.__marklessRosterResume ??= () => import('@markless/web/fns/roster-resume');",
 	);
 	expect(
-		emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: false }),
+		emitSourceModule({ ...baseInput, directCsr: true, hasComputedState: true }),
 	).not.toContain('roster-resume');
 	expect(
-		emitSourceModule({ ...baseInput, environment: 'server', hasComputedState: true }),
+		emitSourceModule({ ...baseInput, environment: 'server', rosterDerivation: true }),
 	).not.toContain('roster-resume');
 });
 
