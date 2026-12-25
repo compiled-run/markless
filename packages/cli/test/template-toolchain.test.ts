@@ -63,7 +63,7 @@ function unmetPeers(app: Manifest): string[] {
 	return unmet;
 }
 
-test('every starter format pins the vite-plus, vite alias, TypeScript 7 and content mapper the workspace checks with, and leaves nitro to the router', () => {
+test('every starter format pins the vite-plus, vite alias, and TypeScript 7 the workspace checks with, takes the compiler from the Markless release, and leaves nitro to the router', () => {
 	for (const format of ['node', 'bun']) {
 		const manifest = json(`../templates/formats/${format}/package.json`);
 		expect(manifest.dependencies['vite-plus'], format).toBe(root.devDependencies['vite-plus']);
@@ -72,9 +72,7 @@ test('every starter format pins the vite-plus, vite alias, TypeScript 7 and cont
 		expect(manifest.devDependencies.typescript, format).toBe(
 			typescript7.devDependencies.typescript,
 		);
-		expect(manifest.devDependencies['@tsrx/content-mapper'], format).toBe(
-			root.devDependencies['@tsrx/content-mapper'],
-		);
+		expect(manifest.devDependencies['@markless/compiler'], format).toBe('{{marklessVersion}}');
 	}
 });
 

@@ -146,14 +146,10 @@
 	},
 	"peerDependencies": {
 		"@markless/compiler": "workspace:^",
-		"@tsrx/content-mapper": "0.1.2",
 		"vite": "^8.2.2"
 	},
 	"peerDependenciesMeta": {
 		"@markless/compiler": {
-			"optional": true
-		},
-		"@tsrx/content-mapper": {
 			"optional": true
 		},
 		"vite": {
@@ -164,7 +160,6 @@
 		"@iconify/types": "^2.0.0",
 		"@markless/compiler": "workspace:*",
 		"@markless/vitest-browser": "workspace:*",
-		"@tsrx/content-mapper": "0.1.2",
 		"axe-core": "4.13.0",
 		"yuku": "^0.30.2",
 		"playwright": "1.64.1"

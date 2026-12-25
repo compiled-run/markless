@@ -50,7 +50,7 @@ test('a wrong prop from a .ts consumer fails the run against the real component 
 test('a .tsrx the compiler cannot parse fails the run instead of passing unchecked', () => {
 	const run = typecheck('unparsable');
 	expect(run.output).toContain(
-		"unparsable/broken.tsrx(5,2): error TSRX771000: TSRX1001: Unclosed tag '<button>'.",
+		"unparsable/broken.tsrx(5,3): error TS17002: Expected corresponding JSX closing tag for 'button'.",
 	);
 	expect(run.status).not.toBe(0);
 });

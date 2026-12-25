@@ -60,7 +60,7 @@ pnpm --dir packages/vitest-browser exec \
 
 ## `pnpm run typecheck` reads `.tsrx` files
 
-Plain `tsc` can't read `.tsrx` files. `pnpm run typecheck` runs TypeScript 7.1 with `--runExternalCode`, which lets it start `@tsrx/content-mapper` to read them, over the packages and `website/`:
+Plain `tsc` can't read `.tsrx` files. `pnpm run typecheck` runs TypeScript 7.1 with `--runExternalCode`, which lets it start `@markless/compiler` to read them, over the packages and `website/`:
 
 ```text
 packages/core/src/broken.tsrx(4,1): error TSRX771000: TSRX1001: Unclosed tag '<main>'. Expected '</main>' before end of template.

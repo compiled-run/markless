@@ -1,5 +1,5 @@
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsrx"] }],
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
 		"jsx": "preserve",

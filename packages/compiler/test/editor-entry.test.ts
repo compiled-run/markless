@@ -5,9 +5,8 @@ import { compileToVolarMappings } from '../src/editor.ts';
 
 const require = createRequire(import.meta.url);
 
-// @tsrx/content-mapper resolves the tsconfig `tsrx.compiler` declaration and requires this
-// subpath: the only seam through which it reaches the Markless compiler.
-test('the editor compiler entry compiles TSRX the way the content mapper reaches it', () => {
+// The TSRX language server resolves the tsconfig `tsrx.compiler` declaration and requires this subpath.
+test('the editor compiler entry compiles TSRX the way the TSRX language server reaches it', () => {
 	const entry = require('@markless/compiler/editor') as { compileToVolarMappings: typeof compileToVolarMappings };
 	const compiled = entry.compileToVolarMappings(
 		'export function App() @{ <span>ok</span> }',

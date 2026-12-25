@@ -16,20 +16,16 @@ export type LspPosition = { readonly line: number; readonly character: number };
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
-const upstreamMapper = { package: '@tsrx/content-mapper', extensions: ['.tsrx'] };
+const tsrxMapper = { package: '@markless/compiler', extensions: ['.tsrx'] };
 
-/**
- * A throwaway project whose tsconfig hands `.tsrx` to `@tsrx/content-mapper`, which compiles it
- * through `@markless/compiler/editor`, or whose only entry is the `contentMapper` it is given.
- */
+/** A throwaway project whose tsconfig hands `.tsrx`, or what `contentMapper` names, to `@markless/compiler`. */
 export function createEditorProject(
 	packages: Readonly<Record<string, string>> = {},
 	compilerOptions: Readonly<Record<string, unknown>> = {},
-	contentMapper: Readonly<Record<string, unknown>> = upstreamMapper,
+	contentMapper: Readonly<Record<string, unknown>> = tsrxMapper,
 ): string {
 	const project = mkdtempSync(join(tmpdir(), 'markless-ts7-editor-'));
 	const links: Record<string, string> = {
-		'@tsrx/content-mapper': join(repoRoot, 'node_modules/@tsrx/content-mapper'),
 		'@markless/compiler': join(repoRoot, 'packages/compiler'),
 		...packages,
 	};
@@ -42,7 +38,8 @@ export function createEditorProject(
 		join(project, 'tsconfig.json'),
 		JSON.stringify({
 			contentMappers: [contentMapper],
-			...(contentMapper === upstreamMapper && { tsrx: { compiler: '@markless/compiler/editor' } }),
+			// The TSRX language server finds the compiler here.
+			...(contentMapper === tsrxMapper && { tsrx: { compiler: '@markless/compiler/editor' } }),
 			compilerOptions: {
 				allowImportingTsExtensions: true,
 				jsx: 'preserve',

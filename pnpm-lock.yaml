@@ -76,9 +76,6 @@ importers:
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
-      '@tsrx/content-mapper':
-        specifier: 0.1.2
-        version: 0.1.2
       '@tsrx/oxc':
         specifier: 0.21.0
         version: 0.21.0(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
@@ -997,7 +994,7 @@ importers:
     devDependencies:
       '@tsrx/language-server':
         specifier: 0.6.3
-        version: 0.6.3(@tsrx/content-mapper@0.1.2)(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)
+        version: 0.6.3(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)
       html-element-attributes:
         specifier: 3.5.0
         version: 3.5.0
@@ -1062,9 +1059,6 @@ importers:
       '@markless/vitest-browser':
         specifier: workspace:*
         version: link:../../vitest-browser
-      '@tsrx/content-mapper':
-        specifier: 0.1.2
-        version: 0.1.2
       axe-core:
         specifier: 4.13.0
         version: 4.13.0
@@ -1382,9 +1376,6 @@ importers:
       '@markless/compiler':
         specifier: workspace:*
         version: link:../packages/compiler
-      '@tsrx/content-mapper':
-        specifier: 0.1.2
-        version: 0.1.2
       '@tsrx/yuku':
         specifier: 0.9.0
         version: 0.9.0
@@ -3075,9 +3066,6 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
-
-  '@tsrx/content-mapper@0.1.2':
-    resolution: {integrity: sha512-rLKHpF/9WtOl2LAc1LpQtWb2rQhmpiVs2r2Mlp4RyQ1KJVVvn+ivZlHOt/krIZmPm9IJHxjTV8Dqf9gSfOfqJQ==}
 
   '@tsrx/core@0.5.5':
     resolution: {integrity: sha512-22Eym4Dtxm1d4INJHT560WQC9cxKT/YWXKztM7utjzHLtVB8egSycFmFt3D9g01Tb6G4g7GiF5YpgCOexx15uA==}
@@ -6094,10 +6082,6 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@tsrx/content-mapper@0.1.2':
-    dependencies:
-      jsonc-parser: 3.3.1
-
   '@tsrx/core@0.5.5':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -6114,10 +6098,10 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript-eslint/types'
 
-  '@tsrx/language-server@0.6.3(@tsrx/content-mapper@0.1.2)(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)':
+  '@tsrx/language-server@0.6.3(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)':
     dependencies:
       '@tsrx/core': 0.5.5
-      '@tsrx/typescript-plugin': 0.6.3(@tsrx/content-mapper@0.1.2)(typescript@5.9.3)
+      '@tsrx/typescript-plugin': 0.6.3(typescript@5.9.3)
       '@volar/language-server': 2.4.32(typescript@5.9.3)
       jsonc-parser: 3.3.1
       volar-service-css: 0.0.70(@volar/language-service@2.4.32(typescript@5.9.3))
@@ -6184,14 +6168,13 @@ snapshots:
 
   '@tsrx/runtime@0.2.4': {}
 
-  '@tsrx/typescript-plugin@0.6.3(@tsrx/content-mapper@0.1.2)(typescript@5.9.3)':
+  '@tsrx/typescript-plugin@0.6.3(typescript@5.9.3)':
     dependencies:
       '@volar/language-core': 2.4.32
       '@volar/typescript': 2.4.32(typescript@5.9.3)
       jsonc-parser: 3.3.1
       resolve-pkg-maps: 1.0.0
     optionalDependencies:
-      '@tsrx/content-mapper': 0.1.2
       typescript: 5.9.3
 
   '@tsrx/yuku@0.9.0':

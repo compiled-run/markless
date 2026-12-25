@@ -108,7 +108,7 @@ jobs:
             - name: Validate the CI workflow structure
               run: node scripts/ci/check-workflow.mjs .github/workflows/ci.yml
 
-            # TypeScript 7.1 over the root and website/, reading .tsrx through @tsrx/content-mapper.
+            # TypeScript 7.1 over the root and website/, reading .tsrx through @markless/compiler.
             - name: Typecheck
               run: pnpm typecheck
 

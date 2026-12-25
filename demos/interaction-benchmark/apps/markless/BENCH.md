@@ -49,7 +49,7 @@ Run from `demos/interaction-benchmark/apps/markless` after `pnpm install` at the
 | Build (Node server) | `BENCHMARK_BUILD_ID=<id> pnpm run build` (runs `sync:check`, then `vp build`) writes `.output/` |
 | Serve | `pnpm run start` serves `node .output/server/index.mjs` on port 4410 |
 | Contract smoke | `pnpm run smoke` builds nothing. It starts `.output/server/index.mjs` on `PORT` (default 4410), checks raw SSR HTML and the endpoint, then runs every CONTRACT.md case with trusted Playwright input |
-| App typecheck | `pnpm run typecheck`, TypeScript 7.1 with `@tsrx/content-mapper` |
+| App typecheck | `pnpm run typecheck`, TypeScript 7.1 with `@markless/compiler` |
 | Vercel build | `pnpm run build:vercel` writes `.vercel/output` |
 | Vercel deploy | `vercel deploy --prebuilt --prod` after the Vercel build (see "Vercel production deployment") |
 

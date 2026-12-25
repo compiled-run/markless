@@ -98,7 +98,9 @@ export function Page() @{
 test('a half-typed @ block keeps the types of the rest of the file, and a broken file says where', async () => {
 	const halfTyped = open(`export function Half({ va§lue }: { value: string }) @{\n\t@\n\t<p>{value}</p>\n}\n`);
 	expect(await server.hoverText(halfTyped.file, halfTyped.position)).toContain('value: string');
-	expect(await server.diagnostics(halfTyped.file)).toEqual([]);
+	expect(await server.diagnostics(halfTyped.file)).toEqual([
+		expect.objectContaining({ code: 771000, severity: 1, line: 2, character: 1 }),
+	]);
 
 	const broken = open(`export function Broken() @{\n\t<main>\n\t\t<p>text</section>\n\t</main>§\n}\n`);
 	const errors = (await server.diagnostics(broken.file)).filter((item) => item.severity === 1);

@@ -445,7 +445,6 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	expect(packageJson.dependencies).not.toHaveProperty('nitro');
 	expect(Object.keys(packageJson.devDependencies ?? {}).toSorted()).toEqual([
 		'@markless/compiler',
-		'@tsrx/content-mapper',
 		'@tsrx/oxc',
 		'typescript',
 		'vite',
@@ -490,7 +489,7 @@ test('creates a minimal Markless Router app with TSRX pages and Nitro-backed dep
 	await expect(readFile(join(appRoot, 'tsconfig.json'), 'utf-8')).resolves.not.toContain('tsx');
 	await expect(exists(join(appRoot, 'pages/index.tsx'))).resolves.toBe(false);
 	expect(tsconfig.contentMappers).toEqual([
-		{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
+		{ package: '@markless/compiler', extensions: ['.tsrx'] },
 	]);
 	expect(tsconfig.tsrx?.compiler).toBe('@markless/compiler/editor');
 	// The content mapper hands TypeScript JSX; without a jsx setting every element is TS17004.
@@ -555,7 +554,7 @@ test('every starter type-checks exactly the files and folders it writes, with th
 			include: string[];
 		};
 		expect(tsconfig.contentMappers, starter).toEqual([
-			{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] },
+			{ package: '@markless/compiler', extensions: ['.tsrx'] },
 		]);
 		expect(tsconfig.tsrx, starter).toEqual({ compiler: '@markless/compiler/editor' });
 		expect(tsconfig.compilerOptions.plugins, starter).toBeUndefined();

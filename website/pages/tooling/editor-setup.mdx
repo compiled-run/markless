@@ -15,7 +15,7 @@ import EditorFigure from '../../components/figures/editor-setup/editor-figure.ts
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsrx"] }],
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	}
@@ -40,7 +40,7 @@ An app from `npm create markless` writes these lines into `tsconfig.json`:
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsrx"] }],
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	},
@@ -51,7 +51,7 @@ An app from `npm create markless` writes these lines into `tsconfig.json`:
 ```
 
 - `tsrx.compiler` tells the TSRX tools to read `.tsrx` files the Markless way, using the Markless compiler from `@markless/compiler`.
-- `contentMappers` sends every `.tsrx` file to `@tsrx/content-mapper`, so hovers, suggestions, errors and `.tsrx` imports work.
+- `contentMappers` sends every `.tsrx` file to `@markless/compiler`, so hovers, suggestions, errors and `.tsrx` imports work.
 - Page addresses inside `href` come from the route types that `npm run dev`, `npm run build` and `npm run typecheck` write.
 
 Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsrx` file shows nothing.
