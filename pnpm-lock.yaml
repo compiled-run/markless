@@ -50,9 +50,6 @@ patchedDependencies:
   '@async/witness@0.11.0':
     hash: 3ccdb1949b730ce7f878c7214c786271054af6d16a264e06bd521611bc10e822
     path: patches/@async__witness@0.11.0.patch
-  '@guidepup/virtual-screen-reader@0.32.1':
-    hash: 9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7
-    path: patches/@guidepup__virtual-screen-reader@0.32.1.patch
 
 importers:
 
@@ -69,7 +66,7 @@ importers:
         version: 0.19.1(@guidepup/guidepup@0.33.2)(@playwright/test@1.64.1)
       '@guidepup/virtual-screen-reader':
         specifier: 0.32.1
-        version: 0.32.1(patch_hash=9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7)
+        version: 0.32.1
       '@markless/compiler':
         specifier: workspace:*
         version: link:packages/compiler
@@ -5168,7 +5165,7 @@ snapshots:
       '@guidepup/guidepup': 0.33.2
       '@playwright/test': 1.64.1
 
-  '@guidepup/virtual-screen-reader@0.32.1(patch_hash=9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7)':
+  '@guidepup/virtual-screen-reader@0.32.1':
     dependencies:
       '@testing-library/dom': 10.4.1
       '@testing-library/user-event': 14.6.1(@testing-library/dom@10.4.1)

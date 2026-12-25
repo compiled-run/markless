@@ -12,6 +12,6 @@ export function marklessReportUnbuiltRow(repeat: ResumeKeyedRepeatRecord, rowKey
 	const key = typeof rowKey === 'string' ? JSON.stringify(rowKey) : String(rowKey);
 	const code = 'MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED';
 	console.error(
-		`${code}: the list @for (const ${repeat.itemName} of ${list}) cannot build a row in the browser for the new item with key ${key}, so that item is not on the page. The other rows still update. The build's warning for this list says what its row holds that cannot be built. https://markless.dev/errors/${code}`,
+		`${code}: the list @for (const ${repeat.itemName} of ${list}) cannot build a row in the browser for the new item with key ${key}, so that item is not on the page. The rows already on the page still move and leave with their items. The build's warning for this list says what its row holds that cannot be built. https://markless.dev/errors/${code}`,
 	);
 }
