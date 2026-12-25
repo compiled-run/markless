@@ -32,6 +32,7 @@ import {
 } from './event-current-target.ts';
 import type { OverlayFocusOriginHost } from './overlay-handoff.ts';
 import type {
+	ArmRegisteringRoot,
 	ResumeArmRegistration,
 	ElementHandleRegistry,
 	ResumeAsyncBoundaryRecord,
@@ -1087,7 +1088,6 @@ async function marklessLogInteraction(input: {
 	}
 }
 
-type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 type PressTurn = {
 	readonly entries: Set<ResumeArmRegistration>;
 	readonly started: Promise<void>;

@@ -10,6 +10,8 @@ export type ResumeArmRegistration = {
 	readonly settled: Promise<boolean>;
 	readonly holds: (node: unknown) => boolean;
 };
+// Arms whose content shows before their records do: a press inside one waits on it, and so does the wait for async content, whose tracker learns of a @try only here.
+export type ArmRegisteringRoot = { readonly __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
 // `element<T[]>()` answers every live element it is bound to, in document
 // order; every other handle answers the one element or undefined.
 export type ResumeElementHandleValue =

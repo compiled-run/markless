@@ -4,9 +4,9 @@ import type { ProtocolStatePayload } from '@markless/serializer';
 import type { AsyncBoundarySettleTracker } from './resume-async-wiring.ts';
 import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.ts';
 import type {
+	ArmRegisteringRoot,
 	ResumeArmRange,
 	ResumeArmRecordSet,
-	ResumeArmRegistration,
 	ResumeDispatchOptions,
 	ResumeDomElement,
 	ResumeDomEvent,
@@ -628,13 +628,11 @@ export function createResumeRuntime(
 		activateBehaviors: async (hostNodeId: string) =>
 			(await loadBehaviorRuntime()).activateBehaviors(hostNodeId),
 		whenAsyncBoundariesSettled: async () => {
-			// A @try inside a shown arm joins the tracker only once that arm has registered.
-			const root = input.root as { __marklessArmRegistering?: ReadonlySet<ResumeArmRegistration> };
-			do {
-				await Promise.all([...(root.__marklessArmRegistering ?? [])].map((arm) => arm.settled));
-				await settleTracker()?.whenAllSettled();
-			} while (root.__marklessArmRegistering?.size);
-			if (settleTracker()) await input.graph.flush();
+			for (const arm of (input.root as ArmRegisteringRoot).__marklessArmRegistering ?? []) await arm.settled;
+			const tracker = settleTracker();
+			if (!tracker) return;
+			await tracker.whenAllSettled();
+			await input.graph.flush();
 		},
 		holdPendingSettleCommits: (minVisibleMs: number) => {
 			settleTracker()?.holdSettleCommitsFor(minVisibleMs);
