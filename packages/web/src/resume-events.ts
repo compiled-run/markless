@@ -347,7 +347,7 @@ export function createEventWiring(input: {
 	readonly behaviorHostIdsForAncestors: (element: ResumeDomElement | undefined) => string[];
 	readonly delegatedTriggers?: ResumeRuntimeInput['delegatedTriggers'];
 	readonly asyncBoundaries?: () => Iterable<ResumeAsyncBoundaryRecord>;
-	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
+	readonly failEnclosingCatch?: (element: ResumeDomElement, error: unknown) => Promise<boolean | undefined>;
 }) {
 	const readHandle = marklessHandleFocusReader(input.elementHandles.get);
 	const eventRecords = new WeakMap<ResumeDomElement, Map<string, ResumeEventRecord>>();

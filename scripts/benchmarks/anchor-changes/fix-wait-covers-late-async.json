@@ -1,137 +1,103 @@
 {
 	"changes": [
 		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-async-wiring"
-			],
-			"delta": 190,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-commit-arm"
-			],
-			"delta": 95,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-runtime"
-			],
-			"delta": -74,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-csr",
-				"web/resume-runtime-start"
-			],
-			"delta": 10,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-csr",
-				"maxEmittedRuntimeGzipBytes",
-				"measured"
-			],
-			"delta": -5,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-async-wiring"
-			],
-			"delta": 190,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-commit-arm"
-			],
-			"delta": 95,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-runtime"
-			],
-			"delta": -74,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"modules",
-				"@fixtures/vite-plus",
-				"web/resume-runtime-start"
-			],
-			"delta": 10,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-plus",
-				"maxEmittedRuntimeGzipBytes",
-				"measured"
-			],
-			"delta": 21,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
-			"surface": "fixture-runtime",
-			"path": [
-				"walls",
-				"@fixtures/vite-plus",
-				"maxRuntimeChunkGzipBytes",
-				"measured"
-			],
-			"delta": 1,
-			"reason": "the wait for async content is in the code that wires a @try",
-			"date": "2026-12-25"
-		},
-		{
 			"surface": "perf-guards",
 			"path": [
 				"runtimeModules",
 				"web/resume-async-wiring"
 			],
-			"delta": 190,
-			"reason": "the wait for async content is in the code that wires a @try",
+			"delta": 206,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 206,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime"
+			],
+			"delta": 3,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime-start"
+			],
+			"delta": -29,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 206,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime"
+			],
+			"delta": 3,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime-start"
+			],
+			"delta": -29,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": -1,
+			"reason": "the wait for async content is in the code that wires a @try, which only a page that shows one loads",
 			"date": "2026-12-25"
 		}
 	]

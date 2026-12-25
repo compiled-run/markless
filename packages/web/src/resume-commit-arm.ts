@@ -290,8 +290,6 @@ function registerArmNow(
 		if (!element) throw armRecordHostMissingError(handle.hostNodeId, 'element handle');
 		deps.registerElementHandle(handle.hostNodeId, handle, element);
 	}
-	// The wait for async content reaches a @try only through its wiring, whose failed load the step below reports.
-	if (update.armRecords.asyncBoundaries?.length) void deps.asyncBoundaryWiring?.()?.catch(() => {});
 	deferred.steps.push(async () => {
 		if (deps.addBehaviors && materialized.behaviors.length) {
 			const byHost = new Map<string, ResumeBehaviorRecord[]>();

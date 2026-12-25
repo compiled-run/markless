@@ -105,17 +105,6 @@ export type RowComponentMintHost = {
 	readonly disposed?: () => boolean;
 };
 
-const NO_RECORDS: ResumeArmRecordSet = { locators: [], events: [], behaviors: [], elementHandles: [] };
-// The wait for async content reaches a row's @try only through its wiring, so that starts loading before the row is placed.
-export function startRowTryWiring(host: RowComponentMintHost, view: Pick<ProtocolViewPayload, 'asyncBoundaries'>): void {
-	if (!view.asyncBoundaries.length) return;
-	// The row's registration awaits the same load and reports its failure.
-	void host
-		.armRegistrationDeps(NO_RECORDS)
-		.then((deps) => deps.asyncBoundaryWiring?.())
-		.catch(() => {});
-}
-
 export type MintedRow = {
 	readonly rowRoot: ResumeRowRoot;
 	readonly nodes: ReadonlyArray<ResumeDomNode>;
@@ -1383,7 +1372,6 @@ function placeMintedRow(input: ComponentRowInput, render: RenderedComponentRow):
 	// The child's locators and branch anchors index its OWN fragment, so they
 	// resolve against the child's nodes whether or not a wrapper holds them.
 	const elementsByHostId = resolveRowHosts(input.repeat, childNodes, rendered.view);
-	startRowTryWiring(input.registration, rendered.view);
 	const comments = rowComments(childNodes);
 	const branches = resolveRowBranches(input.repeat, comments, rendered.view);
 	const ranged = input.repeat.rowRange && wrapRowRange(input.parent, childNodes);
@@ -1430,7 +1418,6 @@ function placeMintedChild(
 	assertRowWidgetsResolved(input.repeat, rendered.state, input.enclosing);
 	const childNodes = parseRowNodes(input.parent, input.repeat, rendered.html);
 	const elementsByHostId = resolveRowHosts(input.repeat, childNodes, rendered.view);
-	startRowTryWiring(input.registration, rendered.view);
 	const comments = rowComments(childNodes);
 	const branches = resolveRowBranches(input.repeat, comments, rendered.view);
 	const row: MintedRow = {

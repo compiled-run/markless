@@ -21,7 +21,6 @@ import {
 	rowComments,
 	rowKeyOf,
 	settledSymbol,
-	startRowTryWiring,
 	type RowComponentMintApi,
 	type RowComponentMintHost,
 	type RowWithoutArms,
@@ -137,7 +136,6 @@ export function marklessRowArmMint(
 		const range = armRange(row, repeat, branch);
 		if (!range?.end || !row.parentElement || host!.disposed?.()) return;
 		const nodes = content?.nodes ?? [];
-		startRowTryWiring(host!, (content?.rendered ?? NOTHING).view);
 		replaceArm(row, range, nodes);
 		rewire?.();
 		const committed = commitMintedRow(

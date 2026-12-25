@@ -7,7 +7,6 @@ import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
 import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
 import type {
-	ArmRegisteringRoot,
 	ResumeArmRecordSet,
 	ResumeAsyncBoundaryRecord,
 	ResumeDomElement,
@@ -111,8 +110,9 @@ export type AsyncBoundaryWiring = {
 	// A boundary an arm commit rendered: rewires it against its fresh anchors.
 	// `shown` names, per async read, the settled snapshot version the arm already shows.
 	readonly add: (boundary: ResumeAsyncBoundaryRecord, shown?: ReadonlyMap<string, unknown>) => void;
-	// Resolves once every @try the page shows has settled, also one whose arm is still registering.
+	// Resolves once every @try the page shows has settled.
 	readonly whenSettled: () => Promise<void>;
+	readonly holdSettleCommitsFor: (minVisibleMs: number) => void;
 	// A handler's rejection reaches the @catch around its element; false when none takes it.
 	readonly failEnclosingCatch: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
 };
@@ -300,10 +300,10 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 			wire(boundary, !settled, !settled, settled && shown ? new Map(shown) : undefined);
 		},
 		async whenSettled() {
-			for (const arm of (input.root as ArmRegisteringRoot).__marklessArmRegistering ?? []) await arm.settled;
 			await input.settleTracker?.whenAllSettled();
 			await input.graph.flush();
 		},
+		holdSettleCommitsFor: (minVisibleMs) => input.settleTracker?.holdSettleCommitsFor(minVisibleMs),
 		async failEnclosingCatch(element, error) {
 			return (await import('./fns/enclosing-catch.ts')).marklessFailEnclosingCatch(
 				input.asyncBoundariesById.values(),
@@ -347,6 +347,8 @@ export function startAsyncBoundaries(
 	const settleTracker = createAsyncBoundarySettleTracker({
 		boundaries: input.asyncBoundariesById.values(),
 	});
+	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
+		input.root.__marklessDebugSettledContent = settleTracker.hasSettledContent;
 	return {
 		settleTracker,
 		...wireAsyncBoundariesWithoutLoadingCapability({ ...input, settleTracker }),
