@@ -1,4 +1,4 @@
-import type { JSXForExpression, TemplateOutput } from '@tsrx/yuku';
+import type { JSXForExpression, TemplateOutput } from '@markless/yuku';
 import type { JSXChild, JSXElement, JSXFragment, Node, NodeType, Program } from 'yuku';
 import { is } from 'yuku/utils';
 import { fragmentAround } from '../../ast/fragment.ts';

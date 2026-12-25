@@ -4,7 +4,7 @@ export {
 	ResizableThumb as thumb,
 	resizableState,
 	resizableState as state,
-} from './resizable.tsrx';
+} from './resizable.tsui';
 export {
 	BIG_STEP,
 	FULL,

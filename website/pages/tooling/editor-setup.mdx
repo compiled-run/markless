@@ -1,28 +1,25 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import EditorFigure from '../../components/figures/editor-setup/editor-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import EditorFigure from '../../components/figures/editor-setup/editor-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
 
 # Editor setup
 
-<PageMeta time="2 min" assumes="reading-tsrx" />
+<PageMeta time="2 min" assumes="reading-tsui" />
 
-<Subtitle text="Your editor reads a .tsrx file with two pieces: an extension that colours it and TypeScript 7.1, which understands it." />
+<Subtitle text="Your editor reads a .tsui file with two pieces: an extension that colours it and TypeScript 7.1, which understands it." />
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	}
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }]
 }
 ```
 
-The **TSRX Syntax** extension colours the file and knows `@if` and `@{ }`. **TypeScript 7.1** adds hover types, suggestions and red lines. It reads `.tsrx` through the *content mapper* named here, a small program that turns each file into TypeScript.
+TSUI is TypeScript with user interface elements. The **TSUI** extension colours the file and knows `@if` and `@{ }`. **TypeScript 7.1** adds hover types, suggestions and red lines. It reads `.tsui` through the *content mapper* named here, a small program that turns each file into TypeScript.
 
 ## The extension colours, TypeScript understands
 
@@ -40,35 +37,33 @@ An app from `npm create markless` writes these lines into `tsconfig.json`:
 
 ```json title="tsconfig.json"
 {
-	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
-	"tsrx": {
-		"compiler": "@markless/compiler/editor"
-	},
+	"contentMappers": [{ "package": "@markless/compiler", "extensions": [".tsui"] }],
 	"compilerOptions": {
 		"jsx": "preserve"
 	}
 }
 ```
 
-- `tsrx.compiler` tells the TSRX tools to read `.tsrx` files the Markless way, using the Markless compiler from `@markless/compiler`.
-- `contentMappers` sends every `.tsrx` file to `@tsrx/content-mapper`, so hovers, suggestions, errors and `.tsrx` imports work.
+- `contentMappers` sends every `.tsui` file to the Markless compiler, `@markless/compiler`, so hovers, suggestions, errors and `.tsui` imports work.
+- `jsx` tells TypeScript to accept the elements the compiler hands it.
 - Page addresses inside `href` come from the route types that `npm run dev`, `npm run build` and `npm run typecheck` write.
 
-Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsrx` file shows nothing.
+Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsui` file shows nothing.
 
 ## Each editor finds the pieces its own way
 
-- **VS Code, Cursor or Windsurf.** Install [TSRX Syntax for VS Code](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin) from the Marketplace. Cursor, Windsurf and other VS Code forks install it [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin). The app's `.vscode/extensions.json` recommends it, so the editor offers it when you open the folder.
+- **VS Code.** Install [TSUI](https://marketplace.visualstudio.com/items?itemName=compiled.tsui) from the Marketplace. The app's `.vscode/extensions.json` recommends it, so the editor offers it when you open the folder.
 - **VS Code** also needs [TypeScript (Native Preview)](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview), which runs TypeScript 7. The app recommends it too, and its `.vscode/settings.json` turns it on. When VS Code asks to use the workspace's TypeScript and to run external code, allow both: the content mapper is that code.
-- **Zed.** Nothing to install. The app's `.zed/settings.json` installs the TSRX extension, which colours the file. Zed can't run TypeScript 7 on `.tsrx` files yet.
+- **Cursor or Windsurf.** They install from Open VSX, where TSUI isn't published yet.
+- **Zed.** There's no extension for `.tsui` files yet, so they open as plain text.
 - **Any other editor** that runs TypeScript 7.1's own language server (`tsc --lsp --stdio`) reads the same `tsconfig.json` lines.
 
 ```bash
-code --install-extension TSRX.tsrx-vscode-plugin
+code --install-extension compiled.tsui
 code --install-extension TypeScriptTeam.native-preview
 ```
 
-That installs both extensions from a terminal. If you have the older `ripple-ts.ripple-ts-vscode-plugin` installed, uninstall it, or the two fight over `.tsrx` files.
+That installs both extensions from a terminal.
 
 ## What TypeScript 7.1 can't do yet
 
@@ -80,7 +75,5 @@ Markless needs TypeScript 7.1; TypeScript 5.9 isn't supported. Hover, go to defi
 - An auto-import that adds a new `import` line ([microsoft/TypeScript#64119](https://github.com/microsoft/TypeScript/issues/64119)).
 - Rename, in some files ([microsoft/TypeScript#63879](https://github.com/microsoft/TypeScript/issues/63879)).
 - Find File References and Go to Source Definition.
-
-[tsrx-org/tsrx#136](https://github.com/tsrx-org/tsrx/issues/136) tracks every known gap.
 
 [Type checking](/tooling/type-checking) shows the errors TypeScript catches.

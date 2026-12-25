@@ -177,6 +177,7 @@ const buildOrder: PackUserConfig[] = [
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
 			'content-mapper': './src/content-mapper/host.ts',
+			'source-files': './src/source-files.ts',
 		},
 		// The markup types behind `./jsx-runtime`.
 		copy: [
@@ -303,7 +304,10 @@ export default defineConfig({
 						'scripts/experiments/**/results/**',
 						...NATIVE_WEB_TESTS,
 					],
-					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
+					globalSetup: [
+						'scripts/test-utils/run-temp-dir.ts',
+						'scripts/test-utils/browser-broker-setup.ts',
+					],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
 						// CI's unit budget splits its memory peak by test file.

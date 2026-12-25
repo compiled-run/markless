@@ -1,0 +1,8 @@
+import Frame from './frame.tsui';
+import Seats from './seats.tsui';
+
+export default function FramedSeats() @{
+	<Frame>
+		<Seats />
+	</Frame>;
+}

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRPhased } from '../src/index.ts';
-import HiddenOrchard from './fixtures/chained-async-orchard-hidden.tsrx';
+import HiddenOrchard from './fixtures/chained-async-orchard-hidden.tsui';
 
 afterEach(() => cleanup());
 

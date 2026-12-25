@@ -3,27 +3,27 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_PARSE_ERROR',
-	title: 'A .tsrx file does not parse',
+	title: 'A .tsui file does not parse',
 	area: 'build',
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'Markless could not read a .tsrx file.',
+	description: 'Markless could not read a .tsui file.',
 	printed: [
-		'MARKLESS_PARSE_ERROR: <message> (@tsrx/yuku reported: <message>)',
-		'The source could not enter the Markless compiler because the @tsrx/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
-		'Check the TSRX syntax rules at https://tsrx.dev/specification and rewrite this source into supported TSRX syntax.',
-		'MARKLESS_PARSE_ERROR: @tsrx/yuku reported: <message>',
-		'The source could not enter the Markless compiler because the @tsrx/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
-		'Check the TSRX syntax rules at https://tsrx.dev/specification and rewrite this source into supported TSRX syntax.',
+		'MARKLESS_PARSE_ERROR: <message> (@markless/yuku reported: <message>)',
+		'The source could not enter the Markless compiler because the @markless/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
+		'Rewrite the source at this place so that it follows the rules at https://markless.dev/start/reading-tsui.',
+		'MARKLESS_PARSE_ERROR: @markless/yuku reported: <message>',
+		'The source could not enter the Markless compiler because the @markless/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
+		'Rewrite the source at this place so that it follows the rules at https://markless.dev/start/reading-tsui.',
 		'https://markless.dev/errors/MARKLESS_PARSE_ERROR',
 	],
 	structured: true,
-	why: 'The source could not enter the Markless compiler because the @tsrx/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
+	why: 'The source could not enter the Markless compiler because the @markless/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
 	suggestion:
-		'Check the TSRX syntax rules at https://tsrx.dev/specification and rewrite this source into supported TSRX syntax.',
+		'Rewrite the source at this place so that it follows the rules at https://markless.dev/start/reading-tsui.',
 	guide: {
-		summary: 'Markless could not read a .tsrx file.',
+		summary: 'Markless could not read a .tsui file.',
 		what: [
 			{
 				id: 's0',
@@ -37,8 +37,8 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's1',
-				text: 'reading a .tsrx file',
-				href: '/start/reading-tsrx',
+				text: 'reading a .tsui file',
+				href: '/start/reading-tsui',
 			},
 			{
 				id: 's2',

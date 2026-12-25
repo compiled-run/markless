@@ -19,7 +19,7 @@ import {
 } from '../src/source-module.ts';
 
 const baseInput = {
-	filename: '/workspace/app/src/App.tsrx',
+	filename: '/workspace/app/src/App.tsui',
 	payloadId: 'virtual:markless:payload',
 	resolverId: 'virtual:markless:resolver',
 	environment: 'client' as const,
@@ -299,7 +299,7 @@ test('emitResumeModule derives prerender records from linked render data on dema
 	// handoff runs on every event, so the derive belongs inside the cache.
 	expect(resumeCode).toContain('handoff.root.__marklessFullResumeRuntime ??=');
 	expect(resumeCode).not.toContain('resumeFromPayloadDocument');
-	expect(resumeCode).not.toContain('App.tsrx');
+	expect(resumeCode).not.toContain('App.tsui');
 	expect(resumeCode).not.toContain('marklessPrerenderPage');
 });
 
@@ -579,7 +579,7 @@ test('emitSourceModule carries compiled inline variants only on server artifacts
 test('composed pages resolve scalar hosts only through served locators', () => {
 	const input = scalarResumeInput();
 	(input as { symbolRoutes: unknown }).symbolRoutes = [
-		{ prefix: 'c0:', importSource: './child.tsrx' },
+		{ prefix: 'c0:', importSource: './child.tsui' },
 	];
 	const resumeCode = emitResumeModule(input as Parameters<typeof emitResumeModule>[0]);
 	// Compiled indices live in the page's own coordinates, not the composed container's.
@@ -926,7 +926,7 @@ test('rewriteSymbolModuleExport renames async handler exports too', () => {
 });
 
 test('symbolVirtualModuleSourceFile reads back the source file symbolVirtualModuleId baked in', () => {
-	const filename = '/workspace/app/pages/r/[repo]/index.tsrx';
+	const filename = '/workspace/app/pages/r/[repo]/index.tsui';
 	const id = symbolVirtualModuleId(filename, 'symbol:4');
 	expect(symbolVirtualModuleSourceFile(id)).toBe(filename);
 	// Rolldown-resolved module ids (chunk.moduleIds) carry a leading \0.
@@ -934,13 +934,13 @@ test('symbolVirtualModuleSourceFile reads back the source file symbolVirtualModu
 });
 
 test('symbolVirtualModuleSourceFile rejects non-symbol and malformed virtual ids', () => {
-	expect(symbolVirtualModuleSourceFile('/workspace/app/pages/index.tsrx')).toBeNull();
+	expect(symbolVirtualModuleSourceFile('/workspace/app/pages/index.tsui')).toBeNull();
 	expect(
-		symbolVirtualModuleSourceFile('virtual:markless:resume:%2Fapp%2Fpages%2Findex.tsrx'),
+		symbolVirtualModuleSourceFile('virtual:markless:resume:%2Fapp%2Fpages%2Findex.tsui'),
 	).toBeNull();
 	expect(symbolVirtualModuleSourceFile('virtual:markless:symbol:no-symbol-id')).toBeNull();
 	expect(
-		symbolVirtualModuleSourceFile('virtual:markless:symbol:%2Fapp.tsrx:symbol:extra'),
+		symbolVirtualModuleSourceFile('virtual:markless:symbol:%2Fapp.tsui:symbol:extra'),
 	).toBeNull();
 });
 
@@ -1302,7 +1302,7 @@ const COMPONENT_ROW_DEMAND = [
 test('the component-row loader names the bridge and nothing page-specific', () => {
 	const emitted = emitResumeModule({
 		...baseInput,
-		renderDataId: '\0markless:render-data:page.tsrx',
+		renderDataId: '\0markless:render-data:page.tsui',
 		runtimeDemandMap: repeatDemandMap(COMPONENT_ROW_DEMAND),
 	});
 
@@ -1325,27 +1325,27 @@ test('every page writes a byte-identical component-row loader', () => {
 			.filter((line) => line.includes('RowMint') || line.includes('row-component-mint'))
 			.join('\n');
 
-	expect(loaderOf('\0markless:render-data:first.tsrx')).toBe(
-		loaderOf('\0markless:render-data:second.tsrx'),
+	expect(loaderOf('\0markless:render-data:first.tsui')).toBe(
+		loaderOf('\0markless:render-data:second.tsui'),
 	);
 });
 
 test('the resume handoff carries this page render data to the runtime, lazily', () => {
 	const emitted = emitResumeModule({
 		...baseInput,
-		renderDataId: '\0markless:render-data:page.tsrx',
+		renderDataId: '\0markless:render-data:page.tsui',
 		runtimeDemandMap: repeatDemandMap(COMPONENT_ROW_DEMAND),
 	});
 
 	expect(emitted).toContain(
-		"renderData: () => import('\0markless:render-data:page.tsrx').then((data) => data.marklessPrerenderData),",
+		"renderData: () => import('\0markless:render-data:page.tsui').then((data) => data.marklessPrerenderData),",
 	);
 });
 
 // Render data is imported statically elsewhere; a lazy import of the same module would not split it.
 test('lazy render-data loads name the export-star entry, never the render data itself', () => {
-	const renderDataId = '\0markless:render-data:page.tsrx';
-	const lazyRenderDataId = '\0markless:render-data-entry:page.tsrx';
+	const renderDataId = '\0markless:render-data:page.tsui';
+	const lazyRenderDataId = '\0markless:render-data-entry:page.tsui';
 	const rows = emitResumeModule({
 		...baseInput,
 		renderDataId,
@@ -1363,15 +1363,15 @@ test('lazy render-data loads name the export-star entry, never the render data i
 test('a prerendered page hands its already-bound surface over', () => {
 	const emitted = emitResumeModule({
 		...baseInput,
-		prerenderDataId: '\0markless:render-data:page.tsrx',
-		renderDataId: '\0markless:render-data:page.tsrx',
+		prerenderDataId: '\0markless:render-data:page.tsui',
+		renderDataId: '\0markless:render-data:page.tsui',
 		needsFullResume: true,
 		runtimeDemandMap: repeatDemandMap(COMPONENT_ROW_DEMAND),
 	});
 
 	expect(emitted).toContain('renderData: () => marklessPrerenderData,');
 	expect(emitted).toContain(
-		"import { marklessPrerenderData } from '\0markless:render-data:page.tsrx';",
+		"import { marklessPrerenderData } from '\0markless:render-data:page.tsui';",
 	);
 });
 
@@ -1379,7 +1379,7 @@ test('a page with no component row carries no render-data handoff field', () => 
 	expect(
 		emitResumeModule({
 			...baseInput,
-			renderDataId: '\0markless:render-data:page.tsrx',
+			renderDataId: '\0markless:render-data:page.tsui',
 			runtimeDemandMap: repeatDemandMap(['web/repeat-runtime', 'web/resume-keyed-repeats']),
 		}),
 	).not.toContain('renderData:');
@@ -1481,7 +1481,7 @@ test('a CSR-only build brands its inert non-root part too', () => {
 test('emitResumeModule leaves a page with no component row byte-identical', () => {
 	const reorderOnly = emitResumeModule({
 		...baseInput,
-		renderDataId: '\0markless:render-data:page.tsrx',
+		renderDataId: '\0markless:render-data:page.tsui',
 		runtimeDemandMap: repeatDemandMap(['web/repeat-runtime', 'web/resume-keyed-repeats']),
 	});
 
@@ -1518,7 +1518,7 @@ test('the payload module ships the demand map without the pack planner first-use
 test('served-only scalar dispatch never substitutes the compiled initial value for a missing served cell', () => {
 	const input = scalarResumeInput();
 	(input as { symbolRoutes: unknown }).symbolRoutes = [
-		{ prefix: 'c0:', importSource: './child.tsrx' },
+		{ prefix: 'c0:', importSource: './child.tsui' },
 	];
 	const resumeCode = emitResumeModule(input as Parameters<typeof emitResumeModule>[0]);
 	expect(resumeCode).toContain(

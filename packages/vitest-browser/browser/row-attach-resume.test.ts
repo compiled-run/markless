@@ -3,14 +3,14 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { resetRowAttachLog, rowAttachLog } from './fixtures/row-attach-log.ts';
-import { App as InlineArrow } from './fixtures/row-attach-arrow.tsrx';
-import { App as ArrowItem } from './fixtures/row-attach-arrow-item.tsrx';
-import { App as PropRows } from './fixtures/row-attach-prop.tsrx';
-import { App as ConstantArg } from './fixtures/row-attach-constant.tsrx';
-import { App as ItemInput } from './fixtures/row-attach-item-input.tsrx';
-import { App as NamedFunction } from './fixtures/row-attach-named.tsrx';
-import { App as ReadsRow } from './fixtures/row-attach-reads-row.tsrx';
-import { App as SharedRows } from './fixtures/row-attach-shared.tsrx';
+import { App as InlineArrow } from './fixtures/row-attach-arrow.tsui';
+import { App as ArrowItem } from './fixtures/row-attach-arrow-item.tsui';
+import { App as PropRows } from './fixtures/row-attach-prop.tsui';
+import { App as ConstantArg } from './fixtures/row-attach-constant.tsui';
+import { App as ItemInput } from './fixtures/row-attach-item-input.tsui';
+import { App as NamedFunction } from './fixtures/row-attach-named.tsui';
+import { App as ReadsRow } from './fixtures/row-attach-reads-row.tsui';
+import { App as SharedRows } from './fixtures/row-attach-shared.tsui';
 
 beforeEach(() => resetRowAttachLog());
 afterEach(() => cleanup());

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import FlatPage from './fixtures/kir-flat-page.tsrx';
-import LoopPage from './fixtures/kir-loop-page.tsrx';
-import TwoPage from './fixtures/kir-two-page.tsrx';
+import FlatPage from './fixtures/kir-flat-page.tsui';
+import LoopPage from './fixtures/kir-loop-page.tsui';
+import TwoPage from './fixtures/kir-two-page.tsui';
 
 /**
  * Defects 75 and 78, reproduced without a family in sight.

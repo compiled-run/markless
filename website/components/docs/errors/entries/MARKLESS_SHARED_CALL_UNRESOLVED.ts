@@ -12,13 +12,13 @@ export const entry: ErrorEntry = {
 	printed: [
 		'MARKLESS_SHARED_CALL_UNRESOLVED: `<callSource>` reaches no shared() definition. <resolves>',
 		'A call the compiler cannot resolve to a shared() definition creates no graph instance, so every read of it would render a dead value and every write would go nowhere — silently, at runtime.',
-		"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsrx` with nothing re-exporting it; after: `export { famState as state } from './fam.tsrx';` in the family index, so `fam.state()` names it.",
+		"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsui` with nothing re-exporting it; after: `export { famState as state } from './fam.tsui';` in the family index, so `fam.state()` names it.",
 		'https://markless.dev/errors/MARKLESS_SHARED_CALL_UNRESOLVED',
 	],
 	structured: true,
 	why: 'A call the compiler cannot resolve to a shared() definition creates no graph instance, so every read of it would render a dead value and every write would go nowhere — silently, at runtime.',
 	suggestion:
-		"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsrx` with nothing re-exporting it; after: `export { famState as state } from './fam.tsrx';` in the family index, so `fam.state()` names it.",
+		"Export the definition from the module this call names, and compile that module in this build. Before: `export const famState = shared(() => ..., { scope: 'subtree' })` in `fam.tsui` with nothing re-exporting it; after: `export { famState as state } from './fam.tsui';` in the family index, so `fam.state()` names it.",
 	sources: [
 		{
 			id: 'f0',

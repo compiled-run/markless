@@ -54,7 +54,7 @@ export type Sketch = 'values' | 'steps';
 /** What each sketch shows, in plain words, for its caption and the live region. */
 export const SKETCH_SAID: Record<Sketch, string> = {
 	values:
-		"On the left, four lines of guest-list.tsrx on a paper slip, each pair of braces drawn as an empty socket. On the right, a sketched phone showing the list. Arrows carry each value to its spot: the class value lands as a bold, highlighted style on Ada's row labelled host, {name} lands as the names Ada and Grace, and {clear} lands on the Clear button as a pointing hand ready to click.",
+		"On the left, four lines of guest-list.tsui on a paper slip, each pair of braces drawn as an empty socket. On the right, a sketched phone showing the list. Arrows carry each value to its spot: the class value lands as a bold, highlighted style on Ada's row labelled host, {name} lands as the names Ada and Grace, and {clear} lands on the Clear button as a pointing hand ready to click.",
 	steps:
 		'Three index cards, read top to bottom with numbers 1, 2 and 3: let guests, const clear, and the section element. Cards 1 and 2 leave nothing on the page. Card 3, the element, is lifted off the stack and placed on a sketched phone as what shows up: Ada, Grace and a Clear button.',
 };

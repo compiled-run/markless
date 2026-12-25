@@ -11,7 +11,7 @@ const WAIT = { timeoutMs: 10_000 };
 
 export default box(
 	{
-		name: 'router app preview: scoped TSRX style reaches first paint inside the HTML',
+		name: 'router app preview: scoped TSUI style reaches first paint inside the HTML',
 		tags: ['router', 'build', 'preview', 'browser', 'styles'],
 		modes: ['build', 'preview'],
 	},

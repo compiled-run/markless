@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderStream } from '../../src/index.ts';
-import Deep from './deep.tsrx';
-import Direct from './direct.tsrx';
-import Framed from './framed.tsrx';
+import Deep from './deep.tsui';
+import Direct from './direct.tsui';
+import Framed from './framed.tsui';
 import { asked, resetNotes } from './load.ts';
-import Opened from './opened.tsrx';
-import Bag from './bag.tsrx';
-import Rows from './rows.tsrx';
-import ServedOpen from './served-open.tsrx';
+import Opened from './opened.tsui';
+import Bag from './bag.tsui';
+import Rows from './rows.tsui';
+import ServedOpen from './served-open.tsui';
 
 // A child's async value reads the page's `params.id` and a `url` search value it was handed. Every re-run in
 // the browser (a state write, a save's reload, a new route) reads what the first run read, wherever the child

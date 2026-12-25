@@ -26,7 +26,7 @@ Each case verifies byte-identical output against its expected body before report
 pnpm --dir demos/benchmarks bench -- streaming-ssr
 ```
 
-This benchmark measures production `renderToStream` behavior for ten TSRX async cards. The deterministic `staggered` case resolves cards at five-millisecond intervals through 50 milliseconds and records shell latency, first nonempty chunk latency, and total completion latency. The `all-fast` case resolves every card after about one millisecond and also reports renders per second. Full runs use five warmups and 30 timed renders per case.
+This benchmark measures production `renderToStream` behavior for ten TSUI async cards. The deterministic `staggered` case resolves cards at five-millisecond intervals through 50 milliseconds and records shell latency, first nonempty chunk latency, and total completion latency. The `all-fast` case resolves every card after about one millisecond and also reports renders per second. Full runs use five warmups and 30 timed renders per case.
 
 Correctness gates verify final HTML, chunk order, card content, and total bytes. Markless has a fixed ten-millisecond first-flush deadline, so boundaries resolved before the deadline render in the shell. Chunk count and total bytes are recorded exactly as emitted as framework-specific metadata.
 
@@ -48,7 +48,7 @@ Status: GREEN. The production build and ten-level async data path pass their rou
 pnpm --dir demos/benchmarks bench -- async-waterfall
 ```
 
-This benchmark measures ten flat TSRX async boundary sites backed by a nested dependency chain of ten `computed(async ...)` nodes. Every node waits a fixed 16 milliseconds. A full run collects ten independent cold samples: each sample uses a fresh page and SSR render, dispatches one real root-state action, waits until the deepest boundary commits `L9:v1`, then measures a second update ending at `L9:v2`.
+This benchmark measures ten flat TSUI async boundary sites backed by a nested dependency chain of ten `computed(async ...)` nodes. Every node waits a fixed 16 milliseconds. A full run collects ten independent cold samples: each sample uses a fresh page and SSR render, dispatches one real root-state action, waits until the deepest boundary commits `L9:v1`, then measures a second update ending at `L9:v2`.
 
 The cold `ssr_resume_first_dispatch_ms` metric includes resume, first dispatch, all ten dependent settlements, and the deepest DOM commit. The benchmark also reports `update_deepest_boundary_ms` and a waterfall factor against the 160-millisecond serial floor. Gates require exactly ten boundaries, deepest values `L9:v0`, `L9:v1`, and `L9:v2`, no failed arms, a complete bundle-graph preload plan, no undeclared requests, and no code request during the first-dispatch window. Passing runs write `async-waterfall-analyzer-verdict.json`.
 
@@ -72,7 +72,7 @@ pnpm --dir demos/benchmarks bench -- memo-wall
 
 This benchmark measures two deterministic 1,000-row keyed tables across mount, equal-parent-write, one-row-change, and fan-out operations. Full runs use five warmups, twenty timed samples, ten repetitions for equal and one-row writes, five fan-out repetitions, a five-millisecond yield, and browser garbage collection before each sample.
 
-Fixture counters and DOM observations require equal writes to produce zero computed evaluations and zero mutations, one-row writes to touch exactly one Row-to-Inner-to-Leaf chain and three text nodes, and each fan-out write to produce exactly 3,000 text writes in one branch with zero work in the other. Sampled cells must satisfy `inner === value + 1` and the expected leaf value after every operation. The row-data fan-out is not context semantics: compiled TSRX does not yet support the intended `shared()` shape, and expression bindings inside keyed rows remain restricted to the proven precomputed-field form. Timed windows permit zero requests, and the receipt contains MLA-I2-NETWORK and MLA-EXT-MEMO-GATES.
+Fixture counters and DOM observations require equal writes to produce zero computed evaluations and zero mutations, one-row writes to touch exactly one Row-to-Inner-to-Leaf chain and three text nodes, and each fan-out write to produce exactly 3,000 text writes in one branch with zero work in the other. Sampled cells must satisfy `inner === value + 1` and the expected leaf value after every operation. The row-data fan-out is not context semantics: compiled TSUI does not yet support the intended `shared()` shape, and expression bindings inside keyed rows remain restricted to the proven precomputed-field form. Timed windows permit zero requests, and the receipt contains MLA-I2-NETWORK and MLA-EXT-MEMO-GATES.
 
 ## Dbmon
 
@@ -120,7 +120,7 @@ Rolldown module provenance assigns modules under each fixture source root to app
 pnpm --dir demos/benchmarks bench -- codegen-size
 ```
 
-This benchmark measures compiler output for a fixed 14-file TSRX corpus covering events, component composition, keyed flow, dynamic classes, forms, async boundaries, `state()` and `computed()`, element handles, conditional and switch flow, spread attributes, nested markup, capture events, and multiple state writes. It compiles each file through the compiler package's main programmatic export and measures the direct client output when available, otherwise the CSR output, plus SSR output.
+This benchmark measures compiler output for a fixed 14-file TSUI corpus covering events, component composition, keyed flow, dynamic classes, forms, async boundaries, `state()` and `computed()`, element handles, conditional and switch flow, spread attributes, nested markup, capture events, and multiple state writes. It compiles each file through the compiler package's main programmatic export and measures the direct client output when available, otherwise the CSR output, plus SSR output.
 
 For every file and mode, the result records source raw/gzip bytes and compiled raw/minified/gzip bytes after one Oxc minification pass. Aggregate values are sums of the per-file values. Every corpus filename and SHA-256 hash is embedded in both mode results; a corpus mismatch, compiler diagnostic, empty output, invalid byte count, or aggregate mismatch fails validation.
 

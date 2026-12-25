@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import OrchardPage from './fixtures/orchard-page.tsrx';
-import OrchardSibling from './fixtures/orchard-sibling.tsrx';
+import OrchardPage from './fixtures/orchard-page.tsui';
+import OrchardSibling from './fixtures/orchard-sibling.tsui';
 
 // Composed child-owned async boundaries, SSR direct load: a page composes a
 // child that owns its own @try/@pending/@catch. The instance prefix

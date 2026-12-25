@@ -223,11 +223,11 @@ async function expectFirstInstallNote(install: Run): Promise<void> {
 }
 
 async function expectLintReadsPages(manager: Manager, app: string): Promise<void> {
-	const probe = join(app, 'pages/probe.tsrx');
+	const probe = join(app, 'pages/probe.tsui');
 	await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
 	const lint = await run(manager, ['run', 'lint'], app);
 	expect(lint.status, lint.output).not.toBe(0);
-	expect(lint.output).toContain('probe.tsrx');
+	expect(lint.output).toContain('probe.tsui');
 	expect(lint.output).toContain('no-debugger');
 	await rm(probe);
 }
@@ -236,17 +236,17 @@ async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): P
 	// The docs starter's tsconfig includes `components`, not `pages`, whose files are all MDX.
 	const folder = existsSync(join(app, 'components')) ? 'components' : 'pages';
 	const files = {
-		[`${folder}/probe-badge.tsrx`]:
+		[`${folder}/probe-badge.tsui`]:
 			'export function Badge({ label }: { label: string }) @{\n\t<b>{label}</b>\n}\n',
-		[`${folder}/probe.tsrx`]:
-			"import { Badge } from './probe-badge.tsrx';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
+		[`${folder}/probe.tsui`]:
+			"import { Badge } from './probe-badge.tsui';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
 	};
 	for (const [file, text] of Object.entries(files)) await writeFile(join(app, file), text);
 	const typecheck = await run(manager, ['run', 'typecheck'], app);
 	for (const file of Object.keys(files)) await rm(join(app, file));
 	expect(typecheck.status, typecheck.output).not.toBe(0);
 	expect(typecheck.output).toContain(
-		`${folder}/probe.tsrx(4,9): error TS2322: Type 'number' is not assignable to type 'string'.`,
+		`${folder}/probe.tsui(4,9): error TS2322: Type 'number' is not assignable to type 'string'.`,
 	);
 }
 
@@ -269,7 +269,7 @@ test.skipIf(!enabled).concurrent.each(visits)(
 	'%s: a new %s app installs, installs again, takes another package and passes every script',
 	async (manager, starter) => {
 		const { app, install } = await create(manager, starter, join(root, 'apps', manager));
-		// The app's `check` type-checks its .tsrx markup, whose types must come from a package the app lists.
+		// The app's `check` type-checks its .tsui markup, whose types must come from a package the app lists.
 		expect(existsSync(join(app, 'node_modules/@markless/typescript-plugin'))).toBe(false);
 		if (manager === 'pnpm') await expectCleanPnpmInstall(starter, app, install);
 

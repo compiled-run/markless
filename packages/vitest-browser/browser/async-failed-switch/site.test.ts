@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import SiteCardPage from './site-card-page.tsrx';
-import SiteHeldPage from './site-held-page.tsrx';
-import SitePage from './site-page.tsrx';
+import SiteCardPage from './site-card-page.tsui';
+import SiteHeldPage from './site-held-page.tsui';
+import SitePage from './site-page.tsui';
 
 // The notes site's failed-refresh demo as written: after a failed page load, the kept rows follow the USD switch.
 afterEach(() => {

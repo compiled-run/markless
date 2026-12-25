@@ -2,17 +2,17 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { beforeEach, expect, test } from 'vitest';
 import { installCarouselCss } from './scenarios/carousel-css.ts';
-import Basic from './scenarios/basic.tsrx';
-import GalleryAutoplay from './scenarios/gallery-autoplay.tsrx';
-import Rewind from './scenarios/rewind.tsrx';
-import SlidesFromData from './scenarios/slides-from-data.tsrx';
-import Stepped from './scenarios/stepped.tsrx';
-import Tabbed from './scenarios/tabbed.tsrx';
-import TwoCarousels from './scenarios/two-carousels.tsrx';
-import Untitled from './scenarios/untitled.tsrx';
-import Vertical from './scenarios/vertical.tsrx';
-import VerticalTabbed from './scenarios/vertical-tabbed.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import GalleryAutoplay from './scenarios/gallery-autoplay.tsui';
+import Rewind from './scenarios/rewind.tsui';
+import SlidesFromData from './scenarios/slides-from-data.tsui';
+import Stepped from './scenarios/stepped.tsui';
+import Tabbed from './scenarios/tabbed.tsui';
+import TwoCarousels from './scenarios/two-carousels.tsui';
+import Untitled from './scenarios/untitled.tsui';
+import Vertical from './scenarios/vertical.tsui';
+import VerticalTabbed from './scenarios/vertical-tabbed.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

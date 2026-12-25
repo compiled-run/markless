@@ -9,7 +9,7 @@ const repoRoot = resolve(import.meta.dirname, '../../../..');
 const KEY_EVENTS = new Set(['keydown', 'keyup', 'keypress']);
 
 test('no key handler in the repo lifts a cancel for every key', async () => {
-	const files = execFileSync('git', ['ls-files', '*.tsrx'], { cwd: repoRoot, encoding: 'utf8' })
+	const files = execFileSync('git', ['ls-files', '*.tsui'], { cwd: repoRoot, encoding: 'utf8' })
 		.split('\n')
 		.filter(Boolean);
 	const everyKey: string[] = [];

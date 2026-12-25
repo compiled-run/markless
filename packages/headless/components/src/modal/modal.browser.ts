@@ -1,21 +1,21 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Alert from './scenarios/alert.tsrx';
-import Basic from './scenarios/basic.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Described from './scenarios/described.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Form from './scenarios/form.tsrx';
-import Nested from './scenarios/nested.tsrx';
-import ServedOpen from './scenarios/served-open.tsrx';
-import SpentTrigger from './scenarios/spent-trigger.tsrx';
-import Fallback from './scenarios/fallback.tsrx';
-import Labelled from './scenarios/labelled.tsrx';
-import LiveRegionBehind from './scenarios/live-region-behind.tsrx';
-import Unnamed from './scenarios/unnamed.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
-import WithoutOnChange from './scenarios/without-onchange.tsrx';
+import Alert from './scenarios/alert.tsui';
+import Basic from './scenarios/basic.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Described from './scenarios/described.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Form from './scenarios/form.tsui';
+import Nested from './scenarios/nested.tsui';
+import ServedOpen from './scenarios/served-open.tsui';
+import SpentTrigger from './scenarios/spent-trigger.tsui';
+import Fallback from './scenarios/fallback.tsui';
+import Labelled from './scenarios/labelled.tsui';
+import LiveRegionBehind from './scenarios/live-region-behind.tsui';
+import Unnamed from './scenarios/unnamed.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
+import WithoutOnChange from './scenarios/without-onchange.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

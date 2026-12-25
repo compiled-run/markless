@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../src/index.ts';
-import BranchEscalationChildOpen from './fixtures/branch-escalation-child-open.tsrx';
-import BranchEscalationNestedOpen from './fixtures/branch-escalation-nested-open.tsrx';
-import BranchEscalationOpen from './fixtures/branch-escalation-open.tsrx';
-import BranchEscalationPanel from './fixtures/branch-escalation-panel.tsrx';
-import BranchEscalationPlain from './fixtures/branch-escalation-plain.tsrx';
-import BranchEscalationTwoArms from './fixtures/branch-escalation-two-arms.tsrx';
+import BranchEscalationChildOpen from './fixtures/branch-escalation-child-open.tsui';
+import BranchEscalationNestedOpen from './fixtures/branch-escalation-nested-open.tsui';
+import BranchEscalationOpen from './fixtures/branch-escalation-open.tsui';
+import BranchEscalationPanel from './fixtures/branch-escalation-panel.tsui';
+import BranchEscalationPlain from './fixtures/branch-escalation-plain.tsui';
+import BranchEscalationTwoArms from './fixtures/branch-escalation-two-arms.tsui';
 
 // A page-level @if whose arm holds a component that has to run. The flip
 // re-renders the page and commits the branch range from that render, so the

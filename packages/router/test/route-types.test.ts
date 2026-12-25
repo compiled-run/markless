@@ -11,13 +11,13 @@ import {
 } from '../src/route-types.ts';
 import { writeRouteTypes } from '../src/vite/route-typegen.ts';
 
-test('creates Markless Router route type declarations from TSRX and MDX routes', () => {
+test('creates Markless Router route type declarations from TSUI and MDX routes', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/about.tsrx',
-		'/pages/blog/[slug].tsrx',
+		'/pages/index.tsui',
+		'/pages/about.tsui',
+		'/pages/blog/[slug].tsui',
 		'/pages/docs/[...slug].mdx',
-		'/pages/404.tsrx',
+		'/pages/404.tsui',
 	]);
 	const declaration = createRouteTypesDeclaration(manifest);
 
@@ -38,9 +38,9 @@ test('creates Markless Router route type declarations from TSRX and MDX routes',
 
 test('produces TypeScript route types that accept and reject expected values', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/about.tsrx',
-		'/pages/blog/[slug].tsrx',
+		'/pages/index.tsui',
+		'/pages/about.tsui',
+		'/pages/blog/[slug].tsui',
 		'/pages/docs/[...slug].mdx',
 	]);
 	const routesFile = '/routes.d.ts';
@@ -89,9 +89,9 @@ test('produces TypeScript route types that accept and reject expected values', (
 
 test('a typed link to a page of the app may carry a query, and an unknown path is still refused', () => {
 	const manifest = buildRouteManifestFromFileIds([
-		'/pages/index.tsrx',
-		'/pages/about.tsrx',
-		'/pages/blog/[slug].tsrx',
+		'/pages/index.tsui',
+		'/pages/about.tsui',
+		'/pages/blog/[slug].tsui',
 	]);
 	const sources = new Map([
 		['/routes.d.ts', createRouteTypesDeclaration(manifest)],
@@ -156,7 +156,7 @@ test('writing route types adds only routes.d.ts under .output, and no file besid
 	const root = await mkdtemp(join(tmpdir(), 'markless-route-types-'));
 	try {
 		await mkdir(join(root, 'pages'));
-		await writeFile(join(root, 'pages/index.tsrx'), '');
+		await writeFile(join(root, 'pages/index.tsui'), '');
 		await writeRouteTypes(fs, root);
 		expect((await readdir(root)).sort()).toEqual(['.output', 'pages']);
 		expect(await readFile(join(root, routeTypesOutputPath), 'utf8')).toContain(

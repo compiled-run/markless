@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import { joinURL, parsePath } from 'ufo';
 import {
 	normalizePath,
@@ -31,7 +32,6 @@ import {
 } from './environment.ts';
 import { moduleIdFor } from '../module-id.ts';
 
-const SOURCE_FILE_EXTENSION = /\.tsrx(?:[?#].*)?$/;
 const RESOLVED_DEV_ERROR_CLIENT_ID = `\0${MARKLESS_DEV_ERROR_CLIENT_ID}`;
 // How Vite spells a virtual id inside a request URL.
 const VITE_ID_PREFIX = '/@id/';
@@ -701,7 +701,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		}
 		const files = changedFiles([...modules]);
 		const root = server?.config?.root;
-		if (ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file)) {
+		if (ctx.file && MARKLESS_SOURCE_ID.test(ctx.file)) {
 			const prefix = root && `${root}/`;
 			files.set(
 				parsePath(ctx.file).pathname,
@@ -716,7 +716,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 		}
 
 		let editedSource: string | undefined;
-		if (announce && ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) && ctx.read) {
+		if (announce && ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) && ctx.read) {
 			const sourceId = parsePath(ctx.file).pathname;
 			try {
 				editedSource = await ctx.read();
@@ -771,7 +771,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 					? [ctx.file]
 					: hmrCandidates(
 							sourceId,
-							ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) ? ctx.file : undefined,
+							ctx.file && MARKLESS_SOURCE_ID.test(ctx.file) ? ctx.file : undefined,
 						);
 			for (const candidate of candidates) {
 				for (const scope of invalidationScopes) {
@@ -852,7 +852,7 @@ async function fetchedModuleNode(environment: DevEnvironment, id: string) {
 }
 
 function isTrackedSource(id: string) {
-	return isAbsolute(id) && SOURCE_FILE_EXTENSION.test(id);
+	return isAbsolute(id) && MARKLESS_SOURCE_ID.test(id);
 }
 
 function hasErrorCode(error: unknown, code: string) {
@@ -1013,7 +1013,7 @@ function changedFiles(modules: EnvironmentModuleNode[]) {
 
 function sourceUrl(module: EnvironmentModuleNode) {
 	const url = parsePath(module.url).pathname;
-	if (module.type === 'js' && SOURCE_FILE_EXTENSION.test(url)) {
+	if (module.type === 'js' && MARKLESS_SOURCE_ID.test(url)) {
 		return url;
 	}
 

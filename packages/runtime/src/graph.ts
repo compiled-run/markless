@@ -1007,7 +1007,7 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 		subscribe(subscription) {
 			internals.addSubscription(subscription);
 			// Disposal contract: removed scopes unsubscribe their graph wiring
-			// (spec 01-tsrx-host-contract "branch scope disposal").
+			// (spec 01-tsui-host-contract "branch scope disposal").
 			// The release forgets the subscription, so a list still holding the release keeps nothing it bound alive.
 			let held: RuntimeGraphSubscription | undefined = subscription;
 			return () => {

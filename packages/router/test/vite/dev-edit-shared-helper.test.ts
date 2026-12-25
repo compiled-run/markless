@@ -20,9 +20,9 @@ const keyHandler = `
 				if (event.key === 'Enter') event.currentTarget.form?.requestSubmit();
 			}}`;
 
-// Calls a shared() helper from another .tsrx module, which the compiler only understands through that module's analysis.
+// Calls a shared() helper from another .tsui module, which the compiler only understands through that module's analysis.
 const composer = (revision: number, withKeyHandler: boolean) => `import { state } from '@markless/core';
-import { chat } from '../lib/chat.tsrx';
+import { chat } from '../lib/chat.tsui';
 
 export default function Composer({ inThread }: { readonly inThread: boolean }) @{
 	const box = chat();
@@ -47,7 +47,7 @@ export default function Composer({ inThread }: { readonly inThread: boolean }) @
 `;
 
 const files: Record<string, string> = {
-	'lib/chat.tsrx': `import { shared, state } from '@markless/core';
+	'lib/chat.tsui': `import { shared, state } from '@markless/core';
 
 export const chat = shared(() => {
 	const box = state({ sending: false, sent: 0 });
@@ -59,7 +59,7 @@ export const chat = shared(() => {
 	};
 });
 `,
-	'pages/index.tsrx': `import Composer from '../components/Composer.tsrx';
+	'pages/index.tsui': `import Composer from '../components/Composer.tsui';
 
 export default function Home() @{
 	<main>
@@ -67,7 +67,7 @@ export default function Home() @{
 	</main>
 }
 `,
-	'components/Composer.tsrx': composer(1, true),
+	'components/Composer.tsui': composer(1, true),
 };
 
 async function app(): Promise<string> {
@@ -120,7 +120,7 @@ test('dev server: removing and restoring a handler in a component that calls a s
 	const server = await startFixtureDev(root, { watch: true });
 	const hot = await hotChannel(server.origin);
 	try {
-		const file = join(root, 'components/Composer.tsrx');
+		const file = join(root, 'components/Composer.tsui');
 		const page = async () => {
 			const response = await fetch(`${server.origin}/`);
 			return { status: response.status, body: await response.text() };

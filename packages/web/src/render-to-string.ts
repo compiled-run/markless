@@ -651,7 +651,7 @@ async function renderSsrOutputWithLookups(
 			),
 		);
 	}
-	throw new TypeError('renderToString(App) requires a compiled TSRX artifact.');
+	throw new TypeError('renderToString(App) requires a compiled TSUI artifact.');
 }
 
 /**

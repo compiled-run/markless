@@ -5,7 +5,7 @@ integration must present one component artifact model while keeping their
 runtime phases separate. This file owns the public render shape and the
 build/runtime contract that makes it work.
 
-The key rule is simple: a `.tsrx` component module exports a compiled component
+The key rule is simple: a `.tsui` component module exports a compiled component
 artifact. The core public architecture is artifact-first: app code passes that
 artifact to framework render functions. App code does not write separate
 client-entry, server-entry, render-shell, or resume-entry modules to make one
@@ -13,29 +13,29 @@ component work.
 
 ## Public Module Shape
 
-For a single-root `.tsrx` app module, the normal architecture is:
+For a single-root `.tsui` app module, the normal architecture is:
 
 ```ts
-import App from './App.tsrx';
+import App from './App.tsui';
 import { render } from '@markless/core';
 
 render(App, { target: document.getElementById('app')! });
 ```
 
 ```ts
-import App from './App.tsrx';
+import App from './App.tsui';
 import { renderToString } from '@markless/core';
 
 const html = renderToString(App);
 ```
 
-`App` is the compiled TSRX artifact, not a browser component constructor that
+`App` is the compiled TSUI artifact, not a browser component constructor that
 will be re-executed during resume. Framework render functions own the
 environment-specific orchestration around that artifact.
 App render code imports `render()` and `renderToString()` from `"@markless/core"`, not
-from `.tsrx` modules, `@markless/core`, or runtime deep imports.
+from `.tsui` modules, `@markless/core`, or runtime deep imports.
 
-When a `.tsrx` file exports multiple top-level components and no unambiguous app
+When a `.tsui` file exports multiple top-level components and no unambiguous app
 root can be selected, app code must pass the intended compiled artifact to the
 framework renderer explicitly. The compiler must not emit generic render helpers
 that silently choose one.
@@ -55,7 +55,7 @@ model:
 - manifest parsing in app code
 
 Host frameworks and tests may have adapters, dev servers, or preview handlers,
-but those adapters call the framework renderer with the compiled `.tsrx`
+but those adapters call the framework renderer with the compiled `.tsui`
 artifact. They do not reintroduce a second app authoring model.
 
 ## CSR Architecture
@@ -113,7 +113,7 @@ The SSR renderer owns:
 - omitting the inline resumer for fully static SSR output
 
 SSR output is not allowed to rely on browser-side HTML parsing, marker comments
-invented after the TSRX view plan, or a client component render pass to recover
+invented after the TSUI view plan, or a client component render pass to recover
 missing structure. If the compiler needs anchors or locators for structural
 control flow, they must be part of the locator/payload plan and proved by
 fixtures. They must not become an ad hoc VDOM or render-output reconciliation
@@ -189,16 +189,16 @@ other component code executes in the browser resume path.
 ## Build Architecture
 
 The build integration must create every browser-loadable symbol needed by SSR
-without requiring an app-authored client entry. A `.tsrx` artifact used by
+without requiring an app-authored client entry. A `.tsui` artifact used by
 `renderToString(App)` is also a source of browser symbol chunks. That
 relationship is owned by the framework plugin.
 
 The Vite/Rolldown integration must:
 
-- compile the SSR `.tsrx` entry for server initial render
-- compile or otherwise register the same `.tsrx` graph as a browser symbol
+- compile the SSR `.tsui` entry for server initial render
+- compile or otherwise register the same `.tsui` graph as a browser symbol
   source
-- include imported child `.tsrx` components in the browser symbol graph when
+- include imported child `.tsui` components in the browser symbol graph when
   their handlers, behaviors, DOM updates, async runners, or sync policies are
   reachable from the SSR container
 - emit finalized browser chunks for those symbols
@@ -219,7 +219,7 @@ Bundle graphs remain build/test/preload/devtools artifacts.
 
 ## Preload Architecture
 
-The compiler/bundler produces preload metadata for the compiled `.tsrx` artifact
+The compiler/bundler produces preload metadata for the compiled `.tsui` artifact
 from the view graph, event records, symbol graph, async runners, and finalized
 bundler chunk URLs. That metadata is data for framework renderers. It is not
 app-authored code, and it is not an SSR payload.
@@ -272,7 +272,7 @@ needed code.
 
 ## Compiled Artifact Contract
 
-The transformed `.tsrx` app module exports a compiled app artifact for framework
+The transformed `.tsui` app module exports a compiled app artifact for framework
 renderers. The artifact is the public render handle. It is not the authored
 component function, and it is not a VDOM root.
 
@@ -286,7 +286,7 @@ The artifact must provide renderer-consumable metadata for:
 - event, behavior, async runner, and sync-policy symbol records
 - a generated symbol resolver table whose rows are finalized by the bundler
 - artifact preload metadata
-- imported child `.tsrx` component artifacts
+- imported child `.tsui` component artifacts
 
 The selected root component is the module's default export, otherwise its first
 exported component. In a client build, when plain script code (`render(App,
@@ -336,13 +336,13 @@ The compiler/bundler pipeline must preserve, compose, and offset child artifacts
 - child symbol IDs must remain stable and resolvable after build chunking
 
 This composition happens through compiler artifacts and resolver metadata, not
-cross-file source-string analysis. The compiler may transform each `.tsrx`
+cross-file source-string analysis. The compiler may transform each `.tsui`
 module independently, but the build pipeline is responsible for joining module
 artifacts into the app container graph.
 
 ### AST-Owned Composition
 
-Component edges come from the TSRX AST, not source-string checks. A parent
+Component edges come from the TSUI AST, not source-string checks. A parent
 element such as `<Player currentSong={currentSong} onNext={...} />` is a
 `JSXElement` with a component-name opening element and `JSXAttribute` prop
 records. A conditional such as `@if (isPlaying) { ... }` is a `JSXIfExpression`,
@@ -360,7 +360,7 @@ nodes and typed artifacts.
 Each component edge records:
 
 - the parent component scope and child component reference
-- the TSRX source span for diagnostics
+- the TSUI source span for diagnostics
 - prop bindings and whether each prop is a graph reference, serializable value,
   callback symbol, or opaque unsupported value
 - nested children/projection metadata when the child receives `children`
@@ -370,12 +370,12 @@ Each component edge records:
 
 ### Multi-File App Composition
 
-A music-player-shaped app has `App.tsrx` importing `Nav`, `Song`, `Player`, and
+A music-player-shaped app has `App.tsui` importing `Nav`, `Song`, `Player`, and
 `Library`, with `Song` importing `YouTubePlayer` and `Library` importing
 `LibrarySong`. That shape must compile as one composed app artifact for CSR and
 SSR.
 
-The build pipeline may compile each `.tsrx` module independently, but the app
+The build pipeline may compile each `.tsui` module independently, but the app
 artifact composition step must join them through import and component-edge
 artifacts:
 
@@ -393,7 +393,7 @@ artifacts:
 - symbol IDs remain stable after bundler chunking and can be resolved from the
   composed artifact without an app-authored client entry
 
-Conditional and loop identity must follow the TSRX host contract:
+Conditional and loop identity must follow the TSUI host contract:
 
 - `@if` creates branch-local graph and locator scopes; state created inside an
   inactive branch is disposed with that branch
@@ -401,7 +401,7 @@ Conditional and loop identity must follow the TSRX host contract:
   key expression
 - unkeyed interactive or stateful loops are diagnostics unless the user
   explicitly keys by position
-- fragments and statement containers follow TSRX's one-output structural rule
+- fragments and statement containers follow TSUI's one-output structural rule
   instead of being normalized through an HTML parser
 
 ### Imperative Browser Resources
@@ -435,7 +435,7 @@ architecture instead of growing `transform.ts` or a single broad visitor:
 
 - `tsrx-semantic-graph`: discovers component declarations, component edges,
   child/projection use, control-flow nodes, host nodes, event attributes, state
-  creation sites, reads, writes, and source spans from the TSRX AST
+  creation sites, reads, writes, and source spans from the TSUI AST
 - `state-lowering`: turns graph reads and writes, including callback-prop writes,
   into graph access artifacts
 - `payload-arena`: assigns graph cells, branch scopes, keyed-loop scopes, and
@@ -479,9 +479,9 @@ regressions instead of being raised to accommodate architecture drift.
 Render architecture work is not complete until the following are proved by
 focused tests and fixture builds:
 
-1. CSR app code can import a compiled artifact from `./App.tsrx`, pass it to
+1. CSR app code can import a compiled artifact from `./App.tsui`, pass it to
    `render` from `@markless/core`, and run without SSR payloads or a resumer.
-2. SSR app code can import a compiled artifact from `./App.tsrx`, pass it to
+2. SSR app code can import a compiled artifact from `./App.tsui`, pass it to
    `renderToString` from `@markless/core`, and produce a resumable container
    without app-authored client/server entry wrappers.
 3. SSR initial HTML contains composed state/view payloads for root and child
@@ -492,7 +492,7 @@ focused tests and fixture builds:
    updates concrete DOM through graph subscribers.
 6. Child component events work after SSR resume without component
    re-execution.
-7. Browser symbol chunks for an SSR `.tsrx` entry are produced by framework build
+7. Browser symbol chunks for an SSR `.tsui` entry are produced by framework build
    integration, not an app-authored client entry.
 8. CSR and SSR preload behavior are both driven by artifact preload metadata,
    but CSR does not consume SSR payloads or SSR-specific output. Tests must
@@ -506,7 +506,7 @@ focused tests and fixture builds:
     child props, child event callbacks that write parent state, nested component
     DOM updates, `@if` branch updates, and behavior host records across CSR, SSR
     initial render, and browser resume.
-13. Compiler tests prove component-edge and control-flow artifacts from the TSRX
+13. Compiler tests prove component-edge and control-flow artifacts from the TSUI
     AST, including alternate-shaped fixtures that change names, classes, child
     ordering, and component file boundaries without changing behavior.
 

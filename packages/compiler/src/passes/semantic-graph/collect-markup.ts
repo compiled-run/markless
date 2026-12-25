@@ -8,7 +8,7 @@ import type {
 	JSXIfExpression,
 	JSXStyleElement,
 	JSXSwitchExpression,
-} from '@tsrx/yuku';
+} from '@markless/yuku';
 import type {
 	JSXAttribute,
 	JSXAttributeItem,
@@ -162,7 +162,7 @@ type NewSlot = WithoutStaticIndex<SemanticMarkupSlot>;
 type WithoutCoordinate<Slot> = Slot extends unknown ? Omit<Slot, 'coordinate'> : never;
 type NewAnchorSlot = WithoutCoordinate<NewSlot>;
 
-// Captures native markup while the semantic pass still owns the parsed TSRX
+// Captures native markup while the semantic pass still owns the parsed TSUI
 // tree. Consumers receive strings and direct coordinates, never a structure
 // of element/tag/children records that could become a runtime walker.
 /** Whether a chunk id names a `@for` row or its `@empty` arm, spelled below. */

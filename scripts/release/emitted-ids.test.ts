@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 import { expect, test } from 'vitest';
 import { parse, walk } from 'yuku';
 import rootConfig from '../../vite.config.ts';
-import { preparedPackages, repoRoot } from './release-packages.mjs';
+import { preparedPackages, RELEASED_ELSEWHERE, repoRoot } from './release-packages.mjs';
 
 const EMITTERS = ['compiler', 'bundler', 'router', 'core', 'web'];
 
@@ -80,10 +80,13 @@ function emittedIds(): Map<string, string> {
 test('every module id written into an app is exported and built by its packed package', () => {
 	const ids = emittedIds();
 	expect([...ids.keys()]).toEqual(
-		expect.arrayContaining(['@markless/web/fns/*', '@markless/web/inline/sync-policy-core-lazy']),
+		expect.arrayContaining([
+			'@markless/web/fns/*',
+			'@markless/web/inline/sync-policy-core-lazy',
+		]),
 	);
 	const missing = [...ids].flatMap(([id, file]) => {
-		const why = NOT_MODULES.has(id) ? undefined : whyMissing(id);
+		const why = NOT_MODULES.has(id) || RELEASED_ELSEWHERE.has(id) ? undefined : whyMissing(id);
 		return why ? [`${id} (${file}): ${why}`] : [];
 	});
 	expect(missing).toEqual([]);

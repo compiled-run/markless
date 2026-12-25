@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
-import AddPage from './add-page.tsrx';
-import ComponentRowsPage from './component-rows-page.tsrx';
-import DeletePage from './delete-page.tsrx';
-import DialogPage from './dialog-page.tsrx';
-import HiddenListPage from './hidden-list-page.tsrx';
-import LikePage from './like-page.tsrx';
-import PlainPage from './plain-page.tsrx';
-import RenamePage from './rename-page.tsrx';
+import AddPage from './add-page.tsui';
+import ComponentRowsPage from './component-rows-page.tsui';
+import DeletePage from './delete-page.tsui';
+import DialogPage from './dialog-page.tsui';
+import HiddenListPage from './hidden-list-page.tsui';
+import LikePage from './like-page.tsui';
+import PlainPage from './plain-page.tsui';
+import RenamePage from './rename-page.tsui';
 import { installServer, resetServer, server } from './server.ts';
 import {
 	answerSaveHoldReload,
@@ -21,7 +21,7 @@ import {
 	watch,
 	where,
 } from './support.ts';
-import SharedListPage from './shared-list-page.tsrx';
+import SharedListPage from './shared-list-page.tsui';
 
 // State a handler set before its save shows its earlier value until the reload after that save is on screen.
 installServer();

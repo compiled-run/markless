@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './cst-page.tsrx';
+import Page from './cst-page.tsui';
 
 // A widget method that writes its own state and then calls the consumer's
 // callback is one synchronous run as authored, so both sets of writes land in one

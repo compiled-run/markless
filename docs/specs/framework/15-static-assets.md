@@ -88,7 +88,7 @@ as a tracked file.
 
 | Where                      | Example                                                                     | What the author gets                                  |
 | -------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Import in `.ts` or `.tsrx` | `import photo from './photo.jpg'`                                           | `photo` is the file's URL string, as Vite gives today |
+| Import in `.ts` or `.tsui` | `import photo from './photo.jpg'`                                           | `photo` is the file's URL string, as Vite gives today |
 | Import of any binary file  | `import terrain from './terrain.glb'`                                       | the file's URL string; no `?url` needed (section 2.2) |
 | Import with `?url`         | `import prices from './prices.csv?url'`                                     | the same as above                                     |
 | File URL from the module   | `new URL('./chime.mp3', import.meta.url)`                                   | a `URL`, as Vite gives today (not tracked in slice 1: it makes no module) |
@@ -97,7 +97,7 @@ as a tracked file.
 | Markup, fixed text         | `<img src="/logo.svg" />`, `<audio src="/ding.ogg">`                        | see 1.3                                               |
 | CSS                        | `background: url('./grass.png')`, `@font-face { src: url('./face.woff2') }` | the hashed URL written into the CSS                   |
 
-These apply in `.tsrx` `<style>` blocks, imported stylesheets, and markup in
+These apply in `.tsui` `<style>` blocks, imported stylesheets, and markup in
 every component. A request whose contents are compiled into code (`?raw`,
 `?inline`, `.json`) is code, not a tracked file: its bytes travel inside the
 module that imports it.
@@ -121,7 +121,7 @@ tracks every import it may hold.
   not hashed. The build checks the file exists, records the reference, and may
   preload it like any other file. A missing file is a build warning naming the
   page and the attribute.
-- A relative path (`src="./photo.jpg"`) is resolved against the `.tsrx` file and
+- A relative path (`src="./photo.jpg"`) is resolved against the `.tsui` file and
   treated exactly as `import` of that file, as Vite does for `index.html` and
   Vue does for templates. Today such a string is written to the page unchanged
   and resolves against the page's URL, so the same component points at a
@@ -607,7 +607,7 @@ claims, alternate-shaped fixtures against hardcoding):
 - Tests that build an app or launch a browser are declared in
   `scripts/ci/heavy-tests.json`.
 - **The docs site** is the first consumer: `website/tooling/brand-font.ts`,
-  the hand-written font preloads in `website/document.tsrx` and `asset()` uses
+  the hand-written font preloads in `website/document.tsui` and `asset()` uses
   that name files a module could import are removed, and the docs site's
   checks pass on the result.
 
@@ -644,7 +644,7 @@ Recommended answers first; each changes what authors see or what pages pay.
    fetch ahead.
 
 2. **Relative paths in markup.** Should `<img src="./photo.jpg">` resolve against
-   the `.tsrx` file, like an import, instead of against the page's URL?
+   the `.tsui` file, like an import, instead of against the page's URL?
    Recommend yes, because today that string points somewhere different on each nested route, and
    matching what Vite does for `index.html` means the obvious thing works.
 

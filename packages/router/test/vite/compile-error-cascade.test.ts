@@ -26,22 +26,22 @@ async function buildErrors(
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 	const files: Record<string, string> = {
-		'document.tsrx': [
+		'document.tsui': [
 			"import type { Children } from '@markless/core';",
 			"import { Html } from '@markless/router';",
 			'export default function Document({ children }: { readonly children?: Children }) @{',
 			'\t<Html><head><meta charset="utf-8" /></head><body>{children}</body></Html>',
 			'}',
 		].join('\n'),
-		'components/Broken.tsrx': component,
-		'pages/index.tsrx': [
-			"import { Broken } from '../components/Broken.tsrx';",
+		'components/Broken.tsui': component,
+		'pages/index.tsui': [
+			"import { Broken } from '../components/Broken.tsui';",
 			'export default function Home() @{',
 			'\t<main><Broken /></main>',
 			'}',
 		].join('\n'),
-		'pages/other.tsrx': [
-			"import { Broken } from '../components/Broken.tsrx';",
+		'pages/other.tsui': [
+			"import { Broken } from '../components/Broken.tsui';",
 			'export default function Other() @{',
 			'\t<section><Broken /></section>',
 			'}',
@@ -89,7 +89,7 @@ for (const [primary, component] of Object.entries(brokenComponents)) {
 		expect(errors.length).toBeGreaterThan(0);
 		for (const message of errors) {
 			expect(codes(message)).toEqual(['MARKLESS_COMPILE_BLOCKED', primary]);
-			expect(message).toContain('components/Broken.tsrx');
+			expect(message).toContain('components/Broken.tsui');
 		}
 	}, 120_000);
 }
@@ -109,11 +109,11 @@ test('a row component whose route params read a value that changes names the fil
 			'\t} @pending { <p>loading</p> }',
 			'}',
 		].join('\n'),
-		{ 'pages/todos/[id].tsrx': 'export default function Todo() @{\n\t<p>todo</p>\n}' },
+		{ 'pages/todos/[id].tsui': 'export default function Todo() @{\n\t<p>todo</p>\n}' },
 	);
 	expect(errors).toHaveLength(1);
 	expect(errors[0]).toMatch(
-		/^MARKLESS_TEMPLATE_EXPRESSION_STATIC: \S*components\/Broken\.tsrx:4:\d+: <Item>: .*passes it `row\.slug`, which changes\./,
+		/^MARKLESS_TEMPLATE_EXPRESSION_STATIC: \S*components\/Broken\.tsui:4:\d+: <Item>: .*passes it `row\.slug`, which changes\./,
 	);
 }, 120_000);
 
@@ -140,8 +140,8 @@ test('an error written after a Link over several lines names its own line', asyn
 			'\t} @pending { <p>loading</p> }',
 			'}',
 		].join('\n'),
-		{ 'pages/todos/[id].tsrx': 'export default function Todo() @{\n\t<p>todo</p>\n}' },
+		{ 'pages/todos/[id].tsui': 'export default function Todo() @{\n\t<p>todo</p>\n}' },
 	);
 	expect(errors).toHaveLength(1);
-	expect(errors[0]).toMatch(/^MARKLESS_TEMPLATE_EXPRESSION_STATIC: \S*components\/Broken\.tsrx:12:\d+: <Other>: /);
+	expect(errors[0]).toMatch(/^MARKLESS_TEMPLATE_EXPRESSION_STATIC: \S*components\/Broken\.tsui:12:\d+: <Other>: /);
 }, 120_000);

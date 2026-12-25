@@ -157,7 +157,7 @@ export function Row() @{
 
 test('the payload carries each branch-condition computed the client has to read', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'fixture.tsrx',
+		filename: 'fixture.tsui',
 		source: wiringShapes,
 		buildId: 'b',
 		resolverId: 'r',
@@ -202,8 +202,8 @@ test('the payload carries each branch-condition computed the client has to read'
 		{
 			graphNodeId: 'computed:templateExpression:2',
 			dependencies: [
-				['shared:fixture.tsrx#row/state:cell', ['value']],
-				['shared:fixture.tsrx#row/state:cell', ['own']],
+				['shared:fixture.tsui#row/state:cell', ['value']],
+				['shared:fixture.tsui#row/state:cell', ['own']],
 			],
 			hasDerive: true,
 		},
@@ -211,7 +211,7 @@ test('the payload carries each branch-condition computed the client has to read'
 });
 
 test('a recombined @if condition joins a synthetic computed over the reads inside it', async () => {
-	const { branches } = await branchFacts('local.tsrx', localState);
+	const { branches } = await branchFacts('local.tsui', localState);
 	const wakeRoots = branches.map((branch) => branch.roots);
 
 	// branch-site:2 is `value === 'b'`, :3 is `!open`, :4 is `label.includes('lit')`.
@@ -224,12 +224,12 @@ test('a recombined @if condition joins a synthetic computed over the reads insid
 });
 
 test('the bare-read and computed arms keep the graph node they already had', async () => {
-	const { branches } = await branchFacts('local.tsrx', localState);
+	const { branches } = await branchFacts('local.tsui', localState);
 
 	expect(branches[0]?.wakeSet).toEqual(['state:open']);
 	expect(branches[1]?.wakeSet).toEqual(['computed:isB']);
 	// The controls mint nothing: only the three recombined conditions do.
-	const { semanticGraph } = await branchFacts('local.tsrx', localState);
+	const { semanticGraph } = await branchFacts('local.tsui', localState);
 	expect(
 		semanticGraph.graphBindings.filter((binding) =>
 			binding.id.startsWith('computed:templateExpression:'),
@@ -242,7 +242,7 @@ test('a condition over props alone mints the same computed a condition over stat
 	// graph reference, and an empty wake set here froze the child's arm while the
 	// parent's cell moved. The mint is what carries the prop read into the served
 	// payload, so the branch re-decides on the next write.
-	const { semanticGraph, branches } = await branchFacts('props.tsrx', propsOnly);
+	const { semanticGraph, branches } = await branchFacts('props.tsui', propsOnly);
 	const minted = semanticGraph.graphBindings.filter((binding) =>
 		binding.id.startsWith('computed:templateExpression:'),
 	);
@@ -256,16 +256,16 @@ test('a condition over props alone mints the same computed a condition over stat
 });
 
 test('a condition over a shared instance reaches the instance state, bare or recombined', async () => {
-	const { branches } = await branchFacts('shared.tsrx', sharedInstance);
+	const { branches } = await branchFacts('shared.tsui', sharedInstance);
 
 	// Defect 34: a BARE read reached no node here, because the branch position
 	// resolved its test through graph bindings and aliases only and a part local
 	// holding an instance is neither - so `p.open` froze while `p.value === 'b'`
 	// two lines down moved, the recombined one having gone through the composite
 	// collector's shared-instance fallback. Both spellings now land on the cell.
-	expect(branches[0]?.reads).toEqual([['shared:shared.tsrx#picker/state:cell', ['open']]]);
+	expect(branches[0]?.reads).toEqual([['shared:shared.tsui#picker/state:cell', ['open']]]);
 	expect(branches[1]?.wakeSet).toEqual(['computed:templateExpression:0']);
-	expect(branches[1]?.roots).toEqual(['shared:shared.tsrx#picker/state:cell']);
+	expect(branches[1]?.roots).toEqual(['shared:shared.tsui#picker/state:cell']);
 });
 
 const shippedFamilyShape = `
@@ -298,9 +298,9 @@ test('a bare shared read resolves the same way whichever name the part local has
 	// resolve by name coincidence. It now resolves because the branch position asks
 	// the shared-instance resolver what the local holds, and the node and path it
 	// answers with are the ones the coincidence produced.
-	const { branches } = await branchFacts('match.tsrx', sharedInstanceNameMatch);
+	const { branches } = await branchFacts('match.tsui', sharedInstanceNameMatch);
 
-	expect(branches[0]?.wakeSet).toEqual(['shared:match.tsrx#pickerState/state:picker']);
+	expect(branches[0]?.wakeSet).toEqual(['shared:match.tsui#pickerState/state:picker']);
 	expect(branches[1]?.wakeSet).toEqual(['computed:templateExpression:0']);
 });
 
@@ -311,7 +311,7 @@ test('the shipped-family arm keeps the branch record it already emitted', async 
 	// pins the record that carries the arm, so a later change to the branch
 	// position cannot move it without saying so here.
 	const compiled = await compileTsrxModule({
-		filename: 'Checkbox.tsrx',
+		filename: 'Checkbox.tsui',
 		source: shippedFamilyShape,
 		buildId: 'b',
 		resolverId: 'r',
@@ -324,7 +324,7 @@ test('the shipped-family arm keeps the branch record it already emitted', async 
 			[
 				{
 					source: 'checkbox.checked',
-					graphNodeId: 'shared:Checkbox.tsrx#checkboxState/state:checkbox',
+					graphNodeId: 'shared:Checkbox.tsui#checkboxState/state:checkbox',
 					path: ['checked'],
 				},
 			],

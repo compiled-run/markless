@@ -35,15 +35,15 @@ export function GateItem({ value, children, ...rest }: { readonly value: string;
 
 async function compileAgainstParts(source: string) {
 	const child = await compileTsrxModule({
-		filename: 'src/parts.tsrx',
+		filename: 'src/parts.tsui',
 		source: parts,
 		symbols: [],
 	});
 	return compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 		symbols: [],
-		importedModuleInterfaces: { './parts.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './parts.tsui': child.moduleGraphInterface },
 	});
 }
 
@@ -56,7 +56,7 @@ function repeatRecord(view: { readonly keyedRepeats?: ReadonlyArray<{ readonly i
 test('a part row and a plain row over one collection each ship a builder', async () => {
 	const result = await compileAgainstParts(`
 import { computed } from '@markless/core';
-import { GateItem, gateState } from './parts.tsrx';
+import { GateItem, gateState } from './parts.tsui';
 
 export function App() @{
 	const gate = gateState();
@@ -84,7 +84,7 @@ export function App() @{
 test('a part row that projects a value read off the item still mints', async () => {
 	const result = await compileAgainstParts(`
 import { computed } from '@markless/core';
-import { GateItem, gateState } from './parts.tsrx';
+import { GateItem, gateState } from './parts.tsui';
 
 export function App() @{
 	const gate = gateState();
@@ -106,7 +106,7 @@ export function App() @{
 test('a part row projecting a value the mint cannot fill is refused loudly', async () => {
 	const result = await compileAgainstParts(`
 import { computed, state } from '@markless/core';
-import { GateItem, gateState } from './parts.tsrx';
+import { GateItem, gateState } from './parts.tsui';
 
 // A bare call mints no computed - the read collector cannot see inside it - so
 // the projected value exists only where rendering produced it.
@@ -132,7 +132,7 @@ export function App() @{
 // prop, element, attribute and item spellings, answers the same.
 test('the same shape under different spellings answers the same', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/widgets.tsrx',
+		filename: 'src/widgets.tsui',
 		source: `
 import { shared, state } from '@markless/core';
 
@@ -150,10 +150,10 @@ export function Chip({ tag, children, ...rest }: { readonly tag: string; readonl
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/Deck.tsrx',
+		filename: 'src/Deck.tsui',
 		source: `
 import { computed } from '@markless/core';
-import { Chip, deckState } from './widgets.tsrx';
+import { Chip, deckState } from './widgets.tsui';
 
 export function Deck() @{
 	const deck = deckState();
@@ -163,7 +163,7 @@ export function Deck() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './widgets.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './widgets.tsui': child.moduleGraphInterface },
 	});
 	expect(repeatRecord(result.protocolView, 'repeat:0')).toMatchObject({
 		rowComponent: { itemPropName: 'tag' },

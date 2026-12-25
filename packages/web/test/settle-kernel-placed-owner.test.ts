@@ -416,7 +416,7 @@ type CompiledDefinition = {
 
 for (const shape of compiledShapes) {
 	test(`a compiled list in a child's keyed rows settles through the kernel (${shape.list})`, async () => {
-		const compiled = await compileTsrxModule({ filename: `src/${shape.page}.tsrx`, source: shape.source, symbols: [] });
+		const compiled = await compileTsrxModule({ filename: `src/${shape.page}.tsui`, source: shape.source, symbols: [] });
 		const definitions = compiled.publicRenderModule.componentDefinitions as ReadonlyArray<CompiledDefinition>;
 		const named = (name: string) => definitions.find((definition) => definition.name === name)!;
 		const edgeInto = (from: string, to: string) =>

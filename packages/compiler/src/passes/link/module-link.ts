@@ -25,13 +25,12 @@ import type {
 	SemanticModuleImport,
 	SymbolResolverModuleInput,
 } from '../../artifacts.ts';
+import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
 import { protocolInstanceSegment } from '@markless/serializer';
 import { computeLinkedInterfaces } from './interface-link.ts';
 
 export const MODULE_LINK_PASS_ID = 'module-link';
 
-// A TSRX source is a compiler fact about a file, not a bundler fact about an id.
-const TSRX_SOURCE_FILE = /\.tsrx(?:[?#].*)?$/;
 // The only extension rule left: it decides nothing about a module that has a
 // compiled artifact, it only names the author-time helpers that never had one.
 const PLAIN_TYPESCRIPT_SOURCE = /\.[cm]?tsx?$/;
@@ -40,14 +39,14 @@ export function moduleLinkResolutionKey(specifier: string, importer: string): st
 	return `${specifier}@${importer}`;
 }
 
-// The imports whose interfaces this module links: TSRX sources only, because a
+// The imports whose interfaces this module links: TSUI sources only, because a
 // plain module contributes no module-graph interface to link against.
 export function linkedModuleImportRequests(
 	parent: string,
 	moduleImports: ReadonlyArray<{ readonly source: string }>,
 ): ModuleLinkRequest[] {
 	return moduleImports
-		.filter((moduleImport) => TSRX_SOURCE_FILE.test(moduleImport.source))
+		.filter((moduleImport) => MARKLESS_SOURCE_ID.test(moduleImport.source))
 		.map((moduleImport) => ({ parent, specifier: moduleImport.source }));
 }
 
@@ -197,7 +196,7 @@ function linkedModuleChildKind(
 		return 'compiled-tsrx';
 	}
 	// Plain TypeScript source components (for example @markless/router's Html)
-	// are author-time helpers, not compiled TSRX artifacts. A built JavaScript
+	// are author-time helpers, not compiled TSUI artifacts. A built JavaScript
 	// component has no such excuse and stays fail-closed below.
 	if (!childMetadata && PLAIN_TYPESCRIPT_SOURCE.test(child.source)) return 'plain-ts';
 	return 'unresolved';
@@ -633,13 +632,13 @@ export function linkedManifestHasBrowserTriggers(manifest: LinkedSymbolClaimMani
 
 /**
  * Component parts are shipped as a barrel: `checkbox/index.ts` re-exports the
- * `.tsrx` files, and an app may read it through another `export * as checkbox`.
+ * `.tsui` files, and an app may read it through another `export * as checkbox`.
  * A plain `.ts` module has no render data of its own, so the chain is followed
- * to the `.tsrx` modules that do, and every reached component is reported with
+ * to the `.tsui` modules that do, and every reached component is reported with
  * its specifier rebased to the module that imports the barrel.
  *
  * The same walk carries the family's shared definitions: `export { famState as
- * state } from './fam.tsrx'` reaches no component, but it is the ratified
+ * state } from './fam.tsui'` reaches no component, but it is the ratified
  * `family.state()` surface, so the chain is republished as re-exports whose
  * sources are rebased for the importing module. The shared-call resolver walks
  * those exactly as it walks an authored barrel's; a chain that reaches no
@@ -669,7 +668,7 @@ export type BarrelComponentLinkInput = {
 	readonly moduleInterface: (filename: string) => ModuleGraphInterfaceArtifact | null | undefined;
 	/** The specifier `parent` must use to import `target`. Path math is the driver's. */
 	readonly rebase: (target: string) => string;
-	/** Follow a `.tsrx` import's re-exports too, for an import already in `resolution`. */
+	/** Follow a `.tsui` import's re-exports too, for an import already in `resolution`. */
 	readonly followTsrxImports?: boolean;
 };
 
@@ -768,7 +767,7 @@ export function linkBarrelComponents(
 				sharedReexports.push(...flattened.sharedReexports);
 				continue;
 			}
-			if (!TSRX_SOURCE_FILE.test(target)) {
+			if (!MARKLESS_SOURCE_ID.test(target)) {
 				const nested = walkBarrel(
 					target,
 					reexport.importedName === '*' ? exportPath : prefix,
@@ -802,7 +801,7 @@ export function linkBarrelComponents(
 				(candidate) => candidate.exportName === reexport.importedName,
 			);
 			if (!component && !sharedDefinition) {
-				// A `.tsrx` module re-exporting a component it does not declare: follow it, keeping the outer name.
+				// A `.tsui` module re-exporting a component it does not declare: follow it, keeping the outer name.
 				const forwarded = walkBarrel(
 					target,
 					prefix,
@@ -861,7 +860,7 @@ export function linkBarrelComponents(
 		const sharedReexports = nested.sharedReexports.filter((reexport) =>
 			named(reexport.exportName),
 		);
-		const targetInterface = TSRX_SOURCE_FILE.test(target) ? readInterface(target) : null;
+		const targetInterface = MARKLESS_SOURCE_ID.test(target) ? readInterface(target) : null;
 		if (!targetInterface) return { linkedComponents, sharedReexports };
 		const components = targetInterface.render.components.filter((component) =>
 			named(component.exportName),
@@ -890,7 +889,7 @@ export function linkBarrelComponents(
 		if (moduleImport.typeOnly) continue;
 		if (!moduleImport.source.startsWith('.')) continue;
 		if (
-			TSRX_SOURCE_FILE.test(moduleImport.source) &&
+			MARKLESS_SOURCE_ID.test(moduleImport.source) &&
 			!(
 				input.followTsrxImports &&
 				Object.hasOwn(input.resolution, moduleLinkResolutionKey(moduleImport.source, input.parent))
@@ -900,8 +899,8 @@ export function linkBarrelComponents(
 		const barrel = resolveId(moduleImport.source, input.parent);
 		// An import that names no module in this build is not a barrel to follow.
 		if (barrel === undefined || barrel === null) continue;
-		const ownInterface = TSRX_SOURCE_FILE.test(barrel) ? readInterface(barrel) : undefined;
-		if (ownInterface === undefined && TSRX_SOURCE_FILE.test(barrel)) continue;
+		const ownInterface = MARKLESS_SOURCE_ID.test(barrel) ? readInterface(barrel) : undefined;
+		if (ownInterface === undefined && MARKLESS_SOURCE_ID.test(barrel)) continue;
 		const selectedExport =
 			moduleImport.kind === 'default'
 				? 'default'
@@ -915,7 +914,7 @@ export function linkBarrelComponents(
 			selectedExport,
 		);
 		if (ownInterface !== undefined) {
-			// A `.tsrx` module keeps its own surface; only the components it re-exports are added.
+			// A `.tsui` module keeps its own surface; only the components it re-exports are added.
 			if (ownInterface !== null && linkedComponents.length > 0) {
 				publishInterface(moduleImport.source, { ...ownInterface, linkedComponents });
 			}
@@ -944,7 +943,7 @@ export function linkBarrelComponents(
 
 /**
  * The interfaces a module compiles against: the barrel walk's entries under the
- * linked ones, except that a `.tsrx` module's own interface keeps the
+ * linked ones, except that a `.tsui` module's own interface keeps the
  * components the walk found it re-exporting.
  */
 export function overlayBarrelInterfaces(

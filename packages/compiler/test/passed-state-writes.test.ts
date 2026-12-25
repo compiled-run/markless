@@ -126,7 +126,7 @@ async function compile(
 	importedFunctionWrites?: Record<string, ModuleFunctionWrites>,
 ) {
 	return compileTsrxModule({
-		filename: 'src/Board.tsrx',
+		filename: 'src/Board.tsui',
 		source,
 		symbols: [],
 		...(importedFunctionWrites ? { importedFunctionWrites } : {}),

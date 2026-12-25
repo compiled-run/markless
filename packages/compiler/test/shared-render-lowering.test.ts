@@ -39,20 +39,20 @@ async function compile(filename: string, source: string) {
 }
 
 test('a shared definition ships as payload nodes and leaves no shared call in emitted source', async () => {
-	const compiled = await compile('src/page.tsrx', pageSource);
+	const compiled = await compile('src/page.tsui', pageSource);
 
 	expect(compiled.protocolState.sharedDefinitions).toEqual([
 		expect.objectContaining({
-			id: 'shared:src/page.tsrx#session',
+			id: 'shared:src/page.tsui#session',
 			name: 'session',
 			graphNodeIds: [
-				'shared:src/page.tsrx#session/state:data',
-				'shared:src/page.tsrx#session/computed:signedIn',
+				'shared:src/page.tsui#session/state:data',
+				'shared:src/page.tsui#session/computed:signedIn',
 			],
 		}),
 	]);
 	expect(compiled.protocolState.cells.map((cell) => cell.graphNodeId)).toContain(
-		'shared:src/page.tsrx#session/state:data',
+		'shared:src/page.tsui#session/state:data',
 	);
 
 	const emitted = [
@@ -66,24 +66,24 @@ test('a shared definition ships as payload nodes and leaves no shared call in em
 });
 
 test('a template read through a shared instance resolves to the factory graph node', async () => {
-	const compiled = await compile('src/page.tsrx', pageSource);
+	const compiled = await compile('src/page.tsui', pageSource);
 	const template = compiled.renderData.chunks.find((chunk) => chunk.id === 'template:App');
 	const slot = template?.slots.find((candidate) => candidate.kind === 'text');
 
 	expect(slot && 'residue' in slot ? slot.residue : null).toEqual({
 		kind: 'graph-read',
-		graphNodeId: 'shared:src/page.tsrx#session/state:data',
+		graphNodeId: 'shared:src/page.tsui#session/state:data',
 		path: ['status'],
 	});
 });
 
 test('a returned shared method called from a handler lowers to graph writes', async () => {
-	const compiled = await compile('src/page.tsrx', pageSource);
+	const compiled = await compile('src/page.tsui', pageSource);
 	const handler = compiled.symbolModules.modules.find(
 		(module) => module.kind === 'event-handler',
 	);
 
-	expect(handler?.source).toContain('"shared:src/page.tsrx#session/state:data"');
+	expect(handler?.source).toContain('"shared:src/page.tsui#session/state:data"');
 	expect(handler?.source).toContain(`path: ["user"]`);
 	expect(handler?.source).toContain(`path: ["status"]`);
 	expect(handler?.source).not.toContain('login');
@@ -91,7 +91,7 @@ test('a returned shared method called from a handler lowers to graph writes', as
 
 test('two shared definitions in one module keep separate graph ids', async () => {
 	const compiled = await compile(
-		'src/two.tsrx',
+		'src/two.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -119,7 +119,7 @@ export function App() @{
 
 	expect(
 		(compiled.protocolState.sharedDefinitions ?? []).map((definition) => definition.id),
-	).toEqual(['shared:src/two.tsrx#session', 'shared:src/two.tsrx#theme']);
+	).toEqual(['shared:src/two.tsui#session', 'shared:src/two.tsui#theme']);
 	expect((compiled.protocolState.sharedDefinitions ?? [])[1]?.scope).toBe('app');
 	expect(
 		compiled.renderData.chunks
@@ -128,14 +128,14 @@ export function App() @{
 				? [slot.residue.graphNodeId]
 				: [])),
 	).toEqual([
-		'shared:src/two.tsrx#session/state:data',
-		'shared:src/two.tsrx#theme/state:data',
+		'shared:src/two.tsui#session/state:data',
+		'shared:src/two.tsui#theme/state:data',
 	]);
 });
 
 test('an unsupported shared scope fails the compile closed', async () => {
 	const compiled = await compile(
-		'src/bad-scope.tsrx',
+		'src/bad-scope.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -203,25 +203,25 @@ export function App() @{
 `;
 
 test('SSR seeds a shared node into every component that reads it', async () => {
-	const compiled = await compile('src/components.tsrx', componentsPageSource);
+	const compiled = await compile('src/components.tsui', componentsPageSource);
 	const ssr = compiled.publicRenderModule.ssrModuleSource;
 
 	for (const name of ['Header', 'Menu']) {
 		const seed = ssr.slice(ssr.indexOf(`const marklessSsrStateValues${name} = new Map([`));
 		expect(seed.slice(0, seed.indexOf(']);'))).toContain(
-			'"shared:src/components.tsrx#session/state:data", {"user":"none","status":"anonymous"}',
+			'"shared:src/components.tsui#session/state:data", {"user":"none","status":"anonymous"}',
 		);
 	}
 });
 
 test('SSR derives a shared computed from the seeded factory nodes', async () => {
-	const compiled = await compile('src/components.tsrx', componentsPageSource);
+	const compiled = await compile('src/components.tsui', componentsPageSource);
 	const ssr = compiled.publicRenderModule.ssrModuleSource;
 
 	// Only the component that renders it derives it, and it derives from the
 	// seeded state node rather than a render-body local.
 	expect(ssr).toContain(
-		'marklessSsrRenderStateValues.set("shared:src/components.tsrx#session/computed:signedIn",(({read})=>{const data=read("shared:src/components.tsrx#session/state:data",[]);const derive=() => data.user !== \'none\';return derive()})',
+		'marklessSsrRenderStateValues.set("shared:src/components.tsui#session/computed:signedIn",(({read})=>{const data=read("shared:src/components.tsui#session/state:data",[]);const derive=() => data.user !== \'none\';return derive()})',
 	);
 	expect(
 		ssr.split('#session/computed:signedIn",(({read})').length - 1,
@@ -232,11 +232,11 @@ test('SSR derives a shared computed from the seeded factory nodes', async () => 
 // declaration before `collectSharedInstance` sees it, and
 // ModuleGraphInterfaceArtifact carries no shared definitions for the link pass to
 // hand over. The compile fails closed rather than rendering a dead instance.
-test('a shared definition imported from another .tsrx module fails the compile closed', async () => {
+test('a shared definition imported from another .tsui module fails the compile closed', async () => {
 	const compiled = await compile(
-		'src/cross-file.tsrx',
+		'src/cross-file.tsui',
 		`
-import { counter } from './counter.tsrx';
+import { counter } from './counter.tsui';
 
 export function App() @{
 	const pageCounter = counter();

@@ -1,6 +1,6 @@
 name: Native proofs
 
-# The native ladder on devices: each rung's App.tsrx built by the real compiler, installed in the iOS and Android proof
+# The native ladder on devices: each rung's App.tsui built by the real compiler, installed in the iOS and Android proof
 # shells, and its one Maestro flow run on an iOS simulator (macOS runner) and an Android emulator (Linux runner with KVM;
 # GitHub's Apple silicon runners cannot run the Android emulator). Each platform job writes a report; the verdict job
 # fails unless both reports exist and every rung passed on both. Runs on pull requests into main that change the phone

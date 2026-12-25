@@ -69,10 +69,10 @@ function closuresFor(
 		readonly unboundIn?: 'resume';
 	} = {},
 ) {
-	const file = `${root}/screens/panel.tsrx`;
+	const file = `${root}/screens/panel.tsui`;
 	const modules = graph(file, names.handler, names.render, names.row);
 	const routes = new Map([
-		['screens/panel.tsrx', [...modules.keys()].filter((id) => id.includes('panel'))],
+		['screens/panel.tsui', [...modules.keys()].filter((id) => id.includes('panel'))],
 	]);
 	const map = demandMap({
 		payloadRecords: [
@@ -155,7 +155,7 @@ test('joins a control to its handler, the records it writes, and their runtime c
 	expect(byKey.get('render')!.modules).toEqual(
 		[`${file}?markless-render-data`, symbol(file, 'symbol:1')].sort(),
 	);
-	const click = byKey.get('action:screens/panel.tsrx#h1:click')!;
+	const click = byKey.get('action:screens/panel.tsui#h1:click')!;
 	expect(click.conservative).toBeUndefined();
 	expect(click.modules).toEqual(
 		[
@@ -223,20 +223,20 @@ test('joins by structure, not by symbol numbering or host ids', () => {
 });
 
 test('falls back for a route whose compiled source has no demand map', () => {
-	const file = `${root}/pages/other.tsrx`;
+	const file = `${root}/pages/other.tsui`;
 	const modules = graph(file, 'symbol:0', 'symbol:1', 'symbol:2');
 	const closures = computeInteractionClosures({
 		root,
 		modules,
 		routes: new Map([
-			['pages/other.tsrx', [`${file}?markless-resume`, symbol(file, 'symbol:0')]],
+			['pages/other.tsui', [`${file}?markless-resume`, symbol(file, 'symbol:0')]],
 		]),
 		demand: [{ source: `${file}?markless-symbols`, map: undefined }],
 	});
 	expect(closures).toEqual([
 		{
-			route: 'pages/other.tsrx',
-			fallback: 'missing-demand-map:pages/other.tsrx',
+			route: 'pages/other.tsui',
+			fallback: 'missing-demand-map:pages/other.tsui',
 			consumers: [],
 		},
 	]);
@@ -244,11 +244,11 @@ test('falls back for a route whose compiled source has no demand map', () => {
 		root,
 		modules,
 		routes: new Map([
-			['pages/other.tsrx', [`${file}?markless-resume`, symbol(file, 'symbol:0')]],
+			['pages/other.tsui', [`${file}?markless-resume`, symbol(file, 'symbol:0')]],
 		]),
 		demand: [],
 	});
-	expect(missing[0]!.fallback).toBe('missing-demand-map:pages/other.tsrx');
+	expect(missing[0]!.fallback).toBe('missing-demand-map:pages/other.tsui');
 });
 
 test('the closures asset names modules relative to the root and is stable', () => {
@@ -258,15 +258,15 @@ test('the closures asset names modules relative to the root and is stable', () =
 		row: 'symbol:2',
 		host: 'h1',
 	});
-	const packs = new Map([[`${root}/lib/format.ts`, 'route:screens/panel.tsrx']]);
+	const packs = new Map([[`${root}/lib/format.ts`, 'route:screens/panel.tsui']]);
 	const asset = interactionClosuresAsset({ root, closures, packs, partition: 'tiers' });
 	expect(asset).toBe(interactionClosuresAsset({ root, closures, packs, partition: 'tiers' }));
 	const parsed = readInteractionClosuresAsset(asset);
 	expect(parsed.version).toBe(2);
-	expect(parsed.packs).toEqual({ 'route:screens/panel.tsrx': ['lib/format.ts'] });
+	expect(parsed.packs).toEqual({ 'route:screens/panel.tsui': ['lib/format.ts'] });
 	expect(asset).not.toContain(encodeURIComponent(`${root}/`));
 	const click = parsed.routes[0]!.consumers.find((consumer) => consumer.key.endsWith('#h1:click'))!;
-	expect(click.modules).toContain('virtual:markless:symbol:screens%2Fpanel.tsrx:symbol%3A0');
+	expect(click.modules).toContain('virtual:markless:symbol:screens%2Fpanel.tsui:symbol%3A0');
 });
 
 // ui.shadcn.com's asset passed V8's string limit: 400 handlers each listing a 2,000-module closure on one page.
@@ -275,13 +275,13 @@ test('the closures asset writes each module and each distinct closure once, what
 	const routeCount = 3;
 	const actionCount = 400;
 	const closures = Array.from({ length: routeCount }, (_, r) => ({
-		route: `pages/p${r}.tsrx`,
+		route: `pages/p${r}.tsui`,
 		consumers: [
 			{ key: 'boot', kind: 'boot' as const, modules: shared.slice(0, 100) },
 			...Array.from({ length: actionCount }, (_, a) => ({
-				key: `action:pages/p${r}.tsrx#h${a}:click`,
+				key: `action:pages/p${r}.tsui#h${a}:click`,
 				kind: 'action' as const,
-				modules: a % 2 ? shared : [...shared.slice(0, 1_000), `${root}/pages/p${r}.tsrx`],
+				modules: a % 2 ? shared : [...shared.slice(0, 1_000), `${root}/pages/p${r}.tsui`],
 			})),
 		],
 	}));
@@ -292,18 +292,18 @@ test('the closures asset writes each module and each distinct closure once, what
 	const click = decoded.routes[2]!.consumers.find((consumer) => consumer.key.endsWith('#h7:click'))!;
 	expect(click.modules).toEqual(shared.map((id) => id.slice(root.length + 1)).sort());
 	const other = decoded.routes[1]!.consumers.find((consumer) => consumer.key.endsWith('#h8:click'))!;
-	expect(other.modules).toContain('pages/p1.tsrx');
+	expect(other.modules).toContain('pages/p1.tsui');
 	expect(other.modules).toHaveLength(1_001);
 });
 
 test("a closed arm's files leave first use only for the modules the planner moved to a closed-arm pack", () => {
 	const closures = [
 		{
-			route: 'pages/p.tsrx',
+			route: 'pages/p.tsui',
 			consumers: [
-				{ key: 'action:pages/p.tsrx#h0:click', kind: 'action' as const, modules: [`${root}/a.ts`] },
+				{ key: 'action:pages/p.tsui#h0:click', kind: 'action' as const, modules: [`${root}/a.ts`] },
 				{
-					key: 'reveal:pages/p.tsrx#h0:click',
+					key: 'reveal:pages/p.tsui#h0:click',
 					kind: 'reveal' as const,
 					modules: [`${root}/arm.ts`, `${root}/settle.ts`],
 				},
@@ -321,7 +321,7 @@ test("a closed arm's files leave first use only for the modules the planner move
 				routes: [{ files: Record<string, string[]> }];
 			}
 		).routes[0].files;
-	const moved = new Map([[`${root}/arm.ts`, 'navigation:reveal:pages/p.tsrx']]);
+	const moved = new Map([[`${root}/arm.ts`, 'navigation:reveal:pages/p.tsui']]);
 	expect(filesOf(moved)).toEqual({ firstUse: ['a.js', 'settle.js'], render: [], reveal: ['arm.js'] });
 	expect(filesOf(new Map())).toEqual({ firstUse: ['a.js', 'arm.js', 'settle.js'], render: [] });
 });
@@ -338,19 +338,19 @@ test('a control whose first use the compiler could not classify keeps everything
 		.flatMap((consumer) => consumer.modules);
 	for (const id of landing) expect(keydown.modules).toContain(id);
 	// Only client navigation runs the route's own render data; a landing click never does.
-	expect(keydown.modules).not.toContain(`${root}/screens/panel.tsrx?markless-render-data`);
+	expect(keydown.modules).not.toContain(`${root}/screens/panel.tsui?markless-render-data`);
 });
 
 test('a control whose writes re-render another module joins that module symbols', () => {
-	const file = `${root}/screens/panel.tsrx`;
-	const child = `${root}/widgets/gauge.tsrx`;
+	const file = `${root}/screens/panel.tsui`;
+	const child = `${root}/widgets/gauge.tsui`;
 	const modules = new Map<string, InteractionClosureModule>([
 		...graph(file, 'symbol:0', 'symbol:1', 'symbol:2'),
 		[`${child}?markless-resume`, { dependencies: [], source: child }],
 		[symbol(child, 'symbol:0'), { dependencies: [], source: child }],
 		[symbol(child, 'symbol:1'), { dependencies: [], source: child }],
 	]);
-	const routes = new Map([['screens/panel.tsrx', [...modules.keys()]]]);
+	const routes = new Map([['screens/panel.tsui', [...modules.keys()]]]);
 	const map = demandMap({
 		actions: [
 			{
@@ -385,8 +385,8 @@ test('a control whose writes re-render another module joins that module symbols'
 });
 
 test('a control whose writes re-render a module that is also a route of its own joins that module symbols', () => {
-	const file = `${root}/pages/index.tsrx`;
-	const child = `${root}/pages/summary.tsrx`;
+	const file = `${root}/pages/index.tsui`;
+	const child = `${root}/pages/summary.tsui`;
 	const modules = new Map<string, InteractionClosureModule>([
 		[`${file}?markless-resume`, { dependencies: [], source: file }],
 		[symbol(file, 'symbol:0'), { dependencies: [], source: file }],
@@ -408,8 +408,8 @@ test('a control whose writes re-render a module that is also a route of its own 
 		[runtime('fns/update-text'), { dependencies: [], source: runtime('fns/update-text') }],
 	]);
 	const routes = new Map([
-		['pages/index.tsrx', [...modules.keys()].filter((id) => id.includes('index'))],
-		['pages/summary.tsrx', [...modules.keys()].filter((id) => id.includes('summary'))],
+		['pages/index.tsui', [...modules.keys()].filter((id) => id.includes('index'))],
+		['pages/summary.tsui', [...modules.keys()].filter((id) => id.includes('summary'))],
 	]);
 	const closures = computeInteractionClosures({
 		root,
@@ -431,7 +431,7 @@ test('a control whose writes re-render a module that is also a route of its own 
 			{ source: `${child}?markless-symbols`, map: demandMap({}) },
 		],
 	});
-	const index = closures.find((route) => route.route === 'pages/index.tsrx')!;
+	const index = closures.find((route) => route.route === 'pages/index.tsui')!;
 	const press = index.consumers.find((consumer) => consumer.key.endsWith('#h1:click'))!;
 	expect(press.modules).toContain(symbol(child, 'symbol:0'));
 	expect(press.modules).toContain(`${child}?entry`);
@@ -462,7 +462,7 @@ function pageOf(files: Record<string, { symbols: string[]; map: RuntimeDemandMap
 	const closures = computeInteractionClosures({
 		root,
 		modules,
-		routes: new Map([['screens/panel.tsrx', [...modules.keys()]]]),
+		routes: new Map([['screens/panel.tsui', [...modules.keys()]]]),
 		demand: Object.entries(files).map(([file, { map }]) => ({
 			source: `${file}?markless-symbols`,
 			map,
@@ -471,9 +471,9 @@ function pageOf(files: Record<string, { symbols: string[]; map: RuntimeDemandMap
 	return (key: string) => closures[0]!.consumers.find((consumer) => consumer.key.endsWith(key))!;
 }
 
-const PAGE = `${root}/screens/panel.tsrx`;
-const TOGGLE = `${root}/widgets/toggle.tsrx`;
-const LAYOUT = `${root}/screens/layout.tsrx`;
+const PAGE = `${root}/screens/panel.tsui`;
+const TOGGLE = `${root}/widgets/toggle.tsui`;
+const LAYOUT = `${root}/screens/layout.tsui`;
 
 test('every bounded control on a route joins what resume start runs anywhere on it', () => {
 	const consumer = pageOf({
@@ -491,7 +491,7 @@ test('every bounded control on a route joins what resume start runs anywhere on 
 			}),
 		},
 	});
-	const toggle = consumer('widgets/toggle.tsrx#h7:click');
+	const toggle = consumer('widgets/toggle.tsui#h7:click');
 	expect(toggle.conservative).toBeUndefined();
 	expect(toggle.modules).toContain(symbol(PAGE, 'symbol:1'));
 	expect(toggle.modules).not.toContain(symbol(PAGE, 'symbol:0'));
@@ -510,11 +510,11 @@ test('a module whose resume start is unbounded leaves every control on its page 
 			}),
 		},
 	});
-	expect(consumer('widgets/toggle.tsrx#h7:click').conservative).toBe('unknown-first-use');
+	expect(consumer('widgets/toggle.tsui#h7:click').conservative).toBe('unknown-first-use');
 });
 
 test('a page-space write joins what every module on the page re-runs for that cell', () => {
-	const cell = 'shared:widgets/toggle.tsrx#toggleState/state:toggle';
+	const cell = 'shared:widgets/toggle.tsui#toggleState/state:toggle';
 	const consumer = pageOf({
 		[TOGGLE]: {
 			symbols: ['symbol:0', 'symbol:1'],
@@ -543,7 +543,7 @@ test('a page-space write joins what every module on the page re-runs for that ce
 			}),
 		},
 	});
-	const flip = consumer('widgets/toggle.tsrx#h1:click');
+	const flip = consumer('widgets/toggle.tsui#h1:click');
 	expect(flip.conservative).toBeUndefined();
 	expect(flip.modules).toContain(symbol(PAGE, 'symbol:1'));
 	expect(flip.modules).not.toContain(symbol(PAGE, 'symbol:0'));
@@ -552,7 +552,7 @@ test('a page-space write joins what every module on the page re-runs for that ce
 });
 
 test('a page-space write some reader could not bound is unknown', () => {
-	const cell = 'storage:screens/panel.tsrx#theme';
+	const cell = 'storage:screens/panel.tsui#theme';
 	const consumer = pageOf({
 		[TOGGLE]: {
 			symbols: ['symbol:0'],
@@ -573,7 +573,7 @@ test('a page-space write some reader could not bound is unknown', () => {
 			}),
 		},
 	});
-	expect(consumer('widgets/toggle.tsrx#h1:click').conservative).toBe('unknown-first-use');
+	expect(consumer('widgets/toggle.tsui#h1:click').conservative).toBe('unknown-first-use');
 });
 
 test('a called prop joins the callback each composing module passes, through forwarding', () => {
@@ -623,7 +623,7 @@ test('a called prop joins the callback each composing module passes, through for
 			}),
 		},
 	});
-	const press = consumer('widgets/toggle.tsrx#h1:click');
+	const press = consumer('widgets/toggle.tsui#h1:click');
 	expect(press.conservative).toBeUndefined();
 	expect(press.modules).toContain(symbol(PAGE, 'symbol:2'));
 	expect(press.modules).toContain(symbol(LAYOUT, 'symbol:1'));
@@ -653,7 +653,7 @@ test('a called prop some composer passes as unclassified code is unknown', () =>
 			}),
 		},
 	});
-	expect(consumer('widgets/toggle.tsrx#h1:click').conservative).toBe('unknown-first-use');
+	expect(consumer('widgets/toggle.tsui#h1:click').conservative).toBe('unknown-first-use');
 });
 
 test('a demand map that publishes no page data leaves every control on its page unknown', () => {
@@ -669,13 +669,13 @@ test('a demand map that publishes no page data leaves every control on its page 
 			}),
 		},
 	});
-	expect(consumer('widgets/toggle.tsrx#h7:click').conservative).toBe('unknown-first-use');
+	expect(consumer('widgets/toggle.tsui#h7:click').conservative).toBe('unknown-first-use');
 });
 
 test('a control closure follows dynamic imports the demand maps cannot rule out', () => {
-	const file = `${root}/pages/list.tsrx`;
+	const file = `${root}/pages/list.tsui`;
 	const lazyHelper = `${root}/lib/lazy-helper.ts`;
-	const child = `${root}/lib/child.tsrx`;
+	const child = `${root}/lib/child.tsui`;
 	const modules = new Map<string, InteractionClosureModule>([
 		[
 			`${file}?markless-resume`,
@@ -683,7 +683,7 @@ test('a control closure follows dynamic imports the demand maps cannot rule out'
 				dependencies: [],
 				dynamicDependencies: [
 					runtime('resume-events'),
-					`\0virtual:markless:render-data:pages%2Flist.tsrx`,
+					`\0virtual:markless:render-data:pages%2Flist.tsui`,
 				],
 				source: file,
 			},
@@ -701,7 +701,7 @@ test('a control closure follows dynamic imports the demand maps cannot rule out'
 			{ dependencies: [symbol(file, 'symbol:1')], source: file },
 		],
 		[
-			`\0virtual:markless:render-data:pages%2Flist.tsrx`,
+			`\0virtual:markless:render-data:pages%2Flist.tsui`,
 			{ dependencies: [symbol(file, 'symbol:1')] },
 		],
 		[
@@ -749,7 +749,7 @@ test('a control closure follows dynamic imports the demand maps cannot rule out'
 		root,
 		modules,
 		routes: new Map([
-			['pages/list.tsrx', [...modules.keys()].filter((id) => id.startsWith(file))],
+			['pages/list.tsui', [...modules.keys()].filter((id) => id.startsWith(file))],
 		]),
 		demand: [
 			{ source: `${file}?markless-symbols`, map },
@@ -757,7 +757,7 @@ test('a control closure follows dynamic imports the demand maps cannot rule out'
 		],
 	});
 	const byKey = new Map(route!.consumers.map((consumer) => [consumer.key, consumer.modules]));
-	const click = byKey.get('action:pages/list.tsrx#h1:click')!;
+	const click = byKey.get('action:pages/list.tsui#h1:click')!;
 	// Runtime the compiler does not track stays in; code the author imports lazily is left to load when reached.
 	expect(click).not.toContain(lazyHelper);
 	expect(click).toContain(runtime('storage-plane'));
@@ -770,7 +770,7 @@ test('a control closure follows dynamic imports the demand maps cannot rule out'
 	for (const modules of byKey.values()) expect(modules).not.toContain(runtime('scalar-served'));
 	// Render data the resume module loads lazily is landing code, not render-only code.
 	const boot = byKey.get('boot')!;
-	expect(boot).toContain(`\0virtual:markless:render-data:pages%2Flist.tsrx`);
+	expect(boot).toContain(`\0virtual:markless:render-data:pages%2Flist.tsui`);
 	// A first input resumes the whole page, so boot holds all the resume module can import.
 	expect(boot).toContain(runtime('resume-events'));
 	expect(boot).toContain(runtime('resume-branches'));
@@ -783,7 +783,7 @@ test('a control closure follows dynamic imports the demand maps cannot rule out'
 
 // An import() the author wrote is code they chose to load when it is reached, so no first use preloads it.
 test('a module the author imports lazily joins no closure, from a control, from boot or unbounded', () => {
-	const file = `${root}/pages/home.tsrx`;
+	const file = `${root}/pages/home.tsui`;
 	const site = `${root}/lib/site.ts`;
 	const search = `${root}/lib/search.ts`;
 	const searchLib = `${root}/node_modules/search-lib/index.js`;
@@ -816,7 +816,7 @@ test('a module the author imports lazily joins no closure, from a control, from 
 			modules,
 			routes: new Map([
 				[
-					'pages/home.tsrx',
+					'pages/home.tsui',
 					[`${file}?markless-resume`, symbol(file, 'symbol:0'), symbol(file, 'symbol:1')],
 				],
 			]),
@@ -842,7 +842,7 @@ test('a module the author imports lazily joins no closure, from a control, from 
 });
 
 test('boot leaves a symbol only a control or nothing loads to that control, unless resume start is unbounded', () => {
-	const file = `${root}/pages/panel.tsrx`;
+	const file = `${root}/pages/panel.tsui`;
 	const modules = new Map<string, InteractionClosureModule>([
 		[
 			`${file}?markless-resume`,
@@ -869,7 +869,7 @@ test('boot leaves a symbol only a control or nothing loads to that control, unle
 			computeInteractionClosures({
 				root,
 				modules,
-				routes: new Map([['pages/panel.tsrx', [`${file}?markless-resume`]]]),
+				routes: new Map([['pages/panel.tsui', [`${file}?markless-resume`]]]),
 				demand: [{ source: `${file}?markless-symbols`, map }],
 			})[0]!.consumers.map((consumer) => [consumer.key, consumer.modules]),
 		);
@@ -896,7 +896,7 @@ test('boot leaves a symbol only a control or nothing loads to that control, unle
 	expect(bounded.get('boot')).toContain(symbol(file, 'symbol:1'));
 	expect(bounded.get('boot')).toContain(symbol(file, 'symbol:2'));
 	expect(bounded.get('boot')).not.toContain(symbol(file, 'symbol:0'));
-	expect(bounded.get('action:pages/panel.tsrx#h1:click')).toContain(symbol(file, 'symbol:0'));
+	expect(bounded.get('action:pages/panel.tsui#h1:click')).toContain(symbol(file, 'symbol:0'));
 	// Nothing names it: no landing consumer holds it.
 	for (const modules of bounded.values()) expect(modules).not.toContain(symbol(file, 'symbol:3'));
 
@@ -908,8 +908,8 @@ test('boot leaves a symbol only a control or nothing loads to that control, unle
 });
 
 test('a symbol shipped in a group seeds the group on every route whose resume start runs it', () => {
-	const card = `${root}/widgets/card.tsrx`;
-	const pages = [`${root}/pages/one.tsrx`, `${root}/pages/two.tsrx`];
+	const card = `${root}/widgets/card.tsui`;
+	const pages = [`${root}/pages/one.tsui`, `${root}/pages/two.tsui`];
 	const modules = new Map<string, InteractionClosureModule>([
 		...pages.map((page): [string, InteractionClosureModule] => [
 			`${page}?markless-resume`,
@@ -941,7 +941,7 @@ test('a symbol shipped in a group seeds the group on every route whose resume st
 			},
 		],
 	});
-	expect(closures.map((route) => route.route)).toEqual(['pages/one.tsrx', 'pages/two.tsrx']);
+	expect(closures.map((route) => route.route)).toEqual(['pages/one.tsui', 'pages/two.tsui']);
 	for (const route of closures) {
 		const boot = route.consumers.find((consumer) => consumer.key === 'boot')!;
 		expect(boot.conservative).toBeUndefined();
@@ -951,8 +951,8 @@ test('a symbol shipped in a group seeds the group on every route whose resume st
 });
 
 test('a landing symbol no module carries widens boot to its own file, never to code only another file loads lazily', () => {
-	const page = `${root}/pages/home.tsrx`;
-	const figure = `${root}/figures/printout.tsrx`;
+	const page = `${root}/pages/home.tsui`;
+	const figure = `${root}/figures/printout.tsui`;
 	const art = `${root}/figures/printout.art.ts`;
 	const modules = new Map<string, InteractionClosureModule>([
 		[
@@ -976,7 +976,7 @@ test('a landing symbol no module carries widens boot to its own file, never to c
 		computeInteractionClosures({
 			root,
 			modules,
-			routes: new Map([['pages/home.tsrx', [`${page}?markless-resume`]]]),
+			routes: new Map([['pages/home.tsui', [`${page}?markless-resume`]]]),
 			demand: [
 				{
 					source: `${page}?markless-symbols`,
@@ -1001,13 +1001,13 @@ test('a landing symbol no module carries widens boot to its own file, never to c
 test('runtime only a fallback path imports joins boot only when something that runs at landing names it', () => {
 	for (const [file, marker, full, loadsLean] of [
 		[
-			`${root}/pages/counter.tsrx`,
+			`${root}/pages/counter.tsui`,
 			LEAN_DISPATCH_MARKER_MODULES.scalar[1],
 			'resume-runtime',
 			'static',
 		],
 		[
-			`${root}/screens/tally.tsrx`,
+			`${root}/screens/tally.tsui`,
 			LEAN_DISPATCH_MARKER_MODULES.row[0],
 			'payload-resume',
 			'lazy',
@@ -1087,7 +1087,7 @@ test('runtime only a fallback path imports joins boot only when something that r
 });
 
 test('a lean action keeps the lean first use when a client-render variant of its file dispatches it in full', () => {
-	const file = `${root}/components/tally.tsrx`;
+	const file = `${root}/components/tally.tsui`;
 	const marker = LEAN_DISPATCH_MARKER_MODULES.scalar[0];
 	const modules = new Map<string, InteractionClosureModule>([
 		[
@@ -1117,7 +1117,7 @@ test('a lean action keeps the lean first use when a client-render variant of its
 	const [route] = computeInteractionClosures({
 		root,
 		modules,
-		routes: new Map([['components/tally.tsrx', [`${file}?markless-resume`]]]),
+		routes: new Map([['components/tally.tsui', [`${file}?markless-resume`]]]),
 		demand: [
 			{
 				source: `${file}?markless-symbols`,
@@ -1140,8 +1140,8 @@ test('a lean action keeps the lean first use when a client-render variant of its
 });
 
 test('runtime a feature needs stays out of a route whose own demand maps never name it', () => {
-	const list = `${root}/pages/list.tsrx`;
-	const about = `${root}/pages/about.tsrx`;
+	const list = `${root}/pages/list.tsui`;
+	const about = `${root}/pages/about.tsui`;
 	const page = (file: string) =>
 		new Map<string, InteractionClosureModule>([
 			[`${file}?markless-resume`, { dependencies: [runtime('resume-events')], source: file }],
@@ -1203,8 +1203,8 @@ test('runtime a feature needs stays out of a route whose own demand maps never n
 			root,
 			modules,
 			routes: new Map([
-				['pages/list.tsrx', [`${list}?markless-resume`]],
-				['pages/about.tsrx', [`${about}?markless-resume`]],
+				['pages/list.tsui', [`${list}?markless-resume`]],
+				['pages/about.tsui', [`${about}?markless-resume`]],
 			]),
 			demand: [
 				{ source: `${list}?markless-resume`, map: pageMap(true) },
@@ -1215,12 +1215,12 @@ test('runtime a feature needs stays out of a route whose own demand maps never n
 			closures.find((closure) => closure.route === route)!.consumers[0]!.modules;
 	};
 	const bounded = boot(pageMap(false));
-	expect(bounded('pages/list.tsrx')).toContain(runtime('resume-keyed-repeats'));
-	expect(bounded('pages/about.tsrx')).not.toContain(runtime('resume-keyed-repeats'));
-	expect(bounded('pages/about.tsrx')).toContain(runtime('resume-events'));
+	expect(bounded('pages/list.tsui')).toContain(runtime('resume-keyed-repeats'));
+	expect(bounded('pages/about.tsui')).not.toContain(runtime('resume-keyed-repeats'));
+	expect(bounded('pages/about.tsui')).toContain(runtime('resume-events'));
 	// An action whose records the map cannot enumerate keeps every capability the runtime can load.
 	const open = boot(pageMap(false, ['event', 'branch']));
-	expect(open('pages/about.tsrx')).toContain(runtime('resume-keyed-repeats'));
+	expect(open('pages/about.tsui')).toContain(runtime('resume-keyed-repeats'));
 });
 
 // The planner splits landing packs only for controls the compiler serves without the full resume runtime.
@@ -1229,7 +1229,7 @@ test('marks an action lean by its lean dispatch runtime and joins controls writt
 		['h1', 'h2', 'h7', LEAN_DISPATCH_MARKER_MODULES.scalar[0]],
 		['h5', 'h3', 'h8', LEAN_DISPATCH_MARKER_MODULES.row[0]],
 	] as const) {
-		const file = `${root}/screens/panel.tsrx`;
+		const file = `${root}/screens/panel.tsui`;
 		const modules = graph(file, 'symbol:0', 'symbol:1', 'symbol:2');
 		const bounded = (symbolIds: string[]) => ({
 			symbolIds,
@@ -1283,21 +1283,21 @@ test('marks an action lean by its lean dispatch runtime and joins controls writt
 			root,
 			modules,
 			routes: new Map([
-				['screens/panel.tsrx', [...modules.keys()].filter((id) => id.includes('panel'))],
+				['screens/panel.tsui', [...modules.keys()].filter((id) => id.includes('panel'))],
 			]),
 			demand: [{ source: `${file}?markless-symbols`, map }],
 		});
 		const byKey = new Map(route!.consumers.map((consumer) => [consumer.key, consumer]));
-		expect(byKey.get(`action:screens/panel.tsrx#${lean}:click`)?.lean).toBe(true);
-		expect(byKey.get(`action:screens/panel.tsrx#${full}:click`)?.lean).toBeUndefined();
-		const armed = byKey.get(`action:screens/panel.tsrx#${arm}:click`);
+		expect(byKey.get(`action:screens/panel.tsui#${lean}:click`)?.lean).toBe(true);
+		expect(byKey.get(`action:screens/panel.tsui#${full}:click`)?.lean).toBeUndefined();
+		const armed = byKey.get(`action:screens/panel.tsui#${arm}:click`);
 		expect(armed?.lean).toBeUndefined();
 		expect(armed?.modules).toContain(symbol(file, 'symbol:2'));
 	}
 });
 
 describe('an async boundary on a landing page the server streams', () => {
-	const file = `${root}/screens/feed.tsrx`;
+	const file = `${root}/screens/feed.tsui`;
 	const modules = new Map<string, InteractionClosureModule>([
 		[`${file}?markless-resume`, { dependencies: [runtime('resume-events')], source: file }],
 		[symbol(file, 'symbol:0'), { dependencies: [], source: file }],
@@ -1344,7 +1344,7 @@ describe('an async boundary on a landing page the server streams', () => {
 			root,
 			modules,
 			routes: new Map([
-				['screens/feed.tsrx', [...modules.keys()].filter((id) => id.includes('feed'))],
+				['screens/feed.tsui', [...modules.keys()].filter((id) => id.includes('feed'))],
 			]),
 			demand: [{ source: `${file}?markless-symbols`, map }],
 			landingArmsServed,
@@ -1356,19 +1356,19 @@ describe('an async boundary on a landing page the server streams', () => {
 		const served = consumers(true);
 		for (const key of [
 			'boot',
-			'action:screens/feed.tsrx#h11:click',
-			'action:screens/feed.tsrx#h2:click',
+			'action:screens/feed.tsui#h11:click',
+			'action:screens/feed.tsui#h2:click',
 		]) {
 			expect(served.get(key)).not.toContain(symbol(file, 'symbol:8'));
 			expect(served.get(key)).not.toContain(runtime('fns/prerender-resume'));
 		}
-		expect(served.get('action:screens/feed.tsrx#h11:click')).toContain(
+		expect(served.get('action:screens/feed.tsui#h11:click')).toContain(
 			symbol(file, 'symbol:1'),
 		);
 	});
 
 	test('a control whose writes reach what the boundary reads still carries its settle code', () => {
-		const writes = consumers(true).get('action:screens/feed.tsrx#h3:click');
+		const writes = consumers(true).get('action:screens/feed.tsui#h3:click');
 		expect(writes).toContain(symbol(file, 'symbol:8'));
 		expect(writes).toContain(runtime('fns/prerender-resume'));
 	});
@@ -1382,7 +1382,7 @@ describe('an async boundary on a landing page the server streams', () => {
 			]),
 			routes: new Map([
 				[
-					'screens/feed.tsrx',
+					'screens/feed.tsui',
 					[...modules.keys(), symbol(file, 'symbol:4')].filter((id) =>
 						id.includes('feed'),
 					),
@@ -1409,18 +1409,18 @@ describe('an async boundary on a landing page the server streams', () => {
 
 	test('a landing that can serve @pending without streaming the arm keeps the settle code at boot', () => {
 		expect(consumers(false).get('boot')).toContain(runtime('fns/prerender-resume'));
-		expect(consumers(false).get('action:screens/feed.tsrx#h11:click')).toContain(
+		expect(consumers(false).get('action:screens/feed.tsui#h11:click')).toContain(
 			runtime('fns/prerender-resume'),
 		);
 	});
 });
 
 describe('a component whose literal props rule out an arm', () => {
-	const pageFile = `${root}/pages/plain.tsrx`;
-	const caption = `${root}/components/caption.tsrx`;
-	const gloss = `${root}/components/gloss.tsrx`;
-	const captionData = `\0virtual:markless:render-data:components%2Fcaption.tsrx`;
-	const glossData = `\0virtual:markless:render-data:components%2Fgloss.tsrx`;
+	const pageFile = `${root}/pages/plain.tsui`;
+	const caption = `${root}/components/caption.tsui`;
+	const gloss = `${root}/components/gloss.tsui`;
+	const captionData = `\0virtual:markless:render-data:components%2Fcaption.tsui`;
+	const glossData = `\0virtual:markless:render-data:components%2Fgloss.tsui`;
 	// The page loads Caption's symbols on demand, and its client render reads Caption's render data, which imports Gloss's.
 	const modules = new Map<string, InteractionClosureModule>([
 		[
@@ -1468,7 +1468,7 @@ describe('a component whose literal props rule out an arm', () => {
 		computeInteractionClosures({
 			root,
 			modules,
-			routes: new Map([['pages/plain.tsrx', [`${pageFile}?markless-route`]]]),
+			routes: new Map([['pages/plain.tsui', [`${pageFile}?markless-route`]]]),
 			demand,
 			...(unreachableChildren ? { unreachableChildren } : {}),
 		})[0]!;
@@ -1476,7 +1476,7 @@ describe('a component whose literal props rule out an arm', () => {
 	test("without a decision, the route counts the child's control", () => {
 		const route = closures();
 		expect(route.consumers.map((consumer) => consumer.key)).toContain(
-			'action:components/gloss.tsrx#h0:click',
+			'action:components/gloss.tsui#h0:click',
 		);
 	});
 
@@ -1499,6 +1499,6 @@ describe('a component whose literal props rule out an arm', () => {
 		const byKind = new Map(route.consumers.map((consumer) => [consumer.kind, consumer.modules]));
 		expect(byKind.get('boot')!.filter((id) => id.includes('gloss'))).toEqual([]);
 		expect(byKind.get('render')).toContain(glossData);
-		expect(byKind.get('render')!.filter((id) => id.includes('gloss.tsrx?'))).toEqual([]);
+		expect(byKind.get('render')!.filter((id) => id.includes('gloss.tsui?'))).toEqual([]);
 	});
 });

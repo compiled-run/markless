@@ -19,7 +19,7 @@ function symbolSources(result: Awaited<ReturnType<typeof compile>>) {
 
 test('an optional link after an indexed prop path reads the path before it', async () => {
 	const result = await compile(
-		'src/Steps.tsrx',
+		'src/Steps.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -43,7 +43,7 @@ export function StepList({ steps }) @{
 // the unreducible path reached through a computed key rather than a literal one.
 test('the refusal follows the shape, not the fixture names', async () => {
 	const result = await compile(
-		'src/Rows.tsrx',
+		'src/Rows.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -67,7 +67,7 @@ export function RowBar({ entries, pick }) @{
 
 test('a plain dotted prop path still compiles and lowers to a capture read', async () => {
 	const result = await compile(
-		'src/Plain.tsrx',
+		'src/Plain.tsui',
 		`
 import { element } from '@markless/core';
 

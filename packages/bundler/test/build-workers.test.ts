@@ -42,8 +42,8 @@ const counter = (name: string) =>
 		'}',
 	].join('\n');
 const input = (name: string) => ({
-	filename: `/app/${name}.tsrx`,
-	moduleId: `${name}.tsrx`,
+	filename: `/app/${name}.tsui`,
+	moduleId: `${name}.tsui`,
 	source: counter(name),
 	symbols: [],
 });
@@ -152,8 +152,8 @@ const deviceUse = [
 
 test('a compile with the device facts runs on a worker, and the facts apply there', async () => {
 	const deviceInput = {
-		filename: '/app/App.tsrx',
-		moduleId: 'App.tsrx',
+		filename: '/app/App.tsui',
+		moduleId: 'App.tsui',
 		source: deviceUse,
 		symbols: [],
 		deviceTargetFacts: DEVICE_TARGET_FACTS,
@@ -171,8 +171,8 @@ test('a compile with the device facts runs on a worker, and the facts apply ther
 
 test("a web build's compiles all run on the workers", async () => {
 	const directory = realpathSync(mkdtempSync(join(scratch, 'web-build-')));
-	writeFileSync(join(directory, 'Counter.tsrx'), counter('Counter'));
-	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsrx';\n");
+	writeFileSync(join(directory, 'Counter.tsui'), counter('Counter'));
+	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsui';\n");
 	const pool = await onlinePool({ size: 1 });
 	const answers: Promise<unknown>[] = [];
 	useCompileRunner((compileInput, key) => {
@@ -245,8 +245,8 @@ test('retired compile processes exit, and a later compile starts new ones', asyn
 
 test('a build retires its compile processes once its module graph is built', async () => {
 	const directory = realpathSync(mkdtempSync(join(scratch, 'graph-')));
-	writeFileSync(join(directory, 'Counter.tsrx'), counter('Counter'));
-	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsrx';\n");
+	writeFileSync(join(directory, 'Counter.tsui'), counter('Counter'));
+	writeFileSync(join(directory, 'entry.js'), "export { default } from './Counter.tsui';\n");
 	const pool = await onlinePool({ size: 1 });
 	useCompileRunner(pool.run);
 	const pids = compileWorkerPids();

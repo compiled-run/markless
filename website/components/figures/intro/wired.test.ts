@@ -6,7 +6,7 @@ import { drawing } from './wired.ts';
 const cupArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./intro-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./intro-anatomy.tsui', import.meta.url), 'utf8');
 const between = (from: string, to: string) => {
 	const at = piece.indexOf(from);
 	return piece.slice(at, piece.indexOf(to, at));
@@ -76,7 +76,7 @@ describe('the Beanshop cup', () => {
 	});
 
 	it('is on the intro page, after the subtitle and before the counter', () => {
-		expect(page).toContain("import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsrx';");
+		expect(page).toContain("import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsui';");
 		const at = page.indexOf('<IntroAnatomy />');
 		expect(at).toBeGreaterThan(page.indexOf('<Subtitle'));
 		expect(at).toBeLessThan(page.indexOf('Here is an order like the one in the drawing, as code.'));

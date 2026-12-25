@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { App as Balance } from './balance.tsrx';
-import { Profile } from './nested.tsrx';
-import { Roster } from './roster.tsrx';
-import { Statement } from './statement.tsrx';
+import { App as Balance } from './balance.tsui';
+import { Profile } from './nested.tsui';
+import { Roster } from './roster.tsui';
+import { Statement } from './statement.tsui';
 import { ledger } from './statement-ledger.ts';
-import FirstReject from '../refresh-hold/first-reject.tsrx';
+import FirstReject from '../refresh-hold/first-reject.tsui';
 
 // A refresh that fails keeps the shown content and renders the @catch arm right after it, in the same block.
 afterEach(() => cleanup());

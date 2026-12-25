@@ -1,6 +1,6 @@
 # Markless async reference
 
-Async UI in `.tsrx`, for agents. It covers async work only, not `@empty`, `@switch` or forms sent without a handler.
+Async UI in `.tsui`, for agents. It covers async work only, not `@empty`, `@switch` or forms sent without a handler.
 
 ## Shape
 
@@ -149,6 +149,6 @@ export default function Name() @{
 
 Do not keep class instances or functions in `state()`.
 
-## Runtime error: `render(App) requires a compiled TSRX artifact`
+## Runtime error: `render(App) requires a compiled TSUI artifact`
 
-A `TypeError` from `render`, not a build error: the `.tsrx` file is empty or has no default export component.
+A `TypeError` from `render`, not a build error: the `.tsui` file is empty or has no default export component.

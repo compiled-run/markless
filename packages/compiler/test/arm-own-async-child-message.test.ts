@@ -23,7 +23,7 @@ function Ledger({ account }: { account: number }) @{
 
 test('the arm refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/accounts.tsrx',
+		filename: 'src/accounts.tsui',
 		source: source + UNLINKED_RENDER,
 		symbols: [],
 	});
@@ -41,7 +41,7 @@ test('the arm refusal first offers keeping the state beside the @if, and hidden 
 	expect(offered).not.toContain(-1);
 	expect(offered).toEqual([...offered].sort((a, b) => a - b));
 	expect(JSON.stringify(collectTsrxModuleDiagnostics(result))).not.toContain('marklessProps');
-	const shipped = await compileTsrxModule({ filename: 'src/accounts.tsrx', source, symbols: [] });
+	const shipped = await compileTsrxModule({ filename: 'src/accounts.tsui', source, symbols: [] });
 	expect(
 		collectTsrxModuleDiagnostics(shipped).some(
 			(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',

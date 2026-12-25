@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { asked, fail, hold, release, reset } from './gates.ts';
-import { Disagreement } from './disagreement.tsrx';
-import { FailCatch } from './failcatch.tsrx';
-import { Revenue } from './revenue.tsrx';
-import { Share } from './share.tsrx';
+import { Disagreement } from './disagreement.tsui';
+import { FailCatch } from './failcatch.tsui';
+import { Revenue } from './revenue.tsui';
+import { Share } from './share.tsui';
 
 // A failed refresh keeps the pin its reader needs, and a source that outran a failed sibling serves its kept answer, under CSR and SSR.
 afterEach(() => {
