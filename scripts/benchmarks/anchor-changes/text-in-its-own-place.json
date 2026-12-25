@@ -1,0 +1,170 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/marked-text"
+			],
+			"set": 532,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/update-child-text"
+			],
+			"set": 604,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"serializer/protocol-page-markers"
+			],
+			"delta": 7,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"serializer/protocol-record-keys"
+			],
+			"delta": 5,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/composition"
+			],
+			"delta": -86,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/ssr"
+			],
+			"delta": 92,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/update-text"
+			],
+			"delta": -306,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": 78,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": 78,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": 78,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 279,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 184,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 357,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / playground",
+				"jsGzipBytes"
+			],
+			"delta": 1168,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state playground",
+				"jsGzipBytes"
+			],
+			"delta": 1166,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		}
+	]
+}
