@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_BUDGET = join(repoRoot, 'scripts/ci/unit-budget.json');
+const DEFAULT_TIMES = join(repoRoot, 'scripts/ci/unit-times.json');
 const DEFAULT_HEAVY = join(repoRoot, 'scripts/ci/heavy-tests.json');
 // The line for memory a file keeps outside the build slot: over it, the file holds the slot for its run (docs/ci-process.md says what it guarantees).
 export const SLOT_HOLDER_MB = 1024;
@@ -43,6 +44,7 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
        node scripts/ci/unit-budget.mjs models --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs suite --from <run id | dir>... --reason "<why>" [--budget <file>]
        node scripts/ci/unit-budget.mjs landed-margin --from <run id | dir>... [--landed <run id>...] --reason "<why>" [--budget <file>]
+       node scripts/ci/unit-budget.mjs times --from <run id | dir>... [--out <file>]
 
   measure  runs the command; with MARKLESS_UNIT_BUDGET_OUT set (CI) it writes the process tree's
            CPU-seconds and sampled peak RSS there, for MARKLESS_UNIT_BUDGET_SHARD (Linux only)
@@ -60,7 +62,9 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
            each CPU model's CPU-s per unit of the suite's pace
   landed-margin derives the bands check gates a run's two suite readings by (CPU by its own test files, CPU per
            unit of test file time) from green merge-queue runs, each against the median of the ${MAIN_RUNS} before it
-           (of the --landed runs when given, as check compares a run with main's landed runs)`;
+           (of the --landed runs when given, as check compares a run with main's landed runs)
+  times    writes each long test file's median time to unit-times.json, by which unit-shards.ts divides the files
+           over the unit jobs. No anchor, reference or margin reads it`;
 
 const flags = (args, name) => {
 	const values = [];
@@ -1463,6 +1467,22 @@ export function deriveSuite(
 	};
 }
 
+/** Each test file's median milliseconds over the runs, for the files that take a second or more. */
+export function fileTimes(runs) {
+	const green = runs.flatMap((r) => r.measurements).filter((m) => m.exitCode === 0 && m.fileMs);
+	const durations = new Map();
+	for (const m of green)
+		for (const [file, ms] of Object.entries(m.fileMs))
+			durations.set(file, [...(durations.get(file) ?? []), ms]);
+	const files = Object.fromEntries(
+		[...durations]
+			.map(([file, list]) => [file, Math.round(median(list))])
+			.filter(([, ms]) => ms >= 1000)
+			.sort(([a], [b]) => a.localeCompare(b)),
+	);
+	return { runs: [...new Set(green.map((m) => m.run).filter(Boolean))].sort(), files };
+}
+
 async function main(argv) {
 	const separator = argv.indexOf('--');
 	const args = separator === -1 ? argv : argv.slice(0, separator);
@@ -1470,6 +1490,15 @@ async function main(argv) {
 	if (command === 'measure') return measure(separator === -1 ? [] : argv.slice(separator + 1));
 	if (command === 'calibrate') {
 		console.log(JSON.stringify(Array.from({ length: 3 }, calibrationRound)));
+		return 0;
+	}
+	if (command === 'times') {
+		const sources = listFlag(args, '--from');
+		if (!sources.length) throw new Error(USAGE);
+		const out = resolve(flags(args, '--out')[0] ?? DEFAULT_TIMES);
+		const times = fileTimes(collect(sources));
+		writeFileSync(out, `${JSON.stringify(times, null, '\t')}\n`);
+		console.log(`${out}: ${Object.keys(times.files).length} files, from ${times.runs.length} runs`);
 		return 0;
 	}
 	const budgetPath = resolve(flags(args, '--budget')[0] ?? DEFAULT_BUDGET);

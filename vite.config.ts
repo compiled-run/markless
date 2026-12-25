@@ -4,6 +4,7 @@ import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
 import type { PackUserConfig } from 'vite-plus/pack';
 
+import { UnitSequencer } from './scripts/ci/unit-shards.ts';
 import { useNodeCompileCache } from './scripts/test-utils/node-compile-cache.ts';
 import { vitestInstallCacheKey } from './scripts/test-utils/vitest-install-cache-key.ts';
 
@@ -291,6 +292,7 @@ export default defineConfig({
 	test: {
 		// Keep CPU available for the concurrent Chromium + Vite transform pipeline.
 		maxWorkers: '50%',
+		sequence: { sequencer: UnitSequencer },
 		projects: [
 			{
 				plugins: [vitestInstallCacheKey()],

@@ -56,3 +56,15 @@ export declare function recordSample(
 	before: SlotReading,
 	after: SlotReading,
 ): void;
+export declare function fileTimes(
+	runs: readonly {
+		readonly measurements: readonly {
+			readonly run?: string;
+			readonly exitCode: number;
+			readonly fileMs?: Readonly<Record<string, number>>;
+		}[];
+	}[],
+): {
+	readonly runs: readonly string[];
+	readonly files: Readonly<Record<string, number>>;
+};

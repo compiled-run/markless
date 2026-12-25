@@ -8,6 +8,7 @@ import {
 	anchorsKey,
 	attribute,
 	deriveSuiteMargin,
+	fileTimes,
 	describePeak,
 	processLabel,
 	readSlots,
@@ -1407,5 +1408,18 @@ describe('memory held outside the build slot', () => {
 		expect(holdsSlotForFile(manifest, 'a.test.ts')).toBe(true);
 		expect(holdsSlotForFile(manifest, 'b.test.ts')).toBe(true);
 		expect(holdsSlotForFile(manifest, 'c.test.ts')).toBe(false);
+	});
+});
+
+test('the recorded file times are the median of the green measurements, for files of a second or more', () => {
+	const measured = (run: string, ms: number, exitCode = 0) => ({
+		run,
+		exitCode,
+		fileMs: { 'long.test.ts': ms, 'short.test.ts': 40 },
+	});
+	const runs = [measured('3', 5000), measured('1', 3000), measured('2', 4000), measured('4', 90_000, 1)];
+	expect(fileTimes(runs.map((m) => ({ measurements: [m] })))).toEqual({
+		runs: ['1', '2', '3'],
+		files: { 'long.test.ts': 4000 },
 	});
 });
