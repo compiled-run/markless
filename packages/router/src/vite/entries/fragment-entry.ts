@@ -829,14 +829,18 @@ const scriptsIn = (element: Element): Element[] =>
 const isMedia = (element: Element): boolean =>
 	element.localName === 'video' || element.localName === 'audio';
 
-// A media element starts loading where it is parsed, and the parsed page has no window to load into: the live document makes each one anew.
+// A media element starts loading where it is parsed or moved to, so the live document makes each one anew; the parsed one, moved here, would fetch its source a second time.
 function adoptArriving<T extends ChildNode>(d: Document, node: T): T {
+	if (node.nodeType !== 1) return d.adoptNode(node);
+	const element = node as unknown as Element;
+	if (isMedia(element)) return d.importNode(node, true);
+	const held = [...element.querySelectorAll('video, audio')].map((media) => {
+		const place = media.ownerDocument.createComment('');
+		media.replaceWith(place);
+		return [place, media] as const;
+	});
 	const adopted = d.adoptNode(node);
-	if (adopted.nodeType !== 1) return adopted;
-	const element = adopted as unknown as Element;
-	if (isMedia(element)) return d.importNode(element, true) as unknown as T;
-	for (const media of element.querySelectorAll('video, audio'))
-		media.replaceWith(d.importNode(media, true));
+	for (const [place, media] of held) place.replaceWith(d.importNode(media, true));
 	return adopted;
 }
 

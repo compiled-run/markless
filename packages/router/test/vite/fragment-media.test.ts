@@ -217,5 +217,22 @@ for (const [name, browserType] of [
 			expect(result.sources).toHaveLength(8);
 			await page.close();
 		});
+
+		// Playwright reports no media requests in WebKit.
+		test.runIf(name === 'chromium')('each sound and video of a page arriving in place is asked for once', async () => {
+			const once = ['?audio-clip', '?clip', '?nested-clip', '?source-clip'];
+			for (let visit = 0; visit < 12; visit++) {
+				const { page } = await open('/media');
+				const asked: string[] = [];
+				page.on('request', (request) => {
+					if (request.resourceType() === 'media') asked.push(new URL(request.url()).search);
+				});
+				await page.locator('[data-go="clip"]').click();
+				await page.waitForFunction(() => document.querySelector('[data-page="clip"]'));
+				await loaded(page);
+				expect(asked.sort()).toEqual(once);
+				await page.close();
+			}
+		});
 	});
 }
