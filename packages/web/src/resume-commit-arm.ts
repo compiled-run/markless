@@ -185,12 +185,17 @@ export function createArmCommitter(
 			holds: (node) => inRange().has(node as ResumeDomElement),
 		};
 		pending.add(entry);
+		// The wait for async content reaches a @try only through its wiring, whose failed load the registration reports.
+		if (holdsTry(update.armRecords)) void deps.asyncBoundaryWiring?.()?.catch(() => {});
 		void entry.settled.then(() => pending.delete(entry));
 		const materialized = await registering;
 		if (update.arm !== undefined && !update.after) announceArm(deps.root, boundary, update.arm);
 		restoreFocusScroll(deps, boundary, captured, materialized.elementsByHostId);
 	};
 }
+
+const holdsTry = (records?: ResumeArmRecordSet | null): boolean =>
+	!!(records?.asyncBoundaries?.length || records?.branches?.some((branch) => holdsTry(branch.servedArmRecords)));
 
 // One seven-kind registration core serves both destructive arm commits and
 // settled arms that were already in the served DOM at boot.

@@ -1,10 +1,8 @@
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
 import type { DomJournalResult } from '@markless/runtime';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import type { AsyncBoundarySettleTracker } from './resume-async-wiring.ts';
 import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.ts';
 import type {
-	ArmRegisteringRoot,
 	ResumeArmRange,
 	ResumeArmRecordSet,
 	ResumeDispatchOptions,
@@ -82,7 +80,7 @@ export function createResumeRuntime(
 	const hostSubscriptionReleases = new Map<string, Array<() => void>>(),
 		containerSubscriptionReleases: Array<() => void> = [];
 	const asyncBoundariesById = prepared.asyncBoundariesById;
-	let settleTracker: () => AsyncBoundarySettleTracker | undefined = () => undefined;
+	let settling: Awaited<ReturnType<typeof import('./resume-runtime-start.ts').startResumeRuntime>> = () => [];
 	let asyncBoundaryWiring:
 		| (() => Promise<import('./resume-async-wiring.ts').AsyncBoundaryWiring>)
 		| undefined;
@@ -499,7 +497,7 @@ export function createResumeRuntime(
 			});
 		await registerComputedRefreshes(input.state?.computed ?? [], input.state?.sharedSeeds);
 		const servedBehaviors: string[] = [];
-		settleTracker = await (
+		settling = await (
 			await import('./resume-runtime-start.ts')
 		).startResumeRuntime({
 			runtimeInput: input,
@@ -581,7 +579,7 @@ export function createResumeRuntime(
 					status: 'missing' as const,
 					runVersion: null,
 					pendingSince: null,
-					hasSettledContent: settleTracker()?.hasSettledContent(boundary.id) === true,
+					hasSettledContent: settling()[0]?.hasSettledContent(boundary.id) === true,
 					missingReason,
 				});
 				let snapshot: { readonly status?: unknown; readonly version?: unknown } | undefined;
@@ -613,7 +611,7 @@ export function createResumeRuntime(
 					hasSettledContent:
 						status === 'fulfilled' ||
 						status === 'rejected' ||
-						settleTracker()?.hasSettledContent(boundary.id) === true,
+						settling()[0]?.hasSettledContent(boundary.id) === true,
 				};
 			}),
 		);
@@ -628,14 +626,11 @@ export function createResumeRuntime(
 		activateBehaviors: async (hostNodeId: string) =>
 			(await loadBehaviorRuntime()).activateBehaviors(hostNodeId),
 		whenAsyncBoundariesSettled: async () => {
-			for (const arm of (input.root as ArmRegisteringRoot).__marklessArmRegistering ?? []) await arm.settled;
-			const tracker = settleTracker();
-			if (!tracker) return;
-			await tracker.whenAllSettled();
-			await input.graph.flush();
+			// A failed load is reported by the @try that asked for it, and must not fail the navigation waiting here.
+			await (await settling()[1]?.catch(() => undefined))?.whenSettled();
 		},
 		holdPendingSettleCommits: (minVisibleMs: number) => {
-			settleTracker()?.holdSettleCommitsFor(minVisibleMs);
+			settling()[0]?.holdSettleCommitsFor(minVisibleMs);
 		},
 		getElement: (hostNodeId: string) =>
 			connectedElement(input.root, elementsByHostId.get(hostNodeId)),

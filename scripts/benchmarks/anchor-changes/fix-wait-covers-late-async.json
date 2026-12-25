@@ -5,10 +5,43 @@
 			"path": [
 				"modules",
 				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 190,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-commit-arm"
+			],
+			"delta": 234,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
 				"web/resume-runtime"
 			],
-			"delta": 83,
-			"reason": "waiting for async content includes a @try still being registered",
+			"delta": -74,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-runtime-start"
+			],
+			"delta": 10,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
 			"date": "2026-12-25"
 		},
 		{
@@ -19,8 +52,30 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 18,
-			"reason": "waiting for async content includes a @try still being registered",
+			"delta": 47,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 190,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-commit-arm"
+			],
+			"delta": 234,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
 			"date": "2026-12-25"
 		},
 		{
@@ -30,8 +85,19 @@
 				"@fixtures/vite-plus",
 				"web/resume-runtime"
 			],
-			"delta": 83,
-			"reason": "waiting for async content includes a @try still being registered",
+			"delta": -74,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-runtime-start"
+			],
+			"delta": 10,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
 			"date": "2026-12-25"
 		},
 		{
@@ -42,8 +108,20 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 20,
-			"reason": "waiting for async content includes a @try still being registered",
+			"delta": 56,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 1,
+			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
 			"date": "2026-12-25"
 		}
 	]

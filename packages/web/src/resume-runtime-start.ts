@@ -115,7 +115,7 @@ export async function startResumeRuntime(input: {
 	) => Promise<import('./resume-commit-arm.ts').ArmRegistrationDeps>;
 	readonly installArmEventType: (eventType: string) => void;
 	readonly rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost;
-}): Promise<() => AsyncBoundarySettleTracker | undefined> {
+}): Promise<() => readonly [tracker?: AsyncBoundarySettleTracker, wiring?: Promise<AsyncBoundaryWiring>]> {
 	const {
 		runtimeInput,
 		prepared,
@@ -390,8 +390,8 @@ export async function startResumeRuntime(input: {
 			}),
 		);
 	}
-	// A getter: the tracker is created when the first @try is wired, which can be after start.
-	return () => settleTracker;
+	// A getter: the first @try can start this wiring, and so its tracker, after start.
+	return () => [settleTracker, wiring];
 }
 
 async function disposeRemovedAsyncRangeHosts(
