@@ -24,7 +24,7 @@ import {
 	readDragonStyleExport,
 	type DragonStyleExport,
 	type StyleFont,
-} from '../app-style.ts';
+} from '../style/app.ts';
 import {
 	compileNativeApp,
 	compileNativeComponent,
@@ -34,11 +34,11 @@ import {
 	type ReadStylesheet,
 } from '../compile.ts';
 import type { DeviceAppConfig, DeviceManifest } from '../permissions.ts';
-import { pageScrollDiagnostics } from '../page-scroll.ts';
-import { dragonDir, dragonPlanScans, dragonStyleExport, type StylePlan } from '../style-export.ts';
-import type { NativeImage, NativeImageManifest } from '../images.ts';
-import { nativeStyleInput, nativeStyleInputAt, type NativeStyleInput } from '../style-input.ts';
-import { readProofExpected } from './expected.ts';
+import { pageScrollDiagnostics } from '../page/page-scroll.ts';
+import { dragonDir, dragonPlanScans, dragonStyleExport, type StylePlan } from '../style/export.ts';
+import type { NativeImage, NativeImageManifest } from '../page/images.ts';
+import { nativeStyleInput, nativeStyleInputAt, type NativeStyleInput } from '../style/input.ts';
+import { readProofExpected } from './checks/expected.ts';
 import {
 	PROOF_FONTS_FOLDER,
 	PROOF_IMAGES_FOLDER,
@@ -371,7 +371,7 @@ export function resolvePackageModule(specifier: string, importer: string): strin
 }
 /** A hand-made payload, only for the harness's own fixture rungs that prove the machinery without the compiler. */
 const HAND_MADE_PAYLOAD = 'payload.json';
-/** Written here for Dragon, which turns it into the style export at proof time (DRAGON_DIR, `../style-export.ts`). */
+/** Written here for Dragon, which turns it into the style export at proof time (DRAGON_DIR, `../style/export.ts`). */
 const STYLE_INPUT = 'native-style-input.json';
 
 type StyleExportFonts = { readonly fonts?: ReadonlyArray<StyleFont> };

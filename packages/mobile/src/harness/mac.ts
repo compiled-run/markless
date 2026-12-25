@@ -13,11 +13,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { APP_SERVER_PORT, type LadderRung } from '../../proofs/ladder.ts';
 import type { DeviceManifest } from '../permissions.ts';
-import { buildAppServer } from './app-server.ts';
-import { startEchoServer } from './echo-server.ts';
+import { buildAppServer } from './servers/app-server.ts';
+import { startEchoServer } from './servers/echo-server.ts';
 import { exec } from './exec.ts';
-import { buildIosShell } from './ios.ts';
-import { MAC_JOURNEY_SIZE, macJourneyFiles, macSteps, type MacStepReport } from './mac-journey.ts';
+import { buildIosShell } from './ios/ios.ts';
+import { MAC_JOURNEY_SIZE, macJourneyFiles, macSteps, type MacStepReport } from './ios/mac-journey.ts';
 import { PROOF_APP_ID } from './proof-app.ts';
 import { loadMacApp, readAppConfig, type ProofAssets } from './rung.ts';
 

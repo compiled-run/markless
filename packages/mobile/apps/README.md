@@ -42,7 +42,7 @@ compared with the web) cannot be measured until they do. shop's 0 is the `import
 
 Each app folder is also a phone rung: `expected.json` is a user's journey through the whole app (list, detail, typing,
 state, back), and `flow.yaml` is the Maestro flow it renders to (`node packages/mobile/proofs/write-flows.ts`;
-`test/app-rungs.test.ts` fails when they drift). The shared runner builds the app with `compileNativeApp`, every page
+`test/apps/rungs.test.ts` fails when they drift). The shared runner builds the app with `compileNativeApp`, every page
 under `pages/` and the app's own `app.json`, and runs the journey with a screenshot at every step:
 
 ```sh
@@ -67,13 +67,13 @@ The report keeps each step's counts, with the screens built (`pages`) and the an
 
 A step that did less than its budget is printed as `under its speed budget`: lower the budget in the change that made
 it so. To record a budget, run the app with `--counts` (the harness) on both phones, then
-`node src/harness/speed-budget.ts record apps/<app> <report>/ios.json <report>/android.json`, which keeps each step's
+`node src/harness/checks/speed-budget.ts record apps/<app> <report>/ios.json <report>/android.json`, which keeps each step's
 most work over the reports given. `--fault relayout` (the harness, or `phones submit`) launches with the planted fault
 that lays every page out twice, which the budget must fail.
 
 ## How it is measured
 
-- Web reference: `test/apps-web.test.ts` builds each app with the router, serves it from its production server and
+- Web reference: `test/apps/apps-web.test.ts` builds each app with the router, serves it from its production server and
   walks it in Chromium at 402 by 778, once in light and once in dark (`<app>/walk.ts`). It runs in the `native-web`
   Vitest project (`pnpm exec vp test run --project native-web`), the ladder's web column in `mobile-hosts.yml`, not in
   the unit shards. `MARKLESS_YARDSTICK_SCREENSHOTS=<dir>` saves a screenshot at each step.

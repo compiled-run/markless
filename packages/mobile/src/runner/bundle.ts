@@ -7,9 +7,9 @@ import type { LadderRung } from '../../proofs/ladder.ts';
 import { instrumentFlow, type InstrumentedFlow } from '../harness/flow.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from '../harness/proof-app.ts';
 import { loadRung, type ProofAssets } from '../harness/rung.ts';
-import { readSpeedBudget, type SpeedBudget } from '../harness/speed-budget.ts';
+import { readSpeedBudget, type SpeedBudget } from '../harness/checks/speed-budget.ts';
 import type { DeviceManifest } from '../permissions.ts';
-import { dragonDir } from '../style-export.ts';
+import { dragonDir } from '../style/export.ts';
 import { bundleMobile, bundleRung, type JobSpec, JOB_VERSION, writeJson } from './store.ts';
 
 const mobileDir = resolve(import.meta.dirname, '..', '..');

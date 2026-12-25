@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { APP_CONFORMANCE_CASES, CONFORMANCE_CASES } from './conformance-cases.ts';
 import { appCaseVector, caseVector, CONFORMANCE_ENGINE_FILES } from './conformance-build.ts';
-import { scrollVectors } from '../src/scroll.ts';
+import { scrollVectors } from '../src/page/scroll.ts';
 import { SCROLL_CASES } from './scroll-cases.ts';
 
 const write = (name: string, value: unknown) =>

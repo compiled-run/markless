@@ -157,7 +157,7 @@ private func statesApart(clipping: [Int]? = nil) throws -> (index: Data, files: 
 	#expect(throws: PayloadError.self) { _ = try bad.route("/") }
 }
 
-/// An app style as the build ships it (`nativeAppStyleFiles` in app-style.ts): `<name>.files.json` holds each file's text.
+/// An app style as the build ships it (`nativeAppStyleFiles` in style/app.ts): `<name>.files.json` holds each file's text.
 private func shipped(_ name: String) throws -> (index: Data, files: [String: Data]) {
 	let data = try Data(contentsOf: try #require(Bundle.module.url(forResource: "Fixtures/\(name).files", withExtension: "json")))
 	let root = try object(data)

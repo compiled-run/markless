@@ -1,4 +1,4 @@
-export { pageScrollDiagnostics } from './page-scroll.ts';
+export { pageScrollDiagnostics } from './page/page-scroll.ts';
 export {
 	createNativeAppRuntime,
 	matchNativeRoute,
@@ -25,7 +25,7 @@ export {
 	type NativeAppConformance,
 	type NativeConformance,
 } from './conformance.ts';
-export { nativeParagraphs, nativeShownTexts, type NativeParagraph } from './paragraphs.ts';
+export { nativeParagraphs, nativeShownTexts, type NativeParagraph } from './page/paragraphs.ts';
 export {
 	createNativeRuntime,
 	evaluateNativeExpr,
@@ -34,19 +34,19 @@ export {
 	type NativeRuntime,
 	type NativeElementBox,
 	type NativeScriptHost,
-} from './runtime.ts';
-export type { NativeScriptEngine } from './script-engine.ts';
+} from './engine/runtime.ts';
+export type { NativeScriptEngine } from './engine/script.ts';
 export {
 	NATIVE_STYLE_INPUT_VERSION,
 	nativeStyleInput,
 	nativeStyleInputs,
 	type NativeStyleInput,
-} from './style-input.ts';
-export { SHEET_AREAS } from './sheet-areas.ts';
+} from './style/input.ts';
+export { SHEET_AREAS } from './style/sheet-areas.ts';
 export {
 	NATIVE_APP_STYLE_VERSION,
 	nativeAppStyle,
 	nativeAppStyleSize,
 	type DragonStyleExport,
 	type NativeAppStyle,
-} from './app-style.ts';
+} from './style/app.ts';

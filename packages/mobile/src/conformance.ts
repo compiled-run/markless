@@ -5,7 +5,7 @@ import {
 	type NativeAction,
 	type NativeElementBox,
 	type NativeScriptHost,
-} from './runtime.ts';
+} from './engine/runtime.ts';
 
 export const NATIVE_CONFORMANCE_VERSION = 'markless.native-conformance/0';
 

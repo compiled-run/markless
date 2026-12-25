@@ -9,7 +9,7 @@ import dev.markless.mobile.core.MarklessDecodeError
 import dev.markless.mobile.core.Runtime
 
 /**
- * The values a row's `class` or `ui-*` binding can give, as the style input lists them (style-input.ts `rowAttributeOptions`):
+ * The values a row's `class` or `ui-*` binding can give, as the style input lists them (style/input.ts `rowAttributeOptions`):
  * literals chosen by conditions, or a field of the row's item whose values its list lists, in first-seen order; null for any
  * other binding.
  */

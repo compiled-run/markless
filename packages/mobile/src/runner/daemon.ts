@@ -6,11 +6,11 @@ import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync } from 'no
 import { join } from 'node:path';
 import { APP_SERVER_PORT, ECHO_SERVER_PORT } from '../../proofs/ladder.ts';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { startEchoServer } from '../harness/echo-server.ts';
+import { startEchoServer } from '../harness/servers/echo-server.ts';
 import { PROOF_REPORT_VERSION, proofVerdict, type ProofReport } from '../harness/report.ts';
 import { pruneProofCache } from '../harness/cache-prune.ts';
 import { androidTools, type AndroidTools } from '../harness/tools.ts';
-import { quitDeviceHub, simulatorStale, simulatorUptime } from '../harness/simctl.ts';
+import { quitDeviceHub, simulatorStale, simulatorUptime } from '../harness/ios/simctl.ts';
 import {
 	bootPhone,
 	heavyCommand,

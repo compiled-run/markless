@@ -6,8 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { nativeAppStyle, type DragonStyleExport } from '../app-style.ts';
-import { assertDragonPin, dragonDir } from '../style-export.ts';
+import { nativeAppStyle, type DragonStyleExport } from '../style/app.ts';
+import { assertDragonPin, dragonDir } from '../style/export.ts';
 
 type Json = unknown;
 type Assignment = { readonly values: Record<string, Json>; readonly nodes: ReadonlyArray<Json>; readonly [k: string]: Json };

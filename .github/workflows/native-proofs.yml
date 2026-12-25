@@ -28,7 +28,7 @@ env:
     MAESTRO_VERSION: 2.12.1
 
 jobs:
-    # On a pull request push, the iOS job skips its macOS runner when the exact inputs it reads (ios-proof-key.ts: each rung
+    # On a pull request push, the iOS job skips its macOS runner when the exact inputs it reads (harness/ios/proof-key.ts: each rung
     # as the phone runner bundles it, the iOS host, the harness and this workflow) already passed on an earlier push of the
     # same pull request; the verdict then reads that run's iOS report. A rung that does not build here gives no key.
     ios-inputs:
@@ -54,7 +54,7 @@ jobs:
             - id: key
               working-directory: packages/mobile
               run: |
-                  key=$(node src/harness/ios-proof-key.ts $RUNGS)
+                  key=$(node src/harness/ios/proof-key.ts $RUNGS)
                   if [ -n "$key" ]; then echo "key=native-proof-ios-passed-$key" >> "$GITHUB_OUTPUT"; fi
             - id: passed
               if: steps.key.outputs.key != ''
@@ -219,4 +219,4 @@ jobs:
                       echo "iOS: the inputs are byte-identical to $(cat .native-proof-ios/run.txt), whose iOS report this reads"
                       reports="$reports .native-proof-ios/ios.json"
                   fi
-                  node packages/mobile/src/harness/verdict.ts $reports
+                  node packages/mobile/src/harness/checks/verdict.ts $reports

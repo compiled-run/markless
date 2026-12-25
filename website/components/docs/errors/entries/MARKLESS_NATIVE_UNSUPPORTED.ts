@@ -23,7 +23,7 @@ export const entry: ErrorEntry = {
 		},
 		{
 			id: 'f1',
-			file: 'packages/mobile/src/page-scroll.ts',
+			file: 'packages/mobile/src/page/page-scroll.ts',
 		},
 	],
 	moreSources: 0,

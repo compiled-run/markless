@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APPS, appsDir } from '../apps/measure.ts';
-import { readProofExpected } from '../src/harness/expected.ts';
+import { readProofExpected } from '../src/harness/checks/expected.ts';
 import { readAppConfig } from '../src/harness/rung.ts';
 import { proofsDir, readRung, renderFlow, allRungFolders } from './ladder.ts';
 

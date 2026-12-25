@@ -41,11 +41,11 @@
 			"inProcess": true
 		},
 		{
-			"module": "packages/mobile/src/harness/ios.ts",
+			"module": "packages/mobile/src/harness/ios/ios.ts",
 			"why": "builds the iOS proof app and boots an iOS simulator"
 		},
 		{
-			"module": "packages/mobile/src/harness/android.ts",
+			"module": "packages/mobile/src/harness/android/android.ts",
 			"why": "builds the Android proof APK and boots an Android emulator"
 		}
 	],
@@ -121,9 +121,9 @@
 		"packages/bundler/test/template-dynamic-import.test.ts",
 		"packages/bundler/test/transform-memos-released.test.ts",
 		"packages/cli/test/starter-build.test.ts",
-		"packages/mobile/test/app-server.test.ts",
-		"packages/mobile/test/harness-android-release-build.test.ts",
-		"packages/mobile/test/harness-release-build.test.ts",
+		"packages/mobile/test/harness/app-server.test.ts",
+		"packages/mobile/test/harness/android-release-build.test.ts",
+		"packages/mobile/test/harness/release-build.test.ts",
 		"packages/router/test/navigate-promise.test.ts",
 		"packages/router/test/vite/api-pages.test.ts",
 		"packages/router/test/vite/app-found-defects.test.ts",
@@ -529,7 +529,7 @@
 				"why": "creates, builds and serves a starter app through the CLI in child processes, outside the build slot"
 			},
 			{
-				"test": "packages/mobile/test/phone-runner.test.ts",
+				"test": "packages/mobile/test/harness/phone-runner.test.ts",
 				"peakMb": 1682,
 				"run": "44705540466",
 				"why": "builds the analyzer project graph in its worker"

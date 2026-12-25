@@ -38,7 +38,7 @@ import dev.markless.mobile.core.TextRun
 data class BlockText(val bold: Boolean, val italic: Boolean, val monospace: Boolean, val size: Double, val preformatted: Boolean, val centered: Boolean = false)
 
 /**
- * Text flow without a style export, as `nativeParagraphs` (packages/mobile/src/paragraphs.ts) defines it: among one parent's
+ * Text flow without a style export, as `nativeParagraphs` (packages/mobile/src/page/paragraphs.ts) defines it: among one parent's
  * children in one place, each run of text nodes and flowing elements is one paragraph, shown as one text view.
  */
 class TextFlow(payload: Payload) {

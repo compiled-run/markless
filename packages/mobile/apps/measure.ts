@@ -88,7 +88,7 @@ export async function measureApp(app: string, styles = false): Promise<ScreenRes
 	// Dragon's answer for each styled screen that builds, by route pattern.
 	const styledBy = new Map<string, true | string>();
 	if (styles) {
-		// At the same path in every checkout, so an export made in another checkout is reused (style-export.ts).
+		// At the same path in every checkout, so an export made in another checkout is reused (style/export.ts).
 		const inputs = join(dir, MEASURE_STYLE_INPUTS);
 		rmSync(inputs, { recursive: true, force: true });
 		for (const input of build.styleInputs) {

@@ -284,7 +284,7 @@ private func stateGroups(_ name: String, combinations: Int) throws {
 	}
 }
 
-// The groups fixture with its product written as arithmetic by the build (productByArithmetic in app-style.ts): every entry,
+// The groups fixture with its product written as arithmetic by the build (productByArithmetic in style/app.ts): every entry,
 // transition and plan entry is the one the stored tables give, the combinations renumbered as mixed-radix numbers.
 @Test func aProductWrittenAsArithmeticGivesTheStoredTablesEntries() throws {
 	let tables = try StyleExport.decode(try fixture("state-groups.native-style"))

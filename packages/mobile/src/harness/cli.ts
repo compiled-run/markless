@@ -11,11 +11,11 @@ import {
 	settleEmulator,
 	stopEmulator,
 	type BootedEmulator,
-} from './android.ts';
+} from './android/android.ts';
 import { APP_SERVER_PORT, SERVER_PORTS } from '../../proofs/ladder.ts';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { buildAppServer } from './app-server.ts';
-import { startEchoServer } from './echo-server.ts';
+import { buildAppServer } from './servers/app-server.ts';
+import { startEchoServer } from './servers/echo-server.ts';
 import { exec } from './exec.ts';
 import { instrumentFlow } from './flow.ts';
 import {
@@ -24,24 +24,24 @@ import {
 	dragonCheckout,
 	iosHostTests,
 	type HostTestOutcome,
-} from './host-tests.ts';
+} from './checks/host-tests.ts';
 import {
 	bootSimulator,
 	buildIosShell,
 	installProofApp,
 	shutdownSimulator,
 	type BootedSimulator,
-} from './ios.ts';
+} from './ios/ios.ts';
 import { runFlow, type FlowFailure } from './maestro.ts';
 import { PROOF_PLATFORMS, type ProofPlatform } from './proof-app.ts';
 import { PROOF_REPORT_VERSION, proofVerdict, type ProofReport } from './report.ts';
 import { loadRung, type ProofRung } from './rung.ts';
-import { verdictCommand } from './verdict.ts';
+import { verdictCommand } from './checks/verdict.ts';
 import { androidTools, cacheRoot } from './tools.ts';
-import { heldCheck } from './held-check.ts';
-import { hostCountsReader, readSpeedBudget, speedVerdict, type StepCounts } from './speed-budget.ts';
-import { androidLayoutCheck, iosLayoutCheck, LAYOUT_ORIENTATIONS, type LayoutOrientation } from './layout-check.ts';
-import { prepareDragonDir } from '../style-export.ts';
+import { heldCheck } from './checks/held-check.ts';
+import { hostCountsReader, readSpeedBudget, speedVerdict, type StepCounts } from './checks/speed-budget.ts';
+import { androidLayoutCheck, iosLayoutCheck, LAYOUT_ORIENTATIONS, type LayoutOrientation } from './checks/layout-check.ts';
+import { prepareDragonDir } from '../style/export.ts';
 
 const USAGE = `usage: markless-proof [options] <rung folder>...
        markless-proof verdict <dir>/ios.json <dir>/android.json

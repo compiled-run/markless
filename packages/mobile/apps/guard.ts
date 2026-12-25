@@ -102,7 +102,7 @@ const appList = (value: string | undefined) => (value === undefined || value ===
 async function measure(pagesOf: string[], wholeOf: string[]): Promise<GuardReport> {
 	const { APPS, appsDir, measureApp } = await import('./measure.ts');
 	const { loadRung } = await import('../src/harness/rung.ts');
-	const { dragonDir } = await import('../src/style-export.ts');
+	const { dragonDir } = await import('../src/style/export.ts');
 	for (const name of [...pagesOf, ...wholeOf])
 		if (!(APPS as ReadonlyArray<string>).includes(name))
 			throw new Error(`${name} is not a yardstick app (${APPS.join(', ')})`);

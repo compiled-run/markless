@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { exec } from './exec.ts';
 import type { InstrumentedFlow } from './flow.ts';
 import { PROOF_APP_ID, PROOF_APP_ID_VARIABLE, type ProofPlatform } from './proof-app.ts';
-import { COUNTS_URL_VARIABLE, type HostCounts } from './speed-budget.ts';
+import { COUNTS_URL_VARIABLE, type HostCounts } from './checks/speed-budget.ts';
 
 export type FlowFailure = {
 	readonly step: number;

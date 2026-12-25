@@ -33,8 +33,8 @@ import {
 	rowAttributeOptions,
 	sheetsOf,
 	type NativeStyleInput,
-} from './style-input.ts';
-import { imageHeader, svgImage, type NativeImage } from './images.ts';
+} from './style/input.ts';
+import { imageHeader, svgImage, type NativeImage } from './page/images.ts';
 import type { NativeDeviceFeature } from '@markless/serializer/native-device';
 import { deviceManifest, type DeviceAppConfig, type DeviceManifest } from './permissions.ts';
 

@@ -4,18 +4,18 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildAndroidShell, compilesAhead, emulatorAnswers, installProofApk } from '../harness/android.ts';
-import { iosHostTests, androidHostTests, describeHostTests } from '../harness/host-tests.ts';
+import { buildAndroidShell, compilesAhead, emulatorAnswers, installProofApk } from '../harness/android/android.ts';
+import { iosHostTests, androidHostTests, describeHostTests } from '../harness/checks/host-tests.ts';
 import { exec } from '../harness/exec.ts';
-import { buildIosShell, installProofApp } from '../harness/ios.ts';
-import { showOnScreenKeyboard, simctl, SimulatorStuck } from '../harness/simctl.ts';
+import { buildIosShell, installProofApp } from '../harness/ios/ios.ts';
+import { showOnScreenKeyboard, simctl, SimulatorStuck } from '../harness/ios/simctl.ts';
 import { runFlow } from '../harness/maestro.ts';
 import { backMenuLine } from '../harness/report.ts';
 import type { ProofPlatform } from '../harness/proof-app.ts';
-import { hostCountsReader, speedVerdict } from '../harness/speed-budget.ts';
+import { hostCountsReader, speedVerdict } from '../harness/checks/speed-budget.ts';
 import { androidTools, type AndroidTools, cacheRoot } from '../harness/tools.ts';
 import { SERVER_PORTS } from '../../proofs/ladder.ts';
-import { dragonDir } from '../style-export.ts';
+import { dragonDir } from '../style/export.ts';
 import { type BundledRung, readAssets } from './bundle.ts';
 import { recordOwnChunkGroup } from './chunk-temp.ts';
 import {

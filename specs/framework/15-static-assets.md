@@ -187,7 +187,7 @@ planner or its runtime. Files checked, and what they show:
   `<img src>` (`packages/mobile/src/compile.ts` lines 334-375 and 455-475,
   through the compiler's `assetImport` option in
   `packages/compiler/src/passes/native-view.ts`), and `@font-face` files
-  (`packages/mobile/src/style-input.ts` lines 256-284, reading
+  (`packages/mobile/src/style/input.ts` lines 256-284, reading
   `fontFaceSources` in `packages/compiler/src/passes/native-font-faces.ts`,
   which walks a parsed stylesheet). It decides "code or file" by an extension
   list (`MODULE_EXTENSIONS`, `compile.ts` lines 108-120). That is a second

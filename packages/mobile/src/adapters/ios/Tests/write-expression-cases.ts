@@ -1,7 +1,7 @@
 // Writes Tests/MarklessCoreTests/Fixtures/expression-cases.json: what the reference evaluator gives for tricky expressions.
 import { writeFileSync } from 'node:fs';
 import type { NativeExpr, NativeScalar } from '@markless/serializer';
-import { evaluateNativeExpr } from '../../../runtime.ts';
+import { evaluateNativeExpr } from '../../../engine/runtime.ts';
 
 type Literal = NativeScalar | null;
 const literal = (value: Literal): NativeExpr => ({ literal: value });
