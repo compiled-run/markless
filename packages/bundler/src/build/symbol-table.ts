@@ -114,7 +114,7 @@ export function verifyGeneratedSymbolTableRoutes(
 
 		const table = resolverChunk
 			? findSymbolTable(
-					routeChunk.code,
+					routeChunk,
 					manifest.symbols,
 					manifest.resolver.virtualModuleId,
 					root,
@@ -212,29 +212,53 @@ function aliasedSymbolExporter(
 type ParsedSymbolTable = {
 	// Only packed resolvers name themselves in the table, and they load every row through a literal import.
 	readonly literalLoads: boolean;
+	readonly identity: string | undefined;
 	readonly moduleUrls: readonly string[];
 	readonly exportNames: readonly string[];
+	readonly exportNameSet: ReadonlySet<string>;
 	readonly rows: ReadonlyMap<string, readonly [moduleIndex: number, exportIndex: number]>;
 	readonly end: number;
 };
 
 function findSymbolTable(
-	code: string,
+	chunk: GeneratedChunk,
 	symbols: readonly MarklessSymbolManifestEntry[],
 	resolverId?: string,
 	root?: string,
 ): ParsedSymbolTable | undefined {
 	let bestMatch: ParsedSymbolTable | undefined;
-	let bestScore = -1;
-	for (const match of code.matchAll(SYMBOL_MANIFEST_TUPLE_RE)) {
-		const identity = match[1]!.match(/,(null|(["'`])([^"'`]*)\2),$/)?.[3];
+	let bestScore = 0;
+	const wanted =
+		resolverId === undefined ? undefined : rootRelativeId(normalizeVirtualId(resolverId), root);
+	for (const table of symbolTables(chunk)) {
 		if (
-			identity !== undefined &&
-			resolverId !== undefined &&
-			rootRelativeId(normalizeVirtualId(identity), root) !==
-				rootRelativeId(normalizeVirtualId(resolverId), root)
+			table.identity !== undefined &&
+			wanted !== undefined &&
+			rootRelativeId(normalizeVirtualId(table.identity), root) !== wanted
 		)
 			continue;
+		const score = symbols.filter((symbol) => table.exportNameSet.has(symbol.exportName)).length;
+		if (score > bestScore) {
+			bestMatch = table;
+			bestScore = score;
+		}
+	}
+	return bestMatch;
+}
+
+// Every resolver packed into a chunk asks for its table, so the chunk's text is searched once for all of them.
+const symbolTablesByChunk = new WeakMap<
+	GeneratedChunk,
+	{ readonly code: string; readonly tables: readonly ParsedSymbolTable[] }
+>();
+
+function symbolTables(chunk: GeneratedChunk): readonly ParsedSymbolTable[] {
+	const { code } = chunk;
+	const known = symbolTablesByChunk.get(chunk);
+	if (known?.code === code) return known.tables;
+	const tables: ParsedSymbolTable[] = [];
+	for (const match of code.matchAll(SYMBOL_MANIFEST_TUPLE_RE)) {
+		const identity = match[1]!.match(/,(null|(["'`])([^"'`]*)\2),$/)?.[3];
 		const moduleUrls = parseStringList(match[2]!);
 		const exportNames = parseStringList(match[3]!);
 		if (!moduleUrls || !exportNames) continue;
@@ -244,19 +268,18 @@ function findSymbolTable(
 			rows.set(row[2]!, [Number(row[3]), Number(row[4])]);
 		}
 		if (rows.size === 0) continue;
-		const score = symbols.filter((symbol) => exportNames.includes(symbol.exportName)).length;
-		if (score > 0 && score > bestScore) {
-			bestMatch = {
-				literalLoads: identity !== undefined,
-				moduleUrls,
-				exportNames,
-				rows,
-				end: (match.index ?? 0) + match[0].length,
-			};
-			bestScore = score;
-		}
+		tables.push({
+			literalLoads: identity !== undefined,
+			identity,
+			moduleUrls,
+			exportNames,
+			exportNameSet: new Set(exportNames),
+			rows,
+			end: (match.index ?? 0) + match[0].length,
+		});
 	}
-	return bestMatch;
+	symbolTablesByChunk.set(chunk, { code, tables });
+	return tables;
 }
 
 function tableRow(
@@ -309,12 +332,21 @@ function tableLoaderTargets(
 	chunk: GeneratedChunk,
 	table: ParsedSymbolTable,
 ): ReadonlyMap<string, string> | undefined {
-	return loaderObjects(chunk).find(
-		(object) =>
-			object.start >= table.end &&
-			[...table.rows.keys()].every((id) => object.targets.has(id)),
+	const known = loaderTargetsByTable.get(table);
+	if (known) return known.targets;
+	const ids = [...table.rows.keys()];
+	const targets = loaderObjects(chunk).find(
+		(object) => object.start >= table.end && ids.every((id) => object.targets.has(id)),
 	)?.targets;
+	loaderTargetsByTable.set(table, { targets });
+	return targets;
 }
+
+// A table belongs to one chunk's exact code, so what it owns never goes stale.
+const loaderTargetsByTable = new WeakMap<
+	ParsedSymbolTable,
+	{ readonly targets: ReadonlyMap<string, string> | undefined }
+>();
 
 function loaderObjects(chunk: GeneratedChunk): LoaderObject[] {
 	const known = loaderObjectsByChunk.get(chunk);
@@ -508,19 +540,33 @@ function dynamicRouteReachesChunk(
 	start: GeneratedChunk,
 	targetFileName: string,
 ): boolean {
+	if (start.fileName === targetFileName) return true;
+	if (chunks.has(targetFileName) && (start.dynamicImports ?? []).includes(targetFileName))
+		return true;
+	let byStart = reachedByChunks.get(chunks);
+	if (!byStart) reachedByChunks.set(chunks, (byStart = new Map()));
+	let reached = byStart.get(start.fileName);
+	if (!reached) byStart.set(start.fileName, (reached = dynamicallyReached(chunks, start)));
+	return reached.has(targetFileName);
+}
+
+// The symbols of one route chunk all start from it, so what it reaches is walked once per check.
+const reachedByChunks = new WeakMap<object, Map<string, ReadonlySet<string>>>();
+
+function dynamicallyReached(
+	chunks: ReadonlyMap<string, GeneratedChunk>,
+	start: GeneratedChunk,
+): ReadonlySet<string> {
+	const reached = new Set([start.fileName]);
 	const pending = [start];
-	const visited = new Set<string>();
-	while (pending.length > 0) {
-		const chunk = pending.shift()!;
-		if (chunk.fileName === targetFileName) return true;
-		if (visited.has(chunk.fileName)) continue;
-		visited.add(chunk.fileName);
-		for (const importedFileName of chunk.dynamicImports ?? []) {
-			const imported = chunks.get(importedFileName);
-			if (imported) pending.push(imported);
+	for (const chunk of pending)
+		for (const fileName of chunk.dynamicImports ?? []) {
+			const imported = chunks.get(fileName);
+			if (!imported || reached.has(fileName)) continue;
+			reached.add(fileName);
+			pending.push(imported);
 		}
-	}
-	return false;
+	return reached;
 }
 
 function routeTerminationError(
@@ -615,11 +661,7 @@ function findSourceChunk(
 	const chunk = findChunkForVirtualId(chunks, source);
 	const normalized = normalizeVirtualId(source);
 	if (!chunk || holdsModule(chunk, normalized)) return chunk;
-	return (
-		[...chunks.values()].find((candidate) =>
-			holdsModule(candidate, normalized),
-		) ?? chunk
-	);
+	return chunksByModule(chunks).holders.get(normalized)?.[0] ?? chunk;
 }
 
 function literalLoadReaches(
@@ -644,15 +686,41 @@ function findChunkForVirtualId(
 	virtualId: string,
 ): GeneratedChunk | undefined {
 	const normalized = normalizeVirtualId(virtualId);
-	return (
-		[...chunks.values()].find(
-			(chunk) =>
-				!!chunk.facadeModuleId && normalizeVirtualId(chunk.facadeModuleId) === normalized,
-		) ??
-		[...chunks.values()].find((chunk) =>
-			holdsModule(chunk, normalized),
-		)
-	);
+	const { facades, holders } = chunksByModule(chunks);
+	return facades.get(normalized)?.[0] ?? holders.get(normalized)?.[0];
+}
+
+type ChunksByModule = {
+	readonly facades: ReadonlyMap<string, readonly GeneratedChunk[]>;
+	readonly holders: ReadonlyMap<string, readonly GeneratedChunk[]>;
+	/** Facade or holder, in the bundle's order. */
+	readonly naming: ReadonlyMap<string, readonly GeneratedChunk[]>;
+};
+const modulesByChunks = new WeakMap<object, ChunksByModule>();
+
+// One check moves no module between chunks, so where each module landed is indexed once for all its symbols.
+function chunksByModule(chunks: ReadonlyMap<string, GeneratedChunk>): ChunksByModule {
+	const known = modulesByChunks.get(chunks);
+	if (known) return known;
+	const facades = new Map<string, GeneratedChunk[]>();
+	const holders = new Map<string, GeneratedChunk[]>();
+	const naming = new Map<string, GeneratedChunk[]>();
+	const add = (index: Map<string, GeneratedChunk[]>, id: string, chunk: GeneratedChunk) => {
+		const list = index.get(id);
+		if (list) list.push(chunk);
+		else index.set(id, [chunk]);
+	};
+	for (const chunk of chunks.values()) {
+		const held = new Set(chunk.moduleIds.map(normalizeVirtualId));
+		for (const id of held) add(holders, id, chunk);
+		const facade = chunk.facadeModuleId ? normalizeVirtualId(chunk.facadeModuleId) : undefined;
+		if (facade !== undefined) add(facades, facade, chunk);
+		for (const id of facade === undefined ? held : new Set([...held, facade]))
+			add(naming, id, chunk);
+	}
+	const index = { facades, holders, naming };
+	modulesByChunks.set(chunks, index);
+	return index;
 }
 
 function findResolverRouteChunk(
@@ -662,11 +730,9 @@ function findResolverRouteChunk(
 	root: string | undefined,
 ): GeneratedChunk | undefined {
 	const normalized = normalizeVirtualId(virtualId);
-	const candidates = [...chunks.values()].filter((chunk) =>
-		namesVirtualId(chunk, normalized),
-	);
+	const candidates = chunksByModule(chunks).naming.get(normalized) ?? [];
 	return (
-		candidates.find((chunk) => !!findSymbolTable(chunk.code, symbols, virtualId, root)) ??
+		candidates.find((chunk) => !!findSymbolTable(chunk, symbols, virtualId, root)) ??
 		candidates.find((chunk) => holdsModule(chunk, normalized)) ??
 		candidates[0]
 	);
