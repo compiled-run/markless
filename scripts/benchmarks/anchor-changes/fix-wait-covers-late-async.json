@@ -8,7 +8,7 @@
 				"web/resume-async-wiring"
 			],
 			"delta": 190,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -18,8 +18,8 @@
 				"@fixtures/vite-csr",
 				"web/resume-commit-arm"
 			],
-			"delta": 234,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"delta": 95,
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -30,7 +30,7 @@
 				"web/resume-runtime"
 			],
 			"delta": -74,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -41,7 +41,7 @@
 				"web/resume-runtime-start"
 			],
 			"delta": 10,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -52,8 +52,8 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 47,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"delta": -5,
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -64,7 +64,7 @@
 				"web/resume-async-wiring"
 			],
 			"delta": 190,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -74,8 +74,8 @@
 				"@fixtures/vite-plus",
 				"web/resume-commit-arm"
 			],
-			"delta": 234,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"delta": 95,
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -86,7 +86,7 @@
 				"web/resume-runtime"
 			],
 			"delta": -74,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -97,7 +97,7 @@
 				"web/resume-runtime-start"
 			],
 			"delta": 10,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -108,8 +108,8 @@
 				"maxEmittedRuntimeGzipBytes",
 				"measured"
 			],
-			"delta": 56,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"delta": 21,
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		},
 		{
@@ -121,7 +121,17 @@
 				"measured"
 			],
 			"delta": 1,
-			"reason": "the wait for async content is in the code that wires a @try, and an arm that shows one starts loading it",
+			"reason": "the wait for async content is in the code that wires a @try",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 190,
+			"reason": "the wait for async content is in the code that wires a @try",
 			"date": "2026-12-25"
 		}
 	]

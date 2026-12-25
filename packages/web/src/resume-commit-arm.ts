@@ -185,17 +185,12 @@ export function createArmCommitter(
 			holds: (node) => inRange().has(node as ResumeDomElement),
 		};
 		pending.add(entry);
-		// The wait for async content reaches a @try only through its wiring, whose failed load the registration reports.
-		if (holdsTry(update.armRecords)) void deps.asyncBoundaryWiring?.()?.catch(() => {});
 		void entry.settled.then(() => pending.delete(entry));
 		const materialized = await registering;
 		if (update.arm !== undefined && !update.after) announceArm(deps.root, boundary, update.arm);
 		restoreFocusScroll(deps, boundary, captured, materialized.elementsByHostId);
 	};
 }
-
-const holdsTry = (records?: ResumeArmRecordSet | null): boolean =>
-	!!(records?.asyncBoundaries?.length || records?.branches?.some((branch) => holdsTry(branch.servedArmRecords)));
 
 // One seven-kind registration core serves both destructive arm commits and
 // settled arms that were already in the served DOM at boot.
@@ -295,6 +290,8 @@ function registerArmNow(
 		if (!element) throw armRecordHostMissingError(handle.hostNodeId, 'element handle');
 		deps.registerElementHandle(handle.hostNodeId, handle, element);
 	}
+	// The wait for async content reaches a @try only through its wiring, whose failed load the step below reports.
+	if (update.armRecords.asyncBoundaries?.length) void deps.asyncBoundaryWiring?.()?.catch(() => {});
 	deferred.steps.push(async () => {
 		if (deps.addBehaviors && materialized.behaviors.length) {
 			const byHost = new Map<string, ResumeBehaviorRecord[]>();
