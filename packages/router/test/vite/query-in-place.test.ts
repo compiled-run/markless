@@ -43,6 +43,8 @@ beforeAll(async () => {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
 	});
 	[browser, dev] = await Promise.all([launchBrowser(chromium), startFixtureDev(root)]);
+	// The first visit to a page also waits for the server to compile it.
+	for (const path of ['/', '/receipt?step=1']) await (await fetch(`${dev.origin}${path}`)).text();
 }, 240_000);
 
 afterAll(async () => {
