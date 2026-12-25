@@ -2,16 +2,17 @@ import {
 	analyzeModule,
 	evaluateConstantExpression,
 	evaluateModuleLocalConstants,
-	findAll,
 	type AnalyzedModule,
 } from '@markless/compiler';
+import { walk, type Argument, type CallExpression, type Node } from 'yuku';
+import { is } from 'yuku/utils';
 import { TSRX_SOURCE_FILE } from '../virtual-ids.ts';
-import { insideFunction, localFunctionModule } from './local-function.ts';
+import {
+	insideFunction,
+	localFunctionModule,
+	type FunctionNode,
+} from './local-function.ts';
 
-type Ast = { readonly type: string; readonly start: number; readonly end: number } & Record<
-	string,
-	unknown
->;
 type Binding = NonNullable<ReturnType<AnalyzedModule['bindingOf']>>;
 
 /** A call whose arguments the build knows: what the build may run ahead of time. */
@@ -57,7 +58,8 @@ export function setupCalls(
 	} catch {
 		return { calls, refused };
 	}
-	const nodes = findAll(module.program, 'CallExpression') as unknown as Ast[];
+	const nodes: CallExpression[] = [];
+	walk(module.program, { CallExpression: (node) => void nodes.push(node) });
 	const scan: ModuleScan = {
 		module,
 		source,
@@ -85,11 +87,12 @@ type ModuleScan = {
 };
 
 /** The candidate a call is, or why it is not one. */
-function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): SetupCall | string {
+function setupCallAt(scan: ModuleScan, node: CallExpression, callee: Callee): SetupCall | string {
 	if (scan.componentModule && !insideComponent(scan.module, node))
 		return 'it sits outside a component, in code the browser copies as written';
 	const args = constantArguments(node, scan.constants);
-	if (!args) return unknownArgumentReason(scan.module, firstUnknownArgument(node, scan.constants));
+	if (!args)
+		return unknownArgumentReason(scan.module, firstUnknownArgument(node, scan.constants));
 	if ((scan.calleesByText.get(scan.source.slice(node.start, node.end))?.size ?? 0) > 1)
 		return 'the same call text names another function elsewhere in this module';
 	if ('exportName' in callee) return { start: node.start, end: node.end, ...callee, args };
@@ -112,12 +115,18 @@ function setupCallAt(scan: ModuleScan, node: Ast, callee: Callee): SetupCall | s
 
 type Callee =
 	| { readonly specifier: string; readonly exportName: string }
-	| { readonly local: { readonly name: string; readonly offset: number; readonly binding: Binding } };
+	| {
+			readonly local: {
+				readonly name: string;
+				readonly offset: number;
+				readonly binding: Binding;
+			};
+	  };
 
-function setupCallee(module: AnalyzedModule, call: Ast): Callee | null {
-	const callee = call.callee as Ast;
+function setupCallee(module: AnalyzedModule, call: CallExpression): Callee | null {
+	const { callee } = call;
 	if (callee.type !== 'Identifier' || call.optional) return null;
-	const binding = module.referenceOf(callee as never)?.binding;
+	const binding = module.referenceOf(callee)?.binding;
 	if (!binding) return null;
 	const record = binding.import;
 	if (record) {
@@ -134,17 +143,15 @@ function topLevelFunctionOffset(module: AnalyzedModule, binding: Binding): numbe
 	if (binding.scope.id !== module.rootScope.id) return null;
 	const name = binding.declarations[0];
 	if (!name) return null;
-	const declaration = module.parentOf(name) as Ast | null;
+	const declaration = module.parentOf(name);
 	if (declaration?.type === 'FunctionDeclaration') return functionOffset(declaration);
 	if (declaration?.type !== 'VariableDeclarator') return null;
-	const statement = module.parentOf(declaration as never) as Ast | null;
+	const statement = module.parentOf(declaration);
 	if (statement?.type !== 'VariableDeclaration' || statement.kind !== 'const') return null;
-	const init = declaration.init as Ast | null;
-	if (init?.type !== 'ArrowFunctionExpression' && init?.type !== 'FunctionExpression') return null;
-	return functionOffset(init);
+	return is.Function(declaration.init) ? functionOffset(declaration.init) : null;
 }
 
-function functionOffset(fn: Ast): number | null {
+function functionOffset(fn: FunctionNode): number | null {
 	return isComponent(fn) ? null : fn.start;
 }
 
@@ -152,47 +159,47 @@ function functionOffset(fn: Ast): number | null {
 function calleesByCallText(
 	module: AnalyzedModule,
 	source: string,
-	nodes: readonly Ast[],
+	nodes: readonly CallExpression[],
 ): Map<string, Set<number | string>> {
 	const callees = new Map<string, Set<number | string>>();
 	for (const node of nodes) {
-		const callee = node.callee as Ast;
+		const { callee } = node;
 		if (callee.type !== 'Identifier') continue;
-		const binding = module.referenceOf(callee as never)?.binding;
+		const binding = module.referenceOf(callee)?.binding;
 		const text = source.slice(node.start, node.end);
 		let named = callees.get(text);
 		if (!named) callees.set(text, (named = new Set()));
-		named.add(binding?.id ?? `global:${String(callee.name)}`);
+		named.add(binding?.id ?? `global:${callee.name}`);
 	}
 	return callees;
 }
 
 // The compiler places a stored result in the modules a component's code moves to: its handlers, behaviors and computeds.
-function insideComponent(module: AnalyzedModule, node: Ast): boolean {
-	for (const scope of module.scopeOf(node as never).ancestors()) {
-		if (scope.kind === 'function' && isComponent(scope.node as unknown as Ast)) return true;
+function insideComponent(module: AnalyzedModule, node: Node): boolean {
+	for (const scope of module.scopeOf(node).ancestors()) {
+		if (scope.kind === 'function' && isComponent(scope.node)) return true;
 	}
 	return false;
 }
 
-function isComponent(fn: Ast): boolean {
-	return (fn.body as Ast | null)?.type === 'JSXCodeBlock';
+function isComponent(fn: Node): boolean {
+	return is.Function(fn) && (fn.body as Node | null)?.type === 'JSXCodeBlock';
 }
 
 function calleeName(callee: Callee): string {
 	return 'exportName' in callee ? callee.exportName : callee.local.name;
 }
 
-function firstUnknownArgument(call: Ast, constants: ModuleConstants): Ast {
-	return (call.arguments as Ast[]).find(
+function firstUnknownArgument(call: CallExpression, constants: ModuleConstants): Argument {
+	return call.arguments.find(
 		(argument) => argument.type === 'SpreadElement' || !argumentValue(argument, constants).ok,
 	)!;
 }
 
-function unknownArgumentReason(module: AnalyzedModule, argument: Ast): string {
+function unknownArgumentReason(module: AnalyzedModule, argument: Argument): string {
 	if (argument.type !== 'Identifier') return 'an argument is not known at build time';
-	const binding = module.referenceOf(argument as never)?.binding;
-	const name = String(argument.name);
+	const binding = module.referenceOf(argument)?.binding;
+	const { name } = argument;
 	if (binding && isStateBinding(module, binding))
 		return `argument \`${name}\` is state, which only the page knows`;
 	if (binding && isComponentProp(module, binding))
@@ -202,12 +209,10 @@ function unknownArgumentReason(module: AnalyzedModule, argument: Ast): string {
 
 function isStateBinding(module: AnalyzedModule, binding: Binding): boolean {
 	const name = binding.declarations[0];
-	const declarator = name ? (module.parentOf(name) as Ast | null) : null;
-	const init = declarator?.type === 'VariableDeclarator' ? (declarator.init as Ast | null) : null;
-	if (init?.type !== 'CallExpression') return false;
-	const callee = init.callee as Ast;
-	const record =
-		callee.type === 'Identifier' ? module.referenceOf(callee as never)?.binding?.import : null;
+	const declarator = name ? module.parentOf(name) : null;
+	const init = declarator?.type === 'VariableDeclarator' ? declarator.init : null;
+	if (init?.type !== 'CallExpression' || init.callee.type !== 'Identifier') return false;
+	const record = module.referenceOf(init.callee)?.binding?.import;
 	return !!record?.specifier.startsWith(FRAMEWORK_SCOPE) && record.name === 'state';
 }
 
@@ -215,10 +220,10 @@ function isStateBinding(module: AnalyzedModule, binding: Binding): boolean {
 function isComponentProp(module: AnalyzedModule, binding: Binding): boolean {
 	for (const scope of binding.scope.ancestors()) {
 		if (scope.kind !== 'function') continue;
-		const fn = scope.node as unknown as Ast;
-		if (!isComponent(fn)) return false;
-		const name = binding.declarations[0] as unknown as Ast | undefined;
-		return (fn.params as Ast[]).some(
+		const fn = scope.node;
+		if (!is.Function(fn) || !isComponent(fn)) return false;
+		const name = binding.declarations[0];
+		return fn.params.some(
 			(param) => !!name && name.start >= param.start && name.end <= param.end,
 		);
 	}
@@ -231,7 +236,11 @@ type ModuleConstants = {
 	readonly values: () => Readonly<Record<string, unknown>>;
 };
 
-function moduleConstants(module: AnalyzedModule, source: string, filename: string): ModuleConstants {
+function moduleConstants(
+	module: AnalyzedModule,
+	source: string,
+	filename: string,
+): ModuleConstants {
 	let values: Readonly<Record<string, unknown>> | undefined;
 	return {
 		module,
@@ -240,7 +249,7 @@ function moduleConstants(module: AnalyzedModule, source: string, filename: strin
 }
 
 // A literal, or a top-level `const` holding plain data no statement writes through.
-function argumentValue(argument: Ast, constants: ModuleConstants) {
+function argumentValue(argument: Node, constants: ModuleConstants) {
 	return evaluateConstantExpression(argument as never, (identifier) => {
 		const binding = constants.module.referenceOf(identifier as never)?.binding;
 		if (!binding || binding.scope.id !== constants.module.rootScope.id) return NOT_CONSTANT;
@@ -251,9 +260,9 @@ function argumentValue(argument: Ast, constants: ModuleConstants) {
 	});
 }
 
-function constantArguments(call: Ast, constants: ModuleConstants): unknown[] | null {
+function constantArguments(call: CallExpression, constants: ModuleConstants): unknown[] | null {
 	const values: unknown[] = [];
-	for (const argument of call.arguments as Ast[]) {
+	for (const argument of call.arguments) {
 		if (argument.type === 'SpreadElement') return null;
 		const value = argumentValue(argument, constants);
 		if (!value.ok) return null;

@@ -4,9 +4,9 @@ import type {
 	RuntimeAsyncComputedNode,
 	RuntimeAsyncInput,
 } from './graph-async-load.ts';
-import { readPath } from './graph-core.ts';
+import { readPath } from './graph/core.ts';
 import { keysEqual, lastGood } from './graph-kept.ts';
-import { isAsyncSnapshotMetaKey } from './graph-scheduler.ts';
+import { isAsyncSnapshotMetaKey } from './graph/scheduler.ts';
 import type {
 	RuntimeGraphAsyncComputed,
 	RuntimeGraphComputedDependency,

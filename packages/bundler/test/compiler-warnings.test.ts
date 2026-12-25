@@ -329,10 +329,13 @@ export const basket = shared(() => {
 
 const SHELF_SOURCE = `import { basket } from './basket.tsrx';
 
+const titleNow = () => (typeof document === 'undefined' ? '' : document.title);
+
 export function Shelf() @{
 	<main>
 		<button type="button" onClick={() => (basket.inks = [...basket.inks, 'red'])}>{basket.inks.length}</button>
 		<button type="button" onClick={() => (document.title = 'red')}>pick</button>
+		<p>{titleNow()}</p>
 	</main>
 }
 `;
