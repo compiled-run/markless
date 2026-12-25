@@ -430,6 +430,12 @@
 				"why": "builds through execFile, outside the build slot"
 			},
 			{
+				"test": "packages/bundler/test/compiler-warnings-own-process.test.ts",
+				"peakMb": 1406,
+				"run": "51749073626",
+				"why": "builds through spawnSync, outside the build slot: two builds at once, one in each process"
+			},
+			{
 				"test": "packages/bundler/test/computed-chain-growth.test.ts",
 				"peakMb": 1278,
 				"run": "44711088992",

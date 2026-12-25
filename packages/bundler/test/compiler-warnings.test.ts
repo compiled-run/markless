@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -128,44 +127,6 @@ test('a production build prints one warning for a kind, with every place it was 
 	for (const place of ['src/fields.tsrx:7:3', 'src/fields.tsrx:10:3', 'src/root.tsrx:10:4'])
 		expect(printed[0]!.split(place), place).toHaveLength(2);
 	expect(printed[0]!.split('https://markless.dev/errors/')).toHaveLength(2);
-});
-
-// The client build runs in its own process here, which prints to the same terminal.
-test('a warning the client build printed in its own process is not printed again by the server build', { timeout: 120_000 }, async () => {
-	const root = await createFixture();
-	const plugin = JSON.stringify(resolve(import.meta.dirname, '../src/vite/index.ts'));
-	const aliases = `[${marklessSourceAliases(repoRoot)
-		.map(({ find, replacement }) => `{ find: ${typeof find === 'string' ? `/^${find.replaceAll('/', '\\/')}$/` : String(find)}, replacement: ${JSON.stringify(replacement)} }`)
-		.join(', ')}]`;
-	await writeFile(
-		join(root, 'vite.config.mts'),
-		`import { markless } from ${plugin};
-export default {
-	logLevel: 'warn',
-	plugins: [
-		markless({ executionLog: 'never' }),
-		{ name: 'say-process', buildStart() { console.log('building ' + this.environment.name + ' in ' + process.pid); } },
-	],
-	resolve: { alias: ${aliases} },
-	environments: { ssr: { build: { outDir: 'dist/server', rolldownOptions: { input: './src/root.tsrx' } } } },
-	builder: {},
-};
-`,
-	);
-	const script = join(root, 'build.mjs');
-	await writeFile(
-		script,
-		`import { createBuilder } from ${JSON.stringify(import.meta.resolve('vite'))};
-const builder = await createBuilder({ root: ${JSON.stringify(root)}, configFile: ${JSON.stringify(join(root, 'vite.config.mts'))} });
-await builder.buildApp();
-`,
-	);
-	const { stdout, stderr, status } = spawnSync(process.execPath, [script], { cwd: root, encoding: 'utf8' });
-	const output = stdout + stderr;
-	expect(status, output).toBe(0);
-	const processes = new Set([...output.matchAll(/building \w+ in (\d+)/g)].map((match) => match[1]));
-	expect(processes.size, output).toBe(2);
-	expect(output.split('MARKLESS_REPEAT_KEY_IS_INDEX src/root.tsrx:8:'), output).toHaveLength(2);
 });
 
 test('a kind whose title names what each place holds says it beside the place', () => {
