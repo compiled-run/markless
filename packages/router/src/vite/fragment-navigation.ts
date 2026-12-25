@@ -714,7 +714,7 @@ export function runFragmentNavigation(
 		return doc;
 	};
 	// A stylesheet the next page adds starts once its HTML arrives: the swap waits for it, a click should not. Until the link is followed it is only prefetched.
-	const preloadStyles = (doc: Document, following: boolean) => {
+	const preloadStyles = (url: string, doc: Document, following: boolean) => {
 		for (const link of doc.head.querySelectorAll<HTMLLinkElement>(
 			'link[rel="stylesheet"][href]',
 		)) {
@@ -739,9 +739,15 @@ export function runFragmentNavigation(
 			d.head.append(preload);
 		}
 		// The code its page names for what this visit renders, which the route's own list does not hold.
+		// Not its records files: a page shows without them.
+		const records = new Set(
+			(state.routes[new URL(url, d.baseURI).pathname] ?? []).flatMap((item) =>
+				typeof item !== 'string' && 'records' in item ? [new URL(item.href, d.baseURI).href] : [],
+			),
+		);
 		for (const link of doc.head.querySelectorAll('link[rel="modulepreload"]')) {
 			const href = new URL(link.getAttribute('href')!, d.baseURI).href;
-			if (!arriving.has(href) && ![...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].some((own) => own.href === href))
+			if (!records.has(href) && !arriving.has(href) && ![...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].some((own) => own.href === href))
 				startFile(href, { href }, following);
 		}
 	};
@@ -819,7 +825,7 @@ export function runFragmentNavigation(
 			get doc() {
 				if (!doc) {
 					doc = parseAsLoaded(prefix);
-					preloadStyles(doc, following);
+					preloadStyles(url, doc, following);
 				}
 				return doc;
 			},
