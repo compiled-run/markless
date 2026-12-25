@@ -4,7 +4,7 @@ import { marklessBuildManifestPath } from '../../bundler/src/build/build-manifes
 import { MARKLESS_BUNDLE_GRAPH } from '../../bundler/src/build/chunking.ts';
 import { planModulePreloadUrls } from '../../bundler/src/build/preload-plan.ts';
 import type { MarklessBundleGraph } from '../../bundler/src/types.ts';
-import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../../poc/fixtures/proofs/resumer-script/src/resumer-source.mjs';
+import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../bundler/test-support/resumer-budget.ts';
 import { evaluateRouterPreloadWindow, evaluateRouterRequests } from './analyzer-gate.ts';
 import { FRAGMENT_PATH_PREFIX } from '../src/vite/fragment-navigation.ts';
 import { moduleScriptsAreOnlyLinkBridge } from '../src/vite/runtime/link-bridge-module.ts';

@@ -1,21 +1,4 @@
-/**
- * Parity for `emitDomBindingModule`, the last of the low-risk emitters in
- * stage 1 of `specs/framework/14-emission-codegen-migration.md`.
- *
- * The swap has landed: production emission at this site runs through the AST
- * printer, so the module the compiler ships and the module this suite prints
- * are one path. The pre-swap difference classes — dropped blank lines, tabs
- * becoming spaces, the collapsed object literal, the dropped trailing newline,
- * the redundant parentheses, and the import's quote style — no longer exist to
- * be measured, so this file pins the printed path alone: byte equality between
- * the two paths, plus the behavioral, determinism, source-map, and TSRX-node
- * gates that outlive the migration.
- *
- * This emitter synthesizes its whole module from render data, so unlike the
- * state-initializer site there is no authored text to splice and no authored
- * text to map back to. The map is non-null and names the authored file
- * (invariant 3) with no segments, which is asserted here rather than assumed.
- */
+// The DOM-binding module the compiler ships is the printed one; built from render data, its source map has no segments.
 import { expect, test } from 'vitest';
 import {
 	assertDeterministicEmission,
@@ -367,8 +350,7 @@ test('emission is deterministic and reaches a reparse fixpoint at this site', ()
 	for (const fixture of FIXTURES) {
 		const paths = bothPaths(fixture);
 		// Prints twice and requires identical bytes and identical mappings, then
-		// reparses the emitted source and requires reprinting it to be a fixpoint
-		// (invariant 7 — no recorded probe establishes printer determinism).
+		// reparses the emitted source and requires reprinting it to be a fixpoint.
 		const emitted = assertDeterministicEmission(buildDomBindingEmission(paths.input));
 
 		expect(emitted.code, `${fixture.name}: determinism helper disagreed with the emitter`).toBe(
@@ -385,7 +367,7 @@ test('every printed module carries a non-null source map naming the authored fil
 		expect(paths.mapFile).toBe(`${paths.exportName}.js`);
 		// Recorded, not wished away: this emitter synthesizes every node from
 		// render data, so no node carries a span into the authored file and the
-		// map has no segments. Invariant 3's requirement is a non-null map; a
+		// map has no segments. Only a non-null map is required; a
 		// segment-bearing map would need authored text this site never splices.
 		expect(paths.mapMappings, `${fixture.name}: unexpected map segments`).toBe('');
 	}

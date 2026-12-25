@@ -469,9 +469,8 @@ jobs:
                   path: ${{ runner.temp }}/unit-budget/measurement.json
                   if-no-files-found: error
 
-    # The real-Chromium browser and @markless/ui projects, each split by test file across three runners.
-    # @markless/ui runs 670 s of files serially, 125 s of it in one conformance file; on one shard it
-    # made that shard a 15-minute run while the other took under 3.
+    # The real-Chromium browser and @markless/ui projects, each in jobs of its own. Both run their files one at a
+    # time: about 1,340 s of files for browser and 750 s for ui, so a third ui job would not end the lane sooner.
     browser:
         runs-on: ${{ github.event_name == 'merge_group' && vars.MERGE_QUEUE_LINUX_RUNNER || 'ubuntu-26.04' }}
         outputs:
@@ -485,7 +484,12 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: ['1/3', '2/3', '3/3']
+                include:
+                    - { project: browser, shard: 1/3 }
+                    - { project: browser, shard: 2/3 }
+                    - { project: browser, shard: 3/3 }
+                    - { project: ui, shard: 1/2 }
+                    - { project: ui, shard: 2/2 }
         env:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}-ms-playwright
             NPM_CONFIG_AUDIT: 'false'
@@ -556,17 +560,13 @@ jobs:
               timeout-minutes: 10
               run: pnpm --dir packages/vitest-browser exec playwright install chromium
 
-            - name: Run browser tests
+            - name: Run the ${{ matrix.project }} project's tests
               if: steps.lane.outputs.run == 'true'
-              run: pnpm exec vp test --project browser --shard=${{ matrix.shard }}
-
-            - name: Run the @markless/ui browser project
-              if: steps.lane.outputs.run == 'true'
-              run: pnpm exec vp test --project ui --shard=${{ matrix.shard }}
+              run: pnpm exec vp test --project ${{ matrix.project }} --shard=${{ matrix.shard }}
 
             # The checked-in @markless/ui API manifest matches the family sources; the lane key hashes packages/headless/**.
             - name: Check the @markless/ui API manifest
-              if: steps.lane.outputs.run == 'true' && (matrix.shard == '1/3')
+              if: steps.lane.outputs.run == 'true' && matrix.shard == '1/2'
               run: pnpm --dir packages/headless/components api:check
 
     # Bundler pipeline boxes. Boxes drive a real browser through @async/witness,

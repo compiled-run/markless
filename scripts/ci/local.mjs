@@ -176,6 +176,15 @@ const plainEnv = (env = {}) =>
 const matrixCombos = (job) => {
 	const matrix = job.strategy?.matrix;
 	if (!matrix || typeof matrix !== 'object') return [{}];
+	if (Array.isArray(matrix.include)) {
+		// Entries that differ only in their shard are one local run.
+		const entries = new Map();
+		for (const entry of matrix.include) {
+			const key = JSON.stringify({ ...entry, shard: undefined });
+			if (!entries.has(key)) entries.set(key, entry);
+		}
+		return [...entries.values()];
+	}
 	const axes = Object.entries(matrix).filter(
 		([key, values]) => key !== 'include' && key !== 'exclude' && Array.isArray(values),
 	);
