@@ -5,14 +5,13 @@ export {
 	TextboxLabel as label,
 	TextboxRoot as root,
 	TextboxTextarea as textarea,
-	textboxState,
 	textboxState as state,
 } from './textbox.tsrx';
 export type {
-	TextboxDescriptionProps,
-	TextboxErrorProps,
-	TextboxInputProps,
-	TextboxLabelProps,
-	TextboxRootProps,
-	TextboxTextareaProps,
+	TextboxDescriptionProps as DescriptionProps,
+	TextboxErrorProps as ErrorProps,
+	TextboxInputProps as InputProps,
+	TextboxLabelProps as LabelProps,
+	TextboxRootProps as RootProps,
+	TextboxTextareaProps as TextareaProps,
 } from './textbox-types.ts';

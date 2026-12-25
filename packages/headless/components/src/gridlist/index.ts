@@ -6,15 +6,14 @@ export {
 	GridListItemTrigger as itemtrigger,
 	GridListLabel as label,
 	GridListRoot as root,
-	gridlistState,
 	gridlistState as state,
 } from './gridlist.tsrx';
 export type {
-	GridListItemContentProps,
-	GridListItemIndicatorProps,
-	GridListItemLabelProps,
-	GridListItemProps,
-	GridListItemTriggerProps,
-	GridListLabelProps,
-	GridListRootProps,
+	GridListItemContentProps as ItemContentProps,
+	GridListItemIndicatorProps as ItemIndicatorProps,
+	GridListItemLabelProps as ItemLabelProps,
+	GridListItemProps as ItemProps,
+	GridListItemTriggerProps as ItemTriggerProps,
+	GridListLabelProps as LabelProps,
+	GridListRootProps as RootProps,
 } from './gridlist-types.ts';

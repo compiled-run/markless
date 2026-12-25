@@ -23,6 +23,18 @@ test('every family folder reaches the manifest with at least one part', () => {
 	);
 });
 
+test('a prop type names a family type the way the family exports it', () => {
+	const manifest = extractApiManifest();
+	const propType = (family: string, part: string, prop: string) =>
+		manifest[family]?.parts.find((one) => one.part === part)?.props.find((one) => one.name === prop)
+			?.type;
+
+	expect(propType('resizable', 'root', 'sizes')).toBe('Sizes');
+	expect(propType('resizable', 'root', 'onChange')).toBe('(sizes: Sizes) => void');
+	expect(propType('tokenbox', 'root', 'value')).toBe('readonly Segment[]');
+	expect(propType('fileupload', 'root', 'onChange')).toContain('FileRecord');
+});
+
 test('family keys are alphabetical, so a manifest diff stays readable', () => {
 	const families = Object.keys(extractApiManifest());
 

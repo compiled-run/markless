@@ -8,7 +8,6 @@ export {
 	CropRoot as root,
 	CropSelection as selection,
 	CropThumb as thumb,
-	cropState,
 	cropState as state,
 } from './crop.tsrx';
 export {
@@ -26,15 +25,15 @@ export {
 	SHIFT_STEP,
 } from './crop-math.ts';
 export type {
-	CropAreaProps,
-	CropAxis,
-	CropDescriptionProps,
-	CropErrorProps,
-	CropFieldProps,
-	CropIndicatorProps,
-	CropLabelProps,
-	CropRect,
-	CropRootProps,
-	CropSelectionProps,
-	CropThumbProps,
+	CropAreaProps as AreaProps,
+	CropAxis as Axis,
+	CropDescriptionProps as DescriptionProps,
+	CropErrorProps as ErrorProps,
+	CropFieldProps as FieldProps,
+	CropIndicatorProps as IndicatorProps,
+	CropLabelProps as LabelProps,
+	CropRect as Rect,
+	CropRootProps as RootProps,
+	CropSelectionProps as SelectionProps,
+	CropThumbProps as ThumbProps,
 } from './crop-types.ts';

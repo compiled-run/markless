@@ -7,20 +7,18 @@ export {
 	FileUploadLabel as label,
 	FileUploadRoot as root,
 	FileUploadTrigger as trigger,
-	fileuploadItemState,
 	// One row's instance, for a consumer whose own part sits inside an item.
 	fileuploadItemState as itemstate,
-	fileuploadState,
 	fileuploadState as state,
 } from './fileupload.tsrx';
 export type {
 	FileRecord,
-	FileUploadDropAreaProps,
-	FileUploadFieldProps,
-	FileUploadItemCloseProps,
-	FileUploadItemLabelProps,
-	FileUploadItemProps,
-	FileUploadLabelProps,
-	FileUploadRootProps,
-	FileUploadTriggerProps,
+	FileUploadDropAreaProps as DropAreaProps,
+	FileUploadFieldProps as FieldProps,
+	FileUploadItemCloseProps as ItemCloseProps,
+	FileUploadItemLabelProps as ItemLabelProps,
+	FileUploadItemProps as ItemProps,
+	FileUploadLabelProps as LabelProps,
+	FileUploadRootProps as RootProps,
+	FileUploadTriggerProps as TriggerProps,
 } from './fileupload-types.ts';

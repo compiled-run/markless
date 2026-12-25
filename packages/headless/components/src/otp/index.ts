@@ -3,12 +3,11 @@ export {
 	OtpItem as item,
 	OtpItemIndicator as itemindicator,
 	OtpRoot as root,
-	otpState,
 	otpState as state,
 } from './otp.tsrx';
 export type {
-	OtpFieldProps,
-	OtpItemIndicatorProps,
-	OtpItemProps,
-	OtpRootProps,
+	OtpFieldProps as FieldProps,
+	OtpItemIndicatorProps as ItemIndicatorProps,
+	OtpItemProps as ItemProps,
+	OtpRootProps as RootProps,
 } from './otp-types.ts';

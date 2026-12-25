@@ -3,14 +3,13 @@ export {
 	ToolbarLabel as label,
 	ToolbarRoot as root,
 	toolbarItemState as itemstate,
-	toolbarState,
 	toolbarState as state,
 } from './toolbar.tsrx';
 export type {
-	ToolbarInstanceState,
-	ToolbarItemInstanceState,
-	ToolbarItemProps,
-	ToolbarLabelProps,
-	ToolbarOrientation,
-	ToolbarRootProps,
+	ToolbarInstanceState as InstanceState,
+	ToolbarItemInstanceState as ItemInstanceState,
+	ToolbarItemProps as ItemProps,
+	ToolbarLabelProps as LabelProps,
+	ToolbarOrientation as Orientation,
+	ToolbarRootProps as RootProps,
 } from './toolbar-types.ts';

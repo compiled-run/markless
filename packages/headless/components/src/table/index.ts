@@ -5,14 +5,13 @@ export {
 	TableItemContent as itemcontent,
 	TableItemField as itemfield,
 	tableItemState as itemstate,
-	tableState,
 	tableState as state,
 } from './table.tsrx';
 export type {
-	TableColTriggerProps,
-	TableItemProps,
-	TableRootProps,
-	TableItemContentProps,
-	TableItemFieldProps,
-	TableSort,
+	TableColTriggerProps as ColTriggerProps,
+	TableItemProps as ItemProps,
+	TableRootProps as RootProps,
+	TableItemContentProps as ItemContentProps,
+	TableItemFieldProps as ItemFieldProps,
+	TableSort as Sort,
 } from './table-types.ts';

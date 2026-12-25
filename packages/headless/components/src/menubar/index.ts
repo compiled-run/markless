@@ -3,17 +3,15 @@ export {
 	MenubarItemContent as itemcontent,
 	MenubarLabel as label,
 	MenubarRoot as root,
-	menubarItemState,
 	// One item's instance, for a consumer whose own part sits inside an item.
 	menubarItemState as itemstate,
-	menubarState,
 	menubarState as state,
 } from './menubar.tsrx';
 export type {
-	MenubarInstanceState,
-	MenubarItemContentProps,
-	MenubarItemInstanceState,
-	MenubarItemProps,
-	MenubarLabelProps,
-	MenubarRootProps,
+	MenubarInstanceState as InstanceState,
+	MenubarItemContentProps as ItemContentProps,
+	MenubarItemInstanceState as ItemInstanceState,
+	MenubarItemProps as ItemProps,
+	MenubarLabelProps as LabelProps,
+	MenubarRootProps as RootProps,
 } from './menubar-types.ts';

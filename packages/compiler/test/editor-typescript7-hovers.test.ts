@@ -107,7 +107,7 @@ export default function «pageComponent»Job({ «patternParams»params }: PagePr
 `,
 	'pages/sweep.tsrx': `import { «computedFn»computed, «elementFn»element, «renderFn»render, «stateFn»state, «storageFn»storage, «sharedFn»shared, type «componentType»Component, type PropsOf } from '@markless/core';
 import { Link } from '@markless/router';
-import { «uiNamespace»checkbox, popover } from '@markless/ui';
+import { accordion, «uiNamespace»checkbox, popover, select, tree } from '@markless/ui';
 
 export function Button({ «propsOfChildren»children, ...«propsOfRest»rest }: «propsOfType»PropsOf<'button'>) @{
 	<button {...rest}>{children}</button>
@@ -124,6 +124,19 @@ export default function Sweep() @{
 			<checkbox.«uiTrigger»trigger />
 		</checkbox.root>
 		<popover.«uiPopoverRoot»root />
+		<select.root>
+			<select.«uiSelectContent»content />
+		</select.root>
+		<accordion.root>
+			<accordion.«uiAccordionItem»item />
+		</accordion.root>
+		<tree.root>
+			<tree.item>
+				<tree.«uiTreeItemContent»itemcontent>
+					<tree.«uiTreeNestedItem»item />
+				</tree.itemcontent>
+			</tree.item>
+		</tree.root>
 	</div>
 }
 `,
@@ -250,8 +263,12 @@ const expected: Record<string, string> = {
 	linkElement: '(alias) const Link: LinkComponent',
 	cardImport: '(alias) function Card(props: CardProps): Markless.Element',
 	cardElement: '(alias) function Card(props: CardProps): Markless.Element',
-	uiRoot: 'checkbox.CheckboxRootProps): Markless.Element',
-	uiPopoverRoot: 'popover.PopoverRootProps): Markless.Element',
+	uiRoot: 'checkbox.RootProps): Markless.Element',
+	uiPopoverRoot: 'popover.RootProps): Markless.Element',
+	uiSelectContent: 'select.ContentProps): Markless.Element',
+	uiAccordionItem: 'accordion.ItemProps): Markless.Element',
+	uiTreeItemContent: 'tree.ItemContentProps): Markless.Element',
+	uiTreeNestedItem: 'tree.ItemProps): Markless.Element',
 	state: 'let count: number',
 	computedSync: 'const doubled: number',
 	computedAsync: 'const jobs: Job[]',
@@ -366,6 +383,23 @@ test('attribute completions resolve to the same public names as their hovers', a
 	);
 	for (const detail of Object.values(details))
 		expect(detail).not.toMatch(/__|TypeService|Markless\.Markless/);
+});
+
+test('a ui family completes each of its names once, none repeating the family name', async () => {
+	const members = async (name: string, line: string) => {
+		const file = join(project, `lib/${name}.ts`);
+		const { text, position } = cursorAt(`import { select } from '@markless/ui';\n\n${line}\n`);
+		server.show(file, text);
+		return server.completionLabels(file, position, '.');
+	};
+	const values = await members('values', 'export const one = select.§;');
+	const types = await members('types', 'export type One = select.§;');
+	expect(values).toEqual(expect.arrayContaining(['content', 'state', 'itemstate']));
+	expect(types).toEqual(expect.arrayContaining(['ContentProps', 'RootProps', 'ItemProps']));
+	for (const labels of [values, types]) {
+		expect(labels.filter((label) => /select/i.test(label))).toEqual([]);
+		expect(new Set(labels).size).toBe(labels.length);
+	}
 });
 
 test('inlay hints over the fixture name no internal type and print nothing long', async () => {

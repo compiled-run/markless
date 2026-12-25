@@ -5,18 +5,16 @@ export {
 	MenuItemContent as itemcontent,
 	MenuRoot as root,
 	MenuTrigger as trigger,
-	menuItemState,
 	// One item's instance, for a consumer whose own part sits inside an item.
 	menuItemState as itemstate,
-	menuState,
 	menuState as state,
 } from './menu.tsrx';
 export type {
-	MenuContentProps,
-	MenuContextareaProps,
-	MenuItemContentProps,
-	MenuItemProps,
-	MenuPoint,
-	MenuRootProps,
-	MenuTriggerProps,
+	MenuContentProps as ContentProps,
+	MenuContextareaProps as ContextareaProps,
+	MenuItemContentProps as ItemContentProps,
+	MenuItemProps as ItemProps,
+	MenuPoint as Point,
+	MenuRootProps as RootProps,
+	MenuTriggerProps as TriggerProps,
 } from './menu-types.ts';

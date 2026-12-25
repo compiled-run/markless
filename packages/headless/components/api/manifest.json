@@ -203,7 +203,7 @@
 				"props": [
 					{
 						"name": "value",
-						"type": "ButtonGroupValue",
+						"type": "Value",
 						"required": false,
 						"default": "''",
 						"doc": "The pressed value, or the pressed values when the group is `multiple`.\nOmit it and nothing is pressed."
@@ -252,7 +252,7 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(value: ButtonGroupValue) => void",
+						"type": "(value: Value) => void",
 						"required": false,
 						"doc": "Intended to be called with what is pressed now - one value, or the whole\nlist when the group is `multiple`, and `''` or `[]` once nothing is left\npressed. The shape mirrors the shape `value` was written in. Omit it and\npressing still works; the call site simply does nothing."
 					}
@@ -324,7 +324,7 @@
 				"props": [
 					{
 						"name": "value",
-						"type": "CalendarValue",
+						"type": "Value",
 						"required": false,
 						"default": "null",
 						"doc": "The date chosen, as `yyyy-mm-dd`. An array of them under `multiple`, and\n`{ start, end }` under `range`. Omit it and nothing is chosen to begin with."
@@ -422,7 +422,7 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(value: CalendarValue) => void",
+						"type": "(value: Value) => void",
 						"required": false,
 						"doc": "Called with the whole date once a choice is complete - once per press for a\nsingle date and for `multiple`, and once for a range, on the press that\ncompletes it. Omit it and the days still work."
 					}
@@ -550,7 +550,7 @@
 					},
 					{
 						"name": "sensitivity",
-						"type": "CarouselSensitivity",
+						"type": "Sensitivity",
 						"required": false,
 						"doc": "How far the slides travel for a given drag distance."
 					},
@@ -671,7 +671,7 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(checked: CheckboxChecked) => void",
+						"type": "(checked: Checked) => void",
 						"required": false,
 						"doc": "Intended to be called with the new value when a person toggles the checkbox.\nOmit it and the toggle still works; the call site simply does nothing."
 					}
@@ -1270,13 +1270,13 @@
 				"props": [
 					{
 						"name": "value",
-						"type": "CropRect",
+						"type": "Rect",
 						"required": false,
 						"doc": "Where the rectangle sits now. Passing this makes the crop controlled: a\ngesture reports through `onChange` and nothing moves until the new rect\ncomes back in. Leave it out and the crop keeps its own."
 					},
 					{
 						"name": "defaultValue",
-						"type": "CropRect",
+						"type": "Rect",
 						"required": false,
 						"doc": "The rectangle an uncontrolled crop starts with."
 					},
@@ -1351,13 +1351,13 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(rect: CropRect) => void",
+						"type": "(rect: Rect) => void",
 						"required": false,
 						"doc": "Called with the rectangle once a move or resize settles: the pointer released, or the key that moved it."
 					},
 					{
 						"name": "onDrag",
-						"type": "(rect: CropRect) => void",
+						"type": "(rect: Rect) => void",
 						"required": false,
 						"doc": "Called with the rectangle on every pointer move while a gesture is in flight."
 					}
@@ -2774,7 +2774,7 @@
 				"props": [
 					{
 						"name": "value",
-						"type": "PadPoint",
+						"type": "Point",
 						"required": false,
 						"doc": "The handle this field submits. Omit it on a one-handle pad."
 					}
@@ -2799,13 +2799,13 @@
 				"props": [
 					{
 						"name": "value",
-						"type": "readonly PadPoint[]",
+						"type": "readonly Point[]",
 						"required": false,
 						"doc": "The points. Passing this makes the pad controlled: a gesture reports\nthrough `onChange` and nothing moves until the new array comes back in.\nLeave it out and the pad keeps its own points."
 					},
 					{
 						"name": "defaultValue",
-						"type": "readonly PadPoint[]",
+						"type": "readonly Point[]",
 						"required": false,
 						"default": "[]",
 						"doc": "The points an uncontrolled pad starts with."
@@ -2854,13 +2854,13 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(points: readonly PadPoint[]) => void",
+						"type": "(points: readonly Point[]) => void",
 						"required": false,
 						"doc": "Called with every point once a move settles: the pointer released, or the key that moved it."
 					},
 					{
 						"name": "onDrag",
-						"type": "(points: readonly PadPoint[]) => void",
+						"type": "(points: readonly Point[]) => void",
 						"required": false,
 						"doc": "Called with every point as a drag moves one, before it settles. The name\nshadows the DOM's own `ondrag`, which the root drops in exchange - a pad's\narea is not an HTML drag source, and `onChange` is dropped the same way."
 					}
@@ -2873,7 +2873,7 @@
 				"props": [
 					{
 						"name": "value",
-						"type": "PadPoint",
+						"type": "Point",
 						"required": false,
 						"doc": "The point this handle draws. Omit it on a one-handle pad and it takes the first point."
 					}
@@ -3397,13 +3397,13 @@
 				"props": [
 					{
 						"name": "sizes",
-						"type": "ResizableSizes",
+						"type": "Sizes",
 						"required": false,
 						"doc": "The sizes in force. Passing this makes the widget controlled: a gesture\nreports through `onChange` and nothing moves until the new record comes\nback in. Leave it out and the widget keeps its own."
 					},
 					{
 						"name": "defaultSizes",
-						"type": "ResizableSizes",
+						"type": "Sizes",
 						"required": false,
 						"doc": "The sizes an uncontrolled widget starts with. A panel left out is an equal share."
 					},
@@ -3430,13 +3430,13 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(sizes: ResizableSizes) => void",
+						"type": "(sizes: Sizes) => void",
 						"required": false,
 						"doc": "Called with every panel's size each time one changes, including during a drag."
 					},
 					{
 						"name": "onChangeEnd",
-						"type": "(sizes: ResizableSizes) => void",
+						"type": "(sizes: Sizes) => void",
 						"required": false,
 						"doc": "Called once a change settles: the pointer released, or the key that moved it."
 					}
@@ -3667,13 +3667,13 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(value: SliderValue) => void",
+						"type": "(value: Value) => void",
 						"required": false,
 						"doc": "Called with the new value every time it changes, including during a drag."
 					},
 					{
 						"name": "onChangeEnd",
-						"type": "(value: SliderValue) => void",
+						"type": "(value: Value) => void",
 						"required": false,
 						"doc": "Called once the change settles: the pointer released, or the key that moved it."
 					}
@@ -3769,7 +3769,7 @@
 					},
 					{
 						"name": "sort",
-						"type": "TableSort",
+						"type": "Sort",
 						"required": false,
 						"doc": "Which column the rows are already sorted by. Omit it and every sortable\nheader reads `aria-sort=\"none\"`; the family never sorts anything itself."
 					},
@@ -4474,13 +4474,13 @@
 				"props": [
 					{
 						"name": "value",
-						"type": "readonly TokenBoxSegment[]",
+						"type": "readonly Segment[]",
 						"required": false,
 						"doc": "The value, in order. Omit it and the box starts empty.\n\nHanding back what `onChange` gave you is safe under the caret: the surface\nkeys its runs on content and position, so a value that comes back\nstructurally unchanged patches nothing. A genuinely different value does\nre-render, which is what controlling it is for."
 					},
 					{
 						"name": "defaultValue",
-						"type": "readonly TokenBoxSegment[]",
+						"type": "readonly Segment[]",
 						"required": false,
 						"doc": "What the box starts with when nothing controls it. Read once, on the first\nrender; after that the surface owns itself and reports out through\n`onChange`. Pass `value` instead to control it."
 					},
@@ -4528,7 +4528,7 @@
 					},
 					{
 						"name": "onChange",
-						"type": "(value: readonly TokenBoxSegment[]) => void",
+						"type": "(value: readonly Segment[]) => void",
 						"required": false,
 						"doc": "Called with the whole value every time it changes."
 					}
