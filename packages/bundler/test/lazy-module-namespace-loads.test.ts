@@ -171,6 +171,20 @@ test.each([undefined, '/workspace/app'])(
 	},
 );
 
+test('a lazily loaded module may export true, false and null', async () => {
+	const { chunks } = await build(
+		{
+			entry: 'export const load = () => import("flags");',
+			flags: 'globalThis.trace?.push("flags"); export const on = true, off = false, none = null; export const read = () => on;',
+		},
+		lazyPack,
+	);
+	const pack = chunks.find((chunk) => chunk.moduleIds.includes('flags'))!;
+	expect(pack.code).toContain('get "on"(){return true}');
+	expect(pack.code).toContain('get "none"(){return null}');
+	expect(parseSync('pack.js', pack.code).errors).toEqual([]);
+});
+
 test('a namespace a module imports as a whole stays beside the loader built for a lazy load of it', async () => {
 	const sources: Record<string, string> = {
 		entry: 'export const load = () => import("first"); export const whole = () => import("reader");',
