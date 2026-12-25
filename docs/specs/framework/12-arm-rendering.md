@@ -99,9 +99,9 @@ keeps no state is built again with the new item. Content that starts a `shared()
 its own. Validated by `packages/router/test/vite/found-defects/prop-decided-arm.ts`.
 
 The warning sits on the `@if`/`@switch` keyword, so `markless-allow` on the
-line above it applies, and the editor and `markless-tsc` report it for an
-`@if` in an `@try` from the same analysis the build uses. Two cases are
-quiet. The first is content that needs the browser render only for a nested
+line above it applies, for an `@if` in an `@try` too. The build prints it;
+TypeScript 7.1 shows no Markless warnings yet (`08-deferred-decisions.md`).
+Two cases are quiet. The first is content that needs the browser render only for a nested
 `@if` or `@switch` and holds no component, `@try` block or dynamic tag at
 any depth: nothing in it keeps anything, so there is nothing to start fresh
 (`packages/compiler/test/arm-escalation-candidates.test.ts`). The second is a
@@ -171,6 +171,13 @@ The arm's own components start fresh each time it opens, as in any other `@if`.
 This holds for rows of a constant list too. When only props decide both the rows and
 the arm, the build checks each caller instead: fixed values ship no drawing code, and
 a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
+
+The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
+holds a component: when the item changes under its key, the browser draws the new arm alone,
+so the components beside it keep their state and fields keep typed text
+(`packages/vitest-browser/browser/row-own-if-keeps-row`). The row is still built again when
+the `@if` stands inside another `@if`, when an arm holds an `@for` or `@try`, or when
+something else in the row changes that the browser cannot write in place.
 
 ## D4. Author vocabulary in diagnostics
 

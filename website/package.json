@@ -17,7 +17,7 @@
 		"examples-pass": "node --experimental-strip-types scripts/examples-pass.ts",
 		"route-types": "node scripts/write-route-types.ts",
 		"typecheck": "pnpm run route-types && pnpm run typecheck:tsrx",
-		"typecheck:tsrx": "node ../packages/typescript-plugin/src/tsc.ts -p tsconfig.json"
+		"typecheck:tsrx": "node ../scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.check.json --runExternalCode --noEmit"
 	},
 	"dependencies": {
 		"@markless/core": "workspace:*",
@@ -31,8 +31,9 @@
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*",
 		"@markless/compiler": "workspace:*",
-		"@markless/typescript-plugin": "workspace:*",
 		"@markless/web": "workspace:*",
+		"@volar/language-core": "catalog:",
+		"@volar/typescript": "catalog:",
 		"@tsrx/content-mapper": "0.1.2",
 		"@tsrx/yuku": "0.9.0",
 		"@types/node": "24.12.2",

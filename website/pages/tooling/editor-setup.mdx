@@ -16,11 +16,9 @@ import Collapsible from '../../components/docs/collapsible.tsrx';
 
 ```json title="tsconfig.json"
 {
-	"compilerOptions": {
-		"plugins": [
-			{ "name": "@markless/typescript-plugin" },
-			{ "name": "@markless/router/typescript-plugin" }
-		]
+	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+	"tsrx": {
+		"compiler": "@markless/compiler/editor"
 	}
 }
 ```
@@ -28,13 +26,13 @@ import Collapsible from '../../components/docs/collapsible.tsrx';
 The two pieces:
 
 - **The TSRX Syntax extension** colors `.tsrx` files in your editor.
-- **The Markless plugin**, turned on by these lines, suggests code and underlines mistakes.
+- **TypeScript 7.1** suggests code and underlines mistakes. These lines let it read `.tsrx` files.
 
 A new app from `npm create markless` already has these lines.
 
 ## Your editor checks as you type
 
-Without the plugin, a misspelled name shows up only when the page breaks. With it, your editor underlines the mistake as you type.
+Without TypeScript, a misspelled name shows up only when the page breaks. With it, your editor underlines the mistake as you type.
 
 Send the balloons, then add a tower where they get through.
 
@@ -643,15 +641,13 @@ export function mood(
 ```
 </Code>
 
-On a computer, typing `<` lists your components. `oka` is underlined because no import or variable has that name. Your editor does both in every `.tsrx` file.
+On a computer, typing `<` lists your components. `oka` is underlined because no import or variable has that name. Your editor does both in every `.tsrx` file, once you type a letter after `<`.
 
-<Collapsible sprite="bulb" summary="What else does the plugin show in my editor?">
+<Collapsible sprite="bulb" summary="What else does TypeScript show in my editor?">
 
-- `@` lists the blocks: `@if`, `@for` and the rest.
 - Inside a tag, it lists that component's props and the values each one takes.
 - Point at a name to see its type: `let name: string`.
 - A misspelled name or tag gets TypeScript's own message, such as `Cannot find name 'nmae'.`
-- A tag from `@markless/ui`, like `<tabs.trigger`, shows the HTML element its props go to: `: button`. Add `"partHints": false` beside the plugin's name to hide these.
 
 </Collapsible>
 
@@ -662,13 +658,15 @@ In VS Code it is one press. Press Install, and the code turns to color.
 <EditorFigure />
 
 - **VS Code, Cursor or Windsurf.** Install [TSRX Syntax](https://marketplace.visualstudio.com/items?itemName=TSRX.tsrx-vscode-plugin). Cursor and Windsurf get it [from Open VSX](https://open-vsx.org/extension/TSRX/tsrx-vscode-plugin). A new app makes the editor offer it when you open the folder.
-- **Zed.** Nothing to install. A new app's `.zed/settings.json` opens `.tsrx` files as TSX and loads the plugin.
-- **WebStorm and other editors** with TypeScript built in read the same `tsconfig.json` lines.
+- **VS Code** also needs [TypeScript (Native Preview)](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview), which runs TypeScript 7. A new app offers it too. When VS Code asks to use the workspace's TypeScript and to run external code, allow both.
+- **Zed.** Nothing to install. A new app's `.zed/settings.json` installs the extension that colors the file. Zed can't run TypeScript 7 on `.tsrx` files yet.
+- **Any other editor** that runs TypeScript 7.1's own language server (`tsc --lsp --stdio`) reads the same `tsconfig.json` lines.
 
 From a terminal:
 
 ```bash
 code --install-extension TSRX.tsrx-vscode-plugin
+code --install-extension TypeScriptTeam.native-preview
 ```
 
 Uninstall the older `ripple-ts.ripple-ts-vscode-plugin` if you have it, or the two fight over `.tsrx` files.
@@ -677,38 +675,35 @@ Uninstall the older `ripple-ts.ripple-ts-vscode-plugin` if you have it, or the t
 
 ```json title="tsconfig.json"
 {
+	"contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
 	"tsrx": {
 		"compiler": "@markless/compiler/editor"
 	},
 	"compilerOptions": {
-		"jsx": "preserve",
-		"plugins": [
-			{ "name": "@markless/typescript-plugin" },
-			{ "name": "@markless/router/typescript-plugin" }
-		]
+		"jsx": "preserve"
 	}
 }
 ```
 
 - `tsrx.compiler` makes the TSRX tools read `.tsrx` files with the Markless compiler.
-- `@markless/typescript-plugin` adds suggestions, hints, errors and imports of `.tsrx` files.
-- `@markless/router/typescript-plugin` suggests your page addresses as you type a link's `href`.
+- `contentMappers` sends every `.tsrx` file to `@tsrx/content-mapper`, so suggestions, errors and imports of `.tsrx` files work.
 
-Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `tsrx` block, hovering a name in a `.tsrx` file shows nothing.
+Not sure a line is right? Compare your `tsconfig.json` with the block above. Without the `contentMappers` line, hovering a name in a `.tsrx` file shows nothing.
 
 </Collapsible>
 
-<Collapsible sprite="bulb" summary="Can I use TypeScript 7 in my editor?">
+<Collapsible sprite="bulb" summary="What can't TypeScript 7.1 do yet?">
 
-Not for daily work yet. The plugin runs on TypeScript 5.9. TypeScript 7 can't load plugins, so it reads `.tsrx` files through [`@tsrx/content-mapper`](https://github.com/tsrx-org/tsrx/tree/main/packages/vscode-plugin#native-backend-setup) instead. Hover, go to definition, member suggestions and type errors work there. These don't yet:
+Markless needs TypeScript 7.1. Hover, go to definition, suggestions and type errors work. These don't yet:
 
-- `@` block suggestions and `@markless/ui` element hints.
+- Markless warnings in the editor. The dev server and the build print them.
+- Tag suggestions straight after a bare `<`. Type one letter first.
 - An auto-import that adds a new `import` line ([microsoft/TypeScript#64119](https://github.com/microsoft/TypeScript/issues/64119)).
 - Rename, in some files ([microsoft/TypeScript#63879](https://github.com/microsoft/TypeScript/issues/63879)).
-- Suggestions straight after a fresh `.`, Find File References and Go to Source Definition.
+- Find File References and Go to Source Definition.
 
 [tsrx-org/tsrx#136](https://github.com/tsrx-org/tsrx/issues/136) tracks every known gap.
 
 </Collapsible>
 
-[Type checking](/tooling/type-checking) shows the errors the plugin catches.
+[Type checking](/tooling/type-checking) shows the errors TypeScript catches.

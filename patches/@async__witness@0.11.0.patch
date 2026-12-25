@@ -1,0 +1,14 @@
+diff --git a/dist/runner-MIEmiFAI.mjs b/dist/runner-MIEmiFAI.mjs
+index 573b57e54883306be1e055b09b3bee9f97fafb57..25b2b2ba6a25223597057ed725af8e0e99dec664 100644
+--- a/dist/runner-MIEmiFAI.mjs
++++ b/dist/runner-MIEmiFAI.mjs
+@@ -3438,7 +3438,8 @@ async function runSingleBox(args) {
+ 			const server = await vite.createServer(inline);
+ 			state.server = server;
+ 			await server.listen();
+-			await waitForWatcherReady(server.watcher, 1e4);
++			// With watching off, Vite's stand-in watcher never emits "ready".
++			if (server.config.server.watch !== null) await waitForWatcherReady(server.watcher, 1e4);
+ 			const runtime = createEnvironmentRuntime(vite, server, (type, detail) => recorder.timeline(type, detail), (visitArgs) => browserEvidence.visit(visitArgs));
+ 			state.runtime = runtime;
+ 			recorder.vite = {

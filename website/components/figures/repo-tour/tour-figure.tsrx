@@ -143,7 +143,7 @@ export default function TourFigure() @{
 		</div>
 		<p class="caption">{caption}</p>
 		<figcaption class="sr">
-			A painted map of the Markless repo. A red route runs through core, compiler, bundler, router, serializer, web, runtime and the browser. A card for map.tsrx rides it, and each stop opens a panel with that package's real folder and key files. Create-markless, ui, typescript-plugin, vitest-browser and analyzer sit on branches off the route.
+			A painted map of the Markless repo. A red route runs through core, compiler, bundler, router, serializer, web, runtime and the browser. A card for map.tsrx rides it, and each stop opens a panel with that package's real folder and key files. Create-markless, ui, vitest-browser and analyzer sit on branches off the route.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>

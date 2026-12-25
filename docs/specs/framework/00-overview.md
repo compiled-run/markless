@@ -161,20 +161,15 @@ Initial internal production package map:
   `@markless/compiler/editor` (`tsrx.compiler`, with half-typed-file recovery)
   and `@markless/compiler/editor-strict`, the entry TypeScript 7.1 runs
   through `@tsrx/content-mapper` (`tsc --runExternalCode`). The strict entry is
-  the editor's TSX without that recovery, so it reports the same errors as
-  `markless-tsc` at the same authored positions;
-  `packages/typescript-plugin/test/markless-tsc.test.ts` compares the two on
-  every fixture project.
+  the editor's TSX without that recovery, so a file that does not compile
+  fails the check; `packages/compiler/test/typecheck-typescript7.test.ts` runs
+  it over every fixture project. The compiler also owns the JSX contract
+  (`@markless/compiler/jsx-runtime`) its generated TSX names as
+  `jsxImportSource`.
 - `packages/bundler` — Qwik-bundler-shaped build package containing the
   Rolldown-first plugin, virtual modules, symbol chunks, compact resolver table
   finalization, bundle-graph metadata, and Vite adapter
   dev/HMR/HTML integration.
-- `packages/typescript-plugin` — deprecated. Editor language integration for
-  `.tsrx` files on TypeScript 5.9 and the `markless-tsc` command-line checker,
-  both compiling through `@markless/compiler/editor`. Being replaced by the
-  content mapper setup in
-  [15-editor-type-checking.md](./15-editor-type-checking.md); nothing new is
-  added here.
 - `packages/vitest-browser` — CSR-only Vitest browser-mode support for targeted
   real-browser DOM/runtime mechanics. It should provide framework-specific
   browser render helpers, cleanup, and Vitest browser `page` integration modeled

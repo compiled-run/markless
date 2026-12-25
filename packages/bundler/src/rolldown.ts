@@ -31,6 +31,7 @@ import {
 import { createMarklessDevGraph } from './dev.ts';
 import { invalidateSourceGeneratedModules, preflightSourceEdit } from './dev-invalidation.ts';
 import { generateBundleHook } from './hooks/generate-bundle.ts';
+import { runtimePartDefines } from './build/runtime-parts.ts';
 import { machinePathLeaks, machinePathRoots } from './build/machine-paths.ts';
 import {
 	MARKLESS_IMPORT_MAP_ASSET,
@@ -365,36 +366,12 @@ export function createMarklessRolldownPlugin(input: {
 					...input.transform,
 					define: {
 						...input.transform?.define,
-						// Dev and the server serve one runtime for every page they may meet, so they always join keys.
-						__MARKLESS_JOINED_KEYS__: String(
-							internalOptions.dev === true ||
+						// Dev and the server serve one runtime for every page they may meet, so they always carry every part.
+						...runtimePartDefines(
+							(part) =>
+								internalOptions.dev === true ||
 								getEnvironment(this) !== 'client' ||
-								internalOptions.joinedRepeatKeys === true,
-						),
-						__MARKLESS_ROW_COLLECTIONS__: String(
-							internalOptions.dev === true ||
-								getEnvironment(this) !== 'client' ||
-								internalOptions.nestedRowCollections === true,
-						),
-						__MARKLESS_ROW_BEHAVIORS__: String(
-							internalOptions.dev === true ||
-								getEnvironment(this) !== 'client' ||
-								internalOptions.rowBehaviors === true,
-						),
-						__MARKLESS_FRESH_SHARED_SEEDS__: String(
-							internalOptions.dev === true ||
-								getEnvironment(this) !== 'client' ||
-								internalOptions.freshSharedSeeds === true,
-						),
-						__MARKLESS_UNBUILT_ROWS__: String(
-							internalOptions.dev === true ||
-								getEnvironment(this) !== 'client' ||
-								internalOptions.unbuiltRows === true,
-						),
-						__MARKLESS_ARM_WIDGETS__: String(
-							internalOptions.dev === true ||
-								getEnvironment(this) !== 'client' ||
-								internalOptions.armWidgets === true,
+								internalOptions[part] === true,
 						),
 					},
 				},
@@ -508,7 +485,7 @@ export function createMarklessRolldownPlugin(input: {
 					context,
 					this,
 					bundle,
-					output.hashCharacters,
+					{ hashCharacters: output.hashCharacters, assetFileNames: output.assetFileNames },
 					packing?.api ?? declaredPacks,
 				);
 				// Each cached tree holds its parser's native buffer; a large site's chunks outgrew the heap held together.
@@ -529,6 +506,7 @@ export function createMarklessRolldownPlugin(input: {
 				);
 			const stale = await staleContentHashNames(bundle, {
 				hashCharacters: output.hashCharacters,
+				assetFileNames: output.assetFileNames,
 			});
 			if (stale.length > 0) this.error(staleChunkNamesMessage(stale));
 			const unmapped = unmappedChunkSpecifiers(bundle);

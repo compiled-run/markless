@@ -6,6 +6,12 @@ settings:
 
 catalogs:
   default:
+    '@volar/language-core':
+      specifier: ~2.4.28
+      version: 2.4.32
+    '@volar/typescript':
+      specifier: ~2.4.28
+      version: 2.4.32
     csstype:
       specifier: ^3.2.3
       version: 3.2.3
@@ -14,7 +20,7 @@ catalogs:
       version: 9.0.5
     nitro:
       specifier: 3.0.26122300
-      version: 3.0.260903-beta
+      version: 3.0.26122300
     pathe:
       specifier: ^2.0.3
       version: 2.0.3
@@ -27,13 +33,23 @@ catalogs:
     ufo:
       specifier: ^1.6.4
       version: 1.6.4
+    unenv:
+      specifier: ^2.0.0-rc.25
+      version: 2.0.0-rc.25
+    unstorage:
+      specifier: ^2.0.0-beta.0
+      version: 2.0.0-beta.0
 
 overrides:
   '@types/node': 24.12.2
   vite: npm:@voidzero-dev/vite-plus-core@1.3.0
   vitest: 5.0.5
+  '@voidzero-dev/vite-plus-core>typescript': 5.9.3
 
 patchedDependencies:
+  '@async/witness@0.11.0':
+    hash: 3ccdb1949b730ce7f878c7214c786271054af6d16a264e06bd521611bc10e822
+    path: patches/@async__witness@0.11.0.patch
   '@guidepup/virtual-screen-reader@0.32.1':
     hash: 9ce58ec1d96ef27e71703b7a721c2b5c04f48592d96ecf2ed996890c1b4c51a7
     path: patches/@guidepup__virtual-screen-reader@0.32.1.patch
@@ -44,7 +60,7 @@ importers:
     devDependencies:
       '@async/witness':
         specifier: 0.11.0
-        version: 0.11.0(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))
+        version: 0.11.0(patch_hash=3ccdb1949b730ce7f878c7214c786271054af6d16a264e06bd521611bc10e822)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))
       '@guidepup/guidepup':
         specifier: 0.33.2
         version: 0.33.2
@@ -57,9 +73,6 @@ importers:
       '@markless/compiler':
         specifier: workspace:*
         version: link:packages/compiler
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:packages/typescript-plugin
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
@@ -314,9 +327,6 @@ importers:
       '@markless/compiler':
         specifier: workspace:*
         version: link:../../../../packages/compiler
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:../../../../packages/typescript-plugin
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
@@ -345,9 +355,6 @@ importers:
       '@markless/compiler':
         specifier: workspace:*
         version: link:../../../../packages/compiler
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:../../../../packages/typescript-plugin
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
@@ -386,9 +393,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/router
     devDependencies:
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:../../packages/typescript-plugin
       rolldown:
         specifier: 1.2.14
         version: 1.2.14
@@ -458,9 +462,6 @@ importers:
       '@markless/analyzer':
         specifier: workspace:*
         version: link:../../packages/analyzer
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:../../packages/typescript-plugin
       rolldown:
         specifier: 1.2.14
         version: 1.2.14
@@ -537,9 +538,6 @@ importers:
         specifier: workspace:*
         version: link:../../packages/router
     devDependencies:
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:../../packages/typescript-plugin
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -997,9 +995,18 @@ importers:
         specifier: 0.1.0
         version: 0.1.0
     devDependencies:
+      '@tsrx/language-server':
+        specifier: 0.6.3
+        version: 0.6.3(@tsrx/content-mapper@0.1.2)(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)
+      html-element-attributes:
+        specifier: 3.5.0
+        version: 3.5.0
       satteri:
         specifier: 'catalog:'
         version: 0.6.3
+      svg-element-attributes:
+        specifier: 2.2.0
+        version: 2.2.0
 
   packages/core:
     dependencies:
@@ -1077,9 +1084,6 @@ importers:
         specifier: workspace:*
         version: link:../components
     devDependencies:
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:../../typescript-plugin
       rolldown:
         specifier: 1.2.14
         version: 1.2.14
@@ -1156,12 +1160,15 @@ importers:
       satteri:
         specifier: 'catalog:'
         version: 0.6.3
-      typescript:
-        specifier: ^5.9.3 || ^7.1.0
-        version: 5.9.3
       ufo:
         specifier: 'catalog:'
         version: 1.6.4
+      unenv:
+        specifier: 'catalog:'
+        version: 2.0.0-rc.25
+      unstorage:
+        specifier: 'catalog:'
+        version: 2.0.0-beta.0
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@1.3.0
         version: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)'
@@ -1298,37 +1305,6 @@ importers:
 
   packages/serializer: {}
 
-  packages/typescript-plugin:
-    dependencies:
-      '@markless/compiler':
-        specifier: workspace:*
-        version: link:../compiler
-      '@markless/router':
-        specifier: workspace:*
-        version: link:../router
-      '@volar/language-core':
-        specifier: ~2.4.28
-        version: 2.4.28
-      typescript:
-        specifier: ^5.9.3 || ^7.1.0
-        version: 5.9.3
-    devDependencies:
-      '@tsrx/language-server':
-        specifier: 0.6.3
-        version: 0.6.3(@tsrx/content-mapper@0.1.2)(@volar/language-service@2.4.32(typescript@5.9.3))(typescript@5.9.3)
-      '@tsrx/typescript-plugin':
-        specifier: 0.3.112
-        version: 0.3.112(typescript@5.9.3)
-      '@volar/typescript':
-        specifier: ~2.4.28
-        version: 2.4.28
-      html-element-attributes:
-        specifier: 3.5.0
-        version: 3.5.0
-      svg-element-attributes:
-        specifier: 2.2.0
-        version: 2.2.0
-
   packages/vitest-browser:
     dependencies:
       '@markless/core':
@@ -1406,9 +1382,6 @@ importers:
       '@markless/compiler':
         specifier: workspace:*
         version: link:../packages/compiler
-      '@markless/typescript-plugin':
-        specifier: workspace:*
-        version: link:../packages/typescript-plugin
       '@markless/web':
         specifier: workspace:*
         version: link:../packages/web
@@ -1421,6 +1394,12 @@ importers:
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
+      '@volar/language-core':
+        specifier: 'catalog:'
+        version: 2.4.32
+      '@volar/typescript':
+        specifier: 'catalog:'
+        version: 2.4.32(typescript@5.9.3)
       oxlint:
         specifier: ^1.88.0
         version: 1.89.0(oxlint-tsgolint@7.0.2004)(vite-plus@1.3.0(@types/node@24.12.2)(@vitest/browser-playwright@5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(playwright@1.64.1)(vitest@5.0.5))(@vitest/ui@5.0.5(vitest@5.0.5))(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@5.9.3)(yaml@2.9.1))
@@ -3176,31 +3155,6 @@ packages:
   '@tsrx/runtime@0.2.4':
     resolution: {integrity: sha512-rLwKYml/Qbb1D9LtB+NE5bcJDs/SowSKaL+lMR0m6Mr61lKZNuK43IFK+jxFmLvRlG+7ico1kOszMyhA5rObNA==}
 
-  '@tsrx/typescript-plugin@0.3.112':
-    resolution: {integrity: sha512-Ug92WES2/Dsp3U5qCXFi98WZheQKUmL6Ee9l+uYyNVPfgdQ+yQ7J+qUhrhP8m1Fd2Ijdg5dycASsppGm5AGb3w==}
-    hasBin: true
-    peerDependencies:
-      '@tsrx/preact': 0.1.50
-      '@tsrx/react': 0.2.50
-      '@tsrx/ripple': 0.1.51
-      '@tsrx/solid': 0.1.50
-      '@tsrx/vue': 0.1.50
-      octane: '*'
-      typescript: ^5.9.3
-    peerDependenciesMeta:
-      '@tsrx/preact':
-        optional: true
-      '@tsrx/react':
-        optional: true
-      '@tsrx/ripple':
-        optional: true
-      '@tsrx/solid':
-        optional: true
-      '@tsrx/vue':
-        optional: true
-      octane:
-        optional: true
-
   '@tsrx/typescript-plugin@0.6.3':
     resolution: {integrity: sha512-987H5i0hgHDgClhojw8OtnSj8DC1xOWV6tTlFIQVIjy6OgmQeZCjj/yPkMVoYOJme5bNgOy7aJVoJw8nipv8cQ==}
     hasBin: true
@@ -3489,7 +3443,7 @@ packages:
       sugarss: ^5.0.0
       terser: ^5.16.0
       tsx: ^4.8.1
-      typescript: ^5.0.0 || ^6.0.0 || ^7.0.0
+      typescript: 5.9.3
       unplugin-unused: '>=0.5.0'
       unrun: '*'
       vue-tsc: ~3.2.0 || ~3.3.0
@@ -3590,9 +3544,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@volar/language-core@2.4.28':
-    resolution: {integrity: sha512-w4qhIJ8ZSitgLAkVay6AbcnC7gP3glYM3fYwKV3srj8m494E3xtrCv6E+bWviiK/8hs6e6t1ij1s2Endql7vzQ==}
-
   '@volar/language-core@2.4.32':
     resolution: {integrity: sha512-Jsd5/I3vFwAEYCdlITJXPgWF5ZRDhRqGkgs27itCp9lE5ZBA4YaE+Q9w9gM8YUJhJUXR9jygXhhcWQ525fwuaw==}
 
@@ -3612,14 +3563,8 @@ packages:
       typescript:
         optional: true
 
-  '@volar/source-map@2.4.28':
-    resolution: {integrity: sha512-yX2BDBqJkRXfKw8my8VarTyjv48QwxdJtvRgUpNE5erCsgEUdI2DsLbpa+rOQVAJYshY99szEcRDmyHbF10ggQ==}
-
   '@volar/source-map@2.4.32':
     resolution: {integrity: sha512-RtDBL6WaJZC2k2H1ivuaqlaya+7jJ3XYU7xM4gjlD6gy0CyjmSUyyjllBCrOD9KdRPxKyVE9yeL6m9dZLKPY+A==}
-
-  '@volar/typescript@2.4.28':
-    resolution: {integrity: sha512-Ja6yvWrbis2QtN4ClAKreeUZPVYMARDYZl9LMEv1iQ1QdepB6wn0jTRxA9MftYmYa4DQ4k/DaSZpFPUfxl8giw==}
 
   '@volar/typescript@2.4.32':
     resolution: {integrity: sha512-8VpCMsGqLoI0Gr5YsrkKP0cmbq5pRQLtaGIxmMZammrMKvs/DPtvFWjhimkS7RpynhKMY1aV2fgLftA5nHBvqQ==}
@@ -4616,6 +4561,9 @@ packages:
   unenv@2.0.0-rc.24:
     resolution: {integrity: sha512-i7qRCmY42zmCwnYlh9H2SvLEypEFGye5iRmEMKjcGi7zk9UquigRjFtTLz0TYqr0ZGLZhaMHl/foy1bZR+Cwlw==}
 
+  unenv@2.0.0-rc.25:
+    resolution: {integrity: sha512-oXXwuT7VhhvYRQdoy9H0f3Qqgo6kTo0Zbh/OzUxFkeSoZ6LtovJjV9Ocd3SnmKmRLndIS8yPFxo1cJbaexhRVA==}
+
   unist-util-is@6.0.1:
     resolution: {integrity: sha512-LsiILbtBETkDz8I9p1dQ0uyRUWuaQzd/cuEeS1hoRSyW5E5XGmTzlwY1OrNzzakGowI9Dr/I8HVaw4hTtnxy8g==}
 
@@ -4663,6 +4611,9 @@ packages:
         optional: true
       webpack:
         optional: true
+
+  unstorage@2.0.0-beta.0:
+    resolution: {integrity: sha512-VeTY+zQ3ozrNtIFBRQRuSwanHdpuRH+4t/ZzchZIVQO8/oKq2xl7fJ9c+z76tWJDW/BEXSEuzpHOxqoAl6B64A==}
 
   update-browserslist-db@1.2.3:
     resolution: {integrity: sha512-Js0m9cx+qOgDxo0eMiFGEueWztz+d4+M3rGlmKPT+T4IS/jP4ylw3Nwpu6cpTTP8R1MAC1kF4VbdLt3ARf209w==}
@@ -4953,7 +4904,7 @@ snapshots:
       package-manager-detector: 1.9.0
       tinyexec: 1.3.1
 
-  '@async/witness@0.11.0(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))':
+  '@async/witness@0.11.0(patch_hash=3ccdb1949b730ce7f878c7214c786271054af6d16a264e06bd521611bc10e822)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))':
     dependencies:
       mitt: 3.0.1
       pathe: 2.0.3
@@ -6249,16 +6200,10 @@ snapshots:
 
   '@tsrx/runtime@0.2.4': {}
 
-  '@tsrx/typescript-plugin@0.3.112(typescript@5.9.3)':
-    dependencies:
-      '@volar/language-core': 2.4.28
-      '@volar/typescript': 2.4.28
-      typescript: 5.9.3
-
   '@tsrx/typescript-plugin@0.6.3(@tsrx/content-mapper@0.1.2)(typescript@5.9.3)':
     dependencies:
-      '@volar/language-core': 2.4.28
-      '@volar/typescript': 2.4.28
+      '@volar/language-core': 2.4.32
+      '@volar/typescript': 2.4.32(typescript@5.9.3)
       jsonc-parser: 3.3.1
       resolve-pkg-maps: 1.0.0
     optionalDependencies:
@@ -6573,10 +6518,6 @@ snapshots:
   '@voidzero-dev/vite-plus-win32-x64-msvc@1.3.0':
     optional: true
 
-  '@volar/language-core@2.4.28':
-    dependencies:
-      '@volar/source-map': 2.4.28
-
   '@volar/language-core@2.4.32':
     dependencies:
       '@volar/source-map': 2.4.32
@@ -6604,15 +6545,7 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  '@volar/source-map@2.4.28': {}
-
   '@volar/source-map@2.4.32': {}
-
-  '@volar/typescript@2.4.28':
-    dependencies:
-      '@volar/language-core': 2.4.28
-      path-browserify: 1.0.1
-      vscode-uri: 3.1.0
 
   '@volar/typescript@2.4.32(typescript@5.9.3)':
     dependencies:
@@ -7652,6 +7585,10 @@ snapshots:
     dependencies:
       pathe: 2.0.3
 
+  unenv@2.0.0-rc.25:
+    dependencies:
+      pathe: 2.0.3
+
   unist-util-is@6.0.1:
     dependencies:
       '@types/unist': 3.0.3
@@ -7684,6 +7621,8 @@ snapshots:
       esbuild: 0.28.2
       rolldown: 1.2.14
       vite: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.12.2)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1)'
+
+  unstorage@2.0.0-beta.0: {}
 
   update-browserslist-db@1.2.3(browserslist@4.28.6):
     dependencies:

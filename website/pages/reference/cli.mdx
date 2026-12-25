@@ -90,7 +90,7 @@ Every starter also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `READ
 
 - **Exit code 0:** the app was created, or you pressed Ctrl+C at a prompt.
 - **Exit code 1:** anything else, with one line saying why. An unknown option, a folder that isn't empty, a failed `install` or `git init`, and choosing Cancel all end here.
-- **Node.js:** the CLI needs 22.22+, 24.11+ or 26+, and stops with exit code 1 on any other.
+- **Node.js:** the CLI checks your version: it needs 22.22+, 24.11+ or 26+, and stops with exit code 1 on any other.
 - **`npm_config_user_agent`:** the package manager that ran the CLI sets it. It decides which one installs the app.
 - **`TERM_PROGRAM`:** `vscode` or `zed` picks the default editor.
 
@@ -104,6 +104,8 @@ Every starter also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `READ
 Whichever one runs the CLI also installs the app. Only npm needs the `--`.
 
 Inside a workspace, a run with `--yes` keeps the app out of it unless you pass `--workspace`. Bun and Yarn 1 can't install one member of their own workspace by itself, so when you keep a declared member out, the CLI skips the install and says so.
+
+npm before 11.6 stops with an error (`Cannot read properties of null (reading 'edgesOut')`) on the first install of Vite+ in a workspace. The CLI says so and runs that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as you keep `package-lock.json`. If you delete that file, run the same command again.
 
 ## Coding agents
 

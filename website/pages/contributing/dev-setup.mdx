@@ -57,15 +57,12 @@ Skip `pnpm test`. It also runs the slow app checks and benchmarks, which CI runs
 
 <Collapsible sprite="bulb" summary="Why pnpm run typecheck and not plain tsc?">
 
-Plain `tsc` can't read `.tsrx` files. `pnpm run typecheck` wraps it, so every `tsc` flag still works, and a `.tsrx` file that doesn't parse fails the run:
+Plain `tsc` can't read `.tsrx` files. `pnpm run typecheck` runs TypeScript 7.1, which reads them through `@tsrx/content-mapper`. A `.tsrx` file that doesn't parse fails the run:
 
 ```text
-broken.tsrx(4,1): error TS91001: Markless TSRX parse error: Unexpected token '}'
-app.tsrx(4,7): error TS2322: Type 'number' is not assignable to type 'string'.
-Found 1 Markless TSRX compile error.
+packages/core/src/broken.tsrx(4,1): error TSRX771000: TSRX1001: Unclosed tag '<main>'. Expected '</main>' before end of template.
+packages/core/src/app.tsrx(4,7): error TS2322: Type 'number' is not assignable to type 'string'.
 ```
-
-`pnpm typecheck:ts7` runs the check again on TypeScript 7.1. CI runs both.
 
 </Collapsible>
 

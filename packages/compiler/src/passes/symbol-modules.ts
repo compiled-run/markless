@@ -77,6 +77,7 @@ import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
+import { rootIdentifierOffset } from './semantic-graph/collect-expressions.ts';
 import { createSourceMemo, moduleSemantics, ownedModuleAstOrNull } from './semantic-graph/shared-ast.ts';
 import { collectModuleImports, valueModuleImports } from './semantic-graph/imports.ts';
 import { readsFollowedPageQuery } from './semantic-graph/page-query-reads.ts';
@@ -144,7 +145,7 @@ import {
 	boundaryArmRendersInBrowserDiagnostic,
 	branchArmRendersInBrowserDiagnostic,
 } from './arm-renders-in-browser.ts';
-import { captureSlotReadInContext } from './capture-analysis.ts';
+import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
 /**
@@ -378,6 +379,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 					),
 				),
 				elementHandleLocalNames(input.semanticGraph),
+				input.semanticGraph,
 			)
 				.filter(
 					(reference) =>
@@ -873,6 +875,8 @@ type UnresolvedGraphReference = {
 	 * advice.
 	 */
 	readonly moduleImport?: boolean;
+	/** Whether the name is a plain local of a `shared()` factory in this file. */
+	readonly factoryLocal?: boolean;
 	/**
 	 * The cross-module shared() method splice this name came out of.
 	 *
@@ -988,6 +992,7 @@ function sharedInstanceLocalNames(
  */
 function unfilledCallbackSlotSources(
 	semanticGraph: SymbolModulesInput['semanticGraph'],
+	symbol: PlannedSymbol,
 ): ReadonlySet<string> {
 	const invocations = semanticGraph?.sharedCallbackInvocations ?? [];
 	if (invocations.length === 0) return new Set();
@@ -1001,7 +1006,7 @@ function unfilledCallbackSlotSources(
 					binding.slotName === invocation.slotName,
 			)
 				? []
-				: [invocation.calleeSource],
+				: [callbackCalleeIn(symbol, invocation)],
 		),
 	);
 }
@@ -1025,7 +1030,12 @@ function unresolvedGraphReferences(
 	moduleDeclaredNames: ReadonlySet<string>,
 	moduleImportNames: ReadonlySet<string> = new Set(),
 	elementHandleNames: ReadonlySet<string> = new Set(),
+	semanticGraph?: SymbolModulesInput['semanticGraph'],
 ): ReadonlyArray<UnresolvedGraphReference> {
+	const functionLocals = new Set(
+		(semanticGraph?.localBindings ?? []).flatMap((binding) => (binding.componentName ? [] : [binding.name])),
+	);
+	const aliasNames = new Set((semanticGraph?.aliases ?? []).map((alias) => alias.name));
 	const anyCrossModuleInline = symbols.some(
 		(symbol) => crossModuleInlineOf(symbol) !== undefined,
 	);
@@ -1082,6 +1092,26 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
+		// A module binding of the same name hides the gap: the copy would read that one instead.
+		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
+			(name) =>
+				!functionLocals.has(name) &&
+				!graphNames.has(name) &&
+				!aliasNames.has(name) &&
+				!sharedInstanceNames.has(name) &&
+				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+		);
+		if (factoryLocals.length > 0)
+			return [
+				...allowlisted.filter(({ name }) => !factoryLocals.includes(name)),
+				...factoryLocals.map((name) => ({
+					symbolId: emitted.symbolId,
+					kind: emitted.kind,
+					name,
+					factoryLocal: true,
+				})),
+			];
+
 		// The inversion. For an ordinary symbol the allowlist above is the whole
 		// report, because every name the compiler could have dropped is a name this
 		// module declares. A symbol that adopted a body from another file breaks
@@ -1130,6 +1160,18 @@ function unresolvedGraphReferences(
 				.map((name) => mark(name, true)),
 		];
 	});
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function factoryLocalsOf(
+	symbol: PlannedSymbol | undefined,
+	semanticGraph: SymbolModulesInput['semanticGraph'],
+): ReadonlyArray<string> {
+	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
+		return symbol.inlinedFactoryLocals ?? [];
+	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
+	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
 /** The cross-module inline mark a planned symbol carries, if its kind can carry one. */
@@ -1311,6 +1353,7 @@ function unresolvedGraphReferenceDiagnostic(
 	// Highest precedence: the other three describe a name this file declares, and
 	// none of them is true of a name that arrived from another file.
 	if (reference.crossModuleInline) return sharedMethodCrossModuleDiagnostic(reference, where);
+	if (reference.factoryLocal === true) return factoryLocalReferenceDiagnostic(reference);
 	if (reference.rowLocal === true) return rowLocalReferenceDiagnostic(reference, where);
 	if (reference.sharedInstance === true)
 		return sharedInstanceReferenceDiagnostic(reference, where);
@@ -1335,6 +1378,26 @@ function unresolvedGraphReferenceDiagnostic(
 			},
 			{
 				message: `Or assign a shape the compiler already lowers: a direct read (\`${reference.name}.<field>\`), a field of the event (\`event.currentTarget.value\`), or that read passed straight to an imported or global call (\`Number(${reference.name}.<field>)\`).`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
+	};
+}
+
+function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
+	const name = reference.name;
+	return {
+		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
+		severity: 'error',
+		phase: 'public-render',
+		passId: 'symbol-modules',
+		artifactKeys: ['symbolModules'],
+		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
+		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		suggestions: [
+			{
+				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
@@ -1611,8 +1674,6 @@ type ArmRefusal = {
 	readonly escalatable?: boolean;
 	// What the browser runs instead, in the author's words: "the @try block it holds".
 	readonly runs?: string;
-	// Set when `runs` is an @if or @switch, which keeps nothing of its own.
-	readonly nestedBranch?: true;
 };
 
 type ArmPartsContext = {
@@ -1822,7 +1883,7 @@ function renderBranchArms(
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
 					const quiet =
-						(refusals.every((refusal) => refusal.nestedBranch) &&
+						(refusals.every((refusal) => refusal.runs !== undefined) &&
 							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
 						(site !== undefined &&
 							input.semanticGraph !== undefined &&
@@ -1830,7 +1891,7 @@ function renderBranchArms(
 							armsNeedTheTestedValue(site, input.semanticGraph));
 					if (!quiet)
 						diagnostics.push(
-							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
+							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id, site?.keywordSpan),
 						);
 				}
 			}
@@ -1909,13 +1970,13 @@ function armRenders(
 	});
 }
 
-// Whether an arm holds a component or a @try block at any depth: the only content that keeps something a new render loses.
+// Whether an arm holds a component at any depth: the only content that keeps something a new render loses.
 function armRunsComponents(
 	chunks: ReadonlyArray<SemanticMarkupChunk>,
 	armChunkIds: ReadonlyArray<string>,
 ): boolean {
 	for (const slot of armSlots(chunks, armChunkIds))
-		if (slot.kind === 'child-component' || slot.kind === 'async' || slot.kind === 'dynamic-host') return true;
+		if (slot.kind === 'child-component' || slot.kind === 'dynamic-host') return true;
 	return false;
 }
 
@@ -2005,6 +2066,7 @@ function refusedArmRendersInBrowserDiagnostic(
 	branch: RenderDataBranch,
 	refusals: ReadonlyArray<ArmRefusal>,
 	symbolId: string,
+	keywordSpan: SourceSpan | undefined,
 ): SymbolModulesDiagnostic {
 	const names = [
 		...new Set(refusals.flatMap((refusal) => /^<([^>]+)>/.exec(refusal.detail)?.[1] ?? [])),
@@ -2014,7 +2076,7 @@ function refusedArmRendersInBrowserDiagnostic(
 		kind: branch.kind,
 		testSource: branch.testSource,
 		shown: names,
-		span: refusals[0]?.span,
+		span: refusals.find((refusal) => refusal.span)?.span ?? keywordSpan,
 		symbolId,
 	});
 }
@@ -2102,9 +2164,9 @@ function renderChunkParts(
 		return null;
 	};
 	// This module's own render answers it; an imported child's content keeps refuse()'s answer.
-	const renderedHere = (detail: string, runs: string, nestedBranch?: true) => {
+	const renderedHere = (detail: string, runs: string) => {
 		if (!context.inline || child?.imported) return refuse(detail);
-		context.refusals?.push({ detail, escalatable: true, runs, ...(nestedBranch ? { nestedBranch } : {}) });
+		context.refusals?.push({ detail, escalatable: true, runs });
 		return null;
 	};
 	const chunk = (child?.chunks ?? renderData.chunks).find(
@@ -2373,7 +2435,6 @@ function renderChunkParts(
 				return renderedHere(
 					armSlotRefusalDetail(slot),
 					`the ${nested?.kind === 'switch' ? '@switch' : '@if'} it holds`,
-					true,
 				);
 			}
 			return refuse(armSlotRefusalDetail(slot));
@@ -4406,6 +4467,14 @@ function rewriteDeriveReads(
 ): void {
 	if (dependencies.length === 0 && !rosterPosition && !rosterCount) return;
 
+	let bound: ReadonlySet<number> | undefined;
+	const namesLocal = (node: AnyNode) => {
+		const root = rootIdentifierOffset(node, wrappedSource);
+		if (root === null) return false;
+		bound ??= localNameStarts(wrappedSource);
+		return bound.has(root);
+	};
+
 	const visit = (
 		node: AnyNode,
 		parent: AnyNode | undefined,
@@ -4423,7 +4492,7 @@ function rewriteDeriveReads(
 			}
 		}
 		const dependency = matchingDependency(node, parent, dependencies, wrappedSource);
-		if (dependency && replace) {
+		if (dependency && replace && !namesLocal(node)) {
 			replace(deriveReadNode(dependency, captureSlots));
 			return;
 		}
@@ -4484,6 +4553,18 @@ function visitPropertyChildren(
 		(property as Record<string, unknown>).value = next;
 		(property as Record<string, unknown>).shorthand = false;
 	});
+}
+
+/** Where the derive declares and uses the names it binds itself, which a state of the same name does not reach. */
+function localNameStarts(wrappedSource: string): ReadonlySet<number> {
+	const module = moduleSemantics(wrappedSource, DERIVE_SOURCE_FILENAME);
+	return new Set(
+		module.bindings.flatMap((binding) =>
+			binding.scope === module.rootScope
+				? []
+				: [...binding.declarations, ...binding.references.map(({ node }) => node)].map(({ start }) => start),
+		),
+	);
 }
 
 function matchingDependency(
@@ -9531,7 +9612,7 @@ export function buildSymbolModuleEmission(
 			symbol: withAsyncValueReads(symbol, asyncComputedGraphNodeIds(input.semanticGraph)),
 			localNames: input.localNames ?? emptyLocalNames,
 			captureSlots: input.captureSlots,
-			unfilledCallbackSlotSources: unfilledCallbackSlotSources(input.semanticGraph),
+			unfilledCallbackSlotSources: unfilledCallbackSlotSources(input.semanticGraph, symbol),
 			usesArgumentVector: input.usesArgumentVector === true,
 			sourceFileName: input.sourceFileName,
 			moduleDeclarations: input.moduleDeclarations,

@@ -45,7 +45,7 @@ test('new apps, their README, the website and the CI job on the oldest Node.js a
 			SUPPORTED_NODE_RANGE,
 		);
 	expect(read('../templates/common/README.md')).toContain(`It needs Node.js ${named}.`);
-	expect(read('../../../website/pages/reference/cli.mdx')).toContain(`needs ${named}`);
+	expect(read('../../../website/pages/reference/cli.mdx')).toContain(`it needs ${named}`);
 	const job = parse(read('../../../.github/workflows/ci.yml')).jobs['package-manager-matrix'];
 	const setup = job.steps.find((step: { uses?: string }) => step.uses?.startsWith('actions/setup-node'));
 	const oldest = SUPPORTED_NODE[0];

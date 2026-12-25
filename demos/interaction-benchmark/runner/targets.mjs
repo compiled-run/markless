@@ -14,13 +14,13 @@ const GIT = fs.existsSync('/opt/homebrew/bin/git') ? '/opt/homebrew/bin/git' : '
 export const targets = {
 	markless: {
 		serve: { command: 'node', args: ['.output/server/index.mjs'], port: 4410 },
-		versionPackages: ['@markless/core', '@markless/router', '@markless/typescript-plugin', 'nitro', 'vite-plus'],
+		versionPackages: ['@markless/core', '@markless/router', 'nitro', 'vite-plus'],
 	},
 	'markless-viewport': {
 		entrant: 'markless',
 		variant: 'viewport',
 		serve: { command: 'node', args: ['.output/server/index.mjs'], port: 4415 },
-		versionPackages: ['@markless/core', '@markless/router', '@markless/typescript-plugin', 'nitro', 'vite-plus'],
+		versionPackages: ['@markless/core', '@markless/router', 'nitro', 'vite-plus'],
 	},
 	qwik: {
 		serve: { command: 'node', args: ['scripts/serve.mjs'], port: 4420 },

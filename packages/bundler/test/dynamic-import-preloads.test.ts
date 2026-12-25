@@ -56,6 +56,21 @@ describe('preloadDynamicImportDependencies', () => {
 		expect(parseSync('page.js', page.code).errors).toEqual([]);
 	});
 
+	test.each([
+		['let b;on?(b=()=>', '):0;'],
+		['let b;on?(b=()=>', ',b()):f();'],
+	])('an import() assigned in parentheses is wrapped once: %s…%s', (before, after) => {
+		const page = chunk('build/page.js', `${before}import("./engine.js")${after}`);
+		preloadDynamicImportDependencies([
+			page,
+			chunk('build/engine.js', 'import"./shared.js";', ['build/shared.js'], '/app/lib/engine.ts'),
+			chunk('build/shared.js', 'export const s=1;'),
+		]);
+		expect(page.code.split('\n')[0]).toBe(
+			`${before}${PRELOAD_DEPENDENCIES}(import("./engine.js"),["./shared.js"])${after}`,
+		);
+	});
+
 	test('a dependency whose file name starts with a dot is named with ./ in front', () => {
 		const page = chunk('build/page.js', 'export const go=()=>import("./engine.js");');
 		const chunks = [

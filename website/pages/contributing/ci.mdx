@@ -23,7 +23,6 @@ $ pnpm ci:local --affected
 ci.yml local run (fast)
   passed  agent-files  2s
   passed  typecheck  17s
-  passed  typecheck-ts7  6s
   passed  unit  41s
   not run browser  [full]
   …
@@ -31,7 +30,7 @@ ci.yml local run (fast)
 
 Each name is a *job*: one group of checks from `.github/workflows/ci.yml`.
 
-- **`--affected`** runs the four fast jobs, with only the unit tests that import a file you changed. The pre-commit hook, which Git runs before every commit, does the same.
+- **`--affected`** runs the three fast jobs, with only the unit tests that import a file you changed. The pre-commit hook, which Git runs before every commit, does the same.
 - **`not run`** marks the heavier jobs. They run on GitHub, and the pull request's green run is the proof.
 
 ## See a failure at home before GitHub does
