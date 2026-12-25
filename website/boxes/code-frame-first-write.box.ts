@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { chromium, expect, type Frame, type Locator, type Page } from '@playwright/test';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const HAND = `import { state } from '@markless/core';
 
@@ -35,9 +36,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		const browser = await chromium.launch({ headless: true });
 		const errors: string[] = [];
 		const rowsAtReturn: Record<string, number[]> = {};

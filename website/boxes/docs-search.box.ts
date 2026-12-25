@@ -2,6 +2,7 @@ import { box } from '@async/witness';
 import { chromium, expect, type Page } from '@playwright/test';
 import { SEARCH_INDEX_FILE } from '../components/docs/search/search-load.ts';
 import { asset } from '../site-base.ts';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 // The dialog's handlers, the families it is built from, and the index: none may load before the first open.
 const OPEN_COST = /search-index\.json|markless:symbol:[^?]*(?:components%2Fdocs%2Fsearch|modal%2Fmodal\.tsrx|combobox%2Fcombobox\.tsrx)/;
@@ -19,9 +20,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages; the index renders every page.
 		for (const route of ['/concepts/state', '/build/shared', asset(SEARCH_INDEX_FILE)])
 			expect((await fetch(new URL(route, server.url))).status, `${route} answers before the browser opens`).toBe(200);
