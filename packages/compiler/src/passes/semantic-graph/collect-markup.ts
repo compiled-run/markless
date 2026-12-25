@@ -866,20 +866,20 @@ function emitNode(
 	else {
 		const enclosingDetached = context.inDetachedContent;
 		if (detachedContentMode(tag)) context.inDetachedContent = true;
+		builder.inStyle = tag === 'style';
 		const staticIndex = builder.statics.length - 1;
 		const start = builder.statics[staticIndex]!.length;
 		const slotCount = builder.slots.length;
 		const siblings = builder.pieces;
 		builder.pieces = [];
-		builder.inStyle = tag === 'style';
 		const nodes = emitNodes(asNodes(node.children), [...path, 0], builder, context, repeat);
-		builder.inStyle = false;
 		const runs =
 			builder.kind === 'repeat-row' && builder.pieces.length === nodes
 				? textRunsOf(builder.pieces, path)
 				: [];
 		if (runs.length > 0) (context.rowTextRuns[builder.id] ??= []).push(...runs);
 		builder.pieces = siblings;
+		builder.inStyle = false;
 		if (repeat && nodes === 1 && builder.slots[slotCount]?.kind === 'text')
 			(context.loneTextPaths[builder.id] ??= []).push([...path, 0]);
 		context.inDetachedContent = enclosingDetached;
