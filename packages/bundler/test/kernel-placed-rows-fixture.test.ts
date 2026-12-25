@@ -28,6 +28,7 @@ afterEach(async () => {
 
 type Shape = 'lists' | 'evaluated' | 'siblings' | 'edits' | 'hidden';
 
+// Only the last shape's build is kept, so tests of one shape stand together.
 let built: Shape | undefined;
 async function buildAndServe(shape: Shape): Promise<string> {
 	if (built !== shape) {
@@ -320,32 +321,6 @@ describe('a list added in component rows, answered in the browser of a productio
 		}
 	}, 180_000);
 
-	test('evaluator-drawn rows inside an @if follow the owner state when it hides and shows them', async () => {
-		const url = await buildAndServe('hidden');
-		const browser = await launchBrowser();
-		try {
-			const page = await browser.newPage();
-			const errors: string[] = [];
-			page.on('pageerror', (error) => errors.push(error.message));
-			const ran = await addedListFill(page, url, false);
-			expect(ran.has(EVALUATOR)).toBe(true);
-			for (const [view, count] of SHOWN.entries()) {
-				const owner = page.locator(`[data-view="${view}"] .shown`);
-				const marks = () => owner.locator('[data-mark-text]').allTextContents();
-				await owner.locator('[data-mark]').click();
-				await expect.poll(marks, { message: `list ${view} mark` }).toEqual(Array(count).fill('-+'));
-				await owner.locator('[data-shown]').click();
-				await expect.poll(() => rowsOf(page, view, '.shown').count(), { message: `list ${view} hidden` }).toBe(0);
-				await owner.locator('[data-mark]').click();
-				await owner.locator('[data-shown]').click();
-				await expect.poll(marks, { message: `list ${view} shown again` }).toEqual(Array(count).fill('-++'));
-			}
-			expect(errors).toEqual([]);
-		} finally {
-			await browser.close();
-		}
-	}, 180_000);
-
 	test('rows of a component from another file follow the owner state through the evaluator', async () => {
 		const url = await buildAndServe('edits');
 		const browser = await launchBrowser();
@@ -370,6 +345,32 @@ describe('a list added in component rows, answered in the browser of a productio
 			page.on('pageerror', (error) => errors.push(error.message));
 			await addedListFill(page, url, false);
 			await exerciseRows(page, '.carded', 1);
+			expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+		}
+	}, 180_000);
+
+	test('evaluator-drawn rows inside an @if follow the owner state when it hides and shows them', async () => {
+		const url = await buildAndServe('hidden');
+		const browser = await launchBrowser();
+		try {
+			const page = await browser.newPage();
+			const errors: string[] = [];
+			page.on('pageerror', (error) => errors.push(error.message));
+			const ran = await addedListFill(page, url, false);
+			expect(ran.has(EVALUATOR)).toBe(true);
+			for (const [view, count] of SHOWN.entries()) {
+				const owner = page.locator(`[data-view="${view}"] .shown`);
+				const marks = () => owner.locator('[data-mark-text]').allTextContents();
+				await owner.locator('[data-mark]').click();
+				await expect.poll(marks, { message: `list ${view} mark` }).toEqual(Array(count).fill('-+'));
+				await owner.locator('[data-shown]').click();
+				await expect.poll(() => rowsOf(page, view, '.shown').count(), { message: `list ${view} hidden` }).toBe(0);
+				await owner.locator('[data-mark]').click();
+				await owner.locator('[data-shown]').click();
+				await expect.poll(marks, { message: `list ${view} shown again` }).toEqual(Array(count).fill('-++'));
+			}
 			expect(errors).toEqual([]);
 		} finally {
 			await browser.close();

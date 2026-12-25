@@ -210,7 +210,15 @@ async function savedContext(browser: Browser, saved: string | undefined): Promis
 }
 
 // The page a per-visit render serves for this saved value: what every frame of the prerendered one must show.
-async function reference(browser: Browser, name: string, saved: string) {
+// The same server renders it the same way each time, so each browser opens each of them once.
+const references = new Map<string, ReturnType<typeof openReference>>();
+function reference(browser: Browser, name: string, saved: string): ReturnType<typeof openReference> {
+	const key = [browser.browserType().name(), name, saved].join(' ');
+	if (!references.has(key)) references.set(key, openReference(browser, name, saved));
+	return references.get(key)!;
+}
+
+async function openReference(browser: Browser, name: string, saved: string) {
 	const context = await savedContext(browser, saved);
 	try {
 		const page = await context.newPage();
