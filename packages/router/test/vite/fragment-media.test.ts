@@ -143,6 +143,8 @@ for (const [name, browserType] of [
 				if (!['image', 'media'].includes(request.resourceType())) return;
 				const failure = `failed: ${request.failure()?.errorText}`;
 				requests.set(request.url(), failure);
+				// Chromium cancels byte-range requests it no longer needs; whether the media loaded and played is checked on each element.
+				if (request.resourceType() === 'media' && request.failure()?.errorText === 'net::ERR_ABORTED') return;
 				errors.push(`${request.url()} ${failure}`);
 			});
 			page.on('response', (response) => {

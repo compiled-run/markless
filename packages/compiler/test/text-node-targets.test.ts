@@ -51,8 +51,9 @@ test('a hole after a component counts back from the end instead', async () => {
 	]);
 });
 
-test('a hole with a render-sized sibling on each side keeps the whole-element write', async () => {
-	expect(await textTargets('<p><Icon />{count}<Icon /></p>')).toEqual([{ kind: 'text' }]);
+test('a hole with a component on each side is found by the comment in front of it', async () => {
+	const [target] = await textTargets('<p><Icon />of {count}<Icon /></p>');
+	expect(target).toEqual({ kind: 'text', prefix: 'of ', mark: expect.stringMatching(/^t:/) });
 });
 
 test('the emitted update names its text node', async () => {

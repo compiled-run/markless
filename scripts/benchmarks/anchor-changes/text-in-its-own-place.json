@@ -1,0 +1,261 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"serializer/protocol-page-markers"
+			],
+			"delta": 7,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/composition"
+			],
+			"delta": 129,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/ssr"
+			],
+			"delta": 179,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/fns/update-text"
+			],
+			"delta": -306,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-csr",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 8,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-ssr",
+				"web/fns/update-text"
+			],
+			"delta": -306,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"serializer/protocol-page-markers"
+			],
+			"delta": 7,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/composition"
+			],
+			"delta": 129,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/ssr"
+			],
+			"delta": 179,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/fns/update-text"
+			],
+			"delta": -306,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxEmittedRuntimeGzipBytes",
+				"measured"
+			],
+			"delta": 18,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"walls",
+				"@fixtures/vite-plus",
+				"maxRuntimeChunkGzipBytes",
+				"measured"
+			],
+			"delta": 1,
+			"reason": "a text beside other content is found by the comment in front of it: its key in the record table and its name among the comments a page does not count",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"serializer/protocol-page-markers"
+			],
+			"delta": 7,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"serializer/protocol-record-keys"
+			],
+			"delta": 5,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/composition"
+			],
+			"delta": 129,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/ssr"
+			],
+			"delta": 179,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/update-text"
+			],
+			"delta": -306,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /",
+				"jsGzipBytes"
+			],
+			"delta": -35,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /records",
+				"jsGzipBytes"
+			],
+			"delta": -35,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"bench /settings",
+				"jsGzipBytes"
+			],
+			"delta": -35,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /",
+				"jsGzipBytes"
+			],
+			"delta": 180,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state",
+				"jsGzipBytes"
+			],
+			"delta": 148,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /ui/accordion",
+				"jsGzipBytes"
+			],
+			"delta": 69,
+			"reason": "text beside components, fragments and children now follows its value: such a write finds its own text by the comment in front of it, and texts that never changed before get a write",
+			"date": "2026-12-25"
+		}
+	]
+}

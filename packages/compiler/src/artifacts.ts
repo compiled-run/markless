@@ -565,10 +565,10 @@ export type SemanticComponentEdge = SemanticAsyncArmPlacement & {
 			readonly graphBindingKind: SemanticGraphBinding['kind'];
 			readonly path: ReadonlyArray<string>;
 		};
-		/** Mixed children that open (`start`) or close (`end`) with text beside a component: the graph value of that one text node. */
-		readonly endText?: NonNullable<SemanticComponentEdge['children']['text']> & {
-			readonly at: 'start' | 'end';
-		};
+		/** Texts of mixed children with no element beside them: the graph value of each, and the comment in front of its text node. */
+		readonly markedTexts?: ReadonlyArray<
+			NonNullable<SemanticComponentEdge['children']['text']> & { readonly mark: string }
+		>;
 	};
 	readonly branchScopeIds: ReadonlyArray<string>;
 	/** The `branch-site:` ids of the @if/@switch blocks the edge sits in, outermost first. */
@@ -2134,6 +2134,8 @@ export type SemanticElementRosterCount = {
 
 export type SemanticBehavior = {
 	readonly hostNodeId: string;
+	/** The component whose markup attaches it: its inputs are names of that component. */
+	readonly componentName?: string;
 	readonly source: string;
 	readonly functionSource: string;
 	readonly inputSources: ReadonlyArray<string>;
@@ -2236,6 +2238,8 @@ export type SemanticMarkupResidue =
 			readonly kind: 'graph-read';
 			readonly graphNodeId: string;
 			readonly path: ReadonlyArray<string>;
+			/** The children stand in a <title> or <textarea>, where a comment would show. */
+			readonly textOnly?: true;
 	  }
 	| {
 			readonly kind: 'repeat-item';
@@ -2674,6 +2678,8 @@ export type StateLoweringDiagnostic = CompilerDiagnostic & {
 };
 
 export type LoweredStateRead = {
+	/** The name this read has in the symbol, when another inlined body already used its own. */
+	readonly inlinedName?: string;
 	readonly source: string;
 	readonly sourceSpan?: SourceSpan;
 	readonly bindingId?: string;
@@ -2946,6 +2952,14 @@ export type SymbolResolverInput = {
  * silent otherwise — the first ships a free name that throws on the first
  * dispatch, the second binds the foreign body's name to the consumer's value.
  */
+/** A `shared()` callback call whose inlined body took another name for the store's own state. */
+export type RespelledCallback = {
+	readonly definitionId: string;
+	readonly calleeSource: string;
+	/** The callee as the symbol's source spells it. */
+	readonly spelled: string;
+};
+
 export type PlannedSymbolCrossModuleInline = {
 	/** The files the adopted bodies were authored in. */
 	readonly definitionFilenames: ReadonlyArray<string>;
@@ -2982,6 +2996,7 @@ export type PlannedSymbol =
 			readonly parameters: ReadonlyArray<string>;
 			readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
+			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 			readonly order: number;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
@@ -3028,6 +3043,7 @@ export type PlannedSymbol =
 			readonly parameters?: ReadonlyArray<string>;
 			readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
+			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
 			readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
@@ -3053,6 +3069,8 @@ export type PlannedSymbol =
 			readonly source: string;
 			readonly graphNodeId: string;
 			readonly target: PayloadArenaArtifact['view']['domUpdates'][number]['target'];
+			/** The edge whose content holds this text: the child's element shows it, and the record says which one. */
+			readonly contentOfEdgeId?: string;
 	  }
 	| {
 			readonly id: string;
@@ -3074,6 +3092,7 @@ export type PlannedSymbol =
 				readonly source?: string;
 				readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
+				readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
 				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;

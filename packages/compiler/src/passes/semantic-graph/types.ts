@@ -231,6 +231,9 @@ export type WalkState = {
 	currentProjectionScope: {
 		readonly componentEdgeId: string;
 		readonly hostNodeId: string | null;
+		/** The arms open where the component is written: text inside its content belongs to it, not to them. */
+		readonly armScope: WalkState['currentArmScope'];
+		readonly asyncBoundaryId: string | null;
 	} | null;
 	currentTextTarget: SemanticTemplateBindingTarget | null;
 	currentAsyncBoundaryId: string | null;

@@ -4070,6 +4070,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_TEMPLATE_READ_UNDECLARED.ts'),
 	},
+	MARKLESS_TEXT_MARK_MISSING: {
+		description: 'A Markless runtime error from @markless/web.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_TEXT_MARK_MISSING.ts'),
+	},
 	MARKLESS_TEXT_UPDATE_RECORD_MISSING: {
 		description: 'A Markless runtime error from @markless/web.',
 		internal: true,

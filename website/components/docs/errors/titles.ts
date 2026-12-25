@@ -381,6 +381,7 @@ export const TITLES: Readonly<Record<string, string>> = {
 	MARKLESS_STREAM_ARM_TEMPLATE_MISSING: 'A streamed @try has no template',
 	MARKLESS_SYMBOL_UNKNOWN: 'A piece of code is unknown',
 	MARKLESS_SYMBOL_UNPUBLISHED: 'Code was loaded before it was ready',
+	MARKLESS_TEXT_MARK_MISSING: 'The page has lost the place of a text',
 	MARKLESS_TEXT_UPDATE_RECORD_MISSING: 'A text update has no record',
 	MARKLESS_TYPE_STRIP_FAILED: 'TypeScript syntax could not be removed',
 	MARKLESS_WIDGET_INSTANCE_UNRESOLVED: 'A read came from a part no widget owns',

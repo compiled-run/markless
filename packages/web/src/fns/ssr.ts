@@ -1662,6 +1662,21 @@ function marklessSsrChildServed(
 	);
 }
 
+/** A child's write as this page files it: a text of this page's own, shown by the child, brings its own write. */
+function marklessComposedDomUpdates<T extends object>(
+	update: T,
+	mapped: ComposeGraphRead | ReadonlyArray<ComposeGraphRead>,
+	hostNodeId: string,
+	symbolId: string | undefined,
+) {
+	return [mapped].flat().map(({ writer, ...read }) => ({
+		...update,
+		...read,
+		hostNodeId,
+		...((writer ?? symbolId) ? { symbolId: (writer ?? symbolId) as string } : {}),
+	}));
+}
+
 export function marklessSsrAppendChildView(context: {
 	readonly child: SsrChildData;
 	readonly baseIndex: number;
@@ -1779,14 +1794,14 @@ export function marklessSsrAppendChildView(context: {
 			keepsCells,
 		);
 		if (!mapped) continue;
-		context.domUpdates.push({
-			...update,
-			...mapped,
-			hostNodeId: context.child.hostPrefix + update.hostNodeId,
-			...(update.symbolId
-				? { symbolId: marklessDomUpdateSymbolId(context.child, update.symbolId) }
-				: {}),
-		});
+		context.domUpdates.push(
+			...marklessComposedDomUpdates(
+				update,
+				mapped,
+				context.child.hostPrefix + update.hostNodeId,
+				update.symbolId && marklessDomUpdateSymbolId(context.child, update.symbolId),
+			),
+		);
 	}
 	for (const repeat of childView.keyedRepeats ?? []) {
 		const mapped = marklessCsrRemapChildKeyedRepeat(
@@ -2048,16 +2063,12 @@ export function marklessSsrPrefixBoundaryArmRecords(
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							hostNodeId: child.hostPrefix + update.hostNodeId,
-							...(update.symbolId
-								? { symbolId: marklessBoundSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? marklessComposedDomUpdates(
+						update,
+						mapped,
+						child.hostPrefix + update.hostNodeId,
+						update.symbolId && marklessBoundSymbolId(child, update.symbolId),
+					)
 				: [];
 		}),
 		behaviors: (set.behaviors ?? []).map((behavior) => ({
@@ -2252,15 +2263,12 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 				instancePath,
 			);
 			return mapped
-				? [
-						{
-							...update,
-							...mapped,
-							...(update.symbolId
-								? { symbolId: marklessDomUpdateSymbolId(child, update.symbolId) }
-								: {}),
-						},
-					]
+				? marklessComposedDomUpdates(
+						update,
+						mapped,
+						update.hostNodeId,
+						update.symbolId && marklessDomUpdateSymbolId(child, update.symbolId),
+					)
 				: [];
 		}),
 		...(arm.behaviors && {

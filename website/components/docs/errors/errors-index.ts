@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
+	total: 370,
 	guided: 68,
 	groups: [
 		{
@@ -2874,6 +2874,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'the page has a different element than the server sent markless_resume_locator_mismatch a markless runtime error from @markless/web.',
+				},
+				{
+					code: 'MARKLESS_TEXT_MARK_MISSING',
+					title: 'The page has lost the place of a text',
+					chip: 'error',
+					kind: 'runtime error',
+					guided: false,
+					words: 'the page has lost the place of a text markless_text_mark_missing a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_PROTOCOL_VERSION_MISMATCH',
