@@ -37,9 +37,9 @@ export function App() @{
 });
 
 test.each([
-	['a list that changes', 'items'],
-	['a constant list', 'FIXED'],
-])('a row of %s names the arms the browser draws when page state picks a component', async (_name, list) => {
+	['a list that changes', 'items', true],
+	['a constant list', 'FIXED', false],
+])('a row of %s names the arms the browser draws when page state or a changing item picks a component', async (_name, list, itemsChange) => {
 	const compileRow = (row: string) =>
 		compileTsrxModule({
 			filename: 'src/Page.tsrx',
@@ -77,8 +77,10 @@ export function Board() @{
 	expect(drawnBranches(plain)).toEqual([]);
 	expect(drawsArms(plain)).toBe(false);
 	const byItem = await compileRow('<li>@if (item.on) { <Icon name={item.id} /> } @else { <b>off</b> }</li>');
-	expect(drawnBranches(byItem)).toEqual([]);
-	expect(drawsArms(byItem)).toBe(false);
+	expect(drawnBranches(byItem)).toHaveLength(itemsChange ? 1 : 0);
+	expect(drawsArms(byItem)).toBe(itemsChange);
+	const byKey = await compileRow(`<li>@if (item.id === 'a') { <Icon name={item.id} /> } @else { <b>off</b> }</li>`);
+	expect(drawsArms(byKey)).toBe(false);
 });
 
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
@@ -158,14 +160,7 @@ ${unlinked}`,
 		});
 	const shipped = await compilePage('');
 	expect(shipped.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
-	expect(shipped.symbolModules.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
-		expect.arrayContaining(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER']),
-	);
-	expect(
-		shipped.symbolModules.diagnostics.filter(
-			(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
-		),
-	).toEqual([]);
+	expect(shipped.symbolModules.diagnostics).toEqual([]);
 	expect(
 		(await compilePage(UNLINKED_RENDER)).symbolModules.diagnostics.filter(
 			(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',

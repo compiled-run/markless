@@ -55,21 +55,18 @@
 		"@markless/serializer": "workspace:*",
 		"@markless/web": "workspace:*",
 		"pathe": "catalog:",
+		"rolldown": "1.2.14",
 		"ufo": "catalog:",
-		"yuku": "^0.30.0",
-		"yuku-css": "0.1.0"
+		"yuku": "^0.30.2",
+		"yuku-css": "0.2.0"
 	},
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*"
 	},
 	"peerDependencies": {
-		"rolldown": "1.2.14",
 		"vite": "8.3.4"
 	},
 	"peerDependenciesMeta": {
-		"rolldown": {
-			"optional": true
-		},
 		"vite": {
 			"optional": true
 		}

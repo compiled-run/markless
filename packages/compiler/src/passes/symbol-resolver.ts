@@ -7,6 +7,7 @@ import type {
 	BoundSymbolResolverInput,
 	BoundSymbolResolverRow,
 	BoundSymbolCaptureRoute,
+	RowLocalStep,
 	LoweredElementHandleRead,
 	LoweredStateRead,
 	LoweredStateWrite,
@@ -522,6 +523,8 @@ export function planBoundSymbolResolver(
 	const rows: BoundSymbolResolverRow[] = [];
 
 	for (const symbol of input.captureAnalysis.extractedSymbols) {
+		// A write to the page is handed its value by its record, so every instance runs the same code.
+		if (symbol.kind === 'dom-update') continue;
 		const edgeDependentSlots = symbol.captureSlots.filter((slot) =>
 			slot.routes.some((route) => route.componentEdgeId !== undefined),
 		);
@@ -672,19 +675,19 @@ function qualifiedRoute(
 	ownerPath: (ownerEdgeCount: number | undefined) => string,
 	componentEdgePath: ReadonlyArray<string>,
 ): BoundSymbolCaptureRoute {
-	if (route.kind === 'row-local' && route.rows && route.rowEdgeId) {
-		const { rowEdgeId, ...rest } = route;
-		const rowPiece = componentEdgePath.indexOf(rowEdgeId);
+	if ((route.kind === 'row-local' || route.kind === 'callback-route') && route.rowEdgeId) {
+		const rowPiece = componentEdgePath.indexOf(route.rowEdgeId);
 		const owner = ownerPath(rowPiece);
-		return {
-			...rest,
-			rowPiece,
-			rows: route.rows.map((step) =>
+		const placed = (rows: ReadonlyArray<RowLocalStep>) =>
+			rows.map((step) =>
 				step.graphNodeId && owner && protocolInstanceQualifies(step.graphNodeId) === true
 					? { ...step, graphNodeId: owner + step.graphNodeId }
 					: step,
-			),
-		};
+			);
+		const { rowEdgeId: _rowEdgeId, ...rest } = route;
+		return rest.kind === 'row-local'
+			? { ...rest, rowPiece, rows: placed(rest.rows ?? []) }
+			: { ...rest, rowPiece, rowItems: rest.rowItems?.map((item) => ({ ...item, rows: placed(item.rows) })) };
 	}
 	if (route.kind !== 'graph-reference') return route;
 	const { ownerEdgeCount, asyncValue, ...own } = route;
@@ -994,12 +997,10 @@ type ForeignInlinedBody = {
  * The cross-module inline mark, or undefined when every inlined body was this
  * module's own.
  *
- * `capturedImportNames` is the collision half: this module's imports are matched
- * against the spliced text by `referencedModuleImports`, so a consumer import
- * whose local name also occurs in the foreign body is carried into the emitted
- * module and silently binds the foreign body's free name to the CONSUMER's
- * value. The match uses the same predicate the carry uses, so what is reported
- * is exactly what shipped.
+ * `capturedImportNames` is the collision half: a consumer import whose local
+ * name the foreign body also uses as a value is carried into the emitted module
+ * and silently binds that name to the CONSUMER's value. A name used only as a
+ * type is gone before the module runs, so it is no collision.
  */
 function crossModuleInlineMark(
 	foreignBodies: ReadonlyArray<ForeignInlinedBody>,
@@ -1007,7 +1008,10 @@ function crossModuleInlineMark(
 ): PlannedSymbolCrossModuleInline | undefined {
 	if (foreignBodies.length === 0) return undefined;
 
-	const foreignText = foreignBodies.map((item) => item.body).join('\n');
+	// A body names a type too, and one its parse could not answer for falls back to its text.
+	const captured = foreignBodies.flatMap(({ freeNames, body }) =>
+		freeNames ? moduleImports.filter((item) => freeNames.has(item.localName)) : referencedModuleImports(moduleImports, body),
+	);
 	const sortedUnique = (values: ReadonlyArray<string>) => [...new Set(values)].sort();
 	return {
 		definitionFilenames: sortedUnique(foreignBodies.map((item) => item.filename)),
@@ -1023,9 +1027,7 @@ function crossModuleInlineMark(
 			};
 		}),
 		methods: sortedUnique(foreignBodies.map((item) => item.method)),
-		capturedImportNames: sortedUnique(
-			referencedModuleImports(moduleImports, foreignText).map((item) => item.localName),
-		),
+		capturedImportNames: sortedUnique(captured.filter((item) => !item.typeOnly).map((item) => item.localName)),
 	};
 }
 

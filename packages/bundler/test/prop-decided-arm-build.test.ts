@@ -7,10 +7,10 @@ import { transformTsrxModule } from '../src/transform.ts';
 import { markless } from '../src/vite/index.ts';
 import { marklessSourceAliases } from './helpers.ts';
 
-// An @if a prop decides, holding content only running it can produce: the client builds again to render it in the
-// browser when some caller changes the prop, and builds once, with nothing added, when none does.
+// An @if a prop decides, holding content only running it can produce: the one client build renders it in the browser
+// when some caller changes the prop, and adds nothing when none does.
 
-// Two whole client builds per test: about 3 s alone, past 5 s under machine load.
+// A whole client build per test, or two: up to 3 s alone, past 5 s under machine load.
 vi.setConfig({ testTimeout: 60_000 });
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -92,9 +92,9 @@ async function build(root: string, sources: Readonly<Record<string, string>> = {
 	return passes;
 }
 
-test('a caller passing state builds the client again with the arm rendered in the browser', async () => {
+test('a caller passing state has the arm rendered in the browser, in one client build', async () => {
 	const passes = await build(app('<Panel open={shown} tone="red" />'));
-	expect(passes).toEqual([false, true]);
+	expect(passes).toEqual([true]);
 });
 
 test('a caller handing the prop on from one that passes state does too', async () => {
@@ -106,12 +106,33 @@ export function Middle({ open }: { readonly open: boolean }) @{
 }
 `,
 	});
-	expect(passes).toEqual([false, true]);
+	expect(passes).toEqual([true]);
 });
 
 test('a caller in a keyed row passing state from outside the row does too', async () => {
 	const passes = await build(
 		app('<ul>@for (const person of people; key person.id) { <li><Panel open={shown} tone="red" /></li> }</ul>'),
+	);
+	expect(passes).toEqual([true]);
+});
+
+test('a caller only a dynamic import reaches does too', async () => {
+	const passes = await build(app('<Panel open={true} tone="red" />'), {
+		'main.ts':
+			"import { render } from '@markless/core';\nimport { App } from './root.tsrx';\nimport { more } from './more.ts';\nawait render(App, { target: document.querySelector('#app')! });\nvoid more();\n",
+		'more.ts': "export const more = async () => (await import('./late.tsrx')).Late;\n",
+		'late.tsrx': app('<Panel open={shown} tone="green" />').replace('function App', 'function Late'),
+	});
+	expect(passes).toEqual([true]);
+});
+
+test('a caller found only through code that waited for its own callers builds the client again', async () => {
+	const passes = await build(
+		app('<Panel open={true} tone="red" /><button onClick={() => more()}>more</button>', "import { more } from './more.ts';"),
+		{
+			'more.ts': "export const more = async () => (await import('./late.tsrx')).Late;\n",
+			'late.tsrx': app('<Panel open={shown} tone="green" />').replace('function App', 'function Late'),
+		},
 	);
 	expect(passes).toEqual([false, true]);
 });
@@ -128,7 +149,7 @@ test.each([
 	const passes = await build(
 		app(`<ul>@for (const person of people; key person.id) { <li><Panel open={${open}} tone="red" /></li> }</ul>`),
 	);
-	expect(passes).toEqual([false, true]);
+	expect(passes).toEqual([true]);
 });
 
 test('content projected into a component of the same file is still refused, as it is under a test over state', async () => {

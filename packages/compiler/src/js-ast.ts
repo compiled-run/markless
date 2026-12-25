@@ -1,5 +1,6 @@
 import { parse } from '@tsrx/yuku';
 import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from 'yuku';
+import { is } from 'yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { lowerEmptyArms } from './ast/empty-arm.ts';
 
@@ -47,40 +48,43 @@ export function argumentsUseOf(reference: Reference): ArgumentsUse | null {
 	let inAsyncArrow = false;
 	for (const scope of reference.scope.ancestors()) {
 		if (scope.kind !== 'function') continue;
-		const node = scope.node as Node & { readonly async?: boolean };
+		const { node } = scope;
 		if (node.type !== 'ArrowFunctionExpression') return { owner: node, inAsyncArrow };
-		if (node.async === true) inAsyncArrow = true;
+		if (node.async) inAsyncArrow = true;
 	}
 	return null;
 }
 
 const GLOBAL_OBJECT_NAMES = new Set(['globalThis', 'window', 'self']);
 
-type TestNode = Node & Record<string, unknown>;
+/** A global read by one of the names of the global object, not a local of that name. */
+function isGlobalObject(module: AnalyzedModule, node: Node): boolean {
+	return (
+		node.type === 'Identifier' &&
+		GLOBAL_OBJECT_NAMES.has(node.name) &&
+		module.referenceOf(node)?.binding === null
+	);
+}
 
 /** `'X' in globalThis` (or `window`, `self`), on the global object itself rather than a local of that name. */
 export function isGlobalPresenceTest(module: AnalyzedModule, test: Node, name: string): boolean {
-	const node = test as TestNode;
-	if (node.type !== 'BinaryExpression' || node.operator !== 'in') return false;
-	const key = node.left as TestNode;
-	const object = node.right as TestNode;
-	if (key.type !== 'Literal' || key.value !== name) return false;
-	if (object.type !== 'Identifier' || !GLOBAL_OBJECT_NAMES.has(String(object.name))) return false;
-	const reference = module.referenceOf(object as never);
-	return reference !== null && reference.binding === null;
+	return (
+		test.type === 'BinaryExpression' &&
+		test.operator === 'in' &&
+		test.left.type === 'Literal' &&
+		test.left.value === name &&
+		isGlobalObject(module, test.right)
+	);
 }
 
 /** Whether the read `node` is the global `name`, bare or off the global object (`globalThis.name`), not a local. */
-function readsGlobal(module: AnalyzedModule, node: TestNode, name: string): boolean {
+function readsGlobal(module: AnalyzedModule, node: Node, name: string): boolean {
 	if (node.type === 'Identifier')
-		return node.name === name && module.referenceOf(node as never)?.binding === null;
-	if (node.type !== 'MemberExpression' || node.computed) return false;
-	const object = node.object as TestNode;
+		return node.name === name && module.referenceOf(node)?.binding === null;
 	return (
-		(node.property as TestNode).name === name &&
-		object.type === 'Identifier' &&
-		GLOBAL_OBJECT_NAMES.has(String(object.name)) &&
-		module.referenceOf(object as never)?.binding === null
+		is.StaticMemberExpression(node) &&
+		node.property.name === name &&
+		isGlobalObject(module, node.object)
 	);
 }
 
@@ -89,17 +93,15 @@ function readsGlobal(module: AnalyzedModule, node: TestNode, name: string): bool
  * bare or off the global object); null for any other test.
  */
 function typeofAbsentTest(module: AnalyzedModule, test: Node, name: string): boolean | null {
-	const node = test as TestNode;
-	if (node.type !== 'BinaryExpression') return null;
-	const equal = node.operator === '===' || node.operator === '==';
-	if (!equal && node.operator !== '!==' && node.operator !== '!=') return null;
-	const isTypeof = (side: TestNode) =>
+	if (test.type !== 'BinaryExpression') return null;
+	const { left, operator, right } = test;
+	const equal = operator === '===' || operator === '==';
+	if (!equal && operator !== '!==' && operator !== '!=') return null;
+	const isTypeof = (side: Node) =>
 		side.type === 'UnaryExpression' &&
 		side.operator === 'typeof' &&
-		readsGlobal(module, side.argument as TestNode, name);
-	const isUndefined = (side: TestNode) => side.type === 'Literal' && side.value === 'undefined';
-	const left = node.left as TestNode;
-	const right = node.right as TestNode;
+		readsGlobal(module, side.argument, name);
+	const isUndefined = (side: Node) => side.type === 'Literal' && side.value === 'undefined';
 	return (isTypeof(left) && isUndefined(right)) || (isTypeof(right) && isUndefined(left))
 		? equal
 		: null;
@@ -110,16 +112,14 @@ function proves(
 	outcome: boolean,
 	leaf: (test: Node, outcome: boolean) => boolean,
 ): boolean {
-	const node = test as TestNode;
-	if (node.type === 'ParenthesizedExpression') return proves(node.expression as Node, outcome, leaf);
-	if (node.type === 'UnaryExpression' && node.operator === '!')
-		return proves(node.argument as Node, !outcome, leaf);
-	if (node.type === 'LogicalExpression') {
-		const left = node.left as Node;
-		const right = node.right as Node;
-		if (node.operator === '&&')
+	if (test.type === 'ParenthesizedExpression') return proves(test.expression, outcome, leaf);
+	if (test.type === 'UnaryExpression' && test.operator === '!')
+		return proves(test.argument, !outcome, leaf);
+	if (test.type === 'LogicalExpression') {
+		const { left, operator, right } = test;
+		if (operator === '&&')
 			return outcome && (proves(left, true, leaf) || proves(right, true, leaf));
-		if (node.operator === '||')
+		if (operator === '||')
 			return outcome
 				? proves(left, true, leaf) && proves(right, true, leaf)
 				: proves(left, false, leaf) || proves(right, false, leaf);
@@ -332,11 +332,13 @@ export type OpenTagStop =
 	| { readonly kind: 'closing-brace'; readonly offset: number }
 	| { readonly kind: 'closing-tag'; readonly closingTag: string; readonly offset: number }
 	| { readonly kind: 'extra-block-node'; readonly previousStart: number; readonly end: number }
+	| { readonly kind: 'nameless-tag'; readonly offset: number }
 	| { readonly kind: 'unended-opening-tag'; readonly offset: number };
 
 const UNCLOSED_TAG_CODE = 'TSRX1001:';
 const MISMATCHED_CLOSING_TAG_CODE = 'TSRX1002:';
 const BLOCK_RENDERS_ONE_NODE_CODE = 'TSRX2011:';
+const NAMELESS_TAG = 'Expected a JSX element name';
 const UNENDED_OPENING_TAG = "Expected '>' to end the JSX opening tag";
 const UNCLOSED_BRACE = "Expected '}' to close";
 // The parser names the closing tag it expected only in its message; both codes spell it the same way.
@@ -348,6 +350,12 @@ export function openTagStop(source: string, filename = 'module.tsrx'): OpenTagSt
 	const errors = file.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 	const stop = errors[0];
 	if (!stop) return undefined;
+	if (stop.message.startsWith(NAMELESS_TAG)) {
+		const lessThan = lastTokenEndingBy(file.tokens, stop.start);
+		return lessThan >= 0 && file.tokens.kind(lessThan) === TokenKind.LessThan
+			? { kind: 'nameless-tag', offset: file.tokens.start(lessThan) }
+			: undefined;
+	}
 	// A typed tag name that reads the next tag as its type arguments stops first on that type.
 	if (errors.some((error) => error.message.startsWith(UNENDED_OPENING_TAG)))
 		return { kind: 'unended-opening-tag', offset: unendedTagEnd(file.tokens, stop.start) };

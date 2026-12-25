@@ -1,6 +1,7 @@
 import type { AnyNode } from '../../ast/nodes.ts';
 import { sourceSpan } from '../../ast/source.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
+import type { StaleChildrenBranch } from '../row-mint.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 
 // The public render plan pass owns these diagnostic contract values. Tests and
@@ -104,6 +105,7 @@ export const KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE =
 export type KeyedRepeatRowMintRefusal =
 	| { readonly kind: 'component'; readonly componentName: string }
 	| { readonly kind: 'component-content'; readonly componentName: string }
+	| ({ readonly kind: 'children-branch' } & StaleChildrenBranch)
 	| { readonly kind: 'component-root-boundary'; readonly componentName: string }
 	| { readonly kind: 'nested-construct'; readonly label: string }
 	| { readonly kind: 'attribute'; readonly attributeName: string }
@@ -386,6 +388,20 @@ function refusalCause(
 				message: `This @for row renders <${refusal.componentName}>, and something <${refusal.componentName}> renders cannot be built in the browser for a new row.`,
 				suggestion: `Keep <${refusal.componentName}> to elements, text, attributes and components that read only its props, or move <${refusal.componentName}> outside the @for.`,
 			};
+		case 'children-branch': {
+			const { componentName, branchLabel, testSource } = refusal;
+			const content = `the old content of the ${branchLabel} (${testSource}) inside <${componentName}>`;
+			return {
+				message: refusal.lastRowChanges
+					? `When \`${testSource}\` changes, only the last row of this @for over ${itemName} changes, and the other rows keep showing ${content}.`
+					: `When \`${testSource}\` or a value it shows changes, every row of this @for over ${itemName} keeps showing ${content}.`,
+				suggestion: `Move the ${branchLabel} into a component of its own, pass it what it reads as props, and render that component inside <${componentName}>.${
+					refusal.worksAround
+						? ` Or put the ${branchLabel} around <${componentName}>, with a <${componentName}> in each arm, which starts fresh each time the arm changes.`
+						: ''
+				}`,
+			};
+		}
 		case 'component-root-boundary':
 			return {
 				message: `This @for row is <${refusal.componentName}>, and <${refusal.componentName}> renders a @try at its top level, outside every element. The browser adds and moves a row as one element, so the @try's place in the page would be left behind.`,

@@ -10,6 +10,7 @@ import type { ChildReadRefusal } from '../prop-flow.ts';
 import type { BuiltPrerenderRecords } from '../build/prerender.ts';
 import type { createMarklessDevGraph } from '../dev.ts';
 import type { ExecutionAttributionTables } from '../execution-log.ts';
+import type { CallerDecided } from './caller-decided.ts';
 import type { MarklessPluginState } from '../plugin-state.ts';
 import type { ChangingProps } from '../prop-flow.ts';
 import type {
@@ -31,23 +32,18 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	/** The target-constant analysis for `@markless/device`; set by the build plugin, left out by the docs pages' compiler. */
 	deviceTargetFacts?: SemanticGraphInput['deviceTargetFacts'];
 	routeModules?: (moduleId: string) => boolean;
-	// Set once a client build compiled a @for keyed by fields joined into a string: the next build ships the key-joining runtime.
+	// The optional runtime parts a client build ships when it is told them up front; a first build decides them itself.
 	joinedRepeatKeys?: boolean;
-	// Set the same way once a client build compiled a nested @for over an expression of its enclosing rows.
 	nestedRowCollections?: boolean;
-	// Set the same way once a client build compiled attach on an element in a @for row.
 	rowBehaviors?: boolean;
-	// Set the same way once a client build compiled a shared() seed and a component in an arm the browser can render.
 	freshSharedSeeds?: boolean;
-	// Set the same way once a client build compiled a @for that can change but cannot build a new row.
 	unbuiltRows?: boolean;
-	// Set the same way once a client build compiled an @if arm the browser renders that holds a component with shared() state.
 	armWidgets?: boolean;
-	// Set the same way, by file, once a client build found a caller changing a prop that decides an @if only the browser can render.
+	// By file, the props some caller changes that decide an @if only the browser can render; the client build finds them.
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	// What this build already said about rows a changing prop leaves stale.
 	warnedPropFlow?: Set<string>;
-	// The build driver runs that second client build; a client build without it refuses such a @for or @if instead.
+	// The build driver can run a second client build; a client build without it refuses such a @for or @if instead.
 	joinedKeysRebuild?: boolean;
 	// Set per build: a page no file imports, so only the router renders it and its props never change.
 	unimportedRouteModule?: (moduleId: string) => boolean;
@@ -63,6 +59,8 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	prerenderWakeChannel?: boolean;
 	publicPath?: (fileName: string) => string;
 	updateDevPrerenderHashes?: (hashes: ReadonlyMap<string, string>) => void;
+	/** Set by the build driver: names each chunk a transform adds to the graph, which no module's imports list. */
+	graphChunkEmitted?: (id: string) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
 	/** Builds only: the exports of a `.tsrx` source that the plain scripts importing it render. */
@@ -72,6 +70,10 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	serverReadFacts?: typeof moduleServerReads;
 	// Set by a client build that can run once more, and by dev: a child's server read ships as a request to the page unless refused.
 	childServerReads?: { readonly refused: ReadonlyArray<ChildReadRefusal> };
+	// Set per client build by the build driver: holds back the components whose callers decide their code.
+	callerDecided?: CallerDecided;
+	// This client build is the last one, so whatever a changing prop still breaks stops it.
+	finalClientBuild?: boolean;
 	// Whether this client build's output is about to be replaced by another run, so its verdicts on it are moot.
 	clientBuildRunsAgain?: () => boolean;
 };

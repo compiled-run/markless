@@ -26,12 +26,19 @@ function loaders(forwarded: string | Readonly<Record<string, string>>, held = [p
 					childRow,
 				)
 			: rowSymbol(`list ${symbolId}`);
-	const pageTable = (symbolId: string) =>
-		marklessForwardedSymbol(childTable(symbolId.slice('c0:'.length)), forwarded, 'c0:', (id) =>
-			held.includes(id)
-				? rowSymbol('page row')
-				: Promise.reject(Object.assign(new Error(id), { code: MARKLESS_SYMBOL_UNKNOWN })),
+	const pageTable = (symbolId: string) => {
+		const asked = symbolId.slice('c0:'.length);
+		return marklessForwardedSymbol(
+			childTable(asked),
+			forwarded,
+			'c0:',
+			(id) =>
+				held.includes(id)
+					? rowSymbol('page row')
+					: Promise.reject(Object.assign(new Error(id), { code: MARKLESS_SYMBOL_UNKNOWN })),
+			asked,
 		);
+	};
 	return { load: marklessInstanceScopedLoadSymbol(pageTable), ran };
 }
 
@@ -66,6 +73,12 @@ test("an edge's suffix names the composer's row for the child's id", async () =>
 test('a child row the composer did not republish under the suffix stays with the child', async () => {
 	const { load, ran } = loaders('0', []);
 	await click(load, 'c0:r:left:c0:symbol:0');
+	expect(ran).toEqual(['list row page graph']);
+});
+
+test("a row bound further in keeps its own symbol when the child has a row of the same id", async () => {
+	const { load, ran } = loaders('0');
+	await click(load, 'c0:c0:c0:symbol:0');
 	expect(ran).toEqual(['list row page graph']);
 });
 

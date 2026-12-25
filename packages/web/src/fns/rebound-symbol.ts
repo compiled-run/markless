@@ -1,4 +1,5 @@
 import {
+	marklessInstancePath,
 	marklessInstanceSegments,
 	type MarklessRescopingSymbol,
 	type MarklessScopedGraph,
@@ -52,7 +53,7 @@ export function marklessForwardedSymbol(
 	forwarded: string | Readonly<Record<string, string>>,
 	prefix: string,
 	loadLocal: (symbolId: string) => LoadedSymbol,
-	asked = '',
+	asked: string,
 ): LoadedSymbol {
 	return marklessThen(loaded, (symbol): LoadedSymbol => {
 		// An arm the browser rendered asks for the child's row by its own id, spelled from the child's root.
@@ -60,7 +61,9 @@ export function marklessForwardedSymbol(
 			marklessBoundId: childId = protocolBoundSymbolBase(asked) ? asked : undefined,
 			marklessBoundOuter: childOuter = (instancePath: string) => instancePath,
 		} = symbol as ReboundSymbol;
-		if (childId === undefined) return symbol;
+		// A row id is one file's own, so a row bound in a file the child places can spell the same id as one of the child's.
+		const placedIn = childOuter(marklessInstancePath(asked));
+		if (childId === undefined || placedIn === undefined || withoutRows(placedIn)) return symbol;
 		const boundId =
 			typeof forwarded === 'string'
 				? `${protocolBoundSymbolPrefix(childId)}:${forwarded}`
@@ -120,18 +123,13 @@ function reboundAt(
 					return (context) =>
 						marklessThen(loadUnbound(), (raw) => scope(raw, instancePath)(context));
 				// Scoping `run` itself would re-enter this rescope and drop the bound row.
-				const scoped = outer ? scope((context) => bound(context), outer) : run;
-				return (context) =>
-					scoped({
-						...context,
-						...(context.graph
-							? {
-									graph:
-										(context.graph as unknown as MarklessScopedGraph)
-											.marklessPageGraph ?? context.graph,
-								}
-							: {}),
-					});
+				const scopedTo = (path: string) => (path ? scope((context) => bound(context), path) : run);
+				return (context) => {
+					const graph = (context.graph as unknown as MarklessScopedGraph | undefined)?.marklessPageGraph ?? context.graph;
+					// A graph that says which row its writer stands in places the bound row itself, so the row is not spelled twice.
+					const placed = (graph as { readonly marklessRowHostPath?: string } | undefined)?.marklessRowHostPath;
+					return scopedTo(placed ? withoutRows(outer) : outer)({ ...context, ...(graph ? { graph } : {}) });
+				};
 			},
 		});
 	});

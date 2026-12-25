@@ -5,7 +5,7 @@
 //
 // The release set is derived from pnpm-workspace.yaml by release-packages.mjs.
 // It used to be an eight-name literal here, which had
-// silently stopped covering @markless/analyzer and @markless/typescript-plugin.
+// silently stopped covering two packages.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';

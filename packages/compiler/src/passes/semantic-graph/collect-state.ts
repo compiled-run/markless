@@ -2,6 +2,7 @@ import {
 	asNodes,
 	childNodes,
 	getIdentifierName,
+	isFunctionExpressionNode,
 	unwrapTypeAssertion,
 	walkNode,
 	type AnyNode,
@@ -157,7 +158,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 			});
 		}
 
-		if (isFunctionValue(init)) {
+		if (isFunctionExpressionNode(init)) {
 			state.graph.localBindings.push({
 				name,
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
@@ -416,6 +417,10 @@ function isArrayTypeNode(node: AnyNode): boolean {
 	return name === 'Array' || name === 'ReadonlyArray';
 }
 
+// One `computed(...)` call becomes one graph node. `name` is whatever names the
+// node in source: a declared local, or the property key when a shared() factory
+// returns the call inline. Returns the node it declared, or null when a
+// diagnostic was reported instead.
 /** Value names read inside `node` whose binding is declared outside it, in the function around it. */
 export function enclosingFunctionLocals(node: AnyNode, state: WalkState): ReadonlyArray<string> {
 	const start = node.start as number;
@@ -430,10 +435,6 @@ export function enclosingFunctionLocals(node: AnyNode, state: WalkState): Readon
 	return [...names].sort();
 }
 
-// One `computed(...)` call becomes one graph node. `name` is whatever names the
-// node in source: a declared local, or the property key when a shared() factory
-// returns the call inline. Returns the node it declared, or null when a
-// diagnostic was reported instead.
 export function collectComputedBinding(input: {
 	readonly name: string;
 	readonly init: AnyNode;
@@ -1455,7 +1456,7 @@ function unsupportedLocalBindingKind(
 ): SemanticLocalBinding['kind'] | null {
 	const binding = aliasedLocalBinding(node, state);
 	if (binding) return binding.kind;
-	if (isFunctionValue(node)) return 'function';
+	if (isFunctionExpressionNode(node)) return 'function';
 	if (isClassInstanceValue(node, state.semantic)) return 'class-instance';
 	if (isDomNodeValue(node)) return 'dom-node';
 	if (isNonSerializableConstantValue(node, state)) return 'non-serializable-constant';
@@ -1517,10 +1518,6 @@ function localBindingReferenceName(node: AnyNode): string | null {
 	if (!name) return null;
 
 	return name.startsWith('...') ? name.slice(3) : name;
-}
-
-function isFunctionValue(node: AnyNode): boolean {
-	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
 }
 
 /**
@@ -1622,7 +1619,7 @@ function containsNonSerializableConstantValue(
 		return containsNonSerializableConstantValue(node.argument as AnyNode | undefined, state);
 	}
 	if (aliasedLocalBinding(node, state)) return true;
-	if (isFunctionValue(node) || isClassInstanceValue(node, state.semantic) || isDomNodeValue(node))
+	if (isFunctionExpressionNode(node) || isClassInstanceValue(node, state.semantic) || isDomNodeValue(node))
 		return true;
 
 	return isNonSerializableConstantValue(node, state);
