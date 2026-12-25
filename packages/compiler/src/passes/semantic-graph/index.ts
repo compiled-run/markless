@@ -989,7 +989,7 @@ function collectMemberTagTargets(statements: ReadonlyArray<AnyNode>, state: Walk
 }
 
 // Fail-loud placeholder for TSRX submodules until the host boundary decision
-// in specs/framework/08-deferred-decisions.md is accepted and implemented.
+// in docs/specs/framework/08-deferred-decisions.md is accepted and implemented.
 function collectSubmoduleDiagnostics(statement: AnyNode, state: WalkState): void {
 	const declaration =
 		statement.type === 'ExportNamedDeclaration'

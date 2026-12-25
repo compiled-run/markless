@@ -129,7 +129,7 @@ test('a single client build refuses an @if holding a component with shared() sta
 	expect((await otherPanelsInOneBuild()).builds).toBe(1);
 });
 
-test('an @if a prop decides builds the client again once a caller changes the prop, and a single build refuses it', async () => {
-	expect((await changedPropApp()).builds).toBe(2);
+test('an @if a prop decides builds the client once although a caller changes the prop, and a build without the builder refuses it', async () => {
+	expect((await changedPropApp()).builds).toBe(1);
 	await expect(changedPropInOneBuild()).rejects.toThrow('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
 });

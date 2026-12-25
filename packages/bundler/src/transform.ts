@@ -1,7 +1,7 @@
 import { protocolGlobalEvent } from '@markless/serializer/protocol-global-events';
 import { factorRenderDataLiterals } from './render-data-literals.ts';
 import { dirname, isAbsolute, resolve } from 'pathe';
-import { parseSync, transformSync } from 'rolldown/experimental';
+import { parseSync, transformSync } from 'rolldown/utils';
 import { sourceForModuleId } from './module-id.ts';
 import {
 	artifactChildCandidates,
