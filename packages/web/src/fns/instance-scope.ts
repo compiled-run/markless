@@ -1216,6 +1216,11 @@ function composedBoundaryArmRecords(
 			})),
 		}),
 	});
+	const ownRoutes = (record: Pick<ResumeAsyncBoundaryRecord, 'composedInstancePath' | 'composedGraphProps'>) =>
+		record.composedGraphProps && {
+			composedInstancePath: instancePath + (record.composedInstancePath ?? ''),
+			composedGraphProps: record.composedGraphProps.map(qualifyRead),
+		};
 	if (typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__)
 		set = {
 			...set,
@@ -1269,14 +1274,7 @@ function composedBoundaryArmRecords(
 						sourceId: branch.sourceId ?? branch.id,
 						testReads: branch.testReads.map(qualifyRead),
 						// A branch of a component drawn in here spells its props in the owner's space; the owner's own came placed.
-						...(branch.composedGraphProps &&
-							marklessInstancePath(branch.id) && {
-								composedInstancePath: instancePath + (branch.composedInstancePath ?? ''),
-								composedGraphProps: branch.composedGraphProps.map((route) => ({
-									...route,
-									...qualifyRead({ graphNodeId: route.graphNodeId, path: route.path ?? [] }),
-								})),
-							}),
+						...(marklessInstancePath(branch.id) && ownRoutes(branch)),
 						...(branch.armSeeds && {
 							armSeeds: branch.armSeeds.map((seed) => ({ ...seed, graphNodeId: node(seed.graphNodeId) })),
 						}),
@@ -1333,14 +1331,7 @@ function composedBoundaryArmRecords(
 						composedGraphProps: routes,
 					}),
 					// The owner's render spelled the nested boundary's own routes in its space.
-					...(moduleRootPath !== undefined &&
-						nested.composedGraphProps && {
-							composedInstancePath: instancePath + (nested.composedInstancePath ?? ''),
-							composedGraphProps: nested.composedGraphProps.map((route) => ({
-								...route,
-								...qualifyRead({ graphNodeId: route.graphNodeId, path: route.path ?? [] }),
-							})),
-						}),
+					...(moduleRootPath !== undefined && ownRoutes(nested)),
 					...(symbols !== prefix && { composedSymbolPrefix: symbols }),
 					...(moduleRootPath !== undefined &&
 						nested.updateSymbolId && {
