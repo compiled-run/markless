@@ -73,8 +73,10 @@ function record() {
 	};
 	const frame = () =>
 		requestAnimationFrame(() => {
+			// Painted only if there before and after the paint: the parser may add it in between, and the swap may take it out in this frame.
+			const before = document.querySelector('[data-pending]');
 			setTimeout(() => {
-				if (document.querySelector('[data-pending]')) w.__seen.pendingFrames++;
+				if (before?.isConnected) w.__seen.pendingFrames++;
 			});
 			frame();
 		});
