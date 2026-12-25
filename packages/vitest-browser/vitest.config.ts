@@ -55,8 +55,10 @@ export default defineProject({
 		include: ['browser/**/*.test.ts'],
 		setupFiles: ['./browser/support/park-pointer.ts'],
 		globalSetup: ['../../scripts/test-utils/run-temp-dir.ts', './browser/element-address/generate.ts'],
+		// An upper limit: a file's first press also waits for its code, seconds on a busy machine.
+		expect: { poll: { timeout: 5_000 } },
 		// Serial on purpose: 136 files sharing one dev server push cold demand-loaded
-		// symbol modules past the 1000ms poll ceiling (green 2/2 serial, ~9 red parallel).
+		// symbol modules past a 1000ms poll limit (green 2/2 serial, ~9 red parallel).
 		fileParallelism: false,
 		browser: {
 			enabled: true,

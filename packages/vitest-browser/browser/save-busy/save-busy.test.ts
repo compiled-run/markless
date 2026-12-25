@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { deferred, poll, shows, text } from '../back-revalidate/support.ts';
+import { deferred as hold, poll, shows, text } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
 import { WriterRows } from '../mutations-refresh/writer-row.tsrx';
 import { ChainSaves } from './chain-saves.tsrx';
+import { dispatchSpans } from '../../../web/src/event-current-target.ts';
 import { end as endWrite } from '../../../web/src/resume-return-reask.ts';
 import { Saves } from './saves.tsrx';
 import { SearchSaves } from './search-saves.tsrx';
@@ -14,6 +15,21 @@ import { SoloSave } from './solo-save.tsrx';
 installServer();
 beforeEach(() => resetServer());
 afterEach(() => cleanup());
+// The page keeps the writes in flight and its announcer from one case to the next: each case answers what it held and takes its announcer along.
+const heldBack: Array<() => void> = [];
+function deferred<T>() {
+	const held = hold<T>();
+	heldBack.push(() => held.resolve(undefined as T));
+	return held;
+}
+afterEach(async () => {
+	for (const answer of heldBack.splice(0)) answer();
+	try {
+		await expect.poll(() => dispatchSpans().size, poll).toBe(0);
+	} finally {
+		document.querySelector('[data-markless-announcer]')?.remove();
+	}
+});
 // The one-frame lag between a round's end and the content clearing shows only on a slow CPU, so the frame tests run throttled.
 afterEach(() => commands.throttleCpu(1));
 
@@ -80,6 +96,8 @@ function listen(): () => string[] {
 	listening.push(observer);
 	return () => [...said];
 }
+// Work over within 250 ms says no 'Updating…' first (announcer.test.ts); how long a save takes here is the machine's.
+const closingLines = (said: string[]) => said.filter((line) => line !== 'Updating…');
 const listening: MutationObserver[] = [];
 afterEach(() => listening.splice(0).forEach((observer) => observer.disconnect()));
 
@@ -257,7 +275,7 @@ for (const [mode, mount, readsBefore] of modes) {
 		]);
 		expect(reads()).toBe(readsBefore);
 		expect(text(container, '[data-names]')).toBe('Ada');
-		await expect.poll(said, poll).toEqual(['Update failed']);
+		await expect.poll(() => closingLines(said()), poll).toEqual(['Update failed']);
 	});
 
 	test(`${mode}: a save refused in the same task still reaches @catch with nothing marked`, async () => {
@@ -287,11 +305,11 @@ for (const [mode, mount, readsBefore] of modes) {
 		expect(container.querySelector('[data-failed]')).toBe(null);
 		expect(reads()).toBe(readsBefore);
 		expect(text(container, '[data-names]')).toBe('Ada');
-		await expect.poll(said, poll).toEqual(['Update failed']);
+		await expect.poll(() => closingLines(said()), poll).toEqual(['Update failed']);
 		// One failure line, and the failure does not leak into the next save's announcement.
 		at(container, '[data-like]').click();
 		await shows(container, '[data-names]', 'Ada, Grace');
-		await expect.poll(said, poll).toEqual(['Update failed', 'Updated']);
+		await expect.poll(() => closingLines(said()), poll).toEqual(['Update failed', 'Updated']);
 	});
 
 	test(`${mode}: two overlapping saves keep every mark until the one reload after both`, async () => {
@@ -619,7 +637,7 @@ for (const [mode, mount, readsBefore] of modes) {
 		at(container, '[data-like]').click();
 		await shows(container, '[data-names]', 'Ada, Grace, Grace');
 		await allClear(container);
-		await expect.poll(said, poll).toEqual(['Updating…', 'Update failed', 'Updated']);
+		await expect.poll(() => closingLines(said()), poll).toEqual(['Update failed', 'Updated']);
 	});
 
 	test(`${mode}: a reload that fails after a good save keeps the content, opens @catch after it, and says Update failed`, async () => {
@@ -632,7 +650,7 @@ for (const [mode, mount, readsBefore] of modes) {
 		expect(names.isConnected).toBe(true);
 		expect(names.textContent).toBe('Ada');
 		await allClear(container);
-		await expect.poll(said, poll).toEqual(['Update failed']);
+		await expect.poll(() => closingLines(said()), poll).toEqual(['Update failed']);
 	});
 
 	test(`${mode}: a chain of async values held by a save stays marked through the input's reload and clears once`, async () => {
@@ -672,7 +690,7 @@ for (const [mode, mount, readsBefore] of modes) {
 		await expect.poll(() => marked(at(container, '[data-count]')), poll).toBe(true);
 		answered.resolve();
 		await allClear(container);
-		await expect.poll(said, poll).toEqual(['Update failed']);
+		await expect.poll(() => closingLines(said()), poll).toEqual(['Update failed']);
 		// Neither the input nor the reader behind it is asked again.
 		expect(server.gets.slice(before).filter((get) => get.includes('v=people'))).toEqual([]);
 		expect(server.gets.slice(before).filter((get) => get.includes('count='))).toEqual([]);
@@ -788,7 +806,7 @@ for (const [mode, mount, readsBefore] of modes) {
 		at(container, '[data-like]').click();
 		await shows(container, '[data-names]', 'Ada, Grace, Grace');
 		await allClear(container);
-		await expect.poll(said, poll).toEqual(['Updated']);
+		await expect.poll(() => closingLines(said()), poll).toEqual(['Updated']);
 	});
 
 	test(`${mode}: a save sent after an await while another save's reload loads still reloads with its data`, async () => {
