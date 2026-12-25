@@ -1,5 +1,6 @@
 // Control discovery and first-use visits: every distinct visible control on a route, each used once on a
-// fresh page, with the JS requests made after the input and optional V8 coverage for the whole visit.
+// fresh page, with the JS requests that bringing it on screen starts, the ones made after the input, and optional V8
+// coverage for the whole visit.
 import { startCoverage } from './coverage.mjs';
 import { pageAgent } from './page-agent.mjs';
 
@@ -124,7 +125,7 @@ function countLatePreloads() {
 
 /**
  * Opens a fresh page with the benchmark page agent, JS request tracking, and optional coverage.
- * `phase` splits requests into load / input windows. `untouched` is for a visit that sends no input: no page
+ * `phase` splits requests into load / scroll / input windows. `untouched` is for a visit that sends no input: no page
  * listener sees a pointer or mouse hover or move event the browser makes up, and `latePreloads()` reads how many
  * head modulepreloads had not arrived when the load event fired. `cpuSlowdown` throttles the page's CPU by that factor.
  */
@@ -145,13 +146,13 @@ export async function openPage(browser, { coverage = false, untouched = false, c
 		});
 	const state = {
 		phase: 'load',
-		js: { load: [], input: [] },
-		fetched: { load: [], input: [] },
+		js: { load: [], scroll: [], input: [] },
+		fetched: { load: [], scroll: [], input: [] },
 		errors: [],
 		documents: 0,
 	};
 	const phaseOf = new WeakMap();
-	const purposes = { load: [], input: [] };
+	const purposes = { load: [], scroll: [], input: [] };
 	// Playwright's `networkidle` load state fires once per document, so waiting on it again after load returns at once.
 	const network = { open: new Set(), started: 0, last: Date.now() };
 	const done = (request) => {
@@ -287,8 +288,8 @@ export async function useControl(page, control, timeout = 5000) {
 }
 
 /**
- * Every distinct control on `url`, each first-used on its own fresh page. Returns per-control JS requests
- * made after the input, page errors, whether the input loaded a new document, and (with coverage) the
+ * Every distinct control on `url`, each first-used on its own fresh page, once it is on screen and what coming on
+ * screen started has finished. Returns per-control JS requests that scrolling to it started, those made after the input, page errors, whether the input loaded a new document, and (with coverage) the
  * whole visit's coverage.
  */
 export async function firstUseSweep(
@@ -324,16 +325,26 @@ async function firstUse(browser, url, control, { coverage, settleMs }) {
 		await visit.goto(url);
 		const current = (await distinctControls(visit.page)).find((c) => c.key === control.key);
 		if (!current)
-			return { ...control, missing: true, inputJs: [], errors: [...visit.state.errors] };
+			return { ...control, missing: true, scrollJs: [], inputJs: [], errors: [...visit.state.errors] };
 		await visit.idle();
+		visit.state.phase = 'scroll';
+		await visit.page
+			.locator(CONTROL_SELECTOR)
+			.nth(current.ordinal)
+			.scrollIntoViewIfNeeded({ timeout: 5000 })
+			.catch(() => {});
+		await visit.idle();
+		// What came on screen may have added controls above this one.
+		const shown = (await distinctControls(visit.page)).find((c) => c.key === control.key) ?? current;
 		visit.state.phase = 'input';
 		let inputError = null;
-		await useControl(visit.page, current).catch(
+		await useControl(visit.page, shown).catch(
 			(e) => (inputError = String(e.message).split('\n')[0].slice(0, 200)),
 		);
 		await visit.settle(settleMs);
 		return {
 			...control,
+			scrollJs: [...visit.state.fetched.scroll],
 			inputJs: [...visit.state.fetched.input],
 			navigated: visit.state.documents > 0,
 			inputError,

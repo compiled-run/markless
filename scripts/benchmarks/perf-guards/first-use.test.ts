@@ -27,6 +27,17 @@ document.getElementById('network').addEventListener('click', () => import('/unca
 </script>
 </body></html>`;
 
+// A control far below the fold whose code loads once it is on screen, and more only when it is pressed.
+const SCROLLED_PAGE = `<!doctype html><html><body>
+<div style="height: 5000px"></div>
+<button id="below" type="button">below</button>
+<script type="module">
+const below = document.getElementById('below');
+new IntersectionObserver(([entry]) => entry.isIntersecting && import('/on-screen.js')).observe(below);
+below.addEventListener('click', () => import('/on-press.js'));
+</script>
+</body></html>`;
+
 // Idle periods that only ask for the next one, for longer than the guard waits for a request, before one fetches code.
 const CHAINED_PAGE = `<!doctype html><html><body>
 <script type="module">
@@ -58,6 +69,10 @@ beforeAll(async () => {
 		if (request.url === '/') {
 			response.setHeader('content-type', 'text/html');
 			return response.end(PAGE);
+		}
+		if (request.url === '/scrolled') {
+			response.setHeader('content-type', 'text/html');
+			return response.end(SCROLLED_PAGE);
 		}
 		if (request.url === '/chained') {
 			response.setHeader('content-type', 'text/html');
@@ -97,6 +112,14 @@ test('a first use counts the JS it fetches from the network, after the page went
 		'button:cached': [],
 		'button:network': ['/uncached.js'],
 	});
+}, 60_000);
+
+test('what scrolling to a control fetches is counted apart from what pressing it fetches', async () => {
+	const sweep = await firstUseSweep(browser, `${origin}/scrolled`);
+	const [control] = sweep.controls;
+	const paths = (urls: string[]) => urls.map((url) => new URL(url).pathname);
+	expect(paths(control.scrollJs)).toEqual(['/on-screen.js']);
+	expect(paths(control.inputJs)).toEqual(['/on-press.js']);
 }, 60_000);
 
 test('a page counts as idle only once the work its idle periods start has finished', async () => {
