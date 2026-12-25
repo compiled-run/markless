@@ -31,6 +31,8 @@ export interface MarklessMappingData {
 	customData: {
 		embeddedId?: string;
 		content?: string;
+		/** The span is the wrong name `wrongClosingTags` closed an open tag with. */
+		wrongName?: true;
 		readonly [key: string]: unknown;
 	};
 	readonly [key: string]: unknown;
@@ -56,9 +58,21 @@ export interface MarklessVolarMappingsResult {
 	scriptMappings: MarklessCodeMapping[];
 	errors: MarklessCompileError[];
 	sourceAst: Program;
+	/** The text the compiler read: the authored one, or its repair when that was half typed. */
+	parsedSource: string;
+	/** The first authored syntax error a repair took out of `code`. One left in, such as a dot, TypeScript finds itself. */
+	repairedError?: RepairedError;
 }
 
+export type RepairedError = {
+	readonly message: string;
+	readonly pos?: number | undefined;
+	readonly end?: number | undefined;
+};
+
 export type TsrxTypeServiceOptions = MarklessParseOptions & {
+	/** Close an open tag under a wrong name rather than not at all: TypeScript reports the tag once and reads on. */
+	readonly wrongClosingTags?: boolean;
 	readonly [key: string]: unknown;
 };
 
@@ -145,6 +159,7 @@ export function compileTsrxForTypeService(
 		scriptMappings: [],
 		errors,
 		sourceAst,
+		parsedSource: source,
 	};
 }
 
