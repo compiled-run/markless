@@ -1,5 +1,5 @@
 import { rolldown, type OutputChunk, type Plugin } from 'rolldown';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { expect, test } from 'vitest';
 import { collectRenderedModules } from '../src/build/byte-attribution.ts';
 import {

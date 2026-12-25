@@ -1,4 +1,4 @@
-import { parse, parseSync } from 'rolldown/experimental';
+import { parse, parseSync } from 'rolldown/utils';
 
 type ParseResult = ReturnType<typeof parseSync>;
 
