@@ -42,18 +42,11 @@ if (yaml === null) {
 }
 
 // Jobs that existed before the `test` job was split and are deliberately not
-// part of the test gate. `package-manager-matrix` and `benchmark-guard` are
-// intended to block on their own as separate status checks - making them
-// required is a pending repository-settings action, since `main` has no branch
-// protection today. They are not gate members because neither ran inside the
-// serial `test` job either, and folding a 30-minute benchmark into the gate
-// would make every merge wait on it.
+// part of the test gate. `benchmark-guard` is not required: folding a 30-minute
+// benchmark into the gate would make every merge wait on it.
 const NON_TEST_JOBS = new Set([
 	'agent-files',
 	'typecheck',
-	// Runs on every push like `typecheck`, with no content hash; the gate still needs it.
-	'typecheck-ts7',
-	'package-manager-matrix',
 	'changes',
 	'benchmark',
 	'benchmark-guard',
@@ -65,6 +58,9 @@ const NON_TEST_JOBS = new Set([
 	// Fills the browser caches the lanes restore; each lane installs its own copy on a miss.
 	'prepare-playwright',
 ]);
+
+// Lanes without a content hash; the gate needs them like any other.
+const UNHASHED_LANES = new Set(['typecheck-ts7', 'package-manager-matrix']);
 
 const GATE_JOB = 'test';
 const BOX_JOB_PREFIX = 'boxes-';
@@ -379,7 +375,8 @@ if (jobNames.includes(GATE_JOB) && !jobNames.includes(LANES_JOB)) {
 			name !== GATE_JOB &&
 			!GATE_INFRASTRUCTURE.has(name) &&
 			!LANE_CHECKS.has(name) &&
-			!NON_TEST_JOBS.has(name),
+			!NON_TEST_JOBS.has(name) &&
+			!UNHASHED_LANES.has(name),
 	);
 	if (hashedLanes.length === 0) fail('The gate depends on no content-hashed lane.');
 	if (laneAction === null) fail(`\`${LANE_ACTION}/action.yml\` is missing or does not parse, so no lane can decide whether it runs.`);

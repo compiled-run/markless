@@ -138,7 +138,7 @@ export function injectHeadLinks(
 	for (const output of Object.values(bundle)) {
 		if (!isHtmlAssetWithSource(output)) continue;
 		output.source = output.source.includes('</head>')
-			? output.source.replace('</head>', `${links}</head>`)
+			? output.source.replace('</head>', () => `${links}</head>`)
 			: `${links}${output.source}`;
 	}
 }

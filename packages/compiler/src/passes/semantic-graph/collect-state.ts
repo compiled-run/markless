@@ -150,6 +150,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (localBindingAlias) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: localBindingAlias.kind,
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -159,6 +160,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isFunctionValue(init)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'function',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -168,6 +170,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isClassInstanceValue(init, state.semantic)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'class-instance',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -177,6 +180,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isDomNodeValue(init)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'dom-node',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -186,6 +190,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 		if (isNonSerializableConstantValue(init, state)) {
 			state.graph.localBindings.push({
 				name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: 'non-serializable-constant',
 				declarationKind,
 				sourceSpan: sourceSpan(id, state.filename),
@@ -826,6 +831,7 @@ function collectHelperReturnAlias(
 			state.graph.aliases.push({
 				name: localName,
 				target,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				...sharedScope(state),
 				declarationKind: 'let',
 				sourceSpan: sourceSpan(id, state.filename),
@@ -863,6 +869,7 @@ function collectHelperReturnAlias(
 	state.graph.aliases.push({
 		name: localName,
 		target,
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		...sharedScope(state),
 		declarationKind: 'let',
 		sourceSpan: sourceSpan(id, state.filename),
@@ -1324,6 +1331,7 @@ function collectUnsupportedDestructuredLocalBindings(
 		for (const local of bindingPatternIdentifiers(id)) {
 			state.graph.localBindings.push({
 				name: local.name,
+				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 				kind: binding.kind,
 				declarationKind,
 				sourceSpan: sourceSpan(local, state.filename),
@@ -1350,6 +1358,7 @@ function collectUnsupportedInlineDestructuredLocalBindings(
 
 		state.graph.localBindings.push({
 			name: pattern.name,
+			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 			kind,
 			declarationKind,
 			sourceSpan: sourceSpan(pattern, state.filename),
@@ -1472,7 +1481,11 @@ function aliasedLocalBinding(node: AnyNode, state: WalkState): SemanticLocalBind
 
 	for (let index = state.graph.localBindings.length - 1; index >= 0; index--) {
 		const binding = state.graph.localBindings[index];
-		if (binding?.name === name) return binding;
+		if (
+			binding?.name === name &&
+			(!binding.componentName || binding.componentName === state.currentComponentName)
+		)
+			return binding;
 	}
 
 	return null;

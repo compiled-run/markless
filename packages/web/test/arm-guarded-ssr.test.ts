@@ -64,3 +64,23 @@ export function Card() @{
 }`);
 	expect(html).toContain('<i>untagged</i>');
 });
+
+test.each([
+	[2, '<main><i>two</i></main>'],
+	[3, '<main></main>'],
+])('the server renders an @switch over %s, with cases for 1 and 2 and no @default', async (step, main) => {
+	const html = await serverRender(`
+import { state } from '@markless/core';
+
+export function Steps() @{
+	let step = state(${step});
+
+	<main>
+		@switch (step) {
+			@case 1: { <b>one</b> }
+			@case 2: { <i>two</i> }
+		}
+	</main>
+}`);
+	expect(html.replace(/<!--.*?-->/g, '')).toBe(main);
+});

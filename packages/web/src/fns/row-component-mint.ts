@@ -125,6 +125,16 @@ type WaitingRow = {
 	readonly unregistered?: boolean;
 };
 
+/** What one list built and has not committed. */
+type Uncommitted = {
+	/** One a key: a second write before the flush takes the place of the first one's row. */
+	readonly rows: Map<unknown, WaitingRow>;
+	/** What brings each kept row to its new item, written from the commit so it lands with the flush's other writes. */
+	readonly kept: Map<ResumeRowRoot, { readonly from?: RenderedFrom; readonly writes: ReadonlyArray<() => void> }>;
+	readonly heldNodes: Set<unknown>;
+	release?: (committed: boolean) => void;
+};
+
 export type RowComponentMintApi = {
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
@@ -178,18 +188,21 @@ export function marklessRowComponentMint(
 		if (!items) renderedItems.set(listOf(repeat), (items = new Map()));
 		return items;
 	};
-	// Per list, one waiting row a key: a second write before the flush takes the place of the first one's row and leaves the others'.
-	let waiting = new Map<Map<unknown, ResumeRowRoot>, Map<unknown, WaitingRow>>();
+	// Per list, as its rows wait for its own commit: placed by another list's, they would be patched as the rows they replace.
+	const uncommitted = new Map<Map<unknown, ResumeRowRoot>, Uncommitted>();
+	const uncommittedOf = (live: Map<unknown, ResumeRowRoot>): Uncommitted => {
+		let list = uncommitted.get(live);
+		if (!list) uncommitted.set(live, (list = { rows: new Map(), kept: new Map(), heldNodes: new Set() }));
+		return list;
+	};
 	// A placed row is clickable before commit registers its events; the container's listener waits on this set.
-	let releaseRegistering: ((committed: boolean) => void) | undefined;
-	let heldNodes = new Set<unknown>();
-	const holdRegistering = (rows: Iterable<MintedRow>): void => {
+	const holdRegistering = (list: Uncommitted, rows: Iterable<MintedRow>): void => {
 		const root = host?.runtimeInput.root;
 		if (!root) return;
-		for (const row of rows) for (const node of row.nodes) heldNodes.add(node);
-		if (releaseRegistering) return;
+		for (const row of rows) for (const node of row.nodes) list.heldNodes.add(node);
+		if (list.release) return;
 		const registering = (root.__marklessArmRegistering ??= new Set());
-		const nodes = heldNodes;
+		const nodes = list.heldNodes;
 		let resolve!: (committed: boolean) => void;
 		const held: ResumeArmRegistration = {
 			settled: new Promise<boolean>((settle) => (resolve = settle)),
@@ -200,13 +213,11 @@ export function marklessRowComponentMint(
 			},
 		};
 		registering.add(held);
-		releaseRegistering = (committed) => {
+		list.release = (committed) => {
 			registering.delete(held);
 			resolve(committed);
 		};
 	};
-	// What brings each kept row to its new item, written from the commit so it lands with the flush's other writes; a later item takes the place of an earlier one's.
-	let keptRows = new Map<ResumeRowRoot, { readonly from?: RenderedFrom; readonly writes: ReadonlyArray<() => void> }>();
 	let surface: PrerenderDataSurface | undefined;
 	let surfacePromise: Promise<PrerenderDataSurface> | undefined;
 	const primeSurface = (): void => {
@@ -338,9 +349,9 @@ export function marklessRowComponentMint(
 													if (next) preparedRows.set(rowKey, next.row);
 												};
 												if (!liveRow) return wait({ row: placeMintedRow(rowInput, after) });
-												const earlier = waiting.get(live)?.get(rowKey);
+												const earlier = uncommitted.get(live)?.rows.get(rowKey);
 												const unregistered = !!earlier && (!earlier.place || earlier.unregistered);
-												const from = keptRows.get(liveRow)?.from ?? (earlier?.place ? earlier.from : renderedFrom(rowKey));
+												const from = uncommitted.get(live)?.kept.get(liveRow)?.from ?? (earlier?.place ? earlier.from : renderedFrom(rowKey));
 												// A row that is one component and only moved changes only the props that read its index: a child with state follows them and keeps it.
 												const moved =
 													!unregistered &&
@@ -364,10 +375,10 @@ export function marklessRowComponentMint(
 														if (writes) {
 															wait(undefined);
 															return marklessThen(followRowItem(rowInput, after, from?.[0]), (write) => {
-																keptRows.set(liveRow, { from, writes: write ? [...writes, write] : writes });
+																uncommittedOf(live).kept.set(liveRow, { from, writes: write ? [...writes, write] : writes });
 															});
 														}
-														keptRows.delete(liveRow);
+														uncommitted.get(live)?.kept.delete(liveRow);
 														// A wrapped child is built again inside the row it stands in, so the row's own elements and focus stay.
 														const swap =
 															before && repeat.rowComponent?.slotPath && liveRow.nodeType === 1
@@ -392,26 +403,20 @@ export function marklessRowComponentMint(
 							)
 						: undefined;
 				return marklessThen(building, () => {
-					const rows = waiting.get(live) ?? new Map<unknown, WaitingRow>();
-					waiting.set(live, rows);
+					const list = uncommittedOf(live);
 					for (const [rowKey, next] of built) {
-						if (next) rows.set(rowKey, next);
-						else rows.delete(rowKey);
+						if (next) list.rows.set(rowKey, next);
+						else list.rows.delete(rowKey);
 					}
-					if (preparedRows.size > 0) holdRegistering(preparedRows.values());
+					if (preparedRows.size > 0) holdRegistering(list, preparedRows.values());
 					return async () => {
 						prepared.delete(listOf(repeat));
-						const settling = [...waiting.values()].flatMap((rows) => [...rows.values()]);
-						const release = releaseRegistering;
-						waiting = new Map();
-						releaseRegistering = undefined;
-						heldNodes = new Set();
-						const kept = keptRows;
-						keptRows = new Map();
+						const { rows, kept, release } = uncommitted.get(live) ?? {};
+						uncommitted.delete(live);
 						let committed = false;
 						try {
-							for (const { writes } of kept.values()) for (const write of writes) write();
-							const placed = settling.filter(({ place }) => !place || place());
+							for (const { writes } of kept?.values() ?? []) for (const write of writes) write();
+							const placed = [...(rows?.values() ?? [])].filter(({ place }) => !place || place());
 							for (const { row } of placed) await row.commit();
 							committed = true;
 						} finally {
@@ -1165,6 +1170,12 @@ function ownerProjectionView(
 	};
 }
 
+type OwnerRecords = Pick<ProtocolViewPayload, 'events' | 'behaviors' | 'elementHandles' | 'keyedRepeats' | 'branches'> & {
+	readonly locators: ReadonlyArray<{ readonly hostNodeId: string; readonly index: number; readonly tagName: string }>;
+	readonly domUpdates?: ProtocolViewPayload['domUpdates'];
+	readonly asyncBoundaries?: ReadonlyArray<Omit<ProtocolViewPayload['asyncBoundaries'][number], 'armRecords'>>;
+};
+
 // A minted row has no render above it to qualify ids spelled in its owner's module, so they take its prefix here.
 function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayload; readonly view: ProtocolViewPayload }>(
 	rendered: R,
@@ -1217,22 +1228,14 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 		const from = propOrigin(read);
 		return 'graphNodeId' in from ? { ...read, ...from } : { ...read, graphNodeId: ownerSymbolPrefix + read.graphNodeId };
 	};
-	return {
-		...rendered,
-		state: {
-			...state,
-			computed: state.computed.map((computed) => ({
-				...computed,
-				...(computed.dependencies && { dependencies: computed.dependencies.map(route) }),
-				...(computed.deriveSymbolId && { deriveSymbolId: symbol(computed.deriveSymbolId) }),
-			})),
-		},
-		view: {
-			...view,
-			locators: view.locators.map(host),
-			elementHandles: view.elementHandles.map(host),
-			events: view.events.map((event) => ({ ...host(event), symbolIds: event.symbolIds.map(symbol) })),
-			domUpdates: view.domUpdates.flatMap((update) =>
+	// The arm an @if in the row drew ships its records as the row's view does, so both are spelled here.
+	const ownRecords = <S extends OwnerRecords>(set: S): S => ({
+		...set,
+		locators: set.locators.map(host),
+		elementHandles: set.elementHandles.map(host),
+		events: set.events.map((event) => ({ ...host(event), symbolIds: event.symbolIds.map(symbol) })),
+		...(set.domUpdates && {
+			domUpdates: set.domUpdates.flatMap((update) =>
 				readsWrittenOutProp(update)
 					? []
 					: [
@@ -1242,17 +1245,19 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 							},
 						],
 			),
-			behaviors: view.behaviors.map((behavior) => ({
-				...host(behavior),
-				...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
-				...(behavior.inputGraphReads
-					? {
-							inputGraphReads: behavior.inputGraphReads.map(route),
-						}
-					: {}),
-			})),
-			// The settle path qualifies a boundary's arm records from its id, so the id names the owner too.
-			asyncBoundaries: view.asyncBoundaries.map((boundary) => {
+		}),
+		behaviors: set.behaviors.map((behavior) => ({
+			...host(behavior),
+			...(behavior.symbolId ? { symbolId: symbol(behavior.symbolId) } : {}),
+			...(behavior.inputGraphReads
+				? {
+						inputGraphReads: behavior.inputGraphReads.map(route),
+					}
+				: {}),
+		})),
+		// The settle path qualifies a boundary's arm records from its id, so the id names the owner too.
+		...(set.asyncBoundaries && {
+			asyncBoundaries: set.asyncBoundaries.map((boundary) => {
 				const id = ownerHostPrefix + boundary.id;
 				const symbols = instanceScope.marklessInstancePath(boundary.updateSymbolId);
 				const { composedGraphProps } = boundary;
@@ -1266,52 +1271,65 @@ function ownerRecordsInPageSpace<R extends { readonly state: ProtocolStatePayloa
 					...(symbols && symbols !== instanceScope.marklessInstancePath(id) && { composedSymbolPrefix: symbols }),
 				};
 			}),
-			...(view.keyedRepeats
-				? {
-						keyedRepeats: view.keyedRepeats.map((repeat) => ({
-							...repeat,
-							...instanceScope.marklessPrefixedRepeatId(repeat, ownerHostPrefix),
-							parentHostNodeId: ownerHostPrefix + repeat.parentHostNodeId,
-							rowEvents: repeat.rowEvents.map((event) => ({
-								...event,
-								symbolIds: event.symbolIds.map(symbol),
+		}),
+		...(set.keyedRepeats
+			? {
+					keyedRepeats: set.keyedRepeats.map((repeat) => ({
+						...repeat,
+						...instanceScope.marklessPrefixedRepeatId(repeat, ownerHostPrefix),
+						parentHostNodeId: ownerHostPrefix + repeat.parentHostNodeId,
+						rowEvents: repeat.rowEvents.map((event) => ({
+							...event,
+							symbolIds: event.symbolIds.map(symbol),
+						})),
+					})),
+				}
+			: {}),
+		...(set.branches && {
+			branches: set.branches.map((branch) => ({
+				...branch,
+				id: ownerHostPrefix + branch.id,
+				...(branch.symbolId && { symbolId: symbol(branch.symbolId) }),
+				testReads: branch.testReads?.map(route),
+				...(branch.contentReads && { contentReads: branch.contentReads.map(route) }),
+				...(branch.composedGraphProps && { composedGraphProps: branch.composedGraphProps.map(route) }),
+				...(branch.servedArmRecords && { servedArmRecords: ownRecords(branch.servedArmRecords as OwnerRecords) as typeof branch.servedArmRecords }),
+				...(branch.armRecords && {
+					armRecords: branch.armRecords.map((arm) => ({
+						...arm,
+						...instanceScope.marklessPrefixedRepeatParents(arm, ownerHostPrefix),
+						...(arm.events && {
+							events: arm.events.map((event) => ({ ...event, symbolIds: (event.symbolIds ?? []).map(symbol) })),
+						}),
+						...(arm.domUpdates && {
+							domUpdates: arm.domUpdates.map((update) => ({
+								...(update.graphNodeId ? route(update as { readonly graphNodeId: string }) : update),
+								...(update.symbolId ? { symbolId: updateSymbol(String(update.symbolId)) } : {}),
 							})),
-						})),
-					}
-				: {}),
-			...(view.branches && {
-				branches: view.branches.map((branch) => ({
-					...branch,
-					id: ownerHostPrefix + branch.id,
-					...(branch.symbolId && { symbolId: symbol(branch.symbolId) }),
-					testReads: branch.testReads?.map(route),
-					...(branch.contentReads && { contentReads: branch.contentReads.map(route) }),
-					...(branch.composedGraphProps && { composedGraphProps: branch.composedGraphProps.map(route) }),
-					...(branch.armRecords && {
-						armRecords: branch.armRecords.map((arm) => ({
-							...arm,
-							...instanceScope.marklessPrefixedRepeatParents(arm, ownerHostPrefix),
-							...(arm.events && {
-								events: arm.events.map((event) => ({ ...event, symbolIds: (event.symbolIds ?? []).map(symbol) })),
-							}),
-							...(arm.domUpdates && {
-								domUpdates: arm.domUpdates.map((update) => ({
-									...(update.graphNodeId ? route(update as { readonly graphNodeId: string }) : update),
-									...(update.symbolId ? { symbolId: updateSymbol(String(update.symbolId)) } : {}),
-								})),
-							}),
-							...(arm.behaviors && {
-								behaviors: arm.behaviors.map((behavior) => ({
-									...behavior,
-									...(behavior.symbolId ? { symbolId: symbol(String(behavior.symbolId)) } : {}),
-									...(behavior.inputGraphReads ? { inputGraphReads: (behavior.inputGraphReads as { readonly graphNodeId: string }[]).map(route) } : {}),
-								})),
-							}),
-						})),
-					}),
-				})),
-			}),
+						}),
+						...(arm.behaviors && {
+							behaviors: arm.behaviors.map((behavior) => ({
+								...behavior,
+								...(behavior.symbolId ? { symbolId: symbol(String(behavior.symbolId)) } : {}),
+								...(behavior.inputGraphReads ? { inputGraphReads: (behavior.inputGraphReads as { readonly graphNodeId: string }[]).map(route) } : {}),
+							})),
+						}),
+					})),
+				}),
+			})),
+		}),
+	});
+	return {
+		...rendered,
+		state: {
+			...state,
+			computed: state.computed.map((computed) => ({
+				...computed,
+				...(computed.dependencies && { dependencies: computed.dependencies.map(route) }),
+				...(computed.deriveSymbolId && { deriveSymbolId: symbol(computed.deriveSymbolId) }),
+			})),
 		},
+		view: { ...view, ...ownRecords(view) },
 	};
 }
 
