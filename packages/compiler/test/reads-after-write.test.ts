@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
+import { readsAfterWriteOf } from '../src/passes/reads-after-write.ts';
 
-async function derivesOf(body: string, kind: 'event-handler' | 'callback-prop' = 'event-handler') {
+async function derivesOf(body: string, kind: 'event-handler' | 'callback-prop' | 'behavior' = 'event-handler') {
 	const result = await compileTsrxModule({
 		filename: 'src/Page.tsrx',
 		source: `import { computed, state } from '@markless/core';
@@ -27,7 +28,7 @@ export default function Page() @{
 	});
 	const symbol = result.symbolResolver.symbols.find((candidate) => candidate.kind === kind)!;
 	const module = result.symbolModules.modules.find((candidate) => candidate.symbolId === symbol.id)!;
-	const named = 'readsAfterWrite' in symbol ? (symbol.readsAfterWrite ?? []) : [];
+	const named = readsAfterWriteOf(symbol);
 	expect(module.symbolImports?.map((entry) => entry.symbolId) ?? []).toEqual(
 		named.map((entry) => entry.deriveSymbolId),
 	);
@@ -71,6 +72,13 @@ test.each([
 	['writes something the computed does not read', '() => { other++; log(doubled); }'],
 ])('a handler that %s keeps the code it had', async (_, handler) => {
 	expect(await derivesOf(press(handler))).toEqual([]);
+});
+
+test.each([
+	['writes before the read', '() => { count++; log(doubled); }', ['computed:doubled']],
+	['reads before it writes', '() => { log(doubled); count++; }', []],
+])('an attach derives again as a handler does: %s', async (_, attach, expected) => {
+	expect(await derivesOf(`<p attach={${attach}}>shown</p>`, 'behavior')).toEqual(expected);
 });
 
 test('a handler hands its write to the next one in the list', async () => {
