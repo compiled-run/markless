@@ -120,7 +120,9 @@ export { parseRequestFile } from './request-file-exports.ts';
 import {
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
-	cloudflareWorkerTrimPlugin,
+	cloudflareState,
+	type CloudflareState,
+	cloudflareWorkerPlugin,
 } from './nitro-cloudflare.ts';
 import { targetRuntimeModulesPlugin } from './nitro-runtime-modules.ts';
 import {
@@ -265,6 +267,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const serverBuild = serverBuildState();
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
+	const cloudflare = cloudflareState();
 
 	return markFrameworkPlugins([
 		routerConfigPlugin(
@@ -277,6 +280,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			serverBuild,
 			compressedAssets,
 			pageServerHandlers,
+			cloudflare,
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
@@ -300,7 +304,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		outsideVitest(devWorkerGapPlugin()),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
-		cloudflareWorkerTrimPlugin(),
+		cloudflareWorkerPlugin(cloudflare),
 		targetRuntimeModulesPlugin(),
 		nitroPlugins,
 	]);
@@ -457,6 +461,7 @@ function routerConfigPlugin(
 	serverBuild: ServerBuildState = serverBuildState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cloudflare: CloudflareState = cloudflareState(),
 ): Plugin {
 	let clientOutDir = '';
 	let clientEnvironmentName = '';
@@ -518,6 +523,7 @@ function routerConfigPlugin(
 				serverBuild,
 				compressedAssets,
 				pageServerHandlers,
+				cloudflare,
 			);
 			if (config.server?.watch !== null)
 				config.server = { ...config.server, watch: serverWatch };
@@ -867,6 +873,7 @@ function createNitroConfig(
 	serverBuild: ServerBuildState = serverBuildState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cloudflare: CloudflareState = cloudflareState(),
 ): NonNullable<UserConfig['nitro']> {
 	const scanDirs = Array.isArray(nitroConfig?.scanDirs)
 		? nitroConfig.scanDirs.filter((dir): dir is string => typeof dir === 'string')
@@ -910,9 +917,12 @@ function createNitroConfig(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
 			),
-			cloudflareModule({
-				autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
-			}),
+			cloudflareModule(
+				{
+					autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
+				},
+				cloudflare,
+			),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [
