@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
+import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
 
 // Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
@@ -283,6 +284,48 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 		const { app, install } = await create(manager, 'minimal', await hostWorkspace(manager));
 		if (manager === 'npm') await expectFirstInstallNote(install);
 		await useApp(manager, app);
+	},
+	STEP_TIMEOUT_MS * 3,
+);
+
+// CI installs nothing during a build, so what Nitro loads on demand has to come with @markless/router.
+test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
+	'%s: in CI a new app keeps values with useStorage, and its Worker imports a node: module Cloudflare lacks',
+	async (manager) => {
+		const { app } = await create(manager, 'minimal', join(root, 'optional', manager));
+		await mkdir(join(app, 'api'), { recursive: true });
+		await writeFile(
+			join(app, 'api/note.ts'),
+			[
+				"import { useStorage } from 'nitro/storage';",
+				'',
+				'export default async function note() {',
+				"\tawait useStorage().setItem('note', 'kept');",
+				"\treturn Response.json({ note: await useStorage().getItem('note') });",
+				'}',
+				'',
+			].join('\n'),
+		);
+		const manifest = await readFile(join(app, 'package.json'), 'utf8');
+		const ci = { ...visitorEnv(), CI: 'true' };
+		const build = (env = {}) => run(manager, ['run', 'build'], app, { ...ci, ...env });
+		await succeed('typecheck', run(manager, ['run', 'typecheck'], app, ci));
+		await succeed('build', build());
+		const server = await startBuiltServer(join(app, '.output/server/index.mjs'), { env: ci });
+		try {
+			expect(await (await fetch(`${server.origin}/api/note`)).json()).toEqual({
+				note: 'kept',
+			});
+		} finally {
+			await server.close();
+		}
+
+		await writeFile(
+			join(app, 'api/repl.ts'),
+			"import * as repl from 'node:repl';\n\nexport default function names() {\n\treturn Response.json(Object.keys(repl));\n}\n",
+		);
+		await succeed('Cloudflare build', build({ NITRO_PRESET: 'cloudflare-module' }));
+		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
 	},
 	STEP_TIMEOUT_MS * 3,
 );

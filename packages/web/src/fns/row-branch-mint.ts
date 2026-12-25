@@ -31,7 +31,7 @@ type ArmRange = {
 };
 
 /** Per branch in the row: the arm it shows, then that arm's slot values, text slots first. */
-function branchValues(
+export function branchValues(
 	repeat: ResumeKeyedRepeatRecord,
 	item: unknown,
 	index: number,

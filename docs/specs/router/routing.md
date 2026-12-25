@@ -357,13 +357,13 @@ URL itself answers the whole document.
 - A redirect off the fragment path answers with a whole document; the router
   then loads the destination as a document.
 - A page whose code before it is shown reads a server module is never drawn
-  in the browser (`specs/framework/11-platform-organization.md`, "Server reads
+  in the browser (`docs/specs/framework/11-platform-organization.md`, "Server reads
   before the page is shown"). A navigation that would draw it there, such as a
   `#/` route, replaces the history entry with the page's own address and loads
   it from the server as a document; a `#/x` route loads `/x`.
 - A `GET` of `/_markless/values/<names>/<page path>` with the page's query and
   the `x-markless-values` header (decided 2026-12-21) is a page asking for its
-  own loaded values that never run in the browser (`specs/framework/11-platform-organization.md`,
+  own loaded values that never run in the browser (`docs/specs/framework/11-platform-organization.md`,
   "Server reads before the page is shown"): `/docs?tab=a` asks for `computed:rows`
   at `/_markless/values/computed~3Arows/docs?tab=a`. The names are one path
   segment, separated by commas and percent-encoded with `~` in place of `%`,
@@ -436,7 +436,7 @@ URL itself answers the whole document.
 - A `shared()` instance outlives the swap: the next page is served with its
   defaults, and before it is shown the router binds its reads to the live
   value, so the first frame already shows it. See "Where an instance lives" in
-  `specs/framework/03-state-graph.md`.
+  `docs/specs/framework/03-state-graph.md`.
 
 ### Fetching ahead of a click
 

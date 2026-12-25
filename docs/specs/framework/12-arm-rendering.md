@@ -172,6 +172,13 @@ This holds for rows of a constant list too. When only props decide both the rows
 the arm, the build checks each caller instead: fixed values ship no drawing code, and
 a caller passing a value that changes is refused with `MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED`.
 
+The same goes for an arm the row's item picks (`@if (item.open) { ... }`) in a row that
+holds a component: when the item changes under its key, the browser draws the new arm alone,
+so the components beside it keep their state and fields keep typed text
+(`packages/vitest-browser/browser/row-own-if-keeps-row`). The row is still built again when
+the `@if` stands inside another `@if`, when an arm holds an `@for` or `@try`, or when
+something else in the row changes that the browser cannot write in place.
+
 ## D4. Author vocabulary in diagnostics
 
 "Arm", "boundary", "tier", "anchor" are contributor vocabulary. Diagnostics
@@ -235,7 +242,7 @@ decide):
    (it is the waiting UI). A @try without @pending (if the grammar permits one)
    HOLDS the stream — the structural deferStream equivalent. A value a page-body
    statement sets the response from also HOLDS the stream, whatever arms read
-   it (specs/router/routing.md, page `http`).
+   it (docs/specs/router/routing.md, page `http`).
 3. Per-request: a first-flush deadline renders fast-settling boundaries inline
    (no pending flash, no template bytes); only boundaries still pending at
    flush time stream out of order. Latency decides, not configuration.
@@ -500,7 +507,7 @@ across all three cases:
   the closure, and a page with no async value keeps it for all of them.
   Validated by `packages/router/test/vite/found-defects/save-from-arrow.ts`.
 - Server reads reload from the page (decided 2026-12-21;
-  `specs/framework/11-platform-organization.md`, "Server reads
+  `docs/specs/framework/11-platform-organization.md`, "Server reads
   before the page is shown"). An async value with no input the browser can
   change, whose code reaches a server module, is never run in the browser.
   Its re-ask (the refresh after a save, a page shown again, a `@catch`
@@ -516,7 +523,7 @@ across all three cases:
   An answer from any other address, or an error status, fails the value in
   its `@catch`. When the page's address now redirects (the session ended),
   the values keep what they show and the visitor goes where it points
-  (`specs/router/routing.md`, "Navigation"). The request is a read, so it
+  (`docs/specs/router/routing.md`, "Navigation"). The request is a read, so it
   is never a save. Validated by
   `packages/router/test/vite/server-boundary.test.ts` ("after a save, a
   server read reloads from the page").

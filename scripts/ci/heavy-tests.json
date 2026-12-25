@@ -65,6 +65,7 @@
 		"packages/bundler/test/dev-build-route-verdict.test.ts",
 		"packages/bundler/test/dev-edit-during-compile.test.ts",
 		"packages/bundler/test/dev-edit-shared-helper.test.ts",
+		"packages/bundler/test/dev-edit-without-hot-reload.test.ts",
 		"packages/bundler/test/dev-error-client-browser.test.ts",
 		"packages/bundler/test/direct-late-writes.test.ts",
 		"packages/bundler/test/direct-render-startup.test.ts",
@@ -121,6 +122,7 @@
 		"packages/bundler/test/template-dynamic-import.test.ts",
 		"packages/bundler/test/transform-memos-released.test.ts",
 		"packages/cli/test/starter-build.test.ts",
+		"packages/cli/test/starter-packed-install.test.ts",
 		"packages/mobile/test/app-server.test.ts",
 		"packages/mobile/test/harness-android-release-build.test.ts",
 		"packages/mobile/test/harness-release-build.test.ts",
@@ -150,6 +152,7 @@
 		"packages/router/test/vite/css-pack-order.test.ts",
 		"packages/router/test/vite/css-repeats.test.ts",
 		"packages/router/test/vite/destructured-rows.test.ts",
+		"packages/router/test/vite/dev-assets-folder.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
 		"packages/router/test/vite/dev-worker-gap.test.ts",
 		"packages/router/test/vite/dev-worker-start.test.ts",
@@ -299,10 +302,6 @@
 			"why": "starts the bundler's build-worker pool, whose worker file src/build-workers.ts picks at run time (.ts or .js)"
 		},
 		{
-			"test": "packages/cli/test/starter-packed-install.test.ts",
-			"why": "runs `pnpm build`, packs every release package, creates each starter with npm, pnpm 12 and bun and runs its `vp build` in child processes"
-		},
-		{
 			"test": "packages/router/test/navigation-chunk.test.ts",
 			"why": "runs `pnpm --filter @markless/fixture-router build` through execFile"
 		},
@@ -434,6 +433,12 @@
 				"peakMb": 1451,
 				"run": "44705540466",
 				"why": "builds through execFile, outside the build slot"
+			},
+			{
+				"test": "packages/bundler/test/compiler-warnings-own-process.test.ts",
+				"peakMb": 1406,
+				"run": "51749073626",
+				"why": "builds through spawnSync, outside the build slot: two builds at once, one in each process"
 			},
 			{
 				"test": "packages/bundler/test/computed-chain-growth.test.ts",
