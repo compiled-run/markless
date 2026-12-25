@@ -349,23 +349,17 @@ records, event records, behavior records, and journal entries.
 
 ## Migration Sequence
 
-1. Keep existing web behavior working while documenting platform ownership.
-2. Extract reusable host-agnostic runtime pieces in `packages/runtime` from
-   DOM-specific render/resume helpers as the first platform package is created.
-3. Create `packages/web` as the home for DOM render/resume, DOM journal
-   application, browser locator materialization, modulepreload sinks, web event
-   mapping, and web adapter modules.
-4. Keep the current Vite adapter in `packages/bundler` until `packages/web`
-   exists; then move web-specific Vite wrappers behind a web-owned adapter module
-   or curated subpath.
-5. Promote the iOS and macOS proof concepts into `packages/mobile` and
-   `packages/desktop` platform contract tests before adding production OS
+What is left; `packages/web` and `packages/mobile` exist.
+
+1. Move web-specific Vite wrappers from `packages/bundler` behind a web-owned
+   adapter module or curated subpath.
+2. Create `packages/desktop`, with platform contract tests before production OS
    adapter folders.
-6. Add adapter folders one at a time with fixture-backed receipts. Each adapter
+3. Add adapter folders one at a time with fixture-backed receipts. Each adapter
    must prove that it consumes compiler artifacts and shared graph contracts
    without requiring VDOM reconciliation or component execution on
    resume.
-7. Revisit `@markless/core/ui` only after platform capability records can express the
+4. Revisit `@markless/core/ui` only after platform capability records can express the
    needed primitives without importing web DOM or OS bridge code.
 
 ## Verification

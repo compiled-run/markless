@@ -1,7 +1,8 @@
 # 15. Static Assets: Known Files, Hashed Names, Fetched Ahead of Need
 
-Status: Draft for owner review (2026-12-10). Slice 1 is implemented (see
-"What slice 1 built" below); the rest is not.
+Status: Draft for owner review (2026-12-10). Slice 1 is implemented:
+file imports, the fact, the build report, head preloads, fetch at intent and
+fetch at idle, for web pages served by the router. The rest is not.
 Owner rulings this draft carries: the build becomes aware of the files each
 page, step and handler uses ("Ok then let's do this"); a static import of a
 file is the whole authoring surface, with no new API and no marker ("I dont see
@@ -20,49 +21,6 @@ Architecture", "Size Contract"), [06-runtime-resumer.md](./06-runtime-resumer.md
 [../router/routing.md](../router/routing.md) ("Fetching ahead of a click").
 The performance guards named below are defined in
 `scripts/benchmarks/perf-guards/README.md`.
-
-## What slice 1 built, and what building it changed here
-
-Slice 1 implements file imports, the fact, the build report, head preloads,
-fetch at intent and fetch at idle, for web pages served by the router. Building
-it showed five places where the draft below was wrong. They are corrected in
-the sections named:
-
-1. **Who names the file (section 3).** The draft let Vite emit each file and
-   then moved it under `build/assets/`. Rolldown names an emitted file when Vite
-   loads the module, before any later step knows the module is a file, so the
-   folder could not be chosen from the fact.
-   - A type Vite knows (images, fonts, audio, `?url`) keeps Vite's content name
-     under `assets/`. CSS `url()` gets the same name, so a file named both ways
-     downloads once.
-   - A binary type Vite does not know (a model, a data file) is loaded by
-     Markless: named by its content under `build/assets/` and linked into the
-     output when the bundle is written. Its bytes never pass through the
-     bundler's memory.
-2. **How a control's files are fetched (section 4.3).** The draft had the
-   bundler write each handler's file list into its code after chunk names are
-   fixed. That edits built output, which the repo's rules forbid. Each file
-   module instead starts its own fetch when it is evaluated, which happens with
-   the code that imports it.
-3. **The byte-identical guard (section 5).** The draft compared a page in two
-   builds that differ only in a second page using files. That cannot hold,
-   because every document carries an import map naming every chunk. The guard
-   is: an app that imports no file builds byte-identical to main.
-4. **Small files (section 3).** The draft kept Vite's inlining under rules
-   that need the closures, but Vite decides inlining while loading, before the
-   closures exist.
-   - Markless file modules are never inlined.
-   - Vite's asset types keep Vite's 4 KB inlining. An inlined file has no
-     emitted name, so it is left out of the record.
-5. **Plain imports (section 1.1).** `import model from './model.glb'` failed
-   without `?url`, because Vite's list of asset types does not include it. A
-   module no plugin loads is now a file module when its bytes are not text.
-
-It also settles the font question (section 4.1, open question 4) and adds two
-rules the draft lacked: images and fonts are left to the browser (section
-4.1), and files a page's controls read are fetched at idle when the connection
-allows (section 4.5). Section 4.6 specifies controls that are present but
-cannot act yet; that part is not built.
 
 ## Summary
 
@@ -94,11 +52,11 @@ nothing recomputed and nothing fetched until it is needed:
   how big it is, when it is fetched, and what it added to each page's
   first-load weight.
 
-Delivery is in three steps (**proposed, owner to confirm**): (1) the fact,
+Delivery is in two steps (**proposed, owner to confirm**): (1) the fact,
 hashed emission with immutable caching, and fetching ahead of need, which is
 this spec in full; (2) automatic encoding chosen from usage facts, whose hook
-this spec defines; (3) running deterministic setup code at build time and
-shipping its result. Steps 2 and 3 are listed under "Future work".
+this spec defines (listed under "Future work"). Running setup code at build
+time is `16-setup-at-build-time.md`.
 
 ### Platforms and value
 
@@ -117,93 +75,6 @@ parts; none is designed for them alone.
 | 5. Pay nothing otherwise           | yes | yes                                          | yes         | Pages with no files are unchanged                                                                          |
 | 6. Encoder hook                    | yes | yes                                          | yes         | Smaller images, subset fonts and audio in a format each platform decodes natively                          |
 | 7. Build report                    | yes | yes                                          | yes         | An author or agent sees what a new image cost each page before merging                                     |
-
-## Current state (checked on origin/main at 1469611f3)
-
-The web build has no notion of a non-code file in its module facts, its preload
-planner or its runtime. Files checked, and what they show:
-
-- `packages/compiler/src/artifacts.ts`: `SemanticModuleImport` (line 497)
-  records `localName`, `source`, `kind` (`default`, `named`, `namespace`) and
-  `typeOnly`; nothing says whether the import is code or a file.
-  `SemanticGraphArtifact.moduleImports` and `importOrder` (lines 2237-2240)
-  list a module's imports. Each event-handler `PlannedSymbol` carries its own
-  `moduleImports` (line 2739).
-- `packages/compiler/src/passes/symbol-modules.ts`: handler, behavior and
-  async-runner modules copy only the imports their code references
-  (`buildEventHandlerEmission`, lines 6564-6570; `buildBehaviorEmission`,
-  lines 3036-3042; `buildAsyncComputedRunnerEmission`, lines 4569-4575). These
-  are the emitters checked, not a complete list. So a handler that uses
-  `chime` already imports `./chime.mp3` in its own module, and a handler that does
-  not, does not.
-- `packages/compiler/src/passes/public-render/style-scopes.ts` line 73:
-  stylesheet imports are found by a file-extension regular expression
-  (`STYLESHEET_REQUEST`). `packages/bundler/src/virtual-ids.ts` line 18:
-  `?raw`, `?url` and `?inline` requests are found by another
-  (`STRING_EXPORT_QUERY`). Both decide what a request is from its spelling,
-  which the repo's "one analysis" rule forbids for new work.
-- `packages/bundler/src/transform.ts` lines 491-498: a `.tsrx` file's scoped
-  `<style>` blocks ship as a virtual CSS module
-  (`virtual:markless:style:<id>.css`). Whether Vite resolves a relative
-  `url()` inside such a block against the `.tsrx` file's folder was not
-  verified; implementation must test it before relying on it.
-- `packages/bundler/src/build/interaction-closures.ts` lines 100-117: an
-  `InteractionConsumer` (`key`, `kind` of `boot`, `render`, `action` or
-  `reveal`, `modules`) lists the modules each interaction needs. It is written
-  to `build/interaction-closures.json` (`chunking.ts` line 10), a build-only
-  file.
-- `packages/bundler/src/build/preload-plan.ts`: the planner keeps only
-  JavaScript names on purpose (`JAVASCRIPT_MODULE_RE` line 56, the check at
-  line 88, `isPreloadableModuleName` lines 233-235).
-- `packages/web/src/render-to-string.ts`: `ModulePreloadInput` (lines 168-174)
-  has `href`, `fetchPriority` and `crossOrigin` but no `as` or `type`;
-  `renderModulePreloadLinks` (lines 823-846) writes only
-  `rel="modulepreload"`.
-- `packages/router/src/vite/entries/fragment-entry.ts` line 87:
-  `FragmentPreload` is a module preload or `{ href, as: 'style' }`.
-  `packages/router/src/vite/fragment-navigation.ts` (lines 146-160 and
-  485-500) applies `item.as` generically with `rel="preload"`, but sets
-  `crossOrigin` only on module preloads and never sets `type`, so a font
-  preload sent through it today would not match the font request.
-- Interaction prefetching at run time: after the runtime starts,
-  `packages/web/src/resume-events.ts` (lines 420-480) imports a control's
-  handler modules on `focusin` and `pointerover`. Before that, the inline
-  resumer (`packages/web/src/inline/resumer.ts` lines 1337-1420) only wakes the
-  runtime on those events; it imports no handler module itself. Whether the
-  lean dispatch paths (`packages/web/src/event-only-lean/`) also import a
-  handler's module on intent was not checked and must be confirmed during
-  implementation.
-- Emission: no Markless package sets Vite's `assetsDir`, `assetsInlineLimit`
-  or asset file names (searched `packages/` and `website/`), so Vite's defaults
-  apply: `assets/[name]-[hash][ext]`, files under 4 KB inlined as `data:`
-  URLs, `public/` copied as is. Markless re-derives hashed names for chunks
-  only (`packages/bundler/src/build/content-hash-names.ts`). The immutable
-  cache header covers `/build/**` and `/_markless/links/**` only
-  (`packages/router/src/vite/index.ts` lines 931-938; the Vercel Brotli routes
-  in `nitro-compressed-assets.ts` cover `/build/` only). Vite's own per-chunk
-  list of emitted files, `viteMetadata.importedAssets`, is read nowhere in
-  `packages/*/src` (one test fixture's recorded output mentions it).
-- The phone build already packages files: default-imported images and fixed
-  `<img src>` (`packages/mobile/src/compile.ts` lines 334-375 and 455-475,
-  through the compiler's `assetImport` option in
-  `packages/compiler/src/passes/native-view.ts`), and `@font-face` files
-  (`packages/mobile/src/style-input.ts` lines 256-284, reading
-  `fontFaceSources` in `packages/compiler/src/passes/native-font-faces.ts`,
-  which walks a parsed stylesheet). It decides "code or file" by an extension
-  list (`MODULE_EXTENSIONS`, `compile.ts` lines 108-120). That is a second
-  mechanism the web design must replace, not copy.
-- Hand-written work on the docs site this feature should make unnecessary:
-  `website/site-base.ts` `asset()` (public-folder paths),
-  `website/document.tsrx` lines 41-46 (a `?url` font import and hand-written
-  `<link rel="preload" as="font">` tags), and `website/tooling/brand-font.ts`
-  (a Vite plugin whose only job is to list the font files the document
-  preloads). The task brief also named `website/public/warm.js` and a
-  `fetchAhead` helper in `website/components/docs/sound.ts`; neither exists on
-  origin/main.
-
-`packages/analyzer` is a browser quality-check package, not the compiler's
-analysis; the facts below come from the compiler's semantic graph as the
-bundler links it.
 
 ## 1. Authoring
 
@@ -423,7 +294,7 @@ preloaded, fetched at intent or fetched at idle.
   shown.
 - *Possible later:* preloading an image or font becomes possible once the build
   knows, from markup and style facts, that the first render shows it. That is
-  open question 4's matching, not built.
+  open question 3's matching, not built.
 - *Cost:* an image that code loads itself (for a texture, say) is fetched when
   that code asks, as today.
 
@@ -440,7 +311,7 @@ list as its code, so the link's intent preload fetches both in one burst
 apply `type` and `crossOrigin` from the item. That is a few bytes in the
 navigation module the router already loads, paid by every routed page, so it
 is the one place this feature touches always-loaded router code; see open
-question 5.
+question 4.
 
 ### 4.3 Interactions
 
@@ -497,7 +368,7 @@ What this costs, stated plainly:
 - The time between intent and click may be shorter than a large file's
   download. The rule "no fetching at click time" is about when a request
   starts, which this meets; whether a large file also arrives in time is a
-  separate question, open question 3 (fetching at idle under a byte budget).
+  separate question, answered by fetching at idle (section 4.5).
 
 ### 4.4 Priorities
 
@@ -586,9 +457,9 @@ checks the packaged list.
   route's HTML must be identical (**G19 files cost nothing elsewhere**).
   - *Slice 1 result:* identical for a plain page and three router fixtures
     (`fragment-media-app`, `fragment-app`, `route-css-app`).
-  - *Why the draft's two-page version cannot hold:* every document carries the
-    import map, which names every chunk, so any change to another page's chunks
-    changes every page's HTML.
+  - *Why not two pages of one app:* every document carries the import map, which
+    names every chunk, so any change to another page's chunks changes every
+    page's HTML.
   - *The router test adds a weaker in-app check:* a page that imports no file
     loads no file and no fetch-ahead code.
 - **Always-loaded code unchanged.** The inline resumer's gzip cap
@@ -746,14 +617,6 @@ claims, alternate-shaped fixtures against hardcoding):
   chosen by media type and usage facts with nothing configured by hand. A new
   file follows the best encoding for each platform because the build picks it
   from what the file is and how it is used.
-- **Step 3, setup code run at build time** (web, iOS, Android): code whose
-  result depends only on tracked files and constants (parsing a data file into
-  a lookup table, building a sprite sheet from icons, precomputing a layout
-  from fixed content) runs during the build, and its result ships as a tracked
-  file instead of the code. This is "compile, then resume" applied to setup
-  work: the environment receives the result and recomputes nothing. It needs a
-  fact the analysis does not have yet (that a function is deterministic and
-  touches nothing but its inputs) and gets its own spec.
 - **Phones: preparing ahead of need** (iOS, Android): a packaged file needs no
   network fetch, but decoding a large image or sound still takes time. The same
   intent and step facts could start decoding when a control shows intent. Not
@@ -765,7 +628,7 @@ Apps with heavy media, games among them, would lean hardest on three of these
 general primitives, without this spec promising anything for them in
 particular: the file fact with need-ordered fetching (sections 2 and 4), so a
 level's or screen's files arrive before the step that needs them; automatic
-build-time evaluation of deterministic setup (step 3), so work done the same
+build-time evaluation of deterministic setup (`16-setup-at-build-time.md`), so work done the same
 way on every load is done once in the build; and budgets as receipts (section
 7 and the guards in section 5), so each added file's cost per page is visible
 before it merges. Each is justified by ordinary apps first.
@@ -785,14 +648,7 @@ Recommended answers first; each changes what authors see or what pages pay.
    Recommend yes, because today that string points somewhere different on each nested route, and
    matching what Vite does for `index.html` means the obvious thing works.
 
-3. **Large files a control needs.** *Built in slice 1 as recommended (section
-   4.5).* Should files a control needs also be
-   fetched at idle, not only at intent, when the page's total stays under the
-   router's guess budget (2 MiB) and the network is fast? Recommend yes,
-   because the time between a hover and a click can be shorter than a large file's
-   download, and the router already uses this budget for the same trade.
-
-4. **Font preloads.** *Slice 1: no font or image is preloaded or fetched
+3. **Font preloads.** *Slice 1: no font or image is preloaded or fetched
    ahead; both are left to the browser (section 4.1).* Should the head preload a font only when the build can
    show the page's first render uses that face, using the same style matching
    the phone build already does? Recommend yes, and until that matching runs
@@ -800,7 +656,7 @@ Recommended answers first; each changes what authors see or what pages pay.
    declared face makes pages that never show it download it, which breaks the
    "pay nothing" rule.
 
-5. **Router bytes for navigation.** Applying `type` and `crossorigin` to file
+4. **Router bytes for navigation.** Applying `type` and `crossorigin` to file
    preloads adds a few bytes to the navigation code every routed page loads.
    Recommend accepting it with the measured number, because moving it into a
    separate chunk would cost a fetch round on the navigation it is meant to
@@ -808,18 +664,13 @@ Recommended answers first; each changes what authors see or what pages pay.
    preloads for navigation only from the destination's first chunk, one round
    later.
 
-6. **What is core.** Is the rule "in the framework only when it serves web,
+5. **What is core.** Is the rule "in the framework only when it serves web,
    iOS and Android, has clear value for an ordinary app, needs no decoder
    shipped with the app, and runs everywhere the build runs" right, with
    anything only one kind of app needs left to separate packages that plug
    into the hook? Recommend yes, because it keeps every app free of decoder
    code it does not use, keeps the build portable, and keeps the framework
    from growing API for one kind of app.
-
-7. **Small-file inlining.** *Settled in slice 1: file modules are never
-   inlined (section 3).* Should a small file needed only by a handler stay a
-   separate hashed file instead of being inlined into code? Recommend yes,
-   because inlining it moves its bytes onto first load for every visitor.
 
 Researched defaults not listed above (`build/assets/` folder, the `as` table,
 the report's file name and place, priority order) are in sections 3, 4 and 7.
