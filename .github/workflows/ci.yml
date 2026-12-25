@@ -505,7 +505,7 @@ jobs:
               env:
                   MARKLESS_UNIT_BUDGET_OUT: ${{ runner.temp }}/unit-budget/measurement.json
                   MARKLESS_UNIT_BUDGET_SHARD: ${{ matrix.shard }}
-              run: node scripts/ci/unit-budget.mjs measure -- pnpm exec vp test --project node --shard=${{ matrix.shard }}
+              run: node scripts/ci/unit-budget.mjs measure -- pnpm exec vp test --project node --project compiler --shard=${{ matrix.shard }}
 
             - name: Upload the unit budget measurement
               if: steps.lane.outputs.run == 'true' && !cancelled()

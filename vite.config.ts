@@ -13,6 +13,9 @@ const NATIVE_WEB_TESTS = [
 	'packages/mobile/test/apps-web.test.ts',
 ];
 
+// Tests of the compiler's own caches and parse counts: each needs a process no other file has compiled in.
+const COMPILER_CACHE_TESTS = ['perf', 'parse-cache'];
+
 // Per-package pack configs (QDS buildOrder shape): each package builds from
 // its own directory into its own ./dist so publishConfig.exports can target
 // dist files that live inside the published package.
@@ -275,6 +278,11 @@ const buildOrder: PackUserConfig[] = [
 	}),
 ];
 
+// CI's unit budget splits its memory peak by test file.
+const unitBudgetSetup = process.env.MARKLESS_UNIT_BUDGET_FILES
+	? ['scripts/ci/unit-budget-attribution.ts']
+	: [];
+
 export default defineConfig({
 	staged: {
 		'*': 'vp check --fix',
@@ -299,6 +307,9 @@ export default defineConfig({
 						'packages/typescript-plugin/test/completion-matrix.test.ts',
 						'scripts/experiments/**/results/**',
 						...NATIVE_WEB_TESTS,
+						// The compiler project runs these.
+						'packages/compiler/test/*.test.ts',
+						`packages/compiler/test/!(${COMPILER_CACHE_TESTS.join('|')})/**`,
 					],
 					// One id per run: the typescript-plugin test files build the same
 					// dist/ from separate workers and lock on it to build it once.
@@ -306,11 +317,21 @@ export default defineConfig({
 					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
-						// CI's unit budget splits its memory peak by test file.
-						...(process.env.MARKLESS_UNIT_BUDGET_FILES
-							? ['scripts/ci/unit-budget-attribution.ts']
-							: []),
+						...unitBudgetSetup,
 					],
+				},
+			},
+			{
+				plugins: [vitestInstallCacheKey()],
+				test: {
+					name: 'compiler',
+					environment: 'node',
+					include: ['packages/compiler/test/**/*.test.ts'],
+					exclude: ['**/node_modules/**', ...COMPILER_CACHE_TESTS.map((dir) => `packages/compiler/test/${dir}/**`)],
+					// Loading the compiler costs a file more than its tests do. Files that share a worker load it once.
+					isolate: false,
+					globalSetup: ['scripts/test-utils/run-temp-dir.ts'],
+					setupFiles: ['scripts/test-utils/fresh-compiler-caches.ts', ...unitBudgetSetup],
 				},
 			},
 			{
