@@ -1,201 +1,235 @@
-import type { AnyNode } from '../../ast/nodes.ts';
-
 // Hermes runs no class syntax: a phone script built for Android carries each class as constructor functions and prototypes
 // with the web's meaning. JavaScriptCore runs classes, so a script built only for iOS keeps them as written.
+import {
+	b,
+	walk,
+	type Argument,
+	type Class,
+	type Expression,
+	type FunctionExpression,
+	type FunctionParameter,
+	type MemberExpression,
+	type MethodDefinition,
+	type Node,
+	type PropertyDefinition,
+	type Statement,
+	type StaticBlock,
+	type VariableDeclaration,
+} from 'yuku';
+import { mapEveryChild, ownReturns } from '../../ast/nodes.ts';
+import {
+	arrayNode,
+	blockStatementNode,
+	callNode,
+	compoundValueNode,
+	declarationNode,
+	expressionStatementNode,
+	functionDeclarationNode,
+	identifierNode as id,
+	ifStatementNode,
+	literalNode,
+	memberNode as member,
+	newNode,
+	objectNode,
+	propertyNode,
+	returnStatementNode,
+	spreadNode,
+	unaryNode,
+	type BodyStatement,
+} from '../emit-codegen.ts';
+import { isTypeOnlyMember } from '../type-erase.ts';
 
-type Node = AnyNode & Record<string, unknown>;
+const objectCall = (method: string, args: Argument[]) => callNode(member(id('Object'), method), args);
+const throwTypeError = (message: string) =>
+	b.ThrowStatement({ argument: newNode(id('TypeError'), [literalNode(message)]) });
+const functionNode = (params: FunctionParameter[], body: ReadonlyArray<BodyStatement>) =>
+	b.FunctionExpression({ params, body: blockStatementNode(body) });
+/** Runs statements with the class as `this`. */
+const runOn = (self: Expression, body: ReadonlyArray<BodyStatement>) =>
+	callNode(member(functionNode([], body), 'call'), [self]);
+const undefinedNode = () => unaryNode('void', literalNode(0));
+const newTarget = () => b.MetaProperty({ meta: id('new'), property: id('target') });
+const descriptor = (
+	field: 'value' | 'get' | 'set',
+	value: Expression,
+	flags: Readonly<Record<string, boolean>>,
+) =>
+	objectNode([
+		propertyNode(field, value),
+		...Object.entries(flags).map(([name, flag]) => propertyNode(name, literalNode(flag))),
+	]);
+const FIELD = { writable: true, enumerable: true, configurable: true };
 
-const node = (fields: Record<string, unknown>): AnyNode => fields as unknown as AnyNode;
-const id = (name: string): AnyNode => node({ type: 'Identifier', name });
-const literal = (value: string | number | boolean | null): AnyNode => node({ type: 'Literal', value });
-const member = (object: AnyNode, property: AnyNode | string, computed = false): AnyNode =>
-	node({ type: 'MemberExpression', object, property: typeof property === 'string' ? id(property) : property, computed, optional: false });
-const call = (callee: AnyNode, args: AnyNode[]): AnyNode => node({ type: 'CallExpression', callee, arguments: args, optional: false });
-const statement = (expression: AnyNode): AnyNode => node({ type: 'ExpressionStatement', expression });
-const block = (body: AnyNode[]): AnyNode => node({ type: 'BlockStatement', body });
-const fn = (name: AnyNode | null, params: AnyNode[], body: AnyNode[]): AnyNode =>
-	node({ type: 'FunctionExpression', id: name, async: false, generator: false, params, body: block(body) });
-const declare = (name: string, init: AnyNode): AnyNode =>
-	node({ type: 'VariableDeclaration', kind: 'var', declarations: [{ type: 'VariableDeclarator', id: id(name), init }] });
-const object = (entries: ReadonlyArray<readonly [string, AnyNode]>): AnyNode =>
-	node({
-		type: 'ObjectExpression',
-		properties: entries.map(([key, value]) => ({ type: 'Property', key: id(key), value, kind: 'init', computed: false, method: false, shorthand: false })),
-	});
-const defineProperty = (target: AnyNode, key: AnyNode, descriptor: AnyNode): AnyNode =>
-	statement(call(member(id('Object'), 'defineProperty'), [target, key, descriptor]));
-const reflectGet = (home: AnyNode, key: AnyNode, receiver: AnyNode): AnyNode =>
-	call(member(id('Reflect'), 'get'), [home, key, receiver]);
+type LoweredMember = MethodDefinition | PropertyDefinition | StaticBlock;
+const membersOf = (node: Class): LoweredMember[] =>
+	node.body.body
+		.filter((item) => !isTypeOnlyMember(item))
+		.filter(
+			(item) =>
+				item.type === 'MethodDefinition' ||
+				item.type === 'PropertyDefinition' ||
+				item.type === 'StaticBlock',
+		);
 
-const members = (classNode: Node): Node[] => ((classNode.body as Node).body as Node[]) ?? [];
-const isPrivate = (key: unknown): boolean => (key as Node | undefined)?.type === 'PrivateIdentifier';
-const privateName = (key: unknown): string => String((key as Node).name);
-const isFunction = (value: Node): boolean => value.type === 'FunctionExpression' || value.type === 'FunctionDeclaration';
-
-/** Each child node of `value`, in order. */
-function* children(value: Node): Generator<Node> {
-	for (const [key, child] of Object.entries(value)) {
-		if (key === 'type' || key === 'start' || key === 'end' || key === 'loc' || key === 'range') continue;
-		if (Array.isArray(child)) for (const item of child) if (item && typeof item === 'object' && 'type' in item) yield item as Node;
-		if (child && typeof child === 'object' && !Array.isArray(child) && 'type' in child) yield child as Node;
-	}
-}
+const isPrivateMember = (node: Node): node is MemberExpression =>
+	node.type === 'MemberExpression' && node.property.type === 'PrivateIdentifier';
+const isSuperMember = (node: Node): node is MemberExpression =>
+	node.type === 'MemberExpression' && node.object.type === 'Super';
 
 /** What stops a class from being lowered for Android, or null when it can be: the forms its lowering does not give the web's meaning. */
-export function classLoweringStop(classNode: Node): string | null {
-	const superClass = classNode.superClass as Node | null;
-	if (superClass?.type === 'Literal' && superClass.value === null) return 'a class that extends `null`';
-	for (const item of members(classNode)) {
-		if (isPrivate(item.key) && item.type === 'MethodDefinition') return 'a private method or accessor';
-		if (isPrivate(item.key) && item.static === true) return 'a static private field';
-		if (item.type !== 'MethodDefinition' && item.type !== 'PropertyDefinition' && item.type !== 'StaticBlock')
-			return `a class member \`${String(item.type)}\``;
+export function classLoweringStop({ body, superClass }: Class): string | null {
+	if (superClass?.type === 'Literal' && superClass.value === null)
+		return 'a class that extends `null`';
+	for (const item of body.body) {
+		if (isTypeOnlyMember(item)) continue;
+		if (
+			item.type !== 'MethodDefinition' &&
+			item.type !== 'PropertyDefinition' &&
+			item.type !== 'StaticBlock'
+		)
+			return `a class member \`${item.type}\``;
+		if (item.type === 'StaticBlock' || item.key.type !== 'PrivateIdentifier') continue;
+		if (item.type === 'MethodDefinition') return 'a private method or accessor';
+		if (item.static) return 'a static private field';
 	}
 	let stop: string | null = null;
-	const scan = (value: Node): void => {
-		if (stop) return;
-		const target = (value.argument ?? value.left) as Node | undefined;
-		const privateTarget = target?.type === 'MemberExpression' && isPrivate(target.property);
-		if (privateTarget && value.type === 'UpdateExpression') stop = 'a `++` or `--` on a private field';
-		else if (
-			privateTarget &&
-			value.type === 'AssignmentExpression' &&
-			value.operator !== '=' &&
-			!SIMPLE_RECEIVERS.has(String((target!.object as Node).type))
-		)
-			stop = 'an update in place of a private field of a computed object';
-		else if (value.type === 'AssignmentExpression' && (value.left as Node).type === 'MemberExpression' && ((value.left as Node).object as Node).type === 'Super')
-			stop = 'an assignment to a `super` property';
-		for (const child of children(value)) scan(child);
-	};
-	scan(classNode.body as Node);
+	walk(body, {
+		enter(node, path) {
+			if (node.type === 'UpdateExpression' && isPrivateMember(node.argument))
+				stop = 'a `++` or `--` on a private field';
+			else if (node.type === 'AssignmentExpression') {
+				const { left, operator } = node;
+				// A receiver read twice by an in-place update has to give the same object both times, with no effect of its own.
+				if (
+					operator !== '=' &&
+					isPrivateMember(left) &&
+					left.object.type !== 'ThisExpression' &&
+					left.object.type !== 'Identifier'
+				)
+					stop = 'an update in place of a private field of a computed object';
+				else if (isSuperMember(left)) stop = 'an assignment to a `super` property';
+			}
+			if (stop) path.stop();
+		},
+	});
 	return stop;
 }
 
-/** `this` in `body` (not inside a function that has its own) becomes `self`; `super(...)`, `super.x` and `return` as the derived constructor means them. */
-function rewriteConstructor(value: Node, self: AnyNode, superCall: (args: AnyNode[]) => AnyNode, home: AnyNode): Node {
-	const visit = (current: Node, inFunction: boolean): Node => {
-		if (current.type === 'ThisExpression') return self as Node;
-		if (current.type === 'CallExpression' && (current.callee as Node).type === 'Super')
-			return superCall((current.arguments as AnyNode[]).map((arg) => visit(arg as Node, inFunction))) as Node;
-		if (current.type === 'CallExpression' && isSuperMember(current.callee as Node)) {
-			const callee = current.callee as Node;
-			const got = reflectGet(home, superKey(callee, (key) => visit(key, inFunction)), self);
-			return call(member(got, 'call'), [self, ...(current.arguments as AnyNode[]).map((arg) => visit(arg as Node, inFunction))]) as Node;
+/** What `this` and `super` mean where code of a class runs once lowered. */
+type ClassCode = {
+	readonly self: Expression;
+	/** Where `super.x` is read from, with `self` as the receiver. */
+	readonly home: Expression;
+	/** What `super(...)` does, in a derived constructor: there a `return` without a value gives `self`. */
+	readonly superCall?: (args: Argument[]) => Expression;
+};
+
+/** `this`, `super.x`, `super.m()` and `super(...)` as lowered code writes them, not inside a function that has its own. */
+function rewriteClassCode<T extends Node>(root: T, { home, self, superCall }: ClassCode): T {
+	const bareReturns = new Set(
+		superCall && root.type === 'BlockStatement'
+			? ownReturns(root).filter(({ argument }) => !argument)
+			: [],
+	);
+	const parentValue = ({ property, computed }: MemberExpression) =>
+		callNode(member(id('Reflect'), 'get'), [
+			home,
+			property.type === 'PrivateIdentifier' || (!computed && property.type === 'Identifier')
+				? literalNode(property.name)
+				: visit(property),
+			self,
+		]);
+	const visit = <N extends Node>(node: N): N => rewritten(node) as N;
+	const rewritten = (node: Node): Node => {
+		if (node.type === 'ThisExpression') return self;
+		if (node.type === 'CallExpression') {
+			if (superCall && node.callee.type === 'Super') return superCall(node.arguments.map(visit));
+			if (isSuperMember(node.callee))
+				return callNode(member(parentValue(node.callee), 'call'), [
+					self,
+					...node.arguments.map(visit),
+				]);
 		}
-		if (isSuperMember(current)) return reflectGet(home, superKey(current, (key) => visit(key, inFunction)), self) as Node;
-		if (!inFunction && current.type === 'ReturnStatement' && current.argument == null) return node({ type: 'ReturnStatement', argument: self }) as Node;
-		if (isFunction(current)) return current;
-		const copy: Record<string, unknown> = {};
-		const inner = inFunction || current.type === 'ArrowFunctionExpression';
-		for (const [key, child] of Object.entries(current)) {
-			if (Array.isArray(child)) copy[key] = child.map((item) => (item && typeof item === 'object' && 'type' in item ? visit(item as Node, inner) : item));
-			else copy[key] = child && typeof child === 'object' && 'type' in child ? visit(child as Node, inner) : child;
-		}
-		return copy as Node;
+		if (isSuperMember(node)) return parentValue(node);
+		if (node.type === 'ReturnStatement' && bareReturns.has(node)) return returnStatementNode(self);
+		const hasOwnThis = node.type === 'FunctionExpression' || node.type === 'FunctionDeclaration';
+		return hasOwnThis && node !== root ? node : mapEveryChild(node, visit);
 	};
-	return visit(value, false);
+	return visit(root);
 }
-
-const isSuperMember = (value: Node): boolean => value.type === 'MemberExpression' && (value.object as Node).type === 'Super';
-const superKey = (value: Node, map: (key: Node) => Node): AnyNode =>
-	value.computed === true ? map(value.property as Node) : literal(String((value.property as Node).name));
-
-/** `super.x` and `super.m()` in a method: read from `home` with `this` as the receiver. */
-function rewriteSuperInMethod(value: Node, home: AnyNode): Node {
-	const self = node({ type: 'ThisExpression' });
-	const visit = (current: Node): Node => {
-		if (current.type === 'CallExpression' && isSuperMember(current.callee as Node)) {
-			const got = reflectGet(home, superKey(current.callee as Node, visit), self);
-			return call(member(got, 'call'), [self, ...(current.arguments as AnyNode[]).map((arg) => visit(arg as Node))]) as Node;
-		}
-		if (isSuperMember(current)) return reflectGet(home, superKey(current, visit), self) as Node;
-		if (isFunction(current) && current !== value) return current;
-		const copy: Record<string, unknown> = {};
-		for (const [key, child] of Object.entries(current)) {
-			if (Array.isArray(child)) copy[key] = child.map((item) => (item && typeof item === 'object' && 'type' in item ? visit(item as Node) : item));
-			else copy[key] = child && typeof child === 'object' && 'type' in child ? visit(child as Node) : child;
-		}
-		return copy as Node;
-	};
-	return visit(value);
-}
-
-// A receiver read twice by an in-place update has to give the same object both times, with no effect of its own.
-const SIMPLE_RECEIVERS = new Set(['ThisExpression', 'Identifier']);
-const LOGICAL_ASSIGNMENTS: Readonly<Record<string, string>> = { '??=': '??', '||=': '||', '&&=': '&&' };
 
 /** `o.#x`, `o.#x = v`, `o.#x op= v` and `#x in o` for the class's own private fields: its WeakMaps, through two checking helpers. */
-function rewritePrivate(value: Node, maps: ReadonlyMap<string, string>): Node {
-	const visit = (current: Node): Node => {
-		if (current.type === 'AssignmentExpression') {
-			const left = current.left as Node;
-			if (left.type === 'MemberExpression' && isPrivate(left.property) && maps.has(privateName(left.property))) {
-				const receiver = visit(left.object as Node);
-				const map = id(maps.get(privateName(left.property))!);
-				const right = visit(current.right as Node);
-				const operator = String(current.operator);
-				if (operator === '=') return call(id('__privateSet'), [receiver, map, right]) as Node;
-				const read = call(id('__privateGet'), [receiver, map]);
-				const logical = LOGICAL_ASSIGNMENTS[operator];
-				if (logical)
-					return node({ type: 'LogicalExpression', operator: logical, left: read, right: call(id('__privateSet'), [receiver, map, right]) }) as Node;
-				return call(id('__privateSet'), [
-					receiver,
-					map,
-					node({ type: 'BinaryExpression', operator: operator.slice(0, -1), left: read, right }),
-				]) as Node;
+function rewritePrivate(root: Class, maps: ReadonlyMap<string, string>): Class {
+	const mapOf = (key: Node) => {
+		const map = key.type === 'PrivateIdentifier' ? maps.get(key.name) : undefined;
+		return map ? id(map) : null;
+	};
+	const visit = <N extends Node>(node: N): N => rewritten(node) as N;
+	const rewritten = (node: Node): Node => {
+		if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
+			const { left, operator } = node;
+			const map = mapOf(left.property);
+			if (map) {
+				const receiver = visit(left.object);
+				const right = visit(node.right);
+				const set = (value: Expression) =>
+					callNode(id('__privateSet'), [receiver, map, value]);
+				if (operator === '=') return set(right);
+				const current = callNode(id('__privateGet'), [receiver, map]);
+				return operator === '??=' || operator === '||=' || operator === '&&='
+					? compoundValueNode(operator, current, set(right))
+					: set(compoundValueNode(operator, current, right));
 			}
 		}
-		if (current.type === 'MemberExpression' && isPrivate(current.property) && maps.has(privateName(current.property)))
-			return call(id('__privateGet'), [visit(current.object as Node), id(maps.get(privateName(current.property))!)]) as Node;
-		if (current.type === 'BinaryExpression' && current.operator === 'in' && isPrivate(current.left) && maps.has(privateName(current.left)))
-			return call(member(id(maps.get(privateName(current.left))!), 'has'), [visit(current.right as Node)]) as Node;
-		const copy: Record<string, unknown> = {};
-		for (const [key, child] of Object.entries(current)) {
-			if (Array.isArray(child)) copy[key] = child.map((item) => (item && typeof item === 'object' && 'type' in item ? visit(item as Node) : item));
-			else copy[key] = child && typeof child === 'object' && 'type' in child ? visit(child as Node) : child;
+		if (node.type === 'MemberExpression') {
+			const map = mapOf(node.property);
+			if (map) return callNode(id('__privateGet'), [visit(node.object), map]);
 		}
-		return copy as Node;
+		if (node.type === 'BinaryExpression' && node.operator === 'in') {
+			const map = mapOf(node.left);
+			if (map) return callNode(member(map, 'has'), [visit(node.right)]);
+		}
+		return mapEveryChild(node, visit);
 	};
-	return visit(value);
+	return visit(root);
 }
 
+/** Throws as the web does unless `o`'s class declared the private field `m` holds. */
+const declaredCheck = (action: string) =>
+	ifStatementNode(
+		unaryNode('!', callNode(member(id('m'), 'has'), [id('o')])),
+		throwTypeError(`Cannot ${action} an object whose class did not declare it`),
+	);
 const PRIVATE_HELPERS = [
-	node({
-		type: 'FunctionDeclaration',
-		id: id('__privateGet'),
-		async: false,
-		generator: false,
-		params: [id('o'), id('m')],
-		body: block([
-			node({
-				type: 'IfStatement',
-				test: node({ type: 'UnaryExpression', operator: '!', prefix: true, argument: call(member(id('m'), 'has'), [id('o')]) }),
-				consequent: node({ type: 'ThrowStatement', argument: node({ type: 'NewExpression', callee: id('TypeError'), arguments: [literal('Cannot read private member from an object whose class did not declare it')] }) }),
-				alternate: null,
-			}),
-			node({ type: 'ReturnStatement', argument: call(member(id('m'), 'get'), [id('o')]) }),
-		]),
-	}),
-	node({
-		type: 'FunctionDeclaration',
-		id: id('__privateSet'),
-		async: false,
-		generator: false,
-		params: [id('o'), id('m'), id('v')],
-		body: block([
-			node({
-				type: 'IfStatement',
-				test: node({ type: 'UnaryExpression', operator: '!', prefix: true, argument: call(member(id('m'), 'has'), [id('o')]) }),
-				consequent: node({ type: 'ThrowStatement', argument: node({ type: 'NewExpression', callee: id('TypeError'), arguments: [literal('Cannot write private member to an object whose class did not declare it')] }) }),
-				alternate: null,
-			}),
-			statement(call(member(id('m'), 'set'), [id('o'), id('v')])),
-			node({ type: 'ReturnStatement', argument: id('v') }),
-		]),
-	}),
+	functionDeclarationNode(
+		'__privateGet',
+		['o', 'm'],
+		[
+			declaredCheck('read private member from'),
+			returnStatementNode(callNode(member(id('m'), 'get'), [id('o')])),
+		],
+	),
+	functionDeclarationNode(
+		'__privateSet',
+		['o', 'm', 'v'],
+		[
+			declaredCheck('write private member to'),
+			expressionStatementNode(callNode(member(id('m'), 'set'), [id('o'), id('v')])),
+			returnStatementNode(id('v')),
+		],
+	),
 ];
+
+/** `constructor(...args) { super(...args); }`, which a derived class without a constructor has. */
+const passingConstructor = (): FunctionExpression =>
+	functionNode(
+		[b.RestElement({ argument: id('args') })],
+		[
+			expressionStatementNode(
+				b.CallExpression({ callee: b.Super({}), arguments: [spreadNode(id('args'))] }),
+			),
+		],
+	);
 
 /**
  * A class as constructor functions and prototypes, with the web's meaning: `new` required, fields defined on the instance
@@ -204,129 +238,156 @@ const PRIVATE_HELPERS = [
  * receiver, static members inherited, computed keys evaluated once in order, private fields in per-class WeakMaps, and
  * static fields and blocks run with the class as `this`. Call only when `classLoweringStop` is null.
  */
-export function lowerClass(original: Node): AnyNode {
-	const name = (original.id as Node | null)?.name as string | undefined;
+export function lowerClass(original: Class): Expression | VariableDeclaration {
+	const name = original.id?.name;
 	const self = id(name ?? '__class');
-	const derived = original.superClass != null;
-	const base = id('__base');
-	const items = members(original);
-	const prelude: AnyNode[] = [];
+	const base = original.superClass && id('__base');
+	const prelude: Statement[] = [];
 	const maps = new Map<string, string>();
-	for (const item of items)
-		if (item.type === 'PropertyDefinition' && isPrivate(item.key)) {
-			const map = `__private_${privateName(item.key)}`;
-			maps.set(privateName(item.key), map);
-			prelude.push(declare(map, node({ type: 'NewExpression', callee: id('WeakMap'), arguments: [] })));
+	for (const item of membersOf(original))
+		if (item.type === 'PropertyDefinition' && item.key.type === 'PrivateIdentifier') {
+			const map = `__private_${item.key.name}`;
+			maps.set(item.key.name, map);
+			prelude.push(declarationNode('var', map, newNode(id('WeakMap'), [])));
 		}
 	if (maps.size > 0) prelude.push(...PRIVATE_HELPERS);
-	const classNode = maps.size > 0 ? rewritePrivate(original, maps) : original;
-	const all = members(classNode);
-	let keyCount = 0;
-	const keys = new Map<Node, AnyNode>();
+	const all = membersOf(maps.size > 0 ? rewritePrivate(original, maps) : original);
+
+	const keys = new Map<LoweredMember, Expression>();
+	let computedKeys = 0;
 	for (const item of all) {
-		if (item.type === 'StaticBlock' || isPrivate(item.key) || (item.type === 'MethodDefinition' && item.kind === 'constructor')) continue;
-		if (item.computed === true) {
-			const key = `__key${keyCount++}`;
-			prelude.push(declare(key, item.key as AnyNode));
-			keys.set(item, id(key));
-		} else {
-			const key = item.key as Node;
-			keys.set(item, literal(key.type === 'Identifier' ? String(key.name) : (key.value as string | number)));
-		}
+		if (item.type === 'StaticBlock' || item.key.type === 'PrivateIdentifier') continue;
+		if (item.type === 'MethodDefinition' && item.kind === 'constructor') continue;
+		const { computed, key } = item;
+		if (computed) {
+			const local = `__key${computedKeys++}`;
+			prelude.push(declarationNode('var', local, key));
+			keys.set(item, id(local));
+		} else
+			keys.set(
+				item,
+				key.type === 'Identifier'
+					? literalNode(key.name)
+					: key.type === 'Literal' &&
+						  (typeof key.value === 'string' || typeof key.value === 'number')
+						? literalNode(key.value)
+						: key,
+			);
 	}
-	const prototypeHome = derived ? member(base, 'prototype') : member(id('Object'), 'prototype');
-	const staticHome = derived ? base : member(id('Function'), 'prototype');
-	const fieldInits = (target: AnyNode): AnyNode[] =>
-		all
-			.filter((item) => item.type === 'PropertyDefinition' && item.static !== true)
-			.map((item) => {
-				const value = (item.value as AnyNode | null) ?? node({ type: 'UnaryExpression', operator: 'void', prefix: true, argument: literal(0) });
-				if (isPrivate(item.key)) return call(member(id(maps.get(privateName(item.key))!), 'set'), [target, value]);
-				return call(member(id('Object'), 'defineProperty'), [
-					target,
-					keys.get(item)!,
-					object([['value', value], ['writable', literal(true)], ['enumerable', literal(true)], ['configurable', literal(true)]]),
-				]);
-			});
-	const ctorMember = all.find((item) => item.type === 'MethodDefinition' && item.kind === 'constructor');
-	const ctorFunction = ctorMember?.value as Node | undefined;
-	const newCheck = node({
-		type: 'IfStatement',
-		test: node({ type: 'UnaryExpression', operator: '!', prefix: true, argument: node({ type: 'MetaProperty', meta: id('new'), property: id('target') }) }),
-		consequent: node({
-			type: 'ThrowStatement',
-			argument: node({ type: 'NewExpression', callee: id('TypeError'), arguments: [literal(`Class constructor ${name ?? 'anonymous'} cannot be invoked without 'new'`)] }),
-		}),
-		alternate: null,
-	});
-	let params: AnyNode[];
-	let body: AnyNode[];
-	if (!derived) {
-		params = (ctorFunction?.params as AnyNode[]) ?? [];
-		body = [newCheck, ...fieldInits(node({ type: 'ThisExpression' })).map(statement), ...(((ctorFunction?.body as Node | undefined)?.body as AnyNode[]) ?? [])];
-	} else {
-		const instance = id('__self');
-		const own = ctorFunction ?? fn(null, [node({ type: 'RestElement', argument: id('args') })], [
-			statement(call(node({ type: 'Super' }), [node({ type: 'SpreadElement', argument: id('args') })])),
-		]);
-		params = own.params as AnyNode[];
-		const home = member(base, 'prototype');
-		const unreachable = (): AnyNode => {
-			throw new Error('super() inside a field initializer');
-		};
-		// Fields run once super() returns: their `this` is the instance super() made.
-		const fields = fieldInits(instance).map((init) => rewriteConstructor(init as Node, instance, unreachable, home));
-		const superCall = (args: AnyNode[]): AnyNode =>
-			node({
-				type: 'SequenceExpression',
-				expressions: [
-					node({
-						type: 'AssignmentExpression',
-						operator: '=',
-						left: instance,
-						right: call(member(id('Reflect'), 'construct'), [base, node({ type: 'ArrayExpression', elements: args }), node({ type: 'MetaProperty', meta: id('new'), property: id('target') })]),
-					}),
-					...fields,
-					instance,
-				],
-			});
-		const rewritten = rewriteConstructor(own.body as Node, instance, superCall, home);
-		body = [newCheck, declare('__self', node({ type: 'UnaryExpression', operator: 'void', prefix: true, argument: literal(0) })), ...(rewritten.body as AnyNode[]), node({ type: 'ReturnStatement', argument: instance })];
-	}
-	const constructorDeclaration = node({ type: 'FunctionDeclaration', id: self, async: false, generator: false, params, body: block(body) });
-	const after: AnyNode[] = [];
-	if (derived) {
-		after.push(statement(call(member(id('Object'), 'setPrototypeOf'), [member(self, 'prototype'), member(base, 'prototype')])));
-		after.push(statement(call(member(id('Object'), 'setPrototypeOf'), [self, base])));
-	}
+
+	const prototypeHome = member(base ?? id('Object'), 'prototype');
+	const staticHome = base ?? member(id('Function'), 'prototype');
+	const fieldsOn = (target: Expression): Expression[] =>
+		all.flatMap((item) => {
+			if (item.type !== 'PropertyDefinition' || item.static) return [];
+			const value = item.value ?? undefinedNode();
+			const map = item.key.type === 'PrivateIdentifier' && maps.get(item.key.name);
+			return map
+				? callNode(member(id(map), 'set'), [target, value])
+				: objectCall('defineProperty', [
+						target,
+						keys.get(item)!,
+						descriptor('value', value, FIELD),
+					]);
+		});
+
+	const written = all.find(
+		(item): item is MethodDefinition =>
+			item.type === 'MethodDefinition' && item.kind === 'constructor',
+	)?.value;
+	const newCheck = ifStatementNode(
+		unaryNode('!', newTarget()),
+		throwTypeError(`Class constructor ${name ?? 'anonymous'} cannot be invoked without 'new'`),
+	);
+	const own = written ?? (base ? passingConstructor() : functionNode([], []));
+	const ownBody = own.body ?? blockStatementNode([]);
+	const instance = id('__self');
+	const body: BodyStatement[] = !base
+		? [
+				newCheck,
+				...fieldsOn(b.ThisExpression({})).map(expressionStatementNode),
+				...ownBody.body,
+			]
+		: [
+				newCheck,
+				declarationNode('var', instance.name, undefinedNode()),
+				...rewriteClassCode(ownBody, {
+					self: instance,
+					home: prototypeHome,
+					superCall: (args) =>
+						b.SequenceExpression({
+							expressions: [
+								b.AssignmentExpression({
+									operator: '=',
+									left: instance,
+									right: callNode(member(id('Reflect'), 'construct'), [
+										base,
+										arrayNode(args),
+										newTarget(),
+									]),
+								}),
+								// Fields run once super() returns: their `this` is the instance super() made.
+								...fieldsOn(instance).map((field) =>
+									rewriteClassCode(field, { self: instance, home: prototypeHome }),
+								),
+								instance,
+							],
+						}),
+				}).body,
+				returnStatementNode(instance),
+			];
+
 	const prototype = member(self, 'prototype');
-	for (const item of all) {
-		if (item.type !== 'MethodDefinition' || item.kind === 'constructor') continue;
-		const target = item.static === true ? self : prototype;
-		const method = rewriteSuperInMethod(item.value as Node, item.static === true ? staticHome : prototypeHome);
-		const descriptor =
-			item.kind === 'get' || item.kind === 'set'
-				? object([[item.kind as string, method], ['enumerable', literal(false)], ['configurable', literal(true)]])
-				: object([['value', method], ['writable', literal(true)], ['enumerable', literal(false)], ['configurable', literal(true)]]);
-		after.push(defineProperty(target, keys.get(item)!, descriptor));
-	}
-	for (const item of all) {
+	const inherit = (child: Expression, parent: Expression) =>
+		expressionStatementNode(objectCall('setPrototypeOf', [child, parent]));
+	const define = (target: Expression, item: LoweredMember, described: Expression) =>
+		expressionStatementNode(
+			objectCall('defineProperty', [target, keys.get(item)!, described]),
+		);
+	const methods = all.flatMap((item) => {
+		if (item.type !== 'MethodDefinition' || item.kind === 'constructor') return [];
+		const method = rewriteClassCode(item.value as FunctionExpression, {
+			self: b.ThisExpression({}),
+			home: item.static ? staticHome : prototypeHome,
+		});
+		return define(
+			item.static ? self : prototype,
+			item,
+			item.kind === 'method'
+				? descriptor('value', method, { writable: true, enumerable: false, configurable: true })
+				: descriptor(item.kind, method, { enumerable: false, configurable: true }),
+		);
+	});
+	const statics = all.flatMap((item) => {
 		if (item.type === 'StaticBlock')
-			after.push(statement(call(member(fn(null, [], (item.body as AnyNode[]) ?? []), 'call'), [self])));
-		else if (item.type === 'PropertyDefinition' && item.static === true) {
-			const value = (item.value as AnyNode | null) ?? node({ type: 'UnaryExpression', operator: 'void', prefix: true, argument: literal(0) });
-			const computed = call(member(fn(null, [], [node({ type: 'ReturnStatement', argument: rewriteSuperInMethod(value as Node, staticHome) })]), 'call'), [self]);
-			after.push(defineProperty(self, keys.get(item)!, object([['value', computed], ['writable', literal(true)], ['enumerable', literal(true)], ['configurable', literal(true)]])));
-		}
-	}
-	const definition = node({
-		type: 'ParenthesizedExpression',
-		expression: fn(null, derived ? [base] : [], [...prelude, constructorDeclaration, ...after, node({ type: 'ReturnStatement', argument: self })]),
+			return expressionStatementNode(runOn(self, item.body));
+		if (item.type !== 'PropertyDefinition' || !item.static) return [];
+		const value = rewriteClassCode(item.value ?? undefinedNode(), {
+			self: b.ThisExpression({}),
+			home: staticHome,
+		});
+		return define(
+			self,
+			item,
+			descriptor('value', runOn(self, [returnStatementNode(value)]), FIELD),
+		);
 	});
-	const made = node({
-		type: 'ParenthesizedExpression',
-		expression: call(member(definition, 'call'), [node({ type: 'ThisExpression' }), ...(derived ? [original.superClass as AnyNode] : [])]),
+
+	const definition = b.ParenthesizedExpression({
+		expression: functionNode(base ? [base] : [], [
+			...prelude,
+			b.FunctionDeclaration({ id: self, params: own.params, body: blockStatementNode(body) }),
+			...(base ? [inherit(prototype, prototypeHome), inherit(self, base)] : []),
+			...methods,
+			...statics,
+			returnStatementNode(self),
+		]),
 	});
-	if (original.type === 'ClassExpression') return made;
-	return node({ type: 'VariableDeclaration', kind: 'var', declarations: [{ type: 'VariableDeclarator', id: self, init: made }] });
+	const made = b.ParenthesizedExpression({
+		expression: callNode(member(definition, 'call'), [
+			b.ThisExpression({}),
+			...(original.superClass ? [original.superClass] : []),
+		]),
+	});
+	return original.type === 'ClassExpression' ? made : declarationNode('var', self.name, made);
 }

@@ -1,6 +1,8 @@
+import { isIdentifierName } from 'yuku/utils';
+
 export function itemPathReadSource(base: string, path: readonly string[]): string {
 	const key = path[0];
-	if (path.length === 1 && key && isSafePropertyName(key)) return `${base}.${key}`;
+	if (path.length === 1 && key && isIdentifierName(key)) return `${base}.${key}`;
 	return `readMarklessPublicPath(${base}, ${JSON.stringify(path)})`;
 }
 
@@ -21,8 +23,4 @@ export function domNodePathExpression(base: string, path: readonly number[]): st
 export function samePath(left: readonly string[], right: readonly string[]): boolean {
 	if (left.length !== right.length) return false;
 	return left.every((segment, index) => segment === right[index]);
-}
-
-function isSafePropertyName(key: string): boolean {
-	return /^[$A-Z_a-z][$\w]*$/.test(key);
 }

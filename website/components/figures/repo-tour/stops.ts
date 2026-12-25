@@ -9,7 +9,7 @@ export const STOPS = [
 	{ name: 'router', path: 'packages/router/src/', files: ['route-manifest.ts', 'vite/runtime/create-server-entry.ts', 'navigate.ts'], says: 'The router matches /map to pages/map.tsrx and renders it on the server.' },
 	{ name: 'serializer', path: 'packages/serializer/src/', files: ['payload-scripts.ts', 'protocol-client.ts'], says: "The serializer writes the page's state next to its HTML." },
 	{ name: 'web', path: 'packages/web/src/', files: ['payload-resume.ts', 'event-resume.ts', 'render-to-stream.ts'], says: 'Web resumes the page on the first click, without running map.tsrx again.' },
-	{ name: 'runtime', path: 'packages/runtime/src/', files: ['graph.ts', 'graph-computed.ts', 'graph-scheduler.ts'], says: 'The runtime keeps pin up to date, and repaints only the spots that read it.' },
+	{ name: 'runtime', path: 'packages/runtime/src/', files: ['graph.ts', 'graph/computed.ts', 'graph/scheduler.ts'], says: 'The runtime keeps pin up to date, and repaints only the spots that read it.' },
 	{ name: 'browser', path: 'localhost:3000/map', files: [], says: 'The page is live: change pin, and only the heading repaints.' },
 ];
 
