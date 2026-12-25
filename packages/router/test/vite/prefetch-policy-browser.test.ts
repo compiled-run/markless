@@ -524,6 +524,25 @@ describe('intent', () => {
 		await s.page.close();
 	});
 
+	test('a mouse resting on a link also fetches the code its page names, a guess does not', async () => {
+		const s = await open({
+			answer: (path) => ({
+				body: `<head><link rel="modulepreload" href="/file-of-${path.slice(3)}.js"></head><main>${path}</main>${FRAGMENT_REGION_END}`,
+			}),
+		});
+		await s.measured(true);
+		await s.armed();
+		await expect.poll(s.allArrived).toBe(true);
+		expect(await s.paths()).toContain('/p/2');
+		await afterFrames(s.page);
+		expect(s.askedFiles).toEqual([]);
+		await s.page.hover('a[href="/p/2"]');
+		await expect.poll(() => s.askedFiles).toEqual(['/file-of-2.js']);
+		s.releaseFiles();
+		expect(s.errors).toEqual([]);
+		await s.page.close();
+	});
+
 	test("'fast' intent waits for a fast link; 'none' never fetches on hover or focus", async () => {
 		const fastOnly = await open({ prefetch: { intent: 'fast', idle: 'none' } });
 		await fastOnly.measured(false);

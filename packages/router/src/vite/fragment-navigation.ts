@@ -738,6 +738,12 @@ export function runFragmentNavigation(
 				if (link.hasAttribute(name)) preload.setAttribute(name, link.getAttribute(name)!);
 			d.head.append(preload);
 		}
+		// The code its page names for what this visit renders, which the route's own list does not hold.
+		for (const link of doc.head.querySelectorAll('link[rel="modulepreload"]')) {
+			const href = new URL(link.getAttribute('href')!, d.baseURI).href;
+			if (!arriving.has(href) && ![...d.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].some((own) => own.href === href))
+				startFile(href, { href }, following);
+		}
 	};
 	const parse = (url: string, text: string): FragmentFetched => {
 		const fetched = fragmentOf(url, text);
@@ -996,8 +1002,7 @@ export function runFragmentNavigation(
 			phase: speculative === 'idle' ? GUESS : WANTED,
 			result: undefined as unknown as Promise<FragmentFetched>,
 			want: () => {
-				if (entry.phase !== GUESS) return;
-				move(entry, WANTED);
+				if (entry.phase === GUESS) move(entry, WANTED);
 				entry.result.then(
 					(arrived) => arrived.doc,
 					() => {},
