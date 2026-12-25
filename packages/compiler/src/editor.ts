@@ -38,20 +38,22 @@ export function compileToVolarMappingsWithoutRecovery(
 	filename: string,
 	options: TsrxTypeServiceOptions = {},
 ): MarklessTsrxTypeServiceResult {
-	return marklessTsxFor(compileEditorSource(source, filename, options, false), source, filename);
+	return marklessTsxFor(compileEditorSource(source, filename, options, false), source, filename, false);
 }
 
 function marklessTsxFor(
 	selection: EditorSourceSelection,
 	source: string,
 	filename: string,
+	completeTypedTags = true,
 ): MarklessTsrxTypeServiceResult {
 	const result = selection.result;
 	// The TSRX tools read the tree at authored offsets, like the mappings, so a recovered tree's positions cross over here.
 	if (selection.source !== source)
 		moveTreeToAuthoredOffsets(result.sourceAst, selection.toAuthoredOffset);
 	addImportClauseInteriorMappings(result, source);
-	escapeMarkupTextLessThan(result);
+	const typedTagStarts = escapeMarkupTextLessThan(result);
+	if (completeTypedTags) for (const offset of typedTagStarts) completeTagNameAt(result, offset);
 	return {
 		...result,
 		cssMappings: result.cssMappings.map((mapping, index) => ({
@@ -136,6 +138,8 @@ export function compileEditorSource(
 					restoreTypedMemberAccess(compiled, edit.offset, edit.deletedText, source);
 				} else if (edit.deletedText === '@' && edit.replacement.trim() === '') {
 					mapRemovedConstructStart(compiled, edit.offset);
+				} else if (edit.deletedText === '<') {
+					completeTagNameAt(compiled, edit.offset);
 				}
 			}
 			return selectedSource(compiled, candidate.source, candidate.edits);
@@ -170,6 +174,7 @@ type AstNode = {
 	readonly start?: number;
 	readonly end?: number;
 	readonly specifiers?: readonly AstNode[];
+	readonly source?: AstNode;
 	readonly body?: readonly AstNode[];
 };
 
@@ -196,6 +201,10 @@ function addImportClauseInteriorMappings(
 		const namedSpecifiers = specifiers.filter(
 			(specifier) => specifier.type === 'ImportSpecifier',
 		);
+		if (namedSpecifiers.length === 0) {
+			mapEmptyImportBraces(compiled, source, declaration);
+			continue;
+		}
 		const rawFirst = namedSpecifiers[0];
 		const rawLast = namedSpecifiers.at(-1);
 		if (
@@ -248,18 +257,49 @@ function addImportClauseInteriorMappings(
 	}
 }
 
+// `import { }` has no specifier to map by, so its braces map beside the module name that follows them.
+function mapEmptyImportBraces(
+	compiled: MarklessTsrxTypeServiceResult,
+	source: string,
+	declaration: AstNode,
+): void {
+	const moduleName = declaration.source;
+	if (moduleName?.start === undefined || declaration.start === undefined) return;
+	const clause = /\{\s*\}(?=\s*from\s*$)/.exec(source.slice(declaration.start, moduleName.start));
+	if (!clause) return;
+	const moduleNameStart = moduleName.start;
+	const mapping = compiled.mappings.find(
+		(candidate) =>
+			candidate.sourceOffsets[0] <= moduleNameStart &&
+			candidate.sourceOffsets[0] + candidate.lengths[0] > moduleNameStart,
+	);
+	if (!mapping) return;
+	const sourceStart = declaration.start + clause.index;
+	const generatedStart = sourceStart + mapping.generatedOffsets[0] - mapping.sourceOffsets[0];
+	const length = clause[0].length;
+	if (compiled.code.slice(generatedStart, generatedStart + length) !== clause[0]) return;
+	compiled.mappings.push({
+		sourceOffsets: [sourceStart],
+		generatedOffsets: [generatedStart],
+		lengths: [length],
+		generatedLengths: [length],
+		data: { ...typedConstructStartData, customData: {} },
+	});
+}
+
 /**
  * A `<` that cannot open a tag is literal text in TSRX markup, but TSX has no such
  * rule and reads it as a malformed tag, so the emitted document would not parse.
  * Rewrite each one to the `&lt;` entity and move the mappings that follow along by
  * the three characters it adds - the same generated-code edit `restoreTypedMemberAccess`
- * makes for a dot.
+ * makes for a dot. Returns where each one is in the authored source.
  */
-function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): void {
+function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): number[] {
 	const textSpans = markupTextSpans(compiled.sourceAst);
-	if (textSpans.length === 0) return;
+	if (textSpans.length === 0) return [];
 
 	const positions = new Set<number>();
+	const authored = new Set<number>();
 	for (const mapping of compiled.mappings) {
 		const sourceStart = mapping.sourceOffsets[0];
 		const inText = textSpans.some(
@@ -274,6 +314,7 @@ function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): void
 		let index = generated.indexOf('<');
 		while (index !== -1) {
 			positions.add(generatedStart + index);
+			if (mapping.lengths[0] === mapping.generatedLengths[0]) authored.add(sourceStart + index);
 			index = generated.indexOf('<', index + 1);
 		}
 	}
@@ -288,6 +329,31 @@ function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): void
 			}
 		}
 	}
+	return [...authored];
+}
+
+/**
+ * A `<` typed on its own names no tag yet, so the emitted markup holds none to complete. It maps to
+ * the `<` of a tag after the module's code instead, where TypeScript offers the tag names in scope.
+ */
+function completeTagNameAt(compiled: MarklessTsrxTypeServiceResult, offset: number): void {
+	const mappings: TsrxCodeMapping[] = [];
+	for (const mapping of compiled.mappings) {
+		const start = mapping.sourceOffsets[0];
+		const end = start + mapping.lengths[0];
+		if (!mapping.data.completion || start > offset + 1 || end <= offset) mappings.push(mapping);
+		else mappings.push({ ...mapping, data: { ...mapping.data, completion: false } });
+	}
+	compiled.mappings = mappings;
+	const tag = '\n;< b/>;';
+	compiled.mappings.push({
+		sourceOffsets: [offset],
+		generatedOffsets: [compiled.code.length + tag.indexOf('<')],
+		lengths: [1],
+		generatedLengths: [1],
+		data: { ...typedConstructStartData, customData: {} },
+	});
+	compiled.code += tag;
 }
 
 function moveTreeToAuthoredOffsets(
@@ -433,6 +499,11 @@ function closeUnclosedTags(
 		const stop = openTagStop(recovered.source, fileName);
 		if (!stop) break;
 		let edits = recovered.edits;
+		if (stop.kind === 'nameless-tag') {
+			const removal = { offset: selectedOffsetToOriginal(stop.offset, edits), deletedText: '<', replacement: ' ' };
+			recovered = withRecoveryEdits(recovered, originalSource, [removal]);
+			continue;
+		}
 		for (const insertion of stopInsertions(stop).toSorted((left, right) => right.at - left.at))
 			edits = insertedAt(edits, insertion);
 		recovered = withRecoveryEdits({ source: recovered.source, edits: [] }, originalSource, edits);
@@ -446,7 +517,7 @@ type Insertion = {
 	readonly closesAuthoredTag?: true;
 };
 
-function stopInsertions(stop: OpenTagStop): Insertion[] {
+function stopInsertions(stop: Exclude<OpenTagStop, { kind: 'nameless-tag' }>): Insertion[] {
 	switch (stop.kind) {
 		case 'unended-opening-tag':
 			return [{ at: stop.offset, replacement: '/>' }];

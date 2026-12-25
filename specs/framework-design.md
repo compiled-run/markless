@@ -4,9 +4,7 @@ This file has been split into implementation-facing specs under
 [specs/framework](./framework/00-overview.md).
 
 After opening this index, read [00-overview.md](./framework/00-overview.md),
-then load only the ownership file relevant to the work in front of you. The
-pre-split full document is preserved at
-[archive/design-thread.md](./framework/archive/design-thread.md).
+then load only the ownership file relevant to the work in front of you.
 
 ## How To Use This File
 
@@ -20,30 +18,6 @@ Source order:
 1. Use this file to find the owning split spec.
 2. Read [00-overview.md](./framework/00-overview.md) for the product contract.
 3. Read the narrow split spec for the behavior being changed.
-4. Use [state.md](./state.md) only to answer what has already been completed in
-   this worktree.
-
-## Implementation State
-
-- [state.md](./state.md) tracks current implementation progress and caveats. It
-  is a progress ledger, not the behavior contract; the split framework specs
-  remain the source of truth.
-- The current worktree has begun production implementation, but product-level
-  completion must be checked in `state.md` and verified against the actual
-  source tree.
-- Use `state.md` to answer "what has been completed in this worktree?" Do not
-  infer completion from this design index alone.
-- Use the "Full Spec Implementation Distance" section in `state.md` for a
-  current gap summary before planning the next implementation slice.
-- Status entries in `state.md` should remain tied to concrete source files,
-  tests, or command output. If there is no current evidence, record the item as
-  remaining work instead of completed work.
-- Verification entries in `state.md` should state their scope. A narrow
-  formatting check, architecture scan, or focused unit test is useful evidence
-  only for the slice it actually covers.
-- Treat recorded verification as receipts from this worktree, not permanent
-  green status. Rerun the relevant command before using it to claim a current
-  implementation slice is still complete.
 
 ## Compiler Boundary
 
@@ -77,19 +51,13 @@ or reconciling a VDOM.
 - [07-diagnostics.md](./framework/07-diagnostics.md) — diagnostic shape,
   phases, and required user-facing errors.
 - [08-deferred-decisions.md](./framework/08-deferred-decisions.md) — accepted
-  deferred topics and high-level build order.
-- [09-compiler-module-split-plan.md](./framework/09-compiler-module-split-plan.md)
-  — concrete production compiler split target and migration order.
+  deferred topics.
 - [10-render-architecture.md](./framework/10-render-architecture.md) — public
   render shape, CSR/SSR architecture, browser resume, preload planning, and
   build integration.
 - [11-platform-organization.md](./framework/11-platform-organization.md) —
   web, mobile, desktop package boundaries, platform-owned adapters, and deferred
   `@markless/core/ui`.
-- [13-resume-cache.md](./framework/13-resume-cache.md) — resume cache:
-  refresh-stable boundaries via persisted settled snapshots — parked by the
-  owner 2026-11-07; the design is kept, the code lives only on branch
-  `proto/resume-cache`.
 - [15-static-assets.md](./framework/15-static-assets.md): images, fonts,
   sounds and data files as build facts, with hashed names, immutable caching
   and fetching ahead of need on web, one shared fact for iOS and Android, and
