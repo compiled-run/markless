@@ -1,4 +1,10 @@
-import { asNodes, isNode, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	isFunctionNode,
+	isNode,
+	unwrapTypeAssertion,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import {
 	graphBindingMap,
@@ -403,14 +409,6 @@ function originSource(origin: Exclude<LocalOrigin, { readonly kind: 'plain' }>):
 	if (origin.kind === 'path') return origin.target;
 	if (origin.kind === 'element') return origin.collection;
 	return origin.source;
-}
-
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	);
 }
 
 function isReassigned(binding: Binding): boolean {

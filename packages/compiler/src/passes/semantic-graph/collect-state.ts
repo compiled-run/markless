@@ -2,6 +2,7 @@ import {
 	asNodes,
 	childNodes,
 	getIdentifierName,
+	isFunctionExpressionNode,
 	unwrapTypeAssertion,
 	walkNode,
 	type AnyNode,
@@ -157,7 +158,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 			});
 		}
 
-		if (isFunctionValue(init)) {
+		if (isFunctionExpressionNode(init)) {
 			state.graph.localBindings.push({
 				name,
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
@@ -1450,7 +1451,7 @@ function unsupportedLocalBindingKind(
 ): SemanticLocalBinding['kind'] | null {
 	const binding = aliasedLocalBinding(node, state);
 	if (binding) return binding.kind;
-	if (isFunctionValue(node)) return 'function';
+	if (isFunctionExpressionNode(node)) return 'function';
 	if (isClassInstanceValue(node, state.semantic)) return 'class-instance';
 	if (isDomNodeValue(node)) return 'dom-node';
 	if (isNonSerializableConstantValue(node, state)) return 'non-serializable-constant';
@@ -1512,10 +1513,6 @@ function localBindingReferenceName(node: AnyNode): string | null {
 	if (!name) return null;
 
 	return name.startsWith('...') ? name.slice(3) : name;
-}
-
-function isFunctionValue(node: AnyNode): boolean {
-	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
 }
 
 /**
@@ -1617,7 +1614,7 @@ function containsNonSerializableConstantValue(
 		return containsNonSerializableConstantValue(node.argument as AnyNode | undefined, state);
 	}
 	if (aliasedLocalBinding(node, state)) return true;
-	if (isFunctionValue(node) || isClassInstanceValue(node, state.semantic) || isDomNodeValue(node))
+	if (isFunctionExpressionNode(node) || isClassInstanceValue(node, state.semantic) || isDomNodeValue(node))
 		return true;
 
 	return isNonSerializableConstantValue(node, state);

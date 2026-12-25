@@ -1,6 +1,13 @@
 import { isEventAttribute } from '../../ast/events.ts';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
-import { asNodes, childNodes, getIdentifierName, walkNode, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	isFunctionNode,
+	walkNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import {
@@ -562,14 +569,6 @@ function isEmptyGuardReturnArgument(node: AnyNode | undefined): boolean {
 		(node.type === 'Literal' && node.value === null) ||
 		node.type === 'NullLiteral' ||
 		(node.type === 'Identifier' && node.name === 'undefined')
-	);
-}
-
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'ArrowFunctionExpression'
 	);
 }
 
