@@ -1,10 +1,16 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
+import { deferred } from '../back-revalidate/support.ts';
+import { load } from './poll-load.ts';
 import { PollThroughNestedProps } from './poll-nested-props.tsrx';
 import { PollThroughProp } from './poll-prop.tsrx';
 
 // A callback prop called through capture-slot dispatch is loud unless a repeating timer's tick calls it.
-afterEach(() => cleanup());
+afterEach(() => {
+	cleanup();
+	load.held = undefined;
+	document.querySelector(REGION)?.remove();
+});
 
 const poll = { timeout: 5_000, interval: 5 };
 const REGION = '[data-markless-announcer]';
@@ -63,19 +69,28 @@ function listen() {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const numberOf = (container: ParentNode, selector: string) => Number(text(container, selector));
 
+// Holds the refresh until the busy line is said, so the line never races the load.
+async function refreshesLoudly(container: ParentNode, send: () => void) {
+	const said = listen();
+	const held = deferred<void>();
+	load.held = held.promise;
+	send();
+	await expect.poll(() => busy(container, '[data-orders]'), poll).toBe(true);
+	expect(text(container, '[data-orders]'), 'the kept value stays while busy').toBe('100');
+	await expect.poll(() => document.querySelector(REGION)?.textContent, poll).toBe('Updating…');
+	held.resolve();
+	await expect.poll(() => text(container, '[data-orders]'), poll).toBe('101');
+	await expect.poll(() => busy(container, '[data-orders]'), poll).toBe(false);
+	await expect.poll(() => document.querySelector(REGION)?.textContent, poll).toBe('Updated');
+	return said();
+}
+
 async function loudRefreshScenario(screen: Screen, button = '[data-refresh]') {
 	const container = await mounted(screen);
 	await expect.poll(() => text(container, '[data-orders]'), poll).toBe('100');
 
-	const said = listen();
-	click(container, button);
-	await expect.poll(() => busy(container, '[data-orders]'), poll).toBe(true);
-	expect(text(container, '[data-orders]'), 'the kept value stays while busy').toBe('100');
-	await expect.poll(() => text(container, '[data-orders]'), poll).toBe('101');
-	await expect.poll(() => busy(container, '[data-orders]'), poll).toBe(false);
-	await expect.poll(() => document.querySelector(REGION)?.textContent, poll).toBe('Updated');
 	expect(
-		said(),
+		await refreshesLoudly(container, () => click(container, button)),
 		'a click calling the forwarded callback prop directly is loud',
 	).toEqual(['Updating…', 'Updated']);
 }
@@ -115,17 +130,12 @@ async function loudSocketScenario(screen: Screen) {
 	const container = await mounted(screen);
 	await expect.poll(() => text(container, '[data-orders]'), poll).toBe('100');
 
+	const connects = vi.spyOn(window, 'addEventListener');
 	click(container, '[data-connect]');
-	// Wait for the handler's one-off module load before dispatching once.
-	await wait(150);
-	const said = listen();
-	window.dispatchEvent(new Event('mock-socket-message'));
-	await expect.poll(() => busy(container, '[data-orders]'), poll).toBe(true);
-	expect(text(container, '[data-orders]'), 'the kept value stays while busy').toBe('100');
-	await expect.poll(() => text(container, '[data-orders]'), poll).toBe('101');
-	await expect.poll(() => busy(container, '[data-orders]'), poll).toBe(false);
-	await expect.poll(() => document.querySelector(REGION)?.textContent, poll).toBe('Updated');
-	expect(said(), 'the same callback prop invoked by a socket message is loud').toEqual(['Updating…', 'Updated']);
+	await expect.poll(() => connects.mock.calls.some(([type]) => type === 'mock-socket-message'), poll).toBe(true);
+	connects.mockRestore();
+	const said = await refreshesLoudly(container, () => window.dispatchEvent(new Event('mock-socket-message')));
+	expect(said, 'the same callback prop invoked by a socket message is loud').toEqual(['Updating…', 'Updated']);
 }
 
 test('CSR: the same forwarded callback prop invoked by a socket message is loud', async () => {

@@ -1,6 +1,6 @@
 import { computed, state } from '@markless/core';
 import History from './history.tsrx';
-import { loadEntries, loadRuns } from './load.ts';
+import { loadEntries, loadRuns, pressed } from './load.ts';
 import Summary from './summary.tsrx';
 
 export default function PolledPage() @{
@@ -14,7 +14,7 @@ export default function PolledPage() @{
 		return await loadRuns();
 	});
 	<main>
-		<button id="poll" onClick={() => polls++}>poll</button>
+		<button id="poll" onClick={() => { pressed(); polls++; }}>poll</button>
 		@try {
 			<article>
 				<Summary loadedAt={detail.loadedAt} runs={runs.count} />

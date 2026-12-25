@@ -2,7 +2,8 @@ import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import HistoryPage from './history-page.tsrx';
 import JobsPage from './jobs-page.tsrx';
-import { resetLoads, useChanged } from './load.ts';
+import { dispatchSpans } from '../../../web/src/event-current-target.ts';
+import { counts, resetLoads, useChanged } from './load.ts';
 import PolledPage from './polled-page.tsrx';
 
 // A nested keyed @for keeps its rows when the enclosing list is replaced by an equal or partly changed value.
@@ -11,6 +12,7 @@ afterEach(() => {
 	resetLoads();
 });
 
+const waits = { timeout: 5_000, interval: 10 };
 const lists = ['notes', 'tags'] as const;
 const pages = [
 	['SSR', 'a list over the row', () => renderSSR(JobsPage)],
@@ -49,7 +51,12 @@ async function watch(container: HTMLElement, button: '#same' | '#change') {
 	const batches: MutationRecord[][] = [];
 	const observer = new MutationObserver((records) => batches.push(records));
 	observer.observe(container, { childList: true, subtree: true });
+	const { presses, loads } = counts;
 	press(container, button);
+	// The first press loads its code: the watch starts once the handler ran and what it wrote is on the page.
+	await expect.poll(() => counts.presses, waits).toBe(presses + 1);
+	await expect.poll(() => dispatchSpans().size, waits).toBe(0);
+	if (container.querySelector('#poll')) await expect.poll(() => container.querySelector('p')?.textContent, waits).toBe(`${loads + 1}: 2 runs`);
 	for (let wait = 0; wait < 6; wait++) await new Promise((done) => setTimeout(done, 20));
 	batches.push(observer.takeRecords());
 	observer.disconnect();
