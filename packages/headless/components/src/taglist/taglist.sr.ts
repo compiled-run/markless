@@ -78,9 +78,10 @@ test('a removal reaches the live region the root always renders', async () => {
 	await expect.poll(() => region.textContent).toBe('alpha removed');
 });
 
-// The reader announces a live-region change one task after it observes it. Stopped and unmounted
-// in that gap, it used to walk the detached root and throw inside its own name lookup.
-test('a reader stopped with an announcement still queued throws nothing once the row unmounts', async () => {
+// The reader announces a live-region change one task after it observes it. Unmounted in that gap,
+// it walks the detached root and throws inside its own name lookup, so the driver's stop() has to
+// hold the unmount back until that announcement is out.
+test('stopping with an announcement still queued lets it finish before the row unmounts', async () => {
 	const thrown: unknown[] = [];
 	const record = (event: PromiseRejectionEvent) => {
 		event.preventDefault();
@@ -92,12 +93,10 @@ test('a reader stopped with an announcement still queued throws nothing once the
 		const scope = container as unknown as HTMLElement;
 		await sr.start(scope);
 		const region = scope.querySelector('output[aria-live]') as HTMLElement;
-		const unmounted = new Promise<void>((done) => {
+		const unmounted = new Promise<void>((done, fail) => {
 			const observer = new MutationObserver(() => {
 				observer.disconnect();
-				void sr.stop();
-				void cleanup();
-				done();
+				sr.stop().then(cleanup).then(done, fail);
 			});
 			observer.observe(region, { characterData: true, childList: true, subtree: true });
 		});
