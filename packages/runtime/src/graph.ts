@@ -272,6 +272,8 @@ export type RuntimeGraphWrite = {
 	readonly graphNodeId: string;
 	readonly path?: ReadonlyArray<string>;
 	readonly value: unknown;
+	/** The value of an expression, not of a state; a graph does not list the expressions of a component drawn later. */
+	readonly derived?: true;
 };
 
 export type RuntimeGraphSharedWrite = {
@@ -944,7 +946,8 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			const current = cells.get(write.graphNodeId);
 			// Map presence separates an unseeded node from one holding undefined; computeds
 			// carry no payload value, so their first derive to undefined must not read as a no-op.
-			const seeded = cells.has(write.graphNodeId);
+			// A state without an entry holds undefined.
+			const seeded = cells.has(write.graphNodeId) || !(write.derived || computedNodes.has(write.graphNodeId));
 			if (
 				!seeded ||
 				!(
@@ -1005,6 +1008,9 @@ export function createRuntimeGraph(input: RuntimeGraphInput): RuntimeGraph {
 			return true;
 		},
 		subscribe(subscription) {
+			// An @if that closed left its derived values `undefined`. What it draws as it opens again shows what
+			// that render worked out, so the next `undefined` one of them derives to is a change (see `write`).
+			if (cells.get(subscription.graphNodeId) === undefined) cells.delete(subscription.graphNodeId);
 			internals.addSubscription(subscription);
 			// Disposal contract: removed scopes unsubscribe their graph wiring
 			// (spec 01-tsrx-host-contract "branch scope disposal").
