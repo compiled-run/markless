@@ -124,8 +124,6 @@ export const NO_UNIT_TEST_PATHS: readonly string[] = [
 	'CLAUDE.md',
 	'.claude/skills/**',
 	'.codex/skills/**',
-	'.codex/config.toml',
-	'.mcp.json',
 ];
 
 /** Prose and editor settings: they select no test unless a graph edge or a disk reader below names them. */
