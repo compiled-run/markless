@@ -2105,9 +2105,9 @@ jobs:
                   bench=true
                   if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
                     changed=$(git diff --name-only "$base" HEAD)
-                    # Skip benchmarking only when every changed file is docs, specs or the docs site, none
+                    # Skip benchmarking only when every changed file is docs or the docs site, none
                     # of which the benchmark app is built from.
-                    if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(specs/|docs/|website/|\.claude/|\.codex/|LICENSE$|.*\.md$)'; then
+                    if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(docs/|website/|\.claude/|\.codex/|LICENSE$|.*\.md$)'; then
                       bench=false
                     fi
                   fi

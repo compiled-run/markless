@@ -477,7 +477,7 @@ describe('path rules', () => {
 		expect(
 			await select({ files }, [
 				'docs/ci-process.md',
-				'specs/12-arm-rendering.md',
+				'docs/specs/12-arm-rendering.md',
 				'CHANGELOG.md',
 				'packages/web/README.md',
 				'.agents/skills/x/SKILL.md',

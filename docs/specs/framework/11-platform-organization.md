@@ -228,7 +228,7 @@ references:
   same address with the same cookies would not, and a render that redirects
   answers only where it points. The page applies only an answer from the
   address it asked; when that address now redirects, the visitor goes there
-  instead (`specs/router/routing.md`, "Navigation"). The request code lives
+  instead (`docs/specs/router/routing.md`, "Navigation"). The request code lives
   in its own chunk that only pages with such a value load; a page without one
   builds byte for byte as before.
   - Shown only in a branch the browser opens: refused at build with
