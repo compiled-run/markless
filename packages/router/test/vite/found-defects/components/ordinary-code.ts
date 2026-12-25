@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { OrdinaryPage } from './ordinary-code/page.ts';
 import { textPlaces } from './ordinary-code/text-places.ts';
-import type { FoundDefects } from './shared-app.ts';
+import type { FoundDefects } from '../shared-app.ts';
 
 // Pages of ordinary code: what each shows, at load and after every press, is what plain JavaScript says it should.
 const pages: readonly OrdinaryPage[] = [...textPlaces];
