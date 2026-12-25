@@ -4,8 +4,13 @@ import {
 	type FieldProperty,
 	type FieldReads,
 } from '@markless/web/fns/field-properties';
-import { asNodes, getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
-import { isFunctionNode } from './handler-returns-promise.ts';
+import {
+	asNodes,
+	getIdentifierName,
+	isFunctionNode,
+	unwrapTypeAssertion,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import type { ModuleSemantics } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 

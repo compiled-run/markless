@@ -48,6 +48,14 @@ export function graphBindingMap(
 		) {
 			continue;
 		}
+		// An unscoped lookup reaches every store in the module; the reader's own name still wins.
+		if (
+			sharedDefinitionId === undefined &&
+			binding.sharedDefinitionId !== undefined &&
+			bindings.has(binding.name) &&
+			bindings.get(binding.name)!.sharedDefinitionId === undefined
+		)
+			continue;
 		bindings.set(binding.name, binding);
 	}
 
@@ -136,6 +144,9 @@ export function semanticAliasMap(
 
 	for (const alias of graph.aliases) {
 		if (!isInGraphScope(alias.sharedDefinitionId, sharedDefinitionId)) continue;
+		// A store's local names nothing in a component.
+		if (sharedDefinitionId === undefined && typeof componentName === 'string' && alias.sharedDefinitionId !== undefined)
+			continue;
 		if (
 			componentName !== undefined &&
 			alias.componentName !== undefined &&

@@ -1,5 +1,11 @@
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import {
+	asNodes,
+	childNodes,
+	getIdentifierName,
+	isFunctionExpressionNode,
+	type AnyNode,
+} from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleGraphInterfaceArtifact,
@@ -41,7 +47,8 @@ import {
 	unboundSharedCallDiagnostic,
 	unnamedSharedReturnDiagnostic,
 } from './diagnostics.ts';
-import { collectComputedBinding } from './collect-state.ts';
+import { collectComputedBinding,
+	enclosingFunctionLocals } from './collect-state.ts';
 import { collectExpressionReads, resolvedSymbolAt } from './collect-expressions.ts';
 import { getCallName, getFrameworkApiForCall, isFrameworkApiName } from './imports.ts';
 import { ownedModuleAst } from './shared-ast.ts';
@@ -2204,7 +2211,7 @@ function collectReturnedObjectProperties(input: {
 
 		const propertySource = expressionSource(property, input.state.source);
 
-		if (property.method === true || isFunctionValue(value)) {
+		if (property.method === true || isFunctionExpressionNode(value)) {
 			// A method is inlined into every handler that calls it, so every read
 			// in its body must resolve to a graph node. The generic walk only
 			// records reads at assignment sites, which leaves a method local
@@ -2213,6 +2220,7 @@ function collectReturnedObjectProperties(input: {
 			const facts = NATIVE_FACTS ? input.state.nativeFacts : null;
 			const nativeStatements = facts ? nativeCollectors(facts).handlerStatements(value as never) : undefined;
 			const globalNames = unboundReferenceNames(input.state, value);
+			const factoryLocals = enclosingFunctionLocals(value, input.state);
 			properties.push({
 				kind: 'method',
 				name,
@@ -2220,6 +2228,7 @@ function collectReturnedObjectProperties(input: {
 				sourceSpan: sourceSpan(property, input.state.filename),
 				...(value.async === true ? { async: true as const } : {}),
 				...(globalNames.length > 0 ? { globalNames } : {}),
+				...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 				...(nativeStatements
 					? { nativeStatements, parameters: nativeCollectors(facts!).parameterNames(value as never) }
 					: {}),
@@ -2363,11 +2372,6 @@ function objectPropertyKey(node: AnyNode | undefined): string | null {
 	if (typeof node.name === 'string') return node.name;
 	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
 	return null;
-}
-
-function isFunctionValue(node: AnyNode | undefined): boolean {
-	if (!node) return false;
-	return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
 }
 
 // `undefined as ((next: boolean) => void) | undefined` — the declaration form

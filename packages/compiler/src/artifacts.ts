@@ -643,6 +643,8 @@ export type SemanticGraphBinding = {
 	readonly functionSource?: string;
 	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
 	readonly writtenAt?: number;
+	/** A `shared()` computed only: names its function reads that are declared in the factory around it. */
+	readonly factoryLocals?: ReadonlyArray<string>;
 	/** Published shared() values only: the page asks its own address for this one after a save. */
 	readonly asksPage?: true;
 	// A synthetic computed spelling one run of text: inside @try it waits on its async inputs, not on itself.
@@ -1137,6 +1139,8 @@ export type SemanticSharedReturnProperty =
 			readonly async?: true;
 			/** Names the body reads that nothing in its own file binds, so they are globals wherever the body is copied. */
 			readonly globalNames?: ReadonlyArray<string>;
+			/** Names the body reads that are declared in the `shared()` factory around it. */
+			readonly factoryLocals?: ReadonlyArray<string>;
 			/** The method's body as statements and its parameter names, for native builds only (`nativeFacts`). */
 			readonly nativeStatements?: ReadonlyArray<SemanticHandlerStatement>;
 			readonly parameters?: ReadonlyArray<string>;
@@ -1439,6 +1443,8 @@ export type SemanticEvent = {
 	/** The handler is the component's own prop of this name, handed to the element as is (`onSubmit={props.onSave}`). */
 	readonly relayedPropName?: string;
 	readonly handlerParameters: ReadonlyArray<string>;
+	/** The element sits in a keyed row of the component that wrote it. */
+	readonly inKeyedRow?: true;
 	/** The inline handler's body as statements, for hosts that run handlers as data; absent for a named or relayed handler. */
 	readonly handlerStatements?: ReadonlyArray<SemanticHandlerStatement>;
 	readonly hasSyncPolicyCandidate: boolean;
@@ -1623,6 +1629,8 @@ export type SemanticStateWrite = {
 	readonly objectAssign?: true;
 	/** `target` is the path a function call writes below the state passed to it. */
 	readonly passedTo?: PassedStateWrite;
+	/** The target is in a browser object such as `document`, and nothing that could show it reads it. */
+	readonly unshownBrowserObject?: true;
 };
 
 /**
@@ -2995,6 +3003,7 @@ export type PlannedSymbol =
 			readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
+			readonly inlinedFactoryLocals?: ReadonlyArray<string>;
 			readonly order: number;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
@@ -3042,6 +3051,7 @@ export type PlannedSymbol =
 			readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
+			readonly inlinedFactoryLocals?: ReadonlyArray<string>;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
 			readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
@@ -3089,6 +3099,7 @@ export type PlannedSymbol =
 				readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
 				readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
+				readonly inlinedFactoryLocals?: ReadonlyArray<string>;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
 				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
@@ -3257,6 +3268,8 @@ export type CaptureAnalysisInput = {
 	readonly symbols?: SymbolResolverModuleInput['symbols'];
 	/** The flips a caller's changing prop runs, which read props by their branch record's routes. */
 	readonly callerOpened?: ReadonlySet<string>;
+	/** While one symbol's props are routed: see ExtractedCaptureSymbol. */
+	readonly inOwnRow?: true;
 };
 
 export type CaptureAnalysisDiagnostic = CompilerDiagnostic & {
@@ -3305,6 +3318,13 @@ export type CaptureSlotRoute =
 			readonly composerPath?: string;
 			// The callback names its own keyed bound row, which places itself by this many of the dispatching row's pieces.
 			readonly callbackRowPieces?: number;
+			// The callback was written in a keyed row and reads its component's own props or state: how many of the bound row's pieces lead to that component.
+			readonly writerPieces?: number;
+			// The row items the callback reads, when it is called from a row of the child's own, whose event brings only that row's.
+			readonly rowItems?: ReadonlyArray<{ readonly name: string; readonly rows: ReadonlyArray<RowLocalStep> }>;
+			// As a row-local route's: the edge whose rows those are, then its place on the bound row's path.
+			readonly rowEdgeId?: string;
+			readonly rowPiece?: number;
 	  }
 	| {
 			// A widget part invokes a callback slot on its shared instance. The family
@@ -3431,6 +3451,8 @@ export type ExtractedCaptureSymbol = {
 	// storage slot). A composing module that instance-scopes it must ask the
 	// runtime which space an id belongs to instead of prefixing the path.
 	readonly touchesPageSpaceGraph?: true;
+	/** A handler or callback in a keyed row of its own component: its event brings that row's item, and no item of a row around the component. */
+	readonly inOwnRow?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
 	readonly innerInstancePath?: string;
 	/** The same place as a bound row's pieces, for a composer whose edge sits in a keyed repeat. */

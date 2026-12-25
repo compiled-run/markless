@@ -53,7 +53,14 @@ import {
 	type ArmChildProp,
 	type ArmImportedInterfaces,
 } from './arm-child-content.ts';
-import { asNodes, getIdentifierName, isNode, walkNode, type AnyNode } from '../ast/nodes.ts';
+import {
+	asNodes,
+	getIdentifierName,
+	isFunctionNode,
+	isNode,
+	walkNode,
+	type AnyNode,
+} from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import {
 	asyncComputedGraphNodeIds,
@@ -379,6 +386,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 					),
 				),
 				elementHandleLocalNames(input.semanticGraph),
+				input.semanticGraph,
 			)
 				.filter(
 					(reference) =>
@@ -874,6 +882,8 @@ type UnresolvedGraphReference = {
 	 * advice.
 	 */
 	readonly moduleImport?: boolean;
+	/** Whether the name is a plain local of a `shared()` factory in this file. */
+	readonly factoryLocal?: boolean;
 	/**
 	 * The cross-module shared() method splice this name came out of.
 	 *
@@ -1027,7 +1037,12 @@ function unresolvedGraphReferences(
 	moduleDeclaredNames: ReadonlySet<string>,
 	moduleImportNames: ReadonlySet<string> = new Set(),
 	elementHandleNames: ReadonlySet<string> = new Set(),
+	semanticGraph?: SymbolModulesInput['semanticGraph'],
 ): ReadonlyArray<UnresolvedGraphReference> {
+	const functionLocals = new Set(
+		(semanticGraph?.localBindings ?? []).flatMap((binding) => (binding.componentName ? [] : [binding.name])),
+	);
+	const aliasNames = new Set((semanticGraph?.aliases ?? []).map((alias) => alias.name));
 	const anyCrossModuleInline = symbols.some(
 		(symbol) => crossModuleInlineOf(symbol) !== undefined,
 	);
@@ -1084,6 +1099,26 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
+		// A module binding of the same name hides the gap: the copy would read that one instead.
+		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
+			(name) =>
+				!functionLocals.has(name) &&
+				!graphNames.has(name) &&
+				!aliasNames.has(name) &&
+				!sharedInstanceNames.has(name) &&
+				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+		);
+		if (factoryLocals.length > 0)
+			return [
+				...allowlisted.filter(({ name }) => !factoryLocals.includes(name)),
+				...factoryLocals.map((name) => ({
+					symbolId: emitted.symbolId,
+					kind: emitted.kind,
+					name,
+					factoryLocal: true,
+				})),
+			];
+
 		// The inversion. For an ordinary symbol the allowlist above is the whole
 		// report, because every name the compiler could have dropped is a name this
 		// module declares. A symbol that adopted a body from another file breaks
@@ -1132,6 +1167,18 @@ function unresolvedGraphReferences(
 				.map((name) => mark(name, true)),
 		];
 	});
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function factoryLocalsOf(
+	symbol: PlannedSymbol | undefined,
+	semanticGraph: SymbolModulesInput['semanticGraph'],
+): ReadonlyArray<string> {
+	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
+		return symbol.inlinedFactoryLocals ?? [];
+	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
+	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
 /** The cross-module inline mark a planned symbol carries, if its kind can carry one. */
@@ -1313,6 +1360,7 @@ function unresolvedGraphReferenceDiagnostic(
 	// Highest precedence: the other three describe a name this file declares, and
 	// none of them is true of a name that arrived from another file.
 	if (reference.crossModuleInline) return sharedMethodCrossModuleDiagnostic(reference, where);
+	if (reference.factoryLocal === true) return factoryLocalReferenceDiagnostic(reference);
 	if (reference.rowLocal === true) return rowLocalReferenceDiagnostic(reference, where);
 	if (reference.sharedInstance === true)
 		return sharedInstanceReferenceDiagnostic(reference, where);
@@ -1337,6 +1385,26 @@ function unresolvedGraphReferenceDiagnostic(
 			},
 			{
 				message: `Or assign a shape the compiler already lowers: a direct read (\`${reference.name}.<field>\`), a field of the event (\`event.currentTarget.value\`), or that read passed straight to an imported or global call (\`Number(${reference.name}.<field>)\`).`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
+	};
+}
+
+function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
+	const name = reference.name;
+	return {
+		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
+		severity: 'error',
+		phase: 'public-render',
+		passId: 'symbol-modules',
+		artifactKeys: ['symbolModules'],
+		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
+		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		suggestions: [
+			{
+				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
@@ -1613,8 +1681,6 @@ type ArmRefusal = {
 	readonly escalatable?: boolean;
 	// What the browser runs instead, in the author's words: "the @try block it holds".
 	readonly runs?: string;
-	// Set when `runs` is an @if or @switch, which keeps nothing of its own.
-	readonly nestedBranch?: true;
 };
 
 type ArmPartsContext = {
@@ -1824,7 +1890,7 @@ function renderBranchArms(
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
 					const quiet =
-						(refusals.every((refusal) => refusal.nestedBranch) &&
+						(refusals.every((refusal) => refusal.runs !== undefined) &&
 							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
 						(site !== undefined &&
 							input.semanticGraph !== undefined &&
@@ -1832,7 +1898,7 @@ function renderBranchArms(
 							armsNeedTheTestedValue(site, input.semanticGraph));
 					if (!quiet)
 						diagnostics.push(
-							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
+							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id, site?.keywordSpan),
 						);
 				}
 			}
@@ -1911,13 +1977,13 @@ function armRenders(
 	});
 }
 
-// Whether an arm holds a component or a @try block at any depth: the only content that keeps something a new render loses.
+// Whether an arm holds a component at any depth: the only content that keeps something a new render loses.
 function armRunsComponents(
 	chunks: ReadonlyArray<SemanticMarkupChunk>,
 	armChunkIds: ReadonlyArray<string>,
 ): boolean {
 	for (const slot of armSlots(chunks, armChunkIds))
-		if (slot.kind === 'child-component' || slot.kind === 'async' || slot.kind === 'dynamic-host') return true;
+		if (slot.kind === 'child-component' || slot.kind === 'dynamic-host') return true;
 	return false;
 }
 
@@ -2007,6 +2073,7 @@ function refusedArmRendersInBrowserDiagnostic(
 	branch: RenderDataBranch,
 	refusals: ReadonlyArray<ArmRefusal>,
 	symbolId: string,
+	keywordSpan: SourceSpan | undefined,
 ): SymbolModulesDiagnostic {
 	const names = [
 		...new Set(refusals.flatMap((refusal) => /^<([^>]+)>/.exec(refusal.detail)?.[1] ?? [])),
@@ -2016,7 +2083,7 @@ function refusedArmRendersInBrowserDiagnostic(
 		kind: branch.kind,
 		testSource: branch.testSource,
 		shown: names,
-		span: refusals[0]?.span,
+		span: refusals.find((refusal) => refusal.span)?.span ?? keywordSpan,
 		symbolId,
 	});
 }
@@ -2104,9 +2171,9 @@ function renderChunkParts(
 		return null;
 	};
 	// This module's own render answers it; an imported child's content keeps refuse()'s answer.
-	const renderedHere = (detail: string, runs: string, nestedBranch?: true) => {
+	const renderedHere = (detail: string, runs: string) => {
 		if (!context.inline || child?.imported) return refuse(detail);
-		context.refusals?.push({ detail, escalatable: true, runs, ...(nestedBranch ? { nestedBranch } : {}) });
+		context.refusals?.push({ detail, escalatable: true, runs });
 		return null;
 	};
 	const chunk = (child?.chunks ?? renderData.chunks).find(
@@ -2375,7 +2442,6 @@ function renderChunkParts(
 				return renderedHere(
 					armSlotRefusalDetail(slot),
 					`the ${nested?.kind === 'switch' ? '@switch' : '@if'} it holds`,
-					true,
 				);
 			}
 			return refuse(armSlotRefusalDetail(slot));
@@ -7432,16 +7498,6 @@ function eventHandlerRewrite(
 	};
 }
 
-const FUNCTION_LIKE_NODE_TYPES: ReadonlySet<string> = new Set([
-	'ArrowFunctionExpression',
-	'FunctionExpression',
-	'FunctionDeclaration',
-]);
-
-function isFunctionLikeNode(node: AnyNode): boolean {
-	return FUNCTION_LIKE_NODE_TYPES.has(String(node.type));
-}
-
 // Nested bindings shadow component handles without changing the shared claim sets.
 function scopedEventHandlerRewrite(
 	fn: AnyNode,
@@ -7528,7 +7584,7 @@ function collectOwnScopeBindingNames(root: AnyNode, into: Set<string>): void {
 		}
 
 		const node = value as AnyNode;
-		if (isFunctionLikeNode(node)) {
+		if (isFunctionNode(node)) {
 			collectPatternNames(node.id, into);
 			continue;
 		}
@@ -7615,7 +7671,7 @@ function rewriteEventHandlerNode(
 		};
 	}
 
-	if (isFunctionLikeNode(node)) {
+	if (isFunctionNode(node)) {
 		const scoped = scopedEventHandlerRewrite(node, rewrite);
 		const rewritten = rewriteEventHandlerChildren(node, (child) =>
 			rewriteEventHandlerNode(child, node, scoped),
@@ -7694,7 +7750,7 @@ function containsOwnAwait(node: unknown): boolean {
 	if (Array.isArray(node)) return node.some((item) => containsOwnAwait(item));
 	if (!isNode(node)) return false;
 	if (node.type === 'AwaitExpression') return true;
-	if (isFunctionLikeNode(node)) return false;
+	if (isFunctionNode(node)) return false;
 
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
@@ -8017,7 +8073,7 @@ function rewriteCaptureArgumentNode(
 		};
 	}
 
-	const scoped = isFunctionLikeNode(node) ? scopedEventHandlerRewrite(node, rewrite) : rewrite;
+	const scoped = isFunctionNode(node) ? scopedEventHandlerRewrite(node, rewrite) : rewrite;
 	return rewriteEventHandlerChildren(node, (child) =>
 		rewriteCaptureArgumentNode(child, node, scoped),
 	);
@@ -8075,7 +8131,7 @@ const readsUpdated = (
 // An `await` or `yield` in the value itself, not in a function inside it: the read before it runs earlier than the write.
 function pausesOutsideFunctions(node: AnyNode): boolean {
 	if (node.type === 'AwaitExpression' || node.type === 'YieldExpression') return true;
-	if (isFunctionLikeNode(node)) return false;
+	if (isFunctionNode(node)) return false;
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
 		if (Array.isArray(child)) {
@@ -8144,7 +8200,7 @@ function replayedValueParts(
 		(node.type === 'CallExpression' && !callsAssignedStateMethod(node, target, rewrite))
 	)
 		return once(node, false);
-	const inside = insideFunction || isFunctionLikeNode(node);
+	const inside = insideFunction || isFunctionNode(node);
 	const iterated = node.type === 'ArrayExpression' || node.type === 'CallExpression' ? asNodes(node.type === 'ArrayExpression' ? node.elements : node.arguments) : [];
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
@@ -8245,7 +8301,7 @@ function readsAssignedState(
 	rewrite: EventHandlerRewrite,
 ): boolean {
 	if (isAssignedStateRead(node, target, rewrite)) return true;
-	if (isFunctionLikeNode(node)) return false;
+	if (isFunctionNode(node)) return false;
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;
 		if (key === 'property' && node.type === 'MemberExpression' && node.computed !== true) continue;
@@ -8974,7 +9030,7 @@ function containsWriteExpression(node: AnyNode): boolean {
 }
 
 function containsFunctionLikeNode(node: AnyNode): boolean {
-	if (isFunctionLikeNode(node)) return true;
+	if (isFunctionNode(node)) return true;
 
 	for (const [key, child] of Object.entries(node)) {
 		if (EVENT_WALK_IGNORED_KEYS.has(key)) continue;

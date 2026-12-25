@@ -203,7 +203,14 @@ function ssrAsyncRunnerSource(
 		}
 		const member = sourceMembers[0];
 		if (!member || entry.members.has(member)) continue;
-		entry.members.set(member, read(dependency.path));
+		// The authored expression reads the member's own fields itself, so the member is the whole value.
+		const readsFields = dependency.path
+			.slice(snapshotSegments)
+			.every((field, at) => field === sourceMembers[at + 1]);
+		entry.members.set(
+			member,
+			read(readsFields ? dependency.path.slice(0, snapshotSegments) : dependency.path),
+		);
 	}
 	const declarations = [...roots].flatMap(([name, entry]) => {
 		const members = [...entry.members].map(([key, read]) => `${JSON.stringify(key)}:${read}`);

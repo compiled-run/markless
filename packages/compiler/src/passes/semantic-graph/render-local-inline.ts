@@ -5,6 +5,7 @@ import {
 import {
 	childNodes,
 	getIdentifierName,
+	isFunctionNode,
 	unwrapTypeAssertion,
 	walkNode,
 	type AnyNode,
@@ -835,14 +836,6 @@ function classifyLocal(
 	)
 		return { kind: 'capture-owned' };
 	return declared;
-}
-
-function isFunctionNode(node: AnyNode): boolean {
-	return (
-		node.type === 'FunctionDeclaration' ||
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression'
-	);
 }
 
 function classifyDeclaration(
