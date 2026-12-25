@@ -1,5 +1,12 @@
-import type { AnyNode } from '../../ast/nodes.ts';
-import { asNodes, getIdentifierName, isNode } from '../../ast/nodes.ts';
+import type { CallExpression, Node, ObjectExpression } from 'yuku';
+import { is } from 'yuku/utils';
+import {
+	asNodes,
+	isFunctionExpressionNode,
+	ownReturns,
+	staticKey,
+	type FunctionNode,
+} from '../../ast/nodes.ts';
 import type { SemanticValueSet } from '../../artifacts.ts';
 
 const UNKNOWN: SemanticValueSet = { kind: 'unknown' };
@@ -8,45 +15,19 @@ const UNKNOWN: SemanticValueSet = { kind: 'unknown' };
 const KEEPS_ELEMENTS = new Set(['filter', 'slice', 'reverse', 'sort', 'toSorted', 'toReversed']);
 
 /** What a function can return: the union of its `return` arguments, or its expression body; unknown when none is known. */
-export function returnsOf(fn: AnyNode | undefined): SemanticValueSet {
-	if (!fn) return UNKNOWN;
-	if (fn.generator) return UNKNOWN;
-	const body = fn.body as AnyNode | undefined;
-	if (!body) return UNKNOWN;
+export function returnsOf(fn: FunctionNode | undefined): SemanticValueSet {
+	if (!fn?.body || fn.generator) return UNKNOWN;
+	const { body } = fn;
 	if (body.type !== 'BlockStatement') return valueSetOf(body);
-	const returned: SemanticValueSet[] = [];
-	const visit = (node: unknown): void => {
-		if (Array.isArray(node)) {
-			for (const child of node) visit(child);
-			return;
-		}
-		if (!isNode(node)) return;
-		if (
-			node.type === 'FunctionDeclaration' ||
-			node.type === 'FunctionExpression' ||
-			node.type === 'ArrowFunctionExpression' ||
-			node.type === 'ClassDeclaration' ||
-			node.type === 'ClassExpression'
-		)
-			return;
-		if (node.type === 'ReturnStatement') {
-			returned.push(
-				node.argument
-					? valueSetOf(node.argument as AnyNode)
-					: { kind: 'literals', values: [null] },
-			);
-			return;
-		}
-		for (const [key, child] of Object.entries(node))
-			if (key !== 'loc' && key !== 'range') visit(child);
-	};
-	visit(body.body);
+	const returned = ownReturns(body).map(
+		({ argument }): SemanticValueSet =>
+			argument ? valueSetOf(argument) : { kind: 'literals', values: [null] },
+	);
 	return returned.length === 0 ? UNKNOWN : returned.reduce(union);
 }
 
 /** The values an expression can give, as far as its own syntax tells: literals, object fields and array elements. */
-export function valueSetOf(node: AnyNode | undefined): SemanticValueSet {
-	if (!node) return UNKNOWN;
+export function valueSetOf(node: Node): SemanticValueSet {
 	switch (node.type) {
 		case 'Literal': {
 			const value = node.value;
@@ -58,38 +39,30 @@ export function valueSetOf(node: AnyNode | undefined): SemanticValueSet {
 				: UNKNOWN;
 		}
 		case 'TemplateLiteral':
-			return asNodes(node.expressions).length === 0
+			return node.expressions.length === 0
 				? {
 						kind: 'literals',
-						values: [
-							asNodes(node.quasis)
-								.map((quasi) =>
-									String((quasi.value as { cooked?: string }).cooked ?? ''),
-								)
-								.join(''),
-						],
+						values: [node.quasis.map((quasi) => quasi.value.cooked ?? '').join('')],
 					}
 				: UNKNOWN;
 		case 'ParenthesizedExpression':
 		case 'TSAsExpression':
 		case 'TSSatisfiesExpression':
 		case 'TSNonNullExpression':
+			return valueSetOf(node.expression);
 		case 'AwaitExpression':
-			return valueSetOf((node.expression ?? node.argument) as AnyNode);
+			return valueSetOf(node.argument);
 		case 'ConditionalExpression':
-			return union(
-				valueSetOf(node.consequent as AnyNode),
-				valueSetOf(node.alternate as AnyNode),
-			);
+			return union(valueSetOf(node.consequent), valueSetOf(node.alternate));
 		case 'LogicalExpression':
-			return union(valueSetOf(node.left as AnyNode), valueSetOf(node.right as AnyNode));
+			return union(valueSetOf(node.left), valueSetOf(node.right));
 		case 'ObjectExpression':
 			return objectOf(node);
 		case 'ArrayExpression': {
 			const elements: SemanticValueSet[] = [];
 			for (const element of asNodes(node.elements)) {
 				if (element.type === 'SpreadElement') {
-					const spread = valueSetOf(element.argument as AnyNode);
+					const spread = valueSetOf(element.argument);
 					if (spread.kind !== 'array') return { kind: 'array', elements: UNKNOWN };
 					elements.push(spread.elements);
 				} else elements.push(valueSetOf(element));
@@ -106,44 +79,35 @@ export function valueSetOf(node: AnyNode | undefined): SemanticValueSet {
 	}
 }
 
-function callOf(node: AnyNode): SemanticValueSet {
-	const callee = node.callee as AnyNode | undefined;
-	if (callee?.type === 'Identifier') return { kind: 'call', callee: String(callee.name) };
-	if (callee?.type !== 'MemberExpression' || callee.computed) return UNKNOWN;
-	const method = getIdentifierName(callee.property as AnyNode);
-	if (method === 'map') {
-		const callback = asNodes(node.arguments)[0];
-		return callback?.type === 'ArrowFunctionExpression' ||
-			callback?.type === 'FunctionExpression'
-			? { kind: 'array', elements: returnsOf(callback) }
-			: { kind: 'array', elements: UNKNOWN };
-	}
-	if (method && KEEPS_ELEMENTS.has(method)) {
-		const receiver = valueSetOf(callee.object as AnyNode);
+function callOf({ callee, arguments: [callback] }: CallExpression): SemanticValueSet {
+	if (callee.type === 'Identifier') return { kind: 'call', callee: callee.name };
+	if (!is.StaticMemberExpression(callee)) return UNKNOWN;
+	const method = callee.property.name;
+	if (method === 'map')
+		return {
+			kind: 'array',
+			elements: isFunctionExpressionNode(callback) ? returnsOf(callback) : UNKNOWN,
+		};
+	if (KEEPS_ELEMENTS.has(method)) {
+		const receiver = valueSetOf(callee.object);
 		return receiver.kind === 'array' || receiver.kind === 'call' ? receiver : UNKNOWN;
 	}
 	return UNKNOWN;
 }
 
-function objectOf(node: AnyNode): SemanticValueSet {
+function objectOf(node: ObjectExpression): SemanticValueSet {
 	let fields: Record<string, SemanticValueSet> = {};
-	for (const property of asNodes(node.properties)) {
+	for (const property of node.properties) {
 		if (property.type === 'SpreadElement') {
-			const spread = valueSetOf(property.argument as AnyNode);
+			const spread = valueSetOf(property.argument);
 			// A spread of unknown keys may replace any field written before it.
 			fields = spread.kind === 'object' ? { ...fields, ...spread.fields } : {};
 			continue;
 		}
-		if (property.type !== 'Property' || property.computed || property.kind !== 'init') continue;
-		const key = property.key as AnyNode;
-		const name =
-			key.type === 'Identifier'
-				? String(key.name)
-				: typeof key.value === 'string'
-					? key.value
-					: undefined;
-		if (name === undefined) continue;
-		fields[name] = property.shorthand ? UNKNOWN : valueSetOf(property.value as AnyNode);
+		if (property.computed || property.kind !== 'init') continue;
+		const name = staticKey(property.key, false);
+		if (name === null) continue;
+		fields[name] = property.shorthand ? UNKNOWN : valueSetOf(property.value);
 	}
 	return { kind: 'object', fields };
 }

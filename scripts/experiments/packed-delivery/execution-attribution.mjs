@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 
 const [input, destination] = process.argv.slice(2);
 if (!input || !destination) throw Error('Usage: execution-attribution.mjs coverage.json attribution.json');

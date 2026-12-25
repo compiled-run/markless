@@ -9,8 +9,7 @@ const pick = (label: string) => document.querySelector<HTMLElement>(`[data-pick=
 
 async function pinCallbacks() {
 	for (const label of ['direct', 'middle', 'local', 'projected', 'forwarded', 'forwarded-direct', 'middle-direct']) pick(label);
-	await new Promise((resolve) => setTimeout(resolve, 500));
-	expect({
+	const shown = () => ({
 		direct: text('[data-direct-count]'),
 		middle: text('[data-middle-count]'),
 		local: text('[data-local-count]'),
@@ -18,7 +17,8 @@ async function pinCallbacks() {
 		forwarded: text('[data-forwarded]'),
 		forwardedDirect: text('[data-forwarded-direct]'),
 		middleDirect: text('[data-middle-taps]'),
-	}).toEqual({
+	});
+	const once = {
 		direct: '1',
 		middle: '1',
 		local: '1',
@@ -26,7 +26,12 @@ async function pinCallbacks() {
 		forwarded: 'forwarded!',
 		forwardedDirect: '1',
 		middleDirect: '1',
-	});
+	};
+	await expect.poll(shown).toEqual(once);
+	// Presses run in order, so once one more has landed a callback that ran twice would show.
+	pick('direct');
+	await expect.poll(() => text('[data-direct-count]')).toBe('2');
+	expect(shown()).toEqual({ ...once, direct: '2' });
 }
 
 test('CSR: callback props passed by nested children run', async () => {

@@ -15,6 +15,7 @@ import {
 	textOffsets,
 } from './chunk-ast.ts';
 import { RolldownMagicString, type Plugin } from 'rolldown';
+import { isValidIdentifier } from 'yuku/utils';
 import { everyChunkArrived, watchRenderChunkFailures } from './render-barrier.ts';
 import { CHUNK_WORKER_MIN_CODE_LENGTH, runChunkTask } from './chunk-workers.ts';
 import {
@@ -660,7 +661,8 @@ export function collapseLazyModuleFacades(
 				: []),
 			...(replacements.some(
 				({ source }) =>
-					source.startsWith(PACK_RESIDENT_LOAD) || (lookup && source.startsWith(PACK_LOAD)),
+					source.startsWith(PACK_RESIDENT_LOAD) ||
+					(lookup && source.startsWith(PACK_LOAD)),
 			)
 				? [PACK_RESIDENT_LOAD_SOURCE]
 				: []),
@@ -987,7 +989,9 @@ function createPackedNamespace(bindings: Record<string, unknown>): object {
 	Object.preventExtensions(target);
 	return new Proxy(target, {
 		get(target, key) {
-			return Object.hasOwn(bindings, key) ? Reflect.get(bindings, key) : Reflect.get(target, key);
+			return Object.hasOwn(bindings, key)
+				? Reflect.get(bindings, key)
+				: Reflect.get(target, key);
 		},
 		getOwnPropertyDescriptor(target, key) {
 			const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
@@ -996,7 +1000,8 @@ function createPackedNamespace(bindings: Record<string, unknown>): object {
 			return descriptor;
 		},
 		defineProperty(target, key, descriptor) {
-			if (!Object.hasOwn(bindings, key)) return Reflect.defineProperty(target, key, descriptor);
+			if (!Object.hasOwn(bindings, key))
+				return Reflect.defineProperty(target, key, descriptor);
 			return (
 				descriptor.configurable !== true &&
 				descriptor.enumerable !== false &&
@@ -1378,7 +1383,7 @@ function namespaceObjectEdits(
 		byTarget.set(target, edit);
 		const namespace = namespacesOf(target).get(local)!;
 		for (const [, value] of namespace.entries)
-			if (/^[A-Za-z_$][\w$]*$/.test(value)) edit.added.add(value);
+			if (isValidIdentifier(value)) edit.added.add(value);
 		const init = initOf.get(key);
 		if (init) edit.added.add(init);
 		if (!NAMESPACE_NAME_EXACT.test(local)) continue;
@@ -1452,10 +1457,15 @@ function namespaceObjectEdits(
 							.length,
 				);
 		}
-		if (dropped.length && countIn(target, NAMESPACE_HELPER) === dropped.length + 1) {
+		if (dropped.length) {
 			const helper = [...target.code.matchAll(HELPER_IMPORT_STATEMENT)].at(-1);
-			if (helper) {
-				const kept = helper[1]!.split(', ').filter((name) => name !== NAMESPACE_HELPER);
+			const imported = helper?.[1]!.split(', ').find((name) => HELPER_SPECIFIER.test(name));
+			if (
+				helper &&
+				countIn(target, imported ? specifierExportName(imported) : NAMESPACE_HELPER) ===
+					dropped.length + 1
+			) {
+				const kept = helper[1]!.split(', ').filter((name) => name !== imported);
 				const open = helper.index + 'import { '.length;
 				if (kept.length < helper[1]!.split(', ').length)
 					helperImporters
@@ -1495,9 +1505,11 @@ function namespaceObjectEdits(
 	return edits;
 }
 
-const NAMESPACE_NAME = /(?<![\w$])(?:[A-Za-z_$][\w$]*_exports(?:\$\d+)?|__exportAll)(?![\w$])/g;
+const NAMESPACE_NAME =
+	/(?<![\w$])(?:[A-Za-z_$][\w$]*_exports(?:\$\d+)?|__exportAll(?:\$\d+)?)(?![\w$])/g;
 const NAMESPACE_NAME_EXACT = /^[A-Za-z_$][\w$]*_exports(?:\$\d+)?$/;
 const EXPORT_STATEMENT = /^export \{ ([^}]*) \};$/gm;
+const HELPER_SPECIFIER = /^__exportAll(?: as [\w$]+)?$/;
 const HELPER_IMPORT_STATEMENT = /^import \{ ([^}]*\b__exportAll\b[^}]*) \} from ("[^"\n]+");$/gm;
 
 // The names each static import or re-export in a chunk takes from each quoted source.

@@ -122,6 +122,7 @@ test('hands Nitro the packages it loads on demand, unless the app names its own'
 	const { paths } = pathsOf();
 	expect(paths.unstorage).toMatch(/\/unstorage\/dist\//);
 	expect(paths.unenv).toMatch(/\/unenv\/dist\//);
+	expect(paths.db0).toMatch(/\/db0\/dist\//);
 	expect(pathsOf({ install: false, paths: { unstorage: '/own', db0: '/db' } })).toEqual({
 		install: false,
 		paths: { unstorage: '/own', unenv: paths.unenv, db0: '/db' },
@@ -178,16 +179,7 @@ test('preserves user Nitro config while adding Markless request scanning default
 				},
 			},
 			routesDir: '.output/markless/router/nitro-routes',
-			publicAssets: [
-				{
-					baseURL: '/assets',
-					dir: '/project/dist/assets',
-				},
-				{
-					baseURL: '/assets',
-					dir: '/project/node_modules/.nitro/vite/services/ssr/assets',
-				},
-			],
+			publicAssets: [],
 			scanDirs: ['.', 'server'],
 			watchOptions: {
 				followSymlinks: false,
