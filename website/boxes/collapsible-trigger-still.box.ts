@@ -8,7 +8,9 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev();
+		const server = await pipeline.dev({
+			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
+		});
 		const browser = await chromium.launch({ headless: true });
 		try {
 			const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });

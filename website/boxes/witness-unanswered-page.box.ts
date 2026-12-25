@@ -16,6 +16,7 @@ export default box(
 		await pipeline.dev({
 			config: (config) => ({
 				...config,
+				server: { ...config.server, watch: null },
 				plugins: [
 					...(config.plugins ?? []),
 					{

@@ -270,30 +270,32 @@ for (const [name, browserType] of [
 			const file = named[0]![1]!;
 			// An older tab's swap code does not know the attribute, so it runs the script as it was served.
 			for (const olderTab of [false, true]) {
-				const { page, errors, documents } = await open(browser, '/');
 				const asked: string[] = [];
-				page.on('request', (request) => asked.push(new URL(request.url()).pathname));
 				const newer = file.replace('.js', '-newer.js');
-				await page.route(`${origin}/_markless/fragment/**`, async (route) => {
-					await route.continue({ headers: { ...route.request().headers(), ...holding } });
+				// All in place before the page loads: it fetches the library page ahead on its own.
+				const { page, errors, documents } = await open(browser, '/', async (opened) => {
+					opened.on('request', (request) => asked.push(new URL(request.url()).pathname));
+					await opened.route(`${origin}/_markless/fragment/**`, async (route) => {
+						await route.continue({ headers: { ...route.request().headers(), ...holding } });
+					});
+					await opened.route(origin + newer, async (route) =>
+						route.fulfill({ response: await route.fetch({ url: origin + file }) }),
+					);
+					await opened.addInitScript(
+						([from, to, unknown]) => {
+							const parse = DOMParser.prototype.parseFromString;
+							DOMParser.prototype.parseFromString = function (text, type) {
+								const next = parse.call(this, text.replaceAll(from!, to!), type);
+								const query = next.querySelectorAll.bind(next);
+								if (unknown)
+									next.querySelectorAll = ((selector: string) =>
+										query(selector.includes(unknown) ? 'no-such' : selector)) as never;
+								return next;
+							};
+						},
+						[file, newer, olderTab ? HELD_SCRIPT_ATTRIBUTE : ''],
+					);
 				});
-				await page.route(origin + newer, async (route) =>
-					route.fulfill({ response: await route.fetch({ url: origin + file }) }),
-				);
-				await page.evaluate(
-					([from, to, unknown]) => {
-						const parse = DOMParser.prototype.parseFromString;
-						DOMParser.prototype.parseFromString = function (text, type) {
-							const next = parse.call(this, text.replaceAll(from!, to!), type);
-							const query = next.querySelectorAll.bind(next);
-							if (unknown)
-								next.querySelectorAll = ((selector: string) =>
-									query(selector.includes(unknown) ? 'no-such' : selector)) as never;
-							return next;
-						};
-					},
-					[file, newer, olderTab ? HELD_SCRIPT_ATTRIBUTE : ''],
-				);
 				await page.locator('[data-go="library"]').click();
 				await landedOn(page, 'library');
 				await expect.poll(() => asked).toContain(newer);
