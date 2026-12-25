@@ -649,13 +649,15 @@ describe('a click', () => {
 
 describe('a press while files are fetched ahead', () => {
 	const files = { 0: Array.from({ length: 14 }, (_, at) => `/file-${at}.js`), 5: ['/file-own.js'] };
-	// The pages' own answers are in, so only files are still on their way.
+	// The page's own answer is in, so only files are still on their way.
 	const fetchingFiles = async (ahead = files[0], started = 6, serverMs = 150) => {
 		const s = await open({
 			serverMs,
 			files: { ...files, 0: ahead },
-			// Fetched only on intent, so its file is never among those fetched ahead.
-			attributes: { 5: `${PREFETCH_ATTRIBUTE}="intent"` },
+			// Only link 0's page is guessed: the held files take the browser's connections, and other pages would queue for the last one.
+			attributes: Object.fromEntries(
+				Array.from({ length: LINKS - 1 }, (_, i) => [i + 1, `${PREFETCH_ATTRIBUTE}="intent"`]),
+			),
 		});
 		await s.measured(true);
 		await expect.poll(s.idle).toBe(1);
