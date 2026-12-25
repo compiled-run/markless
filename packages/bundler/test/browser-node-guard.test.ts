@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
@@ -849,4 +850,11 @@ describe('the guard judges what the browser keeps, through any shape of re-expor
 						else expectFailure(message, rule, shape);
 					});
 		}
+});
+
+test('every module Node offers without a `node:` prefix counts as a Node built-in, and no other bare name does', () => {
+	const bare = builtinModules.filter((name) => !name.includes(':'));
+	expect(bare.filter((name) => !isNodeBuiltinSpecifier(name))).toEqual([]);
+	for (const name of ['node:sqlite', 'bun:test']) expect(isNodeBuiltinSpecifier(name)).toBe(true);
+	for (const name of ['fsevents', 'events-lite', 'url-join', './fs']) expect(isNodeBuiltinSpecifier(name)).toBe(false);
 });

@@ -27,6 +27,7 @@ import {
 	resolveImportedModuleInterfaces,
 } from '../link-driver.ts';
 import { yieldToEventLoop } from '../event-loop.ts';
+import { learnModuleId } from '../module-id.ts';
 import type { ModuleSources } from '../module-sources.ts';
 import { MARKLESS_VIRTUAL_PREFIX, throwIfLinkPending, transformTsrxModule } from '../transform.ts';
 import type {
@@ -87,6 +88,7 @@ export async function transformHook(
 	id: string,
 ) {
 	if (SOURCE_TEXT_REQUEST.test(id)) return null;
+	await learnModuleId(pathname(id), ctx.getRoot(), (file) => ctx.sources.textOf(pluginContext, file));
 	const currentEnvironment = ctx.getEnvironment(pluginContext);
 	const virtualId = normalizeVirtualId(id);
 	if (!TSRX_SOURCE_FILE.test(id) || STRING_EXPORT_QUERY.test(id)) {

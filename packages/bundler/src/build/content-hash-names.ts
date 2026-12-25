@@ -3,6 +3,7 @@ import type { NormalizedOutputOptions } from 'rolldown';
 import { withoutMachinePaths } from './machine-paths.ts';
 import type { PackOwnership } from './native-packing.ts';
 import { packOfPart, packOfPiece, startupPackOfLazy } from './route-pack-groups.ts';
+import { isBinaryFileType } from './tracked-files.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '@markless/compiler';
 
 export type HashCharacters = 'base64' | 'base36' | 'hex';
@@ -103,7 +104,7 @@ export async function renameChunksToContentHashes(
 			chunk.dynamicImports = dynamicImports;
 	}
 
-	const assets = Object.values(bundle).filter(isAsset);
+	const assets = Object.values(bundle).filter(isTextAsset);
 	for (const chunk of plan.chunks) {
 		const next = plan.names.get(chunk);
 		if (!next || next === chunk.fileName) continue;
@@ -157,7 +158,7 @@ async function planContentHashNames(
 	}
 	const byBasename = new Map<string, HashedFile>();
 	for (const chunk of hashed.keys()) byBasename.set(basename(chunk.fileName), chunk);
-	const assets = Object.values(bundle).filter(isAsset);
+	const assets = Object.values(bundle).filter(isTextAsset);
 	const matcher = includeListingAssets(assets, hashed, byBasename, options.assetFileNames);
 
 	const scans = new Map<HashedFile, Scan>();
@@ -490,6 +491,10 @@ function isChunk(output: unknown): output is Chunk {
 		typeof (output as Chunk).code === 'string'
 	);
 }
+
+// Each hook that reads `source` gets its own copy of the bytes, so a binary file, which lists no chunk names, is left unread.
+const isTextAsset = (output: unknown): output is Asset =>
+	isAsset(output) && !isBinaryFileType(output.fileName);
 
 function isAsset(output: unknown): output is Asset {
 	return (

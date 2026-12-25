@@ -1,6 +1,3 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'pathe';
 import { expect, test } from 'vitest';
 import { machinePathLeaks, withoutMachinePaths } from '../src/build/machine-paths.ts';
 import { rootRelativeId } from '../src/module-id.ts';
@@ -287,16 +284,27 @@ test('a build with thousands of modules is checked in one pass per root spelling
 	expect(machinePathLeaks(bundle, roots, moduleIds)).toEqual(['build/leak.js']);
 });
 
-test('a file linked in from outside the checkout is spelled by its package, not a climb out of the root', async () => {
-	const base = await realpath(await mkdtemp(join(tmpdir(), 'markless-module-id-')));
-	try {
-		await mkdir(join(base, 'app'));
-		await mkdir(join(base, 'linked/src'), { recursive: true });
-		await writeFile(join(base, 'linked/package.json'), '{"name":"@acme/widgets"}');
-		await writeFile(join(base, 'linked/src/dial.tsrx'), '');
-		const id = rootRelativeId(join(base, 'linked/src/dial.tsrx'), join(base, 'app'));
-		expect(id).toBe('node_modules/@acme/widgets/src/dial.tsrx');
-	} finally {
-		await rm(base, { recursive: true, force: true });
-	}
+test('machinePathLeaks finds a path anywhere in a large binary file, also across the pieces it is read in', () => {
+	const checkout = '/checkout/Ünï/app';
+	const path = new TextEncoder().encode(`${checkout}/src/a.tsrx`);
+	const binaryWith = (at: number | undefined, before = 0) => {
+		const bytes = new Uint8Array((1 << 21) + 500).fill(0xff);
+		if (at === undefined) return bytes;
+		bytes.set(path, at);
+		bytes[at - 1] = before;
+		return bytes;
+	};
+	const edge = 1 << 20;
+	const leaks = machinePathLeaks(
+		{
+			'a/clean.glb': { type: 'asset', source: binaryWith(undefined) },
+			'b/inside.glb': { type: 'asset', source: binaryWith(700) },
+			'c/across.glb': { type: 'asset', source: binaryWith(edge - 5) },
+			'd/last.glb': { type: 'asset', source: binaryWith((1 << 21) + 500 - path.length) },
+			'e/longer-path.glb': { type: 'asset', source: binaryWith(edge, 'x'.charCodeAt(0)) },
+		},
+		[checkout],
+		[`${checkout}/src/a.tsrx`],
+	);
+	expect(leaks).toEqual(['b/inside.glb', 'c/across.glb', 'd/last.glb']);
 });

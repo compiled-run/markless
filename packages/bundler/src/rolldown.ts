@@ -52,7 +52,7 @@ import { createModuleSources } from './module-sources.ts';
 import { createPluginState } from './plugin-state.ts';
 import { runtimeHost } from './runtime-host.ts';
 import { encodedSymbolSource } from './source-module.ts';
-import { moduleIdFor } from './module-id.ts';
+import { learnModuleIds, moduleIdFor } from './module-id.ts';
 import { importedRouteModules } from './composed-route-modules.ts';
 import type {
 	ClientBuildHandoff,
@@ -427,6 +427,13 @@ export function createMarklessRolldownPlugin(input: {
 			clearParsedChunkCode();
 
 			const currentRoot = getRoot();
+			if (currentRoot)
+				await learnModuleIds(
+					currentRoot,
+					async (file) =>
+						(await this.resolve(file, undefined, { skipSelf: true }).catch(() => null))?.id,
+					(file) => sources.textOf(this, file),
+				);
 			const isRoute = internalOptions.routeModules;
 			// Dev and build decide which pages only the router renders from the same importer scan, so both reach one verdict.
 			if (isRoute && currentRoot) {

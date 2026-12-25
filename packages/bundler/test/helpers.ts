@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'pathe';
 import type { EnvironmentOptions, Plugin as VitePlugin, ResolvedConfig } from 'vite';
 import { vi } from 'vitest';
@@ -39,13 +39,15 @@ export function getPlugin<T extends { name?: string }>(plugins: T[], name: strin
 	return plugin;
 }
 
+const resolveFile = async (file: string) => (existsSync(file) ? { id: realpathSync(file) } : null);
+
 export function callBuildStart(
 	plugin: PluginHooks,
 	options: { cwd: string; input?: unknown },
 	context: HookContext = {},
 ) {
 	return getHook(plugin.buildStart, 'buildStart').call(
-		{ emitFile: vi.fn(), ...context },
+		{ emitFile: vi.fn(), resolve: resolveFile, ...context },
 		options,
 	);
 }

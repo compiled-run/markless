@@ -23,7 +23,7 @@ import {
 	stripEmittedTypes,
 	transformTsrxModule,
 } from '../transform.ts';
-import { moduleIdFor } from '../module-id.ts';
+import { learnModuleId, moduleIdFor } from '../module-id.ts';
 import {
 	isSharedInlineSourcesModuleId,
 	sharedInlineSourcesModuleSource,
@@ -98,6 +98,7 @@ export function createBuildDelegateLoader(): BuildDelegateLoader {
 			resolve,
 			root,
 		);
+		await learnModuleId(file, root, (path) => readFile(path, 'utf8').catch(() => undefined));
 		const transformed = await transformTsrxModule({
 			filename: file,
 			moduleId: moduleIdFor(file, root),

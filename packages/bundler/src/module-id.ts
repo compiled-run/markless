@@ -2,18 +2,111 @@
 // build carries no machine path. A dependency file reachable through a link in
 // `root/node_modules` (pnpm's store layout, a workspace package) is spelled
 // through that link, so the store spelling does not leak either.
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, resolve } from 'pathe';
-import { machinePathRoots } from './build/machine-paths.ts';
+import { learnMachinePathRoots, machinePathRoots, type FileLookup } from './build/machine-paths.ts';
 import { symbolVirtualModuleId, symbolVirtualModuleSourceFile } from './symbol-module-id.ts';
 
 type LinkedPackage = { readonly id: string; readonly real: string };
 
-const linkedPackagesByRoot = new Map<string, ReadonlyArray<LinkedPackage>>();
+type RootFacts = {
+	readonly name: string;
+	/** The root with its links followed. */
+	readonly real: string;
+	/** Longest real path first, so a package nested inside another wins for its own files. */
+	readonly linked: ReadonlyArray<LinkedPackage>;
+	/** Packages outside the checkout that no link in the root names, added as the build meets their files. */
+	readonly outside: LinkedPackage[];
+};
+
+// Learned once: the install layout is trusted for the life of the process.
+const factsByRoot = new Map<string, RootFacts>();
+const learningByRoot = new Map<string, Promise<void>>();
 const mintedSources = new Map<string, string>();
-// Like `linkedPackagesByRoot`, this trusts the install layout for the life of the process: resolving a file's
-// links on every call was 10 s of a 57 s docs build.
 const mintedIds = new Map<string, string>();
+
+/** What spelling a module id needs to know of the machine, asked of the bundler before the first module loads. */
+export function learnModuleIds(
+	root: string,
+	lookup: FileLookup,
+	readText: (file: string) => Promise<string | undefined>,
+): Promise<void> {
+	let learning = learningByRoot.get(root);
+	if (!learning)
+		learningByRoot.set(
+			root,
+			(learning = learnRoot(root, lookup, readText).then((facts) => {
+				factsByRoot.set(root, facts);
+				mintedIds.clear();
+			})),
+		);
+	return learning;
+}
+
+async function learnRoot(
+	root: string,
+	lookup: FileLookup,
+	readText: (file: string) => Promise<string | undefined>,
+): Promise<RootFacts> {
+	const real = await learnMachinePathRoots(root, lookup);
+	const manifest = await packageManifest(join(root, 'package.json'), readText);
+	const linked = await Promise.all(
+		manifest.dependencies.map(async (name) => {
+			const file = await lookup(join(root, 'node_modules', name, 'package.json'));
+			return file ? { id: `node_modules/${name}`, real: dirname(file) } : [];
+		}),
+	);
+	return {
+		name: manifest.name,
+		real,
+		linked: linked.flat().sort((a, b) => b.real.length - a.real.length),
+		outside: [],
+	};
+}
+
+/** Learns which package holds a file from outside the checkout, before its id is spelled; nothing to wait for otherwise. */
+export function learnModuleId(
+	filename: string,
+	root: string | undefined,
+	readText: (file: string) => Promise<string | undefined>,
+): Promise<void> | undefined {
+	const facts = root ? factsByRoot.get(root) : undefined;
+	if (!root || !facts || !isAbsolute(filename) || !outsideCheckout(filename, root)) return undefined;
+	if (idThroughLink(filename, facts.linked) ?? idThroughLink(filename, facts.outside)) return undefined;
+	return holdingPackage(filename, readText).then((found) => {
+		if (!found || idThroughLink(filename, facts.outside)) return;
+		facts.outside.push(found);
+		facts.outside.sort((a, b) => b.real.length - a.real.length);
+		mintedIds.clear();
+	});
+}
+
+async function holdingPackage(
+	filename: string,
+	readText: (file: string) => Promise<string | undefined>,
+): Promise<LinkedPackage | undefined> {
+	for (let folder = dirname(filename); dirname(folder) !== folder; folder = dirname(folder)) {
+		const { name } = await packageManifest(join(folder, 'package.json'), readText);
+		if (name) return { id: `node_modules/${name}`, real: folder };
+	}
+	return undefined;
+}
+
+async function packageManifest(
+	file: string,
+	readText: (file: string) => Promise<string | undefined>,
+): Promise<{ readonly name: string; readonly dependencies: string[] }> {
+	let manifest: Record<string, unknown> = {};
+	try {
+		manifest = JSON.parse((await readText(file)) ?? '{}');
+	} catch {
+		// A manifest that does not parse names nothing.
+	}
+	const names = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+	return {
+		name: typeof manifest?.name === 'string' ? manifest.name : '',
+		dependencies: [...new Set(names.flatMap((field) => Object.keys(manifest?.[field] ?? {})))],
+	};
+}
 
 export function moduleIdFor(filename: string, root: string | undefined): string {
 	if (!root || !isAbsolute(filename)) return filename;
@@ -24,9 +117,7 @@ export function moduleIdFor(filename: string, root: string | undefined): string 
 		id =
 			!relativeId.startsWith('..') && !relativeId.includes('node_modules/')
 				? relativeId
-				: (packageRootedModuleId(filename, root) ??
-					(outsideCheckout(filename, root) ? namedPackageModuleId(filename) : null) ??
-					relativeId);
+				: (packageRootedModuleId(filename, root) ?? relativeId);
 		mintedIds.set(key, id);
 	}
 	mintedSources.set(`${root}\0${id}`, filename);
@@ -36,107 +127,47 @@ export function moduleIdFor(filename: string, root: string | undefined): string 
 /** The file a module id names, spelled the way the bundler resolved it. */
 export function sourceForModuleId(moduleId: string, root: string | undefined): string {
 	if (!root || isAbsolute(moduleId)) return moduleId;
-	return mintedSources.get(`${root}\0${moduleId}`) ?? realpathOf(resolve(root, moduleId));
+	return mintedSources.get(`${root}\0${moduleId}`) ?? linkedSource(moduleId, root) ?? resolve(root, moduleId);
+}
+
+function linkedSource(moduleId: string, root: string): string | undefined {
+	for (const { id, real } of factsByRoot.get(root)?.linked ?? [])
+		if (moduleId === id || moduleId.startsWith(`${id}/`)) return `${real}${moduleId.slice(id.length)}`;
+	return undefined;
 }
 
 function packageRootedModuleId(filename: string, root: string): string | null {
-	const real = realpathOf(filename);
-	for (const linked of linkedPackages(root)) {
-		if (real === linked.real) return linked.id;
-		if (real.startsWith(`${linked.real}/`))
-			return `${linked.id}${real.slice(linked.real.length)}`;
-	}
-	return null;
-}
-
-function outsideCheckout(filename: string, root: string): boolean {
-	const real = realpathOf(filename);
-	return !machinePathRoots(root).some(
-		(checkout) => filename.startsWith(`${checkout}/`) || real.startsWith(`${checkout}/`),
+	const facts = factsByRoot.get(root);
+	if (!facts) return null;
+	// A file linked in from outside the checkout is spelled by the package that holds it, as an install would place it.
+	return (
+		idThroughLink(realSpelling(filename, root, facts), facts.linked) ??
+		idThroughLink(filename, facts.outside)
 	);
 }
 
-// A file linked in from outside the checkout is spelled by the package that holds it, as an install would place it.
-function namedPackageModuleId(filename: string): string | null {
-	const real = realpathOf(filename);
-	for (
-		let directory = dirname(real);
-		dirname(directory) !== directory;
-		directory = dirname(directory)
-	) {
-		let name: unknown;
-		try {
-			name = (
-				JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
-					name?: unknown;
-				}
-			).name;
-		} catch {
-			continue;
-		}
-		if (typeof name === 'string' && name)
-			return `node_modules/${name}${real.slice(directory.length)}`;
-	}
+function idThroughLink(file: string, packages: ReadonlyArray<LinkedPackage>): string | null {
+	for (const { id, real } of packages)
+		if (file === real || file.startsWith(`${real}/`)) return `${id}${file.slice(real.length)}`;
 	return null;
+}
+
+// The bundler follows a file's links; only the root itself may still be spelled through one.
+function realSpelling(filename: string, root: string, facts: RootFacts): string {
+	const spelled = `${normalize(root)}/`;
+	return filename.startsWith(spelled)
+		? `${facts.real}/${filename.slice(spelled.length)}`
+		: normalize(filename);
+}
+
+function outsideCheckout(filename: string, root: string): boolean {
+	return !machinePathRoots(root).some((checkout) => filename.startsWith(`${checkout}/`));
 }
 
 /** What tells this build from another on one document: the app's package name and the base its files load from. */
 export function appIdentity(root: string | undefined, base: string): string {
-	let name: unknown;
-	try {
-		if (root)
-			name = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name?: unknown })
-				.name;
-	} catch {
-		// An app without a package.json is named by its base alone.
-	}
-	return [typeof name === 'string' ? name : '', base === '/' ? '' : base]
-		.filter(Boolean)
-		.join('\0');
-}
-
-function linkedPackages(root: string): ReadonlyArray<LinkedPackage> {
-	const cached = linkedPackagesByRoot.get(root);
-	if (cached) return cached;
-	const directory = join(root, 'node_modules');
-	const packages: LinkedPackage[] = [];
-	for (const name of packageNames(directory)) {
-		try {
-			packages.push({ id: `node_modules/${name}`, real: realpathOf(join(directory, name)) });
-		} catch {
-			// A dangling link names nothing.
-		}
-	}
-	// Longest real path first, so a package nested inside another wins for its own files.
-	packages.sort((a, b) => b.real.length - a.real.length);
-	linkedPackagesByRoot.set(root, packages);
-	return packages;
-}
-
-function packageNames(directory: string): string[] {
-	let entries: string[];
-	try {
-		entries = readdirSync(directory);
-	} catch {
-		return [];
-	}
-	return entries.flatMap((entry) => {
-		if (entry.startsWith('.')) return [];
-		if (!entry.startsWith('@')) return [entry];
-		try {
-			return readdirSync(join(directory, entry)).map((scoped) => `${entry}/${scoped}`);
-		} catch {
-			return [];
-		}
-	});
-}
-
-function realpathOf(path: string): string {
-	try {
-		return normalize(realpathSync(path));
-	} catch {
-		return normalize(path);
-	}
+	const name = root ? factsByRoot.get(root)?.name : undefined;
+	return [name ?? '', base === '/' ? '' : base].filter(Boolean).join('\0');
 }
 
 /** A symbol module's execution-log identity: its virtual id with the source spelled root-relative. */

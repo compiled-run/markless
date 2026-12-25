@@ -63,7 +63,7 @@ export function isStartupPack(group: string): boolean {
 	return !isMarklessDeferredPack(group) && !isMarklessNavigationPack(group);
 }
 
-export function planRoutePackGroups(input: {
+export async function planRoutePackGroups(input: {
 	readonly modules: ReadonlyMap<
 		string,
 		{
@@ -109,8 +109,8 @@ export function planRoutePackGroups(input: {
 	// Filled with the routes whose closure reaches each module; a route importing another route's root counts as reaching what that route reaches.
 	readonly moduleRoutes?: Map<string, ReadonlySet<string>>;
 	// Gzip bytes of these modules' code joined in order; without it, size estimates stand in.
-	readonly compressedBytes?: (ids: readonly string[]) => number;
-}): Map<string, string> {
+	readonly compressedBytes?: (ids: readonly string[]) => Promise<number>;
+}): Promise<Map<string, string>> {
 	const sources = new Map<string, string[]>();
 	for (const [id, module] of input.modules) {
 		if (!module.source || module.reachedFrom !== undefined) continue;
@@ -280,7 +280,7 @@ export function planRoutePackGroups(input: {
 		const landing = planned.filter((id) =>
 			[...(firstUse.get(id) ?? [])].some((route) => routes.has(route)),
 		);
-		if (revealPays(ids, landing, input.modules, input.compressedBytes, gzipKb)) continue;
+		if (await revealPays(ids, landing, input.modules, input.compressedBytes, gzipKb)) continue;
 		for (const id of ids) firstUse.set(id, reveal.get(id)!);
 		revealPacks.delete(key);
 	}
@@ -831,13 +831,13 @@ function routeSetId(key: string): string {
 	return hash.toString(36);
 }
 
-function revealPays(
+async function revealPays(
 	ids: readonly string[],
 	landing: readonly string[],
 	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
-	compressedBytes: ((ids: readonly string[]) => number) | undefined,
+	compressedBytes: ((ids: readonly string[]) => Promise<number>) | undefined,
 	gzipKb: (ids: readonly string[]) => number,
-): boolean {
+): Promise<boolean> {
 	if (!compressedBytes) return deferralPays(gzipKb(ids));
 	// The arm's file brings its static imports; those the landing does not hold download with it.
 	const held = new Set([...landing, ...ids]);
@@ -850,12 +850,13 @@ function revealPays(
 			imports.push(dependency);
 			pending.push(dependency);
 		}
-	return revealSplitPays({
-		armGzipBytes: compressedBytes(ids),
-		importsGzipBytes: imports.length ? compressedBytes(imports) : 0,
-		landingGzipBytes: compressedBytes(landing),
-		togetherGzipBytes: compressedBytes([...landing, ...ids]),
-	});
+	const [armGzipBytes, importsGzipBytes, landingGzipBytes, togetherGzipBytes] = await Promise.all([
+		compressedBytes(ids),
+		imports.length ? compressedBytes(imports) : 0,
+		compressedBytes(landing),
+		compressedBytes([...landing, ...ids]),
+	]);
+	return revealSplitPays({ armGzipBytes, importsGzipBytes, landingGzipBytes, togetherGzipBytes });
 }
 
 // Route modules that code outside every route reaches, by static or lazy import, short of another route's root.

@@ -1,21 +1,23 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFile, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import { afterAll, expect, test, vi } from 'vitest';
-import { appIdentity, moduleIdFor, sourceForModuleId } from '../src/module-id.ts';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { machinePathRoots } from '../src/build/machine-paths.ts';
+import { appIdentity, learnModuleId, learnModuleIds, moduleIdFor, sourceForModuleId } from '../src/module-id.ts';
 
-const linkResolutions = vi.hoisted(() => ({ count: 0 }));
-vi.mock('node:fs', async (load) => {
-	const fs = await load<typeof import('node:fs')>();
-	const realpathSync = Object.assign(
-		(...args: Parameters<typeof fs.realpathSync>) => {
-			linkResolutions.count++;
-			return fs.realpathSync(...args);
+const readText = (path: string) => readFile(path, 'utf8').catch(() => undefined);
+
+let lookups = 0;
+const learn = (root: string) =>
+	learnModuleIds(
+		root,
+		async (path) => {
+			lookups++;
+			return realpath(path).catch(() => undefined);
 		},
-		{ native: fs.realpathSync.native },
+		readText,
 	);
-	return { ...fs, default: { ...fs, realpathSync }, realpathSync };
-});
 
 // The id every compiled artifact spells a module by. Root-relative so a build
 // carries no machine path; a dependency reachable as `root/node_modules/<pkg>`
@@ -44,6 +46,20 @@ mkdirSync(join(root, 'node_modules/@acme'), { recursive: true });
 mkdirSync(join(root, 'node_modules/@ws'), { recursive: true });
 symlinkSync(linkedPackage, join(root, 'node_modules/@acme/ui'));
 symlinkSync(workspacePackage, join(root, 'node_modules/@ws/kit'));
+
+function manifest(folder: string, name: string, dependencies: string[] = []) {
+	mkdirSync(folder, { recursive: true });
+	const wanted = Object.fromEntries(dependencies.map((dependency) => [dependency, '*']));
+	writeFileSync(join(folder, 'package.json'), JSON.stringify({ name, dependencies: wanted }));
+}
+
+manifest(root, 'site', ['@acme/ui', '@ws/kit', 'not-installed']);
+manifest(linkedPackage, '@acme/ui', ['deep']);
+manifest(transitivePackage, 'deep');
+manifest(workspacePackage, '@ws/kit');
+writeFileSync(join(scratch, 'pnpm-workspace.yaml'), '');
+
+beforeAll(() => learn(root));
 
 test('a file under the root is spelled relative to it', () => {
 	expect(moduleIdFor(join(root, 'src/pages/index.tsrx'), root)).toBe('src/pages/index.tsrx');
@@ -84,20 +100,49 @@ test('a module id reads back to the file the bundler resolved', () => {
 	expect(sourceForModuleId(absolute, undefined)).toBe(absolute);
 });
 
-test('spelling a dependency file again does not resolve its links again', () => {
+test('the machine is asked once, before the first id is spelled', async () => {
 	// The interaction-closures asset spells a module once per handler that reaches it: millions of calls on a docs site.
-	const dependency = join(linkedPackage, 'src/box.tsrx');
-	expect(moduleIdFor(dependency, root)).toBe('node_modules/@acme/ui/src/box.tsrx');
-	linkResolutions.count = 0;
-	for (let call = 0; call < 1_000; call++) moduleIdFor(dependency, root);
-	expect(linkResolutions.count).toBe(0);
-	expect(moduleIdFor(dependency, root)).toBe('node_modules/@acme/ui/src/box.tsrx');
+	lookups = 0;
+	await learn(root);
+	for (let call = 0; call < 1_000; call++)
+		moduleIdFor(join(linkedPackage, `src/part-${call}.tsrx`), root);
+	expect(lookups).toBe(0);
 });
 
-test('an app is named by its package name and a base other than /', () => {
+test('a root spelled through a link reads the same ids, and both spellings are machine paths', async () => {
+	const alias = join(scratch, 'alias');
+	symlinkSync(root, alias);
+	await learn(alias);
+	expect(moduleIdFor(join(linkedPackage, 'src/box.tsrx'), alias)).toBe(
+		'node_modules/@acme/ui/src/box.tsrx',
+	);
+	expect(machinePathRoots(alias).sort()).toEqual([scratch, alias, root].sort());
+});
+
+test('a file outside the checkout is spelled by its link, else by the package that holds it', async () => {
+	const elsewhere = realpathSync(mkdtempSync(join(tmpdir(), 'markless-elsewhere-')));
+	const app = join(elsewhere, 'app');
+	const kit = join(elsewhere, 'kit-1.0');
+	const unlinked = join(elsewhere, 'widgets/src/dial.tsrx');
+	manifest(app, 'app', ['kit']);
+	manifest(kit, '@acme/kit');
+	manifest(join(elsewhere, 'widgets'), '@acme/widgets');
+	mkdirSync(join(app, 'node_modules'));
+	symlinkSync(kit, join(app, 'node_modules/kit'));
+	await learn(app);
+	expect(moduleIdFor(join(kit, 'src/a.tsrx'), app)).toBe('node_modules/kit/src/a.tsrx');
+	await learnModuleId(unlinked, app, readText);
+	expect(moduleIdFor(unlinked, app)).toBe('node_modules/@acme/widgets/src/dial.tsrx');
+	expect(learnModuleId(unlinked, app, readText)).toBeUndefined();
+	expect(learnModuleId(join(app, 'src/page.tsrx'), app, readText)).toBeUndefined();
+	rmSync(elsewhere, { recursive: true, force: true });
+});
+
+test('an app is named by its package name and a base other than /', async () => {
 	const named = join(scratch, 'named-app');
-	mkdirSync(named, { recursive: true });
-	writeFileSync(join(named, 'package.json'), JSON.stringify({ name: '@acme/shop' }));
+	manifest(named, '@acme/shop');
+	await learn(named);
+	await learn(join(scratch, 'no-package'));
 	expect(appIdentity(named, '/')).toBe('@acme/shop');
 	expect(appIdentity(named, '/shop/')).toBe('@acme/shop\0/shop/');
 	expect(appIdentity(join(scratch, 'no-package'), '/')).toBe('');
