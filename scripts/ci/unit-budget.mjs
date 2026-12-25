@@ -16,6 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SHARED_WORKER_PROJECT, unitProjects } from './unit-projects.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_BUDGET = join(repoRoot, 'scripts/ci/unit-budget.json');
@@ -1384,6 +1385,7 @@ export function deriveSuite(
 	minimumMs = 100,
 	minimumSamples = 5,
 	neighbours = 8,
+	sharingWorkers = new Set(),
 ) {
 	if (!reason?.trim()) throw new Error('suite needs --reason "<one line: what the samples are>"');
 	const samples = runs
@@ -1395,7 +1397,8 @@ export function deriveSuite(
 			durations.set(file, [...(durations.get(file) ?? []), ms]);
 	const files = Object.fromEntries(
 		[...durations]
-			.filter(([, list]) => list.length >= minimumSamples && median(list) >= minimumMs)
+			// Which of the files that share a worker loads what they all use changes with their order, and its time with it.
+			.filter(([file, list]) => !sharingWorkers.has(file) && list.length >= minimumSamples && median(list) >= minimumMs)
 			.sort(([a], [b]) => a.localeCompare(b))
 			.map(([file, list]) => [file, Math.round(median(list))]),
 	);
@@ -1612,7 +1615,7 @@ async function main(argv) {
 				: command === 'models'
 					? deriveModels(budget, runs, reason)
 					: command === 'suite'
-						? deriveSuite(budget, runs, reason)
+						? deriveSuite(budget, runs, reason, undefined, undefined, undefined, undefined, new Set((await unitProjects(repoRoot)).find(({ name }) => name === SHARED_WORKER_PROJECT).files))
 						: command === 'landed-margin'
 							? deriveSuiteMargin(budget, runs, reason, undefined, undefined, undefined, args.includes('--landed') ? new Set(listFlag(args, '--landed')) : null, args.includes('--read-by') ? readBudget(resolve(flags(args, '--read-by')[0])) : budget)
 							: deriveMargin(budget, runs, reason);

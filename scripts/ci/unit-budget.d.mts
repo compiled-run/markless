@@ -23,6 +23,16 @@ export declare function descendants(
 ): Array<{ readonly pid: number; readonly ppid: number; readonly rss: number }>;
 export declare function suiteKey(budget: { readonly suite?: unknown }): string | null;
 export declare function anchorsKey(budget: { readonly anchors?: { readonly shards?: unknown } | null }): string | null;
+export declare function deriveSuite(
+	budget: object,
+	runs: ReadonlyArray<{ readonly source: string; readonly measurements: readonly object[] }>,
+	reason: string,
+	date?: string,
+	minimumMs?: number,
+	minimumSamples?: number,
+	neighbours?: number,
+	sharingWorkers?: ReadonlySet<string>,
+): { suite: { files: Record<string, number> } };
 export declare function deriveSuiteMargin<Budget extends object>(
 	budget: Budget,
 	runs: ReadonlyArray<{ readonly source: string; readonly measurements: readonly object[] }>,

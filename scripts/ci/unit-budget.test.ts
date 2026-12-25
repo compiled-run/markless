@@ -7,6 +7,7 @@ import { holdsSlotForFile } from './in-worker-builds.ts';
 import {
 	anchorsKey,
 	attribute,
+	deriveSuite,
 	deriveSuiteMargin,
 	fileTimes,
 	describePeak,
@@ -1192,6 +1193,11 @@ describe("the suite's own test files as the yardstick", () => {
 		expect(fitted.suite.files[files[0]]).toBe(1100);
 		expect(fitted.suite.pace.B / fitted.suite.pace.A).toBeCloseTo(1.25, 2);
 		expect(fitted.history.at(-1)).toMatchObject({ change: 'suite', reason: 'two models' });
+		const measured = runs.flatMap((shards, index) =>
+			shards.map((shard) => ({ version: 2, platform: 'linux-x64', exitCode: 0, attempt: 1, calibrationS: 1, ...shard, source: String(index) })),
+		);
+		const withoutShared = deriveSuite(anchored, [{ source: 'all', measurements: measured }], 'one file shares a worker', undefined, undefined, undefined, undefined, new Set([files[0]!]));
+		expect(Object.keys(withoutShared.suite.files)).toEqual(Object.keys(fitted.suite.files).filter((file) => file !== files[0]));
 		expect(run('accept', '--budget', path, ...args, '--reason', 'anchors').status).toBe(0);
 		const { anchors } = JSON.parse(readFileSync(path, 'utf8'));
 		expect(anchors.suite).toBe(suiteKey(fitted));

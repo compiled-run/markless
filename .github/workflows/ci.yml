@@ -22,6 +22,12 @@ concurrency:
 permissions:
     contents: read
 
+# Git gives up on a transfer under 1 MB/s for 30 s, and the checkout action then connects again: 9 of 3,179 checkouts
+# on 2026-12-25 crawled for 5 to 10 minutes, the rest took 6 s.
+env:
+    GIT_HTTP_LOW_SPEED_LIMIT: '1000000'
+    GIT_HTTP_LOW_SPEED_TIME: '30'
+
 jobs:
     agent-files:
         runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
@@ -1456,7 +1462,9 @@ jobs:
             - name: Fetch main's recent history and the base this change is compared with
               env:
                   BASE: ${{ needs.changes.outputs.base }}
-              run: git fetch --no-tags --depth=200 origin +refs/heads/main:refs/remotes/origin/main ${BASE:+"$BASE"}
+              run: |
+                  fetch() { git fetch --no-tags --depth=200 origin +refs/heads/main:refs/remotes/origin/main ${BASE:+"$BASE"}; }
+                  fetch || fetch
 
             - name: Download the unit budget measurements
               uses: actions/download-artifact@v4
@@ -1921,7 +1929,7 @@ jobs:
                     base="$(git rev-parse HEAD^1)"
                   elif [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
                     base="${{ github.event.merge_group.base_sha }}"
-                    git fetch --no-tags --depth=1 origin "$base"
+                    git fetch --no-tags --depth=1 origin "$base" || git fetch --no-tags --depth=1 origin "$base"
                   elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&event=merge_group&status=success&per_page=1" --jq '.workflow_runs[0].id // empty' || true)" ]; then
                     echo "the merge queue already benchmarked ${GITHUB_SHA}"
                     echo "bench=false" >> "$GITHUB_OUTPUT"
@@ -2012,7 +2020,7 @@ jobs:
 
             - name: Checkout benchmark baseline revision
               run: |
-                  git fetch --no-tags --depth=1 origin "$MARKLESS_BASE_SHA"
+                  git fetch --no-tags --depth=1 origin "$MARKLESS_BASE_SHA" || git fetch --no-tags --depth=1 origin "$MARKLESS_BASE_SHA"
                   git worktree add "$MARKLESS_BASE_REPO_ROOT" "$MARKLESS_BASE_SHA"
 
             - name: Install baseline Markless dependencies
