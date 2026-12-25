@@ -1,15 +1,14 @@
-// Renders fences off the build's main thread and records every input the render read, for the disk cache.
+// Renders fences in a process of its own and records every input the render read, for the disk cache.
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { parentPort, workerData } from 'node:worker_threads';
 import { createFenceInputs, fenceKey, openFenceCache, recordRead } from './fence-cache.ts';
 
 type Request = { readonly id: number; readonly code: string; readonly fenceLanguage: string };
 
 const inputs = createFenceInputs();
-const cacheDir = (workerData as { cacheDir: string | false }).cacheDir;
-const cache = cacheDir === false ? undefined : openFenceCache(cacheDir);
+const cacheDir = process.argv[2];
+const cache = cacheDir === undefined ? undefined : openFenceCache(cacheDir);
 
 const recordFile = (url: string | URL, source?: string | Uint8Array | null) => {
 	const path = fileURLToPath(url);
@@ -65,11 +64,12 @@ async function render({ code, fenceLanguage }: Request): Promise<string | null> 
 	return html;
 }
 
-parentPort!.on('message', (request: Request) => {
+process.on('disconnect', () => process.exit());
+process.on('message', (request: Request) => {
 	render(request).then(
-		(html) => parentPort!.postMessage({ id: request.id, html }),
+		(html) => process.send!({ id: request.id, html }),
 		(error: unknown) =>
-			parentPort!.postMessage({
+			process.send!({
 				id: request.id,
 				error: error instanceof Error ? (error.stack ?? error.message) : String(error),
 			}),
