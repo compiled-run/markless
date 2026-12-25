@@ -69,6 +69,29 @@ test('the first unresolved read in template order wins', () => {
 	expect(undeclaredRead(source)?.name).toBe('firstMissing');
 });
 
+test('an undeclared name in the list of a @for is reported against the whole list', () => {
+	const source = `export function App() @{ <ul>@for (const row of missing.filter(Boolean); key row) { <li>{row}</li> }</ul> }`;
+
+	expect(undeclaredRead(source)).toEqual({
+		name: 'missing',
+		start: source.indexOf('missing.filter(Boolean)'),
+		end: source.indexOf('missing.filter(Boolean)') + 'missing.filter(Boolean)'.length,
+	});
+	expect(
+		undeclaredRead(
+			`export function App({ rows }) @{ <ul>@for (const row of rows.concat(extra); key row) { <li>{row}</li> } @empty { <App /> }</ul> }`,
+		)?.name,
+	).toBe('extra');
+});
+
+test('a @for list of declared names and known globals is not reported', () => {
+	expect(
+		undeclaredRead(
+			`export function App({ rows }) @{ <ul>@for (const row of Array.from(rows); key row) { <li>{row}</li> } @empty { <App /> }</ul> }`,
+		),
+	).toBeNull();
+});
+
 test('a name declared in the component body is not reported', () => {
 	expect(
 		undeclaredRead(`export function App() @{ const label = 'Hi'; <main>{label}</main> }`),

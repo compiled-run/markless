@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { createRuntimePartsGate, NO_RUNTIME_PARTS, type RuntimeParts } from '../src/build/runtime-parts.ts';
+import { createClientGraphGate, NO_RUNTIME_PARTS, type RuntimeParts } from '../src/build/runtime-parts.ts';
 
 // A module the gate holds stops the whole build, so whatever happens around it, it has to let go.
 beforeEach(() => void vi.useFakeTimers());
@@ -23,7 +23,7 @@ const broken = () => {
 
 test('a decision that fails as the last module is parsed lets the runtime go without parts, and says so', async () => {
 	const failed = vi.fn();
-	const gate = createRuntimePartsGate(broken, failed);
+	const gate = createClientGraphGate(broken, async () => {}, failed);
 	gate.enter(['entry'], resolve);
 	const held = gate.hold('runtime', resolve);
 	await vi.advanceTimersByTimeAsync(0);
@@ -38,12 +38,12 @@ test('a decision that fails as the last module is parsed lets the runtime go wit
 
 test('a decision that fails once the graph went quiet does too', async () => {
 	const failed = vi.fn();
-	const gate = createRuntimePartsGate(broken, failed);
+	const gate = createClientGraphGate(broken, async () => {}, failed);
 	expect(await letsGo(gate.hold('runtime', resolve))).toEqual(NO_RUNTIME_PARTS);
 	expect(failed).toHaveBeenCalledOnce();
 });
 
-test.each<[string, (gate: ReturnType<typeof createRuntimePartsGate>) => void]>([
+test.each<[string, (gate: ReturnType<typeof createClientGraphGate>) => void]>([
 	['an entry that never resolves', (gate) => gate.enter(['entry'], never)],
 	[
 		'a module that is never parsed, nor told to be external',
@@ -54,13 +54,13 @@ test.each<[string, (gate: ReturnType<typeof createRuntimePartsGate>) => void]>([
 	],
 	['a compile that never ends', (gate) => void gate.compile(never)],
 ])('%s holds the runtime for a while, not for good', async (_what, happens) => {
-	const gate = createRuntimePartsGate(() => ALL_PARTS, () => {});
+	const gate = createClientGraphGate(() => ALL_PARTS, async () => {}, () => {});
 	happens(gate);
 	expect(await letsGo(gate.hold('runtime', resolve))).toEqual(ALL_PARTS);
 });
 
 test('a module held after the decision gets it at once', async () => {
-	const gate = createRuntimePartsGate(() => ALL_PARTS, () => {});
+	const gate = createClientGraphGate(() => ALL_PARTS, async () => {}, () => {});
 	gate.settle();
 	expect(await gate.hold('runtime', resolve)).toEqual(ALL_PARTS);
 });

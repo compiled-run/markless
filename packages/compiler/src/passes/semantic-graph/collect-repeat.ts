@@ -408,7 +408,7 @@ function undeclaredCollectionRoot(
 }
 
 /** The identifier a static member chain is rooted in, or null for any other shape. */
-function staticRootIdentifier(node: AnyNode): AnyNode | null {
+export function staticRootIdentifier(node: AnyNode): AnyNode | null {
 	let current = unwrapTypeAssertion(node);
 
 	while (current?.type === 'MemberExpression' && current.computed !== true) {

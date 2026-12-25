@@ -2621,7 +2621,7 @@ function attributeDisciplineDiagnostic(
 
 // TSRX parses `module server { ... }` blocks and identifier-source imports,
 // but this host has not implemented server/client splitting. Decision draft:
-// specs/framework/08-deferred-decisions.md "TSRX Submodule Host Boundary".
+// docs/specs/framework/08-deferred-decisions.md "TSRX Submodule Host Boundary".
 export function submoduleUnsupportedDiagnostic(
 	kind: 'module-block' | 'identifier-import',
 	name: string,
@@ -2644,7 +2644,7 @@ export function submoduleUnsupportedDiagnostic(
 		suggestions: [
 			{
 				message:
-					'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in specs/framework/08-deferred-decisions.md.',
+					'Move the code into a separate module with a string import specifier, or wait for the submodule host boundary decision in docs/specs/framework/08-deferred-decisions.md.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_SUBMODULE_UNSUPPORTED',

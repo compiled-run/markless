@@ -1,7 +1,7 @@
 # Markless TSRX Framework — Design
 
 This file has been split into implementation-facing specs under
-[specs/framework](./framework/00-overview.md).
+[docs/specs/framework](./framework/00-overview.md).
 
 After opening this index, read [00-overview.md](./framework/00-overview.md),
 then load only the ownership file relevant to the work in front of you.
