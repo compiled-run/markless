@@ -441,9 +441,17 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 			input.importedModuleInterfaces ?? {},
 		),
 	);
+	const listedExports = new Set([
+		...graph.components.map((component) => component.exportName),
+		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
+	]);
+	const otherExports = [...laterExportNames.values(), exportedVariableNames(statements)]
+		.flat()
+		.filter((name) => !listedExports.has(name));
 	graph.moduleGraphInterface = {
 		...graph.moduleGraphInterface,
 		...(sharedDefinitions.length > 0 ? { sharedDefinitions } : {}),
+		...(otherExports.length > 0 ? { otherExports } : {}),
 		...(planes ? { asyncPlanes: planes } : {}),
 		...(idleComponents.size > 0 ? { idleRecords: true as const } : {}),
 		...(overlayComponents.size > 0 ? { overlayRecords: true as const } : {}),
@@ -926,6 +934,16 @@ function componentExportName(statement: AnyNode, componentName: string): string 
 	return statement.type === 'ExportNamedDeclaration' ? componentName : null;
 }
 
+function exportedVariableNames(statements: ReadonlyArray<AnyNode>): ReadonlyArray<string> {
+	return statements.flatMap((statement) =>
+		statement.type === 'ExportNamedDeclaration'
+			? asNodes((statement.declaration as AnyNode | undefined)?.declarations).flatMap(
+					(declarator) => getIdentifierName(declarator.id as AnyNode | undefined) ?? [],
+				)
+			: [],
+	);
+}
+
 function namesExportedLater(
 	statements: ReadonlyArray<AnyNode>,
 ): ReadonlyMap<string, ReadonlyArray<string>> {
@@ -1092,6 +1110,7 @@ function collectBodyFunctionDeclaration(node: AnyNode, state: WalkState): void {
 	if (!id || !name) return;
 	state.graph.localBindings.push({
 		name,
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 		kind: 'function',
 		sourceSpan: sourceSpan(id, state.filename),
 	});
