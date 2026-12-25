@@ -1,4 +1,4 @@
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { describe, expect, test } from 'vitest';
 import {
 	PRELOAD_DEPENDENCIES,
@@ -46,7 +46,12 @@ describe('preloadDynamicImportDependencies', () => {
 		);
 		const chunks = [
 			page,
-			chunk('build/engine.js', 'import"./shared.js";', ['build/shared.js'], '/app/lib/engine.ts'),
+			chunk(
+				'build/engine.js',
+				'import"./shared.js";',
+				['build/shared.js'],
+				'/app/lib/engine.ts',
+			),
 			chunk('build/shared.js', 'export const s=1;'),
 		];
 		preloadDynamicImportDependencies(chunks);
@@ -75,7 +80,12 @@ describe('preloadDynamicImportDependencies', () => {
 		const page = chunk('build/page.js', 'export const go=()=>import("./engine.js");');
 		const chunks = [
 			page,
-			chunk('build/engine.js', 'import"./.shared.js";', ['build/.shared.js'], '/app/lib/engine.ts'),
+			chunk(
+				'build/engine.js',
+				'import"./.shared.js";',
+				['build/.shared.js'],
+				'/app/lib/engine.ts',
+			),
 			chunk('build/.shared.js', 'export const s=1;'),
 		];
 		preloadDynamicImportDependencies(chunks);
@@ -95,7 +105,12 @@ describe('preloadDynamicImportDependencies', () => {
 			);
 			const chunks = [
 				page,
-				chunk('build/engine.js', 'import"./shared.js";', ['build/shared.js'], '/app/lib/engine.ts'),
+				chunk(
+					'build/engine.js',
+					'import"./shared.js";',
+					['build/shared.js'],
+					'/app/lib/engine.ts',
+				),
 				chunk('build/shared.js', 'export const s=1;'),
 			];
 			const before = page.code;

@@ -417,7 +417,8 @@ export function markNotedFieldWrites(
 		const nodes: string[] = [];
 		for (const { node, binding } of semantic().references) {
 			if (node.start < span.start || node.end > span.end || !binding) continue;
-			const { name, start } = binding.declarations[0] as unknown as { readonly name: string; readonly start: number };
+			const { name } = binding;
+			const { start } = binding.declarations[0]!;
 			if (start >= span.start && start < span.end) continue;
 			const listed = graph.keyedRepeats.filter((repeat) => repeat.itemName === name);
 			const named = bindings.get(name)?.id;

@@ -1064,6 +1064,24 @@ for (const mode of MODES) {
 		expect(el('content').hasAttribute('hidden')).toBe(true);
 	});
 
+	test(`${mode}: a menu opened at the window's far corner turns back over the pointer instead of running past it`, async () => {
+		if (mode === 'CSR') await render(Context);
+		else await renderSSR(Context);
+		const { clientWidth, clientHeight } = document.documentElement;
+		const at = { clientX: clientWidth - 5, clientY: clientHeight - 5 };
+		el('area-text').dispatchEvent(
+			new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...at }),
+		);
+		await expect.poll(() => el('content').hasAttribute('hidden'), COLD_POLL).toBe(false);
+		const box = el('content').getBoundingClientRect();
+		expect({ right: Math.round(box.right), bottom: Math.round(box.bottom) }).toEqual({
+			right: at.clientX,
+			bottom: at.clientY,
+		});
+		expect(box.left).toBeGreaterThanOrEqual(0);
+		expect(box.top).toBeGreaterThanOrEqual(0);
+	});
+
 	// ── The accessibility bar ────────────────────────────────────────────────
 
 	test(`${mode}: axe finds no wcag2a/wcag21a violation on a closed and an open menu`, async () => {

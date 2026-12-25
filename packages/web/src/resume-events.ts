@@ -706,7 +706,7 @@ export function createEventWiring(input: {
 			selector,
 			marklessExecutionLogSnapshot(),
 			stopsImmediately,
-			async () => {
+			async (rowScope) => {
 				for (const hostNodeId of [
 					...input.behaviorHostIdsForAncestors(element),
 					eventRecord.hostNodeId,
@@ -719,19 +719,9 @@ export function createEventWiring(input: {
 					if (starting) await starting;
 				}
 				await settleWriteObservers();
-				// Which rendered row this record belongs to. A bound symbol's id names
-				// only the component edge, so without this the handler for row B would
-				// spell the same node as the handler for row A - the write lands
-				// nowhere, or worse, on the wrong row.
-				const rowScope = marklessRecordRowScope(
-					eventRecord.hostNodeId,
-					input.graph,
-					eventRecord.forwarded,
-				);
-				const locals = rowScope?.length
+				return rowScope?.length
 					? (await import('./fns/row-locals.ts')).marklessRowLocals(input, element)
 					: undefined;
-				return { rowScope, locals };
 			},
 		);
 	}
@@ -768,10 +758,8 @@ export function createEventWiring(input: {
 				}
 				// A nested row's instance also names the items of the rows enclosing it.
 				return {
-					locals: {
-						...(repeat as { readonly locals?: () => object }).locals?.(),
-						...repeats.rowLocals(input.graph, repeat, rowKey),
-					},
+					...(repeat as { readonly locals?: () => object }).locals?.(),
+					...repeats.rowLocals(input.graph, repeat, rowKey),
 				};
 			},
 		);
@@ -794,10 +782,7 @@ export function createEventWiring(input: {
 		selector: string,
 		beforeExecution: Set<string> | undefined,
 		stopsImmediately: (() => boolean) | undefined,
-		prepare: () => Promise<{
-			readonly rowScope?: MarklessRowScope | undefined;
-			readonly locals?: Record<string, unknown>;
-		}>,
+		prepare: (rowScope: MarklessRowScope | undefined) => Promise<Record<string, unknown> | undefined>,
 	): Promise<void> {
 		if (record.syncPolicy && !options.syncPolicyAlreadyApplied) {
 			marklessControlEditsRead(event);
@@ -830,7 +815,12 @@ export function createEventWiring(input: {
 		dispatchSpans().add(userActionToken);
 		try {
 			await input.prepareRuntimeShared();
-			const { rowScope, locals } = await prepare();
+			// Which rendered row this record belongs to. A bound symbol's id names
+			// only the component edge, so without this the handler for row B would
+			// spell the same node as the handler for row A - the write lands
+			// nowhere, or worse, on the wrong row.
+			const rowScope = marklessRecordRowScope(hostNodeId, input.graph, (record as ResumeEventRecord).forwarded);
+			const locals = await prepare(rowScope);
 			// A widget rooted inside this row files its handles under the row, which only the row-scoped qualifier reaches.
 			const runSymbol = async (
 				symbolId: string,
