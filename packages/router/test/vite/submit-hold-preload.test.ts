@@ -83,7 +83,10 @@ async function closeApp(app: App | undefined): Promise<void> {
 async function buildFacts(app: App) {
 	const publicDir = join(app.root, '.output/public');
 	const manifest = JSON.parse(await readFile(clientAssetsManifestPath(publicDir), 'utf8')) as {
-		readonly routes: { readonly ssr: Record<string, readonly string[]> };
+		readonly routes: {
+			readonly ssr: Record<string, readonly string[]>;
+			readonly idle?: Record<string, readonly string[]>;
+		};
 	};
 	const attribution = JSON.parse(
 		await readFile(marklessBuildManifestPath(publicDir, MARKLESS_BYTE_ATTRIBUTION), 'utf8'),
@@ -94,6 +97,8 @@ async function buildFacts(app: App) {
 		);
 	return {
 		preloads: (page: string) => manifest.routes.ssr[`pages/${page}.tsrx`] ?? [],
+		// Named by the page too, and fetched once it has painted.
+		afterPaint: (page: string) => manifest.routes.idle?.[`pages/${page}.tsrx`] ?? [],
 		// The runtime modules a route's landing preloads.
 		landingRuntime: (page: string) => (manifest.routes.ssr[`pages/${page}.tsrx`] ?? []).flatMap(runtimeOf),
 		runtimeOf,
@@ -134,9 +139,21 @@ describe('an app whose forms need the hold', () => {
 		expect((await buildFacts(app!)).landingRuntime('sent')).toEqual(expect.arrayContaining([FORM_SEND, SUBMIT_HOLD]));
 	});
 
-	test.each(['fetch', 'save', 'sent'])('/%s fetches no script at load that its preload does not name', async (page) => {
-		const preloaded = new Set((await buildFacts(app!)).preloads(page));
-		expect((await fetchedScripts(app!, page)).filter((script) => !preloaded.has(script))).toEqual([]);
+	test.each(['fetch', 'save', 'sent'])('/%s fetches no script at load that the page does not name', async (page) => {
+		const facts = await buildFacts(app!);
+		const named = new Set([...facts.preloads(page), ...facts.afterPaint(page)]);
+		expect((await fetchedScripts(app!, page)).filter((script) => !named.has(script))).toEqual([]);
+	});
+
+	test('only the page whose failed send shows a @catch fetches code after its paint, and only what that runs', async () => {
+		const facts = await buildFacts(app!);
+		for (const page of ['fetch', 'save']) expect(facts.afterPaint(page)).toEqual([]);
+		const later = facts.afterPaint('sent').flatMap(facts.runtimeOf);
+		expect(later).toContain('web/fns/async-refresh');
+		for (const id of later) {
+			expect(facts.landingRuntime('sent')).not.toContain(id);
+			expect(id).toMatch(/^(web\/fns\/(async-refresh|busy-elements|refresh-announcer)|runtime\/graph-async-refresh)$/);
+		}
 	});
 });
 
