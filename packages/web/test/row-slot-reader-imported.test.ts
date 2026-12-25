@@ -115,6 +115,31 @@ test('an imported component answers its rows through its own reader, in its inst
 	expect(readIds).toEqual(['c1:state:mark']);
 });
 
+test('a row reads what a loaded value holds, not the snapshot the graph keeps it in', async () => {
+	const graph = {
+		read: (graphNodeId: string, path: ReadonlyArray<string> = []) => {
+			const node: unknown =
+				graphNodeId === 'c0:computed:page' ? { status: 'fulfilled', value: { sort: 'title' } } : { sort: 'plain' };
+			return path.reduce<any>((value, key) => value?.[key], node);
+		},
+	};
+	const surface = surfaceWithImportedReader((_, context) => {
+		const { read } = context as { read: (id: string, path?: string[]) => any };
+		return [read('computed:page').sort, read('computed:page', ['sort']), read('computed:own').sort];
+	});
+	Object.assign(surface.imports['./chooser.tsrx'].components.Chooser, {
+		state: {
+			computed: [{ graphNodeId: 'computed:page', async: true }, { graphNodeId: 'computed:own' }],
+		},
+	});
+	const reader = await marklessRowSlotReader(
+		(() => surface) as unknown as ResumeRenderDataThunk,
+		composedRepeat('c0:'),
+		graph as never,
+	);
+	expect(reader?.('page.sort', {}, 0)).toEqual(['title', 'title', 'plain']);
+});
+
 test('a row template naming a component no surface holds refuses instead of never rendering', async () => {
 	const surface = { components: { Page: { edges: [] } }, imports: {} };
 	await expect(
