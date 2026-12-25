@@ -1,55 +1,58 @@
 import { expect, test } from 'vitest';
-import page from '../../../../website/pages/concepts/async.mdx?raw';
+import asyncPage from '../../../../website/pages/concepts/async.mdx?raw';
 import conditionalsPage from '../../../../website/pages/concepts/conditionals.mdx?raw';
-import profile from '../concept-docs/profile.tsrx?raw';
-import ticker from '../concept-docs/ticker.tsrx?raw';
-import citySearch from './city-search.tsrx?raw';
-import feed from './feed.tsrx?raw';
-import inbox from './inbox.tsrx?raw';
-import mugs from './mugs.tsrx?raw';
-import mugsHelpers from './mugs.ts?raw';
-import nickname from './nickname.tsrx?raw';
-import nicknameHelpers from './nickname.ts?raw';
-import oneSave from './one-save.tsrx?raw';
-import orders from './orders.tsrx?raw';
-import parcel from './parcel.tsrx?raw';
-import pause from './pause.ts?raw';
-import retry from './retry.ts?raw';
-import retryCounted from './retry-counted.ts?raw';
-import backoff from './backoff.tsrx?raw';
-import returning from './returning.ts?raw';
-import scores from './scores.tsrx?raw';
-import timeout from './timeout.tsrx?raw';
-import track from './track.ts?raw';
+import base from '../concept-docs/async/base.ts?raw';
+import claw from '../concept-docs/async/claw.tsrx?raw';
+import corridor from '../concept-docs/async/corridor.tsrx?raw';
+import machine from '../concept-docs/async/machine.ts?raw';
+import park from '../concept-docs/async/park.tsrx?raw';
+import rooms from '../concept-docs/async/rooms.ts?raw';
+import steer from '../concept-docs/async/steer.ts?raw';
+import walk from '../concept-docs/async/walk.ts?raw';
+import walkie from '../concept-docs/async/walkie.tsrx?raw';
+import battle from '../concept-docs/conditionals/battle.tsrx?raw';
+import bossFight from '../concept-docs/conditionals/boss-fight.tsrx?raw';
+import fight from '../concept-docs/conditionals/fight.ts?raw';
+import lava from '../concept-docs/conditionals/lava.tsrx?raw';
+import rules from '../concept-docs/conditionals/rules.ts?raw';
+import { blocksOf } from '../concept-docs/page-blocks.ts';
 
-// The Async and Conditionals pages' examples are these tested files, shown whole; only the fetch stand-ins beside them differ.
-const shown: ReadonlyArray<readonly [name: string, language: string, source: string, times: number, mdx?: string]> = [
-	['mugs.tsrx', 'tsrx', mugs, 1],
-	['mugs.ts', 'ts', mugsHelpers, 1],
-	['backoff.tsrx', 'tsrx', backoff, 1],
-	['retry.ts', 'ts', retry, 1],
-	['retry-counted.ts', 'ts', retryCounted, 1],
-	['inbox.tsrx', 'tsrx', inbox, 1],
-	['returning.ts', 'ts', returning, 1],
-	['timeout.tsrx', 'tsrx', timeout, 1],
-	['orders.tsrx', 'tsrx', orders, 1],
-	['scores.tsrx', 'tsrx', scores, 1],
-	['track.ts', 'ts', track, 1],
-	['parcel.tsrx', 'tsrx', parcel, 1],
-	['feed.tsrx', 'tsrx', feed, 1],
-	['city-search.tsrx', 'tsrx', citySearch, 1],
-	['pause.ts', 'ts', pause, 1],
-	['nickname.tsrx', 'tsrx', nickname, 1],
-	['nickname.ts', 'ts', nicknameHelpers, 1],
-	['one-save.tsrx', 'tsrx', oneSave, 1],
-	['profile.tsrx', 'tsrx', profile, 1],
-	['ticker.tsrx', 'tsrx', ticker, 1, conditionalsPage],
-];
+// The two pages' examples are the files async-examples.test.ts and conditionals-examples.test.ts run, shown whole; only park.tsrx's dog.ts is not on its page.
+const shown = {
+	Async: {
+		page: asyncPage,
+		files: {
+			'park.tsrx': park,
+			'corridor.tsrx': corridor,
+			'rooms.ts': rooms,
+			'walk.ts': walk,
+			'walkie.tsrx': walkie,
+			'base.ts': base,
+			'claw.tsrx': claw,
+			'machine.ts': machine,
+			'steer.ts': steer,
+		},
+	},
+	Conditionals: {
+		page: conditionalsPage,
+		files: {
+			'lava.tsrx': lava,
+			'boss-fight.tsrx': bossFight,
+			'fight.ts': fight,
+			'battle.tsrx': battle,
+			'rules.ts': rules,
+		},
+	},
+};
 
-for (const [name, language, source, times, mdx = page] of shown) {
-	test(`the ${mdx === page ? 'Async' : 'Conditionals'} page shows ${name} exactly as tested`, () => {
-		const fence = `\`\`\`${language} title="${name}"\n`;
-		const blocks = mdx.split(fence).slice(1).map((rest) => rest.slice(0, rest.indexOf('```\n')));
-		expect(blocks).toEqual(Array.from({ length: times }, () => source));
+for (const [title, { page, files }] of Object.entries(shown)) {
+	for (const [name, source] of Object.entries(files))
+		test(`the ${title} page shows ${name} exactly as tested`, () => {
+			expect(blocksOf(page, name.endsWith('.tsrx') ? 'tsrx' : 'ts', name)).toEqual([source]);
+		});
+
+	test(`every named file of the ${title} page is tested`, () => {
+		const named = [...page.matchAll(/^```tsr?x? title="([^"]+\.tsr?x?)"$/gm)].map(([, name]) => name);
+		expect(named).toEqual(Object.keys(files));
 	});
 }
