@@ -80,7 +80,6 @@ Each of these was checked on 2026-10-21. `demos/live-feed` and `demos/same-modul
 | `website` `typecheck`                                          | The Markless-plugin checker over `website/`; CI checks `website/` with TypeScript 7 in `typecheck-ts7` only.                                                                                                                                        |
 | `demos/benchmarks`, `demos/chained-async-comparison` `test`    | Benchmark harness self-tests, several of which launch browsers and build three frameworks.                                                                                                                                                          |
 | `demos/interaction-benchmark/apps/*` `typecheck`, `sync:check` | Comparison apps in other frameworks; `apps/markless` `sync:check` runs inside its build, which only the perf guards run.                                                                                                                            |
-| `poc/*`                                                        | Evidence, not the framework.                                                                                                                                                                                                                        |
 
 ## 2. Linux parity
 
