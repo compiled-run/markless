@@ -617,19 +617,9 @@ function resolveBoundarySettleSource(
 	>,
 	boundary: ResumeAsyncBoundaryRecord,
 ): SettleSource {
-	const byPrecedence = [
-		input.commitArm && input.renderAsyncBoundary ? ['renderAsyncBoundary' as const] : [],
-		boundary.updateSymbolId ? [{ symbolId: boundary.updateSymbolId }] : [],
-	];
-	for (const candidates of byPrecedence) {
-		if (candidates.length > 1) throw ambiguousSettleSourceError(boundary.id);
-		if (candidates[0]) return candidates[0];
-	}
+	if (input.commitArm && input.renderAsyncBoundary) return 'renderAsyncBoundary';
+	if (boundary.updateSymbolId) return { symbolId: boundary.updateSymbolId };
 	throw emptySettleRenderError(boundary.id);
-}
-
-function ambiguousSettleSourceError(boundaryId: string): Error {
-	return new Error(`MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS: ${boundaryId}`);
 }
 
 function emptySettleRenderError(boundaryId: string): Error {
