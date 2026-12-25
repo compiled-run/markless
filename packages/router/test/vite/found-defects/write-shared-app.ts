@@ -16,18 +16,17 @@ import { router } from '@markless/router/vite';
 import { ui } from '@markless/ui/vite';
 
 // An app can build its browser code twice; the last build is the one served.
-const recordSwitches = {
-	name: 'record-runtime-switches',
-	enforce: 'post',
+let compiled;
+const recordRuntimeParts = {
+	name: 'record-runtime-parts',
 	applyToEnvironment: ({ config }) => config.consumer === 'client',
-	options: {
-		order: 'post',
-		handler: ({ transform }) =>
-			writeFileSync(import.meta.dirname + '/runtime-switches.json', JSON.stringify(transform?.define ?? {})),
+	configResolved({ plugins }) {
+		compiled = plugins.find(({ name }) => name === 'markless:late-runtime-parts').api.compiled;
 	},
+	generateBundle: () => writeFileSync(import.meta.dirname + '/runtime-parts.json', JSON.stringify(compiled())),
 };
 
-export default { plugins: [ui(), markless(), router(), recordSwitches] };
+export default { plugins: [ui(), markless(), router(), recordRuntimeParts] };
 `,
 	'document.tsrx': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
@@ -86,9 +85,9 @@ export async function buildProduction(root: string) {
 	}
 }
 
-/** What the build compiled into the browser runtime, by switch: whether it kept the code each names. */
-export async function runtimeSwitches(root: string): Promise<Readonly<Record<string, string>>> {
-	return JSON.parse(await readFile(join(root, 'runtime-switches.json'), 'utf8')) as Record<string, string>;
+/** The optional parts the build compiled into the browser runtime. */
+export async function runtimeParts(root: string): Promise<Readonly<Record<string, boolean>>> {
+	return JSON.parse(await readFile(join(root, 'runtime-parts.json'), 'utf8')) as Record<string, boolean>;
 }
 
 /** Writes one app holding every set's pages, plus `files`, and returns its root for the caller to remove. */

@@ -5,17 +5,33 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { parseSync } from 'rolldown/experimental';
 import { build as viteBuild, createBuilder, createLogger, type Plugin } from 'vite';
 import { markless } from '../src/vite/index.ts';
+import type { RuntimePart } from '../src/build/runtime-parts.ts';
 import { marklessSourceAliases } from './helpers.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../src/build/chunking.ts';
 import { marklessBuildManifestPath } from '../src/build/build-manifests.ts';
 
-// A client build that compiles a @for keyed by fields joined into a string, or a nested @for over an expression of
-// its enclosing rows, runs once more with that runtime; an app with neither builds once, with those branches folded away.
+// A client build decides which optional runtime parts its app needs before it reads the runtime, so it builds once and
+// ships what a build told the parts up front ships.
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const roots: string[] = [];
 afterAll(async () => {
 	await Promise.all(roots.map((path) => rm(path, { force: true, recursive: true })));
 });
+
+const attached = `import { state } from '@markless/core';
+
+export function App() @{
+	let seats = state([{ id: 1 }, { id: 2 }]);
+	<main>
+		<button onClick={() => (seats = [...seats, { id: seats.length + 1 }])}>add</button>
+		<ol>
+			@for (const seat of seats; key seat.id) {
+				<li attach={(element) => { element.title = 'on'; }}>{seat.id}</li>
+			}
+		</ol>
+	</main>
+}
+`;
 
 const page = (key: string) => `import { state } from '@markless/core';
 
@@ -218,30 +234,18 @@ async function writeApp(...sources: readonly string[]): Promise<string> {
 	return root;
 }
 
-type Flag =
-	| '__MARKLESS_JOINED_KEYS__'
-	| '__MARKLESS_ROW_COLLECTIONS__'
-	| '__MARKLESS_FRESH_SHARED_SEEDS__'
-	| '__MARKLESS_UNBUILT_ROWS__'
-	| '__MARKLESS_ARM_WIDGETS__';
-
 async function build(
 	source: string | readonly string[],
-	{ root, plugins = [], write = false, oneBuild = false }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean } = {},
+	{ root, plugins = [], write = false, oneBuild = false, told }: { readonly root?: string; readonly plugins?: Plugin[]; readonly write?: boolean; readonly oneBuild?: boolean; readonly told?: readonly RuntimePart[] } = {},
 ) {
-	root ??= await writeApp(...[source].flat());
-	const defines: (Record<string, string> | undefined)[] = [];
+	const folder = root ?? (await writeApp(...[source].flat()));
+	let builds = 0;
 	const shipped = new Map<string, string>();
 	const watch: Plugin = {
 		name: 'client-builds',
 		enforce: 'post',
 		applyToEnvironment: (environment) => environment.config.consumer === 'client',
-		options: {
-			order: 'post',
-			handler(options) {
-				defines.push((options as { transform?: { define?: Record<string, string> } }).transform?.define);
-			},
-		},
+		buildStart: () => void builds++,
 		generateBundle(_, bundle) {
 			shipped.clear();
 			for (const file of Object.values(bundle)) if (file.type === 'chunk') shipped.set(file.fileName, file.code);
@@ -249,20 +253,20 @@ async function build(
 	};
 	const builder = await createBuilder({
 		configFile: false,
-		root,
+		root: folder,
 		logLevel: 'silent',
-		plugins: [...plugins, markless({ executionLog: 'never' }), watch],
+		plugins: [...plugins, markless({ executionLog: 'never', ...Object.fromEntries((told ?? []).map((part) => [part, true])) }), watch],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
 		build: { write },
 	});
-	await (oneBuild ? builder.build(builder.environments.client!) : builder.buildApp());
+	await (oneBuild || told ? builder.build(builder.environments.client!) : builder.buildApp());
 	return {
-		root,
+		root: folder,
 		/** What the final client build shipped, by file name. */
 		shipped,
-		/** What each client build defined the flag a runtime's branches fold on. */
-		defined: (flag: Flag) => defines.map((define) => define?.[flag]),
-		unaccounted: write ? await unaccountedScripts(join(root, 'dist')) : [],
+		/** How often the client was built. */
+		builds,
+		unaccounted: write ? await unaccountedScripts(join(folder, 'dist')) : [],
 	};
 }
 
@@ -301,10 +305,52 @@ const cuts: string[] = [];
 const plainAppWithoutRowSkip = builtOnce(async () =>
 	build(page('seat.row'), { root: (await plainApp()).root, plugins: [withoutRowSkip(cuts)] }),
 );
-const joinedKeysApp = builtOnce(() => build(page('`${seat.row}${seat.n}`'), { write: true }));
-const boardApp = builtOnce(() => build(board));
-const seededApp = builtOnce(() => build(picks('<PicksRoot chosen={[]}><PicksItem value="one" /></PicksRoot>'), { write: true }));
-const unbuildableApp = builtOnce(() => build(unbuildable));
+const joined = page('`${seat.row}${seat.n}`');
+const seeded = picks('<PicksRoot chosen={[]}><PicksItem value="one" /></PicksRoot>');
+// Each app beside a build of the same folder told up front which parts to ship, and one told none where that build is allowed.
+const decidedAndTold = (source: string, parts: readonly RuntimePart[]) =>
+	builtOnce(async () => {
+		const decided = await build(source, { write: true });
+		return { decided, told: await build(source, { root: decided.root, told: parts }) };
+	});
+const joinedKeysApp = decidedAndTold(joined, ['joinedRepeatKeys']);
+const boardApp = decidedAndTold(board, ['nestedRowCollections']);
+const seededApp = decidedAndTold(seeded, ['freshSharedSeeds']);
+const attachedApp = decidedAndTold(attached, ['rowBehaviors']);
+const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
+const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets']);
+const unbuildableUntold = builtOnce(async () => build(unbuildable, { root: (await unbuildableApp()).decided.root, told: [] }));
+// A chunk a plugin adds once the runtime is already compiled: too late for the parts this build decided.
+const lateChunk = (root: () => string): Plugin => {
+	let added = false;
+	return {
+		name: 'late-chunk',
+		buildStart: () => void (added = false),
+		moduleParsed(module) {
+			if (added || !module.id.endsWith('/resume-keyed-repeats.ts')) return;
+			added = true;
+			this.emitFile({ type: 'chunk', id: join(root(), 'src/late.ts') });
+		},
+	};
+};
+const lateChunkApp = builtOnce(async () => {
+	const root = await writeApp(page('seat.row'));
+	await writeFile(join(root, 'src/late.tsrx'), unbuildable);
+	await writeFile(join(root, 'src/late.ts'), `import { render } from '@markless/core';\nimport { App } from './late.tsrx';\nrender(App, { target: document.body });\n`);
+	const plugins = [lateChunk(() => root)];
+	return { decided: await build([], { root, plugins }), told: await build([], { root, plugins, told: ['unbuiltRows'] }) };
+});
+const brokenScript = builtOnce(async () => {
+	const root = await writeApp(unbuildable);
+	await writeFile(join(root, 'src/picks.ts'), 'const = ;');
+	await writeFile(join(root, 'src/main.ts'), `import './picks.ts';\n${await readFile(join(root, 'src/main.ts'), 'utf8')}`);
+	return build([], { root }).then(() => 'built', (error: Error) => error.message);
+});
+const externalScript = builtOnce(async () => {
+	const root = await writeApp(joined);
+	await writeFile(join(root, 'src/main.ts'), `import 'https://example.test/x.js';\n${await readFile(join(root, 'src/main.ts'), 'utf8')}`);
+	return { decided: await build([], { root }), told: await build([], { root, told: ['joinedRepeatKeys'] }) };
+});
 const warningsOfOneBuild = builtOnce(async () => {
 	const warnings: string[] = [];
 	const customLogger = createLogger('silent');
@@ -330,80 +376,81 @@ const onceApps = builtOnce(() =>
 		passedPanel('true'),
 	]),
 );
-const followedPanelApp = builtOnce(() => build(notedPanel('Tally', 'open')));
 const followedPanelInOneBuild = builtOnce(() => build(notedPanel('Tally', 'open'), { oneBuild: true }));
 const otherPanelsInOneBuild = builtOnce(() => build([notedPanel('Plain', 'open'), panel('Tally')], { oneBuild: true }));
 const changedPropApp = builtOnce(() => build(passedPanel('open')));
 const changedPropInOneBuild = builtOnce(() => build(passedPanel('open'), { oneBuild: true }));
 
-test('an app whose @for keys are paths on the item builds its client once, without the key-joining runtime', async () => {
-	expect((await plainApp()).defined('__MARKLESS_JOINED_KEYS__')).toEqual(['false']);
+type Pair = { readonly decided: Awaited<ReturnType<typeof build>>; readonly told: Awaited<ReturnType<typeof build>> };
+const shipsWhatItWasTold = ({ decided, told }: Pair) => {
+	expect(decided.shipped.size).toBeGreaterThan(0);
+	expect(decided.shipped).toEqual(told.shipped);
+};
+
+test.each([
+	['a @for keyed by fields joined into a string', joinedKeysApp],
+	['a nested @for over an expression of its enclosing rows', boardApp],
+	['an arm holding a component that seeds shared() state', seededApp],
+	['attach on an element in a @for row', attachedApp],
+	['a list that cannot build a new row', unbuildableApp],
+	['an @if holding a component with shared() state, whose owner is handed a value it follows', followedPanelApp],
+])('an app with %s builds its client once, with the runtime part for it and no other', async (_shape, app) => {
+	const pair = await app();
+	expect(pair.decided.builds).toBe(1);
+	shipsWhatItWasTold(pair);
+	expect(pair.decided.unaccounted).toEqual([]);
 });
 
-test('an app with a @for keyed by fields joined into a string builds its client again with the key-joining runtime', async () => {
-	expect((await joinedKeysApp()).defined('__MARKLESS_JOINED_KEYS__')).toEqual(['false', 'true']);
+test('a runtime part changes what ships, so an app shipping it differs from one without it', async () => {
+	expect((await unbuildableApp()).decided.shipped).not.toEqual((await unbuildableUntold()).shipped);
 });
 
-test('an app with no nested @for over an expression builds its client once, without that runtime', async () => {
-	expect((await plainApp()).defined('__MARKLESS_ROW_COLLECTIONS__')).toEqual(['false']);
+test('an app that needs no runtime part builds once and ships none', async () => {
+	for (const app of [plainApp, onceApps]) {
+		const { root, shipped, builds } = await app();
+		expect(builds).toBe(1);
+		expect(shipped).toEqual((await build([], { root, told: [] })).shipped);
+	}
+}, 60_000);
+
+test('a chunk a plugin adds after the parts are decided builds the client again, with the part it needs', async () => {
+	const pair = await lateChunkApp();
+	expect(pair.decided.builds).toBe(2);
+	shipsWhatItWasTold(pair);
 });
 
-test('an app with a nested @for over an expression of its enclosing rows builds its client again with that runtime', async () => {
-	expect((await boardApp()).defined('__MARKLESS_ROW_COLLECTIONS__')).toEqual(['false', 'true']);
+test('a script with a syntax error fails the build with that error instead of waiting for the script', async () => {
+	expect(await brokenScript()).toContain('picks.ts');
 });
 
-test('an app whose arm holds a component that seeds shared() state builds its client again with the fresh seed read', async () => {
-	expect((await seededApp()).defined('__MARKLESS_FRESH_SHARED_SEEDS__')).toEqual(['false', 'true']);
-});
-
-test('an app with a shared() seed beside an arm holding another component builds its client once', async () => {
-	expect((await onceApps()).defined('__MARKLESS_FRESH_SHARED_SEEDS__')).toEqual(['false']);
-});
-
-test('a client built twice writes only the scripts the final build lists', async () => {
-	expect((await seededApp()).unaccounted).toEqual([]);
-	expect((await joinedKeysApp()).unaccounted).toEqual([]);
+test('an import the build leaves external does not keep the runtime waiting', async () => {
+	const pair = await externalScript();
+	expect(pair.decided.builds).toBe(1);
+	shipsWhatItWasTold(pair);
 });
 
 test('an app whose lists can all build their rows ships the same bytes as a runtime without the row skip', async () => {
-	const { shipped, defined } = await plainApp();
-	expect(defined('__MARKLESS_UNBUILT_ROWS__')).toEqual(['false']);
+	const { shipped } = await plainApp();
 	const without = await plainAppWithoutRowSkip();
 	expect(cuts).not.toEqual([]);
 	expect(shipped.size).toBeGreaterThan(0);
 	expect(shipped).toEqual(without.shipped);
 });
 
-test('an app with a list that cannot build a new row builds its client again with the row skip, and no development message', async () => {
-	const { shipped, defined } = await unbuildableApp();
-	expect(defined('__MARKLESS_UNBUILT_ROWS__')).toEqual(['false', 'true']);
-	expect([...shipped.values()].join('\n')).not.toContain('is not on the page');
+test('an app with a list that cannot build a new row ships no development message', async () => {
+	expect([...(await unbuildableApp()).decided.shipped.values()].join('\n')).not.toContain('is not on the page');
 });
 
 test('a build that cannot run its client again warns about such a list and still finishes', async () => {
 	expect((await warningsOfOneBuild()).join('\n')).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
 });
 
-test('an app whose @if holds a component with no shared() state builds its client once, even beside one that has some', async () => {
-	expect((await onceApps()).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
-});
-
-test('an app whose @if holds a component with shared() state, in a component whose caller hands it a value it follows, builds its client again with that state kept per instance', async () => {
-	expect((await followedPanelApp()).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false', 'true']);
-});
-
-test('an app whose @if holds a component with shared() state builds its client once when no caller hands its owner such a value', async () => {
-	expect((await onceApps()).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
-});
-
-test('a single client build refuses such an @if, and takes any other', async () => {
+test('a single client build refuses an @if holding a component with shared() state in a component handed a value it follows, and takes any other', async () => {
 	await expect(followedPanelInOneBuild()).rejects.toThrow('MARKLESS_ARM_WIDGETS_REBUILD_UNAVAILABLE');
-	expect((await otherPanelsInOneBuild()).defined('__MARKLESS_ARM_WIDGETS__')).toEqual(['false']);
+	expect((await otherPanelsInOneBuild()).builds).toBe(1);
 });
 
-test('an @if a prop decides does the same once a caller changes the prop, and builds once when none does', async () => {
-	const flag = '__MARKLESS_ARM_WIDGETS__';
-	expect((await changedPropApp()).defined(flag)).toEqual(['false', 'true']);
-	expect((await onceApps()).defined(flag)).toEqual(['false']);
+test('an @if a prop decides builds the client again once a caller changes the prop, and a single build refuses it', async () => {
+	expect((await changedPropApp()).builds).toBe(2);
 	await expect(changedPropInOneBuild()).rejects.toThrow('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
 });
