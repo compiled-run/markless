@@ -774,8 +774,8 @@ function readsGraph(name: string, state: WalkState): boolean {
 	return Boolean(
 		resolveGraphPath(
 			name,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		) ??
 		resolveSharedInstanceGraphPath(name, state.graph, state.currentComponentName) ??
 		findSharedInstance(name, state.graph, state.currentComponentName),
@@ -811,7 +811,13 @@ function classifyLocal(
 		(isFunctionNode(declared.init) || (inlineFunctions && declared.init.type === 'Identifier'))
 	)
 		return declared;
-	if (state.graph.localBindings.some((binding) => binding.name === name))
+	if (
+		state.graph.localBindings.some(
+			(binding) =>
+				binding.name === name &&
+				(!binding.componentName || binding.componentName === state.currentComponentName),
+		)
+	)
 		return { kind: 'capture-owned' };
 	return declared;
 }

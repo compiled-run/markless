@@ -12,6 +12,7 @@ import type {
 	SemanticComponentPropDeclaration,
 	SemanticGraphBinding,
 	SemanticLocalBinding,
+	SemanticSharedCallbackInvocation,
 	SemanticSharedDefinition,
 	SemanticStateClassInstance,
 	SemanticStateRead,
@@ -152,7 +153,7 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 				semantics,
 			),
 		),
-		...extractedSymbols.flatMap((symbol) => {
+		...extractedSymbols.flatMap((symbol, index) => {
 			if (refusedByInliner.has(symbol.symbolId)) return [];
 			const { freeNames, analysisFailed } = semantics.read(
 				carriedSources.get(symbol.symbolId) ?? symbol.source,
@@ -167,8 +168,10 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			// returning here also cannot drop a name-based diagnostic.
 			if (analysisFailed) return [unsupportedCaptureDiagnostic(symbol, undefined)];
 
+			// A child's symbol was written in the child's own file.
+			if (index >= localSymbols.length) return [];
 			return componentScopeBindings.flatMap((binding) =>
-				freeNames.has(binding.name) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
+				freeNames.has(binding.name) && mayReach(symbol, binding) ? [unsupportedCaptureDiagnostic(symbol, binding)] : [],
 			);
 		}),
 		...classInstanceValueDiagnostics(input.semanticGraph),
@@ -180,6 +183,13 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 		extractedSymbols,
 		diagnostics,
 	};
+}
+
+// A component's symbol cannot close over a local of another component's body.
+function mayReach(
+	symbol: CaptureAnalysisArtifact['extractedSymbols'][number], { componentName }: SemanticLocalBinding): boolean {
+	const owner = symbol.owner?.componentName;
+	return owner === undefined || componentName === undefined || owner === componentName;
 }
 
 /**
@@ -355,7 +365,9 @@ function importedCaptureSymbols(
 									slot.fieldPaths ?? [slot.path],
 								)
 							: slot.routes.flatMap((route): CaptureSlotRoute[] =>
-									route.kind === 'graph-reference' ||
+									republished && route.kind === 'callback-route'
+										? edgePaths.map((path) => republishedCallbackRoute(route, edge.id, path, input))
+										: route.kind === 'graph-reference' ||
 									(republished &&
 										(route.kind === 'compiler-known-constant' ||
 											route.kind === 'row-local'))
@@ -495,6 +507,24 @@ function republishedGraphNodeId(
 					graphNodeId,
 			}
 		: {};
+}
+
+// The callback stays the child module's symbol, asked for by its place under this module's edges.
+function republishedCallbackRoute(
+	route: Extract<CaptureSlotRoute, { readonly kind: 'callback-route' }>,
+	componentEdgeId: string,
+	path: ReadonlyArray<SemanticComponentEdge>,
+	input: CaptureAnalysisInput,
+): CaptureSlotRoute {
+	return {
+		kind: 'callback-route',
+		componentEdgeId,
+		componentEdgePath: path.map((step) => step.id),
+		callbackSymbolId:
+			componentEdgeInstancePath(path, input.semanticGraph.componentEdges) +
+			(route.composerPath ?? '') +
+			route.callbackSymbolId,
+	};
 }
 
 // A child counts a row's pieces from its own root, which sits below this path.
@@ -682,6 +712,23 @@ function deriveSlots(
 	});
 }
 
+/** How a symbol's source spells a `shared()` callback call. */
+export function callbackCalleeIn(
+	symbol: PlannedSymbol,
+	{ definitionId, calleeSource }: Pick<SemanticSharedCallbackInvocation, 'definitionId' | 'calleeSource'>,
+): string {
+	const respelled =
+		symbol.kind === 'behavior'
+			? symbol.graphAccess?.respelledCallbacks
+			: 'respelledCallbacks' in symbol
+				? symbol.respelledCallbacks
+				: undefined;
+	return (
+		respelled?.find((entry) => entry.definitionId === definitionId && entry.calleeSource === calleeSource)?.spelled ??
+		calleeSource
+	);
+}
+
 /**
  * A handler that invokes a widget callback slot — directly or through a factory
  * method inlined into it — captures that slot instead of reading it. The slot
@@ -699,7 +746,8 @@ function widgetCallbackSlots(
 
 	const invoked = semantics.read(symbolSource(symbol));
 	return invocations.flatMap((invocation) => {
-		if (!invoked.invokes(invocation.calleeSource)) return [];
+		const calleeSource = callbackCalleeIn(symbol, invocation);
+		if (!invoked.invokes(calleeSource)) return [];
 
 		const binding = (input.semanticGraph.sharedCallbackBindings ?? []).find(
 			(candidate) =>
@@ -712,7 +760,7 @@ function widgetCallbackSlots(
 			{
 				id: `capture-slot:widget-callback:${invocation.definitionId}:${invocation.slotName}:${symbol.id}`,
 				bindingId: `widget-callback:${invocation.definitionId}:${invocation.slotName}`,
-				source: invocation.calleeSource,
+				source: calleeSource,
 				...(invocation.sourceSpan ? { sourceSpan: invocation.sourceSpan } : {}),
 				owner: {},
 				path: [],

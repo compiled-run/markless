@@ -19,10 +19,12 @@ test("closing a routed app's dev server closes every file watcher it opened", as
 		root: fixture,
 		configFile: `${fixture}vite.config.ts`,
 		logLevel: 'silent',
-		server: { port: 0, strictPort: false, ws: false },
+		// macOS's own file events and polling hold no handle this can count.
+		server: { port: 0, strictPort: false, ws: false, watch: { useFsEvents: false, usePolling: false } },
 	});
 	await server.listen();
-	expect(watchedPaths().length).toBeGreaterThan(before.length);
+	// Vite adds its watchers after it starts listening.
+	await expect.poll(() => watchedPaths().length).toBeGreaterThan(before.length);
 
 	await server.close();
 

@@ -465,8 +465,8 @@ function readsModuleValue(node: AnyNode, source: string, state: WalkState): bool
 	return (
 		!resolveGraphPath(
 			source,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		) && !resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName)
 	);
 }

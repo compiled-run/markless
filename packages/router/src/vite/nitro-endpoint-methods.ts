@@ -37,7 +37,8 @@ export function endpointMethodsPluginSource(apiBase: string): string {
 		"\tconst find = h3?.['~findRoute'];",
 		'\tif (typeof find !== "function") return;',
 		'\tconst endpoint = (method, url) => {',
-		'\t\tconst route = find({ req: { method }, url, context: {} });',
+		// Once Nitro routes a websocket its lookup reads the request's headers; without any, this asks for no upgrade.
+		'\t\tconst route = find({ req: { method, headers: new Headers() }, url, context: {} });',
 		'\t\treturn route && under(route.data.route) ? route : undefined;',
 		'\t};',
 		"\th3['~findRoute'] = (event) => {",

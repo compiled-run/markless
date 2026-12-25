@@ -322,8 +322,8 @@ export function ${top}({ ${outer} }) @{
 	}
 });
 
-test('a forwarded claim that also runs a middle module callback stays with the middle module', async () => {
-	const { topLinked } = await compileChain({
+test('a forwarded claim that also runs a middle module callback is bound by the top module, which asks for that callback under the middle instance', async () => {
+	const { middle, top } = await compileChain({
 		leaf: {
 			file: '/w/src/pair.tsrx',
 			source: `
@@ -357,7 +357,13 @@ export function Top() @{
 		topLeafEdgeIds: [],
 		topMiddleEdgeId: 'component-edge:0',
 	});
-	expect(topLinked.symbols.filter((symbol) => symbol.id.includes('bound'))).toEqual([]);
+	const own = middle.symbolResolver.symbols.find((symbol) => symbol.kind === 'callback-prop')!;
+	const routes = top.captureAnalysis
+		.boundResolverRows!.flatMap((row) => row.captureSlots)
+		.flatMap(({ route }) => (route.kind === 'callback-route' ? [route.callbackSymbolId] : []));
+	expect(routes).toHaveLength(2);
+	expect(routes).toContain(`c0:${own.id}`);
+	expect(top.captureAnalysis.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
 });
 
 test('claim ids spell sources through the caller spelling and still bind republished rows', async () => {
