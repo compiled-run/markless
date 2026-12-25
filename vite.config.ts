@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
 import type { PackUserConfig } from 'vite-plus/pack';
+import { packedModulesPlugin } from './scripts/release/packed-modules.ts';
 
 import { useNodeCompileCache } from './scripts/test-utils/node-compile-cache.ts';
 import { vitestInstallCacheKey } from './scripts/test-utils/vitest-install-cache-key.ts';
@@ -67,6 +68,7 @@ const marklessPack = (options: {
 	devDependencies?: boolean;
 	dts?: PackUserConfig['dts'];
 	copy?: PackUserConfig['copy'];
+	plugins?: PackUserConfig['plugins'];
 }): PackUserConfig => ({
 	name: `@markless/${options.packageName}`,
 	cwd: packageDir(options.packageDirectory ?? options.packageName),
@@ -80,6 +82,7 @@ const marklessPack = (options: {
 	dts: options.dts ?? true,
 	clean: true,
 	...(options.copy ? { copy: options.copy } : {}),
+	...(options.plugins ? { plugins: options.plugins } : {}),
 	deps: {
 		neverBundle: [
 			...buildToolImportPatterns,
@@ -138,6 +141,7 @@ const buildOrder: PackUserConfig[] = [
 	}),
 	marklessPack({
 		packageName: 'web',
+		plugins: [packedModulesPlugin(pathResolve(packageDir('web'), 'src'))],
 		entry: {
 			index: './src/index.ts',
 			'dom-attribute': './src/dom-attribute.ts',
@@ -152,6 +156,7 @@ const buildOrder: PackUserConfig[] = [
 			'inline/sync-policy-core-lazy': './src/inline/sync-policy-core-lazy.ts',
 			'held-script': './src/held-script.ts',
 			'overlay-protocol': './src/overlay-protocol.ts',
+			'packed-modules': './src/packed-modules.ts',
 			payload: './src/payload.ts',
 			render: './src/render.ts',
 			'render-to-stream': './src/render-to-stream.ts',
@@ -303,7 +308,10 @@ export default defineConfig({
 					// One id per run: the typescript-plugin test files build the same
 					// dist/ from separate workers and lock on it to build it once.
 					env: { MARKLESS_TSPLUGIN_CJS_BUILD_RUN: randomUUID() },
-					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
+					globalSetup: [
+						'scripts/test-utils/run-temp-dir.ts',
+						'scripts/test-utils/browser-broker-setup.ts',
+					],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
 						// CI's unit budget splits its memory peak by test file.
@@ -319,7 +327,10 @@ export default defineConfig({
 					name: 'native-web',
 					environment: 'node',
 					include: [...NATIVE_WEB_TESTS],
-					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
+					globalSetup: [
+						'scripts/test-utils/run-temp-dir.ts',
+						'scripts/test-utils/browser-broker-setup.ts',
+					],
 					setupFiles: ['scripts/ci/in-worker-build-slot.ts'],
 				},
 			},
