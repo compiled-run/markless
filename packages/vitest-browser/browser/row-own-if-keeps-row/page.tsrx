@@ -15,6 +15,7 @@ export default function Page() @{
 		<button type="button" data-flip-c onClick={() => (people = people.map((p) => (p.id === 'c' ? { ...p, open: !p.open } : p)))}>flip c</button>
 		<button type="button" data-all onClick={() => (all = !all)}>all</button>
 		<button type="button" data-trade onClick={() => { all = !all; people = people.map((p) => ({ ...p, open: !p.open, name: p.name + '~' })); }}>trade</button>
+		<button type="button" data-undone onClick={() => { const was = people; people = people.map((p) => ({ ...p, open: !p.open, name: 'gone' })); people = was; pressed += '.'; }}>undone</button>
 		<output data-pressed>{pressed}</output>
 		<ul data-list="markup">@for (const person of people; key person.id) { <li><input /><Counter />@if (person.open) { <em>open {person.name}</em> } @else { <b>shut</b> }</li> }</ul>
 		<ul data-list="component">@for (const person of people; key person.id) { <li><input /><Counter />@if (person.open) { <Badge tone={person.name} /> } @else { <b>shut</b> }</li> }</ul>

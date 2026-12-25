@@ -52,6 +52,19 @@ describe.each([
 		kept();
 	});
 
+	test.each(['beside text', 'component', 'markup'])('%s: a change undone before the page is updated leaves nothing behind', async (list) => {
+		const page = await open(list);
+		const kept = await use(page.rows()[0]!);
+		page.press('rename');
+		await expect.poll(() => page.texts()[1]).toContain('Bo!');
+		const before = page.texts();
+		page.press('undone');
+		await expect.poll(() => page.container.querySelector('[data-pressed]')!.textContent).toBe('.');
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(page.texts()).toEqual(before);
+		kept();
+	});
+
 	test('a row added in the browser keeps them too', async () => {
 		const page = await open('component');
 		page.press('add');

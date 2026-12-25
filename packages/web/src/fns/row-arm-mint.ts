@@ -8,7 +8,7 @@ import type {
 } from '../resume-types.ts';
 import { marklessThen } from '../ssr-data/awaitable.ts';
 import { armRange, branchValues, flatCount, replaceArm } from './row-branch-mint.ts';
-import { marklessRowSlotReader } from './row-slot-mint.ts';
+import { marklessRowSlotReader, type RowSlotReader } from './row-slot-mint.ts';
 import {
 	assertRowWidgetsResolved,
 	commitMintedRow,
@@ -53,11 +53,13 @@ export function marklessRowArmMint(
 ): RowComponentMintApi & ArmPatch {
 	// The arms each row's comparison left out, until they are drawn.
 	const due = new Map<ResumeRowRoot, Map<Branch, number>>();
+	// A comparison that waits here would miss a second write in the same handler.
+	const readers = new WeakMap<ResumeKeyedRepeatRecord, RowSlotReader>();
 	const withoutArms: RowWithoutArms = (input, from, live) => {
 		const { repeat } = input;
 		due.delete(live);
 		if (live.nodeType !== 1 || !repeat.rowTemplate?.branchSlots) return undefined;
-		return marklessThen(marklessRowSlotReader(renderData, repeat, graph!), (read) => {
+		return marklessThen(readers.get(repeat) ?? marklessRowSlotReader(renderData, repeat, graph!), (read) => {
 			const branches: ReadonlyArray<Branch> = repeat.rowTemplate!.branchSlots!,
 				old = branchValues(repeat, from[0], from[1], graph, read),
 				next = branchValues(repeat, input.item, input.rowIndex, graph, read),
@@ -215,7 +217,12 @@ export function marklessRowArmMint(
 				due.delete(row);
 			}
 		});
-	return { ...mint, rows, patchRow: patchArms, patchArms };
+	const slotReader: RowComponentMintApi['slotReader'] = (repeat, rowGraph) =>
+		marklessThen(mint.slotReader(repeat, rowGraph), (read) => {
+			if (read) readers.set(repeat, read);
+			return read;
+		});
+	return { ...mint, slotReader, rows, patchRow: patchArms, patchArms };
 }
 
 function armContent(
