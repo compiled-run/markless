@@ -91,8 +91,8 @@ async function openA(holdFragments = false): Promise<Session> {
 	};
 }
 
-// The router has read /b to its end and every module preload the page started has landed. The browser's timing entry
-// for /b can come before that read, and a click in between is still one on a page on its way.
+// The router holds /b, read to its end, and every module preload the page started has landed. The browser's timing entry
+// for /b says neither: it can come before that read, and a request the press on the page dropped leaves one too.
 async function fetchedAhead(page: Page): Promise<void> {
 	await page.waitForFunction(
 		() => {

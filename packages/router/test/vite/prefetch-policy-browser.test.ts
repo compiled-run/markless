@@ -637,7 +637,8 @@ describe('a click', () => {
 		await s.page.click(`a[href="${kept}"]`);
 		await expect.poll(() => s.aborted.length).toBe(3);
 		await s.page.click('a[href="/"]');
-		await expect.poll(async () => (await s.paths()).at(-1)).toBe('/');
+		// Only a request that has reached the server is answered here.
+		await expect.poll(() => s.answered.at(-1)?.path).toBe('/');
 		s.release();
 		await s.armed();
 		await expect
