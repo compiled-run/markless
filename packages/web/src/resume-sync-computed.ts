@@ -377,13 +377,12 @@ export async function refreshWhenShown(
 			if (record.async === true)
 				for (const { graphNodeId } of record.dependencies ?? []) asyncRead.add(graphNodeId);
 			else if (
-				record.deriveOnRead &&
 				record.deriveSymbolId &&
-				!nodes.has(record.graphNodeId)
+				!nodes.has(record.graphNodeId) &&
+				(record.deriveOnRead || graph.read(record.graphNodeId, []) === undefined)
 			) {
-				const onRead = record as OnReadRecord;
-				fresh.push(onRead);
-				nodes.set(record.graphNodeId, { record: onRead, stale: false, version: 0 });
+				fresh.push(record as OnReadRecord);
+				nodes.set(record.graphNodeId, { record: record as OnReadRecord, stale: false, version: 0 });
 				for (const { graphNodeId } of record.dependencies ?? []) {
 					readers.set(
 						graphNodeId,
@@ -397,9 +396,8 @@ export async function refreshWhenShown(
 	state.scanned = batches.length;
 	// No value is served for a computed only other computeds read: it derives at its first read.
 	for (const record of fresh.filter(
-		(candidate) =>
-			candidate.graphNodeId !== input.computed.graphNodeId &&
-			graph.read(candidate.graphNodeId, []) === undefined,
+		({ graphNodeId }) =>
+			graphNodeId !== input.computed.graphNodeId && graph.read(graphNodeId, []) === undefined,
 	))
 		markStale(record.graphNodeId);
 	markStale(input.computed.graphNodeId);

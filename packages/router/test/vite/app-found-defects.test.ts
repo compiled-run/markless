@@ -8,6 +8,7 @@ import { marklessBuildManifestPath } from '../../../bundler/src/build/build-mani
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { type FixtureBuildError } from '../support/fixture-build.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
+import { defaultPropAfterPress } from './found-defects/default-prop-after-press.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import { handedOnProp } from './found-defects/handed-on-prop.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
@@ -26,6 +27,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
+	defaultPropAfterPress,
 	behaviourInModuleConst,
 	handedOnProp,
 	layoutChildren,
