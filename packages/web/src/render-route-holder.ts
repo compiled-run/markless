@@ -10,7 +10,7 @@ export function createFragmentHolder(target: RenderTarget): ResumeDomElement | u
 	const own = (target as { readonly createHolder?: () => unknown }).createHolder?.();
 	if (own) return own as ResumeDomElement;
 	const documentHost =
-		(target as { readonly ownerDocument?: unknown }).ownerDocument ??
+		target.ownerDocument ??
 		(globalThis as { readonly document?: unknown }).document;
 	const createElement = (
 		documentHost as { readonly createElement?: (tagName: string) => unknown } | undefined

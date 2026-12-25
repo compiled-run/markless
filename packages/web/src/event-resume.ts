@@ -27,27 +27,13 @@ import type {
 	RuntimeGraphUpdate,
 	RuntimeGraphWrite,
 } from '@markless/runtime';
+import type { ResumeDomElement, ResumeDomEvent, ResumeDomNode } from './resume-types.ts';
 
-export type EventResumeDomNode = {
-	readonly nodeType: number;
-	readonly childNodes?: ArrayLike<EventResumeDomNode>;
-};
+export type EventResumeDomNode = ResumeDomNode;
 
-export type EventResumeDomElement = EventResumeDomNode & {
-	readonly nodeType: 1;
-	readonly tagName: string;
-	readonly parentElement?: EventResumeDomElement | null;
-	textContent?: string | null;
-	setAttribute?: (name: string, value: string) => void;
-	removeAttribute?: (name: string) => void;
-	readonly [name: string]: unknown;
-};
+export type EventResumeDomElement = ResumeDomElement;
 
-export type EventResumeDomEvent = {
-	readonly type: string;
-	readonly target: EventResumeDomElement | null;
-	readonly [key: string]: unknown;
-};
+export type EventResumeDomEvent = ResumeDomEvent;
 
 export type EventResumePayloadScriptElement = {
 	readonly textContent?: string | null;
@@ -569,7 +555,7 @@ function applyDomJournalEntry(
 	}
 	if (entry.type === 'setProp') {
 		if (marklessControlWriteHeld(target, entry)) return;
-		(target as Record<string, unknown>)[entry.name] = entry.value;
+		(target as EventResumeDomElement & Record<string, unknown>)[entry.name] = entry.value;
 	}
 }
 
@@ -667,7 +653,7 @@ function trackPropagationStops(event: EventResumeDomEvent): {
 	readonly stoppedImmediate: () => boolean;
 	readonly release: () => void;
 } {
-	const host = event as unknown as Record<string, unknown>;
+	const host = event as EventResumeDomEvent & Record<string, unknown>;
 	// An entry capture may have applied the innermost record's stopPropagation
 	// policy before this walk started; the DOM flag is the only trace it leaves.
 	let stopped = host.cancelBubble === true;

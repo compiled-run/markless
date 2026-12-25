@@ -690,7 +690,7 @@ function branchesInside(
 			branch.id !== range.id &&
 			within(branch, range) &&
 			!boundaries.some((boundary) => within(branch, boundary)),
-	) as unknown as NonNullable<ResumeArmRecordSet['branches']>;
+	) as NonNullable<ResumeArmRecordSet['branches']>;
 }
 
 // The error each shown @catch renders, for the commit to write into its cell; it never passes through serialization.
@@ -1852,7 +1852,7 @@ export function evaluatePrerenderDataComponent(input: {
 									composition.view.branches,
 									branches,
 								),
-							} as unknown as import('@markless/serializer').ProtocolViewPayload,
+							},
 							structure: rendered.structure,
 							structureTokens: rendered.structureTokens,
 							elementCount: composition.elementCount,

@@ -17,7 +17,6 @@ import type { CsrRenderContainer, CsrRenderOptions, CsrRenderOutput } from './re
 import { marklessInstanceScopedLoadSymbol } from './fns/instance-scope.ts';
 import {
 	runSyncPolicyActions,
-	type SyncPolicyDomEvent,
 	type SyncPolicyGraph,
 } from './inline/sync-policy-core.ts';
 import { registerServedArmEventRecords } from './resume-arm-records.ts';
@@ -25,7 +24,6 @@ import type {
 	ResumeArmRegistration,
 	ResumeAsyncBoundaryPayload,
 	ResumeDispatchOptions,
-	ResumeDomElement,
 } from './resume-types.ts';
 import type { ResumeRuntime, ResumeRuntimeInput, ResumeSymbol } from './resume.ts';
 import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
@@ -63,7 +61,7 @@ export async function renderCsrRuntime(input: {
 		void import('./debug-channel.ts')
 			.then((debug) =>
 				debug.__marklessDebugStartContainer(
-					output.root as unknown as Element,
+					output.root,
 					'csr',
 					false,
 				),
@@ -100,7 +98,7 @@ export async function renderCsrRuntime(input: {
 		// was aimed at is gone, so it has nothing left to run.
 		const dispatch = async () => {
 			if (disposed) return undefined;
-			(output.root as unknown as ResumeDomElement).__marklessReleaseDispatch = release;
+			output.root.__marklessReleaseDispatch = release;
 			return dispatchHandler(event, dispatchOptions);
 		};
 		const next = dispatchTail.then(dispatch, dispatch);
@@ -112,7 +110,7 @@ export async function renderCsrRuntime(input: {
 		(typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
 		view.keyedRepeats?.some((repeat) => repeat.rowBehaviors)
 	)
-		(output.root as unknown as RowBehaviorsRoot).__marklessRowsBuilt = true;
+		(output.root as typeof output.root & RowBehaviorsRoot).__marklessRowsBuilt = true;
 	const cleanup = await activateBehaviorsOnMount(output, view, output.loadBehaviorSymbol ?? loadSymbol);
 	const demandRuntime = async (): Promise<ResumeRuntime> => {
 		if (!starting)
@@ -212,7 +210,7 @@ export async function renderCsrRuntime(input: {
 		loadSymbol,
 	);
 	const claimPaintedArm = registerServedArmEventRecords(
-		output.root as unknown as ResumeDomElement,
+		output.root,
 		view.asyncBoundaries as ReadonlyArray<ResumeAsyncBoundaryPayload>,
 		delegatedTriggers.registerEventRecord,
 		(view.branches ?? []) as Parameters<typeof registerServedArmEventRecords>[3],
@@ -276,7 +274,7 @@ async function registerDelegatedTriggerDebug(
 	view: ProtocolViewPayload,
 ): Promise<void> {
 	const debug = await import('./debug-channel.ts');
-	debug.__marklessDebugStartContainer(output.root as unknown as Element, 'csr', false);
+	debug.__marklessDebugStartContainer(output.root, 'csr', false);
 	for (const record of view.events) {
 		if (record.eventName === PROTOCOL_VISIBLE_EVENT_NAME) continue;
 		const element =
@@ -286,8 +284,8 @@ async function registerDelegatedTriggerDebug(
 				: undefined);
 		if (!element) continue;
 		debug.__marklessDebugRecordInteraction(
-			output.root as unknown as Element,
-			element as unknown as Element,
+			output.root,
+			element,
 			record.eventName,
 			{
 				kind: 'delegated-csr',
@@ -446,7 +444,7 @@ function installDelegatedTriggers(
 					runSyncPolicyActions(
 						policy,
 						syncPolicyGraph,
-						event as unknown as SyncPolicyDomEvent,
+						event,
 					);
 					syncPolicyApplied = true;
 				}
@@ -799,7 +797,7 @@ async function createFullRuntimeGraph(input: {
 function globalDocumentBranchHtml():
 	| ((
 			html: string,
-			parent?: import('./resume.ts').ResumeDomNode | null,
+			parent?: ParentNode | null,
 	  ) => ReadonlyArray<import('./resume.ts').ResumeDomNode>)
 	| undefined {
 	const documentHost = (

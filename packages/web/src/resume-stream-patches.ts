@@ -4,7 +4,6 @@ import type {
 	ProtocolStreamedStatePatch,
 } from '@markless/serializer';
 import { decodeProtocolPayloadLists } from '@markless/serializer/record-templates';
-import type { ResumeDomOwnerDocument } from './resume-types.ts';
 
 // Show-then-adopt, adopt half (T107 streaming): the __mArm executor already
 // swapped settled arm content into the boundary's anchor range pre-runtime;
@@ -23,7 +22,7 @@ import type { ResumeDomOwnerDocument } from './resume-types.ts';
 // that find no patch scripts set `__mAdopted` themselves, at that check.
 
 type StreamPatchDocumentRoot = {
-	readonly ownerDocument?: ResumeDomOwnerDocument;
+	readonly ownerDocument?: Document;
 	readonly __mL?: object;
 	__mAdopted?: boolean;
 };

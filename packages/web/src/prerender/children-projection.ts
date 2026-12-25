@@ -1,6 +1,7 @@
 import { marklessSsrEscape } from '../fns/html.ts';
 import { marklessCarrierRootsWidget, type MarklessWidgetSite } from '../fns/composition.ts';
 import type { PrerenderDataDefinition, PrerenderDataSurface } from './evaluator.ts';
+import type { SsrDataResidue } from '../ssr-data/renderer.ts';
 
 type ProjectionEdge = NonNullable<PrerenderDataDefinition['edges']>[number];
 
@@ -289,7 +290,7 @@ export function childrenWidgetRootPath(
 }
 
 // The one slot that renders the component's own `children` prop, raw.
-function isOwnChildrenResidue(residue: { readonly kind: string; readonly [key: string]: unknown }) {
+function isOwnChildrenResidue(residue: SsrDataResidue) {
 	return (
 		residue.kind === 'graph-read' &&
 		residue.graphNodeId === 'prop:props' &&

@@ -38,7 +38,7 @@ export function materializeDomLocators(
 			? mismatchedElementLocatorError(locator, actual!)
 			: missingElementLocatorError(locator);
 		// Paths are measured off the served html, so a mismatch under them means the page changed since.
-		if (!(root as unknown as Element).getAttribute?.(PROTOCOL_LOCATOR_PATHS_ATTRIBUTE))
+		if (!root.getAttribute?.(PROTOCOL_LOCATOR_PATHS_ATTRIBUTE))
 			throw error;
 		// A script outside Markless took this host: drop it alone so every other host still resumes.
 		if (!import.meta.env?.DEV) globalThis.reportError?.(error);
@@ -216,7 +216,7 @@ function documentOrder(elements: ResumeDomElement[]): ResumeDomElement[] {
 	if (typeof compare !== 'function') return elements;
 	return elements.sort((left, right) =>
 		// DOCUMENT_POSITION_FOLLOWING (4) means right comes after left.
-		((left as unknown as Node).compareDocumentPosition(right as unknown as Node) & 4) !== 0
+		(left.compareDocumentPosition(right) & 4) !== 0
 			? -1
 			: 1,
 	);

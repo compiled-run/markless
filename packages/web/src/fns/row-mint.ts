@@ -256,7 +256,7 @@ export function patchRow(
 		const nodes = markupNodes<ResumeDomNode>(
 			host,
 			template.html,
-			(row as { readonly parentNode?: MarkupParent }).parentNode,
+			row.parentNode,
 		);
 		targets = [...texts, ...(template.attributeSlots ?? [])].map((slot, at) =>
 			slotTarget(nodes, slot.path, at < texts.length, slot.fromEnd),
@@ -268,7 +268,7 @@ export function patchRow(
 		const [path, source] = targets[at] ?? [];
 		let node: ResumeDomNode | undefined = path && row;
 		for (const index of path ?? []) node = childElements(node).at(index);
-		const element = node as (AttributableNode & Record<string, unknown>) | undefined;
+		const element = node as AttributableNode | undefined;
 		if (!element) return false;
 		if (at < texts.length) {
 			if (Array.from(element.childNodes ?? []).some((kid, at) => at || kid.nodeType !== 3))
@@ -313,7 +313,7 @@ function slotTarget(
 
 // An always-present attribute is already in the html, a scoped class with its scope class; a live control's state is its property.
 export function writeAttribute(
-	element: AttributableNode & Record<string, unknown>,
+	element: AttributableNode,
 	name: string,
 	value: unknown,
 	rest: string | null | undefined,
@@ -410,7 +410,7 @@ export function nodeAtPath(
 	nodes: ReadonlyArray<ResumeDomNode>,
 	path: ReadonlyArray<number>,
 ): ResumeDomNode | undefined {
-	let siblings: ReadonlyArray<ResumeDomNode> = nodes,
+	let siblings: ArrayLike<ResumeDomNode> = nodes,
 		node: ResumeDomNode | undefined;
 	for (const index of path) {
 		node = siblings[index];
@@ -426,11 +426,12 @@ export type ReplaceableNode = ResumeDomNode & {
 	readonly replaceWith?: (...nodes: ResumeDomNode[]) => void;
 	readonly remove?: () => void;
 };
-export type AttributableNode = ResumeDomNode & {
-	readonly getAttribute?: (name: string) => string | null;
-	readonly setAttribute?: (name: string, value: string) => void;
-	readonly removeAttribute?: (name: string) => void;
-};
+export type AttributableNode = ResumeDomNode &
+	Partial<Pick<Element, 'getAttribute' | 'setAttribute' | 'removeAttribute'>> & {
+		checked?: unknown;
+		selected?: unknown;
+		value?: unknown;
+	};
 function readPath(value: unknown, path: ReadonlyArray<string>): unknown {
 	let cursor = value as Record<string, unknown> | null | undefined;
 	for (const key of path) {

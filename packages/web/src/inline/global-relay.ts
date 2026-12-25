@@ -47,7 +47,7 @@ function captureEarlyGlobalEvents(names: ReadonlyArray<string>): void {
 	const listeners: Array<() => void> = [];
 	for (const name of names) {
 		const at = name.indexOf('.');
-		const target = (globalThis as unknown as Record<string, EventTarget>)[name.slice(0, at)]!;
+		const target = (globalThis as typeof globalThis & Record<string, EventTarget>)[name.slice(0, at)]!;
 		const type = name.slice(at + 1);
 		const capture = (event: Event) => early.push([name, event]);
 		target.addEventListener(type, capture, true);

@@ -23,14 +23,18 @@ import { protocolStateVersion } from '../../../serializer/src/protocol-constants
 export type ComposeGraphRead = {
 	readonly graphNodeId: string;
 	readonly path: ReadonlyArray<string>;
-	readonly [key: string]: unknown;
 };
 export type ComposeGraphProp = {
 	readonly name: string;
 	readonly kind?: string;
 	readonly graphNodeId?: string;
 	readonly path?: ReadonlyArray<string>;
-	readonly [key: string]: unknown;
+	/** Arrives as its HTML. */
+	readonly projected?: unknown;
+	readonly syncPolicy?: unknown;
+	readonly rowItem?: true;
+	/** Where the text of a child's mixed children is written. */
+	readonly text?: ComposeGraphRead;
 };
 export type ComposeGraphProps = ReadonlyArray<ComposeGraphProp> | null | undefined;
 export type ComposeDomUpdate = ComposeGraphRead & {
@@ -51,7 +55,7 @@ export type ComposeKeyedRepeat = {
 	readonly emptyArm?: ComposeEmptyArm;
 	readonly rowElementHandles?: ResumeKeyedRepeatRecord['rowElementHandles'];
 	readonly instancePath?: string;
-	readonly [key: string]: unknown;
+	readonly propRoutes?: ReadonlyArray<ComposePropRoute>;
 };
 type ComposeEmptyArm = NonNullable<ResumeKeyedRepeatRecord['emptyArm']>;
 // `rowTemplate` is present and undefined exactly when the child shipped one that
@@ -67,12 +71,13 @@ export type ComposePropRoute = ComposeGraphRead & { readonly name: string };
 export type ComposeStateNode = {
 	readonly graphNodeId: string;
 	readonly directValue?: unknown;
-	readonly [key: string]: unknown;
 };
 export type ComposeStateComputed = ComposeStateNode & {
 	readonly deriveSymbolId?: string;
 	readonly dependencies?: ReadonlyArray<ComposeGraphRead>;
 	readonly hostScope?: string;
+	readonly async?: boolean;
+	readonly snapshot?: ProtocolStatePayload['computed'][number]['snapshot'];
 };
 // "This shared node follows these prop reads": the child module's own seed, so a
 // write on the composing instance re-runs it.
@@ -89,9 +94,7 @@ export type ComposeSharedDefinition = {
 	readonly returnProperties?: ReadonlyArray<{
 		readonly kind: string;
 		readonly graphNodeId?: string;
-		readonly [key: string]: unknown;
 	}>;
-	readonly [key: string]: unknown;
 };
 export type ComposeStateDraft = {
 	storage?: ProtocolStatePayload['storage'];
@@ -99,7 +102,6 @@ export type ComposeStateDraft = {
 	computed?: ReadonlyArray<ComposeStateComputed>;
 	sharedSeeds?: ReadonlyArray<ComposeSharedSeed>;
 	sharedDefinitions?: ReadonlyArray<ComposeSharedDefinition>;
-	readonly [key: string]: unknown;
 };
 export type ComposeLoadSymbol = (symbolId: string) => ResumeSymbol | Promise<ResumeSymbol>;
 export type ComposeChildOutput = {
@@ -108,7 +110,6 @@ export type ComposeChildOutput = {
 	// `m` remaps the child's own graph output against the parent's prop routes
 	// and qualifies its remaining graph node ids with the instance path.
 	readonly m?: (graphProps: ComposeGraphProps, instancePath?: string) => void;
-	readonly [key: string]: unknown;
 };
 export type ComposeChild = {
 	readonly hostPrefix: string;
@@ -127,7 +128,6 @@ export type ComposeChild = {
 	 * Absent means "roots what it carries", which is every seeded family.
 	 */
 	readonly widgetFallbacks?: ReadonlyArray<string>;
-	readonly [key: string]: unknown;
 };
 
 // One instance path qualifies a composed child's symbol ids AND its graph node
@@ -843,7 +843,7 @@ export function marklessComposedSyncPolicy<T>(
 	if (Array.isArray(policy))
 		return policy.map((item) =>
 			marklessComposedSyncPolicy(item, graphProps, instancePath),
-		) as unknown as T;
+		) as T;
 	return Object.fromEntries(
 		Object.entries(policy as Record<string, unknown>).map(([key, value]) => [
 			key,
@@ -946,7 +946,7 @@ export function marklessCsrRemapChildKeyedRepeat(
 	// The row reader reads a prop under the child's own id, so each routed one names
 	// the parent node it follows; a deeper level's routes follow this level onward.
 	const routes = new Map<string, ComposeGraphRead>();
-	const inner = repeat.propRoutes as ReadonlyArray<ComposePropRoute> | undefined;
+	const inner = repeat.propRoutes;
 	const rowTemplate = composedRowTemplate(
 		repeat.rowTemplate,
 		graphProps,
@@ -1060,7 +1060,7 @@ export function marklessCsrRemapChildDomUpdate(
 		return { ...update, graphNodeId: marklessComposedGraphNodeId(update.graphNodeId, instancePath) };
 	if (binding === null) {
 		// Text opening or closing mixed children: the child's whole-element `{children}` write keeps to that one text node.
-		const text = graphProps!.find((prop) => prop.name === propName)!.text as ComposeGraphRead | undefined;
+		const text = graphProps!.find((prop) => prop.name === propName)!.text;
 		return text &&
 			JSON.stringify(update.target) === '{"kind":"text"}' &&
 			update.path.length === +(update.graphNodeId === 'prop:props')

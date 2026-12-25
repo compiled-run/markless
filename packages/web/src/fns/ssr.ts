@@ -48,6 +48,7 @@ import type {
 	ProtocolBranchArmSeed,
 	ProtocolBranchIdrefSite,
 	ProtocolComposedGraphProp,
+	ProtocolViewPayload,
 } from '@markless/serializer';
 
 // SSR composition works on DRAFT payload records: the shapes the protocol
@@ -153,6 +154,7 @@ type SsrChildOutput = ComposeChildOutput & {
 	readonly view?: SsrViewDraft;
 	readonly externalSymbolIds?: ReadonlyArray<string>;
 	readonly propEvents?: ReadonlyArray<SsrPropEvent>;
+	readonly structureTokens?: ReadonlyArray<unknown>;
 };
 type SsrChildComponent = {
 	readonly renderSsr?: ((
@@ -911,10 +913,10 @@ export function marklessSsrAttachSnapshots<T extends ComposeStateDraft>(
 		),
 	});
 }
-export function marklessSsrMergeBranches(
-	payloadBranches: ReadonlyArray<SsrBranchRecord> | undefined,
+export function marklessSsrMergeBranches<Branch extends { readonly id: string }>(
+	payloadBranches: ReadonlyArray<Branch> | undefined,
 	runtimeBranches: ReadonlyArray<SsrBranchArmSelection>,
-) {
+): Branch[] {
 	const servedById = new Map(runtimeBranches.map((branch) => [branch.id, branch]));
 	return (payloadBranches ?? []).map((branch) => {
 		const served = servedById.get(branch.id);
@@ -1353,7 +1355,8 @@ function marklessSsrComposedView(
 			branches: composedBranches,
 			asyncBoundaries: armizedBoundaries,
 			...(Object.keys(asyncRunners).length > 0 ? { asyncRunners } : {}),
-		},
+			// The drafts are complete here: from now on this is the view the page is served.
+		} as unknown as ProtocolViewPayload,
 		elementCount: structure.elementCount,
 		externalSymbolIds: [...externalSymbolIds],
 	};

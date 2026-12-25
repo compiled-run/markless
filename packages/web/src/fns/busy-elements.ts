@@ -4,7 +4,6 @@ import { boundaryBusyHosts, isForm, type BusyNode } from '../resume-refresh-busy
 import type {
 	ResumeArmRecordSet,
 	ResumeAsyncBoundaryRecord,
-	ResumeDomComment,
 	ResumeDomElement,
 } from '../resume-types.ts';
 
@@ -114,10 +113,10 @@ function apply(boundary: BusyBoundary): void {
 		unbound ||= !bound;
 	}
 	if (unbound) for (const host of boundaryBusyHosts(boundary)) hosts.add(host);
-	const after = (boundary.endAnchor as { __marklessAfter?: BusyNode } | undefined)?.__marklessAfter;
+	const after = boundary.endAnchor?.__marklessAfter;
 	if (after?.isConnected && busy.pending.size > 0) {
 		const range = {
-			startAnchor: after as unknown as ResumeDomComment,
+			startAnchor: after,
 			endAnchor: boundary.endAnchor,
 		};
 		for (const host of boundaryBusyHosts(range)) hosts.add(host);

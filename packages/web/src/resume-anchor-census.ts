@@ -6,9 +6,9 @@ import {
 } from '../../serializer/src/protocol-page-markers.ts';
 import type { ResumeDomComment, ResumeDomElement, ResumeDomNode } from './resume-types.ts';
 
-export const isUncountedComment = (comment: ResumeDomComment): boolean =>
+export const isUncountedComment = (comment: Partial<Comment>): boolean =>
 	PROTOCOL_UNCOUNTED_COMMENT.test(
-		comment.data ?? (comment as { readonly textContent?: string }).textContent ?? '',
+		comment.data ?? comment.textContent ?? '',
 	);
 
 // The page's children: between the markers an author's element as the container carries.

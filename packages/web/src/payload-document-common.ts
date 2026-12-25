@@ -5,11 +5,7 @@ import {
 	type RuntimePayloadType,
 } from '../../serializer/src/protocol-client.ts';
 import type { ResumeRuntimeInput } from './resume.ts';
-import type {
-	ResumeDomCreatedElement,
-	ResumeDomElement,
-	ResumeDomOwnerDocument,
-} from './resume-types.ts';
+import type { ResumeDomElement } from './resume-types.ts';
 import { getAlreadyResumedPayload, getRetiredResumedPayload } from './payload-resume-registry.ts';
 import type { ResumePayloadScriptsInput, ResumePayloadScriptsResult } from './payload-full.ts';
 
@@ -109,8 +105,8 @@ export function documentTemplateBranchHtml(
 	document: PayloadScriptDocument | ResumeDomElement,
 ): ResumeRuntimeInput['renderBranchHtml'] {
 	const documentLike = document as {
-		readonly createElement?: (tagName: string) => ResumeDomCreatedElement;
-		readonly ownerDocument?: ResumeDomOwnerDocument;
+		readonly createElement?: Document['createElement'];
+		readonly ownerDocument?: Pick<Document, 'createElement'>;
 	};
 	const host = documentLike.createElement ? documentLike : documentLike.ownerDocument;
 	if (!host?.createElement) return undefined;

@@ -328,7 +328,7 @@ export function nativeAppStyle(pages: ReadonlyArray<NativeAppStylePage>): Native
 			if (target.groups !== undefined) {
 				const { backend: _b, viewport: _v, dpr: _d, planReach: _r, groups, ...page } = target;
 				return {
-					...(internedTable(page, what) as unknown as InternedTarget),
+					...(internedTable(page, what) as InternedTarget),
 					groups: groups.map((g, k) => internedTable(g, `${what}'s group ${k}`)),
 				};
 			}
@@ -485,7 +485,7 @@ function interactionWithoutMatches(interaction: Json): Json {
 }
 
 /** A route as a phone ships it: no interaction carries `matches`, which no host reads. */
-export function withoutMatches(route: NativeAppStyleRoute): NativeAppStyleRoute {
+export function withoutMatches(route: NativeAppStyleRoute | RouteWithStatesApart): NativeAppStyleRoute {
 	const product = (route as { readonly product?: Json }).product;
 	return {
 		...route,
@@ -517,7 +517,7 @@ type Product = {
 export function checkFactoredPlanEntries(route: NativeAppStyleRoute): void {
 	type Level = { readonly states?: ReadonlyArray<number>; readonly planAssignments?: ReadonlyArray<number> };
 	type Table = { readonly assignments: ReadonlyArray<Json>; readonly interaction?: { readonly levels: ReadonlyArray<Level> } };
-	const page = route as unknown as Table & {
+	const page = route as Table & {
 		readonly groups?: ReadonlyArray<Table>;
 		readonly plan?: DragonPlan;
 		readonly product?: Product & { readonly interaction?: { readonly levels: ReadonlyArray<number>; readonly pool: ReadonlyArray<{ readonly states: ReadonlyArray<ReadonlyArray<number>> }> } };
@@ -554,7 +554,7 @@ export function checkFactoredPlanEntries(route: NativeAppStyleRoute): void {
  * returned as it is.
  */
 export function productByArithmetic(route: NativeAppStyleRoute): NativeAppStyleRoute {
-	const product = (route as unknown as { readonly product?: Product }).product;
+	const product = (route as { readonly product?: Product }).product;
 	if (route.groups === undefined || product === undefined || 'anim' in route) return route;
 	const { states, assignments: tuples, next } = product;
 	const radix = states.map((state) => state.domain.length);
@@ -612,7 +612,7 @@ export function productByArithmetic(route: NativeAppStyleRoute): NativeAppStyleR
 			tables: lookups,
 			...(product.interaction ? { interaction: { ...product.interaction, levels: old.map((a) => product.interaction!.levels[a]!) } } : {}),
 		},
-	} as unknown as NativeAppStyleRoute;
+	} as NativeAppStyleRoute;
 }
 
 /**
@@ -634,6 +634,14 @@ export function withClippingEntries(
 	return { ...route, clipping } as NativeAppStyleRoute;
 }
 
+/** A route whose levels keep only how many states they have; `states` says where each one is. */
+type RouteWithStatesApart = Omit<NativeAppStyleRoute, 'interaction'> & {
+	readonly interaction: {
+		readonly levels: ReadonlyArray<{ readonly states: number; readonly [field: string]: Json }>;
+		readonly states: { readonly file: string; readonly offsets: ReadonlyArray<number> };
+	};
+};
+
 /**
  * A route whose interaction states sit in their own file, back to back, each at its byte offset (`interaction.states`), so a
  * phone parses a state only when it first shows it; each level keeps its state count. A route whose states carry a page
@@ -642,7 +650,7 @@ export function withClippingEntries(
 export function routeStatesApart(
 	route: NativeAppStyleRoute,
 	file: string,
-): { readonly route: NativeAppStyleRoute; readonly states: Uint8Array } | undefined {
+): { readonly route: RouteWithStatesApart; readonly states: Uint8Array } | undefined {
 	// A factored page's levels name its tables' states, which its tables hold.
 	if (route.groups !== undefined) return undefined;
 	const levels = route.interaction?.levels;
@@ -660,7 +668,7 @@ export function routeStatesApart(
 				levels: levels.map((level) => ({ ...level, states: level.states.length })),
 				states: { file, offsets },
 			},
-		} as unknown as NativeAppStyleRoute,
+		},
 		states,
 	};
 }
@@ -716,7 +724,7 @@ export function distinctVariants(plan: DragonPlan): DragonPlan {
  * reading of the plan file. A factored page with animator tables, which read the plan as Dragon wrote it, keeps its plan inline.
  */
 export function planApart(
-	route: NativeAppStyleRoute,
+	route: NativeAppStyleRoute | RouteWithStatesApart,
 	{ plan: file, scan }: NativeAppStylePlanScan,
 	platform: string,
 ): { readonly route: NativeAppStyleRoute; readonly plan: Uint8Array } | undefined {
@@ -778,7 +786,7 @@ export function planApart(
 		...inline,
 		...(factored ? { groups: (groups ?? []).map((g) => ({ first: g.first, owned: g.owned })) } : {}),
 	};
-	return { route: { ...route, plan: stub } as unknown as NativeAppStyleRoute, plan: text };
+	return { route: { ...route, plan: stub } as NativeAppStyleRoute, plan: text };
 }
 
 /** The font an entry rebuilds: a Core Text cascade face is its PostScript name, whichever base and text found it. */

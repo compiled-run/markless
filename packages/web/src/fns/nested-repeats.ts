@@ -52,7 +52,7 @@ export function wireNestedRepeats(
 		!input.rowCollection &&
 		[...(input.pageRepeats ?? []), ...repeats].some((repeat) => repeat.enclosingRow?.collection)
 	)
-		return (globalThis as unknown as { readonly __marklessNestedRowCollections: RowCollections })
+		return (globalThis as typeof globalThis & { readonly __marklessNestedRowCollections: RowCollections })
 			.__marklessNestedRowCollections(input, rowComponentHost)
 			.then((rowCollection) => wireNestedRepeats({ ...input, rowCollection }, rowComponentHost));
 	// An arm wires its lists one at a time: the lists nested in their rows are found among the page's.

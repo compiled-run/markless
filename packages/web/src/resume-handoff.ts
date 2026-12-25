@@ -25,23 +25,11 @@ export function isResumeSharedPatchEvent(
 	);
 }
 function createSharedPatchEvent(patch: RuntimeGraphSharedPatch): ResumeSharedPatchEvent {
-	const CustomEventConstructor = (
-		globalThis as {
-			readonly CustomEvent?: new (
-				type: typeof SHARED_PATCH_EVENT_TYPE,
-				init: {
-					readonly detail: RuntimeGraphSharedPatch;
-					readonly bubbles: true;
-					readonly cancelable: false;
-					readonly composed: true;
-				},
-			) => ResumeSharedPatchEvent;
-		}
-	).CustomEvent;
+	const CustomEventConstructor = (globalThis as Partial<Pick<typeof globalThis, 'CustomEvent'>>).CustomEvent;
 	const init = { detail: patch, bubbles: true, cancelable: false, composed: true } as const;
 	return CustomEventConstructor
-		? new CustomEventConstructor(SHARED_PATCH_EVENT_TYPE, init)
-		: { type: SHARED_PATCH_EVENT_TYPE, ...init };
+		? (new CustomEventConstructor(SHARED_PATCH_EVENT_TYPE, init) as ResumeSharedPatchEvent)
+		: ({ type: SHARED_PATCH_EVENT_TYPE, ...init } as ResumeSharedPatchEvent);
 }
 function isRuntimeGraphSharedPatch(value: unknown): value is RuntimeGraphSharedPatch {
 	if (!value || typeof value !== 'object') return false;

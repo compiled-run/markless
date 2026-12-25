@@ -43,6 +43,7 @@ export function applyCollectionCall(
 		throw new TypeError(`Unsupported graph collection method "${method}".`);
 	}
 
+	// Its name is one of the supported methods, which no one type of target lists in full.
 	const callable = (target as unknown as { readonly [key: string]: unknown })[method];
 	if (typeof callable !== 'function') {
 		throw new TypeError(`Unsupported graph collection method "${method}".`);

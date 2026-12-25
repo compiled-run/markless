@@ -23,6 +23,7 @@ import { marklessInstancePath } from './instance-scope.ts';
 import { MARKLESS_SSR_CALLBACKS_PROP, marklessSsrSpreadProps } from './ssr.ts';
 import { fileBoundElementHandles } from './element-handle-roster.ts';
 import { marklessThen, marklessWalk, type Awaitable } from '../ssr-data/awaitable.ts';
+import type { SsrDataResidue } from '../ssr-data/renderer.ts';
 
 type SeedEdge = NonNullable<PrerenderDataDefinition['edges']>[number];
 type SeedInitialValue = NonNullable<PrerenderDataDefinition['initialValues']>[number];
@@ -299,7 +300,7 @@ function childrenForwardChain(
 
 // Restates the one slot that renders a component's own `children` prop, raw —
 // the same shape `isOwnChildrenResidue` reads in prerender/children-projection.
-function isOwnChildrenRead(residue: { readonly kind: string; readonly [key: string]: unknown }) {
+function isOwnChildrenRead(residue: SsrDataResidue) {
 	return (
 		residue.kind === 'graph-read' &&
 		residue.graphNodeId === 'prop:props' &&

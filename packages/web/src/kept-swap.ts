@@ -89,7 +89,7 @@ export async function carryKeptParts(input: {
 	const url = input.incoming
 		.querySelector(`[${input.resumeAttribute}]`)
 		?.getAttribute(input.resumeAttribute);
-	const root = (containerOf(input.incoming) ?? input.incoming) as unknown as ResumeDomElement;
+	const root = (containerOf(input.incoming) ?? input.incoming) as ResumeDomElement;
 	const route = url
 		? ((await ((await import(/* @vite-ignore */ moduleHref(url))) as ResumeEntry).routeModule?.(
 				root,
@@ -191,7 +191,7 @@ const recent: Array<readonly [EncodedPayloadScripts, Decoded]> = [];
 export function decodedRecords(region: Element): Decoded | undefined {
 	try {
 		const scripts = readPayloadScriptsFromDocument(
-			region as unknown as Parameters<typeof readPayloadScriptsFromDocument>[0],
+			region,
 		);
 		const known = recent.find(
 			([seen]) =>

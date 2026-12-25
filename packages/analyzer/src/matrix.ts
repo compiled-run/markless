@@ -20,6 +20,8 @@ const record = (value: unknown, path: string): Record<string, unknown> => {
 		fail(path, 'must be an object');
 	return value as Record<string, unknown>;
 };
+/** A part of the document whose fields still have to be checked, one by one. */
+type Unchecked<Part> = { readonly [Key in keyof Part]?: unknown };
 const exactKeys = (
 	value: Record<string, unknown>,
 	path: string,
@@ -56,7 +58,7 @@ function pending(value: unknown, path: string): PendingPolicy {
 	const item = record(value, path);
 	if (item.allow === false) {
 		exactKeys(item, path, ['allow']);
-		return item as unknown as PendingPolicy;
+		return item as PendingPolicy;
 	}
 	exactKeys(item, path, ['allow', 'boundaryIds', 'maxAgeMs', 'reason']);
 	if (item.allow !== true) fail(`${path}.allow`, 'must be boolean false or true');
@@ -69,11 +71,11 @@ function pending(value: unknown, path: string): PendingPolicy {
 	)
 		fail(`${path}.maxAgeMs`, 'must be an integer from 1 through 5000');
 	stringValue(item.reason, `${path}.reason`);
-	return item as unknown as PendingPolicy;
+	return item as PendingPolicy;
 }
 
 function apiContract(value: unknown, path: string): MatrixApiContract {
-	const item = record(value, path);
+	const item: Unchecked<MatrixApiContract> = record(value, path);
 	exactKeys(item, path, ['id', 'phase', 'method', 'path'], ['actionId', 'required']);
 	stringValue(item.id, `${path}.id`, idPattern);
 	oneOf(item.phase, ['bootstrap', 'action'], `${path}.phase`);
@@ -82,11 +84,11 @@ function apiContract(value: unknown, path: string): MatrixApiContract {
 	if (item.required !== undefined && typeof item.required !== 'boolean')
 		fail(`${path}.required`, 'must be boolean');
 	if (item.phase === 'action') stringValue(item.actionId, `${path}.actionId`, idPattern);
-	return item as unknown as MatrixApiContract;
+	return item as MatrixApiContract;
 }
 
 function action(value: unknown, path: string): MatrixAction {
-	const item = record(value, path);
+	const item: Unchecked<MatrixAction> = record(value, path);
 	exactKeys(
 		item,
 		path,
@@ -160,11 +162,11 @@ function action(value: unknown, path: string): MatrixAction {
 		);
 	if (item.safety === 'safe' && item.defaultCrawl !== true)
 		fail(path, 'safe seed actions must use defaultCrawl:true');
-	return item as unknown as MatrixAction;
+	return item as MatrixAction;
 }
 
 function route(value: unknown, path: string): MatrixRoute {
-	const item = record(value, path);
+	const item: Unchecked<MatrixRoute> = record(value, path);
 	exactKeys(
 		item,
 		path,
@@ -262,11 +264,11 @@ function route(value: unknown, path: string): MatrixRoute {
 	if (reset.afterMutatingAction !== 'discard-fixture')
 		fail(`${path}.resetRequirements.afterMutatingAction`, 'must be discard-fixture');
 	if (item.ownerNotes !== undefined) strings(item.ownerNotes, `${path}.ownerNotes`, false);
-	return item as unknown as MatrixRoute;
+	return item as MatrixRoute;
 }
 
 export function validateMatrixDocument(value: unknown): RouteActionMatrix {
-	const matrix = record(value, '$matrix');
+	const matrix: Unchecked<RouteActionMatrix> = record(value, '$matrix');
 	exactKeys(matrix, '$matrix', ['schemaVersion', 'routes']);
 	if (matrix.schemaVersion !== 1) fail('$matrix.schemaVersion', 'must equal 1');
 	const routes = array(matrix.routes, '$matrix.routes', 1).map((entry, index) =>
@@ -274,7 +276,7 @@ export function validateMatrixDocument(value: unknown): RouteActionMatrix {
 	);
 	if (new Set(routes.map((entry) => entry.routeFile)).size !== routes.length)
 		fail('$matrix.routes', 'contains duplicate routeFile values');
-	return matrix as unknown as RouteActionMatrix;
+	return matrix as RouteActionMatrix;
 }
 
 export function assertMatrixFileSetEquality(

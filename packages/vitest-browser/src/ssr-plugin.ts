@@ -1,4 +1,4 @@
-import { renderToString, type RenderToStringOptions, type SsrRenderable } from '@markless/web';
+import { renderToString, type RenderToStringOptions, type SsrRenderable, type SsrRenderOutput } from '@markless/web';
 import { renderToStream } from '@markless/web/render-to-stream';
 import { fileURLToPath } from 'node:url';
 import { dirname, isAbsolute, resolve } from 'pathe';
@@ -168,7 +168,7 @@ const renderSsrIslandsCommand: BrowserCommand<
 	const composed = {
 		storageSeeds: artifacts.flatMap(
 			(artifact) =>
-				(typeof artifact === 'object' ? (artifact.storageSeeds ?? []) : []) as never[],
+				(typeof artifact === 'object' ? (artifact.storageSeeds ?? []) : []),
 		),
 		async renderSsr() {
 			const children: MdxChild[] = [];
@@ -185,12 +185,13 @@ const renderSsrIslandsCommand: BrowserCommand<
 					},
 				);
 			}
-			const state = composeMdxState(children);
-			const view = composeMdxView(parts, children, 0);
+			const state = composeMdxState(children) as SsrRenderOutput['state'];
+			const view = composeMdxView(parts, children, 0) as SsrRenderOutput['view'];
 			return { html, ...(state ? { state } : {}), ...(view ? { view } : {}) };
 		},
 		// The composed page is not a compiled artifact, so it carries no resume
 		// module of its own; the island resume module below is its entry.
+		// `renderSsr` is typed as if it answered at once; renderToString awaits it.
 	} as unknown as SsrRenderable;
 
 	return {
@@ -288,7 +289,7 @@ export function testSSR(): Plugin {
 						},
 					},
 				},
-			} as never;
+			};
 		},
 		// Claiming the id before vite:resolve means the `/@fs/` request prefix is
 		// still on it; strip it here or the generated module's own relative

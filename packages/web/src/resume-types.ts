@@ -1,10 +1,7 @@
 import type { ProtocolStatePayload, ProtocolViewPayload } from '@markless/serializer';
 import type { DomJournalResult, RuntimeGraph, RuntimeGraphSharedPatch } from '@markless/runtime';
 
-export type ResumeDomNode = {
-	readonly nodeType: number;
-	readonly childNodes?: ReadonlyArray<ResumeDomNode>;
-};
+export type ResumeDomNode = ChildNode;
 /** Content on the page whose records are still registering: `settled` answers whether they all did; `holds` says whether a node is that content. */
 export type ResumeArmRegistration = {
 	readonly settled: Promise<boolean>;
@@ -17,26 +14,12 @@ export type ResumeElementHandleValue =
 	| ReadonlyArray<ResumeDomElement>
 	| undefined;
 
-export type ResumeDomElement = ResumeDomNode & {
+type ResumeDomListener = (event: ResumeDomEvent) => void | Promise<void>;
+export type ResumeDomElement = Element & {
 	readonly nodeType: 1;
-	readonly tagName: string;
-	readonly id?: string;
-	readonly childNodes?: ReadonlyArray<ResumeDomNode>;
-	readonly parentElement?: ResumeDomElement | null;
-	readonly contains?: (node: ResumeDomElement) => boolean;
-	readonly addEventListener?: (
-		type: string,
-		listener: (event: ResumeDomEvent) => void | Promise<void>,
-		options?: { readonly capture?: boolean },
-	) => void;
-	readonly removeEventListener?: (
-		type: string,
-		listener: (event: ResumeDomEvent) => void | Promise<void>,
-		options?: { readonly capture?: boolean },
-	) => void;
-	readonly dispatchEvent?: (event: ResumeSharedPatchEvent) => boolean;
-	readonly setAttribute?: (name: string, value: string) => void;
-	readonly removeAttribute?: (name: string) => void;
+	readonly parentElement: ResumeDomElement | null;
+	addEventListener(type: string, listener: ResumeDomListener, options?: AddEventListenerOptions): void;
+	removeEventListener(type: string, listener: ResumeDomListener, options?: EventListenerOptions): void;
 	// The build-complete bootstrap owns DOM capture for the container lifetime.
 	// Full and staged runtimes register records only; they never add a second
 	// listener authority while this marker is present. A string names the
@@ -64,31 +47,12 @@ export type ResumeDomElement = ResumeDomNode & {
 	// Set on a keyed row's root when its repeat wires the row: the items that row names, read at dispatch.
 	__marklessRowLocals?: () => Record<string, unknown>;
 	__marklessRepeatRows?: Map<string, () => ReadonlyArray<ResumeRowRoot>>;
-	// Resume reads the host document off the root element (streamed arm patch
-	// scripts, template rendering); the DOM guarantees it, so the surface does too.
-	readonly ownerDocument?: ResumeDomOwnerDocument;
 };
-// Host-document surface resume actually touches: payload/arm script lookup and
-// detached template construction.
-export type ResumeDomOwnerDocument = {
-	readonly querySelector?: (selector: string) => ResumeDomHostElement | null;
-	readonly querySelectorAll?: (selector: string) => Iterable<ResumeDomHostElement>;
-	readonly createElement?: (tagName: string) => ResumeDomCreatedElement;
-};
-export type ResumeDomHostElement = {
-	readonly getAttribute: (name: string) => string | null;
-	readonly textContent?: string | null;
-	readonly innerHTML?: string | null;
-	readonly text?: string | null;
-};
-export type ResumeDomCreatedElement = {
-	innerHTML: string;
-	readonly content?: { readonly childNodes?: ArrayLike<unknown> };
-};
-export type ResumeDomComment = ResumeDomNode & {
+export type ResumeDomComment = Comment & {
 	readonly nodeType: 8;
-	readonly data?: string;
-	readonly parentElement?: ResumeDomElement | null;
+	readonly parentElement: ResumeDomElement | null;
+	// The start of the range after a boundary's kept content, on the boundary's end comment.
+	__marklessAfter?: ResumeDomComment;
 	__marklessRowLocals?: () => Record<string, unknown>;
 };
 export type ResumeBranchArmEntry = {
@@ -97,21 +61,20 @@ export type ResumeBranchArmEntry = {
 	end?: ResumeDomComment;
 	readonly listeners: Set<() => void>;
 };
-export type ResumeDomEvent = {
+// A browser event, or one the runtime makes itself, which has a type, a target and little else. Absent `bubbles` means bubbling.
+export type ResumeDomEvent = Partial<
+	Omit<Event, 'type' | 'target' | 'composedPath'> &
+		Pick<KeyboardEvent, 'key'> &
+		Pick<SubmitEvent, 'submitter'>
+> & {
 	readonly type: string;
 	readonly target: ResumeDomElement | null;
-	readonly [key: string]: unknown;
-	// Absent means bubbling; a real DOM event, or an idle or visible event aimed at its own host, says otherwise.
-	readonly bubbles?: boolean;
-	readonly preventDefault?: () => void;
-	readonly stopPropagation?: () => void;
 	readonly composedPath?: () => ReadonlyArray<ResumeDomElement>;
 	// The press-time path for a dispatch that runs after the browser's: the nearest host with a record, or the whole path when none was found.
 	__marklessPressPath?: ReadonlyArray<ResumeDomElement>;
 };
-export type ResumeSharedPatchEvent = {
+export type ResumeSharedPatchEvent = CustomEvent<RuntimeGraphSharedPatch> & {
 	readonly type: 'async:shared-patch';
-	readonly detail: RuntimeGraphSharedPatch;
 	readonly bubbles: true;
 	readonly cancelable: false;
 	readonly composed: true;
@@ -446,7 +409,7 @@ export type ResumeRuntimeInput = {
 	readonly loadSymbol: (symbolId: string) => ResumeSymbol | Promise<ResumeSymbol>;
 	readonly renderBranchHtml?: (
 		html: string,
-		parent?: ResumeDomNode | null,
+		parent?: ParentNode | null,
 	) => ReadonlyArray<ResumeDomNode>;
 	readonly renderAsyncBoundary?: (
 		boundaryId: string,
@@ -517,8 +480,10 @@ export type ElementHandleRegistry = {
 	readonly get: (handleIdOrName: string, ownScope?: string) => ResumeElementHandleValue;
 	readonly register: (
 		hostNodeId: string,
-		handle: { readonly handleId: string; readonly name: string },
+		handle: { readonly handleId: string; readonly name: string; readonly plural?: boolean },
 		element: ResumeDomElement,
+		ownerRecordId?: string,
+		graph?: unknown,
 	) => void;
 	readonly deleteHost: (hostNodeId: string) => void;
 };

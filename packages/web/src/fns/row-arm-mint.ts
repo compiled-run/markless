@@ -21,6 +21,7 @@ import {
 	rowComments,
 	rowKeyOf,
 	settledSymbol,
+	type MintedRecords,
 	type RowComponentMintApi,
 	type RowComponentMintHost,
 	type RowWithoutArms,
@@ -39,11 +40,11 @@ type Branch = NonNullable<
 >[number] &
 	DrawnRowArms;
 
-const NOTHING = {
+const NOTHING: MintedRecords = {
 	html: '',
 	state: { cells: [], computed: [] },
 	view: { events: [], domUpdates: [], behaviors: [], elementHandles: [], asyncBoundaries: [] },
-} as unknown as ReturnType<typeof armContent>['rendered'];
+};
 
 /** The component-row mint, on a page where a row's own @if can change its arm: that arm alone is drawn, and the rest of the row stays. */
 export function marklessRowArmMint(

@@ -539,8 +539,8 @@ function renderRowComponentEdge(
 					);
 					return {
 						html: output.html,
-						state: state as unknown as ProtocolStatePayload,
-						view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
+						state: state,
+						view: composition.view,
 					};
 					},
 				),
@@ -603,7 +603,7 @@ function renderRowChunk(
 				{
 					...emptyRowView(),
 					asyncBoundaries: definition.view.asyncBoundaries,
-				} as unknown as SsrComposableView,
+				} as SsrComposableView,
 				definition.rowHosts?.follow?.(scope.projected) ?? scope.projected,
 				asyncSnapshots,
 				scope.ownerIdPrefix,
@@ -613,8 +613,8 @@ function renderRowChunk(
 				state: marklessSsrAttachSnapshots(
 					marklessComposeState(emptyRowState(), scope.projected),
 					asyncSnapshots,
-				) as unknown as ProtocolStatePayload,
-				view: composition.view as unknown as import('@markless/serializer').ProtocolViewPayload,
+				),
+				view: composition.view,
 			};
 		},
 	);

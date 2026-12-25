@@ -76,7 +76,7 @@ function slotNodeId(graph: CallbackSlotContext['graph'], graphNodeId: string): s
 	return marklessComposedGraphNodeId(
 		graphNodeId,
 		graph.marklessInstancePath ?? '',
-		marklessGraphWidgetRegistry(graph as unknown as RuntimeGraph),
+		marklessGraphWidgetRegistry(graph as RuntimeGraph),
 	);
 }
 
@@ -99,9 +99,9 @@ function slotGraph(
 	if (!instancePath || typeof context.graph.read(graphNodeId, []) === 'string')
 		return context.graph;
 	return marklessInstanceScopedGraph(
-		context.graph as unknown as RuntimeGraph,
+		context.graph as RuntimeGraph,
 		instancePath,
-	) as unknown as CallbackSlotContext['graph'];
+	);
 }
 
 /**

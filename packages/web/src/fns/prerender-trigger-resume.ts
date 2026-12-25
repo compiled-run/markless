@@ -433,7 +433,7 @@ function releaseRemoved(
 	for (const [id, branch] of branches.branchesById) {
 		const owner = (branch as { readonly armBoundaryId?: string }).armBoundaryId;
 		if (!owner) continue;
-		if (root.contains?.(branch.startAnchor as unknown as ResumeDomElement)) live.add(owner);
+		if (root.contains?.(branch.startAnchor)) live.add(owner);
 		else {
 			left.add(owner);
 			(branches.branchesById as Map<string, unknown>).delete(id);
@@ -448,9 +448,9 @@ function releaseRemoved(
 
 function defaultRemovalObserver(): ResumeRemovalObserverFactory | undefined {
 	const Observer = (
-		globalThis as unknown as { readonly MutationObserver?: new (callback: never) => never }
+		globalThis as Partial<Pick<typeof globalThis, 'MutationObserver'>>
 	).MutationObserver;
-	return Observer && ((callback) => new Observer(callback as never));
+	return Observer && ((callback) => new Observer(callback as MutationCallback));
 }
 
 function isUnmatchedDispatchError(error: unknown): boolean {
@@ -636,10 +636,7 @@ async function withoutCaptureListeners<T>(
 	eventTypes: ReadonlySet<string>,
 	run: () => Promise<T> | T,
 ): Promise<T> {
-	const target = root as ResumeDomElement & {
-		addEventListener?: ResumeDomElement['addEventListener'];
-		removeEventListener?: ResumeDomElement['removeEventListener'];
-	};
+	const target: Partial<Pick<ResumeDomElement, 'addEventListener' | 'removeEventListener'>> = root;
 	const addDescriptor = Object.getOwnPropertyDescriptor(root, 'addEventListener');
 	const removeDescriptor = Object.getOwnPropertyDescriptor(root, 'removeEventListener');
 	const add = root.addEventListener;

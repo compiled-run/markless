@@ -130,7 +130,7 @@ function reboundAt(
 						...(context.graph
 							? {
 									graph:
-										(context.graph as unknown as MarklessScopedGraph)
+										(context.graph as MarklessScopedGraph)
 											.marklessPageGraph ?? context.graph,
 								}
 							: {}),

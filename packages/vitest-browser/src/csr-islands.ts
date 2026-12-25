@@ -67,21 +67,21 @@ export async function composeCsrIslands(
 		// The island's segment leads its minted ids, as the served island's render context does.
 		const output = await renderCanonicalClientOutput(
 			component as CsrRenderArtifact,
-			root as unknown as RenderTarget,
+			root as RenderTarget,
 			segment,
 		);
 		children.push({
 			componentIndex,
 			hostPrefix: segment,
 			symbolPrefix: segment,
-			output: output as unknown as MdxChild['output'],
+			output: output as MdxChild['output'],
 		});
 		if (output.renderData)
 			islandRenderData.push({ prefix: segment, loadRenderData: output.renderData });
 		for (const [hostNodeId, element] of output.liveHostNodes ?? []) {
 			liveHostNodes.set(segment + hostNodeId, element);
 		}
-		root.appendChild(output.root as unknown as Node);
+		root.appendChild(output.root as Node);
 	}
 
 	// A page whose parts are nothing but its component children, in mount order —
@@ -90,14 +90,14 @@ export async function composeCsrIslands(
 		kind: 'component',
 		componentIndex,
 	}));
-	const state = composeMdxState(children) as unknown as CsrRenderOutput['state'];
+	const state = composeMdxState(children) as CsrRenderOutput['state'];
 	// The holder joins the dom-order walk the element census takes over the
 	// runtime root, so every child locator sits one element further along.
-	const view = composeMdxView(parts, children, 1) as unknown as CsrRenderOutput['view'];
+	const view = composeMdxView(parts, children, 1) as CsrRenderOutput['view'];
 
 	return {
 		output: {
-			root: root as unknown as ResumeDomElement,
+			root: root as ResumeDomElement,
 			state,
 			view,
 			liveHostNodes,

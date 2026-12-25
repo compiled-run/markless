@@ -1048,7 +1048,7 @@ function boundaryArmBranches(
 						(branch as { readonly servedArmRecords?: unknown }).servedArmRecords,
 				)
 			: [];
-	}) as unknown as NonNullable<ProtocolViewPayload['branches']>;
+	}) as NonNullable<ProtocolViewPayload['branches']>;
 }
 
 type PaintedArmBranch = {

@@ -14,7 +14,7 @@ export async function marklessFollowPageUrl(
 	href: string,
 	resumeContainerEvent: ResumeContainerEvent,
 ): Promise<void> {
-	const page = root as unknown as ResumeDomElement;
+	const page = root as ResumeDomElement;
 	if (!getAlreadyResumedPayload(page)) {
 		(root as { __marklessDelegatedDispatch?: boolean }).__marklessDelegatedDispatch = true;
 		await resumeContainerEvent({ root, event: 0 });

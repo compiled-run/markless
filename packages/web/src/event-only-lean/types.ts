@@ -1,6 +1,6 @@
 import type { ProtocolViewPayload } from '../../../serializer/src/protocol.ts';
 import type { DomJournalResult } from '@markless/runtime';
-import type { ResumeSymbolContext } from '../resume-types.ts';
+import type { ResumeDomElement, ResumeDomEvent, ResumeDomNode, ResumeSymbolContext } from '../resume-types.ts';
 import type { RuntimeGraphCall, RuntimeGraphUpdate, RuntimeGraphWrite } from '@markless/runtime';
 
 export type EventOnlyResumeGraph = {
@@ -11,40 +11,11 @@ export type EventOnlyResumeGraph = {
 	flush(): Promise<void>;
 };
 
-export type EventOnlyResumeDomNode = {
-	readonly nodeType: number;
-	readonly childNodes?: ReadonlyArray<EventOnlyResumeDomNode>;
-};
+export type EventOnlyResumeDomNode = ResumeDomNode;
 
-export type EventOnlyResumeDomElement = EventOnlyResumeDomNode & {
-	readonly nodeType: 1;
-	readonly tagName: string;
-	readonly parentElement?: EventOnlyResumeDomElement | null;
-	textContent?: string | null;
-	addEventListener?: (
-		type: string,
-		listener: (event: EventOnlyResumeDomEvent) => void | Promise<void>,
-		options?: { readonly capture?: boolean },
-	) => void;
-	removeEventListener?: (
-		type: string,
-		listener: (event: EventOnlyResumeDomEvent) => void | Promise<void>,
-		options?: { readonly capture?: boolean },
-	) => void;
-	setAttribute?: (name: string, value: string) => void;
-	removeAttribute?: (name: string) => void;
-	__marklessEventOnlyGraph?: Map<string, unknown>;
-	__asyncResumeRuntimeStarted?: boolean;
-	readonly [name: string]: unknown;
-};
+export type EventOnlyResumeDomElement = ResumeDomElement & { __asyncResumeRuntimeStarted?: boolean };
 
-export type EventOnlyResumeDomEvent = {
-	readonly type: string;
-	readonly target: EventOnlyResumeDomElement | null;
-	readonly preventDefault?: () => void;
-	readonly stopPropagation?: () => void;
-	readonly [key: string]: unknown;
-};
+export type EventOnlyResumeDomEvent = ResumeDomEvent;
 
 export type EventOnlyResumePayloadScriptElement = {
 	readonly textContent?: string | null;

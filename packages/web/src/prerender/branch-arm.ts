@@ -30,12 +30,10 @@ type BranchRangeInput = {
 	readonly branchSiteId: string;
 	readonly view: {
 		readonly locators: ReadonlyArray<LocatorRecord>;
-		readonly events: ReadonlyArray<HostedRecord>;
-		readonly domUpdates?: ReadonlyArray<HostedRecord>;
-		readonly behaviors: ReadonlyArray<HostedRecord>;
-		readonly elementHandles: ReadonlyArray<HostedRecord>;
-		readonly keyedRepeats?: ResumeArmRecordSet['keyedRepeats'];
-	};
+	} & Pick<
+		ResumeArmRecordSet,
+		'events' | 'domUpdates' | 'behaviors' | 'elementHandles' | 'keyedRepeats'
+	>;
 	/** The branches inside this one, which the commit wires with the lists their arms hold. */
 	readonly inside?: ResumeArmRecordSet['branches'];
 };
@@ -82,6 +80,6 @@ export function prerenderBranchArm(input: BranchRangeInput): {
 			elementHandles: inRange(input.view.elementHandles),
 			...(keyedRepeats.length > 0 ? { keyedRepeats } : {}),
 			branches: [],
-		} as unknown as ResumeArmRecordSet,
+		},
 	};
 }

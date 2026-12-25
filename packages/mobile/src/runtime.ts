@@ -556,7 +556,7 @@ export function evaluateNativeExpr(
 						)
 				: evaluate(argument),
 		);
-		const method = (target as unknown as Record<string, unknown> | null)?.[expr.method];
+		const method = (target as Record<string, unknown> | null)?.[expr.method];
 		if ((typeof target !== 'string' && !Array.isArray(target)) || typeof method !== 'function')
 			throw new Error(`.${expr.method}() of a ${target === null ? 'null' : typeof target}`);
 		const result = (method as (...a: unknown[]) => unknown).apply(target, args) as
@@ -615,8 +615,8 @@ export function evaluateNativeExpr(
 				: +(value as number);
 	}
 	if ('binary' in expr) {
-		const left = evaluate(expr.left) as never;
-		const right = evaluate(expr.right) as never;
+		const left = evaluate(expr.left) as number;
+		const right = evaluate(expr.right) as number;
 		switch (expr.binary) {
 			case '+':
 				return left + right;
