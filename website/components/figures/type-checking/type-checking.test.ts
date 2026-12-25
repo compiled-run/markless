@@ -23,7 +23,7 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')
 		await expect(module).toMatchFileSnapshot('./editor.art.ts');
 	});
 
-	// The values came from running packages/typescript-plugin/src/tsc.ts on this card.tsrx and avatar.tsrx.
+	// The values came from running the type check on this card.tsrx and avatar.tsrx.
 	it('shows the messages TypeScript prints for these two mistakes', () => {
 		expect(ERRORS.size).toMatchObject({ code: D.Type_0_is_not_assignable_to_type_1!.code, message: fill(D.Type_0_is_not_assignable_to_type_1!.message, 'string', 'number') });
 		expect(ERRORS.titel).toMatchObject({ code: D.Cannot_find_name_0_Did_you_mean_1!.code, message: fill(D.Cannot_find_name_0_Did_you_mean_1!.message, 'titel', 'title') });

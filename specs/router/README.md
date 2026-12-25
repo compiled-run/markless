@@ -2,9 +2,8 @@
 
 Status: Draft
 
-Markless Router is the routing layer migrated into Markless. The source proof used a
-standalone router TypeScript plugin package. Markless Router keeps the
-file-routing and typed-route ideas, but its authoring contract is Markless-first:
+Markless Router is the routing layer of Markless. Its authoring contract is
+Markless-first:
 
 - UI route modules are `.tsrx` or `.mdx`.
 - `.tsx` and `.jsx` route modules are not supported.
@@ -35,8 +34,3 @@ Read order:
 1. [`routing.md`](./routing.md)
 2. [`cli.md`](./cli.md)
 3. [`typed-routing.md`](./typed-routing.md)
-
-The first migration slice intentionally ports the route manifest, route type
-generation, request-file parsing, CLI starter surface, and router package
-boundaries. Renderer adapter code from the source proof is not copied as Markless
-behavior because Markless SSR/resume must stay artifact-first and TSRX-only.

@@ -829,15 +829,12 @@ const scriptsIn = (element: Element): Element[] =>
 const isMedia = (element: Element): boolean =>
 	element.localName === 'video' || element.localName === 'audio';
 
-// A media element starts loading where it is parsed, and the parsed page has no window to load into: the live document makes each one anew.
+// A media element loads where it is made and again where it is moved to, so what holds one is copied into the live page, never moved.
 function adoptArriving<T extends ChildNode>(d: Document, node: T): T {
-	const adopted = d.adoptNode(node);
-	if (adopted.nodeType !== 1) return adopted;
-	const element = adopted as unknown as Element;
-	if (isMedia(element)) return d.importNode(element, true) as unknown as T;
-	for (const media of element.querySelectorAll('video, audio'))
-		media.replaceWith(d.importNode(media, true));
-	return adopted;
+	const element = node as unknown as Element;
+	return node.nodeType === 1 && (isMedia(element) || element.querySelector('video, audio'))
+		? d.importNode(node, true)
+		: d.adoptNode(node);
 }
 
 const serverHostAttributes = new WeakMap<Document, Set<string>>();
