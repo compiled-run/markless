@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
+import { commands } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
 import SiteCardPage from './site-card-page.tsrx';
@@ -144,3 +145,40 @@ test('SSR: beside a value that pairs state with an async value, the site demo fo
 	await renderSSR(SiteHeldPage);
 	await demo();
 });
+
+// The new table's rows are in the page before its list is connected. A slow processor makes that gap long enough to press in.
+async function pressAsRowsAppear() {
+	const before = usd();
+	button('restart').click();
+	await expect.poll(() => asked('site:1:0'), { timeout: 5_000 }).toBe(true);
+	answer('site:1:0');
+	await new Promise<void>((done) => {
+		const look = () => {
+			if (before.isConnected || texts('[data-amount]').length !== 4) return;
+			watch.disconnect();
+			done();
+		};
+		const watch = new MutationObserver(look);
+		watch.observe(document.body, { childList: true, subtree: true });
+		look();
+	});
+	usd().click();
+	await expect.poll(() => usd().getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true');
+	await expect.poll(() => texts('[data-amount]')[0], { timeout: 5_000 }).toBe('$275.00');
+}
+
+for (const mode of ['CSR', 'SSR'] as const)
+	test(`${mode}: a switch pressed the moment a restarted table shows its rows changes their amounts`, async () => {
+		await commands.throttleCpu(6);
+		try {
+			if (mode === 'CSR') {
+				await render(SiteCardPage);
+				await expect.poll(() => asked('site:1:0'), { timeout: 5_000 }).toBe(true);
+				answer('site:1:0');
+				await expect.poll(() => texts('[data-amount]').length, { timeout: 5_000 }).toBe(4);
+			} else await renderSSR(SiteCardPage);
+			await pressAsRowsAppear();
+		} finally {
+			await commands.throttleCpu(1);
+		}
+	});
