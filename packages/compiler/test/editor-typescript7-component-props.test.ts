@@ -23,7 +23,7 @@ export function Card({ heading }: CardProps) @{
 
 // `«name»` marks a probe position; the marker is removed before the file is shown.
 const files: Record<string, string> = {
-	'lib/panel.tsrx': `import type { Children } from '@markless/core';
+	'lib/panel.tsui': `import type { Children } from '@markless/core';
 
 export type «propsTypeDeclaration»PanelProps = { readonly title: string; readonly children?: Children };
 
@@ -60,17 +60,17 @@ export function Echo({ props }: { readonly props: string }) @{
 		type: 'module',
 		exports: { '.': './src/index.ts' },
 	}),
-	'node_modules/acme-cards/src/index.ts': `export { Card, type CardProps } from './card.tsrx';\n`,
-	'node_modules/acme-cards/src/card.tsrx': cardSource,
+	'node_modules/acme-cards/src/index.ts': `export { Card, type CardProps } from './card.tsui';\n`,
+	'node_modules/acme-cards/src/card.tsui': cardSource,
 	'node_modules/acme-built/package.json': JSON.stringify({
 		name: 'acme-built',
 		type: 'module',
 		exports: { '.': { types: './dist/index.d.ts' } },
 	}),
-	'pages/index.tsrx': `import { select } from '@markless/ui';
+	'pages/index.tsui': `import { select } from '@markless/ui';
 import { Card } from 'acme-cards';
 import { Card as BuiltCard } from 'acme-built';
-import { «panelImport»Panel, List, Tag, Badge, Echo } from '../lib/panel.tsrx';
+import { «panelImport»Panel, List, Tag, Badge, Echo } from '../lib/panel.tsui';
 
 export default function Home() @{
 	<main>
@@ -126,7 +126,7 @@ const at = (name: string) => {
 	return [join(project, probe.file), probe.position] as const;
 };
 
-// A package that ships declarations: TypeScript 7.1 emits them from the card's .tsrx through the content mapper.
+// A package that ships declarations: TypeScript 7.1 emits them from the card's .tsui through the content mapper.
 function buildDeclarations(): string {
 	const build = createEditorProject(
 		{
@@ -141,10 +141,10 @@ function buildDeclarations(): string {
 		},
 	);
 	mkdirSync(join(build, 'src'));
-	writeFileSync(join(build, 'src/card.tsrx'), cardSource);
+	writeFileSync(join(build, 'src/card.tsui'), cardSource);
 	writeFileSync(
 		join(build, 'src/index.ts'),
-		`export { Card, type CardProps } from './card.tsrx';\n`,
+		`export { Card, type CardProps } from './card.tsui';\n`,
 	);
 	const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 	execFileSync(process.execPath, [tsc, '-p', '.', '--runExternalCode'], { cwd: build });
@@ -161,13 +161,13 @@ beforeAll(async () => {
 		writeFileSync(join(project, file), text);
 	}
 	packageBuild = buildDeclarations();
-	builtDeclarations = readFileSync(join(packageBuild, 'dist/card.d.tsrx.ts'), 'utf8');
+	builtDeclarations = readFileSync(join(packageBuild, 'dist/card.d.tsui.ts'), 'utf8');
 	cpSync(join(packageBuild, 'dist'), join(project, 'node_modules/acme-built/dist'), {
 		recursive: true,
 	});
 	server = await TypeScript7LanguageServer.start(project);
 	for (const [file, text] of Object.entries(texts))
-		if (file.endsWith('.tsrx')) server.show(join(project, file), text);
+		if (file.endsWith('.tsui')) server.show(join(project, file), text);
 }, 60_000);
 
 afterAll(async () => {
@@ -201,7 +201,7 @@ test('a @markless/ui part hovers with props', async () => {
 	);
 });
 
-test('a component from an installed package that ships its .tsrx source hovers with props', async () => {
+test('a component from an installed package that ships its .tsui source hovers with props', async () => {
 	expect(await server.hoverText(...at('cardElement'))).toBe(
 		'(alias) function Card(props: CardProps): Markless.Element',
 	);
@@ -231,7 +231,7 @@ test('a pattern without a type, or one that names props, keeps its authored para
 });
 
 test('the destructuring pattern still completes the prop names', async () => {
-	const file = join(project, 'lib/pattern.tsrx');
+	const file = join(project, 'lib/pattern.tsui');
 	const { text, position } = cursorAt(`import type { Children } from '@markless/core';
 
 export function Edit({ ti§ }: { readonly title: string; readonly children?: Children }) @{
@@ -243,7 +243,7 @@ export function Edit({ ti§ }: { readonly title: string; readonly children?: Chi
 });
 
 test('a destructured prop keeps its hover, definition and rename inside the component', async () => {
-	const panel = join(project, 'lib/panel.tsrx');
+	const panel = join(project, 'lib/panel.tsui');
 	const pattern = probes.get('patternTitle')!.position;
 	const body = probes.get('bodyTitle')!.position;
 	expect(await server.hoverText(...at('patternTitle'))).toBe('(parameter) title: string');
@@ -261,8 +261,8 @@ test('a destructured prop keeps its hover, definition and rename inside the comp
 });
 
 test('the component and its props type keep one definition, rename and reference per authored name', async () => {
-	const panel = join(project, 'lib/panel.tsrx');
-	const page = join(project, 'pages/index.tsrx');
+	const panel = join(project, 'lib/panel.tsui');
+	const page = join(project, 'pages/index.tsui');
 	const declaration = probes.get('panelDeclaration')!.position;
 	expect(await server.definition(...at('panelElement'))).toEqual([
 		{ file: panel, ...declaration },
@@ -290,8 +290,8 @@ test('the component and its props type keep one definition, rename and reference
 });
 
 test('the call site still completes the prop names and reports a wrong prop once', async () => {
-	const file = join(project, 'pages/complete.tsrx');
-	const { text, position } = cursorAt(`import { Panel } from '../lib/panel.tsrx';
+	const file = join(project, 'pages/complete.tsui');
+	const { text, position } = cursorAt(`import { Panel } from '../lib/panel.tsui';
 
 export default function Complete() @{
 	<Panel title={1} §/>
@@ -305,11 +305,11 @@ export default function Complete() @{
 	expect(diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
 		"Type 'number' is not assignable to type 'string'.",
 	]);
-	expect(await server.diagnostics(join(project, 'lib/panel.tsrx'))).toEqual([]);
+	expect(await server.diagnostics(join(project, 'lib/panel.tsui'))).toEqual([]);
 });
 
 test('a missing props type is reported once, at the authored annotation', async () => {
-	const file = join(project, 'lib/broken.tsrx');
+	const file = join(project, 'lib/broken.tsui');
 	server.show(
 		file,
 		`export function Broken({ value }: MissingProps) @{

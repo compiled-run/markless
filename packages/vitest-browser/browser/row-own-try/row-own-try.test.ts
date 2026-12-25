@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderSSR, renderStream } from '../../src/index.ts';
 import { forgetRequests } from './gate.ts';
-import InlineRowsPage from './inline-page.tsrx';
-import RowsPage from './rows-page.tsrx';
+import InlineRowsPage from './inline-page.tsui';
+import RowsPage from './rows-page.tsui';
 import { appendStreamed, counts, loading, own, refreshed, refreshStreamed, reply, settleInline } from './rows.ts';
 
 // Keyed rows whose child each holds its own @try: every row must show its own value, never another row's.

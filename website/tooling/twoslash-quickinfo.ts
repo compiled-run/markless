@@ -51,11 +51,10 @@ export function hasQuickInfo(language: string): boolean {
 
 const PROJECT = join(SITE_ROOT, 'node_modules', '.cache', 'markless-hovers');
 const CONFIG_FILE = join(PROJECT, 'tsconfig.json');
-const FENCE_FILE = join(PROJECT, 'fence.tsrx');
+const FENCE_FILE = join(PROJECT, 'fence.tsui');
 
 const CONFIG = JSON.stringify({
-	contentMappers: [{ package: '@tsrx/content-mapper', extensions: ['.tsrx'] }],
-	tsrx: { compiler: '@markless/compiler/editor' },
+	contentMappers: [{ package: '@markless/compiler', extensions: ['.tsui'] }],
 	compilerOptions: {
 		allowImportingTsExtensions: true,
 		jsx: 'preserve',
@@ -70,7 +69,7 @@ const CONFIG = JSON.stringify({
 		target: 'ES2023',
 		types: [],
 	},
-	files: ['fence.tsrx'],
+	files: ['fence.tsui'],
 });
 
 /** Several workers share the folder, so a file is swapped in whole and never rewritten. */

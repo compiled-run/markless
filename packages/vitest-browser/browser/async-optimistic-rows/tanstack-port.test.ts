@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import TanstackOptimisticUpdatesPort from './tanstack-port.tsrx';
+import TanstackOptimisticUpdatesPort from './tanstack-port.tsui';
 import { configureSave, resetSaveApi } from './save-api.ts';
 
 beforeEach(resetSaveApi);

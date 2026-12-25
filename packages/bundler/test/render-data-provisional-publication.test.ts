@@ -6,11 +6,11 @@ import { callBuildStart, callLoad, callResolveId, callTransform } from './helper
 // The browser builds a row it never served from this surface, so a copy taken
 // before the owner linked its children names no bound symbol for the row's handlers.
 
-const filename = '/workspace/app/pages/columns.tsrx';
-const childFilename = '/workspace/app/components/HeaderCell.tsrx';
+const filename = '/workspace/app/pages/columns.tsui';
+const childFilename = '/workspace/app/components/HeaderCell.tsui';
 
 const page = `import { state } from '@markless/core';
-import { HeaderCell } from '../components/HeaderCell.tsrx';
+import { HeaderCell } from '../components/HeaderCell.tsui';
 export default function Columns() @{
 	let sort = state('');
 	let cols = state([{ id: 'a' }, { id: 'b' }]);
@@ -29,7 +29,7 @@ const child = `export function HeaderCell({ label, onSort }) @{
 test('a render-data load waits for its owner to finish linking', async () => {
 	const firstPass = await transformTsrxModule({
 		filename,
-		moduleId: 'pages/columns.tsrx',
+		moduleId: 'pages/columns.tsui',
 		source: page,
 		environment: 'client',
 	});
@@ -37,7 +37,7 @@ test('a render-data load waits for its owner to finish linking', async () => {
 	expect(renderData).toBeDefined();
 	const plugin = marklessClient();
 	const resolve = vi.fn(async (specifier: string) =>
-		specifier === '../components/HeaderCell.tsrx' ? { id: childFilename } : null,
+		specifier === '../components/HeaderCell.tsui' ? { id: childFilename } : null,
 	);
 	let earlyLoad: Promise<unknown> | undefined;
 	let loadedBeforeLink = false;

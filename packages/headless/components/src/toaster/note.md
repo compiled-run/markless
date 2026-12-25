@@ -15,7 +15,7 @@ properties on a written-out item.
 
 One app-scoped `shared()`, `toasterState`, holds the queue. App-scoped, not
 subtree-scoped, because a component that never renders the region still has to
-reach the same queue — `basic.tsrx`'s `Elsewhere` button is that row, and it is
+reach the same queue — `basic.tsui`'s `Elsewhere` button is that row, and it is
 green.
 
 `toaster.root` renders NO rows of its own (owner ruling, 2026-08-24). The region
@@ -69,7 +69,7 @@ worked around:
    straight to an instance field from the copied body, landing on a frozen plain
    object instead of the graph.
 
-The same method called from a part inside `toaster.tsrx` works, which is why the
+The same method called from a part inside `toaster.tsui` works, which is why the
 family's own parts (the row close button, the pause and resume handlers) use
 methods and consumers cannot.
 
@@ -93,7 +93,7 @@ makes `toaster.toast()` unavailable as a bare namespace call.
 
 A namespace-level PURE function over a value the caller already holds is fine, and
 is how `say`, `drop` and `shown` ship. A bare `toaster.shown(toasts.queue, 2)` in a
-repeat header compiles but dies at SSR render with `toasts` unbound; `limits.tsrx`
+repeat header compiles but dies at SSR render with `toasts` unbound; `limits.tsui`
 routes the call through a `computed()`, which binds correctly — which
 corrects an earlier reading here that grouped `toaster.shown()` with
 `toaster.toast()` as unavailable. The difference is resolving an instance, not
@@ -168,12 +168,12 @@ being a namespace call.
    accepts `@for` directly inside `<ToasterRoot>` — a tag spelled as a plain
    imported identifier — and refuses it inside `<toaster.root>`. The wall is the
    member-expression tag name, not component tags as such;
-   `packages/vitest-browser/browser/fixtures/toaster-mint-page.tsrx` has been
+   `packages/vitest-browser/browser/fixtures/toaster-mint-page.tsui` has been
    compiling the identifier form all along. The family's markup is not built on
    that escape: `toaster.root` is the spelling the library documents, and a region
    whose validity depends on which import spelling a consumer picked would be a
    trap. It is why the region is a `<div>` rather than an `<ol>`.
-8. **The default export must be the first component in a `.tsrx` module.**
+8. **The default export must be the first component in a `.tsui` module.**
    A module whose default export is declared after another component renders the
    other one. Cost an hour of a wrong reading during the probes.
 

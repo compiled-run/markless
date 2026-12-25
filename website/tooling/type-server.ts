@@ -55,7 +55,7 @@ export class TypeServer {
 				workspace: { configuration: true },
 				textDocument: { hover: { contentFormat: ['markdown'] } },
 			},
-			// Lets the project's content mapper run, which compiles `.tsrx`.
+			// Lets the project's content mapper run, which compiles `.tsui`.
 			initializationOptions: { runExternalCode: true },
 		}).then(() => this.#notify('initialized', {}));
 	}
@@ -65,7 +65,7 @@ export class TypeServer {
 		this.#version += 1;
 		if (this.#version === 1)
 			this.#notify('textDocument/didOpen', {
-				textDocument: { uri: this.#uri, languageId: 'tsrx', version: 1, text },
+				textDocument: { uri: this.#uri, languageId: 'tsui', version: 1, text },
 			});
 		else
 			this.#notify('textDocument/didChange', {

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ProjectionSplicePage from './fixtures/projection-splice-page.tsrx';
+import ProjectionSplicePage from './fixtures/projection-splice-page.tsui';
 
 // The served locator table promises that entry `i` names the element a document
 // walk reaches at position `i`. A projecting child broke that promise whenever it

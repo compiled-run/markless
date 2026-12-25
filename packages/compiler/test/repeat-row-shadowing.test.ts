@@ -23,7 +23,7 @@ import { compileTsrxModule } from '../src/index.ts';
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Rows.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Rows.tsui', source, symbols: [] });
 }
 
 function loweredReads(result: Awaited<ReturnType<typeof compile>>) {

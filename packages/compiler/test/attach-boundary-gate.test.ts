@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/Gate.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/Gate.tsui', source, symbols: [] });
 
 test('an async value read only inside attach on a @try element settles the block', async () => {
 	const result = await compile(`
@@ -59,7 +59,7 @@ export function Feed() @{
 test('attach reading only imports in a @try with no async value of its own builds clean', async () => {
 	const result = await compile(`
 import { mount } from './map.ts';
-import Child from './Child.tsrx';
+import Child from './Child.tsui';
 export function Plain() @{
 	<main>@try {
 		<div attach={(el) => mount(el)} onIdle={() => {}}><Child /></div>

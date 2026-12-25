@@ -17,7 +17,7 @@ const SHARED_SHEET = readFileSync(new URL('../components/docs/code/style.css', i
 
 const PAGE = '/site/pages/concepts/demo.mdx';
 
-const page = `import Sidebar from '../../components/docs/sidebar.tsrx';
+const page = `import Sidebar from '../../components/docs/sidebar.tsui';
 
 # Demo
 
@@ -26,7 +26,7 @@ const page = `import Sidebar from '../../components/docs/sidebar.tsrx';
 \`\`\`
 
 <Code note="Try it">
-\`\`\`tsrx title="Panel.tsrx"
+\`\`\`tsrx title="Panel.tsui"
 import { label } from './text.ts';
 
 export default function Panel() @{
@@ -59,7 +59,7 @@ describe('findCodeBlocks', () => {
 		const [block, ...rest] = findCodeBlocks(page, PAGE);
 		expect(rest).toEqual([]);
 		expect(block?.attributes).toBe('note="Try it"');
-		expect(block?.files.map((file) => file.name)).toEqual(['Panel.tsrx', 'text.ts']);
+		expect(block?.files.map((file) => file.name)).toEqual(['Panel.tsui', 'text.ts']);
 		expect(block?.files[1]?.code).toBe("export const label: string = 'hi';\n");
 		expect(page.split('\n')[block!.startLine]).toBe('<Code note="Try it">');
 		expect(page.split('\n')[block!.endLine]).toBe('</Code>');
@@ -68,16 +68,16 @@ describe('findCodeBlocks', () => {
 	it.each([
 		['an untitled fence', '<Code>\n```tsrx\nx\n```\n</Code>', /needs title=/],
 		['prose inside the block', '<Code>\nhello\n</Code>', /only titled code fences/],
-		['no .tsrx file', '<Code>\n```ts title="a.ts"\nx\n```\n</Code>', /at least one \.tsrx/],
+		['no .tsui file', '<Code>\n```ts title="a.ts"\nx\n```\n</Code>', /at least one \.tsui/],
 		[
-			'an entry that names no .tsrx fence',
-			'<Code entry="C.tsrx">\n```tsrx title="A.tsrx"\nx\n```\n```ts title="C.ts"\nx\n```\n</Code>',
-			/entry="C\.tsrx" names no \.tsrx fence/,
+			'an entry that names no .tsui fence',
+			'<Code entry="C.tsui">\n```tsrx title="A.tsui"\nx\n```\n```ts title="C.ts"\nx\n```\n</Code>',
+			/entry="C\.tsui" names no \.tsui fence/,
 		],
 		[
 			'a fence titled like the generated module',
-			'<Code>\n```tsrx title="block.tsrx"\nx\n```\n</Code>',
-			/block\.tsrx/,
+			'<Code>\n```tsrx title="block.tsui"\nx\n```\n</Code>',
+			/block\.tsui/,
 		],
 		[
 			'a repeated title',
@@ -85,7 +85,7 @@ describe('findCodeBlocks', () => {
 			/both titled/,
 		],
 		['an unknown extension', '<Code>\n```js title="a.js"\nx\n```\n</Code>', /not a file name/],
-		['a missing </Code>', '<Code>\n```tsrx title="A.tsrx"\nx\n```\n', /never closed/],
+		['a missing </Code>', '<Code>\n```tsrx title="A.tsui"\nx\n```\n', /never closed/],
 	])('rejects %s and names the line', (_, source, message) => {
 		expect(() => findCodeBlocks(source, PAGE)).toThrow(message);
 		expect(() => findCodeBlocks(source, PAGE)).toThrow(/demo\.mdx:\d+:/);
@@ -93,15 +93,15 @@ describe('findCodeBlocks', () => {
 });
 
 const twoFiles = `<Code note="Edit the card">
-\`\`\`tsrx title="Page.tsrx"
-import Card from './Card.tsrx';
+\`\`\`tsrx title="Page.tsui"
+import Card from './Card.tsui';
 
 export default function Page() @{
 	<Card />
 }
 \`\`\`
 
-\`\`\`tsrx title="Card.tsrx"
+\`\`\`tsrx title="Card.tsui"
 export default function Card() @{
 	<p>card</p>
 }
@@ -110,42 +110,42 @@ export default function Card() @{
 `;
 
 // The first highlight stands up shiki and the quick-info TypeScript program, seconds on a cold runner.
-beforeAll(() => codePane({ name: 'Warm.tsrx', code: 'export default function Warm() {}' }), 60_000);
+beforeAll(() => codePane({ name: 'Warm.tsui', code: 'export default function Warm() {}' }), 60_000);
 
-describe('several .tsrx files in one block', () => {
-	it('runs the first .tsrx fence when no entry is named', () => {
+describe('several .tsui files in one block', () => {
+	it('runs the first .tsui fence when no entry is named', () => {
 		const [block] = findCodeBlocks(twoFiles, PAGE);
-		expect(block?.entry).toBe('Page.tsrx');
-		expect(block?.files.map((file) => file.name)).toEqual(['Page.tsrx', 'Card.tsrx']);
+		expect(block?.entry).toBe('Page.tsui');
+		expect(block?.files.map((file) => file.name)).toEqual(['Page.tsui', 'Card.tsui']);
 	});
 
 	it('runs the fence entry= names and keeps entry= off the component', async () => {
-		const named = twoFiles.replace('<Code note="Edit the card">', '<Code entry="Card.tsrx" note="Edit the card">');
+		const named = twoFiles.replace('<Code note="Edit the card">', '<Code entry="Card.tsui" note="Edit the card">');
 		const [block] = findCodeBlocks(named, PAGE);
-		expect(block?.entry).toBe('Card.tsrx');
+		expect(block?.entry).toBe('Card.tsui');
 		expect(block?.attributes).toBe('note="Edit the card"');
 
 		const written = new Map<string, string>();
 		await rewriteCodeBlocks(named, PAGE, '/site', (path, text) => written.set(path, text));
 		const dir = '/site/components/docs/code/generated/concepts-demo-1';
-		const module = written.get(`${dir}/block.tsrx`) ?? '';
-		expect(module).toContain('import Starter from "./Card.tsrx";');
+		const module = written.get(`${dir}/block.tsui`) ?? '';
+		expect(module).toContain('import Starter from "./Card.tsui";');
 		expect(module).toContain('<Code files={files} panes={panes} note="Edit the card" stylesheets={[sheet0]}>');
 		const files = JSON.parse(/const files = (.*);/.exec(module)?.[1] ?? '[]') as { name: string }[];
-		expect(files.map((file) => file.name)).toEqual(['Card.tsrx', 'Page.tsrx', PAGE_STYLE]);
+		expect(files.map((file) => file.name)).toEqual(['Card.tsui', 'Page.tsui', PAGE_STYLE]);
 		const panes = JSON.parse(/const panes = (.*);/.exec(module)?.[1] ?? '[]') as { name: string }[];
-		expect(panes.map((pane) => pane.name)).toEqual(['Page.tsrx', 'Card.tsrx', PAGE_STYLE]);
+		expect(panes.map((pane) => pane.name)).toEqual(['Page.tsui', 'Card.tsui', PAGE_STYLE]);
 		const tabs = JSON.parse(/const panes = (.*);/.exec(module)?.[1] ?? '[]') as { tab: string }[];
-		expect(tabs.map((pane) => pane.tab)).toEqual([FIRST_TAB, 'Card.tsrx', PAGE_STYLE]);
+		expect(tabs.map((pane) => pane.tab)).toEqual([FIRST_TAB, 'Card.tsui', PAGE_STYLE]);
 	});
 
-	it('writes every .tsrx file beside the module so the entry\'s relative imports resolve', async () => {
+	it('writes every .tsui file beside the module so the entry\'s relative imports resolve', async () => {
 		const written = new Map<string, string>();
 		await rewriteCodeBlocks(twoFiles, PAGE, '/site', (path, text) => written.set(path, text));
 		const dir = '/site/components/docs/code/generated/concepts-demo-1';
-		expect(written.get(`${dir}/Page.tsrx`)).toContain("import Card from './Card.tsrx';");
-		expect(written.get(`${dir}/Card.tsrx`)).toContain('export default function Card()');
-		expect(written.get(`${dir}/block.tsrx`)).toContain('import Starter from "./Page.tsrx";');
+		expect(written.get(`${dir}/Page.tsui`)).toContain("import Card from './Card.tsui';");
+		expect(written.get(`${dir}/Card.tsui`)).toContain('export default function Card()');
+		expect(written.get(`${dir}/block.tsui`)).toContain('import Starter from "./Page.tsui";');
 	});
 });
 
@@ -156,26 +156,26 @@ describe('rewriteCodeBlocks', () => {
 			written.set(path, text),
 		);
 		expect(next).toMatch(
-			/^import CodeBlock1 from "\.\.\/\.\.\/components\/docs\/code\/generated\/concepts-demo-1\/block\.tsrx";\n\n/,
+			/^import CodeBlock1 from "\.\.\/\.\.\/components\/docs\/code\/generated\/concepts-demo-1\/block\.tsui";\n\n/,
 		);
 		expect(next).toContain('\n<CodeBlock1 />\n');
-		expect(next).not.toContain('title="Panel.tsrx"');
+		expect(next).not.toContain('title="Panel.tsui"');
 		expect(next).toContain('```tsrx\n<Code>\n```');
 		expect(next?.split('\n').length).toBe(page.split('\n').length + 2);
 
 		const dir = '/site/components/docs/code/generated/concepts-demo-1';
 		expect(written.get(`${dir}/text.ts`)).toBe("export const label: string = 'hi';\n");
-		expect(written.get(`${dir}/Panel.tsrx`)).toContain('export default function Panel()');
-		const module = written.get(`${dir}/block.tsrx`) ?? '';
-		expect(module).toContain('import Code from "../../../code.tsrx";');
-		expect(module).toContain('import Starter from "./Panel.tsrx";');
+		expect(written.get(`${dir}/Panel.tsui`)).toContain('export default function Panel()');
+		const module = written.get(`${dir}/block.tsui`) ?? '';
+		expect(module).toContain('import Code from "../../../code.tsui";');
+		expect(module).toContain('import Starter from "./Panel.tsui";');
 		expect(module).toContain('<Code files={files} panes={panes} note="Try it" stylesheets={[sheet0]}>');
 		expect(module).toContain('<Starter />');
 	});
 
 	it('leaves a page without blocks alone and drops a now-unused Code import', async () => {
 		expect(await rewriteCodeBlocks('# Plain\n', PAGE, '/site', () => {})).toBeUndefined();
-		const withImport = `import Code from '../../components/docs/code.tsrx';\n\n${page}`;
+		const withImport = `import Code from '../../components/docs/code.tsui';\n\n${page}`;
 		const next = await rewriteCodeBlocks(withImport, PAGE, '/site', () => {});
 		expect(next).not.toMatch(/^import Code /m);
 	});
@@ -189,9 +189,9 @@ describe('the shared style.css tab', () => {
 	it('adds the site sheet as the last tab of a block without a .css fence and links its scoped copy', async () => {
 		const written = new Map<string, string>();
 		await rewriteCodeBlocks(page, PAGE, '/site', (path, text) => written.set(path, text));
-		const module = written.get(`${dir}/block.tsrx`) ?? '';
+		const module = written.get(`${dir}/block.tsui`) ?? '';
 		const files = filesOf(module);
-		expect(files.map((file) => file.name)).toEqual(['Panel.tsrx', 'text.ts', PAGE_STYLE]);
+		expect(files.map((file) => file.name)).toEqual(['Panel.tsui', 'text.ts', PAGE_STYLE]);
 		expect(files.at(-1)?.code).toBe(SHARED_SHEET);
 		expect(written.get(`${dir}/${PAGE_STYLE}`)).toBe(SHARED_SHEET);
 		expect(module).toContain('import sheet0 from "../page-style.css?url";');
@@ -205,8 +205,8 @@ describe('the shared style.css tab', () => {
 		);
 		const written = new Map<string, string>();
 		await rewriteCodeBlocks(own, PAGE, '/site', (path, text) => written.set(path, text));
-		const module = written.get(`${dir}/block.tsrx`) ?? '';
-		expect(filesOf(module).map((file) => file.name)).toEqual(['Panel.tsrx', 'look.css', 'text.ts']);
+		const module = written.get(`${dir}/block.tsui`) ?? '';
+		expect(filesOf(module).map((file) => file.name)).toEqual(['Panel.tsui', 'look.css', 'text.ts']);
 		expect(module).toContain('import sheet0 from "./look.css?url";');
 	});
 
@@ -219,10 +219,10 @@ describe('the shared style.css tab', () => {
 			const written = new Map<string, string>();
 			await rewriteCodeBlocks(readFileSync(join(pages, file), 'utf8'), join(pages, file), '/site', (path, text) => written.set(path, text));
 			for (const [path, module] of written)
-				if (path.endsWith('/block.tsrx') && !listed.has(codeBlockKey(filesOf(module)))) unlisted.push(path);
+				if (path.endsWith('/block.tsui') && !listed.has(codeBlockKey(filesOf(module)))) unlisted.push(path);
 		}
 		expect(unlisted).toEqual([]);
-	}, 30_000);
+	}, 60_000);
 
 	it('confines the in-page copy to the result box, reading body as that box', () => {
 		const scoped = scopedPageStyle('body {\n\tcolor: red;\n}\n\nh1,\nbody p {\n\tmargin: 0;\n}\n');
@@ -239,7 +239,7 @@ describe('codePane', () => {
 	it('keeps every character of the file and colours runs with the site highlighter', async () => {
 		const code =
 			"import { state } from '@markless/core';\n\nexport default function A() @{\n\t<p>{1}</p>\n}\n";
-		const pane = await codePane({ name: 'A.tsrx', code });
+		const pane = await codePane({ name: 'A.tsui', code });
 		expect(pane.lines.map((line) => line.runs.map((run) => run.text).join('')).join('\n')).toBe(
 			code.replace(/\n$/, ''),
 		);

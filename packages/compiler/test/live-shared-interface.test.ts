@@ -22,7 +22,7 @@ export const ui = shared(
 );
 `;
 
-const reader = `import { ui } from './ui.tsrx';
+const reader = `import { ui } from './ui.tsui';
 
 export function Bar() @{
 	const u = ui();
@@ -35,17 +35,17 @@ export function Plain() @{
 `;
 
 const chain = async (scope: string, tag: string) => {
-	const definition = await compile('/w/src/ui.tsrx', definitions(scope));
-	const child = await compile('/w/src/bar.tsrx', reader, { './ui.tsrx': definition.moduleGraphInterface });
+	const definition = await compile('/w/src/ui.tsui', definitions(scope));
+	const child = await compile('/w/src/bar.tsui', reader, { './ui.tsui': definition.moduleGraphInterface });
 	const page = await compile(
-		'/w/src/page.tsrx',
-		`import { ${tag} } from './bar.tsrx';\n\nexport default function Page() @{\n\t<main><${tag} /></main>\n}\n`,
-		{ './bar.tsrx': child.moduleGraphInterface },
+		'/w/src/page.tsui',
+		`import { ${tag} } from './bar.tsui';\n\nexport default function Page() @{\n\t<main><${tag} /></main>\n}\n`,
+		{ './bar.tsui': child.moduleGraphInterface },
 	);
 	const outer = await compile(
-		'/w/src/outer.tsrx',
-		`import Page from './page.tsrx';\n\nexport default function Outer() @{\n\t<div><Page /></div>\n}\n`,
-		{ './page.tsrx': page.moduleGraphInterface },
+		'/w/src/outer.tsui',
+		`import Page from './page.tsui';\n\nexport default function Outer() @{\n\t<div><Page /></div>\n}\n`,
+		{ './page.tsui': page.moduleGraphInterface },
 	);
 	return { child, page, outer };
 };

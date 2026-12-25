@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../serializer/src/protocol-event-host.ts';
 import { cleanup, renderSSR } from '../src/index.ts';
-import App from './fixtures/component-row-projection-mint.tsrx';
-import Served from './fixtures/component-row-projection-mint-served.tsrx';
+import App from './fixtures/component-row-projection-mint.tsui';
+import Served from './fixtures/component-row-projection-mint-served.tsui';
 
 const keys = (container: Element): string[] =>
 	Array.from(container.querySelectorAll('[data-toast]')).map(

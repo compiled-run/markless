@@ -1,9 +1,8 @@
 {
-	"oxc.path.oxlint": "node_modules/@tsrx/oxc/bin/oxlint",
+	"oxc.path.oxlint": "node_modules/@markless/oxc/bin/oxlint",
 	"emmet.includeLanguages": {
-		"tsrx": "html"
+		"tsui": "html"
 	},
-	"tsrx.autoClosingTags.enabled": true,
 	"js/ts.experimental.useTsgo": true,
 	"js/ts.tsdk.path": "node_modules/typescript"
 }

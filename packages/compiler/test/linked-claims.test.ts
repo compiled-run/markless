@@ -9,7 +9,7 @@ import {
 	planEmittedClaimOwnership,
 } from '../src/passes/link/claim-manifest.ts';
 
-const source = '/workspace/app/components/WeatherPanel.tsrx';
+const source = '/workspace/app/components/WeatherPanel.tsui';
 const resolverId = `virtual:markless:resolver:${encodeURIComponent(source)}`;
 const symbolsSource = `${source}?markless-symbols`;
 const resumeSource = `${source}?markless-resume`;

@@ -732,22 +732,22 @@ function parseErrorDiagnostic(
 	source: CompileTsrxModuleInput,
 ): SemanticGraphArtifact['diagnostics'][number] {
 	const message = error.message;
-	if (message.startsWith('TSRX1009'))
+	if (message.startsWith('TSUI1009'))
 		return branchElseSpellingParseDiagnostic({
 			span: parserErrorSpan(error, source),
 			parserMessage: message,
 		});
-	if (message.startsWith('TSRX2011')) return blockSiblingNodesDiagnostic(error, source);
+	if (message.startsWith('TSUI2011')) return blockSiblingNodesDiagnostic(error, source);
 	const rule = templateRuleBroken(message, error, source);
 	return {
 		code: 'MARKLESS_PARSE_ERROR',
 		severity: 'error',
 		phase: 'parse',
-		title: rule?.title ?? 'TSRX parser rejected this source',
+		title: rule?.title ?? 'TSUI parser rejected this source',
 		message: rule
-			? `${rule.message} (@tsrx/yuku reported: ${message})`
-			: `@tsrx/yuku reported: ${message}`,
-		why: 'The source could not enter the Markless compiler because the @tsrx/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
+			? `${rule.message} (@markless/yuku reported: ${message})`
+			: `@markless/yuku reported: ${message}`,
+		why: 'The source could not enter the Markless compiler because the @markless/yuku parser failed at phase parse. Markless preserves the parser message and adapts its source location into the compiler diagnostic.',
 		primarySpan: parserErrorSpan(error, source),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
@@ -755,7 +755,7 @@ function parseErrorDiagnostic(
 			{
 				message:
 					rule?.fix ??
-					'Check the TSRX syntax rules at https://tsrx.dev/specification and rewrite this source into supported TSRX syntax.',
+					'Rewrite the source at this place so that it follows the rules at https://markless.dev/start/reading-tsui.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_PARSE_ERROR',
@@ -769,7 +769,7 @@ function parserErrorLine(error: SyntaxError, source: CompileTsrxModuleInput): nu
 		: null;
 }
 
-// TSRX2011: a component body and every control-flow arm render exactly one node.
+// TSUI2011: a component body and every control-flow arm render exactly one node.
 function blockSiblingNodesDiagnostic(
 	error: SyntaxError,
 	source: CompileTsrxModuleInput,
@@ -783,7 +783,7 @@ function blockSiblingNodesDiagnostic(
 		severity: 'error',
 		phase: 'parse',
 		title: 'A block renders one node',
-		message: `${subject} is a second node in the same block. A component body and each @if, @else, @for, @empty, @switch case, @try, @pending and @catch arm render exactly one node. (@tsrx/yuku reported: ${error.message})`,
+		message: `${subject} is a second node in the same block. A component body and each @if, @else, @for, @empty, @switch case, @try, @pending and @catch arm render exactly one node. (@markless/yuku reported: ${error.message})`,
 		why: 'Each block hands exactly one node to the place it renders into. A fragment `<>…</>` or one wrapping element is that node, and it can hold as many children as you need.',
 		primarySpan: span,
 		passId: 'tsrx-semantic-graph',
@@ -798,7 +798,7 @@ function blockSiblingNodesDiagnostic(
 	};
 }
 
-// TSRX2012: a code block runs its statements before the node it renders.
+// TSUI2012: a code block runs its statements before the node it renders.
 function templateRuleBroken(
 	message: string,
 	error: SyntaxError,
@@ -806,7 +806,7 @@ function templateRuleBroken(
 ): { title: string; message: string; fix: string } | null {
 	const line = parserErrorLine(error, source);
 	const at = line === null ? '' : ` on line ${line}`;
-	if (message.startsWith('TSRX2012')) {
+	if (message.startsWith('TSUI2012')) {
 		return {
 			title: 'Code must come before the rendered output',
 			message: `The statement${at} follows the node this code block renders, and a code block runs all of its statements before it renders.`,

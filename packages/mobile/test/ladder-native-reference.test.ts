@@ -1830,9 +1830,9 @@ test.each(
 )(
 	'%s (%s): the native payload shows the web steps, or is refused by name',
 	async (folder, target) => {
-		const filename = join(proofsDir, folder, 'App.tsrx');
+		const filename = join(proofsDir, folder, 'App.tsui');
 		const rung = readRung(folder);
-		const page = rung.route === undefined ? undefined : `pages/${rung.route}.tsrx`;
+		const page = rung.route === undefined ? undefined : `pages/${rung.route}.tsui`;
 		const build = await compileNativeComponent({
 			filename,
 			source: readFileSync(filename, 'utf8'),

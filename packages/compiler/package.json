@@ -1,7 +1,7 @@
 {
 	"name": "@markless/compiler",
 	"version": "0.26.0",
-	"description": "Markless TSRX compiler: semantic graph, state lowering, payload planning, emit.",
+	"description": "Markless TSUI compiler: semantic graph, state lowering, payload planning, emit.",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
@@ -22,6 +22,7 @@
 		"./editor": "./src/editor.ts",
 		"./editor-strict": "./src/editor-strict.ts",
 		"./content-mapper": "./src/content-mapper/host.ts",
+		"./source-files": "./src/source-files.ts",
 		"./jsx-runtime": {
 			"types": "./src/markless-tsrx.d.ts"
 		},
@@ -70,6 +71,10 @@
 				"types": "./dist/content-mapper.d.ts",
 				"default": "./dist/content-mapper.js"
 			},
+			"./source-files": {
+				"types": "./dist/source-files.d.ts",
+				"default": "./dist/source-files.js"
+			},
 			"./jsx-runtime": {
 				"types": "./dist/markless-tsrx.d.ts"
 			},
@@ -85,13 +90,12 @@
 	"dependencies": {
 		"@markless/serializer": "workspace:*",
 		"@markless/web": "workspace:*",
-		"@tsrx/yuku": "0.9.0",
+		"@markless/yuku": "0.10.0",
 		"csstype": "catalog:",
 		"yuku": "^0.30.2",
 		"yuku-css": "0.2.0"
 	},
 	"devDependencies": {
-		"@tsrx/language-server": "0.6.3",
 		"html-element-attributes": "3.5.0",
 		"satteri": "catalog:",
 		"svg-element-attributes": "2.2.0",

@@ -32,6 +32,7 @@ import {
 import { SERIALIZABLE_BUILT_IN_CONSTRUCTORS } from '@markless/serializer';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { parseModule } from '../../js-ast.ts';
+import { isMarklessSourceFile } from '../../source-files.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
 import type {
 	ModuleGraphInterfaceArtifact,
@@ -613,7 +614,7 @@ export function collectModuleGraphInterface(input: {
 	};
 }
 
-// `export { default as root } from './x.tsrx'`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
+// `export { default as root } from './x.tsui'`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
 	statements: ReadonlyArray<ProgramStatement>,
@@ -825,7 +826,7 @@ function collectHelperReturnAlias(
 	if (!state.currentComponentName || state.currentHelperCall) return false;
 	const helperName = getCallName(init);
 	if (!helperName) return false;
-	// An imported `.tsrx` name that IS a shared definition is the shared
+	// An imported `.tsui` name that IS a shared definition is the shared
 	// resolver's call, not a helper this collector can claim and refuse.
 	if (resolveSharedCall(init, state)) return false;
 
@@ -888,7 +889,7 @@ function collectHelperReturnAlias(
 
 /**
  * Whether a function this module declares can hand graph state back to its caller: its body calls a framework API,
- * a shared() definition, a function imported from a .tsrx module, or another such function of this module.
+ * a shared() definition, a function imported from a .tsui module, or another such function of this module.
  * A function that does none of these returns a plain value, and its caller keeps an ordinary local.
  */
 function sameModuleStateHelper(
@@ -1095,7 +1096,7 @@ function moduleImportForHelper(helperName: string, state: WalkState): SemanticMo
 	const imported = state.graph.moduleImports.find(
 		(moduleImport) =>
 			moduleImport.localName === helperName &&
-			moduleImport.source.endsWith('.tsrx') &&
+			isMarklessSourceFile(moduleImport.source) &&
 			(!moduleImport.importedName || moduleImport.importedName === moduleImport.localName),
 	);
 	return imported ?? null;

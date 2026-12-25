@@ -73,4 +73,4 @@ is complete.
 
 ## Markless-specific boundary
 
-`.tsrx` sources are refused by design (`unsupported-language`); this skill applies to the `.ts` toolchain code — compiler, serializer, router, and web packages. For `.tsrx` questions, structural receipts are unavailable; say so rather than guessing.
+`.tsui` sources are refused by design (`unsupported-language`); this skill applies to the `.ts` toolchain code — compiler, serializer, router, and web packages. For `.tsui` questions, structural receipts are unavailable; say so rather than guessing.

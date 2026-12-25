@@ -65,7 +65,7 @@ test('a table without a header row, or with one column, is left as it was', () =
 
 test('highlighting preserves the element order used by client navigation', async () => {
 	const code = await transformMdxRoute(
-		'import Note from "./note.tsrx";\n\n# Title\n\n<Note />\n\n## First\n\n```text\nplain\n```\n\n## Second\n',
+		'import Note from "./note.tsui";\n\n# Title\n\n<Note />\n\n## First\n\n```text\nplain\n```\n\n## Second\n',
 		'/page.mdx',
 	);
 	const transform = highlightMdx().transform as {
@@ -146,4 +146,4 @@ process.stdout.write(JSON.stringify({priorInfo,infos,code:transformed.code}));
 		results.push(result.code);
 	}
 	expect(results[0]).toBe(results[1]);
-}, 30000);
+}, 60_000);

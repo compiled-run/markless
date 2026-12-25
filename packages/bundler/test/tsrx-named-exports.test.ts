@@ -4,12 +4,12 @@ import { renderToString } from '@markless/web/render-to-string';
 import { transformTsrxModule } from '../src/transform.ts';
 import { MARKLESS_SHARED_CALL_UNCOMPILED } from '../src/source-module.ts';
 
-// Plain ESM has to reach the components of a compiled `.tsrx` module. Two shapes
+// Plain ESM has to reach the components of a compiled `.tsui` module. Two shapes
 // do it, and both are resolved by the bundler at LINK time, before anything
 // runs:
 //
-//   import { Gallery } from './Gallery.tsrx';   // an app entry renders it
-//   export { CheckboxRoot as root } from './checkbox.tsrx';  // a .ts barrel
+//   import { Gallery } from './Gallery.tsui';   // an app entry renders it
+//   export { CheckboxRoot as root } from './checkbox.tsui';  // a .ts barrel
 //
 // Publishing components only on the default export's `renderSsrComponents` map
 // answered neither: the barrel failed the build with MISSING_EXPORT and the
@@ -42,7 +42,7 @@ type Variant = Parameters<typeof transformTsrxModule>[0];
 
 async function emit(source: string, options: Partial<Variant> = {}) {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/sel.tsrx',
+		filename: '/workspace/app/src/sel.tsui',
 		source,
 		...options,
 	} as Variant);
@@ -192,7 +192,7 @@ test('the root is published merged, so a named import can be rendered AND compos
 });
 
 test('a barrel re-export composes as the part the module publishes it as', async () => {
-	// `export { Trigger as trigger } from './sel.tsrx'` in a .ts barrel, then
+	// `export { Trigger as trigger } from './sel.tsui'` in a .ts barrel, then
 	// `<sel.trigger />`: the tag resolves through the barrel to this binding and
 	// asks it for the part it declared. Binding a non-root name to the module
 	// surface would render the ROOT there without saying so.
@@ -231,7 +231,7 @@ test('rendering a published non-root part AS A PAGE is refused; the root is not'
 test('a client production build publishes the root as its client render surface', async () => {
 	// SSR is dropped there, so the surface is the CSR one: renderData for a
 	// canonical client mount, renderCsr for a direct one. That is exactly what
-	// `import { Gallery } from './Gallery.tsrx'; render(Gallery, { target })`
+	// `import { Gallery } from './Gallery.tsui'; render(Gallery, { target })`
 	// needs, and it is the shape the screen reader gallery builds against.
 	const family = await emit(FAMILY, { environment: 'client' });
 	expect(family).not.toContain('renderSsrComponents');
@@ -264,7 +264,7 @@ test('a non-root part a client production build cannot serve is published inert'
 test('an authored shared definition stays a real named export of the compiled module', async () => {
 	// `export const sel = shared(...)` is authored source the emitted module
 	// replaces wholesale, so without this wiring a `.ts` barrel writing
-	// `export { sel as state } from './sel.tsrx'` failed to LINK — a SyntaxError
+	// `export { sel as state } from './sel.tsui'` failed to LINK — a SyntaxError
 	// before anything ran. The compiler publishes the name on the module-graph
 	// interface's `sharedDefinitions`; this pins that the bundler reads it there
 	// and hands it to the emitter, in every variant a barrel can link against.

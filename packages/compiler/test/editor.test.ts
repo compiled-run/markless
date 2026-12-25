@@ -17,7 +17,7 @@ const expectedFeatureData = {
 	navigation: true,
 };
 
-// The TSRX tools load a tsconfig-declared compiler with require(), so both entries must answer it.
+// The TSUI tools load a tsconfig-declared compiler with require(), so both entries must answer it.
 test('the editor entry loads through require() under its package subpath', () => {
 	const require = createRequire(join(process.cwd(), 'packages/compiler/package.json'));
 	const cjsVolar = require('@markless/compiler/editor') as {
@@ -27,7 +27,7 @@ test('the editor entry loads through require() under its package subpath', () =>
 	expect(typeof cjsVolar.compileToVolarMappings).toBe('function');
 	const result = cjsVolar.compileToVolarMappings?.(
 		'export default function ShippedEntry() @{ <main>ready</main> }',
-		'ShippedEntry.tsrx',
+		'ShippedEntry.tsui',
 		{ loose: true },
 	);
 	expect(result).toMatchObject({
@@ -45,12 +45,12 @@ test('the strict editor entry loads through require() and keeps a broken file fa
 	};
 
 	expect(() =>
-		strict.compileToVolarMappings('export default function Open() @{ <section>', 'Open.tsrx', {
+		strict.compileToVolarMappings('export default function Open() @{ <section>', 'Open.tsui', {
 			loose: true,
 		}),
 	).toThrow();
 	expect(
-		strict.compileToVolarMappings('export default function Ok() @{ <main>ok</main> }', 'Ok.tsrx')
+		strict.compileToVolarMappings('export default function Ok() @{ <main>ok</main> }', 'Ok.tsui')
 			.code,
 	).toContain('<main>ok</main>');
 });
@@ -73,7 +73,7 @@ export default function Home() @{
 	</main>
 }`;
 
-	const result = compileToVolarMappings(source, 'Home.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Home.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(result.sourceAst.type).toBe('Program');
@@ -113,8 +113,8 @@ test('style mappings have stable document-scoped embedded IDs', () => {
 	</section>
 }`;
 	const recompiledSource = source.replace('rebeccapurple', 'darkorange');
-	const first = compileToVolarMappings(source, 'themes/Palette.tsrx', { loose: true });
-	const second = compileToVolarMappings(recompiledSource, 'themes/Palette.tsrx', {
+	const first = compileToVolarMappings(source, 'themes/Palette.tsui', { loose: true });
+	const second = compileToVolarMappings(recompiledSource, 'themes/Palette.tsui', {
 		loose: true,
 	});
 	const firstIds = first.cssMappings.map((mapping) => mapping.data.customData.embeddedId);
@@ -127,7 +127,7 @@ test('style mappings have stable document-scoped embedded IDs', () => {
 	expect(new Set(firstIds).size).toBe(firstIds.length);
 	expect(secondIds).toEqual(firstIds);
 	expect(
-		compileToVolarMappings(source, 'themes/AlternatePalette.tsrx', { loose: true })
+		compileToVolarMappings(source, 'themes/AlternatePalette.tsui', { loose: true })
 			.cssMappings[0]?.data.customData.embeddedId,
 	).not.toBe(firstIds[0]);
 });
@@ -136,7 +136,7 @@ test('imported component prop expressions retain mapped TypeScript diagnostics',
 	const gaugeSource = `export function Gauge({ enabled }: { enabled: boolean }) @{
 	<aside>{enabled ? 'On' : 'Off'}</aside>
 }`;
-	const panelSource = `import { Gauge } from './Gauge.tsrx';
+	const panelSource = `import { Gauge } from './Gauge.tsui';
 
 export default function ControlPanel() @{
 	<nav>
@@ -144,13 +144,13 @@ export default function ControlPanel() @{
 		<Gauge enabled={42} />
 	</nav>
 }`;
-	const gauge = compileToVolarMappings(gaugeSource, 'Gauge.tsrx', { loose: true });
-	const panel = compileToVolarMappings(panelSource, 'ControlPanel.tsrx', { loose: true });
+	const gauge = compileToVolarMappings(gaugeSource, 'Gauge.tsui', { loose: true });
+	const panel = compileToVolarMappings(panelSource, 'ControlPanel.tsui', { loose: true });
 	const propNameOffset = panelSource.indexOf('enabled={42}');
 	const expressionOffset = panelSource.indexOf('42', propNameOffset);
 	const diagnostics = typeCheckGeneratedSources({
-		'ControlPanel.tsrx.tsx': panel.code,
-		'Gauge.tsrx.tsx': gauge.code,
+		'ControlPanel.tsui.tsx': panel.code,
+		'Gauge.tsui.tsx': gauge.code,
 	});
 	const propDiagnostic = diagnostics.find((diagnostic) =>
 		messages([diagnostic])[0].includes("Type 'number' is not assignable to type 'boolean'"),
@@ -183,8 +183,8 @@ export default function Dashboard() @{
 		<style>.dashboard { gap: 1rem; }</style>
 	</article>
 }`;
-	const result = compileToVolarMappings(source, 'Dashboard.tsrx', { loose: true });
-	const diagnostics = typeCheckGeneratedSource('Dashboard.tsrx', result.code);
+	const result = compileToVolarMappings(source, 'Dashboard.tsui', { loose: true });
+	const diagnostics = typeCheckGeneratedSource('Dashboard.tsui', result.code);
 	const propDiagnostic = diagnostics.find((diagnostic) =>
 		messages([diagnostic])[0].includes("Type 'string' is not assignable to type 'number'"),
 	);
@@ -206,7 +206,7 @@ test('returns recoverable usage errors and throws unusable files as fatal errors
 	let repeated = 2;
 	<span>{repeated}</span>
 }`;
-	const recoverable = compileToVolarMappings(recoverableSource, 'Duplicate.tsrx', {
+	const recoverable = compileToVolarMappings(recoverableSource, 'Duplicate.tsui', {
 		loose: true,
 	});
 
@@ -221,7 +221,7 @@ test('returns recoverable usage errors and throws unusable files as fatal errors
 
 	let fatal: unknown;
 	try {
-		compileToVolarMappings('export default function Broken() @{ <div>{)}</div> }', 'Broken.tsrx', {
+		compileToVolarMappings('export default function Broken() @{ <div>{)}</div> }', 'Broken.tsui', {
 			loose: true,
 		});
 	} catch (error) {
@@ -230,7 +230,7 @@ test('returns recoverable usage errors and throws unusable files as fatal errors
 	expect(fatal).toMatchObject({ type: 'fatal', pos: expect.any(Number) });
 });
 
-// The editor host compiles .tsrx through this module and turns any throw into a fatal
+// The editor host compiles .tsui through this module and turns any throw into a fatal
 // file with no virtual code at all, so half-finished edits have to be recovered here.
 test('a member dot with nothing after it keeps the file compiling and stays typed', () => {
 	const source = `export default function Panel() @{
@@ -238,7 +238,7 @@ test('a member dot with nothing after it keeps the file compiling and stays type
 	model.;
 	<span>{model.title}</span>
 }`;
-	const result = compileToVolarMappings(source, 'Panel.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Panel.tsui', { loose: true });
 	const dotOffset = source.indexOf('model.;') + 'model'.length;
 	const modelMapping = exactMappingAt(result, source, source.indexOf('model.;'), 'model'.length);
 	// The typed dot itself must map, or member completion has nothing to attach to.
@@ -272,7 +272,7 @@ test.each([
 	const typedEnd = marked.indexOf('§');
 	const source = marked.replace('§', '');
 	const token = source.slice(0, typedEnd).endsWith('?.') ? '?.' : '.';
-	const result = compileToVolarMappings(source, 'Row.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Row.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(exactMappingAt(result, source, typedEnd - token.length, token.length)?.data).toMatchObject({
@@ -293,7 +293,7 @@ test('a bare @ construct keeps the rest of the file compiled and mapped', () => 
 	@
 	<h1>{heading}</h1>
 }`;
-	const result = compileToVolarMappings(source, 'Draft.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Draft.tsui', { loose: true });
 	const headingOffset = source.indexOf('heading');
 
 	expect(result.code).toContain('label.toUpperCase()');
@@ -307,7 +307,7 @@ test('a bare @ construct keeps the rest of the file compiled and mapped', () => 
 // the rest of the file is intact - the error is shown at the CSS and the file keeps compiling.
 function expectCssUsageError(result: { errors: ReadonlyArray<unknown> }, styleStart: number, styleEnd: number) {
 	expect(result.errors).toEqual([
-		expect.objectContaining({ message: expect.stringMatching(/^TSRX3013: /), type: 'usage' }),
+		expect.objectContaining({ message: expect.stringMatching(/^TSUI3013: /), type: 'usage' }),
 	]);
 	const { pos } = result.errors[0] as { pos: number };
 	expect(pos).toBeGreaterThanOrEqual(styleStart);
@@ -325,7 +325,7 @@ test('a half-typed CSS selector keeps the file compiling with its authored style
 		</style>
 	</article>
 }`;
-	const result = compileToVolarMappings(source, 'Card.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Card.tsui', { loose: true });
 	const styleStart = source.indexOf('<style>') + '<style>'.length;
 	const styleEnd = source.indexOf('</style>');
 
@@ -353,7 +353,7 @@ test('an unclosed CSS rule keeps the file compiling with its authored style text
 		</style>
 	</nav>
 }`;
-	const result = compileToVolarMappings(source, 'Toolbar.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Toolbar.tsui', { loose: true });
 	const styleStart = source.indexOf('<style>') + '<style>'.length;
 	const styleEnd = source.indexOf('</style>');
 
@@ -383,7 +383,7 @@ test('a style element beside sibling markup leaves the sibling tags unescaped', 
 		<section>hello</section>
 	</>
 }`;
-	const result = compileToVolarMappings(source, 'Style.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Style.tsui', { loose: true });
 
 	expect(result.code).toContain('<section>hello</section>');
 	expect(result.code).not.toContain('&lt;');
@@ -399,7 +399,7 @@ test('a half-typed CSS declaration beside sibling markup keeps both usable', () 
 		<section>hello</section>
 	</>
 }`;
-	const result = compileToVolarMappings(source, 'Half.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Half.tsui', { loose: true });
 	const styleStart = source.indexOf('<style>') + '<style>'.length;
 	const styleEnd = source.indexOf('</style>');
 
@@ -418,7 +418,7 @@ test('a half-typed CSS declaration beside sibling markup keeps both usable', () 
 test('an unusable file without a style element still throws as fatal', () => {
 	let fatal: unknown;
 	try {
-		compileToVolarMappings('export default function Sketch() @{ <section>{)}</section> }', 'Sketch.tsrx', {
+		compileToVolarMappings('export default function Sketch() @{ <section>{)}</section> }', 'Sketch.tsui', {
 			loose: true,
 		});
 	} catch (error) {
@@ -432,22 +432,22 @@ test('an unusable file without a style element still throws as fatal', () => {
 // unclosed-tag balance one too high, so the closing tag is never inferred and
 // the whole file goes dark while the author is still typing the wrapper.
 test('a self-closing tag does not defeat the inferred closing tag for the same name', () => {
-	const withSelfClosingSibling = `import { Foo } from './Foo.tsrx';
+	const withSelfClosingSibling = `import { Foo } from './Foo.tsui';
 
 export default function Shell() @{
 	const icon = <Foo />;
 	<Foo>
 }`;
-	const withoutSelfClosingSibling = `import { Foo } from './Foo.tsrx';
+	const withoutSelfClosingSibling = `import { Foo } from './Foo.tsui';
 
 export default function Shell() @{
 	<Foo>
 }`;
 
-	const recovered = compileToVolarMappings(withSelfClosingSibling, 'Shell.tsrx', {
+	const recovered = compileToVolarMappings(withSelfClosingSibling, 'Shell.tsui', {
 		loose: true,
 	});
-	const baseline = compileToVolarMappings(withoutSelfClosingSibling, 'Shell.tsrx', {
+	const baseline = compileToVolarMappings(withoutSelfClosingSibling, 'Shell.tsui', {
 		loose: true,
 	});
 
@@ -463,14 +463,14 @@ export default function Shell() @{
 // the scan there reads `<Foo title=">` as a complete opening tag, so the
 // self-closing sibling counts as an opening again and the recovery is skipped.
 test('a quoted > in a self-closing tag does not defeat the inferred closing tag', () => {
-	const withQuotedAngleBracket = `import { Foo } from './Foo.tsrx';
+	const withQuotedAngleBracket = `import { Foo } from './Foo.tsui';
 
 export default function Shell() @{
 	const icon = <Foo title=">" />;
 	<Foo>
 }`;
 
-	const recovered = compileToVolarMappings(withQuotedAngleBracket, 'Shell.tsrx', {
+	const recovered = compileToVolarMappings(withQuotedAngleBracket, 'Shell.tsui', {
 		loose: true,
 	});
 
@@ -480,12 +480,12 @@ export default function Shell() @{
 });
 
 test('an import clause maps its interior, not only its specifier tokens', () => {
-	const source = `import { Nav } from './Nav.tsrx';
+	const source = `import { Nav } from './Nav.tsui';
 
 export default function Shell() @{
 	<Nav />
 }`;
-	const result = compileToVolarMappings(source, 'Shell.tsrx', { loose: true });
+	const result = compileToVolarMappings(source, 'Shell.tsui', { loose: true });
 	const interiorOffset = source.indexOf('{ Nav }') + 1;
 	const covering = result.mappings.filter(
 		(mapping) =>

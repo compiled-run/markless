@@ -1,0 +1,132 @@
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Callout from '../../components/docs/callout.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import PrintoutAnatomy from '../../components/figures/reading/printout-anatomy.tsui';
+import SketchAnatomy from '../../components/figures/reading/sketch-anatomy.tsui';
+import BlocksDemo from '../../components/figures/reading/blocks-demo.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+# Reading a .tsui file
+
+<PageMeta time="5 min" assumes="nothing" />
+
+<Subtitle text="TSUI is TypeScript with user interface elements. A .tsui file is made of two things: values and instructions." terms="values instructions" />
+
+```tsrx title="counter.tsui"
+import { state } from '@markless/core';
+
+export default function Counter() @{
+	let count = state(0);
+
+	<button onClick={() => count++}>Pressed {count} times</button>
+}
+```
+
+`{ }` holds a **value**: `{count}` becomes `0`, then `1` when you press the button. `@{ }` holds **instructions**: they run top to bottom, and the last one is what shows up.
+
+## Mark up a whole file
+
+Here's a guest list, printed and marked up: yellow for every value, a bracket for the instructions. Press it to watch the marks go on again.
+
+<PrintoutAnatomy />
+
+## `{ }` holds a value
+
+A value is an *expression*: anything that produces a result. If it fits after `let x =`, it's an expression. One per pair of braces, and it can go:
+
+- in text: `<p>{name}</p>`
+- in an attribute: `class={name === 'Ada' ? 'host' : ''}`
+- as a handler: `onClick={clear}`
+
+```tsrx title="guest-list.tsui"
+import { state } from '@markless/core';
+
+export default function GuestList() @{
+	let guests = state(['Ada', 'Grace']);
+
+	<h2>{guests.length} going</h2>
+}
+```
+
+<SketchAnatomy figure="values" />
+
+<Code steps={[{ label: 'Click RSVP. All three values change.', shows: 'See you there' }, { label: "Change `'Coming?'` to `'Are you in?'`.", source: 'Are you in?' }]}>
+```tsrx title="rsvp.tsui"
+import { state } from '@markless/core';
+
+export default function Rsvp() @{
+	let going = state(false);
+
+	<section>
+		<style>
+			.yes {
+				font-weight: bold;
+			}
+		</style>
+		<h2>{going ? 'See you there' : 'Coming?'}</h2>
+		<button
+			class={going ? 'yes' : 'maybe'}
+			onClick={() => (going = !going)}
+		>
+			{going ? 'Going' : 'RSVP'}
+		</button>
+	</section>
+}
+```
+</Code>
+
+<Callout
+	sprite="cross"
+	title="Which functions can I call in { }?"
+	text="Braces show plain reads, maths, method calls and your own functions, like {guests.length}, {name.toUpperCase()} or {format(guest)}. A function held in a let, which could be swapped for another, stops the build with MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED. Declare it with const or function instead."
+/>
+
+## `@{ }` holds instructions, run top to bottom
+
+An instruction is a *statement*: a line that runs, like `let guests = state([])` or `@if (…) { … }`. Most hold a value, such as [`state([])`](/concepts/state) or [`computed(() => …)`](/concepts/computed).
+
+<SketchAnatomy figure="steps" />
+
+- Statements first, then one element. No `return`.
+- Several elements? Wrap them in `<>` and `</>`.
+- Need a few more steps among the elements? Open another `@{ }`.
+
+<Code note="After </section>, add <p>See you!</p> and read the build error. Then wrap both in <> and </>.">
+```tsrx title="party.tsui"
+export default function Party() @{
+	const guests = ['Ada', 'Grace', 'Linus'];
+	const host = guests[0];
+
+	<section>
+		<p>Hosted by {host}</p>
+		@{
+			const others = guests.length - 1;
+			<p>Plus {others} guests</p>
+		}
+	</section>
+}
+```
+</Code>
+
+- Two elements at the end, or a statement after the element, stops the build with `MARKLESS_PARSE_ERROR`.
+- A nested `@{ }` doesn't work straight inside a top-level `<>` yet.
+- Already use TypeScript? It works here too.
+
+## Blocks that start with @
+
+A line that starts with `@` decides what the page shows. Press Add and Clear:
+
+<BlocksDemo />
+
+- An `@if` or `@switch` can't sit inside another `@if` yet.
+- A `const` at the top of an `@try` body doesn't work yet.
+
+## Where the syntax is going
+
+TSUI will grow as an extension of TypeScript. A change has to be easy for people to read and for coding agents to write, and it has to look like the TypeScript you already know.
+
+TSUI is derived from TSRX, as it was in December 2026, and keeps its TypeScript-based syntax.

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/text-holes-in-arm.tsrx';
+import App from './fixtures/text-holes-in-arm.tsui';
 
 // Several holes rendering into one text node update as one joined text: beside
 // an element, inside an arm, and inside a component an arm mounts, whose joined

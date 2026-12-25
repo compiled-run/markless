@@ -24,7 +24,7 @@ export function Counter() @{
 
 async function compile(method: string, call: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/counter.tsrx',
+		filename: 'src/counter.tsui',
 		source: source(method, call),
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -43,7 +43,7 @@ async function compile(method: string, call: string) {
 }
 
 const COUNT_WRITE =
-	'context.graph.write({ graphNodeId: "shared:src/counter.tsrx#bag/state:s", path: ["count"], value: 1 })';
+	'context.graph.write({ graphNodeId: "shared:src/counter.tsui#bag/state:s", path: ["count"], value: 1 })';
 
 test.each(['add', 'delete', 'set', 'push', 'clear', 'sort', 'setDate'])(
 	'a shared() method named %s is inlined like any other method',
@@ -59,7 +59,7 @@ test('a mutator-named method with arguments is inlined', async () => {
 	const { errors, module } = await compile('add(n: number) { s.count = n; },', 'c.add(1);');
 	expect(errors).toEqual([]);
 	expect(module).toContain(
-		'context.graph.write({ graphNodeId: "shared:src/counter.tsrx#bag/state:s", path: ["count"], value: n })',
+		'context.graph.write({ graphNodeId: "shared:src/counter.tsui#bag/state:s", path: ["count"], value: n })',
 	);
 });
 

@@ -1,0 +1,5 @@
+import SwitcherPage from './f-switcher-page.tsui';
+
+export default function SwitcherShell() @{
+	<SwitcherPage />
+}

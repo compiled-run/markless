@@ -5,6 +5,7 @@ import { drawing, EXTENSION, HEADING, HINTS, LINES, MATCHES, TYPO } from './edit
 
 const art = drawing();
 const recommended = JSON.parse(readFileSync(new URL('../../../../packages/cli/templates/common/.vscode/extensions.json', import.meta.url), 'utf8')) as { recommendations: string[] };
+const listed = JSON.parse(readFileSync(new URL('../../../../packages/vscode/package.json', import.meta.url), 'utf8')) as { name: string; publisher: string; displayName: string; description: string };
 const text = (runs: { t: string }[]) => runs.map((r) => r.t).join('');
 const texts = (part: { layers: { texts: { text: string }[] }[] }) => part.layers.flatMap((l) => l.texts.map((t) => t.text));
 
@@ -31,20 +32,20 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')
 
 	it('lists the extension a new app recommends', () => {
 		expect(recommended.recommendations).toContain(EXTENSION.id);
-		expect(EXTENSION.id.startsWith(EXTENSION.publisher + '.')).toBe(true);
-		expect(texts(art.base)).toContain('profile.tsrx');
-		expect(texts(art.listing)).toEqual(expect.arrayContaining([EXTENSION.name.slice(0, 15) + '…', EXTENSION.publisher, EXTENSION.installs, EXTENSION.description.slice(0, 21) + '…']));
+		expect(EXTENSION).toMatchObject({ id: `${listed.publisher}.${listed.name}`, name: listed.displayName, description: listed.description });
+		expect(texts(art.base)).toContain('profile.tsui');
+		expect(texts(art.listing)).toEqual(expect.arrayContaining(['TSUI', EXTENSION.publisher, EXTENSION.installs, 'TypeScript with user…']));
 		expect(texts(art.empty)).toEqual(['No extensions found.']);
 	});
 
-	it('matches searches the way the listing does: ts and tsrx find it, other words do not', () => {
-		for (const q of ['ts', 'tsrx', 'TSRX', 'syntax']) expect(MATCHES.includes(q.toLowerCase())).toBe(true);
+	it('matches searches the way the listing does: ts and tsui find it, other words do not', () => {
+		for (const q of ['ts', 'tsui', 'TSUI', 'typescript']) expect(MATCHES.includes(q.toLowerCase())).toBe(true);
 		for (const q of ['python', 'vue', 'zzz']) expect(MATCHES.includes(q)).toBe(false);
 		expect(Object.keys(HINTS)).toEqual(['search', 'install', 'hover', 'typo']);
 		expect(art.rings.search.layers.length).toBeGreaterThan(0);
 	});
 
-	// TYPO came from running the type check on this profile.tsrx with {nmae}.
+	// TYPO came from running the type check on this profile.tsui with {nmae}.
 	it('shows the message TypeScript prints for the typo', () => {
 		expect(printed("let name = 'Ada'; void nmae;")).toEqual([TYPO]);
 		expect(text(HEADING.typo)).toContain('{nmae}');

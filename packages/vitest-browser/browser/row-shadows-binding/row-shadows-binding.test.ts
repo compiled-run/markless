@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import AsyncPage from './rsb-async-page.tsrx';
-import StatePage from './rsb-state-page.tsrx';
+import AsyncPage from './rsb-async-page.tsui';
+import StatePage from './rsb-state-page.tsui';
 
 afterEach(() => cleanup());
 

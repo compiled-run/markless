@@ -11,7 +11,7 @@ import {
 } from './support/typescript7-language-server.ts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
-const tsc = join(repoRoot, 'scripts/typescript-7/node_modules/typescript/bin/tsc');
+const tsc = join(repoRoot, 'node_modules/typescript/bin/tsc');
 const core = { '@markless/core': join(repoRoot, 'packages/core') };
 
 const price = `export type Item = { name: string; cents: number };
@@ -50,7 +50,8 @@ const inlayHints = {
 	variableTypes: { enabled: true },
 };
 
-describe.each(['.tsui', '.tsrx'])('one content mapper entry reads %s files', (extension) => {
+describe('the content mapper', () => {
+	const extension = '.tsui';
 	let project = '';
 	let server: TypeScript7LanguageServer;
 	let probes = 0;
@@ -262,10 +263,10 @@ test('tsc fails on a type error and on every half-typed page, each at its place'
 		).toEqual({
 			status: 2,
 			errors: [
-				'at.tsui(4,1) TSRX771000',
+				'at.tsui(4,1) TSUI771000',
 				'dot.tsui(2,8) TS1003',
 				'open.tsui(3,4) TS17002',
-				'tag.tsui(4,1) TSRX771000',
+				'tag.tsui(4,1) TSUI771000',
 			],
 		});
 	} finally {

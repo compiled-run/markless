@@ -8,7 +8,7 @@ export {
 	EditableTrigger as trigger,
 	editableState,
 	editableState as state,
-} from './editable.tsrx';
+} from './editable.tsui';
 export type {
 	EditableDescriptionProps,
 	EditableErrorProps,

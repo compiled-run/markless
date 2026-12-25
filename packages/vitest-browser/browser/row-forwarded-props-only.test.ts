@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RowsPropsOnly from './row-forwarded-props/rows-props-only.tsrx';
-import RowsPropsOnlyInPage from './row-forwarded-props/rows-props-only-in-page.tsrx';
+import RowsPropsOnly from './row-forwarded-props/rows-props-only.tsui';
+import RowsPropsOnlyInPage from './row-forwarded-props/rows-props-only-in-page.tsui';
 
 afterEach(() => cleanup());
 

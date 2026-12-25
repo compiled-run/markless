@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { dispatchRouteUpdate, startRouteUpdateRenderer } from '@markless/core/router';
-import OptionalContextPage from './fixtures/optional-context-page.tsrx?markless-route';
+import OptionalContextPage from './fixtures/optional-context-page.tsui?markless-route';
 
 // T115 / D2: a component inside a FALSY @if arm must never execute during a
 // client-side render. The org-link defect: the page's settled arm rendered a
@@ -35,7 +35,7 @@ test('client mount settles when an optional-prop component sits in the falsy @if
 	dispatchRouteUpdate(routeDocument, {
 		page: { default: OptionalContextPage },
 		route: {
-			file: 'pages/optional-context-page.tsrx',
+			file: 'pages/optional-context-page.tsui',
 			params: {},
 			status: 200,
 			url: 'http://localhost/context',

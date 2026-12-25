@@ -13,10 +13,10 @@ import {
 import { parsedNodes } from './parsed-nodes.ts';
 
 function collectorOf(source: string) {
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
+	const graph = createMutableSemanticGraphArtifact('src/App.tsui');
 	const state = createWalkState({
-		filename: 'src/App.tsrx',
-		moduleId: 'src/App.tsrx',
+		filename: 'src/App.tsui',
+		moduleId: 'src/App.tsui',
 		source,
 		graph,
 		frameworkApiImports: new Map(),

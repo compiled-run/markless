@@ -27,7 +27,7 @@ describe('MLA-S4 strip guarantee', () => {
 	});
 
 	test('ignores generated region paths but still scans executable region content', () => {
-		const regionPath = '//#region /tmp/typed-inline-resumer-runtime-tests/src/root.tsrx';
+		const regionPath = '//#region /tmp/typed-inline-resumer-runtime-tests/src/root.tsui';
 		expect(
 			evaluateDebugChannelStrip({
 				debugEnabled: false,

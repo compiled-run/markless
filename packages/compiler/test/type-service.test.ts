@@ -4,7 +4,7 @@ import { compileTsrxForTypeService, compile_to_volar_mappings } from '../src/typ
 
 test('compileTsrxForTypeService returns a Volar-shaped AST-backed type-service artifact', () => {
 	const source = `import { state } from '@markless/core';
-import { Row } from './Row.tsrx';
+import { Row } from './Row.tsui';
 
 export function List({ items, emptyLabel }: { items: { id: string; tag: string; label: string; active: boolean; select(index: number): void }[]; emptyLabel: string }) @{
 	let selected = state('');
@@ -22,12 +22,12 @@ export function List({ items, emptyLabel }: { items: { id: string; tag: string; 
 	</section>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'List.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'List.tsui', { loose: true });
 
 	expect(result.sourceAst?.type).toBe('Program');
 	expect(result.errors).toEqual([]);
 	expect(result.code).toContain("import { state } from '@markless/core';");
-	expect(result.code).toContain("import { Row } from './Row.tsrx';");
+	expect(result.code).toContain("import { Row } from './Row.tsui';");
 	expect(result.code).toContain('/** @jsxImportSource @markless/compiler */');
 	expect(result.code).toContain('return <section>');
 	expect(result.code).toContain('void (item.id)');
@@ -58,7 +58,7 @@ test('a destructured component parameter is declared as props, and each destruct
 		`export const Chip = <Tone extends string>({ tone }: { readonly tone: Tone }) => @{\n\t<span>{tone}</span>\n};`,
 	];
 	for (const source of shapes) {
-		const result = compileTsrxForTypeService(source, 'Shape.tsrx', { loose: true });
+		const result = compileTsrxForTypeService(source, 'Shape.tsui', { loose: true });
 		expect(result.errors).toEqual([]);
 		expect(result.code).toMatch(/\(props(: |\?)/);
 		expect(result.code).toContain(': typeof props) =>');
@@ -104,10 +104,10 @@ test('a destructured component parameter is declared as props, and each destruct
 	}
 });
 
-test('compile_to_volar_mappings aliases the Markless type-service artifact for TSRX tooling', () => {
+test('compile_to_volar_mappings aliases the Markless type-service artifact for TSUI tooling', () => {
 	const source = `export function App() @{ <button onClick={() => count++}>{count}</button> }`;
 
-	const result = compile_to_volar_mappings(source, 'App.tsrx', { loose: true });
+	const result = compile_to_volar_mappings(source, 'App.tsui', { loose: true });
 
 	expect(result.sourceAst?.type).toBe('Program');
 	expect(result.code).toContain('count++');
@@ -115,7 +115,7 @@ test('compile_to_volar_mappings aliases the Markless type-service artifact for T
 	expectExactMapping(result, source, 'count++');
 });
 
-test('compileTsrxForTypeService maps TSRX control-flow expressions through generated code', () => {
+test('compileTsrxForTypeService maps TSUI control-flow expressions through generated code', () => {
 	const source = `export function Control({ ready, kind, pending, message, load }: { ready: boolean; kind: 'a' | 'b'; pending: string; message: string; load(): Promise<string> }) @{
 	<section>
 		@if (ready && kind === 'a') {
@@ -141,7 +141,7 @@ test('compileTsrxForTypeService maps TSRX control-flow expressions through gener
 	</section>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'Control.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Control.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(result.code).toContain("if (ready && kind === 'a')");
@@ -166,7 +166,7 @@ test('compileTsrxForTypeService returns parseable TSX when a component renders o
 	for (const [construct, body] of Object.entries(bodies)) {
 		const source = `export function Shown(props: { on: boolean; label: string; items: string[] }) @{\n\tconst count = props.items.length;\n\t${body}\n}`;
 
-		const result = compileTsrxForTypeService(source, `${construct}.tsrx`, { loose: true });
+		const result = compileTsrxForTypeService(source, `${construct}.tsui`, { loose: true });
 
 		expect(result.errors, construct).toEqual([]);
 		expect(syntaxErrors(result.code), construct).toEqual([]);
@@ -194,7 +194,7 @@ test('compileTsrxForTypeService keeps sibling markup inside control-flow arms pa
 	</table>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'Rows.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Rows.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(syntaxErrors(result.code)).toEqual([]);
@@ -221,7 +221,7 @@ test('compileTsrxForTypeService emits the ruled TSX envelopes for child construc
 	</section>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'Constructs.tsrx', { loose: false });
+	const result = compileTsrxForTypeService(source, 'Constructs.tsui', { loose: false });
 	const compact = result.code.replace(/\s+/g, ' ');
 
 	expect(result.errors).toEqual([]);
@@ -275,7 +275,7 @@ test('compileTsrxForTypeService reuses the ruled construct expression outside JS
 	const chosen = @if (ready) { <span>yes</span> } @else { <span>no</span> };
 	<div>{chosen}</div>
 }`;
-	const result = compileTsrxForTypeService(source, 'ExpressionConstruct.tsrx', { loose: false });
+	const result = compileTsrxForTypeService(source, 'ExpressionConstruct.tsui', { loose: false });
 	const compact = result.code.replace(/\s+/g, ' ');
 
 	expect(result.errors).toEqual([]);
@@ -285,7 +285,7 @@ test('compileTsrxForTypeService reuses the ruled construct expression outside JS
 	);
 });
 
-test('compileTsrxForTypeService lowers nested statement containers and expression TSRX values', () => {
+test('compileTsrxForTypeService lowers nested statement containers and expression TSUI values', () => {
 	const source = `export function Blocks({ title, value }: { title: string; value: number }) @{
 	const fallback = @if (value > 0) {
 		<span>{title.toUpperCase()}</span>
@@ -301,7 +301,7 @@ test('compileTsrxForTypeService lowers nested statement containers and expressio
 	</section>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'Blocks.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Blocks.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(syntaxErrors(result.code)).toEqual([]);
@@ -324,7 +324,7 @@ export function Spread({ attrs, id }: Props) @{
 	<section {...attrs} data-id={id}>{id}</section>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'Spread.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Spread.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(syntaxErrors(result.code)).toEqual([]);
@@ -341,7 +341,7 @@ test('compileTsrxForTypeService preserves fragments as TSX parser output', () =>
 	</>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'Fragmented.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Fragmented.tsui', { loose: true });
 
 	expect(result.errors).toEqual([]);
 	expect(syntaxErrors(result.code)).toEqual([]);
@@ -356,7 +356,7 @@ test('compileTsrxForTypeService assigns ruled mapping profiles to TSX tokens and
 	const source = `export function Mapped({ value, attrs }: { value: string; attrs: Record<string, string> }) @{
 	<div class="card" title={value} {...attrs}>{value}</div>
 }`;
-	const result = compileTsrxForTypeService(source, 'Mapped.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'Mapped.tsui', { loose: true });
 	const mappingFor = (text: string, from = 0) => {
 		const sourceOffset = source.indexOf(text, from);
 		return result.mappings.find(
@@ -399,11 +399,11 @@ test('compileTsrxForTypeService assigns ruled mapping profiles to TSX tokens and
 });
 
 test('compileTsrxForTypeService maps component tag names, attributes, and opening-tag insertion gaps', () => {
-	const source = `import { Nav } from './Nav.tsrx';
+	const source = `import { Nav } from './Nav.tsui';
 export function App({ active }: { active: boolean }) @{
 	<Nav label="Home" active={active}>content</Nav>
 }`;
-	const result = compileTsrxForTypeService(source, 'App.tsrx', { loose: true });
+	const result = compileTsrxForTypeService(source, 'App.tsui', { loose: true });
 	const opening = source.indexOf('Nav label');
 	const closing = source.lastIndexOf('Nav>');
 	const gap = source.indexOf(' ', opening);
@@ -434,7 +434,7 @@ export function App({ active }: { active: boolean }) @{
 
 test('compileTsrxForTypeService maps TypeScript import insertion boundaries', () => {
 	const withoutImports = `export function App() @{ <main /> }`;
-	const withoutImportsResult = compileTsrxForTypeService(withoutImports, 'App.tsrx', {
+	const withoutImportsResult = compileTsrxForTypeService(withoutImports, 'App.tsui', {
 		loose: true,
 	});
 	const fileStartMapping = withoutImportsResult.mappings.find(
@@ -452,10 +452,10 @@ test('compileTsrxForTypeService maps TypeScript import insertion boundaries', ()
 		structure: true,
 	});
 
-	const withImports = `import { Row } from './Row.tsrx';
+	const withImports = `import { Row } from './Row.tsui';
 import type { Props } from './types.ts';
 export function App(props: Props) @{ <Row {...props} /> }`;
-	const withImportsResult = compileTsrxForTypeService(withImports, 'App.tsrx', {
+	const withImportsResult = compileTsrxForTypeService(withImports, 'App.tsui', {
 		loose: true,
 	});
 	for (const terminator of [withImports.indexOf(';') + 1, withImports.indexOf(';', 40) + 1]) {
@@ -508,7 +508,7 @@ test('compileTsrxForTypeService declares the @catch bindings as function paramet
 	</section>
 }`;
 
-	const result = compileTsrxForTypeService(source, 'Retry.tsrx', { loose: false });
+	const result = compileTsrxForTypeService(source, 'Retry.tsui', { loose: false });
 
 	expect(result.errors).toEqual([]);
 	expect(syntaxErrors(result.code)).toEqual([]);

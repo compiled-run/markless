@@ -5,7 +5,7 @@
 		"component": "FactoryHandles",
 		"cells": [
 			{
-				"id": "component-edge:0/shared:src/factory-handles.tsrx#boxState/state:box.note",
+				"id": "component-edge:0/shared:src/factory-handles.tsui#boxState/state:box.note",
 				"name": "box.note",
 				"initial": "unchecked",
 				"styled": true,
@@ -15,7 +15,7 @@
 				]
 			},
 			{
-				"id": "component-edge:2/shared:src/factory-handles.tsrx#boxState/state:box.note",
+				"id": "component-edge:2/shared:src/factory-handles.tsui#boxState/state:box.note",
 				"name": "box.note",
 				"initial": "unchecked",
 				"styled": true,
@@ -59,7 +59,7 @@
 				"parent": "component-edge:0/h2",
 				"parts": [
 					{
-						"cell": "component-edge:0/shared:src/factory-handles.tsrx#boxState/state:box.note"
+						"cell": "component-edge:0/shared:src/factory-handles.tsui#boxState/state:box.note"
 					}
 				]
 			},
@@ -81,7 +81,7 @@
 				"parent": "component-edge:2/h2",
 				"parts": [
 					{
-						"cell": "component-edge:2/shared:src/factory-handles.tsrx#boxState/state:box.note"
+						"cell": "component-edge:2/shared:src/factory-handles.tsui#boxState/state:box.note"
 					}
 				]
 			}
@@ -104,7 +104,7 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:src/factory-handles.tsrx#boxState/state:box.note",
+						"cell": "component-edge:0/shared:src/factory-handles.tsui#boxState/state:box.note",
 						"value": {
 							"literal": "has field"
 						}
@@ -116,7 +116,7 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:2/shared:src/factory-handles.tsrx#boxState/state:box.note",
+						"cell": "component-edge:2/shared:src/factory-handles.tsui#boxState/state:box.note",
 						"value": {
 							"literal": "no field"
 						}
@@ -126,12 +126,12 @@
 		],
 		"readers": {
 			"cells": {
-				"component-edge:0/shared:src/factory-handles.tsrx#boxState/state:box.note": {
+				"component-edge:0/shared:src/factory-handles.tsui#boxState/state:box.note": {
 					"nodes": [
 						"component-edge:0/h2:text0"
 					]
 				},
-				"component-edge:2/shared:src/factory-handles.tsrx#boxState/state:box.note": {
+				"component-edge:2/shared:src/factory-handles.tsui#boxState/state:box.note": {
 					"nodes": [
 						"component-edge:2/h2:text0"
 					]
@@ -159,7 +159,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:src/factory-handles.tsrx#boxState/state:box.note",
+					"cell": "component-edge:0/shared:src/factory-handles.tsui#boxState/state:box.note",
 					"value": "has field"
 				},
 				{
@@ -177,7 +177,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:2/shared:src/factory-handles.tsrx#boxState/state:box.note",
+					"cell": "component-edge:2/shared:src/factory-handles.tsui#boxState/state:box.note",
 					"value": "no field"
 				},
 				{

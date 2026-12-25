@@ -122,7 +122,7 @@ describe('preloadDynamicImportDependencies', () => {
 				'build/resume.js',
 				'import"./shared.js";',
 				['build/shared.js'],
-				'\0virtual:markless:resume:/app/pages/index.tsrx',
+				'\0virtual:markless:resume:/app/pages/index.tsui',
 			),
 			chunk('build/shared.js', 'export const s=1;'),
 		];

@@ -1,0 +1,8 @@
+import { Shelf } from './story.tsui';
+
+export function App() @{
+	<main>
+		<Shelf shelfKey="maps" />
+		<Shelf shelfKey="poetry" />
+	</main>
+}

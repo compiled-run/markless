@@ -44,7 +44,7 @@ const ownCodeByFile = new Map<
 /**
  * The value imports of `importer` (the analyzer's, framework API imports left out) whose module, or an app module
  * it statically imports, is server-only code as the browser guard defines it. A package is judged by whether the
- * files a browser would get for it import a Node module; a `.tsrx` module by its own compile.
+ * files a browser would get for it import a Node module; a `.tsui` module by its own compile.
  */
 export async function serverModuleImports(
 	context: LinkResolveContext,

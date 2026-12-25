@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../../src/index.ts';
-import IndexKeyed from './index-keyed.tsrx';
-import Moves from './moves.tsrx';
-import Picked from './picked.tsrx';
-import Wrapped from './wrapped.tsrx';
+import IndexKeyed from './index-keyed.tsui';
+import Moves from './moves.tsui';
+import Picked from './picked.tsui';
+import Wrapped from './wrapped.tsui';
 
 // Row components given the loop index follow every kind of move, client- and server-rendered.
 afterEach(cleanup);

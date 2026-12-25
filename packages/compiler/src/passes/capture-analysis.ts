@@ -77,7 +77,7 @@ export const SHARED_FACTORY_CLASS_INSTANCE_CODE = 'MARKLESS_SHARED_FACTORY_CLASS
 export const STATE_PROPERTY_CLASS_INSTANCE_CODE = 'MARKLESS_STATE_PROPERTY_CLASS_INSTANCE' as const;
 export const STATE_CLASS_INSTANCE_CODE = 'MARKLESS_STATE_CLASS_INSTANCE' as const;
 
-// Every source this pass re-parses came out of a `.tsrx` module, so it is
+// Every source this pass re-parses came out of a `.tsui` module, so it is
 // TypeScript. `parseJavaScriptModule` picks its dialect from the filename and
 // defaults to `.js`, which rejects annotations and casts.
 const CAPTURE_SOURCE_PARSE_FILENAME = 'generated.ts';

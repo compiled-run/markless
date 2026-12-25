@@ -2,7 +2,7 @@ import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
 import type { FunctionDeclaration, Node, ProgramStatement } from 'yuku';
-import type { JSXCodeBlock } from '@tsrx/yuku';
+import type { JSXCodeBlock } from '@markless/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
@@ -939,7 +939,7 @@ function collectMemberTagTargets(
 	}
 }
 
-// Fail-loud placeholder for TSRX submodules until the host boundary decision
+// Fail-loud placeholder for TSUI submodules until the host boundary decision
 // in docs/specs/framework/08-deferred-decisions.md is accepted and implemented.
 function collectSubmoduleDiagnostics(statement: ProgramStatement, state: WalkState): void {
 	const declaration = declarationOf(statement);

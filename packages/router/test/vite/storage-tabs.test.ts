@@ -23,7 +23,7 @@ const setter = (cell: string) =>
 
 const files: Record<string, string> = {
 	'package.json': '{ "type": "module" }\n',
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -35,20 +35,20 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'src/badge.tsrx': `export default function Badge({ mood }: { readonly mood: string }) @{
+	'src/badge.tsui': `export default function Badge({ mood }: { readonly mood: string }) @{
 	<b data-badge>{mood}</b>
 }
 `,
-	'src/corner.tsrx': `import { storage } from '@markless/core';
+	'src/corner.tsui': `import { storage } from '@markless/core';
 
 export default function Corner() @{
 	let mood = storage('mood', 'calm');
 	<aside data-corner>{mood}</aside>
 }
 `,
-	'pages/mood.tsrx': `import { computed, storage } from '@markless/core';
-import Badge from '../src/badge.tsrx';
-import Corner from '../src/corner.tsrx';
+	'pages/mood.tsui': `import { computed, storage } from '@markless/core';
+import Badge from '../src/badge.tsui';
+import Corner from '../src/corner.tsui';
 
 export default function Mood() @{
 	let mood = storage('mood', 'calm');
@@ -68,7 +68,7 @@ export default function Mood() @{
 	</main>
 }
 `,
-	'pages/note.tsrx': `import { storage } from '@markless/core';
+	'pages/note.tsui': `import { storage } from '@markless/core';
 
 export default function Note() @{
 	let note = storage('note', 'blank');
@@ -80,7 +80,7 @@ export default function Note() @{
 	</main>
 }
 `,
-	'pages/none.tsrx': `import { state } from '@markless/core';
+	'pages/none.tsui': `import { state } from '@markless/core';
 
 export default function None() @{
 	let count = state(0);

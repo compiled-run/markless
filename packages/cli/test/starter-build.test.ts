@@ -27,7 +27,6 @@ const linkedDependencies = [
 	['@markless/compiler', join(repoRoot, 'packages/compiler')],
 	['@markless/core', join(repoRoot, 'packages/core')],
 	['@markless/router', join(repoRoot, 'packages/router')],
-	['@tsrx/content-mapper', join(repoRoot, 'node_modules/@tsrx/content-mapper')],
 	['typescript', join(repoRoot, 'node_modules/typescript')],
 	['vite-plus', join(repoRoot, 'node_modules/vite-plus')],
 	['vite', join(repoRoot, 'node_modules/vite')],
@@ -46,7 +45,7 @@ const servedPages: Record<Starter, ReadonlyArray<readonly [path: string, text: s
 		['/docs/getting-started', '<nav aria-label="Docs">'],
 		[
 			'/docs/getting-started',
-			'<h1>Guide</h1><p>This catch-all MDX route renders its markdown inside a TSRX component.</p>',
+			'<h1>Guide</h1><p>This catch-all MDX route renders its markdown inside a TSUI component.</p>',
 		],
 	],
 };
@@ -90,7 +89,7 @@ function startDevServer(appRoot: string) {
 	});
 }
 
-// The scaffold's own `check` script: format and lint under its vite config, then the .tsrx-aware type check.
+// The scaffold's own `check` script: format and lint under its vite config, then the .tsui-aware type check.
 async function check(appRoot: string): Promise<string> {
 	const bins = `${join(appRoot, 'node_modules/.bin')}:${join(repoRoot, 'node_modules/.bin')}`;
 	const result = await execFileAsync(join(repoRoot, 'node_modules/.bin/vp'), ['run', 'check'], {
@@ -197,11 +196,11 @@ test("a freshly scaffolded full-stack starter's test script calls its api handle
 	expect(existsSync(join(appRoot, 'node_modules/.nitro'))).toBe(false);
 }, 60_000);
 
-test('a type error in a .tsrx fails the scaffold check at its file, line and column, and passes once fixed', async () => {
+test('a type error in a .tsui fails the scaffold check at its file, line and column, and passes once fixed', async () => {
 	const appRoot = await scaffold('minimal');
 	await mkdir(join(appRoot, 'components'));
 	await writeFile(
-		join(appRoot, 'components/Badge.tsrx'),
+		join(appRoot, 'components/Badge.tsui'),
 		`export default function Badge(props: { label: string; total: number }) @{
 	<span>
 		{props.label}: {props.total}
@@ -210,7 +209,7 @@ test('a type error in a .tsrx fails the scaffold check at its file, line and col
 `,
 	);
 	const page = (total: string, shown: string) => `import { state } from '@markless/core';
-import Badge from '../components/Badge.tsrx';
+import Badge from '../components/Badge.tsui';
 
 export default function Home() @{
 	let visits = state(0);
@@ -221,18 +220,18 @@ export default function Home() @{
 	</main>
 }
 `;
-	await writeFile(join(appRoot, 'pages/index.tsrx'), page('"many"', 'visit'));
+	await writeFile(join(appRoot, 'pages/index.tsui'), page('"many"', 'visit'));
 
 	const failure = await check(appRoot).then(
 		() => '',
 		(error: Error) => error.message,
 	);
 	expect(failure).toContain(
-		"pages/index.tsrx(8,25): error TS2322: Type 'string' is not assignable to type 'number'.",
+		"pages/index.tsui(8,25): error TS2322: Type 'string' is not assignable to type 'number'.",
 	);
-	expect(failure).toContain("pages/index.tsrx(9,43): error TS2552: Cannot find name 'visit'.");
+	expect(failure).toContain("pages/index.tsui(9,43): error TS2552: Cannot find name 'visit'.");
 
-	await writeFile(join(appRoot, 'pages/index.tsrx'), page('{3}', 'visits'));
+	await writeFile(join(appRoot, 'pages/index.tsui'), page('{3}', 'visits'));
 	await check(appRoot);
 }, 60_000);
 
@@ -259,8 +258,7 @@ function consoleOf(page: Page): string[] {
 }
 
 async function sweepPointer(page: Page): Promise<void> {
-	for (let y = 5; y < 600; y += 60)
-		for (let x = 5; x < 800; x += 40) await page.mouse.move(x, y);
+	for (let y = 5; y < 600; y += 60) for (let x = 5; x < 800; x += 40) await page.mouse.move(x, y);
 	await page.mouse.move(0, 0);
 }
 
@@ -314,7 +312,7 @@ async function hoverLinksAndWait(page: Page): Promise<string[]> {
 test("a page's hovered links leave no other page's stylesheet preloaded, in dev and in a build", async () => {
 	const appRoot = await scaffold('minimal');
 	await writeFile(
-		join(appRoot, 'pages/index.tsrx'),
+		join(appRoot, 'pages/index.tsui'),
 		`import { Link } from '@markless/router';
 
 export default function Home() @{
@@ -328,8 +326,8 @@ export default function Home() @{
 }
 `,
 	);
-	await writeFile(join(appRoot, 'pages/queue.tsrx'), linkedPage('queue', 'rgb(102, 51, 153)'));
-	await writeFile(join(appRoot, 'pages/about.tsrx'), linkedPage('about', 'rgb(0, 128, 128)'));
+	await writeFile(join(appRoot, 'pages/queue.tsui'), linkedPage('queue', 'rgb(102, 51, 153)'));
+	await writeFile(join(appRoot, 'pages/about.tsui'), linkedPage('about', 'rgb(0, 128, 128)'));
 	const browser = await launchBrowser(chromium);
 	cleanups.push(() => browser.close());
 	const unusedPreload = (line: string) => line.includes('was preloaded using link preload');
@@ -347,8 +345,8 @@ export default function Home() @{
 		),
 	).toEqual(
 		expect.arrayContaining([
-			expect.stringContaining('queue.tsrx.css'),
-			expect.stringContaining('about.tsrx.css'),
+			expect.stringContaining('queue.tsui.css'),
+			expect.stringContaining('about.tsui.css'),
 		]),
 	);
 	await dev.click('a[href="/queue"]');

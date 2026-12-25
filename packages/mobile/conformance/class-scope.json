@@ -24,7 +24,7 @@
 				"element": "main",
 				"parent": null,
 				"attributes": {
-					"class": "screen mk-1k5apg7"
+					"class": "screen mk-1bbubkj"
 				}
 			},
 			{
@@ -33,7 +33,7 @@
 				"element": "h1",
 				"parent": "h0",
 				"attributes": {
-					"class": "mk-1k5apg7"
+					"class": "mk-1bbubkj"
 				},
 				"defaultStyle": {
 					"bold": true,
@@ -63,10 +63,10 @@
 								"cell": "state:shown.open"
 							},
 							"whenTrue": {
-								"literal": "open mk-1k5apg7"
+								"literal": "open mk-1bbubkj"
 							},
 							"whenFalse": {
-								"literal": "shut mk-1k5apg7"
+								"literal": "shut mk-1bbubkj"
 							}
 						}
 					}
@@ -137,11 +137,11 @@
 											""
 										]
 									},
-									" mk-1k5apg7"
+									" mk-1bbubkj"
 								]
 							},
 							"whenFalse": {
-								"literal": "mk-1k5apg7"
+								"literal": "mk-1bbubkj"
 							}
 						}
 					}
@@ -173,7 +173,7 @@
 				"element": "button",
 				"parent": "h0",
 				"attributes": {
-					"class": "tap mk-1k5apg7"
+					"class": "tap mk-1bbubkj"
 				}
 			},
 			{
@@ -192,7 +192,7 @@
 				"element": "button",
 				"parent": "h0",
 				"attributes": {
-					"class": "tap mk-1k5apg7"
+					"class": "tap mk-1bbubkj"
 				}
 			},
 			{
@@ -294,12 +294,12 @@
 		[
 			"h2",
 			"class",
-			"shut mk-1k5apg7"
+			"shut mk-1bbubkj"
 		],
 		[
 			"h3",
 			"class",
-			"note quiet mk-1k5apg7"
+			"note quiet mk-1bbubkj"
 		]
 	],
 	"steps": [
@@ -318,7 +318,7 @@
 					"op": "attribute",
 					"node": "h2",
 					"name": "class",
-					"value": "open mk-1k5apg7"
+					"value": "open mk-1bbubkj"
 				},
 				{
 					"op": "text",
@@ -342,7 +342,7 @@
 					"op": "attribute",
 					"node": "h3",
 					"name": "class",
-					"value": "note loud mk-1k5apg7"
+					"value": "note loud mk-1bbubkj"
 				},
 				{
 					"op": "text",

@@ -64,6 +64,10 @@ jobs:
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
 
+            # Markless files end in .tsui and its parser and tools are @markless packages, checked on paths, manifests and the yuku project graph.
+            - name: Check that no .tsrx file and no @tsrx package is left
+              run: node scripts/ci/tsui-only.mjs
+
             # The website's build reads the committed error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
               run: pnpm docs:errors:check
@@ -108,7 +112,7 @@ jobs:
             - name: Validate the CI workflow structure
               run: node scripts/ci/check-workflow.mjs .github/workflows/ci.yml
 
-            # TypeScript 7.1 over the root and website/, reading .tsrx through @tsrx/content-mapper.
+            # TypeScript 7.1 over the root and website/, reading .tsui through @markless/compiler.
             - name: Typecheck
               run: pnpm typecheck
 

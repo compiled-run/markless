@@ -16,7 +16,7 @@ const { values } = parseArgs({
 		dir: { type: 'string' },
 	},
 });
-const SCRIPT = /\.(?:[cm]?[jt]sx?|tsrx)$/;
+const SCRIPT = /\.(?:[cm]?[jt]sx?|tsui)$/;
 const measured = {};
 const costPlugin = {
 	name: 'call-reach-cost',

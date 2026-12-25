@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import EventsPage from './fixtures/mb-events-page.tsrx';
-import NavPage from './fixtures/mb-nav-page.tsrx';
-import RadioPage from './fixtures/mb-radio-page.tsrx';
+import EventsPage from './fixtures/mb-events-page.tsui';
+import NavPage from './fixtures/mb-nav-page.tsui';
+import RadioPage from './fixtures/mb-radio-page.tsui';
 
 // Owner ruling 2026-08-23, "A plus the three, plus events": one element binds
 // SEVERAL handles (`el={[a, b]}`), a handle read names its widget from where the
