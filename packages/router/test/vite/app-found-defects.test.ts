@@ -17,6 +17,7 @@ import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
 import { handedOnProp } from './found-defects/handed-on-prop.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
+import { ordinaryCode } from './found-defects/ordinary-code.ts';
 import { wrappedDialogEscape } from './found-defects/wrapped-dialog-escape.ts';
 import { port } from './found-defects/port.ts';
 import { sameNameBehaviourInput } from './found-defects/same-name-behaviour-input.ts';
@@ -38,6 +39,7 @@ const alsoFound: readonly FoundDefects[] = [
 	handedOnProp,
 	layoutChildren,
 	modalInIfArm,
+	ordinaryCode,
 	wrappedDialogEscape,
 	port,
 	sameNameBehaviourInput,
