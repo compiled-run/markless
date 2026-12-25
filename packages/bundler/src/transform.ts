@@ -1267,6 +1267,28 @@ const UNEVALUATED_DEFINITION_FIELDS = [
 	'stateGraphNodeIds',
 ];
 
+// A render reads neither a placed child's authored markup, which only the link step compares, nor the authored text of a prop whose value stands beside it.
+function withRenderReadEdges(record: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+	const edges = record.edges as ReadonlyArray<ShippedEdge> | undefined;
+	if (!edges) return record;
+	return {
+		...record,
+		edges: edges.map(({ projection: _projection, ...edge }) => ({
+			...edge,
+			props: edge.props.map((prop) => {
+				if (prop.kind !== 'serializable' || !('value' in prop)) return prop;
+				const { source: _source, ...valued } = prop;
+				return valued;
+			}),
+		})),
+	};
+}
+
+type ShippedEdge = {
+	readonly projection?: unknown;
+	readonly props: ReadonlyArray<{ readonly kind: string; readonly value?: unknown; readonly source?: string }>;
+};
+
 function servedDefinition(
 	record: Readonly<Record<string, unknown>>,
 	served: ServedRenderDataArtifact,
@@ -1519,7 +1541,8 @@ async function prerenderDataModuleSource(
 				await stripEmittedTypesFromFragment(line, `${renderDataId}:reader-declaration`),
 			);
 		}
-		const shipped = served ? servedDefinition(record, served, rootsWidget) : record;
+		const read = withRenderReadEdges(record);
+		const shipped = served ? servedDefinition(read, served, rootsWidget) : read;
 		const place = 'view' in shipped ? shared?.places.get(String(definition.name)) : undefined;
 		readsShared ||= place !== undefined;
 		const { state: _state, view: _view, ...own } = shipped;
