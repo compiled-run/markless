@@ -33,8 +33,6 @@ below says otherwise:
 - `packages/compiler` -> `@markless/compiler`, compiler passes and artifacts
   for `.tsrx` files.
 - `packages/bundler` -> `@markless/bundler`, Rolldown and Vite integration.
-- `packages/typescript-plugin` -> `@markless/typescript-plugin`, editor language
-  integration for `.tsrx` files.
 - `packages/vitest-browser` -> `@markless/vitest-browser`, browser-mode test
   helpers.
 

@@ -42,7 +42,6 @@
       "Bash(pnpm gate:app)",
       "Bash(pnpm gate:app *)",
       "Bash(pnpm vitest run *)",
-      "Bash(pnpm --dir * test:completion-matrix)",
       "Bash(npm run docs:verify)",
       "Bash(npm run docs:verify *)",
       "Bash(npm run docs:check)",

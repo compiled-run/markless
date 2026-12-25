@@ -11,7 +11,7 @@ export const LINT_WARNING = FILE + ":2:10: warning eslint(no-unused-vars): Ident
 /** The pre-commit hook's own lines when lint fails. */
 export const LINT_FAIL = ['pre-commit: vp lint failed (unused imports/vars or lint errors).', 'Fix with: pnpm exec vp lint --fix --fix-suggestions --fix-dangerously'];
 /** The fast jobs the hook runs, in the order ci:local prints them. */
-export const FAST = ['agent-files', 'typecheck', 'typecheck-ts7', 'unit'];
+export const FAST = ['agent-files', 'typecheck', 'unit'];
 
 /** One step: its caption, the command typed, and the lines printed. `kind` colours a line: ok, bad or dim. */
 export interface Step {
@@ -28,7 +28,7 @@ export const STEPS: readonly Step[] = [
 	{ caption: 'Run one test file. It is the quickest way to know your setup works.', lines: [cmd('pnpm exec vp test packages/compiler/test/semantic-graph.test.ts'), out(' Test Files  1 passed (1)', 'ok'), out('      Tests  26 passed (26)', 'ok')] },
 	{ caption: 'Make your change on your own branch.', lines: [cmd('git switch -c ' + BRANCH)] },
 	{ caption: 'git commit runs the hook first. Lint finds an unused import, so the commit stops.', lines: [cmd('git commit -am "Cover the empty graph"'), out(LINT_WARNING, 'bad'), out(LINT_FAIL[0]!, 'bad'), out(LINT_FAIL[1]!, 'dim')] },
-	{ caption: 'Remove it and commit again. Lint and CI’s four fast jobs pass.', lines: [cmd('git commit -am "Cover the empty graph"'), out('pass: Found no warnings or lint errors in … files', 'ok'), ...FAST.map((job) => out('  passed  ' + job, 'ok')), out('[' + BRANCH + ' …] Cover the empty graph', 'dim')] },
+	{ caption: 'Remove it and commit again. Lint and CI’s three fast jobs pass.', lines: [cmd('git commit -am "Cover the empty graph"'), out('pass: Found no warnings or lint errors in … files', 'ok'), ...FAST.map((job) => out('  passed  ' + job, 'ok')), out('[' + BRANCH + ' …] Cover the empty graph', 'dim')] },
 	{ caption: 'Push your branch, then open the pull request.', lines: [cmd('git push -u origin ' + BRANCH), out("remote: Create a pull request for '" + BRANCH + "' on GitHub by visiting:", 'dim'), out('remote:      https://github.com/compiled-run/markless/pull/new/' + BRANCH, 'dim')] },
 ];
 

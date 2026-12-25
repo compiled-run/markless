@@ -201,6 +201,24 @@ async function expectLintReadsPages(manager: Manager, app: string): Promise<void
 	await rm(probe);
 }
 
+async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): Promise<void> {
+	// The docs starter's tsconfig includes `components`, not `pages`, whose files are all MDX.
+	const folder = existsSync(join(app, 'components')) ? 'components' : 'pages';
+	const files = {
+		[`${folder}/probe-badge.tsrx`]:
+			'export function Badge({ label }: { label: string }) @{\n\t<b>{label}</b>\n}\n',
+		[`${folder}/probe.tsrx`]:
+			"import { Badge } from './probe-badge.tsrx';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
+	};
+	for (const [file, text] of Object.entries(files)) await writeFile(join(app, file), text);
+	const typecheck = await run(manager, ['run', 'typecheck'], app);
+	for (const file of Object.keys(files)) await rm(join(app, file));
+	expect(typecheck.status, typecheck.output).not.toBe(0);
+	expect(typecheck.output).toContain(
+		`${folder}/probe.tsrx(4,9): error TS2322: Type 'number' is not assignable to type 'string'.`,
+	);
+}
+
 async function useApp(manager: Manager, app: string): Promise<void> {
 	await succeed('second install', run(manager, ['install'], app));
 	await succeed('add a package', run(manager, [ADD[manager], 'is-number@7.0.0'], app));
@@ -209,6 +227,7 @@ async function useApp(manager: Manager, app: string): Promise<void> {
 	}
 	// Both installs can put the plain oxlint back, which passes every page unread.
 	await expectLintReadsPages(manager, app);
+	await expectTypecheckRefusesWrongProp(manager, app);
 }
 
 const visits = (['npm', 'pnpm', 'bun'] as const).flatMap((manager) =>
