@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { codePane } from '../../../tooling/code-blocks.ts';
 import { loadHighlighter } from './highlight.ts';
 
@@ -66,5 +66,18 @@ describe('browser highlighter', { timeout: 20_000 }, () => {
 		expect(highlighter.lines(pane.code, 'pair.ts').map((line) => painted(runsOf(line)))).toEqual(
 			pane.lines.map((line) => painted(line.runs)),
 		);
+	});
+
+	it('paints the same colours when the machine is slow', async () => {
+		const code = 'export type Pair = [number, string];';
+		const highlighter = await loadHighlighter(['pair.ts']);
+		const quick = [highlighter.lines(code, 'pair.ts'), (await codePane({ name: 'pair.ts', code })).lines];
+		let now = Date.now();
+		const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 600));
+		try {
+			expect([highlighter.lines(code, 'pair.ts'), (await codePane({ name: 'pair.ts', code })).lines]).toEqual(quick);
+		} finally {
+			clock.mockRestore();
+		}
 	});
 });

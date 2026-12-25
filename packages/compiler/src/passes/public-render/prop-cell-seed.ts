@@ -3,7 +3,7 @@ import {
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 } from '@markless/serializer';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { FunctionNode } from '../../ast/nodes.ts';
 import { authoredExpressionReads } from '../row-mint.ts';
 import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { callerOpenedBranches, slotChunkIds } from '../symbol-modules.ts';
@@ -499,7 +499,7 @@ function collectionPropReads(
  */
 export function ssrPropCellSeeds(
 	input: PublicRenderModuleInput,
-	component: AnyNode | undefined,
+	component: FunctionNode | undefined,
 	componentName: string,
 ): ReadonlyArray<SsrPropCellSeed> {
 	return ssrPropCellSeedsForCell(
@@ -640,7 +640,7 @@ function propCellKeys(
 // its arm flips and its resume-time derives read back.
 export function ssrComposeStateExpression(
 	input: PublicRenderModuleInput,
-	component: AnyNode | undefined,
+	component: FunctionNode | undefined,
 	componentName: string,
 ): string {
 	const composed = 'marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren)';

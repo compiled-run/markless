@@ -3574,7 +3574,7 @@
 			"guard": "runtime",
 			"subject": "*",
 			"from": null,
-			"to": "51 runtime modules re-anchored: router/route-dom, router/route-manifest, router/route-renderer, router/vite/entries/fragment-entry, router/vite/entries/resume-entry, router/vite/runtime/create-route-discovery, runtime/graph-computed, runtime/graph-reconcile, runtime/graph-scheduler, serializer/payload-scripts, serializer/protocol, serializer/protocol-client, serializer/protocol-event-names, serializer/protocol-record-keys, serializer/protocol-shared-instances, serializer/protocol-templated-lists, web/dom-journal, web/dom-journal-direct, web/fns/bound-symbol, web/fns/closure-action, web/fns/composition, web/fns/container-region, web/fns/roster-resume, web/fns/row-locals, web/fns/row-slot-mint, web/fns/scalar-served, web/fns/shared-instances, web/fns/visible-trigger, web/fns/write-scalar, web/inline/sync-policy-core, web/payload-document-common, web/payload-graph-construct, web/payload-resume, web/pending-timing, web/prerender/evaluator, web/render, web/render-csr, web/resume, web/resume-anchor-census, web/resume-arm-records, web/resume-behaviors, web/resume-branches, web/resume-census, web/resume-commit-arm, web/resume-events, web/resume-locators, web/resume-runtime, web/resume-sync-computed, web/shared-swap, web/ssr-data/branch-arm-idrefs, web/storage-plane",
+			"to": "51 runtime modules re-anchored: router/route-dom, router/route-manifest, router/route-renderer, router/vite/entries/fragment-entry, router/vite/entries/resume-entry, router/vite/runtime/create-route-discovery, runtime/graph/computed, runtime/graph-reconcile, runtime/graph/scheduler, serializer/payload-scripts, serializer/protocol, serializer/protocol-client, serializer/protocol-event-names, serializer/protocol-record-keys, serializer/protocol-shared-instances, serializer/protocol-templated-lists, web/dom-journal, web/dom-journal-direct, web/fns/bound-symbol, web/fns/closure-action, web/fns/composition, web/fns/container-region, web/fns/roster-resume, web/fns/row-locals, web/fns/row-slot-mint, web/fns/scalar-served, web/fns/shared-instances, web/fns/visible-trigger, web/fns/write-scalar, web/inline/sync-policy-core, web/payload-document-common, web/payload-graph-construct, web/payload-resume, web/pending-timing, web/prerender/evaluator, web/render, web/render-csr, web/resume, web/resume-anchor-census, web/resume-arm-records, web/resume-behaviors, web/resume-branches, web/resume-census, web/resume-commit-arm, web/resume-events, web/resume-locators, web/resume-runtime, web/resume-sync-computed, web/shared-swap, web/ssr-data/branch-arm-idrefs, web/storage-plane",
 			"reason": "a shared() instance lives for the document: the router binds the next page to its live values before the swap (a synchronous gate in the fragment entry, the deferred @markless/web/shared-swap binder), and runtimes bind and publish their cells (the binding module is named only by compiled modules whose state declares a non-widget shared(), with gates in graph construction, resume start and CSR mount)"
 		},
 		{
@@ -4920,7 +4920,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime",
-			"subject": "runtime/graph-core",
+			"subject": "runtime/graph/core",
 			"from": 2231,
 			"to": 2828,
 			"reason": "overlapping saves hold: each sender keeps its own round until its own reload lands, and a held state is written for code at once while only painting reads its earlier value: 2231 -> 2828 B rendered, measured on PR #663 CI run 43375186368 (head 978c4cb2f, linux-x64) against the main anchor 2231 B"
@@ -5048,7 +5048,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime",
-			"subject": "runtime/graph-computed",
+			"subject": "runtime/graph/computed",
 			"from": 2236,
 			"to": 2333,
 			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload, build-time projection check"
@@ -5064,7 +5064,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime",
-			"subject": "runtime/graph-scheduler",
+			"subject": "runtime/graph/scheduler",
 			"from": 311,
 			"to": 428,
 			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload, build-time projection check"
@@ -5255,12 +5255,12 @@
 		"router/vite/entries/resume-modules": 920,
 		"router/vite/runtime/create-route-discovery": 605,
 		"runtime/graph": 15968,
-		"runtime/graph-collections": 4282,
-		"runtime/graph-computed": 2333,
-		"runtime/graph-core": 2828,
+		"runtime/graph/collections": 4282,
+		"runtime/graph/computed": 2333,
+		"runtime/graph/core": 2828,
 		"runtime/graph-reconcile": 8588,
-		"runtime/graph-scheduler": 428,
-		"runtime/graph-shared": 3658,
+		"runtime/graph/scheduler": 428,
+		"runtime/graph/shared": 3658,
 		"runtime/index": 152,
 		"serializer/async-boundary-arm": 303,
 		"serializer/payload-scripts": 730,

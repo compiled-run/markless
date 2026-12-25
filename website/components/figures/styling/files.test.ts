@@ -11,7 +11,7 @@ const scopes = readFileSync(new URL('../../../../packages/compiler/src/passes/pu
 
 describe('two files that both style .card', () => {
 	it('hashes each file the way the compiler does', () => {
-		expect(scopes).toContain('return `mk-${shortHash(`${moduleId}:${first.start as number}`)}`;');
+		expect(scopes).toContain('return `mk-${shortHash(`${moduleId}:${first.start}`)}`;');
 		expect(scopeOf('src/a.tsrx')).toBe(`mk-${shortHash('src/a.tsrx')}`);
 		expect(SCOPES[0]).not.toBe(SCOPES[1]);
 	});
