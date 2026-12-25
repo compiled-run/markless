@@ -1,0 +1,83 @@
+{
+	"event": "build-shared-jump-push",
+	"range": [
+		150,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Boots pushing off gravel: the astronaut jumping",
+			"vary": {
+				"pitch": 0.05,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/132901.mp3@100+450",
+						"freesound/132901.mp3@100+450",
+						"freesound/132901.mp3@100+450"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								350,
+								0.5
+							],
+							[
+								450,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "A sneaker scuffing a floor: the astronaut's push off",
+			"vary": {
+				"pitch": 0.05,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/689126.mp3@5050+350",
+						"freesound/689126.mp3@7250+350",
+						"freesound/689126.mp3@12500+350"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								280,
+								0.5
+							],
+							[
+								350,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

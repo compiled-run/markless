@@ -1,0 +1,42 @@
+{
+	"event": "testing2-arm-servo",
+	"range": [
+		300,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A small hobby servo turning under load (gpag1, Freesound 520514), three of its moves, about 600 ms: the robot arm's joints swinging",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/520514.mp3@18160+700",
+						"freesound/520514.mp3@19320+600",
+						"freesound/520514.mp3@20140+640"
+					],
+					"env": {
+						"attack": 8,
+						"hold": 420,
+						"decay": 160
+					},
+					"gain": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

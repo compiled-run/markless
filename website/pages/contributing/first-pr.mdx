@@ -5,6 +5,7 @@ import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
 import MugSpot from '../../components/mascot/mug-spot.tsrx';
 import ReviewFigure from '../../components/figures/first-pr/review-figure.tsrx';
+import FailingTestFigure from '../../components/figures/first-pr-failing-test/tube.tsrx';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,40 +14,44 @@ import ReviewFigure from '../../components/figures/first-pr/review-figure.tsrx';
 
 <PageMeta time="2 min" assumes="nothing" />
 
-<Subtitle text="A pull request is a branch you ask to merge into main, and it is done when its CI run is green and every review finding has an answer." />
+<Subtitle text="A pull request asks to add your branch to the main branch. It is done when its checks pass and every review comment has an answer." />
 
 ```bash title="terminal"
 git switch -c fix/chat-timestamps
 pnpm run typecheck
-pnpm ci:local --fast
+pnpm ci:local --affected
 git commit -m "Show the time on each chat message"
 ```
 
-**`git switch -c`** starts your own branch. The two **checks** run before you commit, and the **commit** runs them again through the hook.
+**`git switch -c`** starts a branch, your own line of changes. Commit right after the two **checks** pass, and the **commit** does not run them a second time.
 
 ## The rules for your area come first
 
-Read `AGENTS.md`, then `specs/framework-design.md` and the one spec in `specs/framework/` for your change. For a UI component, also read `packages/headless/components/SPEC.md`.
+Read `AGENTS.md`, then `specs/framework-design.md` and the one spec in `specs/framework/` for your change. A UI component also follows `packages/headless/components/SPEC.md`.
 
 ## A change starts with a failing test
 
-Add or update the closest focused test, and check that it fails for the reason you expect:
+Write or update the closest test first, and watch it fail for the reason you expect.
+
+<FailingTestFigure />
+
+The bubbles leave from one hole, so you know where the patch goes. A failing test points at your change the same way. Run one test file with:
 
 ```bash
 pnpm exec vp test packages/compiler/test/semantic-graph.test.ts
 ```
 
-- Compiler tests check pass artifacts and diagnostics where they can.
-- Component and browser behavior gets a Vitest browser-mode test.
+- Compiler tests check what one step of the compiler produces, and the errors it reports.
+- Component and browser behavior gets a Vitest test in browser mode, which runs it in a real browser.
 - Then change only what the test needs.
 
 ## Two checks run before you commit
 
-`pnpm run typecheck` reads `.tsrx` files, which plain `tsc` can't. `pnpm ci:local --fast` runs CI's fast jobs with the commands from `ci.yml`.
+`pnpm run typecheck` checks the types in `.tsrx` files too, which plain `tsc` can't read. `pnpm ci:local --affected` runs the fast part of CI, the checks GitHub runs on every pull request, with only the tests your change can reach.
 
-- Touched the bundler, router, web, runtime, compiler or demos? Run the matching jobs too, like `pnpm ci:local --job browser --job boxes-router`.
-- The `pre-commit` hook runs `vp lint --deny-warnings`, then the fast jobs with `--bail`.
+- The `pre-commit` hook, a script git runs on every commit, runs lint (a scan for unused code and common mistakes) and then the same fast checks. It skips them when they just passed on the exact files you commit.
 - When lint fails, it prints the fix: `pnpm exec vp lint --fix --fix-suggestions --fix-dangerously`.
+- Tests that build an app or open a browser run on GitHub, in the pull request's CI run.
 
 ## Every finding needs an answer
 
@@ -54,16 +59,16 @@ A *finding* is a review comment on one line, from a person or from Macroscope, t
 
 <ReviewFigure />
 
-- Fix the findings that are right, and reply with your reason on the ones that are stale or wrong.
-- In the pull request, say which `ci:local` mode you ran, on which commit, and the result line it printed.
-- A merge or a push to a shared branch needs the owner's go-ahead for that one change set.
+- Fix the findings that are right, and reply with your reason on the ones that are stale or wrong. Macroscope reviews again after every push, so look for new ones each time.
+- The pull request's green CI run is the proof, not a run on your machine.
+- A merge, or a push to a branch others share, needs the owner's go-ahead for those exact commits.
 
 <MugSpot mood="bow" at="perch" from="left" />
 
 <Callout
 	sprite="thought-bubble"
 	title="What if a check fails that I didn't touch?"
-	text="Find out why before you change it: environment drift, your regression, an older failure, or a flaky test. Fix the cause, and never weaken the check."
+	text="Find out why before you change it: a setup that differs from CI, a bug you added, a failure that was already there, or a test that passes only sometimes. Fix the cause, and never weaken the check."
 />
 
 [CI and checks](/contributing/ci) lists every job and how to run it at home.

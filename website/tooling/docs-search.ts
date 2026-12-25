@@ -34,6 +34,7 @@ export function pageFacts(htmlParts: readonly string[]): PageFacts {
 	let title = '';
 	const parts: { id: string; heading: string; text: string }[] = [{ id: '', heading: '', text: '' }];
 	let skip = 0;
+	let hidden = 0;
 	let capture: 'title' | 'heading' | undefined;
 	for (const html of htmlParts) {
 		for (const match of html.matchAll(TOKEN)) {
@@ -41,7 +42,7 @@ export function pageFacts(htmlParts: readonly string[]): PageFacts {
 			if (whole.startsWith('<!--')) continue;
 			const current = parts[parts.length - 1]!;
 			if (text !== undefined) {
-				if (skip > 0) continue;
+				if (skip > 0 || hidden > 0) continue;
 				const words = decode(text);
 				if (capture === 'title') title += words;
 				else if (capture === 'heading') current.heading += words;
@@ -50,6 +51,10 @@ export function pageFacts(htmlParts: readonly string[]): PageFacts {
 			}
 			const name = rawName!.toLowerCase();
 			const selfClosing = attributes!.trimEnd().endsWith('/') || VOID.has(name);
+			if (hidden > 0 || (!closing && !selfClosing && /\saria-hidden="true"/.test(attributes!))) {
+				if (!selfClosing) hidden += closing ? -1 : 1;
+				continue;
+			}
 			if (SKIPPED.has(name)) {
 				if (!selfClosing) skip += closing ? -1 : 1;
 				continue;

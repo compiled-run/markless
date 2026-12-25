@@ -1,7 +1,6 @@
-// Specs and rules in four steps: open a real spec, staple a code change to its spec change, watch pnpm rules write the agent files from .ruler/, then try writing on a generated file and see the check go red.
+// Specs and rules in four painted steps: pull a real spec out of the cabinet, see a code change stapled to its spec change, watch pnpm rules print the agent files from .ruler/, then write on a printed file and see the check's lamp go red.
 import { computed, state } from '@markless/core';
 import InkButton from '../ink/ink-button.tsrx';
-import InkScreen from '../ink/ink-screen.tsrx';
 import { COMMAND, OPENED, OUTPUTS, RAIL, SAME_PR, SOURCE, SPECS, STAMP, STEPS } from './explorer.ts';
 
 const LAST = STEPS.length - 1;
@@ -65,63 +64,45 @@ export default function ExplorerFigure() @{
 		}}
 	>
 		<div class="stage" data-step={step} data-open={opened ? 'yes' : 'no'} data-check={check}>
-			<div class="pane specs">
-				<InkScreen url="specs/" label="The specs folder">
-					<div class="drawer">
-						<ul class="files">
-							<li><span class="file">{SPECS[0]}</span></li>
-							<li>
-								<button type="button" class="file open-spec" onClick={() => (opened = true)}>
-									{SPECS[1]}
-								</button>
-							</li>
-							<li><span class="file">{SPECS[2]}</span></li>
-							<li><span class="file">{SPECS[3]}</span></li>
-						</ul>
-						<div class="page">
-							<p class="h">{OPENED.title}</p>
-							<p class="dim">{OPENED.line}</p>
-						</div>
-					</div>
-				</InkScreen>
+			<div class="scene specs" role="group" aria-label="The specs folder, as a filing cabinet">
+				<i class="art room" />
+				<div class="slide">
+					<i class="art page" />
+					<p class="at title">{OPENED.title}</p>
+					<p class="at line">{OPENED.line}</p>
+				</div>
+				<i class="art cabinet" />
+				<span class="at label d0">{SPECS[0]}</span>
+				<button type="button" class="at drawer" aria-label={'Open ' + SPECS[1]} aria-expanded={opened ? 'true' : 'false'} onClick={() => (opened = true)}>
+					<i class="art front" />
+					<span class="at label">{SPECS[1]}</span>
+				</button>
+				<span class="at label d2">{SPECS[2]}</span>
+				<span class="at label d3">{SPECS[3]}</span>
 			</div>
-			<div class="pane pr">
-				<InkScreen url="pull request #490" label="One pull request">
-					<div class="stapled">
-						<p class="slip">{SAME_PR.code}</p>
-						<span class="staple" aria-hidden="true"></span>
-						<p class="slip">{SAME_PR.spec}</p>
-					</div>
-				</InkScreen>
+			<div class="scene pr" role="group" aria-label="One pull request">
+				<i class="art board" />
+				<p class="at card">pull request {SAME_PR.number}</p>
+				<p class="at tag code-tag">code</p>
+				<p class="at path code-path">{SAME_PR.code}</p>
+				<p class="at tag spec-tag">spec</p>
+				<p class="at path spec-path">{SAME_PR.spec}</p>
+				<i class="art staple" />
 			</div>
-			<div class="pane rules">
-				<InkScreen url="markless/" label="Agent rule files">
-					<div class="flow">
-						<p class="src">
-							{SOURCE}
-							<button type="button" class="edit-src" onClick={() => rules()}>
-								✎ edit, then {COMMAND}
-							</button>
-						</p>
-						<p class="cmd">↓ {COMMAND}</p>
-						<div class="outs">
-							<div class="out">
-								<p class="name">{OUTPUTS[0]}</p>
-								<p class="stamp">{STAMP}</p>
-								<p class="scrawl">+ my own rule</p>
-								<button type="button" class="write" aria-label={'Write on ' + OUTPUTS[0]} onClick={() => write()}>✎</button>
-							</div>
-							<div class="out">
-								<p class="name">{OUTPUTS[1]}</p>
-								<p class="stamp">{STAMP}</p>
-							</div>
-						</div>
-						<p class="check">
-							<span class="mark" aria-hidden="true"></span>
-							agent-files
-						</p>
-					</div>
-				</InkScreen>
+			<div class="scene rules" role="group" aria-label="The agent files">
+				<i class="art press" />
+				<i class="art lamp red" />
+				<i class="art lamp green" />
+				<p class="at src">{SOURCE}</p>
+				<button type="button" class="at edit-src" onClick={() => rules()}>Edit, then {COMMAND}</button>
+				<p class="at plate">{COMMAND}</p>
+				<p class="at lamp-name">agent-files check</p>
+				<p class="at out-name o0">{OUTPUTS[0]}</p>
+				<p class="at stamp o0">{STAMP}</p>
+				<p class="at scrawl">+ my own rule</p>
+				<button type="button" class="at write" aria-label={'Write on ' + OUTPUTS[0]} onClick={() => write()}>✎</button>
+				<p class="at out-name o1">{OUTPUTS[1]}</p>
+				<p class="at stamp o1">{STAMP}</p>
 			</div>
 		</div>
 		<div class="controls">
@@ -142,6 +123,8 @@ export default function ExplorerFigure() @{
 				margin: var(--space-m) 0;
 				border-radius: 12px;
 				touch-action: pan-y;
+				user-select: none;
+				-webkit-user-select: none;
 			}
 
 			.specs-steps:focus-visible {
@@ -149,8 +132,18 @@ export default function ExplorerFigure() @{
 				outline-offset: 4px;
 			}
 
-			.pane {
+			.stage {
+				container-type: inline-size;
+			}
+
+			.scene {
+				--u: calc(100cqw / 240);
+				position: relative;
 				display: none;
+				aspect-ratio: 240 / 150;
+				overflow: hidden;
+				border-radius: calc(6 * var(--u));
+				color: #2d2a24;
 			}
 
 			.stage[data-step='0'] .specs,
@@ -158,268 +151,256 @@ export default function ExplorerFigure() @{
 			.stage[data-step='2'] .rules,
 			.stage[data-step='3'] .rules {
 				display: block;
-				animation: arrive 260ms ease both;
+				animation: specs-steps-arrive 260ms ease both;
 			}
 
-			@keyframes arrive {
+			@keyframes specs-steps-arrive {
 				from {
 					opacity: 0;
-					transform: translateY(4px);
 				}
 			}
 
-			.drawer,
-			.stapled,
-			.flow {
-				padding: 0.8rem 1rem 1rem;
-				min-height: 11rem;
-				font-family: var(--font-mono);
-				font-size: 0.9rem;
-				line-height: 1.5;
-				font-weight: 500;
+			.art {
+				position: absolute;
+				inset: 0;
+				background: 0 0 / 100% 100% no-repeat;
 			}
 
-			.drawer {
-				display: grid;
-				grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-				gap: 1rem;
+			.room { background-image: url(/examples/ink/specs-rules-room.light.svg); }
+			.page { background-image: url(/examples/ink/specs-rules-page.light.svg); }
+			.cabinet { background-image: url(/examples/ink/specs-rules-cabinet.light.svg); }
+			.front { background-image: url(/examples/ink/specs-rules-drawer.light.svg); }
+			.board { background-image: url(/examples/ink/specs-rules-board.light.svg); }
+			.staple { background-image: url(/examples/ink/specs-rules-staple.light.svg); }
+			.press { background-image: url(/examples/ink/specs-rules-press.light.svg); }
+			.lamp.red { background-image: url(/examples/ink/specs-rules-lamp-red.light.svg); }
+			.lamp.green { background-image: url(/examples/ink/specs-rules-lamp-green.light.svg); }
+
+			html.dark .specs-steps {
+				.room { background-image: url(/examples/ink/specs-rules-room.dark.svg); }
+				.page { background-image: url(/examples/ink/specs-rules-page.dark.svg); }
+				.cabinet { background-image: url(/examples/ink/specs-rules-cabinet.dark.svg); }
+				.front { background-image: url(/examples/ink/specs-rules-drawer.dark.svg); }
+				.board { background-image: url(/examples/ink/specs-rules-board.dark.svg); }
+				.staple { background-image: url(/examples/ink/specs-rules-staple.dark.svg); }
+				.press { background-image: url(/examples/ink/specs-rules-press.dark.svg); }
+				.lamp.red { background-image: url(/examples/ink/specs-rules-lamp-red.dark.svg); }
+				.lamp.green { background-image: url(/examples/ink/specs-rules-lamp-green.dark.svg); }
 			}
 
-			.files {
+			.at {
+				position: absolute;
+				left: calc(var(--x) * var(--u));
+				top: calc(var(--y) * var(--u));
+				width: calc(var(--w) * var(--u));
+				height: calc(var(--h) * var(--u));
 				margin: 0;
 				padding: 0;
-				list-style: none;
+				box-sizing: border-box;
+				color: #2d2a24;
+				font: 600 max(calc(5.2 * var(--u)), 10px) / 1.25 var(--font-mono);
+			}
+
+			.label {
+				--w: 116; --h: 12;
 				display: grid;
-				gap: 0.3rem;
+				place-items: center;
+				white-space: nowrap;
 			}
 
-			.file {
-				font: inherit;
-				color: inherit;
-			}
+			.d0 { --x: 22; --y: 19; }
+			.d2 { --x: 22; --y: 81; }
+			.d3 { --x: 22; --y: 112; }
 
-			.open-spec {
-				all: unset;
+			.drawer {
+				--x: 14; --y: 45; --w: 132; --h: 29;
+				border: 0;
+				border-radius: calc(2 * var(--u));
+				background: transparent;
 				cursor: pointer;
-				background: color-mix(in oklch, var(--yellow) 45%, transparent);
-				border-radius: 4px;
-				padding: 0 0.2rem;
+				-webkit-tap-highlight-color: transparent;
+				transition: translate 150ms ease;
 
-				html.dark & {
-					background: color-mix(in srgb, var(--yellow) 45%, var(--cream));
-					color: var(--on-accent);
+				& .label {
+					--x: 8; --y: 5;
+				}
+
+				& .front {
+					inset: auto;
+					left: calc(-14 * var(--u));
+					top: calc(-45 * var(--u));
+					width: calc(240 * var(--u));
+					height: calc(150 * var(--u));
 				}
 			}
 
-			.open-spec:hover,
-			.open-spec:focus-visible {
-				outline: 1.5px solid currentColor;
+			.drawer:focus-visible {
+				outline: 2px dashed #2d2a24;
+				outline-offset: 2px;
 			}
 
-			.page {
-				padding: 0.6rem 0.8rem;
-				border: 1.5px solid currentColor;
-				border-radius: 6px 9px 7px 8px;
-				opacity: 0;
-				transform: translateX(-6px);
-				transition: opacity 260ms ease, transform 260ms ease;
+			.drawer:hover,
+			.drawer:focus-visible {
+				translate: 0 calc(1.4 * var(--u));
 			}
 
-			.stage[data-open='yes'] .page {
-				opacity: 1;
-				transform: none;
+			.slide {
+				position: absolute;
+				inset: 0;
+				translate: calc(-84 * var(--u)) 0;
+				transition: translate 420ms cubic-bezier(0.3, 0.7, 0.3, 1);
 			}
 
-			.page p,
-			.flow p,
-			.stapled p,
-			.files li {
-				margin: 0;
-				font-family: var(--font-mono);
-				font-size: 0.9rem;
+			.stage[data-open='yes'] .slide {
+				translate: 0 0;
 			}
 
-			.h {
+			.title {
+				--x: 162; --y: 30; --w: 68; --h: 12;
 				font-weight: 800;
 			}
 
-			.dim {
-				opacity: 0.6;
+			.line {
+				--x: 162; --y: 44; --w: 68; --h: 76;
+				font-weight: 500;
+				font-size: max(calc(4.6 * var(--u)), 9.5px);
 			}
 
-			.stapled {
+			.card {
+				--x: 62; --y: 19; --w: 116; --h: 18;
 				display: grid;
-				justify-items: start;
-				align-content: center;
-				gap: 0;
+				place-items: center;
 			}
 
-			.slip {
-				padding: 0.5rem 0.8rem;
-				border: 1.5px solid currentColor;
-				border-radius: 4px 7px 5px 6px;
-				background: var(--screen-paper);
+			.tag {
+				--w: 30; --h: 10;
+				font-family: 'Shantell Sans', system-ui, sans-serif;
+				font-weight: 700;
+				opacity: 0.7;
 			}
 
-			.slip:last-of-type {
-				transform: rotate(-1.2deg) translateX(0.6rem);
+			.code-tag { --x: 28; --y: 52; }
+			.spec-tag { --x: 38; --y: 100; }
+
+			.path {
+				--w: 186; --h: 14;
+				white-space: nowrap;
 			}
 
-			.staple {
-				width: 2.2rem;
-				height: 1.1rem;
-				margin: -0.45rem 0 -0.45rem 1.4rem;
-				border: 2.5px solid currentColor;
-				border-bottom: 0;
-				border-radius: 3px 3px 0 0;
-				position: relative;
-				z-index: 1;
+			.code-path { --x: 28; --y: 64; }
+			.spec-path { --x: 38; --y: 112; rotate: -1.2deg; }
+
+			.stage[data-step='1'] .staple {
+				animation: specs-steps-staple 320ms 280ms cubic-bezier(0.5, 0, 0.7, 1.4) both;
 			}
 
-			.flow {
-				display: grid;
-				justify-items: start;
-				align-content: start;
-				gap: 0.5rem;
+			@keyframes specs-steps-staple {
+				from {
+					translate: 0 calc(-8 * var(--u));
+					opacity: 0;
+				}
+				40% {
+					opacity: 1;
+				}
 			}
 
 			.src {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				gap: 0.6rem;
+				--x: 16; --y: 14; --w: 90; --h: 12;
 				font-weight: 800;
 			}
 
 			.edit-src,
 			.write {
-				font: 700 0.85rem/1 'Shantell Sans', system-ui, sans-serif;
-				color: inherit;
-				padding: 0.35rem 0.6rem;
-				border: 1.5px solid currentColor;
-				border-radius: 8px 11px 7px 10px;
-				background: transparent;
+				border: max(calc(0.6 * var(--u)), 1.5px) solid #2d2a24;
+				border-radius: calc(2.4 * var(--u));
+				background: #fbf7ee;
+				font-family: 'Shantell Sans', system-ui, sans-serif;
+				font-weight: 700;
 				cursor: pointer;
-				display: none;
+				visibility: hidden;
+				-webkit-tap-highlight-color: transparent;
 			}
 
-			.stage[data-step='3'] .edit-src,
-			.stage[data-step='3'] .write {
-				display: inline-block;
+			.edit-src {
+				--x: 16; --y: 30; --w: 88; --h: 16;
+			}
+
+			.write {
+				--x: 98; --y: 85; --w: 15; --h: 14;
+				font-size: max(calc(6.4 * var(--u)), 12px);
+			}
+
+			.stage[data-step='3'] :is(.edit-src, .write) {
+				visibility: visible;
 			}
 
 			.edit-src:hover,
 			.write:hover {
-				background: color-mix(in oklch, var(--pink) 30%, transparent);
-
-				html.dark & {
-					background: color-mix(in srgb, var(--pink) 30%, var(--cream));
-					color: var(--on-accent);
-				}
+				background: #f7c6d8;
 			}
 
-			.cmd {
-				padding-left: 1rem;
-				font-weight: 700;
+			.edit-src:focus-visible,
+			.write:focus-visible {
+				outline: 2px dashed #2d2a24;
+				outline-offset: 2px;
 			}
 
-			.outs {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 0.8rem;
-			}
-
-			.out {
-				position: relative;
-				min-width: 12rem;
-				padding: 0.5rem 0.7rem;
-				border: 1.5px solid currentColor;
-				border-radius: 6px 9px 7px 8px;
-			}
-
-			.name {
+			.plate {
+				--x: 134; --y: 12; --w: 92; --h: 18;
+				display: grid;
+				place-items: center;
 				font-weight: 800;
 			}
 
-			.stamp {
-				display: inline-block;
-				margin-top: 0.3rem;
-				padding: 0.1rem 0.35rem;
-				border: 1.5px solid currentColor;
-				border-radius: 3px;
-				font-size: 0.75rem;
-				opacity: 0.75;
-				transform: rotate(-2deg);
+			.lamp-name {
+				--x: 153; --y: 36; --w: 73; --h: 20;
+				display: grid;
+				place-items: center;
+				font-size: max(calc(4.6 * var(--u)), 9.5px);
 			}
 
-			.scrawl {
-				font-family: 'Joy Elia', system-ui, sans-serif;
-				color: oklch(55% 0.19 25);
+			.lamp {
 				opacity: 0;
-				filter: blur(0.6px);
-				transition: opacity 300ms ease;
+			}
+
+			.stage[data-check='red'] .lamp.red,
+			.stage[data-check='green'] .lamp.green {
+				opacity: 1;
+			}
+
+			.out-name {
+				--y: 87; --w: 80; --h: 12;
+				font-weight: 800;
+			}
+
+			.out-name.o0 { --x: 14; }
+			.out-name.o1 { --x: 130; }
+
+			.stamp {
+				--y: 101; --w: 96; --h: 20;
+				padding: 0 calc(1.4 * var(--u));
+				border: max(calc(0.5 * var(--u)), 1.2px) solid #b8463f;
+				border-radius: calc(1 * var(--u));
+				color: #b8463f;
+				font-size: max(calc(4.4 * var(--u)), 9px);
+				rotate: -2deg;
+				display: grid;
+				align-content: center;
+			}
+
+			.stamp.o0 { --x: 14; }
+			.stamp.o1 { --x: 130; }
+
+			.scrawl {
+				--x: 16; --y: 123; --w: 96; --h: 12;
+				font-family: 'Joy Elia', system-ui, sans-serif;
+				font-size: max(calc(6 * var(--u)), 12px);
+				color: #c8453a;
+				visibility: hidden;
 			}
 
 			.stage[data-check='red'] .scrawl {
-				opacity: 0.55;
-			}
-
-			.write {
-				position: absolute;
-				top: 0.35rem;
-				right: 0.35rem;
-			}
-
-			.check {
-				display: none;
-				align-items: center;
-				gap: 0.45rem;
-				font-weight: 700;
-			}
-
-			.stage[data-step='3'] .check {
-				display: flex;
-			}
-
-			.mark {
-				width: 1rem;
-				height: 1rem;
-				border: 2px solid currentColor;
-				border-radius: 50%;
-				opacity: 0.4;
-			}
-
-			.stage[data-check='red'] .mark {
-				border-color: oklch(55% 0.19 25);
-				background: color-mix(in oklch, oklch(55% 0.19 25) 45%, transparent);
-				opacity: 1;
-			}
-
-			.stage[data-check='green'] .mark {
-				border-color: oklch(52% 0.13 150);
-				background: color-mix(in oklch, oklch(52% 0.13 150) 45%, transparent);
-				opacity: 1;
-			}
-
-			.stage[data-check='red'] .check {
-				color: oklch(55% 0.19 25);
-			}
-
-			html.dark .specs-steps {
-				.scrawl,
-				.stage[data-check='red'] .check {
-					color: var(--figure-error);
-				}
-
-				.stage[data-check='red'] .mark {
-					border-color: var(--figure-error);
-					background: color-mix(in oklch, var(--figure-error) 45%, transparent);
-				}
-
-				.stage[data-check='green'] .mark {
-					border-color: var(--figure-ok);
-					background: color-mix(in oklch, var(--figure-ok) 45%, transparent);
-				}
+				visibility: visible;
 			}
 
 			.controls {
@@ -443,7 +424,7 @@ export default function ExplorerFigure() @{
 				width: 1.9rem;
 				height: 1.9rem;
 				border: 1.5px solid var(--ink);
-				border-radius: 50% 46% 52% 48%;
+				border-radius: 50%;
 				background: transparent;
 				color: var(--ink);
 				font: 700 0.85rem/1 'Shantell Sans', system-ui, sans-serif;
@@ -474,12 +455,6 @@ export default function ExplorerFigure() @{
 				max-width: 34rem;
 				text-align: center;
 				font-size: 1rem;
-			}
-
-			@media (max-width: 600px) {
-				.drawer {
-					grid-template-columns: minmax(0, 1fr);
-				}
 			}
 
 			@media (prefers-reduced-motion: reduce) {

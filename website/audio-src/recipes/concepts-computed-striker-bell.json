@@ -1,0 +1,88 @@
+{
+	"event": "concepts-computed-striker-bell",
+	"range": [
+		400,
+		1300
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Bell rung: a real small brass bell struck once and left to ring, about 1.1 s, when the puck hits the bell at the top (750 ms after the swing) and the bell wobbles",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/531031.mp3@95+1100"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								800,
+								0.5
+							],
+							[
+								1100,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		},
+		{
+			"take": "b",
+			"says": "Big bell made small: a Kenney heavy bell raised a fifth, about 1 s, rounder and lower than a",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactBell_heavy_000.ogg",
+						"impact/impactBell_heavy_001.ogg",
+						"impact/impactBell_heavy_000.ogg"
+					],
+					"pitch": 7,
+					"trim": [
+						0,
+						1100
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								800,
+								0.5
+							],
+							[
+								1000,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

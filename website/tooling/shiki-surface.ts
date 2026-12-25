@@ -46,6 +46,37 @@ export const siteDarkTheme: ThemeRegistration = {
 	})),
 };
 
+/** A run painted the themes' default foreground once `useSiteSurface` has repainted it: the same colour the code's `<pre>` already has. */
+export const PLAIN_STYLE = 'color:var(--ink);--shiki-dark:var(--ink)';
+
+export type PaintedRun = { readonly text: string; readonly style?: string };
+
+const COLOUR_ONLY = /^(?:(?:color|--shiki-dark):[^;]*(?:;|$))*$/;
+const BLANK = /^\s+$/;
+
+/**
+ * The runs of one line in as few spans as paint the same pixels: plain-coloured
+ * text loses its style so it can be drawn as bare text, whitespace takes the
+ * colour of the neighbours it sits between (or none) since no glyph shows it,
+ * and neighbours with one style become one run.
+ */
+export function foldRuns(runs: readonly PaintedRun[]): PaintedRun[] {
+	const folded: { text: string; style?: string }[] = [];
+	for (const [index, run] of runs.entries()) {
+		if (run.text === '') continue;
+		let style = run.style === PLAIN_STYLE || run.style === '' ? undefined : run.style;
+		if (BLANK.test(run.text) && (style === undefined || COLOUR_ONLY.test(style))) {
+			const before = folded.at(-1)?.style;
+			const after = runs.slice(index + 1).find((next) => next.text !== '' && !BLANK.test(next.text))?.style;
+			style = before !== undefined && before === after && COLOUR_ONLY.test(before) ? before : undefined;
+		}
+		const last = folded.at(-1);
+		if (last && last.style === style) last.text += run.text;
+		else folded.push(style === undefined ? { text: run.text } : { text: run.text, style });
+	}
+	return folded;
+}
+
 /**
  * Drops both themes' own surface colours so the block sits on the site's own
  * ground rather than on a theme's slab: the `<pre>` loses its inline style, and

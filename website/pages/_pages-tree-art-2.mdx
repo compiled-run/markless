@@ -1,0 +1,619 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+
+<TrialSound />
+
+Point along the branch and press. The saw cuts at the nearest slash.
+
+<Code bleed resultSize={44} lines={23} address="/tree/bough/branch/twig/leaf" steps={[{ label: 'Saw off the branch between the man and the tree.', shows: "'bough'" }, { label: 'In the address bar, type `/tree/a/b/c` and press Enter.', shows: "'a/b/c'" }, { label: 'In `pages/tree/[...rest].tsrx`, change `split(\'/\')` to `split(\'/\', 2)`.', source: "split('/', 2)" }]}>
+```tsrx title="pages/tree/[...rest].tsrx"
+import type {
+	PageProps,
+} from '@markless/router';
+import {
+	Branch,
+} from '../../branch.tsrx';
+
+export default function Tree({
+	params,
+}: PageProps<{ rest: string }>) @{
+	const parts = params.rest.split('/');
+
+	<div class="tree-yard-2">
+		<Branch
+			parts={parts}
+			rest={params.rest}
+		/>
+		<p class="label">
+			params.rest =
+			<b>'{params.rest}'</b>
+		</p>
+	</div>
+}
+```
+```tsrx title="branch.tsrx"
+import {
+	shared, state,
+} from '@markless/core';
+import {
+	navigate,
+} from '@markless/router';
+
+const whole = 'bough/branch/twig/leaf';
+
+export const tree = shared(() => {
+	const growth = state({
+		cut: '',
+		kept: 0,
+	});
+	return growth;
+});
+
+export function Branch({
+	parts,
+	rest,
+}: {
+	parts: string[];
+	rest: string;
+}) @{
+	let sawing = state(0);
+	let pouring = state(false);
+
+	function cut(at: number) {
+		if (sawing || pouring) return;
+		sawing = at;
+	}
+
+	function done(event: AnimationEvent) {
+		const self = event.currentTarget;
+		if (event.target !== self) return;
+		const all = rest.split('/');
+		if (pouring) {
+			tree.cut = '';
+			tree.kept = all.length;
+			navigate(`/tree/${whole}`);
+			return;
+		}
+		const stub = rest
+			.split('/', sawing)
+			.join('/');
+		tree.cut = rest.slice(stub.length);
+		tree.kept = 0;
+		navigate(`/tree/${stub}`);
+	}
+
+	<div
+		class="limb"
+		data-saw={sawing}
+		data-pour={pouring}
+		data-kept={tree.kept}
+		onAnimationEnd={done}
+	>
+		<b class="trunk">/tree</b>
+		@for (
+			const part of parts;
+			index i;
+			key i
+		) {
+			<span class="part">
+				/{part}
+				<button
+					class="cut"
+					aria-label="Saw here"
+					onClick={() => cut(i)}
+				/>
+				<i class="saw" />
+			</span>
+		}
+		@if (tree.cut) {
+			<p class="chunk">{tree.cut}</p>
+		}
+
+		<button
+			class="can"
+			disabled={rest === whole}
+			onClick={() => (pouring = true)}
+		>
+			Watering can
+		</button>
+	</div>
+}
+```
+```css title="style.css"
+/* The yard is 200 x 200 units on the page's
+   own paper: the limb runs along y 96, the
+   ground line is at 166. */
+.tree-yard-2 {
+	position: relative;
+	container-type: inline-size;
+	aspect-ratio: 1;
+	overflow: hidden;
+	background: 0 0 / 100% 100% no-repeat url(
+		/examples/ink/pages-tree-art-2-scene.svg
+	);
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.tree-yard-2 > * {
+	--u: calc(100cqw / 200);
+}
+
+.tree-yard-2 .label {
+	position: absolute;
+	inset: auto 0 calc(5 * var(--u));
+	margin: 0;
+	color: var(--ink);
+	text-align: center;
+	font: 700 max(calc(6.4 * var(--u)), 11px) / 1.2
+		var(--font-mono, monospace);
+}
+
+.tree-yard-2 .label b {
+	margin-left: 0.4em;
+	padding: 0.1em 0.35em;
+	border-radius: 0.3em;
+	color: var(--on-mark);
+	background: var(--mark);
+}
+
+.limb {
+	--drop: calc(62 * var(--u));
+	position: absolute;
+	left: calc(4 * var(--u));
+	top: calc(96 * var(--u));
+	display: flex;
+	height: calc(22 * var(--u));
+	color: var(--on-accent);
+	font: 700 calc(10 * var(--u)) / 1
+		var(--font-mono, monospace);
+	line-height: calc(22 * var(--u));
+	white-space: pre;
+}
+
+/* /tree is written on the trunk itself. */
+.limb .trunk {
+	width: calc(34 * var(--u));
+	text-align: right;
+}
+
+.limb .part:nth-of-type(2) { --i: 1; }
+.limb .part:nth-of-type(3) { --i: 2; }
+.limb .part:nth-of-type(4) { --i: 3; }
+.limb .part:nth-of-type(5) { --i: 4; }
+.limb .part:nth-of-type(n + 6) { display: none; }
+.limb[data-kept='1'] { --kept: 1; }
+.limb[data-kept='2'] { --kept: 2; }
+.limb[data-kept='3'] { --kept: 3; }
+
+/* The piece that comes off is as thick as
+   the limb where it was cut. */
+.limb .part:nth-of-type(1):last-of-type + .chunk { --i: 1; }
+.limb .part:nth-of-type(2):last-of-type + .chunk { --i: 2; }
+.limb .part:nth-of-type(3):last-of-type + .chunk { --i: 3; }
+.limb .part:nth-of-type(4):last-of-type + .chunk { --i: 4; }
+
+/* The limb thins a little with each part. */
+.limb :is(.part, .chunk) {
+	--h: calc((22 - 1.3 * var(--i, 0)) * var(--u));
+	position: relative;
+	margin: 0;
+	background: 0 50% / 100% var(--h) no-repeat url(
+		/examples/ink/pages-tree-art-2-bark.svg
+	);
+}
+
+/* The first part starts where the collar
+   ends, so it grows out of the trunk. */
+.limb .part:first-of-type {
+	min-width: 6ch;
+	background-position: calc(14 * var(--u)) 50%;
+	background-size: calc(100% - 14 * var(--u))
+		var(--h);
+}
+
+/* A part's button reaches back to the middle
+   of the part before it, and the earlier
+   button lies on top, so a press cuts at
+   the nearest slash. */
+.limb .cut {
+	position: absolute;
+	inset: calc(-14 * var(--u)) 50%
+		calc(-10 * var(--u)) -100cqw;
+	z-index: calc(10 - var(--i));
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: none;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.limb .part:first-of-type > .cut {
+	display: none;
+}
+
+.limb .part:last-of-type > .cut {
+	right: calc(-16 * var(--u));
+}
+
+.limb:not([data-saw='0']) .cut {
+	pointer-events: none;
+}
+
+/* This comes off: hover, focus, then the cut. */
+.limb .part:has(> :hover),
+.limb .part:has(> :hover) ~ .part,
+.limb .part:has(> :focus-visible),
+.limb .part:has(> :focus-visible) ~ .part,
+.limb[data-saw='1'] .part:nth-of-type(n + 2),
+.limb[data-saw='2'] .part:nth-of-type(n + 3),
+.limb[data-saw='3'] .part:nth-of-type(n + 4),
+.limb[data-saw='4'] .part:nth-of-type(n + 5),
+.limb .chunk {
+	color: var(--on-accent);
+	background-image: url(
+		/examples/ink/pages-tree-art-2-bark-off.svg
+	);
+}
+
+.limb .saw {
+	position: absolute;
+	left: calc(0.5ch - 11 * var(--u));
+	top: calc(-34 * var(--u));
+	z-index: 20;
+	display: none;
+	width: calc(30 * var(--u));
+	height: calc(44 * var(--u));
+	pointer-events: none;
+	background: 0 0 / 100% 100% no-repeat url(
+		/examples/ink/pages-tree-art-2-saw.svg
+	);
+}
+
+.limb .part:has(> :hover) > .saw,
+.limb .part:has(> :focus-visible) > .saw,
+.limb[data-saw='1'] .part:nth-of-type(2) > .saw,
+.limb[data-saw='2'] .part:nth-of-type(3) > .saw,
+.limb[data-saw='3'] .part:nth-of-type(4) > .saw,
+.limb[data-saw='4'] .part:nth-of-type(5) > .saw {
+	display: block;
+}
+
+/* The leafy end, or a fresh cut. */
+.limb .part:last-of-type::after,
+.limb .chunk::after {
+	content: '';
+	position: absolute;
+	left: 100%;
+	top: 50%;
+	width: calc(var(--h) - 1.3 * var(--u));
+	height: calc((var(--h) - 1.3 * var(--u)) / 0.6);
+	translate: 0 -50%;
+	pointer-events: none;
+	background: 0 0 / 100% 100% no-repeat url(
+		/examples/ink/pages-tree-art-2-tip.svg
+	);
+}
+
+.limb .part:has(> :hover) ~ .part:last-of-type::after,
+.limb .part:last-of-type:has(> :hover)::after,
+.limb .part:has(> :focus-visible)
+	~ .part:last-of-type::after,
+.limb .part:last-of-type:has(> :focus-visible)::after,
+.limb:not([data-saw='0']) .part:last-of-type::after,
+.limb .chunk::after {
+	background-image: url(
+		/examples/ink/pages-tree-art-2-tip-off.svg
+	);
+}
+
+.limb:has(> .chunk) .part:last-of-type::after {
+	width: calc((var(--h) - 1.3 * var(--u)) * 0.36);
+	height: calc(var(--h) - 1.3 * var(--u));
+	background-image: url(
+		/examples/ink/pages-tree-art-2-stump.svg
+	);
+}
+
+/* The piece that came off lies on the ground,
+   its sawn end showing pale. */
+.limb .chunk {
+	translate: 0 var(--drop);
+	background:
+		0 50% / calc(4 * var(--u)) var(--h) no-repeat url(
+			/examples/ink/pages-tree-art-2-end.svg
+		),
+		calc(3 * var(--u)) 50% /
+			calc(100% - 3 * var(--u)) var(--h)
+			no-repeat url(
+				/examples/ink/pages-tree-art-2-bark-off.svg
+			);
+}
+
+/* A new cut clears the last piece away. */
+.limb:not([data-saw='0']) .chunk {
+	opacity: 0;
+	transition: opacity 500ms;
+}
+
+/* The man sits on part two, rides it down
+   when it is cut, and sits dazed on the
+   ground when there is no part two. */
+.limb .part:nth-of-type(2)::before,
+.limb .part:only-of-type + .chunk::before,
+.limb:has(> :where(.part:only-of-type))::after {
+	content: '';
+	position: absolute;
+	bottom: calc(100% - 3 * var(--u));
+	left: calc(50% - 24 * var(--u));
+	width: calc(48 * var(--u));
+	height: calc(60 * var(--u));
+	pointer-events: none;
+	background: 0 0 / 500% 100% no-repeat url(
+		/examples/ink/pages-tree-art-2-man.svg
+	);
+}
+
+.limb:has(> .chunk) .part:nth-of-type(2)::before {
+	background-position-x: 25%;
+}
+
+.limb .part:only-of-type + .chunk::before {
+	top: calc(-35 * var(--u));
+	bottom: auto;
+	left: calc(-43 * var(--u));
+	background-position-x: 75%;
+}
+
+.limb:has(> :where(.part:only-of-type))::after {
+	top: calc(27 * var(--u));
+	bottom: auto;
+	left: calc(23 * var(--u));
+	background-position-x: 75%;
+}
+
+.limb:has(> .chunk)::after {
+	content: none;
+}
+
+/* The can hangs from the twig by its handle. */
+.limb .can {
+	position: absolute;
+	left: calc(145.4 * var(--u));
+	top: calc(-74 * var(--u));
+	width: calc(38 * var(--u));
+	height: calc(33 * var(--u));
+	padding: 0;
+	border: 0;
+	color: transparent;
+	font-size: 0;
+	cursor: pointer;
+	transform-origin: 70% 19%;
+	background: 0 0 / 100% 100% no-repeat url(
+		/examples/ink/pages-tree-art-2-can.svg
+	);
+	-webkit-tap-highlight-color: transparent;
+}
+
+.limb .can::after {
+	content: '';
+	position: absolute;
+	left: calc(-4 * var(--u));
+	top: calc(10 * var(--u));
+	width: calc(13 * var(--u));
+	height: calc(47 * var(--u));
+	opacity: 0;
+	transform-origin: 50% 0;
+	rotate: 32deg;
+	background: 0 0 / 100% 100% no-repeat url(
+		/examples/ink/pages-tree-art-2-water.svg
+	);
+}
+
+.limb .can:disabled {
+	visibility: hidden;
+}
+
+.limb:not([data-kept='0']) .can:disabled {
+	animation: tree2-gone 600ms forwards;
+}
+
+.limb .can:is(:focus-visible, :hover) {
+	outline: none;
+	filter: drop-shadow(0 0 1px var(--ink))
+		drop-shadow(0 0 3px var(--pink));
+}
+
+/* The address changes once the motion ends. */
+.limb:not([data-saw='0']),
+.limb[data-pour='true'] {
+	animation: tree2-beat 200ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.limb:not([data-saw='0']) {
+		animation-duration: 800ms;
+	}
+
+	.limb[data-pour='true'] {
+		animation-duration: 1300ms;
+	}
+
+	.limb:not([data-saw='0']) .saw {
+		animation: tree2-stroke 230ms 3 ease-in-out;
+	}
+
+	.limb .chunk {
+		transform-origin: 0 50%;
+		animation: tree2-fall 1300ms backwards;
+	}
+
+	.limb:has(> .chunk) .cut {
+		animation: tree2-hold 1300ms;
+	}
+
+	.limb .part:only-of-type + .chunk::before {
+		animation: tree2-ride 1300ms backwards,
+			tree2-hurt 1300ms step-end backwards;
+	}
+
+	.limb:has(> .chunk)
+		.part:nth-of-type(2)::before {
+		animation: tree2-look 900ms step-end backwards;
+	}
+
+	.limb[data-pour='true'] .can {
+		animation: tree2-pour 1300ms ease-in-out;
+	}
+
+	.limb[data-pour='true'] .can::after {
+		animation: tree2-water 1300ms;
+	}
+
+	.limb[data-pour='true'] .part ~ .part ~ .chunk {
+		animation: tree2-wither 1000ms 200ms forwards;
+	}
+
+	.limb[data-pour='true']
+		.part ~ .part ~ .chunk::after {
+		animation: tree2-gone 600ms forwards;
+	}
+
+	.limb[data-kept='1'] .part:nth-of-type(n + 2),
+	.limb[data-kept='2'] .part:nth-of-type(n + 3),
+	.limb[data-kept='3'] .part:nth-of-type(n + 4) {
+		animation: tree2-grow 450ms ease-out backwards;
+		animation-delay: calc(
+			(var(--i) - var(--kept)) * 450ms + 100ms
+		);
+	}
+
+	.limb:not([data-kept='0'])
+		.part:last-of-type::after {
+		transform-origin: 0 50%;
+		animation: tree2-sprout 400ms backwards;
+		animation-delay: calc(
+			(var(--i) - var(--kept) + 1) * 450ms + 100ms
+		);
+	}
+
+	.limb[data-kept='1']
+		.part:nth-of-type(2)::before {
+		animation: tree2-climb 1000ms 100ms backwards,
+			tree2-hop 1000ms 100ms step-end backwards;
+	}
+}
+
+@keyframes tree2-hold {
+	from, to { pointer-events: none; }
+}
+
+@keyframes tree2-beat {
+	to { opacity: 1; }
+}
+
+@keyframes tree2-stroke {
+	50% {
+		translate: calc(5 * var(--u))
+			calc(-7 * var(--u));
+	}
+}
+
+/* It tips at the cut, then drops and settles. */
+@keyframes tree2-fall {
+	0% { translate: 0 0; }
+	22% {
+		translate: 0 0;
+		rotate: 9deg;
+		animation-timing-function: ease-in;
+	}
+	64% {
+		translate: 0 var(--drop);
+		rotate: 0deg;
+		animation-timing-function: ease-out;
+	}
+	78% {
+		translate: 0
+			calc(var(--drop) - 4 * var(--u));
+	}
+	100% { translate: 0 var(--drop); }
+}
+
+/* Down on the piece, then bumped off it. */
+@keyframes tree2-ride {
+	0%, 64% {
+		translate: calc(3.5ch + 19 * var(--u))
+			calc(-23 * var(--u));
+		animation-timing-function: ease-out;
+	}
+	78% {
+		translate: calc(1.5ch + 10 * var(--u))
+			calc(-30 * var(--u));
+		animation-timing-function: ease-in;
+	}
+	100% { translate: 0 0; }
+}
+
+@keyframes tree2-hurt {
+	0% { background-position-x: 0%; }
+	8% { background-position-x: 50%; }
+	64% { background-position-x: 100%; }
+}
+
+@keyframes tree2-look {
+	from { background-position-x: 0%; }
+}
+
+@keyframes tree2-gone {
+	from { visibility: visible; opacity: 1; }
+	to { opacity: 0; }
+}
+
+@keyframes tree2-pour {
+	25%, 75% { rotate: -32deg; }
+}
+
+@keyframes tree2-water {
+	30%, 70% { opacity: 1; }
+}
+
+@keyframes tree2-wither {
+	to {
+		color: transparent;
+		background-size: 0 var(--h);
+	}
+}
+
+@keyframes tree2-grow {
+	from {
+		color: transparent;
+		background-size: 0 var(--h);
+	}
+}
+
+@keyframes tree2-sprout {
+	from { scale: 0; }
+}
+
+/* Up off the ground and back onto his part. */
+@keyframes tree2-climb {
+	0% {
+		translate: calc(-40 * var(--u))
+			calc(85 * var(--u));
+	}
+	45% {
+		translate: calc(-12 * var(--u))
+			calc(-16 * var(--u));
+		animation-timing-function: ease-in;
+	}
+	78% { translate: 0 calc(2 * var(--u)); }
+	100% { translate: 0 0; }
+}
+
+@keyframes tree2-hop {
+	0% { background-position-x: 75%; }
+	12% { background-position-x: 50%; }
+	80% { background-position-x: 0%; }
+}
+```
+</Code>

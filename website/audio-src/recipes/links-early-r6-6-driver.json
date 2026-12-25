@@ -1,0 +1,33 @@
+{
+	"event": "links-early-r6-6-driver",
+	"range": [
+		300,
+		500
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The driver striking the ball off the tee: a real driver hit (yukon456), the hollow crack of the big head",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/618282.mp3@55+420"
+					],
+					"env": {
+						"attack": 2,
+						"hold": 120,
+						"decay": 280
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

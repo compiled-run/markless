@@ -14,6 +14,7 @@ import { keyboard } from './tooling/keyboard.ts';
 import { codeBlocks } from './tooling/code-blocks.ts';
 import { codeClient } from './tooling/code-client.ts';
 import { seoFiles } from './tooling/seo-files.ts';
+import { pressScriptFile } from './tooling/press-script.ts';
 import { docsSearch } from './tooling/docs-search.ts';
 import { brandFont } from './tooling/brand-font.ts';
 import { siteBase } from './site-base.ts';
@@ -48,6 +49,8 @@ const tests = {
 
 export default {
 	base: siteBase,
+	// Masks inlined back into global.css would be render-blocking bytes again.
+	build: { assetsInlineLimit: (file: string) => (file.includes('/styles/masks/') ? false : undefined) },
 	test: tests,
 	nitro: {
 		baseURL: siteBase,
@@ -95,5 +98,6 @@ export default {
 		highlightMdx(),
 		...docsSearch(),
 		seoFiles(),
+		pressScriptFile(),
 	],
 } satisfies UserConfig & { nitro: NitroConfig; lint: OxlintConfig; test: typeof tests };

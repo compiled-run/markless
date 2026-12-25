@@ -6,6 +6,7 @@ import SiteNavbar from '../navbar/site-navbar.tsrx';
 import PageMeta from '../../page-meta.tsrx';
 import { asset } from '../../../site-base.ts';
 import { INK_MARKS } from '../ink-marks.ts';
+import CodeName from './code-name.tsrx';
 import { errorIndex } from './errors-index.ts';
 
 type Code = (typeof errorIndex.groups)[number]['codes'][number];
@@ -22,10 +23,13 @@ const ROWS = READER.flatMap((group) => [
 
 const matches = (words: string, needle: string) => needle === '' || words.includes(needle);
 
+// A pasted message line keeps only its leading code, so the whole line still finds its card.
+const typedCode = (typed: string) => (typed.startsWith('markless_') ? typed.split(/[^a-z0-9_]/)[0]! : typed);
+
 export default function ErrorIndex() @{
 	const marks = asset(INK_MARKS) + '#';
 	let query = state('');
-	const needle = computed(() => query.trim().toLowerCase());
+	const needle = computed(() => typedCode(query.trim().toLowerCase()));
 	const hidden = computed(() => '|' + ROWS.filter((row) => !row.head && !matches(row.words, needle)).map((row) => row.code).join('|') + '|' + INTERNAL_CODES.filter((code) => !matches(code.words, needle)).map((code) => code.code).join('|') + '|');
 	const emptyAreas = computed(() => '|' + READER.filter((group) => !group.codes.some((code) => matches(code.words, needle))).map((group) => group.area).join('|') + '|');
 	const internalShown = computed(() => INTERNAL_CODES.filter((code) => matches(code.words, needle)).length);
@@ -38,14 +42,14 @@ export default function ErrorIndex() @{
 		<Sidebar pathname="/errors" />
 		<h1>Error codes</h1>
 		<PageMeta pathname="/errors" time="1 min" assumes="nothing" />
-		<p class="summary">Every message Markless can print, grouped by what it is about. Each card opens the code's page, with why it happens and how to fix it.</p>
+		<p class="summary">
+			<span>Every error and warning from Markless starts with a code, like </span>
+			<code>MARKLESS_REPEAT_KEY_REQUIRED</code>
+			<span>. Each code here opens a page that says why it happens and how to fix it.</span>
+		</p>
 		<p>
-			<span>New to the format? Read </span>
+			<span>Paste the code into the box below, or a word like key or storage. New to these messages? Read </span>
 			<Link href="/tooling/diagnostics">how to read a Markless error</Link>
-			<span> first. The errors a </span>
-			<code>@try</code>
-			<span> block can stop the build with are listed on </span>
-			<a href="/concepts/async#build-errors-inside-try">waiting</a>
 			<span>.</span>
 		</p>
 		<div class="bar">
@@ -53,7 +57,7 @@ export default function ErrorIndex() @{
 				<span class="sr">Filter error codes</span>
 				<input
 					type="search"
-					placeholder="Filter codes"
+					placeholder="A code or a word"
 					value={query}
 					onInput={(event) => {
 						query = (event.target as HTMLInputElement).value;
@@ -74,7 +78,7 @@ export default function ErrorIndex() @{
 				}
 			</nav>
 		</div>
-		<p class="status" role="status">{needle === '' ? '' : shown === 0 ? 'No codes match.' : shown + (shown === 1 ? ' code matches.' : ' codes match.')}</p>
+		<p class="status" role="status">{needle === '' ? '' : shown === 0 ? 'No code matches. Try one word, like list.' : shown + (shown === 1 ? ' code matches.' : ' codes match.')}</p>
 		<ul class="cards">
 			@for (const row of ROWS; key row.key) {
 				<li class={(row.head ? 'row head' : 'row card ink-card') + ((row.head ? emptyAreas : hidden).includes('|' + (row.head ? row.area : row.code) + '|') ? ' hidden' : '')} id={row.head ? row.area : row.code}>
@@ -87,7 +91,9 @@ export default function ErrorIndex() @{
 						{row.title}
 					</a>
 					<p class="foot">
-						<code class="code">{row.code}</code>
+						<span class="code">
+							<CodeName code={row.code} />
+						</span>
 						<span class={'chip ' + row.chip}>{row.chip}</span>
 					</p>
 				</li>
@@ -119,7 +125,9 @@ export default function ErrorIndex() @{
 							{code.title}
 						</a>
 						<p class="foot">
-							<code class="code">{code.code}</code>
+							<span class="code">
+								<CodeName code={code.code} />
+							</span>
 							<span class={'chip ' + code.chip}>{code.chip}</span>
 						</p>
 					</li>
@@ -181,6 +189,20 @@ export default function ErrorIndex() @{
 				text-decoration: none;
 			}
 
+			@media (max-width: 40rem) {
+				.areas {
+					flex-wrap: nowrap;
+					overflow-x: auto;
+					width: 100%;
+					padding-bottom: 0.2rem;
+					scrollbar-width: none;
+				}
+
+				.area {
+					flex: none;
+				}
+			}
+
 			.area svg {
 				width: 1.3rem;
 				height: 1.3rem;
@@ -190,8 +212,9 @@ export default function ErrorIndex() @{
 			.area:hover,
 			.area:focus-visible {
 				text-decoration: underline;
-				text-decoration-color: var(--pink);
-				text-decoration-thickness: 0.15em;
+				text-decoration-color: var(--link-underline);
+				text-decoration-thickness: 0.1em;
+				text-underline-offset: 0.16em;
 			}
 
 			.status {
@@ -272,8 +295,8 @@ export default function ErrorIndex() @{
 			.card:hover .title,
 			.title:focus-visible {
 				text-decoration: underline;
-				text-decoration-color: var(--pink);
-				text-decoration-thickness: 0.12em;
+				text-decoration-color: var(--link-underline);
+				text-decoration-thickness: 0.1em;
 				text-underline-offset: 0.16em;
 			}
 
@@ -288,7 +311,8 @@ export default function ErrorIndex() @{
 			.code {
 				font-family: var(--font-mono);
 				font-size: 0.74rem;
-				overflow-wrap: anywhere;
+				overflow-wrap: break-word;
+				line-height: 1.4;
 				background: none;
 				padding: 0;
 				color: color-mix(in oklch, var(--ink) 72%, transparent);

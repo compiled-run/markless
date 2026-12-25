@@ -2,10 +2,18 @@
 // packages whose source compiles with the block.
 import corePackage from '../../../../packages/core/package.json' with { type: 'json' };
 import uiPackage from '../../../../packages/headless/components/package.json' with { type: 'json' };
+import routerPackage from '../../../../packages/router/package.json' with { type: 'json' };
 import webPackage from '../../../../packages/web/package.json' with { type: 'json' };
 import type { PackageFolder } from './package-exports.ts';
 
-const RUNTIME_PACKAGES = [corePackage.name, webPackage.name];
+// The router is served by the result frame of a block with pages/ or api/ files.
+const RUNTIME_PACKAGES = [corePackage.name, webPackage.name, routerPackage.name];
+
+/** The package a `state` or `computed` call is imported from. */
+export const CORE_PACKAGE = corePackage.name;
+
+/** Every package name a block may import. */
+export const BLOCK_PACKAGES: readonly string[] = [corePackage.name, uiPackage.name, webPackage.name, routerPackage.name];
 
 /** Whether the result frame provides `specifier` from its own runtime. */
 export function isRuntimeSpecifier(specifier: string): boolean {

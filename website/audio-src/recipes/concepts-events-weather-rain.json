@@ -1,0 +1,19 @@
+{
+	"event": "concepts-events-weather-rain",
+	"range": [2000, 5000],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rain on the window: four seconds of a real recording of rain hitting a window, looped without a seam, for as long as the rain falls past the panes",
+			"layers": [{ "files": ["freesound/869851.mp3@1000+4300", "freesound/869851.mp3@20000+4300", "freesound/869851.mp3@40000+4300"], "gain": 0 }],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		},
+		{
+			"take": "b",
+			"says": "Heavier rain on glass: a second real rain-on-window recording, four seconds looped, closer and splashier",
+			"layers": [{ "files": ["freesound/320473.mp3@5000+4300", "freesound/320473.mp3@15000+4300", "freesound/320473.mp3@25000+4300"], "gain": 0 }],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		}
+	]
+}

@@ -1,0 +1,11 @@
+import SnowGlobeAnatomy from '../components/figures/styling/snow-globe/snow-globe-anatomy.tsrx';
+
+# Snow globe
+
+Your rules stop at the elements of a component from another file, even when it sits inside yours, but a CSS variable you set around it still reaches it.
+
+<SnowGlobeAnatomy />
+
+Drag the globe side to side to shake it (or focus it and press Space or an arrow key).
+
+Idea test: the snow covers everything in the globe, Santa included, while the maker's blue roof paint stays on his own house, and that is exactly `--snow` reaching another file while `.roof` stops at it.

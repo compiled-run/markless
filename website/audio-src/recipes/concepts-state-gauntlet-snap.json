@@ -1,0 +1,190 @@
+{
+	"event": "concepts-state-gauntlet-snap",
+	"range": [
+		30,
+		1000
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Plate fingers snapping: a real armour clack, metal on metal, with a short bright ring from a struck light steel plate under it, about a quarter of a second; on the snapping pose",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/829499.mp3@55+300",
+						"freesound/829499.mp3@1535+250",
+						"freesound/829499.mp3@4265+280"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 15,
+						"decay": 200
+					}
+				},
+				{
+					"files": [
+						"impact/impactPlate_light_001.ogg",
+						"impact/impactPlate_light_002.ogg",
+						"impact/impactPlate_light_004.ogg"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 900
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 1500
+					},
+					"gain": -2,
+					"at": 2
+				}
+			],
+			"bus": {
+				"tail": -60,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "Gauntlet clench: a fast run of small real armour-plate clinks over 60 ms, ending on one hard metal clack as the glove recoils; on the snapping pose",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/829499.mp3@1335+110",
+						"freesound/829499.mp3@1435+110",
+						"freesound/829499.mp3@2835+110"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 600
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 60,
+						"decay": 50
+					},
+					"gain": -7
+				},
+				{
+					"files": [
+						"impact/impactMetal_medium_001.ogg",
+						"impact/impactMetal_medium_000.ogg",
+						"impact/impactMetal_medium_003.ogg"
+					],
+					"at": 60,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 10,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 25
+			}
+		},
+		{
+			"take": "c",
+			"says": "Big stylised hit: a heavy real metal impact for the gauntlet's weight with a struck steel plate ringing on top, the ring fading over about half a second into the gems vanishing",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactMetal_heavy_000.ogg",
+						"impact/impactMetal_heavy_003.ogg",
+						"impact/impactMetal_heavy_004.ogg"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 220
+					}
+				},
+				{
+					"files": [
+						"impact/impactPlate_heavy_004.ogg",
+						"impact/impactPlate_medium_004.ogg",
+						"impact/impactPlate_medium_002.ogg"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 700
+						}
+					],
+					"gain": -4
+				}
+			],
+			"bus": {
+				"tail": -55,
+				"fade": 120
+			}
+		},
+		{
+			"take": "d",
+			"says": "Tight tink-snap: one small real metal tick, high and dry, gone in 70 ms, no ring",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactMetal_medium_004.ogg",
+						"impact/impactMetal_medium_002.ogg",
+						"freesound/734264.mp3@115+90"
+					],
+					"pitch": 3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 900
+						}
+					],
+					"env": {
+						"attack": 0.2,
+						"hold": 10,
+						"decay": 90
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 10
+			}
+		}
+	]
+}

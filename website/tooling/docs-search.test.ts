@@ -19,6 +19,13 @@ test('a page reads as its h1 and its text cut at every heading with an id, witho
 	});
 });
 
+test('text hidden from screen readers, like a syntax chip\'s hover tip, is not indexed', () => {
+	const facts = pageFacts([
+		'<p>Use <span class="tsrx-hover" tabindex="0"><code>@if</code><span class="tsrx-tip" aria-hidden="true"><span class="tsrx-tip-title">@if · Conditional</span><span class="tsrx-tip-body">Puts its block</span></span></span> to choose.</p>',
+	]);
+	expect(facts.parts).toEqual([['', '', 'Use @if to choose.']]);
+});
+
 test('the HTML is read from either emit shape the router writes for an .mdx route', () => {
 	const parts = `const marklessMdxParts = ${JSON.stringify([
 		{ kind: 'html', html: '<h1>A</h1>' },

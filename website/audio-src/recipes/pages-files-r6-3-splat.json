@@ -1,0 +1,43 @@
+{
+	"event": "pages-files-r6-3-splat",
+	"range": [
+		60,
+		260
+	],
+	"loudness": -5,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The pancake lands on her head: a soft floppy thud (Kenney impact sounds, soft medium), about 160 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1.5
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactSoft_medium_000.ogg",
+						"impact/impactSoft_medium_001.ogg",
+						"impact/impactSoft_medium_002.ogg"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						}
+					],
+					"env": {
+						"attack": 2,
+						"decay": 160
+					},
+					"gain": -1,
+					"pitch": 4
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

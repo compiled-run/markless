@@ -1,7 +1,8 @@
 import PageMeta from '../../components/page-meta.tsrx';
 import StateAnatomy from '../../components/figures/state/state-anatomy.tsrx';
-import IdCardAnatomy from '../../components/figures/state/idcard-anatomy.tsrx';
-import JCardAnatomy from '../../components/figures/state/jcard-anatomy.tsrx';
+import ObjectAnatomy from '../../components/figures/trial-object/object-anatomy.tsrx';
+import TilesAnatomy from '../../components/figures/trial-array/tiles-anatomy.tsrx';
+import KeeperAnatomy from '../../components/figures/trial-build/keeper-anatomy.tsrx';
 import Subtitle from '../../components/docs/subtitle.tsrx';
 import Collapsible from '../../components/docs/collapsible.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
@@ -31,20 +32,21 @@ export default function Profile() @{
 }
 ```
 
-**`state('Jack')`** makes `name` a value the page watches. It's still a plain **`let`**: you read it as `name` and change it with `=`.
+`state('Jack')` makes `name` a value the page watches. Nothing else changes: you still read it as `name` and change it with `=`.
 
-## A plain variable isn't watched
+## An ordinary variable never updates the page
 
-A *plain variable* is one without `state()`. Here is `let cart = 0` as a jar beside a shop page. Press **Add to cart**.
+Below is a shop page. The jar beside it holds the number of bags in the cart, kept in an ordinary variable with no `state()`. Press **Add to cart** and watch both.
 
 <StateAnatomy wired={false} />
 
-The jar fills up, but the page still says 0. Nothing tells the page that `cart` changed.
+The page showed the variable's first value, 0, and stops there. The jar fills up, and the page still says 0.
 
-## Follow the wire
+## State updates every spot that shows it
 
-It is still a `let`, read as `cart` and changed with `cart++`. Before the page runs, Markless wires
-`cart` to every spot that shows it. Press **Add to cart** again.
+Here is the same shop with one change: `cart` is made with `state()`. Now a wire runs from the jar to each spot that shows the count. Markless laid those wires while building the page, before anyone opened it.
+
+Press **Add to cart** again.
 
 <StateAnatomy />
 
@@ -52,50 +54,145 @@ It is still a `let`, read as `cart` and changed with `cart++`. Before the page r
 - Only the handler you pressed runs.
 - The component function never runs again. It ran once, to set up the page.
 
-<Code steps={[{ label: "Change `'Ada'` to your own name, and press Switch user.", source: '(name =' }, { label: 'Add `<p>{name}</p>` under the heading, and press again. Both spots follow.', source: '<p>{name}</p>' }, { label: "Try breaking it: change `state('Jack')` to a plain `'Jack'`. The build stops, because a plain variable isn't watched.", fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' }]}>
-```tsrx title="profile.tsrx"
+<Code steps={[{ label: 'Press Add to cart. A bag leaves the shelf, and the badge, the count and the total change with it.', shows: '1' }, { label: 'Make each press add two bags: `cart += 2`.', source: 'cart += 2' }, { label: "Try breaking it: change `state(0)` to a plain `0`. The build stops, because the page would never show the change.", fails: 'MARKLESS_HANDLER_READS_RENDER_LOCAL' }]}>
+```tsrx title="cart.tsrx"
 import { state } from '@markless/core';
 
-export default function Profile() @{
-	let name = state('Jack');
+export default function Cart() @{
+	let cart = state(0);
 
-	<section>
-		<h2>Hello, {name}</h2>
-		<button onClick={() => (name = 'Ada')}>
-			Switch user
+	<section class="beanshop" style={'--n:' + cart}>
+		<header>
+			Beanshop
+			<span class="basket">
+				<b hidden={cart === 0}>{cart}</b>
+			</span>
+		</header>
+		<p>House blend · 250 g · $14</p>
+		<div class="shelf"></div>
+		<p>In your cart: {cart}</p>
+		<p>Total: ${cart * 14}</p>
+		<button
+			disabled={cart >= 6}
+			onClick={() => cart++}
+		>
+			Add to cart
 		</button>
 	</section>
 }
 ```
+```css title="style.css"
+.beanshop {
+	display: grid;
+	gap: 0.5rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.beanshop header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding-right: 0.6rem;
+	font-weight: 700;
+}
+
+.beanshop .basket {
+	position: relative;
+	width: 3rem;
+	height: 3rem;
+	background: url(/examples/ink/basket.svg);
+}
+
+.beanshop .basket b {
+	position: absolute;
+	top: -0.2em;
+	right: -0.5em;
+	min-width: 1.5em;
+	border-radius: 1em;
+	background: #ffd84d;
+	color: #2d2a24;
+	font-size: 0.75rem;
+	text-align: center;
+}
+
+/* One bag leaves for each one in the cart. */
+.beanshop .shelf {
+	height: 4.1rem;
+	background: url(/examples/ink/shelf.svg)
+		0 100% / 100% 1.3rem no-repeat;
+}
+
+.beanshop .shelf::before {
+	--left: max(6 - var(--n), 0);
+	--slot: calc(100% / max(var(--left), 1));
+	content: '';
+	display: block;
+	width: calc(var(--left) * 100% / 6);
+	height: 3rem;
+	background: url(/examples/ink/bag.svg) repeat-x;
+	background-size: var(--slot) 100%;
+}
+
+.beanshop p {
+	margin: 0;
+}
+
+.beanshop button {
+	padding: 0.5em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.beanshop button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+```
 </Code>
 
-<Collapsible sprite="star-badge" summary="How do existing tools handle this?">
+<Collapsible sprite="balance" summary="How is this different from setters and signals?">
 
-Most tools make you change a value in a special way: through a setter, then they run your whole
-component again and compare, or through a `.value` container they can watch.
+Setters, as in React's `useState`, run your whole component again and compare the result with what's on the page. Signals skip that: a write goes straight to the spots that read it. But they find those spots while the code runs, by recording every read, which is why you read through `.value` or a function call.
 
-Markless keeps `name` a plain `let`. You write `name = 'Ada'`, your component never runs again,
-and the change goes straight to the spots that show it.
+Markless gives you the same fine-grained updates and works out the spots at compile time. Each `state()` becomes a node in a graph, and each spot that reads it becomes a subscription written into the build. A write marks its node as changed and updates only the spots subscribed to it. Nothing is tracked while the page runs, so `name` can stay a plain `let`.
+
+[The state graph](/how-it-works/state-graph) shows the graph being built.
 
 </Collapsible>
 
 ## Numbers, text and true/false change with any assignment
 
-`seconds += 10`, `count++`, `count--` and `playing = !playing` all count. So does any string method on the right of the `=`, like `name = name.trim()`.
+Any assignment counts: adding, counting up or down, flipping true to false, or changing text. The player below skips ahead with `seconds += 10` and pauses with `playing = !playing`.
 
-<Code steps={[{ label: 'Press Skip 10s twice.', shows: '20s, paused' }, { label: 'Add a Back 10s button that runs `seconds -= 10`.', source: 'seconds -= 10' }, { label: 'Show `{playing}` on its own line, and press Play or pause.', source: '{playing}</' }]}>
+<Code steps={[{ label: 'Press Skip 10s twice.', presses: 'Skip 10s', times: 2 }, { label: 'Add a Back 10s button that runs `seconds -= 10`.', source: 'seconds -= 10' }, { label: 'Show `{playing}` on its own line, and press Play or pause.', source: '{playing}</' }]}>
 ```tsrx title="player.tsrx"
 import { state } from '@markless/core';
 
 export default function Player() @{
 	let seconds = state(0);
 	let playing = state(false);
+	let timerId = state(0);
+	const tick = () => seconds++;
 
-	<section>
+	function toggle() {
+		playing = !playing;
+		clearInterval(timerId);
+		if (playing) {
+			timerId = window.setInterval(tick, 1000);
+		}
+	}
+
+	<section class="player">
+		<div class={playing ? 'disc spin' : 'disc'} />
+		<progress value={seconds} max="100" />
 		<p>
 			{seconds}s, {playing ? 'playing' : 'paused'}
 		</p>
-		<button onClick={() => (playing = !playing)}>
+		<button onClick={toggle}>
 			Play or pause
 		</button>
 		<button onClick={() => (seconds += 10)}>
@@ -104,28 +201,161 @@ export default function Player() @{
 	</section>
 }
 ```
+```css title="style.css"
+.player {
+	display: grid;
+	justify-items: center;
+	gap: 0.6rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.player .disc {
+	width: 7rem;
+	aspect-ratio: 1;
+	background: url(/examples/ink/state-record.svg);
+	animation: spin 2s linear infinite paused;
+}
+
+/* Pausing stops the record where it is. */
+.player .spin {
+	animation-play-state: running;
+}
+
+@keyframes spin {
+	to {
+		rotate: 1turn;
+	}
+}
+
+.player progress {
+	appearance: none;
+	width: 100%;
+	height: 0.6rem;
+	border: 2px solid;
+	border-radius: 1em;
+	background: none;
+	overflow: hidden;
+}
+
+.player progress::-webkit-progress-bar {
+	background: none;
+}
+
+.player progress::-webkit-progress-value {
+	background: #ffd84d;
+	border-radius: 1em;
+}
+
+.player progress::-moz-progress-bar {
+	background: #ffd84d;
+	border-radius: 1em;
+}
+
+.player p {
+	margin: 0;
+}
+
+.player button {
+	width: 100%;
+	padding: 0.4em 1em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+```
 </Code>
 
 ## An object changes field by field
 
 Put an object in `state()` and change one field with a plain assignment. `person.age++` updates the spots that show `age`. The spots that show `name` stay as they are.
 
-<IdCardAnatomy />
+The card below is one object with a name and an age. Press **Go undercover**, then Birthday: each press rewrites only its own line.
 
-<Code steps={[{ label: 'Press Birthday.', shows: 'Age 25' }, { label: "Add a Rename button that runs `person.name = 'Ada'`.", source: "person.name = 'Ada'" }, { label: 'Add `<p>{person.name} is {person.age}</p>`, and press Birthday again.', source: '<p>{person.name} is {person.age}</p>' }]}>
+<ObjectAnatomy variant="alias-two" />
+
+<Code steps={[{ label: 'Press 20 years later a few times. Sam grows up and grows old; the name is never touched.', shows: 'Age 48' }, { label: "Add a Rename button that runs `person.name = 'Ada'`.", source: "person.name = 'Ada'" }, { label: 'Add `<p>{person.name} is {person.age}</p>`, and press the button again.', source: '<p>{person.name} is {person.age}</p>' }]}>
 ```tsrx title="person.tsrx"
 import { state } from '@markless/core';
+import { motto } from './mottos.ts';
 
 export default function Person() @{
-	let person = state({ name: 'Jack', age: 24 });
+	let person = state({ name: 'Sam', age: 8 });
 
-	<section>
+	function later() {
+		person.age = (person.age + 20) % 100;
+	}
+	function photo() {
+		return `/examples/ink/sam-${person.age}.svg`;
+	}
+
+	<section class="agesim">
+		<h1>Age simulator</h1>
+		<img src={photo()} alt="" />
 		<h2>{person.name}</h2>
 		<p>Age {person.age}</p>
-		<button onClick={() => person.age++}>
-			Birthday
+		<q>{motto(person.age)}</q>
+		<button onClick={later}>
+			20 years later
 		</button>
 	</section>
+}
+```
+```ts title="mottos.ts"
+const mottos: Record<number, string> = {
+	8: 'I will be an astronaut',
+	28: 'It works on my machine',
+	48: 'I bought a standing desk',
+	68: 'Back in my day, we had jQuery',
+	88: 'Still 400 tabs open',
+};
+
+export function motto(age: number) {
+	return mottos[age];
+}
+```
+```css title="style.css"
+.agesim {
+	display: grid;
+	justify-items: center;
+	gap: 0.3rem;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+}
+
+.agesim h1 {
+	margin: 0;
+	font-size: 0.8rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+.agesim img {
+	width: 8rem;
+	aspect-ratio: 1;
+}
+
+.agesim h2,
+.agesim p,
+.agesim q {
+	margin: 0;
+}
+
+.agesim q {
+	min-height: 2.6em;
+	font-size: 0.9rem;
+}
+
+.agesim button {
+	padding: 0.4em 1em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
 }
 ```
 </Code>
@@ -140,47 +370,72 @@ let person = state({ name: 'Jack', address: { city: 'Austin' } });
 
 ## Replace the whole object, or change one field
 
-All three buttons below update the page. Pick the one that says what you mean: a new person, a copy with one change, or new values for some fields.
+All three buttons below update the page. Pick the one that says what you mean: a new hero, a copy with one change, or new values for some fields.
 
-<Code steps={[{ label: 'Press Copy older.', shows: 'Jack, 25' }, { label: 'Press Swap, then Assign.', shows: 'Bo, 36' }]}>
-```tsrx title="swap.tsrx"
+<Code steps={[{ label: 'Press Copy as mage. The name stays and the class changes.', shows: 'Jack the mage' }, { label: 'Press New hero, then Make healer. New hero replaces everything; Make healer assigns only the class.', shows: 'Zed the healer' }]}>
+```tsrx title="hero.tsrx"
 import { state } from '@markless/core';
 
-export default function Swap() @{
-	let person = state({ name: 'Jack', age: 24 });
+export default function Hero() @{
+	let hero = state({
+		name: 'Jack',
+		role: 'warrior',
+	});
 
-	<section>
-		<p>{person.name}, {person.age}</p>
-		<button
-			onClick={() =>
-				(person = { name: 'Ada', age: 36 })
-			}
-		>
-			Swap
-		</button>
-		<button
-			onClick={() =>
-				(person = {
-					...person,
-					age: person.age + 1,
-				})
-			}
-		>
-			Copy older
-		</button>
-		<button
-			onClick={() =>
-				Object.assign(person, { name: 'Bo' })
-			}
-		>
-			Assign
-		</button>
+	function reroll() {
+		hero = { name: 'Zed', role: 'rogue' };
+	}
+	function mage() {
+		hero = { ...hero, role: 'mage' };
+	}
+	function healer() {
+		Object.assign(hero, { role: 'healer' });
+	}
+
+	<section class="classpick">
+		<img
+			src={`/examples/ink/state-${hero.role}.svg`}
+			alt=""
+		/>
+		<p>{hero.name} the {hero.role}</p>
+		<button onClick={reroll}>New hero</button>
+		<button onClick={mage}>Copy as mage</button>
+		<button onClick={healer}>Make healer</button>
 	</section>
+}
+```
+```css title="style.css"
+.classpick {
+	display: grid;
+	justify-items: center;
+	gap: 0.5rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.classpick img {
+	width: 7rem;
+	aspect-ratio: 1;
+}
+
+.classpick p {
+	margin: 0;
+	font-weight: 700;
+}
+
+.classpick button {
+	width: 100%;
+	padding: 0.4em 1em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
 }
 ```
 </Code>
 
-<Collapsible sprite="star-badge" summary="Coming from React?">
+<Collapsible sprite="balance" summary="Coming from React?">
 
 You don't have to copy an object to change it. Changing it in place updates the page too.
 
@@ -197,9 +452,9 @@ let person = state<{ name: string; nickname?: string }>({ name: 'Jack' });
 <button onClick={() => (person.nickname = 'J')}>Nickname</button>
 ```
 
-## Fields you pull out stay live
+## Destructure state, and it still updates
 
-`const { name, age } = person` doesn't copy the values. `age` keeps reading the state, so the page shows the new age after a birthday.
+`const { name, age } = person` is ordinary destructuring, and it doesn't copy the values. `age` keeps reading the state, so the page shows the new age after a birthday.
 
 ```tsrx
 let person = state({ name: 'Jack', age: 24 });
@@ -211,124 +466,1428 @@ const { name, age } = person;
 
 ## An array changes with the methods you know
 
-Change an array in place, or replace it with a new one. Both update the page.
+Change an array in place with `push`, `sort`, `splice` and [the rest of its methods](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array#instance_methods), or replace it with a new one. Both update the page.
 
-- **Change it in place:** `push`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`, `fill`, `copyWithin`, `songs[0] = 'Milestones'`, `songs.length = 1`.
-- **Replace it:** `songs = songs.filter(...)`, `songs = [...songs, 'Milestones']`, `songs = songs.toSorted()`.
+The rack below holds an array of letter tiles that spells STOP. Press **reverse** and it spells POTS.
 
-<JCardAnatomy />
+<TilesAnatomy />
 
-<Code steps={[{ label: 'Press Add, then Reverse.', shows: 'Freddie, Blue in Green, So What' }, { label: 'Add a Sort button that runs `songs.sort()`.', source: 'songs.sort()' }, { label: 'Add a Clear button that runs `songs = []`.', source: 'songs = []' }]}>
-```tsrx title="playlist.tsrx"
+The hand of cards below is an array too. Draw puts a card on the end with `push`, Discard takes the last one off with `pop`, and Reverse turns the hand round. The [`@for` block](/concepts/lists) draws one card for each item.
+
+<Code steps={[{ label: 'Press Draw. A fourth card lands at the end of your hand.', shows: '4 cards' }, { label: 'Add a Sort button that runs `glide(() => hand.sort())`.', source: 'hand.sort()' }, { label: 'Discard from the front instead: change `hand.pop()` to `hand.shift()`.', source: 'hand.shift()' }]}>
+```tsrx title="hand.tsrx"
 import { state } from '@markless/core';
+import { glide } from './glide.ts';
 
-export default function Playlist() @{
-	let songs = state(['So What', 'Blue in Green']);
+const deck = [
+	'7♠', 'Q♥', '3♣', 'A♦', '9♠', 'K♥', '5♣', '2♦',
+];
 
-	<section>
-		<p>{songs.join(', ')}</p>
-		<p>{songs.length} songs</p>
-		<button onClick={() => songs.push('Freddie')}>
-			Add
+export default function Hand() @{
+	let hand = state(['7♠', 'Q♥', '3♣']);
+
+	function draw() {
+		const card = deck.find(
+			(c) => !hand.includes(c),
+		);
+		if (card && hand.length < 6) {
+			hand.push(card);
+		}
+	}
+
+	<section class="hand">
+		<p>{hand.length} cards</p>
+		<ul>
+			@for (const card of hand; key card) {
+				<li>{card}</li>
+			}
+		</ul>
+		<button
+			onClick={() => glide(draw)}
+			disabled={hand.length === 6}
+		>
+			Draw
 		</button>
-		<button onClick={() => songs.pop()}>
-			Remove last
+		<button
+			onClick={() => glide(() => hand.pop())}
+			disabled={hand.length === 0}
+		>
+			Discard
 		</button>
-		<button onClick={() => songs.reverse()}>
+		<button
+			onClick={() => glide(() => hand.reverse())}
+		>
 			Reverse
 		</button>
 	</section>
 }
 ```
-</Code>
+```ts title="glide.ts"
+// Runs a change as a view transition: the browser
+// animates from the old page to the new one.
+export function glide(change: () => void) {
+	if (document.startViewTransition) {
+		// A quick second press skips this one: fine.
+		document
+			.startViewTransition(change)
+			.ready.catch(() => {});
+	} else {
+		change();
+	}
+}
+```
+```css title="style.css"
+.hand {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.4rem;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
 
-## Objects inside an array change like any object
+.hand p,
+.hand ul {
+	grid-column: span 3;
+	margin: 0;
+}
 
-Find the object and change its field: `chores[0].done = true`, a `for` loop, or `forEach` all update the page.
+.hand ul {
+	position: relative;
+	height: 8rem;
+	padding: 0;
+	list-style: none;
+}
 
-<Code steps={[{ label: 'Press Do everything.', shows: 'Water plants: done' }, { label: 'Make the button flip only the first chore: `chores[0].done = !chores[0].done`.', source: 'chores[0].done = !chores[0].done' }]}>
-```tsrx title="chores.tsrx"
-import { state } from '@markless/core';
+.hand li {
+	position: absolute;
+	top: 1.75rem;
+	left: calc(50% - 1.7rem);
+	width: 3.4rem;
+	height: 4.8rem;
+	box-sizing: border-box;
+	padding-top: 1.5rem;
+	border: 1px solid #0002;
+	border-radius: 0.4rem;
+	background: #fffdf8;
+	box-shadow: 0 1px 2px #0002, 0 4px 10px #0002;
+	color: #23262d;
+	font-size: 1.6rem;
+	font-weight: 700;
+	line-height: 1;
+	font-variant-emoji: emoji;
+}
 
-export default function Chores() @{
-	let chores = state([
-		{ id: 1, text: 'Water plants', done: false },
-		{ id: 2, text: 'Take out bins', done: false },
-	]);
+/* The first letter is the rank, in the corner. */
+.hand li::first-letter {
+	float: left;
+	margin: -1.2rem -0.9rem 0 0.3rem;
+	font-size: 0.9rem;
+	font-variant-emoji: text;
+}
 
-	<section>
-		<p>
-			{chores[0].text}:
-			{chores[0].done ? ' done' : ' to do'}
-		</p>
-		<button
-			onClick={() =>
-				chores.forEach((c) => (c.done = true))
-			}
-		>
-			Do everything
-		</button>
-	</section>
+.hand button {
+	padding: 0.4em 0;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.hand button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+```
+```css title="fan.css"
+/* Each card turns round a point far below,
+   9deg from its neighbour. */
+.hand li {
+	transform-origin: 50% 220%;
+	rotate: calc(
+		(sibling-index() - (sibling-count() + 1) / 2)
+		* 9deg
+	);
+	transition: transform 0.2s;
+	view-transition-name: match-element;
+
+	&:nth-child(1) { view-transition-class: s1; }
+	&:nth-child(2) { view-transition-class: s2; }
+	&:nth-child(3) { view-transition-class: s3; }
+	&:nth-child(4) { view-transition-class: s4; }
+	&:nth-child(5) { view-transition-class: s5; }
+	&:nth-child(6) { view-transition-class: s6; }
+}
+
+.hand li:hover {
+	transform: translateY(-1.4rem);
+}
+
+/* Keeps the hover while the card lifts away. */
+.hand li:hover::after {
+	content: '';
+	position: absolute;
+	inset: 0 0 -2rem;
+}
+
+/* In a view transition each card is a snapshot;
+   the page itself stays put. */
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+
+/* Cards keep their old overlap until they meet
+   in the middle, then take their new one. */
+::view-transition {
+	animation: restack 0.45s;
+}
+
+@keyframes restack {
+	0%, 29% { --restack: 0; }
+	30%, 100% { --restack: 1; }
+}
+
+::view-transition-group(*.s1) { --z: 1; }
+::view-transition-group(*.s2) { --z: 2; }
+::view-transition-group(*.s3) { --z: 3; }
+::view-transition-group(*.s4) { --z: 4; }
+::view-transition-group(*.s5) { --z: 5; }
+::view-transition-group(*.s6) { --z: 6; }
+
+::view-transition-group(*) {
+	animation-duration: 0.45s;
+	z-index: calc(var(--z, 0) * var(--restack, 1));
+}
+
+::view-transition-new(*):only-child {
+	animation: deal 0.45s ease-out;
+}
+
+::view-transition-old(*):only-child {
+	animation: discard 0.35s ease-in forwards;
+}
+
+@keyframes deal {
+	0%, 30% { opacity: 0; translate: 1rem -6rem; }
+	45% { opacity: 1; }
+}
+
+@keyframes discard {
+	to { opacity: 0; translate: 0 3rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hand li,
+	::view-transition,
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		transition: none;
+		animation: none;
+	}
 }
 ```
 </Code>
 
-To show every chore, not only the first, see [Lists](/concepts/lists).
+## Change one item in an array
+
+Tonight's seats arrive as an array of objects in `tonight.ts`, each with an `id`, whether it is `sold`, and whether you have `picked` it. `state(tonight)` makes that array the component's state. The `@for` block draws one seat for each item. A seat's own button changes only that item: `seat.picked = !seat.picked`. A loop that clears your seats works too.
+
+<Code steps={[{ label: 'Pick A2 and B4. Only those two seats and the price line change.', shows: '2 seats · $24' }, { label: 'Pick B1 for a friend with a button that runs `seats[4].picked = true`.', source: 'seats[4].picked = true' }, { label: 'Let Clear my seats free the sold seats too: in its loop, add `s.sold = false`.', source: 's.sold = false' }]}>
+```tsrx title="seats.tsrx"
+import { state } from '@markless/core';
+import { tonight } from './tonight.ts';
+
+export default function Seats() @{
+	let seats = state(tonight);
+
+	function count() {
+		return seats.filter((s) => s.picked).length;
+	}
+	function summary() {
+		const n = count();
+		const word = n === 1 ? 'seat' : 'seats';
+		return `${n} ${word} · $${n * 12}`;
+	}
+	function clear() {
+		for (const s of seats) s.picked = false;
+	}
+
+	<section class="seats">
+		<p class="screen">Screen</p>
+		<div>
+			@for (const seat of seats; key seat.id) {
+				<button
+					disabled={seat.sold}
+					aria-pressed={seat.picked}
+					onClick={() =>
+						(seat.picked = !seat.picked)}
+				>
+					{seat.id}
+				</button>
+			}
+		</div>
+		<ul class="key">
+			<li>Free</li>
+			<li class="yours">Yours</li>
+			<li class="sold">Sold</li>
+		</ul>
+		<p>{summary()}</p>
+		<button
+			disabled={count() === 0}
+			onClick={clear}
+		>
+			Clear my seats
+		</button>
+	</section>
+}
+```
+```ts title="tonight.ts"
+// Tonight's seats, as the box office sends them.
+export const tonight = [
+	{ id: 'A1', sold: false, picked: false },
+	{ id: 'A2', sold: false, picked: false },
+	{ id: 'A3', sold: true, picked: false },
+	{ id: 'A4', sold: false, picked: false },
+	{ id: 'B1', sold: false, picked: false },
+	{ id: 'B2', sold: true, picked: false },
+	{ id: 'B3', sold: false, picked: false },
+	{ id: 'B4', sold: false, picked: false },
+];
+```
+```css title="style.css"
+.seats {
+	display: grid;
+	gap: 0.7rem;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
+
+.seats p {
+	margin: 0;
+	font-weight: 700;
+}
+
+/* The screen wraps round the room. */
+.seats .screen {
+	margin: 0 0.6rem 0.5rem;
+	padding: 0.55rem 0 0 0.4em;
+	border-top: 2px solid;
+	border-radius: 50% 50% 0 0 / 0.8rem 0.8rem 0 0;
+	font-size: 0.65rem;
+	font-weight: 400;
+	letter-spacing: 0.4em;
+	text-transform: uppercase;
+}
+
+/* Two seats, the aisle, two seats. */
+.seats div {
+	display: grid;
+	grid-template-columns: 1fr 1fr 0.7rem 1fr 1fr;
+	gap: 0.9rem 0.75rem;
+	justify-self: center;
+	width: 100%;
+	max-width: 13rem;
+	padding: 0 0.6rem;
+	box-sizing: border-box;
+}
+
+.seats div button:nth-child(4n + 3) {
+	grid-column-start: 4;
+}
+
+/* Backrest on top, a seam, the cushion below. */
+.seats div button {
+	position: relative;
+	height: 2.7rem;
+	padding: 0 0 0.9rem;
+	border-radius: 10px 10px 5px 5px;
+	background: linear-gradient(currentColor 0 0)
+		50% 68% / 76% 2px no-repeat;
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+/* The armrests. */
+.seats div button::before,
+.seats div button::after {
+	content: '';
+	position: absolute;
+	bottom: -2px;
+	width: 4px;
+	height: 1.3rem;
+	border: 2px solid;
+	border-radius: 4px 4px 2px 2px;
+}
+
+.seats div button::before {
+	left: -9px;
+}
+
+.seats div button::after {
+	right: -9px;
+}
+
+.seats [aria-pressed='true'] {
+	background-color: #ffd84d;
+	color: #2d2a24;
+}
+
+.seats [aria-pressed='true']::before,
+.seats [aria-pressed='true']::after {
+	background: #ffd84d;
+}
+
+/* A sold seat is hatched and cannot be picked. */
+.seats div button:disabled {
+	background: repeating-linear-gradient(
+		-45deg,
+		currentColor 0 1px,
+		transparent 1px 5px
+	);
+	opacity: 0.4;
+	cursor: default;
+}
+
+.seats div button:focus-visible {
+	outline: 2px solid;
+	outline-offset: 2px;
+}
+
+/* The key: a small seat in each state. */
+.seats .key {
+	display: flex;
+	justify-content: center;
+	gap: 0.9rem;
+	margin: 0;
+	padding: 0;
+	font-size: 0.7rem;
+	list-style: none;
+}
+
+.seats .key li {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	margin: 0;
+}
+
+.seats .key li::before {
+	content: '';
+	box-sizing: border-box;
+	width: 0.8rem;
+	height: 0.9rem;
+	border: 2px solid;
+	border-radius: 4px 4px 2px 2px;
+}
+
+.seats .key .yours::before {
+	border-color: #2d2a24;
+	background: #ffd84d;
+}
+
+.seats .key .sold::before {
+	background: repeating-linear-gradient(
+		-45deg,
+		currentColor 0 1px,
+		transparent 1px 4px
+	);
+	opacity: 0.4;
+}
+
+.seats button {
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.seats > button {
+	padding: 0.4em;
+}
+
+.seats > button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+```
+</Code>
+
+Each seat is written once, inside `@for`. [Lists](/concepts/lists) covers `@for` and its `key` in full.
 
 ## A Map updates on set and delete
 
-Put a `Map` in `state()`. `votes.get(...)`, `votes.has(...)` and `votes.size` update after `votes.set(...)`, `votes.delete(...)` and `votes.clear()`.
+A [`Map`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map) is JavaScript's built-in lookup table: each key has one value. Put one in `state()`, and everything that reads it updates when you `set`, `delete` or `clear`.
 
-<Code steps={[{ label: 'Press Add sushi.', shows: 'Dishes: 3' }, { label: "Add a Remove tacos button that runs `votes.delete('tacos')`.", source: "votes.delete('tacos')" }, { label: "Show `{votes.has('sushi') ? 'yes' : 'no'}`, and press Add sushi.", source: "votes.has('sushi')" }]}>
-```tsrx title="poll.tsrx"
+The vending machine below keeps its stock in one: each slot code holds a snack and how many are left. Buying one sets a lower count, and buying the last one deletes the slot. The snack drops into the tray; push the flap to take it.
+
+<Code steps={[{ label: 'Buy the last cookie in A2. The slot is deleted, and the stocked count drops to 5.', shows: 'Slots stocked: 5' }, { label: "Restock A2: add a button that runs `stock.set('A2', { snack: 'cookie', left: 3 })`.", source: "stock.set('A2'" }, { label: 'The owner empties it for the night: add a button that runs `stock.clear()`.', source: 'stock.clear()' }]}>
+```tsrx title="vending.tsrx"
 import { state } from '@markless/core';
+import { SLOTS, START } from './machine.ts';
+import { drop, take } from './drop.ts';
 
-export default function Poll() @{
-	let votes = state(
-		new Map([
-			['pizza', 2],
-			['tacos', 1],
-		]),
-	);
-	function vote(dish: string) {
-		votes.set(dish, (votes.get(dish) ?? 0) + 1);
+export default function Vending() @{
+	let stock = state(new Map(START));
+	let screen = state('Pick a snack');
+	const push = () => (screen = take());
+
+	function buy(slot: string) {
+		drop(slot);
+		const item = stock.get(slot);
+		if (!item) {
+			screen = slot + ' is empty';
+		} else if (item.left === 1) {
+			screen = 'Last one! ' + item.snack;
+			stock.delete(slot);
+		} else {
+			screen = 'Enjoy! ' + item.snack;
+			const left = item.left - 1;
+			stock.set(slot, { ...item, left });
+		}
 	}
 
-	<section>
-		<p>Pizza: {votes.get('pizza')}</p>
-		<p>Dishes: {votes.size}</p>
-		<button onClick={() => vote('pizza')}>
-			Vote pizza
+	<section class="vink">
+		<p class="screen">{screen}</p>
+		@for (const slot of SLOTS; key slot) {
+			<button
+				aria-describedby={slot}
+				onClick={() => buy(slot)}
+			>
+				{slot}
+			</button>
+		}
+		@for (const [at, item] of stock; key at) {
+			<i
+				id={at}
+				data-snack={item.snack}
+				data-left={item.left}
+			>
+				{item.snack}, {item.left} left
+			</i>
+		}
+		<div class="tray" />
+		<button class="flap" onClick={push}>
+			PUSH
 		</button>
-		<button onClick={() => votes.set('sushi', 1)}>
-			Add sushi
-		</button>
+		<p>Slots stocked: {stock.size}</p>
 	</section>
+}
+```
+```ts title="machine.ts"
+export const SLOTS = [
+	'A1', 'A2', 'B1', 'B2', 'C1', 'C2',
+];
+
+type Item = { snack: string; left: number };
+
+// What the delivery driver loaded this morning.
+export const START: [string, Item][] = [
+	['A1', { snack: 'chocolate', left: 3 }],
+	['A2', { snack: 'cookie', left: 1 }],
+	['B1', { snack: 'crisps', left: 2 }],
+	['B2', { snack: 'doughnut', left: 3 }],
+	['C1', { snack: 'sweet', left: 2 }],
+	['C2', { snack: 'can', left: 1 }],
+];
+```
+```ts title="drop.ts"
+// The moving parts: falls, the coil, the flap.
+const G = 3000; // px per second², lively
+const KEEP = 0.42; // speed a bounce keeps
+const IN = 'cubic-bezier(.33, 0, .67, .33)';
+const OUT = 'cubic-bezier(.33, .67, .67, 1)';
+const SPRING = 'cubic-bezier(.3, 1.5, .6, 1)';
+const LEAVE = {
+	duration: 450,
+	delay: 200,
+	fill: 'forwards',
+} as const;;
+
+const calm = () =>
+	matchMedia('(prefers-reduced-motion: reduce)')
+		.matches;
+const css = (el: Element) => getComputedStyle(el);
+const rem = (n: number) =>
+	n * parseFloat(css(document.body).fontSize);
+const find = (selector: string) =>
+	document.querySelectorAll<HTMLElement>(
+		'.vink ' + selector,
+	);
+
+// The front snack of a slot drops into the tray.
+export function drop(slot: string) {
+	const row = document.getElementById(slot);
+	if (!row) return;
+	const snack = document.createElement('b');
+	snack.dataset.snack = row.dataset.snack;
+	find('.tray')[0]!.append(snack);
+	requestAnimationFrame(() => step(slot));
+	if (calm()) return;
+	const a = row.getBoundingClientRect();
+	const b = snack.getBoundingClientRect();
+	const x = a.x + rem(1.4) - b.x - b.width / 2;
+	const y = a.y + rem(2.75) - b.y - b.height / 2;
+	fall(snack, x, y);
+}
+
+// Free fall, then bounces that lose height.
+function fall(el: Element, x: number, y: number) {
+	const rest =
+		parseFloat(css(el).rotate) || 0;
+	const keys: Keyframe[] = [];
+	let t = 0;
+	function at(dt: number, dy: number, turn = 0) {
+		t += dt;
+		keys.push({
+			offset: t,
+			easing: dy ? IN : OUT,
+			translate: `0 ${dy}px`,
+			rotate: `${rest + turn}deg`,
+		});
+	}
+	let h = -y;
+	at(0, y, -rest);
+	at(0.14, y, -rest - 14);
+	at(Math.sqrt((2 * h) / G), 0, 16);
+	let turn = -7;
+	while ((h *= KEEP ** 2) > 1) {
+		const up = Math.sqrt((2 * h) / G);
+		at(up, -h, turn);
+		at(up, 0, (turn /= -2));
+	}
+	at(0.06, 0);
+	const [, tip, land] = keys;
+	for (const key of keys) key.offset! /= t;
+	el.animate(keys, t * 1000);
+	const away = `translateX(${x}px)`;
+	el.animate(
+		[
+			{ transform: away },
+			{ transform: away, offset: tip!.offset },
+			{ transform: 'none', offset: land!.offset },
+		],
+		t * 1000,
+	);
+}
+
+// What is left on the coil moves up one place.
+function step(slot: string) {
+	const row = document.getElementById(slot);
+	if (!row || calm()) return;
+	const from = `${rem(0.75)}px ${rem(-0.25)}px`;
+	row.animate(
+		{ translate: [from, '0 0'] },
+		{ duration: 320, easing: SPRING },
+	);
+}
+
+// The flap swings in and you take what is there.
+export function take() {
+	const got = find('.tray b:not([data-taken])');
+	for (const snack of got) {
+		snack.dataset.taken = '';
+		if (calm()) snack.remove();
+		else
+			snack
+				.animate(
+					{
+						translate: ['0 0', '0 2.5rem'],
+						scale: [1, 1.8],
+						opacity: [1, 0],
+					},
+					LEAVE,
+				)
+				.finished.then(() => snack.remove());
+	}
+	const n = got.length;
+	const arc = n
+		? [0, -80, -80, 0]
+		: [0, -25, -8, 0];
+	if (!calm())
+		find('.flap')[0]!.animate(
+			{ rotate: arc.map((d) => `x ${d}deg`) },
+			n ? 900 : 450,
+		);
+	if (!n) return 'Nothing here';
+	return `Took ${n} snack${n > 1 ? 's' : ''}`;
+}
+```
+```css title="style.css"
+/* The drawn cabinet; slots fill its glass. */
+.vink {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(2, 4.4rem);
+	grid-auto-rows: 4.8rem;
+	width: 16rem;
+	height: 26rem;
+	margin: 0 auto;
+	padding: 4rem 0 0 2rem;
+	box-sizing: border-box;
+	background: top / 16rem no-repeat
+		url(/examples/ink/vending-machine.svg);
+	perspective: 30rem;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+.vink p {
+	position: absolute;
+	inset: auto 0 0;
+	margin: 0;
+	font-weight: 700;
+	text-align: center;
+}
+
+.vink .screen {
+	inset: 1.4rem auto auto 1.8rem;
+	width: 12.4rem;
+	color: #2d2a24;
+	font-size: 0.85rem;
+	line-height: 1.9rem;
+}
+
+/* An empty slot is muted: nothing to buy. */
+.vink button {
+	position: relative;
+	display: flex;
+	padding: 0.15rem 0.3rem;
+	border: none;
+	border-radius: 6px;
+	background: none;
+	color: color-mix(in oklch, currentColor 40%,
+		#0000);
+	font: inherit;
+	font-size: 0.7rem;
+	cursor: not-allowed;
+}
+
+.vink button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: -2px;
+}
+
+/* A stocked slot: the whole cell buys. */
+.vink [aria-describedby='A1']:has(~ #A1),
+.vink [aria-describedby='A2']:has(~ #A2),
+.vink [aria-describedby='B1']:has(~ #B1),
+.vink [aria-describedby='B2']:has(~ #B2),
+.vink [aria-describedby='C1']:has(~ #C1),
+.vink [aria-describedby='C2']:has(~ #C2) {
+	--stocked: 1;
+	color: inherit;
+	cursor: pointer;
+}
+
+/* The wash tints the coil, not hides it. */
+.vink button::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: url(/examples/ink/vending-press.svg)
+		0 0 / 100% 100% no-repeat;
+	mix-blend-mode: multiply;
+	opacity: 0;
+}
+.dark .vink button::before {
+	mix-blend-mode: normal;
+}
+
+.vink button:hover::before,
+.vink button:focus-visible::before {
+	opacity: calc(var(--stocked, 0) * 0.8);
+}
+
+.vink button:hover,
+.vink button:focus-visible {
+	font-weight: 800;
+}
+
+/* Pointing at a slot lifts its front snack. */
+.vink [aria-describedby='A1']:hover ~ #A1,
+.vink [aria-describedby='A2']:hover ~ #A2,
+.vink [aria-describedby='B1']:hover ~ #B1,
+.vink [aria-describedby='B2']:hover ~ #B2,
+.vink [aria-describedby='C1']:hover ~ #C1,
+.vink [aria-describedby='C2']:hover ~ #C2,
+.vink [aria-describedby=A1]:focus-visible ~ #A1,
+.vink [aria-describedby=A2]:focus-visible ~ #A2,
+.vink [aria-describedby=B1]:focus-visible ~ #B1,
+.vink [aria-describedby=B2]:focus-visible ~ #B2,
+.vink [aria-describedby=C1]:focus-visible ~ #C1,
+.vink [aria-describedby=C2]:focus-visible ~ #C2 {
+	--lift: 1;
+}
+
+/* Pressing sinks it a touch. */
+.vink button:active ~ i {
+	--press: 1;
+}
+
+/* A slot code names its shelf and column. */
+.vink i {
+	position: absolute;
+	width: 4.4rem;
+	height: 4.4rem;
+	font-size: 0;
+	pointer-events: none;
+}
+.vink [id^='A'] { top: 4rem; }
+.vink [id^='B'] { top: 8.8rem; }
+.vink [id^='C'] { top: 13.6rem; }
+.vink [id$='1'] { left: 2rem; }
+.vink [id$='2'] { left: 6.4rem; }
+
+/* Up to two more snacks queue behind. */
+.vink i {
+	background-repeat: no-repeat;
+	background-size: 2.6rem;
+	background-position: 0.85rem 1.2rem,
+		1.6rem 0.95rem;
+}
+.vink [data-left='2'] {
+	background-position: 0.85rem 1.2rem, 0 9rem;
+}
+.vink i[data-left='1'] {
+	background-size: 0;
+}
+
+.vink i::before {
+	--up: calc(var(--press, 0) * 0.4rem - 0.3rem);
+	content: '';
+	position: absolute;
+	top: 1.45rem;
+	left: 0.1rem;
+	width: 2.6rem;
+	height: 2.6rem;
+	background: 0 0 / contain no-repeat;
+	translate: 0 calc(var(--lift, 0) * var(--up));
+	rotate: calc(var(--lift, 0) * -7deg);
+	transition: translate 0.15s, rotate 0.15s;
+}
+
+/* Bought snacks lie behind the flap. */
+.vink .tray {
+	position: absolute;
+	inset: 19rem auto auto 2.6rem;
+	display: flex;
+	flex-wrap: wrap-reverse;
+	justify-content: center;
+	width: 7.8rem;
+	height: 2.2rem;
+	pointer-events: none;
+}
+
+.vink .tray b {
+	z-index: 1;
+	flex: none;
+	width: 1.9rem;
+	height: 1.9rem;
+	margin: 0 -0.3rem;
+	background: 0 0 / contain no-repeat;
+	rotate: -12deg;
+}
+.vink .tray b:nth-child(even) { rotate: 80deg; }
+.vink .tray b:nth-child(3n) { rotate: 14deg; }
+
+/* On the way out, toward you. */
+.vink .tray [data-taken] {
+	z-index: 3;
+}
+
+.vink .flap {
+	position: absolute;
+	inset: 20.6rem auto auto 2.2rem;
+	z-index: 2;
+	justify-content: center;
+	align-items: center;
+	width: 8.4rem;
+	height: 1.4rem;
+	padding: 0;
+	background: 0 0 / 100% 100% no-repeat
+		url(/examples/ink/vending-flap.svg);
+	color: inherit;
+	font-size: 0.75rem;
+	letter-spacing: 0.3em;
+	cursor: pointer;
+	transform-origin: top;
+}
+
+.vink .flap:hover,
+.vink .flap:focus-visible {
+	background-image: url(
+		/examples/ink/vending-flap-pressed.svg
+	);
+	color: #2d2a24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.vink i::before {
+		transition: none;
+	}
+}
+
+.vink i[data-snack='chocolate'] {
+	background-image:
+		url(/examples/ink/vending-chocolate.svg),
+		url(/examples/ink/vending-chocolate.svg);
+}
+.vink b[data-snack='chocolate'],
+.vink [data-snack='chocolate']::before {
+	background-image:
+		url(/examples/ink/vending-chocolate.svg);
+}
+.vink i[data-snack='cookie'] {
+	background-image:
+		url(/examples/ink/vending-cookie.svg),
+		url(/examples/ink/vending-cookie.svg);
+}
+.vink b[data-snack='cookie'],
+.vink [data-snack='cookie']::before {
+	background-image:
+		url(/examples/ink/vending-cookie.svg);
+}
+.vink i[data-snack='crisps'] {
+	background-image:
+		url(/examples/ink/vending-crisps.svg),
+		url(/examples/ink/vending-crisps.svg);
+}
+.vink b[data-snack='crisps'],
+.vink [data-snack='crisps']::before {
+	background-image:
+		url(/examples/ink/vending-crisps.svg);
+}
+.vink i[data-snack='doughnut'] {
+	background-image:
+		url(/examples/ink/vending-doughnut.svg),
+		url(/examples/ink/vending-doughnut.svg);
+}
+.vink b[data-snack='doughnut'],
+.vink [data-snack='doughnut']::before {
+	background-image:
+		url(/examples/ink/vending-doughnut.svg);
+}
+.vink i[data-snack='sweet'] {
+	background-image:
+		url(/examples/ink/vending-sweet.svg),
+		url(/examples/ink/vending-sweet.svg);
+}
+.vink b[data-snack='sweet'],
+.vink [data-snack='sweet']::before {
+	background-image:
+		url(/examples/ink/vending-sweet.svg);
+}
+.vink i[data-snack='can'] {
+	background-image:
+		url(/examples/ink/vending-can.svg),
+		url(/examples/ink/vending-can.svg);
+}
+.vink b[data-snack='can'],
+.vink [data-snack='can']::before {
+	background-image:
+		url(/examples/ink/vending-can.svg);
 }
 ```
 </Code>
 
 ## A Set updates on add and delete
 
-A `Set` keeps one copy of each value, as it always does in JavaScript. `tags.has(...)` and `tags.size` update after `tags.add(...)` and `tags.delete(...)`.
+A [`Set`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Set) is JavaScript's built-in collection with no repeats: add a value twice and it keeps one. Put one in `state()`, and everything that reads it updates when you `add`, `delete` or `clear`.
 
-<Code steps={[{ label: 'Press Add bebop twice. The count stays at 2.', shows: 'Tags: 2' }, { label: 'Press Remove jazz.', shows: 'Jazz: no' }]}>
-```tsrx title="tags.tsrx"
-import { state } from '@markless/core';
+The gauntlet below holds its gems in one. Drag a gem on and it is added; drag a second gem of the same color and nothing changes, because the Set already has it. With all six in, Snap runs `clear()`.
 
-export default function Tags() @{
-	let tags = state(new Set(['jazz']));
+<Code steps={[{ label: 'Drag both reds onto the glove. Only one goes in: 1 of 6.', shows: '1 of 6' }, { label: 'Add a button that pops one out: `glove.delete(\'red\')`.', source: "glove.delete('red')" }]}>
+```tsrx title="glove.tsrx"
+import { element, state } from '@markless/core';
+import * as drag from './drag.ts';
+import * as gems from './gems.ts';
 
-	<section>
-		<p>Tags: {tags.size}</p>
-		<p>Jazz: {tags.has('jazz') ? 'yes' : 'no'}</p>
-		<button onClick={() => tags.add('bebop')}>
-			Add bebop
-		</button>
-		<button onClick={() => tags.delete('jazz')}>
-			Remove jazz
-		</button>
+export default function Gauntlet() @{
+	let glove = state(new Set<string>());
+	let pile = state(gems.PILE.slice());
+	const fist = element<HTMLDivElement>();
+	const seated = element<HTMLElement[]>();
+	const heap = element<HTMLDivElement>();
+
+	function place({ id, color }: gems.Gem) {
+		if (glove.has(color)) return gems.bounce();
+		glove.add(color);
+		pile = pile.filter((g) => g.id !== id);
+		gems.fly(seated);
+	}
+	function snap() {
+		glove.clear();
+		pile = gems.PILE.slice();
+	}
+
+	<section class="gauntlet">
+		<div el={fist} class="fist"
+			onDragOver={drag.over}
+			onDragLeave={drag.leave}
+			onDrop={(e) => drag.land(e, place)}
+		>
+			@for (const color of glove; key color) {
+				<i el={seated} class={color} />
+			}
+		</div>
+		<p>{glove.size} of 6</p>
+		<div el={heap} class="pile">
+			@for (const gem of pile; key gem.id) {
+				<button
+					class={gem.color}
+					aria-label={gem.color}
+					draggable="true"
+					onDragStart={(e) => drag.lift(e, gem)}
+					onClick={(e) => place(drag.tap(e, gem))}
+				/>
+			}
+		</div>
+		<button class="snap" disabled={glove.size < 6}
+			onClick={() =>
+				gems.snap(fist, seated, heap, snap)}
+		>Snap</button>
 	</section>
+}
+```
+```ts title="gems.ts"
+import { grip } from './drag.ts';
+
+export interface Gem {
+	id: number;
+	color: string;
+}
+
+// Nine gems, three colors twice.
+export const PILE: Gem[] = [
+	'red', 'blue', 'orange', 'green', 'red',
+	'purple', 'yellow', 'blue', 'green',
+].map((color, id) => ({ id, color }));
+
+const still = '(prefers-reduced-motion:reduce)';
+const calm = () => matchMedia(still).matches;
+const move = (x: number, y: number, more = '') =>
+	`translate(${x}px, ${y}px) ${more}`;
+
+// From `el`'s centre to the centre of `at`.
+function offset(el: HTMLElement, at: DOMRect) {
+	const { x, y, width, height } =
+		el.getBoundingClientRect();
+	return {
+		dx: at.x - x + (at.width - width) / 2,
+		dy: at.y - y + (at.height - height) / 2,
+	};
+}
+
+// A Set adds at the end: the new gem is last.
+export function fly(seated: HTMLElement[] = []) {
+	const gem = seated.at(-1);
+	const at = grip.start;
+	if (!gem || !at || calm()) return;
+	const { dx, dy } = offset(gem, at);
+	const k = at.width / gem.offsetWidth;
+	const half = `scale(${(k + 1) / 2})`;
+	const rise = dy / 2 - 40;
+	const flight = gem.animate(
+		[
+			{ transform: move(dx, dy, `scale(${k})`) },
+			{
+				transform: move(dx / 2, rise, half),
+				offset: 0.45,
+			},
+			{ transform: 'scale(1.12)', offset: 0.82 },
+			{ transform: 'none' },
+		],
+		{ duration: 420, easing: 'ease-out' },
+	);
+	flight.onfinish = () => glow(gem);
+}
+
+function glow(gem: HTMLElement) {
+	const color = getComputedStyle(gem)
+		.getPropertyValue('--glow');
+	const flare = `drop-shadow(0 0 1rem ${color})`;
+	gem.animate([{ filter: flare }, {}], {
+		duration: 700,
+		easing: 'ease-out',
+	});
+}
+
+export function bounce() {
+	const { from, start } = grip;
+	if (!from || !start || calm()) return;
+	const { dx, dy } = offset(from, start);
+	from.animate(
+		[
+			{ transform: move(dx, dy) },
+			{
+				transform: move(dx / 2, dy / 2 - 28),
+				offset: 0.55,
+			},
+			{
+				transform: move(0, 3, 'rotate(6deg)'),
+				offset: 0.85,
+			},
+			{ transform: 'none' },
+		],
+		{ duration: 480, easing: 'ease-out' },
+	);
+}
+
+// Seated gems burst where they sit, then the
+// pile refills with new ones.
+export async function vanish(
+	seated: HTMLElement[] = [],
+	heap: HTMLElement | undefined,
+	change: () => void,
+) {
+	if (!calm()) {
+		await Promise.all(seated.map(dust));
+	}
+	change();
+	heap?.classList.add('refill');
+}
+
+function dust(gem: HTMLElement, i: number) {
+	const color = getComputedStyle(gem)
+		.getPropertyValue('--glow');
+	const flare = `drop-shadow(0 0 9px ${color})`;
+	return gem.animate(
+		[
+			{},
+			{
+				transform: 'scale(1.35)',
+				filter: `brightness(1.8) ${flare}`,
+				offset: 0.3,
+			},
+			{
+				transform: 'translateY(-26px) scale(.3)',
+				filter: 'blur(4px)',
+				opacity: 0,
+			},
+		],
+		{
+			duration: 550,
+			delay: i * 60,
+			easing: 'ease-in',
+			fill: 'forwards',
+		},
+	).finished;
+}
+
+// Trial: the glove snaps first. To drop it, call
+// vanish without `fist` and delete to the end.
+const wait = (ms: number) =>
+	new Promise((done) => setTimeout(done, ms));
+const poses = [
+	['snap1', 140],
+	['snap2', 200],
+] as const;
+
+export async function snap(
+	fist: HTMLElement | undefined,
+	seated: HTMLElement[] = [],
+	heap: HTMLElement | undefined,
+	change: () => void,
+) {
+	if (fist && !calm()) {
+		for (const [pose, ms] of poses) {
+			fist.classList.add(pose);
+			await wait(ms);
+			fist.classList.remove(pose);
+		}
+	}
+	await vanish(seated, heap, change);
+}
+```
+```ts title="drag.ts"
+import type { Gem } from './gems.ts';
+
+// What is in hand; gems.ts reads it for motion.
+export const grip: {
+	gem?: Gem;
+	from?: HTMLElement;
+	start?: DOMRect;
+} = {};
+
+function pick(e: Event, gem: Gem) {
+	const from = e.currentTarget;
+	if (!(from instanceof HTMLElement)) return;
+	grip.gem = gem;
+	grip.from = from;
+	grip.start = from.getBoundingClientRect();
+}
+
+export function lift(e: DragEvent, gem: Gem) {
+	pick(e, gem);
+	e.dataTransfer?.setData('text', '');
+}
+export function tap(e: Event, gem: Gem) {
+	pick(e, gem);
+	return gem;
+}
+export function over(e: DragEvent) {
+	e.preventDefault();
+	mark(e, true);
+}
+export function leave(e: DragEvent) {
+	mark(e, false);
+}
+function mark(e: Event, on: boolean) {
+	const fist = e.currentTarget;
+	if (fist instanceof HTMLElement) {
+		fist.classList.toggle('over', on);
+	}
+}
+
+// The flight starts where the gem was let go.
+export function land(
+	e: DragEvent,
+	place: (gem: Gem) => void,
+) {
+	e.preventDefault();
+	leave(e);
+	const { gem, start } = grip;
+	if (!gem || !start) return;
+	const { width: w, height: h } = start;
+	const x = e.clientX - w / 2;
+	const y = e.clientY - h / 2;
+	grip.start = new DOMRect(x, y, w, h);
+	place(gem);
+}
+```
+```css title="style.css"
+.gauntlet {
+	display: grid;
+	justify-items: center;
+	gap: 0.6rem;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+.gauntlet p {
+	margin: 0;
+	font-weight: 700;
+}
+
+/* The drawn glove; gems sit on its sockets. */
+.gauntlet .fist {
+	position: relative;
+	width: 100%;
+	max-width: 19rem;
+	aspect-ratio: 246 / 292;
+	background: url(/examples/ink/glove.svg)
+		center / contain no-repeat;
+	transition: filter 0.2s, scale 0.2s;
+}
+
+/* A gem is held over it: the glove lights up. */
+.gauntlet .fist.over {
+	scale: 1.02;
+	filter: drop-shadow(0 0 0.7rem #ffd84d);
+}
+
+.gauntlet .fist i {
+	position: absolute;
+	width: 9.4%;
+	aspect-ratio: 36 / 44;
+	translate: -50% -50%;
+	background-color: transparent;
+	background-position: center;
+	background-size: contain;
+	background-repeat: no-repeat;
+	pointer-events: none;
+	filter: drop-shadow(0 0 0.35rem var(--glow));
+}
+
+.gauntlet .orange {
+	background-image:
+		url(/examples/ink/glove-gem-orange.svg);
+	--glow: #f5892a;
+	left: 22.5%;
+	top: 39.3%;
+}
+.gauntlet .red {
+	background-image:
+		url(/examples/ink/glove-gem-red.svg);
+	--glow: #e5484d;
+	left: 32.3%;
+	top: 36.5%;
+}
+.gauntlet .blue {
+	background-image:
+		url(/examples/ink/glove-gem-blue.svg);
+	--glow: #3e7bfa;
+	left: 42%;
+	top: 35.2%;
+}
+.gauntlet .purple {
+	background-image:
+		url(/examples/ink/glove-gem-purple.svg);
+	--glow: #9b5de5;
+	left: 52.2%;
+	top: 35.3%;
+}
+.gauntlet .green {
+	background-image:
+		url(/examples/ink/glove-gem-green.svg);
+	--glow: #36b866;
+	left: 72.9%;
+	top: 51.1%;
+}
+.gauntlet .yellow {
+	background-image:
+		url(/examples/ink/glove-gem-yellow.svg);
+	--glow: #ffc21a;
+	left: 42%;
+	top: 52%;
+}
+
+.gauntlet .fist .yellow {
+	width: 13.5%;
+}
+
+/* All six in: the whole set breathes. */
+.gauntlet .fist:has(i:nth-child(6)) i {
+	animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+	50% {
+		filter: drop-shadow(0 0 0.8rem var(--glow));
+	}
+}
+
+/* Trial: the snap poses, stacked behind the rest
+   pose at no size, so they load early. */
+.gauntlet .fist {
+	background-image:
+		url(/examples/ink/glove-snap-2.svg),
+		url(/examples/ink/glove-snap-1.svg),
+		url(/examples/ink/glove.svg);
+	background-size: 0 0, 0 0, contain;
+}
+
+.gauntlet .fist.snap1 {
+	background-size: 0 0, contain, 0 0;
+}
+
+.gauntlet .fist.snap2 {
+	background-size: contain, 0 0, 0 0;
+	animation: recoil 0.2s ease-out;
+}
+
+/* The poses draw the set gems themselves. */
+.gauntlet .fist:is(.snap1, .snap2) i {
+	visibility: hidden;
+}
+
+@keyframes recoil {
+	30% {
+		translate: 0.2rem -0.3rem;
+		rotate: 2deg;
+	}
+}
+
+/* New gems drop into the pile after a snap. */
+.gauntlet .refill button {
+	animation: drop 0.35s ease-out backwards;
+}
+
+.gauntlet .refill button:nth-child(3n + 2) {
+	animation-delay: 60ms;
+}
+
+.gauntlet .refill button:nth-child(3n) {
+	animation-delay: 120ms;
+}
+
+@keyframes drop {
+	from {
+		opacity: 0;
+		transform: translateY(-1.2rem) scale(0.6);
+	}
+}
+
+/* The loose pile, tumbled a little. */
+.gauntlet .pile {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.2rem 0.5rem;
+	max-width: 17rem;
+	min-height: 3.4rem;
+}
+
+.gauntlet .pile button {
+	width: 2.5rem;
+	aspect-ratio: 36 / 44;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background-color: transparent;
+	background-position: center;
+	background-size: contain;
+	background-repeat: no-repeat;
+	box-shadow: none;
+	cursor: grab;
+	rotate: -8deg;
+}
+
+.gauntlet .pile button:nth-child(even) {
+	rotate: 10deg;
+	translate: 0 0.4rem;
+}
+
+.gauntlet .pile button:nth-child(3n) {
+	rotate: -2deg;
+}
+
+.gauntlet .pile button:hover {
+	filter: drop-shadow(0 0 0.3rem var(--glow));
+}
+
+.gauntlet .pile button:focus-visible {
+	outline: 2px solid;
+	outline-offset: 2px;
+	border-radius: 50%;
+}
+
+.gauntlet .snap {
+	margin: 0;
+	padding: 0.35em 1.8em;
+	border: 2px solid;
+	border-radius: 8px;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.gauntlet .snap:not(:disabled) {
+	background: #ffd84d;
+	color: #2d2a24;
+}
+
+.gauntlet .snap:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.gauntlet .fist i,
+	.gauntlet .fist:has(i:nth-child(6)) i,
+	.gauntlet .refill button {
+		animation: none;
+	}
 }
 ```
 </Code>
@@ -338,38 +1897,288 @@ export default function Tags() @{
 Call a `set` method on the date, or assign a new date. Both update the page.
 
 ```tsrx
-let birthday = state(new Date('2026-11-05T00:00:00Z'));
+let birthday = state(new Date('2026-11-05T00:00'));
 
 <p>{birthday.toDateString()}</p>
-<button onClick={() => birthday.setUTCDate(birthday.getUTCDate() + 1)}>Next day</button>
+<button
+	onClick={() =>
+		birthday.setDate(birthday.getDate() + 1)}
+>
+	Next day
+</button>
 ```
+
+<Collapsible sprite="bulb" summary="Can I make the date first and pass it in?">
+
+Yes. `state()` takes any value, so this works the same:
+
+```tsrx
+const start = new Date('2026-11-05T00:00');
+let birthday = state(start);
+```
+
+`start` only gives the state its first value. After that, change the date through `birthday`. The build refuses a handler that changes `start` instead, such as `start.setDate(6)`, because `start` is not state and the change would never reach the page.
+
+The same goes for an array or an object you make first and pass to `state()`.
+
+</Collapsible>
 
 ## A write can come later
 
 A handler can change state after an `await` or inside a timer. The page shows each change when it happens.
 
-<Code steps={[{ label: 'Press the button and watch it say saving, then saved.', shows: 'saved' }, { label: 'Change 800 to 2000. Saving now stays on screen for two seconds.', source: 'wait(2000)' }]}>
-```tsrx title="save.tsrx"
+Casting below writes three times: once at the press, once when the fish bites two seconds later, and once more for the count.
+
+<Code steps={[{ label: 'Cast twice. Each time the float bobs, then a fish bites.', shows: 'Caught: 2' }, { label: 'A slow day: change 2000 to 5000.', source: 'wait(5000)' }]}>
+```tsrx title="fishing.tsrx"
 import { state } from '@markless/core';
 
 function wait(ms: number) {
-	return new Promise((done) =>
-		setTimeout(done, ms),
+	return new Promise((ok) => setTimeout(ok, ms));
+}
+
+export default function Fishing() @{
+	let line = state('in');
+	let caught = state(0);
+
+	async function cast() {
+		line = 'waiting';
+		await wait(2000);
+		line = 'bite';
+		caught++;
+	}
+
+	<section class={'pond ' + line}>
+		<p>
+			Caught: <b>{caught}</b>
+		</p>
+		<div>
+			<span class="rod"></span>
+			<span class="hook">
+				<span class="float"></span>
+				<span class="fish"></span>
+			</span>
+		</div>
+		<button
+			disabled={line === 'waiting'}
+			onClick={cast}
+		>
+			Cast
+		</button>
+	</section>
+}
+```
+```css title="style.css"
+.pond {
+	display: grid;
+	gap: 0.6rem;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+.pond p {
+	margin: 0;
+	font-weight: 700;
+	text-align: center;
+}
+
+.pond b {
+	padding: 0 0.4em;
+	border-radius: 1em;
+}
+
+.pond.bite b {
+	background: #ffd84d;
+	color: #2d2a24;
+}
+
+.pond div {
+	position: relative;
+	height: 8.5rem;
+	overflow: hidden;
+	border: 2px solid;
+	border-radius: 8px;
+}
+
+/* The water: a row of little waves, then deep. */
+.pond div::after {
+	content: '';
+	position: absolute;
+	inset: 5.5rem 0 0;
+	background:
+		radial-gradient(
+				circle at 50% 100%,
+				#3d9be94d calc(0.5rem - 2px),
+				currentColor calc(0.5rem - 2px) 0.5rem,
+				transparent 0.5rem
+			)
+			0 0 / 1rem 0.5rem repeat-x,
+		linear-gradient(#3d9be94d, #3d9be94d)
+			0 0.5rem / 100% 100% no-repeat;
+	pointer-events: none;
+}
+
+.pond.waiting div::after {
+	animation: drift 1.5s linear infinite;
+}
+
+@keyframes drift {
+	to { background-position: 1rem 0, 0 0.5rem; }
+}
+
+.pond .rod {
+	position: absolute;
+	top: 0.5rem;
+	left: 0;
+	width: calc(62% + 0.5rem);
+	height: 4rem;
+	background: linear-gradient(
+		to bottom right,
+		transparent calc(50% - 2px),
+		currentColor calc(50% - 2px) calc(50% + 2px),
+		transparent calc(50% + 2px)
 	);
 }
 
-export default function Save() @{
-	let status = state('idle');
+.pond .hook {
+	position: absolute;
+	top: 1.5rem;
+	left: 62%;
+	transition: top 0.5s
+		cubic-bezier(0.5, 0, 0.5, 1.4);
+}
 
-	<button
-		onClick={async () => {
-			status = 'saving';
-			await wait(800);
-			status = 'saved';
-		}}
-	>
-		{status}
-	</button>
+/* The fishing line, up to the tip of the rod. */
+.pond .hook::before {
+	content: '';
+	position: absolute;
+	bottom: 100%;
+	left: calc(0.5rem - 1px);
+	height: 1rem;
+	border-left: 2px solid;
+	transition: height 0.5s
+		cubic-bezier(0.5, 0, 0.5, 1.4);
+}
+
+.pond.waiting .hook {
+	top: 5rem;
+}
+
+.pond.waiting .hook::before {
+	height: 4.5rem;
+}
+
+.pond.bite .hook {
+	top: 0.8rem;
+}
+
+.pond.bite .hook::before {
+	height: 0.3rem;
+}
+
+.pond .float {
+	position: relative;
+	display: block;
+	width: 1rem;
+	height: 1rem;
+	box-sizing: border-box;
+	border: 2px solid #2d2a24;
+	border-radius: 50%;
+	background: linear-gradient(
+		#e8553d 50%,
+		#fffdf8 50%
+	);
+}
+
+.pond.waiting .float {
+	animation: bob 0.9s infinite alternate;
+}
+
+@keyframes bob {
+	from { translate: 0 -0.15rem; rotate: -8deg; }
+	to { translate: 0 0.25rem; rotate: 8deg; }
+}
+
+.pond .float::after {
+	content: '';
+	position: absolute;
+	top: 100%;
+	left: calc(50% - 1px);
+	height: 0.6rem;
+	border-left: 2px solid;
+}
+
+/* The fish hangs on the hook, head up. */
+.pond .fish {
+	position: absolute;
+	top: 1.5rem;
+	left: -0.15rem;
+	width: 1.3rem;
+	height: 2.3rem;
+	box-sizing: border-box;
+	border: 2px solid #2d2a24;
+	border-radius: 50% / 40% 40% 60% 60%;
+	background: #ffd84d;
+	transform-origin: 50% 0;
+	opacity: 0;
+}
+
+.pond.bite .fish {
+	opacity: 1;
+	animation: wiggle 0.35s infinite alternate;
+}
+
+@keyframes wiggle {
+	from { rotate: -14deg; }
+	to { rotate: 14deg; }
+}
+
+/* An eye, and a tail. */
+.pond .fish::before {
+	content: '';
+	position: absolute;
+	top: 0.45rem;
+	left: 0.3rem;
+	width: 0.25rem;
+	height: 0.25rem;
+	border-radius: 50%;
+	background: #2d2a24;
+}
+
+.pond .fish::after {
+	content: '';
+	position: absolute;
+	top: 100%;
+	left: calc(50% - 0.5rem);
+	width: 0;
+	height: 0;
+	border: 0.5rem solid transparent;
+	border-top: 0;
+	border-bottom: 0.7rem solid #e0a800;
+}
+
+.pond button {
+	padding: 0.4em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.pond button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pond *,
+	.pond *::before,
+	.pond div::after {
+		transition: none !important;
+		animation: none !important;
+	}
 }
 ```
 </Code>
@@ -397,35 +2206,21 @@ let sort = state<Sort>('newest');
 let todos = state<Todo[]>([]);
 ```
 
-## Make state in the component body
+## Mistakes the build catches for you
 
-Write `state()` next to your other variables in the component body. Not above the component, not inside a handler, and not inside an `@if` or `@for`. It only works in `.tsrx` files. For a value that several components share, use [shared](/build/shared).
+Take a shot. The ball carries a mistake, and the keeper is the build: he saves every one and hands it back fixed.
 
-<Code steps={[{ label: "Try breaking it: move `let name = state('Jack');` above `export default function`. The build stops, because state up there would be shared by every visitor.", fails: 'MARKLESS_STATE_MODULE_SCOPE' }]}>
-```tsrx title="profile.tsrx"
-import { state } from '@markless/core';
+<KeeperAnatomy />
 
-export default function Profile() @{
-	let name = state('Jack');
+Markless checks every `state()` while it builds. Each mistake below stops the build with a message that says what to change, so it never reaches a visitor:
 
-	<section>
-		<h2>Hello, {name}</h2>
-		<button onClick={() => (name = 'Ada')}>
-			Switch user
-		</button>
-	</section>
-}
-```
-</Code>
-
-## What the page can't watch
-
-The build stops on each of these, so you find out before the page runs:
-
-- A plain `let` changed in a handler. Wrap it in `state()`.
+- `state()` above the component. Up there, one value would be shared by every visitor. Move it into the component, or use [shared](/build/shared) when sharing is the point.
+- `state()` inside a handler or an `@for`. Write it next to your other variables in the component.
+- A plain `let` changed in a handler. The page would never show the change, so wrap it in `state()`.
 - A function kept in state. Keep the data in state, and the function outside it.
 - A field changed on an object you read out of a Map or a Set. Put a new object back with `votes.set(...)` instead.
+- An instance of your own class kept in state, such as `state(new Counter())`. State is saved with the page as data, and a class's methods can't be saved that way. Keep a plain object in state instead.
 
-Don't keep class instances in state yet. Use plain objects, and plain functions to change them.
+`state()` works in `.tsrx` files only.
 
 [Events](/concepts/events) shows the handlers that make these changes.

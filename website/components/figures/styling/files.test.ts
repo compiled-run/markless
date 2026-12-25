@@ -4,7 +4,6 @@ import { describeRepaint, nextColour, scopeOf, SCOPES, scrub } from './files-mod
 import { drawing } from './files.ts';
 
 const filesArt = drawing();
-const page = readFileSync(new URL('../../../pages/concepts/styling.mdx', import.meta.url), 'utf8');
 const piece = readFileSync(new URL('./files-anatomy.tsrx', import.meta.url), 'utf8');
 const scopes = readFileSync(new URL('../../../../packages/compiler/src/passes/public-render/style-scopes.ts', import.meta.url), 'utf8');
 
@@ -32,11 +31,6 @@ describe('two files that both style .card', () => {
 	it('draws the same frames every time', () => {
 		expect(filesArt.files).toHaveLength(3);
 		expect(JSON.stringify(drawing())).toBe(JSON.stringify(filesArt));
-	});
-
-	it('is on the Styling page under its own heading', () => {
-		expect(page).toContain("import FilesAnatomy from '../../components/figures/styling/files-anatomy.tsrx';");
-		expect(page.indexOf('## Same name, different file')).toBeLessThan(page.indexOf('<FilesAnatomy />'));
 	});
 });
 

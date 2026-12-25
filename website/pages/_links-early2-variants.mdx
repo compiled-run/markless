@@ -1,0 +1,947 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+
+<SiteNavbar />
+
+# The next page is usually there before the click: four takes
+
+Each take is a few real pages joined by ordinary links. Rest the pointer on a link and its page really starts loading; the take marks it once it has arrived. One link in each is marked `prefetch={false}`, so it loads only when you click.
+
+## 1. The level map
+
+Rest the pointer on a level until its flag pops up, then click it: the board is already dealt. The daily spin only starts loading when you click.
+
+<iframe src="/_links-early2-1" title="Take 1: The level map" width="100%" height="480" loading="lazy" frameborder="0" />
+
+```tsrx title="pages/_links-early2-1/index.tsrx"
+import { state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import {
+	fetchedFor,
+	noteClick,
+	watchArrivals,
+} from '../../components/figures/links-rounds2/arrivals.ts';
+import { LEVELS, SPIN } from '../../components/figures/links-early2-levels/levels.ts';
+
+const INK = '/examples/ink/links-early2-levels-';
+
+export default function LevelMap({ url }: PageProps) @{
+	let arrived = state(new Set<string>());
+
+	<main
+		class="level-map"
+		attach={() =>
+			watchArrivals(performance.now(), (path) => {
+				for (const { href } of LEVELS)
+					if (fetchedFor(path, href)) arrived.add(href);
+			})
+		}
+		onVisible={() => {}}
+	>
+		<img class="land" src={`${INK}map.svg`} alt="A sweet land with a winding path" />
+		<p class="address">{url.pathname}</p>
+
+		@for (const level of LEVELS; key level.number) {
+			<a
+				class="node"
+				href={level.href}
+				style={level.at}
+				data-ready={arrived.has(level.href)}
+				onClick={noteClick}
+			>
+				<img src={`${INK}node${level.played ? '' : '-new'}.svg`} alt="" />
+				<b>{level.number}</b>
+				<span class="flag">
+					<img src={`${INK}flag.svg`} alt="" />
+					Ready
+				</span>
+				<span class="stars">
+					@for (const [index, won] of level.stars.entries(); key index) {
+						<img src={`${INK}star${won ? '' : '-empty'}.svg`} alt="" />
+					}
+				</span>
+			</a>
+		}
+
+		<a class="spin" href={SPIN} prefetch={false} onClick={noteClick}>
+			<img class="wheel" src={`${INK}wheel.svg`} alt="" />
+			<img class="stand" src={`${INK}stand.svg`} alt="" />
+			<span>Daily spin</span>
+		</a>
+
+		<TrialSound />
+
+		<style>{/* the drawing's CSS */}</style>
+	</main>
+}
+```
+
+```tsrx title="pages/_links-early2-1/[level].tsrx"
+import { computed, state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
+import { SWEET_NAMES, deal } from '../../components/figures/links-early2-levels/levels.ts';
+import Shop from '../../components/figures/links-early2-levels/shop.tsrx';
+
+const INK = '/examples/ink/links-early2-levels-';
+
+export default function Level({
+	params,
+	url,
+}: PageProps<{ level: string }>) @{
+	const board = computed(async () => deal(params.level));
+	const title = computed(() => 'Level ' + params.level);
+	let waited = state(0);
+
+	<main
+		class="level"
+		attach={() => {
+			waited = sinceClick() ?? 0;
+		}}
+		onVisible={() => {}}
+	>
+		<Shop title={title} path={url.pathname} waited={waited}>
+			@try {
+				<>
+					<p class="goal">
+						<img src={`${INK}sweet-${board.goal}.svg`} alt="" />
+						{'Collect ' + board.target + ' ' + SWEET_NAMES[board.goal]}
+					</p>
+					<p class="moves">
+						<b>{board.moves}</b>
+						moves
+					</p>
+					<div class="board">
+						@for (const [index, kind] of board.cells.entries(); key index) {
+							<img src={`${INK}sweet-${kind}.svg`} alt="" style={`--at: ${index}`} />
+						}
+					</div>
+				</>
+			} @pending {
+				<p class="dealing">Dealing the board…</p>
+			}
+		</Shop>
+
+		<style>{/* the drawing's CSS */}</style>
+	</main>
+}
+```
+
+## 2. The night market
+
+Rest the pointer on a sign until its lantern lights, then click it: the dish is ready at once. The mystery bowl is only cooked after you click, so you wait.
+
+<iframe src="/_links-early2-2" title="Take 2: The night market" width="100%" height="800" loading="lazy" frameborder="0" />
+
+```tsrx title="pages/_links-early2-2/index.tsrx"
+import { state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import {
+	fetchedFor,
+	noteClick,
+	watchArrivals,
+} from '../../components/figures/links-rounds2/arrivals.ts';
+import { MYSTERY, STALLS } from '../../components/figures/links-early2-market/market.ts';
+
+export default function Market({ url }: PageProps) @{
+	let arrived = state(new Set<string>());
+
+	<main
+		class="night-market"
+		attach={() =>
+			watchArrivals(performance.now(), (path) => {
+				for (const { href } of [...STALLS, MYSTERY])
+					if (fetchedFor(path, href)) arrived.add(href);
+			})
+		}
+		onVisible={() => {}}
+	>
+		<div class="street">
+			<p class="address">{url.pathname}</p>
+
+			@for (const stall of STALLS; key stall.slug) {
+				<div
+					class="stall"
+					data-lit={arrived.has(stall.href)}
+				>
+					<i class="lantern" />
+					<a
+						class="sign"
+						href={stall.href}
+						onClick={noteClick}
+					>
+						{stall.name}
+					</a>
+				</div>
+			}
+
+			<div
+				class="stall"
+				data-lit={arrived.has(MYSTERY.href)}
+			>
+				<i class="lantern" />
+				<a
+					class="sign"
+					href={MYSTERY.href}
+					prefetch={false}
+					onClick={noteClick}
+				>
+					{MYSTERY.name}
+				</a>
+				<p class="chalk">Cooked when you order</p>
+			</div>
+		</div>
+
+		<TrialSound />
+
+		<style>
+			.night-market {
+				container-type: inline-size;
+			}
+
+			.night-market .street {
+				--u: calc(100cqw / 400);
+				position: relative;
+				display: grid;
+				grid-template-columns: repeat(5, 1fr);
+				aspect-ratio: 400 / 250;
+				padding: 0 calc(10 * var(--u));
+				border: 2px solid var(--ink);
+				border-radius: 8px 16px 7px 12px;
+				background: url(/examples/ink/links-early2-market-street.svg) 0 0 / 100% 100% no-repeat;
+				color: #2d2a24;
+				font: 700 calc(8.6 * var(--u)) / 1.05 'Shantell Sans', sans-serif;
+				text-align: center;
+				user-select: none;
+			}
+
+			.night-market .address {
+				position: absolute;
+				left: calc(8 * var(--u));
+				top: calc(6 * var(--u));
+				margin: 0;
+				padding: calc(1.5 * var(--u)) calc(5 * var(--u));
+				border: 1.5px solid var(--ink);
+				border-radius: 3px 6px 4px 5px;
+				background: var(--paper);
+				color: var(--ink);
+				font-size: calc(6.4 * var(--u));
+				font-weight: 600;
+			}
+
+			.night-market .stall {
+				position: relative;
+			}
+
+			.night-market .lantern {
+				position: absolute;
+				left: 50%;
+				top: calc(40 * var(--u));
+				width: calc(26 * var(--u));
+				aspect-ratio: 26 / 36;
+				translate: -50% 0;
+				background: url(/examples/ink/links-early2-market-lantern.svg) 0 0 / 200% 100% no-repeat;
+			}
+
+			.night-market [data-lit='true'] .lantern {
+				background-position-x: 100%;
+			}
+
+			.night-market .sign {
+				position: absolute;
+				left: 50%;
+				top: calc(96 * var(--u));
+				display: grid;
+				place-items: center;
+				width: calc(64 * var(--u));
+				aspect-ratio: 64 / 36;
+				padding: calc(8 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u));
+				box-sizing: border-box;
+				translate: -50% 0;
+				background: url(/examples/ink/links-early2-market-sign.svg) 0 0 / 100% 100% no-repeat;
+				color: inherit;
+				text-decoration: none;
+			}
+
+			.night-market .sign:focus-visible {
+				outline: 2px dashed var(--ink);
+				outline-offset: 2px;
+			}
+
+			.night-market .chalk {
+				position: absolute;
+				left: 50%;
+				top: calc(178 * var(--u));
+				display: grid;
+				place-items: center;
+				width: calc(72 * var(--u));
+				aspect-ratio: 72 / 56;
+				margin: 0;
+				padding: calc(6 * var(--u)) calc(9 * var(--u)) calc(18 * var(--u));
+				box-sizing: border-box;
+				translate: -50% 0;
+				background: url(/examples/ink/links-early2-market-chalk.svg) 0 0 / 100% 100% no-repeat;
+				color: #f2ecdf;
+				font-size: calc(7 * var(--u));
+				font-weight: 500;
+			}
+		</style>
+	</main>
+}
+```
+
+```tsrx title="pages/_links-early2-2/[dish].tsrx"
+import { computed, state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
+import { plate } from '../../components/figures/links-early2-market/market.ts';
+
+export default function DishPage({
+	params,
+	url,
+}: PageProps<{ dish: string }>) @{
+	const dish = computed(async () => plate(params.dish));
+	let waited = state(0);
+	const seconds = computed(() => (waited / 1000).toFixed(2));
+
+	<main
+		class="night-market-dish"
+		attach={() => {
+			waited = sinceClick() ?? 0;
+		}}
+		onVisible={() => {}}
+	>
+		<div class="counter" data-dish={params.dish}>
+			<a class="back" href="/_links-early2-2">
+				Back to the market
+			</a>
+
+			@try {
+				<>
+					<i class="cook" />
+					<p class="menu">
+						{dish.name + ' ' + dish.price}
+						<small>{'Cooked by ' + dish.cook}</small>
+					</p>
+					<i class="dish" />
+					<i class="steam" />
+				</>
+			} @pending {
+				<p class="menu">Plating…</p>
+			}
+
+			<p class="ticket">
+				{url.pathname}
+				@if (waited > 0) {
+					<b>Opened {seconds} s after your click</b>
+				}
+			</p>
+		</div>
+
+		<TrialSound />
+
+		<style>
+			.night-market-dish {
+				container-type: inline-size;
+			}
+
+			.night-market-dish .counter {
+				--u: calc(100cqw / 400);
+				position: relative;
+				aspect-ratio: 400 / 250;
+				overflow: hidden;
+				border: 2px solid var(--ink);
+				border-radius: 8px 16px 7px 12px;
+				background: url(/examples/ink/links-early2-market-counter.svg) 0 0 / 100% 100% no-repeat;
+				color: #2d2a24;
+				font: 700 calc(9 * var(--u)) / 1.1 'Shantell Sans', sans-serif;
+				text-align: center;
+				user-select: none;
+			}
+
+			.night-market-dish .back,
+			.night-market-dish .menu {
+				position: absolute;
+				display: grid;
+				place-items: center;
+				margin: 0;
+				box-sizing: border-box;
+				background: url(/examples/ink/links-early2-market-sign.svg) 0 0 / 100% 100% no-repeat;
+				color: inherit;
+			}
+
+			.night-market-dish .back {
+				left: calc(12 * var(--u));
+				top: calc(20 * var(--u));
+				width: calc(72 * var(--u));
+				aspect-ratio: 64 / 36;
+				padding: calc(9 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u));
+				font-size: calc(7.6 * var(--u));
+				text-decoration: none;
+			}
+
+			.night-market-dish .back:focus-visible {
+				outline: 2px dashed var(--ink);
+				outline-offset: 2px;
+			}
+
+			.night-market-dish .menu {
+				left: calc(140 * var(--u));
+				top: calc(20 * var(--u));
+				width: calc(120 * var(--u));
+				aspect-ratio: 64 / 36;
+				padding: calc(14 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u));
+				font-size: calc(10 * var(--u));
+			}
+
+			.night-market-dish .menu small {
+				font-size: calc(7 * var(--u));
+				font-weight: 500;
+			}
+
+			.night-market-dish .cook {
+				position: absolute;
+				left: calc(16 * var(--u));
+				bottom: calc(60 * var(--u));
+				width: calc(112 * var(--u));
+				aspect-ratio: 1;
+				background: url(/examples/ink/links-early2-market-cook-1.svg) center / contain no-repeat;
+			}
+
+			.night-market-dish .dish {
+				position: absolute;
+				left: calc(126 * var(--u));
+				bottom: calc(56 * var(--u));
+				width: calc(176 * var(--u));
+				aspect-ratio: 140 / 100;
+				background: url(/examples/ink/links-early2-market-dumplings.svg) center / contain no-repeat;
+			}
+
+			.night-market-dish .steam {
+				position: absolute;
+				left: calc(196 * var(--u));
+				bottom: calc(114 * var(--u));
+				width: calc(36 * var(--u));
+				aspect-ratio: 44 / 60;
+				background: url(/examples/ink/links-early2-market-steam.svg) center / contain no-repeat;
+			}
+
+			[data-dish='skewers'] .cook {
+				background-image: url(/examples/ink/links-early2-market-cook-2.svg);
+			}
+
+			[data-dish='skewers'] .dish {
+				background-image: url(/examples/ink/links-early2-market-skewers.svg);
+			}
+
+			[data-dish='bubble-tea'] .cook {
+				background-image: url(/examples/ink/links-early2-market-cook-3.svg);
+			}
+
+			[data-dish='bubble-tea'] .dish {
+				background-image: url(/examples/ink/links-early2-market-bubble-tea.svg);
+			}
+
+			[data-dish='bubble-tea'] .steam {
+				display: none;
+			}
+
+			[data-dish='mango-sticky-rice'] .cook {
+				background-image: url(/examples/ink/links-early2-market-cook-4.svg);
+			}
+
+			[data-dish='mango-sticky-rice'] .dish {
+				background-image: url(/examples/ink/links-early2-market-mango-sticky-rice.svg);
+			}
+
+			[data-dish='mystery-bowl'] .cook {
+				background-image: url(/examples/ink/links-early2-market-cook-5.svg);
+			}
+
+			[data-dish='mystery-bowl'] .dish {
+				background-image: url(/examples/ink/links-early2-market-mystery-bowl.svg);
+			}
+
+			.night-market-dish .ticket {
+				position: absolute;
+				right: calc(12 * var(--u));
+				bottom: calc(6 * var(--u));
+				display: grid;
+				place-content: center;
+				gap: calc(3 * var(--u));
+				width: calc(120 * var(--u));
+				aspect-ratio: 120 / 56;
+				margin: 0;
+				padding: calc(6 * var(--u)) calc(6 * var(--u)) calc(8 * var(--u));
+				box-sizing: border-box;
+				background: url(/examples/ink/links-early2-market-ticket.svg) 0 0 / 100% 100% no-repeat;
+				font-size: calc(6.6 * var(--u));
+				font-weight: 500;
+			}
+
+			.night-market-dish .ticket b {
+				font-size: calc(6.6 * var(--u));
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				.night-market-dish .steam {
+					animation: night-market-steam 2.4s ease-in-out infinite alternate;
+				}
+			}
+
+			@keyframes night-market-steam {
+				to {
+					translate: 0 calc(-4 * var(--u));
+					opacity: 0.6;
+				}
+			}
+		</style>
+	</main>
+}
+```
+
+## 3. The flash wall
+
+Rest the pointer on a design until a purple stencil is pinned beside it, then click: the design is on the arm at once. Book the chair loads only when you click it.
+
+<iframe src="/_links-early2-3" title="Take 3: The flash wall" width="100%" height="640" loading="lazy" frameborder="0" />
+
+```tsrx title="pages/_links-early2-3/[design].tsrx"
+import { computed, state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
+import {
+	WALL,
+	armFor,
+	ink,
+	trace,
+} from '../../components/figures/links-early2-flash/flash.ts';
+
+export default function DesignPage({
+	params,
+	url,
+}: PageProps<{ design: string }>) @{
+	const design = computed(async () => trace(params.design));
+	let waited = state(0);
+
+	<main
+		class="flash-arm"
+		attach={() => {
+			waited = sinceClick() ?? 0;
+		}}
+		onVisible={() => {}}
+	>
+		<img
+			class="arm"
+			src={ink('arm-' + armFor(params.design))}
+			alt="A forearm resting on the armrest"
+		/>
+
+		@try {
+			<>
+				<img
+					class="tattoo"
+					src={ink('design-' + design.slug)}
+					alt={design.name + ', freshly inked'}
+				/>
+				<p class="card">
+					{design.name}
+					<small>{'by ' + design.artist + ', ' + design.price}</small>
+				</p>
+			</>
+		} @pending {
+			<p class="card">Tracing the stencil…</p>
+		}
+
+		<a class="back" href={WALL}>Back to the wall</a>
+
+		<p class="appointment">
+			{url.pathname}
+			@if (waited > 0) {
+				<b>{'Opened ' + (waited / 1000).toFixed(2) + ' s after your click'}</b>
+			}
+		</p>
+
+		<TrialSound />
+
+		<style>…</style>
+	</main>
+}
+```
+
+```tsrx title="pages/_links-early2-3/index.tsrx"
+import { state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import {
+	fetchedFor,
+	noteClick,
+	watchArrivals,
+} from '../../components/figures/links-rounds2/arrivals.ts';
+import {
+	BOOK,
+	designs,
+	ink,
+} from '../../components/figures/links-early2-flash/flash.ts';
+
+export default function FlashWall({ url }: PageProps) @{
+	let traced = state(new Set<string>());
+
+	<main
+		class="flash-wall"
+		attach={() =>
+			watchArrivals(performance.now(), (path) => {
+				for (const { href } of designs)
+					if (fetchedFor(path, href)) traced.add(href);
+			})
+		}
+		onVisible={() => {}}
+	>
+		<img class="studio" src={ink('wall')} alt="" />
+
+		@for (const design of designs; key design.slug) {
+			<a
+				class="sheet"
+				href={design.href}
+				data-traced={traced.has(design.href)}
+				onClick={noteClick}
+			>
+				<img src={ink('sheet-' + design.slug)} alt="" />
+				<span>{design.name}</span>
+				<img class="stencil" src={ink('stencil-' + design.slug)} alt="" />
+			</a>
+		}
+
+		<a class="chair" href={BOOK} prefetch={false} onClick={noteClick}>
+			Book the chair
+		</a>
+
+		<p class="card">
+			Lucky Needle Tattoo
+			<small>{url.pathname}</small>
+		</p>
+
+		<TrialSound />
+
+		<style>…</style>
+	</main>
+}
+```
+
+## 4. The trail map
+
+Rest the pointer on a run's sign until its lamp says OPEN, then click: the run is already there. Ski school only starts loading when you click.
+
+<iframe src="/_links-early2-4" title="Take 4: The trail map" width="100%" height="990" loading="lazy" frameborder="0" />
+
+```tsrx title="pages/_links-early2-4/index.tsrx"
+import { state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import {
+	fetchedFor,
+	noteClick,
+	watchArrivals,
+} from '../../components/figures/links-rounds2/arrivals.ts';
+import { RUNS, SCHOOL } from '../../components/figures/links-early2-trail/trail.ts';
+
+export default function TrailMap({ url }: PageProps) @{
+	let open = state(new Set<string>());
+
+	<div
+		class="trail-map"
+		attach={() =>
+			watchArrivals(performance.now(), (path) => {
+				for (const run of RUNS)
+					if (fetchedFor(path, run.href)) open.add(run.slug);
+			})
+		}
+		onVisible={() => {}}
+	>
+		@for (const run of RUNS; key run.slug) {
+			<a
+				class="run"
+				href={run.href}
+				data-open={open.has(run.slug)}
+				style={`--x:${run.top[0]};--y:${run.top[1]};--i:${RUNS.indexOf(run)}`}
+				onClick={noteClick}
+			>
+				{run.name}
+				<b class="lamp">OPEN</b>
+			</a>
+		}
+
+		<a
+			class="school"
+			href={SCHOOL.href}
+			prefetch={false}
+			onClick={noteClick}
+		>
+			{SCHOOL.name}
+		</a>
+
+		<p class="legend">{url.pathname}</p>
+		<TrialSound />
+
+		<style>
+			.trail-map {
+				--u: calc(100cqw / 400);
+				position: relative;
+				container-type: inline-size;
+				width: 100%;
+				aspect-ratio: 400 / 260;
+				overflow: hidden;
+				border: 2px solid var(--ink);
+				border-radius: 0.75rem;
+				background: url(/examples/ink/links-early2-trail-map.svg) 0 0 / 100% 100% no-repeat;
+				color: #2d2a24;
+				font-weight: 700;
+				line-height: 1;
+				user-select: none;
+				-webkit-user-select: none;
+			}
+
+			.trail-map a {
+				position: absolute;
+				display: grid;
+				place-items: center;
+				box-sizing: border-box;
+				color: inherit;
+				text-decoration: none;
+			}
+
+			.trail-map a:focus-visible {
+				outline: 2px dashed var(--ink);
+				outline-offset: 2px;
+			}
+
+			.trail-map .run {
+				left: calc((var(--x) - 40) * var(--u));
+				top: calc((var(--y) - 52) * var(--u));
+				width: calc(80 * var(--u));
+				height: calc(30 * var(--u));
+				padding: 0 calc(4 * var(--u)) 0 calc(20 * var(--u));
+				font-size: max(9px, calc(9 * var(--u)));
+				isolation: isolate;
+			}
+
+			.trail-map .run::before {
+				content: '';
+				position: absolute;
+				inset: 0 0 auto;
+				z-index: -1;
+				height: calc(56 * var(--u));
+				pointer-events: none;
+				background: url(/examples/ink/links-early2-trail-signs.svg) 0 0 / 400% 100% no-repeat;
+				background-position-x: calc(var(--i) * 100% / 3);
+			}
+
+			.trail-map .lamp {
+				position: absolute;
+				left: calc(42 * var(--u));
+				top: calc(30 * var(--u));
+				display: grid;
+				place-items: center;
+				width: calc(44 * var(--u));
+				height: calc(22 * var(--u));
+				padding-top: calc(3 * var(--u));
+				box-sizing: border-box;
+				font-size: max(7px, calc(7 * var(--u)));
+				letter-spacing: 0.08em;
+				color: color-mix(in oklch, #2d2a24 30%, transparent);
+				background: url(/examples/ink/links-early2-trail-plate.svg) 0 0 / 200% 100% no-repeat;
+				transform-origin: top;
+				pointer-events: none;
+			}
+
+			.trail-map [data-open='true'] .lamp {
+				color: #2d2a24;
+				background-position-x: 100%;
+			}
+
+			.trail-map .school {
+				left: calc(12 * var(--u));
+				top: calc(198 * var(--u));
+				width: calc(108 * var(--u));
+				height: calc(56 * var(--u));
+				padding: 0 calc(4 * var(--u)) calc(26 * var(--u)) calc(24 * var(--u));
+				font-size: max(8px, calc(8 * var(--u)));
+				text-align: center;
+				background: url(/examples/ink/links-early2-trail-school.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.trail-map .legend {
+				position: absolute;
+				left: calc(10 * var(--u));
+				top: calc(29 * var(--u));
+				margin: 0;
+				font-size: max(7px, calc(6.5 * var(--u)));
+				font-weight: 500;
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				.trail-map [data-open='true'] .lamp {
+					animation: trail-map-flip 0.4s ease-out;
+				}
+
+				@keyframes trail-map-flip {
+					from {
+						rotate: x 90deg;
+					}
+				}
+			}
+		</style>
+	</div>
+}
+```
+
+```tsrx title="pages/_links-early2-4/[run].tsrx"
+import { computed, state } from '@markless/core';
+import type { PageProps } from '@markless/router';
+import TrialSound from '../../components/figures/elements2/trial-sound.tsrx';
+import { sinceClick } from '../../components/figures/links-rounds2/arrivals.ts';
+import { snowReport } from '../../components/figures/links-early2-trail/trail.ts';
+
+export default function RunPage({
+	params,
+	url,
+}: PageProps<{ run: string }>) @{
+	const report = computed(async () => snowReport(params.run));
+	let waited = state(0);
+
+	<div
+		class="trail-run"
+		attach={() => {
+			waited = sinceClick() ?? 0;
+		}}
+		onVisible={() => {}}
+	>
+		@try {
+			<div class="slope" data-view={report.view}>
+				<div class="board">
+					<b>{report.title}</b>
+					@for (const line of report.lines; key line) {
+						<span>{line}</span>
+					}
+				</div>
+			</div>
+		} @pending {
+			<i class="fog" />
+		}
+
+		<a class="back" href="/_links-early2-4">Piste map</a>
+
+		<p class="ticket">
+			{url.pathname}
+			@if (waited > 0) {
+				<small>{`Opened ${(waited / 1000).toFixed(2)} s after your click`}</small>
+			}
+		</p>
+
+		<TrialSound />
+
+		<style>
+			.trail-run {
+				--u: calc(100cqw / 400);
+				position: relative;
+				container-type: inline-size;
+				width: 100%;
+				aspect-ratio: 400 / 260;
+				overflow: hidden;
+				border: 2px solid var(--ink);
+				border-radius: 0.75rem;
+				color: #2d2a24;
+				line-height: 1.15;
+				user-select: none;
+				-webkit-user-select: none;
+			}
+
+			.trail-run :is(.slope, .fog) {
+				position: absolute;
+				inset: 0;
+				background: url(/examples/ink/links-early2-trail-view-0.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.trail-run .slope[data-view='1'] {
+				background-image: url(/examples/ink/links-early2-trail-view-1.svg);
+			}
+
+			.trail-run .slope[data-view='2'] {
+				background-image: url(/examples/ink/links-early2-trail-view-2.svg);
+			}
+
+			.trail-run .slope[data-view='3'] {
+				background-image: url(/examples/ink/links-early2-trail-view-3.svg);
+			}
+
+			.trail-run .slope[data-view='4'] {
+				background-image: url(/examples/ink/links-early2-trail-view-4.svg);
+			}
+
+			.trail-run .fog {
+				background-image: url(/examples/ink/links-early2-trail-fog.svg);
+			}
+
+			.trail-run .board {
+				position: absolute;
+				right: calc(8 * var(--u));
+				top: calc(36 * var(--u));
+				display: grid;
+				align-content: start;
+				gap: calc(3 * var(--u));
+				width: calc(110 * var(--u));
+				aspect-ratio: 130 / 170;
+				padding: calc(33 * var(--u)) calc(16 * var(--u)) 0;
+				box-sizing: border-box;
+				font-size: max(8px, calc(8 * var(--u)));
+				background: url(/examples/ink/links-early2-trail-board.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.trail-run .board b {
+				font-size: max(9px, calc(10 * var(--u)));
+			}
+
+			.trail-run .back {
+				position: absolute;
+				left: calc(8 * var(--u));
+				top: calc(8 * var(--u));
+				display: grid;
+				place-items: center;
+				width: calc(84 * var(--u));
+				height: calc(32 * var(--u));
+				padding: 0 0 calc(8 * var(--u)) calc(8 * var(--u));
+				box-sizing: border-box;
+				font-weight: 700;
+				font-size: max(9px, calc(9 * var(--u)));
+				color: inherit;
+				text-decoration: none;
+				background: url(/examples/ink/links-early2-trail-back.svg) 0 0 / 100% 100% no-repeat;
+			}
+
+			.trail-run .back:focus-visible {
+				outline: 2px dashed var(--ink);
+				outline-offset: 2px;
+			}
+
+			.trail-run .ticket {
+				position: absolute;
+				left: calc(8 * var(--u));
+				bottom: calc(6 * var(--u));
+				display: grid;
+				align-content: center;
+				width: calc(120 * var(--u));
+				aspect-ratio: 180 / 58;
+				margin: 0;
+				padding: calc(12 * var(--u)) calc(8 * var(--u)) 0;
+				box-sizing: border-box;
+				font-size: max(7px, calc(6.5 * var(--u)));
+				font-weight: 600;
+				background: url(/examples/ink/links-early2-trail-ticket.svg) 0 0 / 100% 100% no-repeat;
+			}
+		</style>
+	</div>
+}
+```

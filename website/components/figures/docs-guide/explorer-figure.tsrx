@@ -129,7 +129,7 @@ export default function DocsExplorerFigure() @{
 				color: inherit;
 				text-align: left;
 				cursor: pointer;
-				transition: background 160ms ease, transform 160ms ease;
+				transition: background 160ms ease;
 			}
 
 			.name {
@@ -171,7 +171,6 @@ export default function DocsExplorerFigure() @{
 			.file:hover,
 			.file:focus-visible {
 				background: color-mix(in oklch, var(--ink) 8%, transparent);
-				transform: translateX(3px);
 			}
 
 			.folder.over {

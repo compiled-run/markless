@@ -1,0 +1,382 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+
+<TrialSound />
+
+# Forge
+
+Press a part of the sword, then a texture. Surprise me picks both for you.
+
+<Code resultSize={36} lines={20} entry="forge-room.tsrx" steps={[{ label: 'Give the blade a texture, then press Surprise me.', shows: 'Uncommon' }, { label: "In wear(), change `texture` to `'crystal'` in the `set` line. Now every control gives crystal.", source: "set(part, 'crystal')" }]}>
+```tsrx title="forge.tsrx"
+import {
+	computed, shared, state,
+} from '@markless/core';
+import { rarities } from './textures.ts';
+
+export const forge = shared(() => {
+	const sword = state({
+		worn: new Map<string, string>(),
+		history: new Array<Map<string, string>>(),
+	});
+	const rarity = computed(
+		() => rarities[sword.worn.size],
+	);
+
+	return {
+		...sword,
+		rarity,
+		wear(part: string, texture: string) {
+			sword.history.push(new Map(sword.worn));
+			sword.worn.set(part, texture);
+		},
+		undo() {
+			sword.worn = sword.history.pop() ?? new Map();
+		},
+	};
+});
+```
+```tsrx title="forge-room.tsrx"
+import { state } from '@markless/core';
+import { forge } from './forge.tsrx';
+import { parts, textures } from './textures.ts';
+
+function pick(list: string[]) {
+	return list[Math.floor(Math.random() * list.length)];
+}
+
+export default function Armoury() @{
+	let part = state('blade');
+
+	<section class="armoury">
+		<p class="rarity" data-rarity={forge.rarity}>
+			{forge.rarity}
+		</p>
+
+		<fieldset class="sword">
+			<legend>Press a part of the sword</legend>
+			<div class="hang">
+				@for (const name of parts; key name) {
+					<label
+						class={name}
+						data-texture={forge.worn.get(name) ?? 'bare'}
+					>
+						<input
+							type="radio"
+							name="part"
+							aria-label={name}
+							checked={name === part}
+							onChange={() => (part = name)}
+						/>
+					</label>
+				}
+			</div>
+		</fieldset>
+
+		<fieldset class="swatches">
+			<legend>Pick a texture</legend>
+			@for (const texture of textures; key texture) {
+				<label class="swatch" data-texture={texture}>
+					<input
+						type="radio"
+						name="texture"
+						aria-label={texture}
+						checked={forge.worn.get(part) === texture}
+						onChange={() => forge.wear(part, texture)}
+					/>
+				</label>
+			}
+		</fieldset>
+
+		<div class="actions">
+			<button
+				onClick={() =>
+					forge.wear(pick(parts), pick(textures))}
+			>
+				Surprise me
+			</button>
+			<button
+				disabled={forge.history.length === 0}
+				onClick={() => forge.undo()}
+			>
+				Undo
+			</button>
+		</div>
+	</section>
+}
+```
+```ts title="textures.ts"
+export const parts = ['gem', 'grip', 'guard', 'blade'];
+
+export const textures = ['scales', 'crystal', 'braid', 'grain'];
+
+export const rarities = [
+	'Common',
+	'Uncommon',
+	'Rare',
+	'Epic',
+	'Legendary',
+];
+```
+```css title="style.css"
+/* The forge wall is 190 x 100 units of --u. */
+.armoury {
+	--u: calc(100cqw / 190);
+	container-type: inline-size;
+	position: relative;
+	display: grid;
+	gap: calc(5 * var(--u));
+	width: 100%;
+	font-family: 'Shantell Sans', sans-serif;
+	line-height: 1.2;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.armoury > * {
+	margin: 0;
+	font-size: calc(9 * var(--u));
+}
+
+.armoury :focus-visible {
+	outline: 2px dashed;
+	outline-offset: 2px;
+}
+
+/* Each group's label on its own line, left-aligned with it. */
+.armoury fieldset {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.armoury legend {
+	padding: 0;
+	font-size: calc(9 * var(--u));
+	opacity: 0.75;
+}
+
+.armoury input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+/* The forge: the wall, the rack, and the sword on it. */
+.armoury .sword {
+	display: flex;
+	padding-top: calc(152 * var(--u));
+	background: url(/examples/ink/shared-functions-forge2-wall.svg)
+		0 0 no-repeat;
+	background-size: 100% auto;
+}
+
+.armoury .sword legend {
+	float: left;
+}
+
+.armoury .hang {
+	position: absolute;
+	left: 0;
+	top: calc(46 * var(--u));
+	width: calc(190 * var(--u));
+	height: calc(60 * var(--u));
+	rotate: -20deg;
+}
+
+.armoury .sword label {
+	position: absolute;
+	border-radius: calc(4 * var(--u));
+	background:
+		url(/examples/ink/shared-forge-sword.svg)
+		0 0 no-repeat;
+	background-size: calc(190 * var(--u)) calc(300 * var(--u));
+	background-position:
+		calc(var(--x) * -1 * var(--u))
+		calc((var(--row, 0) * -60 - var(--y)) * var(--u));
+	left: calc(var(--x) * var(--u));
+	top: calc(var(--y) * var(--u));
+	width: calc(var(--w) * var(--u));
+	height: calc(var(--h) * var(--u));
+}
+
+.armoury .gem {
+	--x: 1;
+	--y: 22;
+	--w: 16;
+	--h: 16;
+}
+
+.armoury .grip {
+	--x: 17;
+	--y: 24;
+	--w: 36;
+	--h: 12;
+}
+
+.armoury .guard {
+	--x: 52;
+	--y: 10;
+	--w: 13;
+	--h: 40;
+}
+
+.armoury .blade {
+	--x: 65;
+	--y: 21;
+	--w: 124;
+	--h: 18;
+}
+
+.armoury .sword [data-texture='scales'] {
+	--row: 1;
+}
+
+.armoury .sword [data-texture='crystal'] {
+	--row: 2;
+}
+
+.armoury .sword [data-texture='braid'] {
+	--row: 3;
+}
+
+.armoury .sword [data-texture='grain'] {
+	--row: 4;
+}
+
+/* The textures: each swatch is a tile of the texture itself. */
+.armoury .swatches {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(9 * var(--u));
+}
+
+.armoury .swatches legend {
+	width: 100%;
+	margin-bottom: calc(4 * var(--u));
+}
+
+.armoury .swatch {
+	position: relative;
+	width: calc(28 * var(--u));
+	aspect-ratio: 1;
+	border-radius: calc(4 * var(--u));
+	background-image:
+		url(/examples/ink/shared-forge-swatches.svg);
+	background-repeat: no-repeat;
+	background-size: 400% 100%;
+}
+
+.armoury .swatch[data-texture='crystal'] {
+	background-position-x: 33.333%;
+}
+
+.armoury .swatch[data-texture='braid'] {
+	background-position-x: 66.667%;
+}
+
+.armoury .swatch[data-texture='grain'] {
+	background-position-x: 100%;
+}
+
+/* A picked part or texture wears the same ring. */
+.armoury label:has(:checked) {
+	outline: 2px solid;
+	outline-offset: 2px;
+}
+
+.armoury label:has(:focus-visible) {
+	outline-style: dashed;
+}
+
+/* The rarity, on a nameplate hung on the wall below the blade. */
+.armoury .rarity {
+	position: absolute;
+	top: calc(106 * var(--u));
+	right: calc(8 * var(--u));
+	z-index: 1;
+	padding: calc(5 * var(--u)) calc(12 * var(--u)) calc(2 * var(--u));
+	background: url(/examples/ink/shared-forge-plate.svg)
+		0 0 no-repeat;
+	background-size: 500% 100%;
+	color: #2d2a24;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.armoury [data-rarity='Uncommon'] {
+	background-position-x: 25%;
+}
+
+.armoury [data-rarity='Rare'] {
+	background-position-x: 50%;
+}
+
+.armoury [data-rarity='Epic'] {
+	background-position-x: 75%;
+}
+
+.armoury [data-rarity='Legendary'] {
+	background-position-x: 100%;
+}
+
+.armoury .actions {
+	display: flex;
+	gap: calc(8 * var(--u));
+}
+
+.armoury button {
+	padding: calc(2 * var(--u)) calc(8 * var(--u));
+	border: 2px solid;
+	border-radius: calc(4 * var(--u));
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.armoury button:disabled {
+	border-style: dashed;
+	opacity: 0.45;
+	cursor: default;
+}
+
+/* A new texture flashes as it lands; a new rarity pops. */
+@media (prefers-reduced-motion: no-preference) {
+	.armoury .sword [data-texture='scales'] {
+		animation: forge-scales 0.5s ease-out;
+	}
+
+	.armoury .sword [data-texture='crystal'] {
+		animation: forge-crystal 0.5s ease-out;
+	}
+
+	.armoury .sword [data-texture='braid'] {
+		animation: forge-braid 0.5s ease-out;
+	}
+
+	.armoury .sword [data-texture='grain'] {
+		animation: forge-grain 0.5s ease-out;
+	}
+
+	.armoury :is([data-rarity='Uncommon'], [data-rarity='Epic']) {
+		animation: forge-pop 0.3s ease-out;
+	}
+
+	.armoury :is([data-rarity='Rare'], [data-rarity='Legendary']) {
+		animation: forge-pop-again 0.3s ease-out;
+	}
+}
+
+@keyframes forge-scales { from { filter: drop-shadow(0 0 4px #ffd84d); } }
+@keyframes forge-crystal { from { filter: drop-shadow(0 0 4px #ffd84d); } }
+@keyframes forge-braid { from { filter: drop-shadow(0 0 4px #ffd84d); } }
+@keyframes forge-grain { from { filter: drop-shadow(0 0 4px #ffd84d); } }
+@keyframes forge-pop { 50% { scale: 1.2; } }
+@keyframes forge-pop-again { 50% { scale: 1.2; } }
+```
+</Code>

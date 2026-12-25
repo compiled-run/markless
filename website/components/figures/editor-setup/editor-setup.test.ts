@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { drawing, EXTENSION, HEADING, HINTS, LINES, MATCHES, TYPO } from './editor.ts';
+import { drawing, EXTENSION, HEADING, HINTS, LINES, TYPO } from './editor.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const D = (ts as unknown as { Diagnostics: Record<string, { code: number; message: string }> }).Diagnostics;
@@ -18,7 +19,7 @@ describe('editor setup figure', () => {
 		const module = `// Written by editor-setup.test.ts from editor.ts. Refresh with the figure tests and -u.
 import type { drawing } from './editor.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./editor.art.ts');
 	});
@@ -28,14 +29,11 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')
 		expect(EXTENSION.id.startsWith(EXTENSION.publisher + '.')).toBe(true);
 		expect(texts(art.base)).toContain('profile.tsrx');
 		expect(texts(art.listing)).toEqual(expect.arrayContaining([EXTENSION.name.slice(0, 15) + '…', EXTENSION.publisher, EXTENSION.installs, EXTENSION.description.slice(0, 21) + '…']));
-		expect(texts(art.empty)).toEqual(['No extensions found.']);
 	});
 
-	it('matches searches the way the listing does: ts and tsrx find it, other words do not', () => {
-		for (const q of ['ts', 'tsrx', 'TSRX', 'syntax']) expect(MATCHES.includes(q.toLowerCase())).toBe(true);
-		for (const q of ['python', 'vue', 'zzz']) expect(MATCHES.includes(q)).toBe(false);
-		expect(Object.keys(HINTS)).toEqual(['search', 'install', 'hover', 'typo']);
-		expect(art.rings.search.layers.length).toBeGreaterThan(0);
+	it('walks install, hover, then typo, with a ring for each', () => {
+		expect(Object.keys(HINTS)).toEqual(['install', 'hover', 'typo']);
+		for (const key of Object.keys(HINTS)) expect(art.rings[key as keyof typeof HINTS].layers.length).toBeGreaterThan(0);
 	});
 
 	// TYPO came from running packages/typescript-plugin/src/tsc.ts on this profile.tsrx with {nmae}.

@@ -90,6 +90,9 @@ or reconciling a VDOM.
   refresh-stable boundaries via persisted settled snapshots — parked by the
   owner 2026-11-07; the design is kept, the code lives only on branch
   `proto/resume-cache`.
+- [15-editor-type-checking.md](./framework/15-editor-type-checking.md) — editor
+  support and type checking through TypeScript's content mapper, no TypeScript
+  plugins, and the deprecation of `@markless/typescript-plugin`.
 - [15-static-assets.md](./framework/15-static-assets.md): images, fonts,
   sounds and data files as build facts, with hashed names, immutable caching
   and fetching ahead of need on web, one shared fact for iOS and Android, and

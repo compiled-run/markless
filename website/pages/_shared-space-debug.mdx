@@ -1,0 +1,396 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+
+<TrialSound />
+
+# The debug panel
+
+Put a game's debug settings in one shared value, and every part of the game reads the same settings.
+
+Move a slider in the debug panel, or drag the house to turn the camera.
+
+<Code bleed resultSize={33} lines={18} entry="scene.tsrx" steps={[{ label: 'Drag Sun to 90° in the debug panel. The house is lit from its other side, the sun on the minimap moves, and the stats in the far corner read Sun 90°.', shows: 'Sun 90°' }, { label: 'In scene.tsrx, label the minimap too: add `<p class="caption">Camera {debug.camera}°</p>` after it.', source: '<p class="caption">Camera {debug.camera}°</p>' }]}>
+```tsrx title="settings.tsrx"
+import { shared, state } from '@markless/core';
+
+export const debug = shared(() => {
+	const settings = state({
+		camera: 30,
+		sun: 240,
+		wireframe: false,
+	});
+	return settings;
+});
+
+export function Stats() @{
+	<p class="stats">
+		<b>Camera {debug.camera}°</b>
+		<b>Sun {debug.sun}°</b>
+	</p>
+}
+```
+```tsrx title="scene.tsrx"
+import { Stats, debug } from './settings.tsrx';
+import { Panel } from './panel.tsrx';
+
+const faces = [
+	'front', 'back', 'left', 'right',
+	'roof-left', 'roof-right',
+];
+
+export default function Viewport() @{
+	function orbit(event: PointerEvent) {
+		if (event.buttons === 0) return;
+		const angle = 360 + debug.camera;
+		const turned = angle - event.movementX;
+		debug.camera = Math.round(turned) % 360;
+	}
+
+	<section
+		class="debug-scene"
+		data-wireframe={debug.wireframe}
+		style={{
+			'--camera': debug.camera,
+			'--sun': debug.sun,
+		}}
+	>
+		<div class="view" onPointerMove={orbit}>
+			<div class="world">
+				<i class="grid" />
+				<i class="shadow" />
+				@for (const face of faces; key face) {
+					<i class={face} />
+				}
+				<i class="sun" />
+			</div>
+		</div>
+
+		<i class="minimap" />
+		<Stats />
+		<Panel />
+	</section>
+}
+```
+```tsrx title="panel.tsrx"
+import { debug } from './settings.tsrx';
+
+export function Panel() @{
+	<div class="panel">
+		<b>Debug</b>
+		<label>
+			Camera
+			<input
+				type="range"
+				max="345"
+				step="15"
+				value={debug.camera}
+				onInput={(event) => {
+					const input = event.currentTarget;
+					debug.camera = input.valueAsNumber;
+				}}
+			/>
+			<output>{debug.camera}°</output>
+		</label>
+		<label>
+			Sun
+			<input
+				type="range"
+				max="345"
+				step="15"
+				value={debug.sun}
+				onInput={(event) => {
+					const input = event.currentTarget;
+					debug.sun = input.valueAsNumber;
+				}}
+			/>
+			<output>{debug.sun}°</output>
+		</label>
+		<label>
+			<input
+				type="checkbox"
+				checked={debug.wireframe}
+				onChange={(event) => {
+					const input = event.currentTarget;
+					debug.wireframe = input.checked;
+				}}
+			/>
+			Wireframe
+		</label>
+	</div>
+}
+```
+```css title="style.css"
+/* The panel, the view, then the minimap and stats under it. */
+.debug-scene {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	display: grid;
+	grid-template:
+		'panel panel' auto
+		'view view' auto
+		'map stats' auto / auto 1fr;
+	align-items: end;
+	gap: 0.6rem;
+	padding: 0.6rem;
+	box-sizing: border-box;
+	font: 0.95rem 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* Every box from the camera down keeps its children in 3D. */
+.debug-scene .view {
+	grid-area: view;
+	position: relative;
+	aspect-ratio: 240 / 210;
+	perspective: calc(520 * var(--u));
+	perspective-origin: 50% 45%;
+	transform-style: preserve-3d;
+	cursor: grab;
+	touch-action: pan-y;
+}
+
+.debug-scene .world {
+	position: absolute;
+	left: 50%;
+	top: 62%;
+	transform-style: preserve-3d;
+	transform: rotateX(-24deg) rotateY(calc(var(--camera) * 1deg))
+		scale3d(1.45, 1.45, 1.45);
+}
+
+.debug-scene .world > i {
+	position: absolute;
+	backface-visibility: hidden;
+	background-size: 200% 100%;
+	background-repeat: no-repeat;
+}
+
+/* A face turned from the sun is hatched in ink. */
+.debug-scene .world > i::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url(/examples/ink/shared-space-panel-hatch.svg)
+		0 0 / calc(10 * var(--u));
+	opacity: calc(-0.8 * cos((var(--sun) - var(--face)) * 1deg));
+}
+
+.debug-scene :is(.front, .back) {
+	left: calc(-30 * var(--u));
+	top: calc(-58 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(58 * var(--u));
+	background-image:
+		url(/examples/ink/shared-space-panel-front.svg);
+}
+
+.debug-scene :is(.front, .back)::after {
+	clip-path: polygon(0 100%, 0 38%, 50% 0, 100% 38%, 100% 100%);
+}
+
+.debug-scene .front {
+	--face: 0;
+	transform: translateZ(calc(22 * var(--u)));
+}
+
+.debug-scene .back {
+	--face: 180;
+	transform: rotateY(180deg) translateZ(calc(22 * var(--u)));
+}
+
+.debug-scene :is(.left, .right) {
+	left: calc(-22 * var(--u));
+	top: calc(-36 * var(--u));
+	width: calc(44 * var(--u));
+	height: calc(36 * var(--u));
+	background-image:
+		url(/examples/ink/shared-space-panel-side.svg);
+}
+
+.debug-scene .right {
+	--face: 90;
+	transform: rotateY(90deg) translateZ(calc(30 * var(--u)));
+}
+
+.debug-scene .left {
+	--face: 270;
+	transform: rotateY(-90deg) translateZ(calc(30 * var(--u)));
+}
+
+.debug-scene :is(.roof-left, .roof-right) {
+	top: calc(-25 * var(--u));
+	width: calc(40 * var(--u));
+	height: calc(50 * var(--u));
+	background-image:
+		url(/examples/ink/shared-space-panel-roof.svg);
+}
+
+.debug-scene .roof-right {
+	--face: 90;
+	left: 0;
+	transform-origin: 0 50%;
+	transform: translateY(calc(-58 * var(--u))) rotateZ(36.3deg)
+		rotateX(90deg);
+}
+
+.debug-scene .roof-left {
+	--face: 270;
+	left: calc(-40 * var(--u));
+	transform-origin: 100% 50%;
+	transform: translateY(calc(-58 * var(--u))) rotateZ(-36.3deg)
+		rotateX(90deg);
+}
+
+/* The ground, the shadow away from the sun, and the sun. */
+.debug-scene .world > :is(.grid, .shadow, .sun) {
+	backface-visibility: visible;
+	background-size: 100% 100%;
+}
+
+.debug-scene .world > :is(.grid, .shadow, .sun)::after {
+	content: none;
+}
+
+.debug-scene .grid {
+	left: calc(-80 * var(--u));
+	top: calc(-80 * var(--u));
+	width: calc(160 * var(--u));
+	height: calc(160 * var(--u));
+	background-image:
+		url(/examples/ink/shared-space-panel-grid.svg);
+	transform: rotateX(90deg);
+}
+
+.debug-scene .shadow {
+	left: calc(-35 * var(--u));
+	top: calc(-35 * var(--u));
+	width: calc(70 * var(--u));
+	height: calc(70 * var(--u));
+	background-image:
+		url(/examples/ink/shared-space-panel-shadow.svg);
+	transform: rotateX(90deg) translateZ(1px)
+		rotateZ(calc(var(--sun) * -1deg - 90deg));
+}
+
+.debug-scene .sun {
+	left: calc(-12 * var(--u));
+	top: calc(-12 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(24 * var(--u));
+	background-image:
+		url(/examples/ink/shared-space-panel-sun.svg);
+	transform: rotateY(calc(var(--sun) * 1deg))
+		translate3d(0, calc(-52 * var(--u)), calc(58 * var(--u)))
+		rotateY(calc((var(--sun) + var(--camera)) * -1deg))
+		rotateX(24deg);
+}
+
+.debug-scene[data-wireframe='true'] .world > i {
+	background-position-x: 100%;
+	backface-visibility: visible;
+}
+
+.debug-scene[data-wireframe='true'] .shadow,
+.debug-scene[data-wireframe='true'] .world > i::after {
+	visibility: hidden;
+}
+
+/* The minimap turns with the camera, which sits at its foot. */
+.debug-scene .minimap {
+	grid-area: map;
+	position: relative;
+	width: calc(76 * var(--u));
+	aspect-ratio: 1;
+	background: url(/examples/ink/shared-space-panel-minimap.svg)
+		0 0 / 100% no-repeat;
+}
+
+.debug-scene .minimap::before,
+.debug-scene .minimap::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+.debug-scene .minimap::before {
+	width: calc(20 * var(--u));
+	height: calc(15 * var(--u));
+	translate: -50% -50%;
+	rotate: calc(var(--camera) * -1deg);
+	background-image:
+		url(/examples/ink/shared-space-panel-map-house.svg);
+}
+
+.debug-scene .minimap::after {
+	width: calc(12 * var(--u));
+	height: calc(12 * var(--u));
+	margin: calc(-6 * var(--u));
+	transform: rotate(calc((var(--sun) + var(--camera)) * -1deg))
+		translateY(calc(28 * var(--u)));
+	background-image:
+		url(/examples/ink/shared-space-panel-map-sun.svg);
+}
+
+.debug-scene .stats {
+	grid-area: stats;
+	display: grid;
+	justify-items: end;
+	margin: 0;
+	font: 0.95rem / 1.5 ui-monospace, monospace;
+}
+
+.debug-scene .caption {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+
+/* The debug panel: a title bar with a grip, then its controls. */
+.debug-scene .panel {
+	grid-area: panel;
+	display: grid;
+	gap: 0.5rem;
+	padding: 0 0.75rem 0.7rem;
+	border: 2px solid;
+	border-radius: 0.5rem;
+	box-sizing: border-box;
+}
+
+.debug-scene .panel b {
+	margin: 0 -0.75rem;
+	padding: 0.3rem 0.75rem 0.3rem 1.9rem;
+	border-bottom: 2px solid;
+	background:
+		url(/examples/ink/shared-space-panel-grip.svg)
+		0.7rem 50% / 0.6rem auto no-repeat;
+}
+
+.debug-scene .panel label {
+	display: grid;
+	grid-template-columns: 4.3em minmax(0, 1fr) 3.4em;
+	align-items: center;
+	gap: 0.4em;
+}
+
+.debug-scene .panel label:last-child {
+	display: flex;
+}
+
+.debug-scene .panel input {
+	min-width: 0;
+	margin: 0;
+	accent-color: currentColor;
+	cursor: pointer;
+}
+
+.debug-scene .panel input[type='range'] {
+	width: 100%;
+}
+
+.debug-scene .panel output {
+	text-align: right;
+	font-family: ui-monospace, monospace;
+}
+```
+</Code>

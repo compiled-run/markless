@@ -106,6 +106,11 @@ describe('closing pairs', () => {
 		expect(closingPairText(at('|word'), '(')).toEqual({});
 	});
 
+	it('opens a bracket before a tag, as in <p>{|</p>, but not a quote', () => {
+		expect(run('<p>|</p>', key('{'))).toBe('<p>{|}</p>');
+		expect(closingPairText(at('<p>|</p>'), '"')).toEqual({});
+	});
+
 	it('does not open a quote straight after a word character', () => {
 		expect(closingPairText(at('don|'), "'")).toEqual({});
 	});

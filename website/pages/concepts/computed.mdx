@@ -1,8 +1,7 @@
 import PageMeta from '../../components/page-meta.tsrx';
 import Subtitle from '../../components/docs/subtitle.tsrx';
-import WatchAnatomy from '../../components/figures/computed/watch-anatomy.tsrx';
-import ThermometerAnatomy from '../../components/figures/computed/thermometer-anatomy.tsrx';
 import Collapsible from '../../components/docs/collapsible.tsrx';
+import LevelAnatomy from '../../components/figures/computed/level/level-anatomy.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
 
@@ -13,117 +12,712 @@ import Sidebar from '../../components/docs/sidebar.tsrx';
 
 <PageMeta time="4 min" assumes="state, events" />
 
-<Subtitle text="A computed is one of your values, worked out from other values and kept up to date." terms="computed values" />
+<Subtitle text="A computed value is one Markless calculates for you from your state, like a total or a price per person. When the state changes, it is calculated again." terms="computed values" />
 
-```tsrx title="pace.tsrx"
+```tsrx title="bill.tsrx"
 import { computed, state } from '@markless/core';
 
-export default function Pace() @{
-	let km = state(5);
-	let minutes = state(25);
-	const pace = computed(() => minutes / km);
+export default function Bill() @{
+	let bill = state(120);
+	let friends = state(4);
+	const share = computed(() => bill / friends);
 
 	<section>
-		<p>{km} km in {minutes} min</p>
-		<p>Pace: {pace} min/km</p>
-		<button onClick={() => (minutes -= 1)}>
-			Run faster
+		<p>{friends} of you, {share} each</p>
+		{/* friends and share both update on screen */}
+		<button onClick={() => friends--}>
+			Someone forgot their wallet
 		</button>
 	</section>
 }
 ```
 
-**`state()`** holds `km` and `minutes`. **`computed()`** works out `pace` from them, and works it out again whenever either one changes.
+You never have to update `share`. Whenever `bill` or `friends` changes, **`computed()`** calculates it again for you.
 
-## A computed follows what it reads
+## Tilt the board
 
-The function you pass is the *recipe*. Markless reads it and finds `minutes` and `km`, so you never list them.
+The bubble is calculated from the tilt, so it is always right. Try pushing it to the middle.
 
-- Change `minutes` or `km`, and `pace` follows.
-- Nothing else has to remember to update it.
-- You can't set `pace` yourself.
+<LevelAnatomy />
 
-Turn the minutes on the watch, then try to set the pace.
+## A computed value keeps itself up to date
 
-<WatchAnatomy />
+Everything on the screen that shows a computed value changes with it.
 
-<Code steps={[{ label: 'Press Run faster.', shows: 'Pace: 4.8 min/km' }, { label: 'Add a Run further button that runs `km++`.', source: 'km++' }, { label: 'Try breaking it: make Run faster set `pace = 4` instead. The build stops, because a computed only reads.', fails: 'MARKLESS_STATE_READ_ONLY_WRITE' }]}>
-```tsrx title="pace.tsrx"
+<Code steps={[{ label: 'Press 2 kg four times. Mochi goes up.', shows: '8 kg' }, { label: 'Add a 5 kg button: copy the 2 kg button and change both 2s to 5.', source: 'weights.push(5)' }, { label: 'On line 6, change `sum + kg` to `sum + kg * 2`. Every weight now counts double.', source: 'kg * 2' }]}>
+```tsrx title="cat-scale.tsrx"
 import { computed, state } from '@markless/core';
 
-export default function Pace() @{
-	let km = state(5);
-	let minutes = state(25);
-	const pace = computed(() => minutes / km);
+export default function CatScale() @{
+	let weights = state<number[]>([]);
+	const load = computed(() =>
+		weights.reduce((sum, kg) => sum + kg, 0),
+	);
 
-	<section>
-		<p>{km} km in {minutes} min</p>
-		<p>Pace: {pace} min/km</p>
-		<button onClick={() => (minutes -= 1)}>
-			Run faster
+	<section
+		class="catscale"
+		style={'--kg:' + load}
+	>
+		<div class="scale">
+			<i class="beam" />
+			<i class="cat" />
+			<i class="pan" />
+		</div>
+		<p><b>{load} kg</b> against 6 kg of cat</p>
+		<button onClick={() => weights.push(1)}>
+			1 kg
+		</button>
+		<button onClick={() => weights.push(2)}>
+			2 kg
+		</button>
+		<button onClick={() => (weights = [])}>
+			Take off
 		</button>
 	</section>
+}
+```
+```css title="style.css"
+.catscale {
+	--tilt: clamp(
+		-12deg,
+		(var(--kg) - 6) * 6deg,
+		12deg
+	);
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.5rem;
+	max-width: 20rem;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+/* The drawn stand: 1cqw is 2.4 of its units. */
+.catscale .scale {
+	container-type: inline-size;
+	position: relative;
+	width: 100%;
+	aspect-ratio: 240 / 180;
+	background: center / contain no-repeat
+		url(/examples/ink/computed-name-scale.svg);
+}
+
+.catscale i {
+	position: absolute;
+	background: center / contain no-repeat;
+	transition: rotate 0.8s, translate 0.8s;
+	transition-timing-function:
+		cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.catscale .beam {
+	top: 18.9%;
+	left: 15%;
+	width: 70%;
+	aspect-ratio: 168 / 12;
+	background-image:
+		url(
+			/examples/ink/computed-name-scale-beam.svg
+		);
+	rotate: var(--tilt);
+}
+
+/* Each pan hangs from its end of the beam. */
+.catscale .cat,
+.catscale .pan {
+	top: 20.9%;
+	width: 30%;
+	aspect-ratio: 60 / 70;
+}
+
+.catscale .cat {
+	left: 1.7%;
+	background-image: url(
+		/examples/ink/computed-name-scale-cat.svg
+	);
+	translate: 0 calc(sin(var(--tilt)) * -33.3cqw);
+}
+
+/* Lifted up, she stops looking smug. */
+.catscale .cat::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: center / contain no-repeat url(
+		/examples/ink/computed-name-scale-up.svg
+	);
+	opacity: clamp(0, var(--kg) - 6, 1);
+}
+
+.catscale .pan {
+	left: 68.3%;
+	background-image: url(
+		/examples/ink/computed-name-scale-pan.svg
+	);
+	translate: 0 calc(sin(var(--tilt)) * 33.3cqw);
+}
+
+/* One block in the stack for every kilo. */
+.catscale .pan::after {
+	content: '';
+	position: absolute;
+	bottom: 17.1%;
+	left: 30%;
+	width: 40%;
+	height: calc(min(var(--kg), 9) * 8.57%);
+	background: bottom / 100% auto no-repeat url(
+		/examples/ink/computed-name-scale-weights.svg
+	);
+}
+
+.catscale p {
+	width: 100%;
+	margin: 0;
+	text-align: center;
+}
+
+.catscale button {
+	padding: 0.4em 0.8em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.catscale button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.catscale i {
+		transition: none;
+	}
 }
 ```
 </Code>
 
-## A computed can read other computeds
+## Make new computed values from the ones you have
 
-`advice` reads `fahrenheit`, which reads `celsius`. Change `celsius`, and both follow. The advice only flips when the temperature crosses 50°F.
+A computed value can be used to calculate another one, and that one stays up to date too.
 
-<ThermometerAnatomy />
-
-<Code steps={[{ label: 'Press Warmer until the advice changes.', shows: 'No coat' }, { label: "Add a third computed that reads `advice`, like `computed(() => advice + '!')`, and show it.", source: 'advice +' }]}>
-```tsrx title="weather.tsrx"
+<Code steps={[{ label: 'Press Add a log until the marshmallow catches fire.', shows: 'Marshmallow: burnt' }, { label: 'On line 8, change `750` to `950`. It stays golden for one more log.', source: 'heat < 950' }]}>
+```tsrx title="campfire.tsrx"
 import { computed, state } from '@markless/core';
 
-export default function Weather() @{
-	let celsius = state(5);
-	const fahrenheit = computed(
-		() => celsius * 1.8 + 32,
-	);
-	const advice = computed(() =>
-		fahrenheit < 50 ? 'Bring a coat' : 'No coat',
-	);
+export default function Campfire() @{
+	let logs = state(0);
+	const heat = computed(() => logs * 200);
+	const marshmallow = computed(() => {
+		if (heat < 300) return 'raw';
+		if (heat < 750) return 'golden';
+		return 'burnt';
+	});
 
-	<section>
-		<p>{celsius}°C is {fahrenheit}°F.</p>
-		<p>{advice}</p>
-		<button onClick={() => (celsius += 5)}>
-			Warmer
+	<section
+		class="camp"
+		data-marshmallow={marshmallow}
+		style={'--heat:' + heat}
+	>
+		<div class="night">
+			<i class="flame" />
+			<i class="mallow" />
+		</div>
+		<p>Heat: {heat}°</p>
+		<b>Marshmallow: {marshmallow}</b>
+		<button onClick={() => logs++}>
+			Add a log
+		</button>
+		<button onClick={() => (logs = 0)}>
+			Put it out
 		</button>
 	</section>
 }
 ```
-</Code>
+```css title="style.css"
+/* The drawing is 240 x 170 units. */
+.camp {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.5rem;
+	width: 100%;
+	max-width: 22rem;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
 
-## Give a long expression a name
-
-Short expressions like `{minutes * 60}` or `{done ? 'yes' : 'no'}` work right in the markup. One with an arrow function or a spread, like `[...tags].join(', ')`, can't stay up to date there. Give it a name with `computed`.
-
-<Code steps={[{ label: 'Press Add swing.', shows: 'jazz, bebop, swing' }, { label: "Try breaking it: replace `{line}` with `{[...tags].join(', ')}`. The build stops, because the page can't keep that expression up to date.", fails: 'MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED' }]}>
-```tsrx title="tag-line.tsrx"
-import { computed, state } from '@markless/core';
-
-export default function TagLine() @{
-	let tags = state(new Set(['jazz', 'bebop']));
-	const line = computed(() =>
-		[...tags].join(', '),
+.camp .night {
+	position: relative;
+	grid-column: 1 / -1;
+	aspect-ratio: 240 / 170;
+	background: 0 0 / 100% no-repeat url(
+		/examples/ink/computed-chain-camp.svg
 	);
+}
 
-	<section>
-		<p>{line}</p>
-		<button onClick={() => tags.add('swing')}>
-			Add swing
-		</button>
-	</section>
+/* Logs and stick, in front of the fire. */
+.camp .night::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: 0 0 / 100% no-repeat url(
+		/examples/ink/computed-chain-logs.svg
+	);
+}
+
+.camp i {
+	position: absolute;
+	background: center / contain no-repeat;
+}
+
+/* The flame grows from its base with the heat. */
+.camp .flame {
+	bottom: 13.5%;
+	left: 33.3%;
+	width: 33.3%;
+	aspect-ratio: 80 / 110;
+	background-image: url(
+		/examples/ink/computed-chain-flame.svg
+	);
+	transform-origin: 50% 100%;
+	scale: calc(min(var(--heat), 1000) / 800);
+	transition: scale 0.6s
+		cubic-bezier(0.3, 1.4, 0.6, 1);
+	animation: flicker 0.5s ease-in-out infinite
+		alternate;
+}
+
+@keyframes flicker {
+	to {
+		transform: scale(0.96, 1.05);
+	}
+}
+
+.camp .mallow {
+	z-index: 1;
+	top: 32.9%;
+	left: 46.7%;
+	width: 10%;
+	aspect-ratio: 24 / 22;
+	background-image: url(
+		/examples/ink/computed-chain-raw.svg
+	);
+}
+
+.camp[data-marshmallow='golden'] .mallow {
+	background-image: url(
+		/examples/ink/computed-chain-golden.svg
+	);
+}
+
+/* Burnt: black, on fire, and smoking. */
+.camp[data-marshmallow='burnt'] .mallow {
+	background-image: url(
+		/examples/ink/computed-chain-burnt.svg
+	);
+}
+
+.camp[data-marshmallow='burnt'] .mallow::after {
+	content: '';
+	position: absolute;
+	bottom: 70%;
+	width: 100%;
+	aspect-ratio: 24 / 42;
+	background: center / contain no-repeat url(
+		/examples/ink/computed-chain-smoke.svg
+	);
+}
+
+.camp p,
+.camp b {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+
+/* The verdict, on a sign. */
+.camp b {
+	justify-self: center;
+	padding: 0.1rem 0.8rem;
+	border: 2px solid;
+	border-radius: 3px 9px 4px 7px;
+}
+
+.camp[data-marshmallow='golden'] b {
+	background: #f2cf8c;
+	color: #2d2a24;
+}
+
+.camp[data-marshmallow='burnt'] b {
+	background: #2d2a24;
+	color: #ebe2cc;
+}
+
+.camp button {
+	padding: 0.4em 0.6em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.camp button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.camp .flame {
+		transition: none;
+		animation: none;
+	}
 }
 ```
 </Code>
 
-## Filter and sort a list with a computed
+## Store what happened, calculate the rest
 
-A computed can return a new array, like the songs that match a search:
+Each swing is stored. The best score isn't: it is calculated from the swings, so there is no second number to keep in step.
+
+<Code steps={[{ label: 'Hold the mallet and let go, three times. The flag stays at your best.', shows: 'Swings: 3' }, { label: 'Show the best in words too: on line 28, add `, best {best}` after the count.', source: 'best {best}' }]}>
+```tsrx title="striker.tsrx"
+import { computed, state } from '@markless/core';
+import { Press, slam, wind } from './swing.ts';
+
+export default function Striker() @{
+	let hits = state<number[]>([]);
+	const best = computed(() =>
+		Math.max(0, ...hits));
+	const last = computed(() => hits.at(-1) ?? 0);
+
+	function release(event: Press) {
+		const hit = slam(event);
+		if (hit) hits.push(hit);
+	}
+
+	<section class="striker-hold">
+		<div class="tower">
+			<i class="puck" style={'--at:' + last}
+				data-odd={hits.length % 2 === 1} />
+			<i class="flag" style={'--at:' + best} />
+			@if (best === 100) {
+				<b>DING!</b>
+			}
+		</div>
+		<button
+			onPointerDown={wind} onKeyDown={wind}
+			onPointerUp={release} onKeyUp={release}
+		>Hold, then let go</button>
+		<p>Swings: {hits.length}</p>
+	</section>
+}
+```
+```ts title="swing.ts"
+export type Press = {
+	currentTarget: HTMLButtonElement;
+} & (PointerEvent | KeyboardEvent);
+
+type Hold = { at: number; gauge: Animation };
+
+const down = new WeakMap<Element, Hold>();
+const keys = ['Enter', ' '];
+const full = 1600;
+
+// Fast at first, slow at the top: 1 - (1 - t)²
+const easing = 'linear(0, .36, .64, .84, .96, 1)';
+
+const pressed = (event: Press) =>
+	!(event instanceof KeyboardEvent) ||
+	(keys.includes(event.key) && !event.repeat);
+
+export function wind(event: Press) {
+	const mallet = event.currentTarget;
+	if (down.has(mallet) || !pressed(event)) return;
+
+	if (event instanceof PointerEvent)
+		mallet.setPointerCapture(event.pointerId);
+
+	const at = event.timeStamp;
+	const gauge = mallet.animate(
+		{ '--wind': [0, 1] },
+		{ duration: full, easing, fill: 'forwards' },
+	);
+	down.set(mallet, { at, gauge });
+}
+
+// A tap is 5; a full gauge is 100.
+export function slam(event: Press) {
+	const mallet = event.currentTarget;
+	const hold = down.get(mallet);
+	if (!hold || !pressed(event)) return;
+
+	down.delete(mallet);
+	hold.gauge.cancel();
+
+	const held = (event.timeStamp - hold.at) / full;
+	const power = 1 - (1 - Math.min(held, 1)) ** 2;
+
+	mallet.animate(
+		{ '--wind': [power, -0.06, 0] },
+		{ duration: 160, easing: 'ease-in' },
+	);
+	return Math.round(5 + power * 95);
+}
+```
+```css title="style.css"
+@property --wind {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+
+.striker-hold {
+	container-type: inline-size;
+	display: grid;
+	gap: 0.4rem;
+	max-width: 18rem;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+/* The drawn tower: 1cqw is 1.6 of its units. */
+.striker-hold .tower {
+	position: relative;
+	aspect-ratio: 160 / 260;
+	margin-bottom: -3cqw;
+	background: center / contain no-repeat
+		url(/examples/ink/computed-striker-tower.svg);
+}
+
+/* The ratings painted on the plaques. */
+.striker-hold .tower::before {
+	content: 'HERO!\A Strong\A Not bad\A Wimp';
+	position: absolute;
+	top: 12.3cqw;
+	left: 52.5%;
+	width: 32.5%;
+	font-size: 0.8rem;
+	font-weight: 700;
+	line-height: 27.8cqw;
+	text-align: center;
+	white-space: pre;
+}
+
+.striker-hold .tower::after {
+	content: '';
+	position: absolute;
+	top: 1.5%;
+	left: 25%;
+	width: 25%;
+	aspect-ratio: 40 / 32;
+	background: center / contain no-repeat
+		url(
+			/examples/ink/computed-name-striker-bell.svg
+		);
+	transform-origin: 50% 10%;
+}
+
+.striker-hold i {
+	--top: calc(13.1% + var(--at) * 0.685%);
+	--rise: calc(0.2s + sqrt(var(--at)) * 0.055s);
+	position: absolute;
+	bottom: 13.1%;
+	background: center / contain no-repeat;
+}
+
+.striker-hold .puck {
+	left: 31.25%;
+	width: 12.5%;
+	aspect-ratio: 20 / 12;
+	background-image:
+		url(
+			/examples/ink/computed-name-striker-puck.svg
+		);
+	animation: fly calc(var(--rise) * 2) both;
+}
+
+/* Up, slowing; down, speeding up; one bounce. */
+@keyframes fly {
+	from {
+		animation-timing-function: linear(
+			0, 0.19, 0.36, 0.51, 0.64, 0.75,
+			0.84, 0.91, 0.96, 0.99, 1
+		);
+	}
+	50% {
+		bottom: var(--top);
+		animation-timing-function: linear(
+			0, 0.04 15%, 0.16 30%, 0.36 45%,
+			0.64 60%, 1 75%, 0.93 83%, 1 90%,
+			0.985 95%, 1
+		);
+	}
+}
+
+/* A new name restarts the flight. */
+.striker-hold [data-odd] {
+	animation-name: fly-again;
+}
+
+@keyframes fly-again {
+	from {
+		animation-timing-function: linear(
+			0, 0.19, 0.36, 0.51, 0.64, 0.75,
+			0.84, 0.91, 0.96, 0.99, 1
+		);
+	}
+	50% {
+		bottom: var(--top);
+		animation-timing-function: linear(
+			0, 0.04 15%, 0.16 30%, 0.36 45%,
+			0.64 60%, 1 75%, 0.93 83%, 1 90%,
+			0.985 95%, 1
+		);
+	}
+}
+
+/* The flag goes up when the puck gets there. */
+.striker-hold .flag {
+	left: 3.75%;
+	bottom: var(--top);
+	width: 27.5%;
+	margin-bottom: -8.125%;
+	aspect-ratio: 44 / 26;
+	background-image:
+		url(/examples/ink/computed-striker-flag.svg);
+	transition: bottom 0.3s var(--rise)
+		cubic-bezier(0.3, 1.5, 0.5, 1);
+	counter-reset: best var(--at);
+}
+
+.striker-hold .flag::after {
+	content: counter(best);
+	position: absolute;
+	inset: 0 45% 0 8%;
+	display: grid;
+	place-items: center;
+	color: #2d2a24;
+	font-size: 0.8rem;
+	font-style: normal;
+	font-weight: 700;
+}
+
+.striker-hold b {
+	position: absolute;
+	top: 0;
+	left: 52%;
+	font-size: 1.2rem;
+	rotate: 8deg;
+	animation: pop 0.4s 0.75s both
+		cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes pop {
+	from {
+		scale: 0.3;
+		opacity: 0;
+	}
+}
+
+.striker-hold .tower:has(b)::after {
+	animation: ring 0.15s 0.75s 4 alternate
+		ease-in-out;
+}
+
+@keyframes ring {
+	from {
+		rotate: -9deg;
+	}
+	to {
+		rotate: 9deg;
+	}
+}
+
+
+/* The floor, 160 x 70, and its caption. */
+.striker-hold button {
+	position: relative;
+	padding: 44cqw 0 0.4rem;
+	border: 2px solid currentColor;
+	border-radius: 10px;
+	background: top / 100% no-repeat
+		url(/examples/ink/computed-striker-hold.svg);
+	color: inherit;
+	font: inherit;
+	font-size: 0.8rem;
+	font-weight: 700;
+	touch-action: none;
+	-webkit-touch-callout: none;
+	cursor: grab;
+}
+
+.striker-hold button:active {
+	cursor: grabbing;
+}
+
+.striker-hold button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+/* The mallet turns about its handle's end. */
+.striker-hold button::before {
+	content: '';
+	position: absolute;
+	top: 16.25cqw;
+	left: 1.25cqw;
+	width: 62.5cqw;
+	aspect-ratio: 100 / 28;
+	background: center / contain no-repeat
+		url(
+			/examples/ink/computed-striker-mallet.svg
+		);
+	transform-origin: 8% 50%;
+	rotate: calc(var(--wind) * -40deg);
+}
+
+.striker-hold button::after {
+	content: '';
+	position: absolute;
+	top: 4.375cqw;
+	left: 80cqw;
+	width: 10cqw;
+	aspect-ratio: 16 / 46;
+	background: center / contain no-repeat
+		url(/examples/ink/computed-striker-fill.svg);
+	clip-path: inset(
+		calc((1 - var(--wind)) * 100%) 0 0
+	);
+}
+
+.striker-hold p {
+	margin: 0;
+	font-weight: 700;
+	text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.striker-hold .puck {
+		bottom: var(--top);
+		animation: none;
+	}
+	.striker-hold * {
+		transition: none;
+	}
+}
+```
+</Code>
+
+## Two more things a computed value can be
+
+**A list.** The songs that match a search:
 
 ```tsrx
 const shown = computed(() =>
@@ -131,20 +725,24 @@ const shown = computed(() =>
 );
 ```
 
-[Lists](/concepts/lists) shows each one on the page.
+[Lists](/concepts/lists) shows each one on the screen.
 
-## A computed only reads
+<p id="weather-example" style="scroll-margin-block-start: max(16vh, var(--navbar-clear) + var(--space-s))"><strong>An answer you wait for.</strong> Today's weather, fetched from a server:</p>
 
-A computed works out a value. It never changes state. Saving or logging goes in the handler that made the change, where you already know what happened.
+```tsrx
+type Weather = { city: string; degrees: number };
 
-## A computed can wait for data
+const weather = computed(async () => {
+	const answer = await fetch('/api/weather');
+	const today: Weather = await answer.json();
+	return today;
+});
+```
 
-`computed(async () => ...)` waits for a fetch or any other promise. Its type is the value the promise resolves to, not a promise: `computed(async () => ({ text: '' }))` is typed `{ text: string }`. [Async values](/concepts/async) shows how the page looks while it waits.
+[Async values](/concepts/async) shows what the screen shows while it waits.
 
-<Collapsible sprite="star-badge" summary="How do existing tools handle this?">
+<Collapsible sprite="balance" summary="How is this different from dependency arrays and effects?">
 
-Many tools ask you to list a derived value's inputs in a dependency array, and to run side work in an effect hook. Markless finds the inputs before your app runs, and side work stays in the handler.
+Many tools ask you to list a calculated value's inputs in a dependency array, and to run side work in an effect hook. Markless finds the inputs before your app runs, and side work stays in your function that made the change.
 
 </Collapsible>
-
-[Conditionals](/concepts/conditionals) shows parts of the page that come and go.

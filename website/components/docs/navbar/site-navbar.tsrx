@@ -6,11 +6,13 @@ import { github, isCurrent, NAV_DECOR, type NavCard, type NavPanel, panels } fro
 import { art } from './theme-art.art.ts';
 import DocsSearch from '../search/docs-search.tsrx';
 import { openDocsSearch, warmDocsSearch } from '../search/open.ts';
+import { playSound, unlockScript } from '../sound.ts';
 
 
 /** The site's header: a floating bar with two panels and the Migrate link on a wide screen, a top bar and a full-screen menu on a narrow one. */
 export default function SiteNavbar({ pathname }: { readonly pathname: string }) @{
 	<header class="site-navbar">
+		<script>{unlockScript}</script>
 		<MobileMenu pathname={pathname} />
 		<DesktopNav pathname={pathname} />
 		<DocsSearch />
@@ -54,8 +56,8 @@ function DesktopNav({ pathname }: { readonly pathname: string }) @{
 				<navbar.itemlink prefetch={false} class="brand-link" href="/" current={homepage} aria-label="Markless home">
 					<Brand />
 				</navbar.itemlink>
-				<navbar.itemlink class="tool-link" href={github} aria-label="Markless on GitHub">
-					<lucide.github class="tool-icon" aria-hidden="true" />
+				<navbar.itemlink class="tool-link" href={github} target="_blank" rel="noopener" aria-label="Markless on GitHub">
+					<NavDrawing name="github" />
 				</navbar.itemlink>
 			</div>
 			<div class="nav-items">
@@ -67,7 +69,7 @@ function DesktopNav({ pathname }: { readonly pathname: string }) @{
 				<InkEdge name="panel" />
 			</div>
 			<div class="nav-tools">
-				<SearchButton />
+				<SoundToggle bar="desktop" />
 				<ThemeToggle />
 			</div>
 		</navbar.root>
@@ -117,14 +119,23 @@ function DesktopNav({ pathname }: { readonly pathname: string }) @{
 				block-size: 4.375rem;
 				padding-inline: 0.9rem;
 				border: 2px solid var(--ink);
-				border-radius: 1rem;
+				--surface-radius: 1rem;
+				border-radius: var(--surface-radius);
 				background: var(--raised);
 				box-shadow: 6px 6px 0 var(--muted-ink);
-				translate: -50% 0;
+				translate: -50% calc(var(--nav-shift, 0px) * -1);
+				opacity: calc(1 - var(--nav-gone, 0) * var(--nav-gone, 0));
 				z-index: calc(var(--grain-z) + 1);
+				/* Short enough to track the scroll, long enough that a wheel notch does not teleport the bar. */
 				transition:
-					translate 300ms ease,
-					opacity 300ms ease;
+					translate 90ms linear,
+					opacity 90ms linear;
+			}
+
+			html[data-nav-snap] .nav-pill {
+				transition:
+					translate 180ms ease-out,
+					opacity 180ms ease-out;
 			}
 
 			/* The parser can paint between nav items; space-between would then move the items once the rest arrives, so the bar shows only once it is whole. */
@@ -132,10 +143,14 @@ function DesktopNav({ pathname }: { readonly pathname: string }) @{
 				visibility: hidden;
 			}
 
-			/* public/navbar.js marks the page while the reader scrolls down it; focus brings the bar back. */
+			/* public/navbar.js moves the bar with the scroll and marks the page once it is fully out; focus brings it back. */
 			html[data-nav-away] .nav-pill:not([ui-open]) {
-				translate: -50% calc(-100% - 1.5rem);
-				opacity: 0;
+				visibility: hidden;
+			}
+
+			.nav-pill[ui-open] {
+				translate: -50% 0;
+				opacity: 1;
 			}
 
 			.brand-link {
@@ -177,11 +192,6 @@ function DesktopNav({ pathname }: { readonly pathname: string }) @{
 				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
 			}
 
-			.tool-icon {
-				inline-size: 1.3rem;
-				block-size: 1.3rem;
-			}
-
 			:is(.brand-link, .tool-link):focus-visible {
 				outline: 2px solid var(--ink);
 				outline-offset: 2px;
@@ -203,7 +213,8 @@ function DesktopNav({ pathname }: { readonly pathname: string }) @{
 				inline-size: 37.5rem;
 				block-size: 28rem;
 				margin: 0;
-				border-radius: 1rem;
+				--surface-radius: 1rem;
+				border-radius: var(--surface-radius);
 				translate: -50% 0;
 			}
 
@@ -343,10 +354,15 @@ function NavDropdown({ panel, pathname }: { readonly panel: NavPanel; readonly p
 	</navbar.item>
 }
 
+/** `_blank` for a link that leaves the site, so the docs stay open behind it. */
+const newTab = (href: string) => (URL.canParse(href) ? '_blank' : undefined);
+
 function NavCardLink({ card, pathname }: { readonly card: NavCard; readonly pathname: string }) @{
-	<navbar.itemlink class={'card surface-grain card-' + card.size} href={card.href} current={isCurrent(pathname, card.href)}>
-		<CardArt card={card} class="card-art" />
-		<span class="card-scrim" aria-hidden="true"></span>
+	<navbar.itemlink class={'card surface-grain card-' + card.size} data-art={card.art} href={card.href} target={newTab(card.href)} rel={newTab(card.href) && 'noopener'} current={isCurrent(pathname, card.href)}>
+		<span class="card-clip" aria-hidden="true">
+			<CardArt card={card} class="card-art" />
+			<span class="card-scrim"></span>
+		</span>
 		<span class="card-text">
 			<span class="card-label">
 				{card.label}
@@ -389,8 +405,8 @@ function NavCardLink({ card, pathname }: { readonly card: NavCard; readonly path
 				position: relative;
 				display: flex;
 				flex-direction: column;
-				overflow: hidden;
-				border-radius: 0.6rem;
+				--surface-radius: 0.6rem;
+				border-radius: var(--surface-radius);
 				background: var(--paper);
 				color: var(--ink);
 				text-decoration: none;
@@ -408,6 +424,14 @@ function NavCardLink({ card, pathname }: { readonly card: NavCard; readonly path
 				grid-row: 1 / 3;
 			}
 
+			/* Only the drawing and the scrim are clipped to the card's corners; the ink edge is drawn on and past them. No layer of its own: with one, Safari leaves the text and scrim unpainted until a hover. */
+			.card-clip {
+				position: absolute;
+				inset: 0;
+				overflow: hidden;
+				border-radius: inherit;
+			}
+
 			/* The drawing fills the card, whole and centred, and runs on under the text as QDS's picture does. */
 			.card-art {
 				position: absolute;
@@ -416,7 +440,6 @@ function NavCardLink({ card, pathname }: { readonly card: NavCard; readonly path
 				block-size: calc(100% - 2.5rem);
 				overflow: visible;
 				transition: scale var(--spring-hover-ms) var(--spring-hover);
-				will-change: transform;
 			}
 
 			.card:hover .card-art,
@@ -617,18 +640,18 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 				menu.open = next;
 			}}
 		>
-			<div class="mobile-bar navbar-edge surface-grain">
+			<div class="mobile-bar navbar-edge">
 				<button
+					id="mobile-sidebar-toggle"
 					type="button"
 					class="bar-button sidebar-button"
-					aria-label="Open sidebar"
+					aria-label="Toggle sidebar"
 					aria-controls="docs-sidebar"
 					onClick={() => {
-						const sidebar = document.getElementById('docs-sidebar');
-						const pages = sidebar?.querySelector('details');
-						if (pages) pages.open = true;
-						sidebar?.scrollIntoView({ block: 'start' });
-						pages?.querySelector<HTMLElement>('summary')?.focus();
+						const pages = document.querySelector<HTMLDetailsElement>('#docs-sidebar .sidebar-disclosure');
+						if (!pages) return;
+						pages.open = !pages.open;
+						if (pages.open) pages.querySelector<HTMLElement>('.page-tree')?.focus({ preventScroll: true });
 					}}
 				>
 					<lucide.panelleftopen class="bar-icon" aria-hidden="true" />
@@ -637,6 +660,7 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 					<Brand />
 				</a>
 				<span class="bar-end">
+					<SoundToggle bar="mobile" />
 					<ThemeToggle />
 					<modal.trigger class="bar-button" aria-label="Open menu">
 						<lucide.menu class="bar-icon" aria-hidden="true" />
@@ -654,13 +678,8 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 							aria-controls="docs-sidebar"
 							onClick={() => {
 								menu.open = false;
-								const sidebar = document.getElementById('docs-sidebar');
-								const pages = sidebar?.querySelector('details');
+								const pages = document.querySelector<HTMLDetailsElement>('#docs-sidebar .sidebar-disclosure');
 								if (pages) pages.open = true;
-								setTimeout(() => {
-									sidebar?.scrollIntoView({ block: 'start' });
-									pages?.querySelector<HTMLElement>('summary')?.focus();
-								}, 0);
 							}}
 						>
 							<lucide.panelleftopen class="bar-icon" aria-hidden="true" />
@@ -682,7 +701,10 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 										@for (const card of panel.cards; key card.href) {
 											<a
 												class="menu-link menu-tile"
+												data-art={card.art}
 												href={card.href}
+												target={newTab(card.href)}
+												rel={newTab(card.href) && 'noopener'}
 												aria-current={!card.skipActive && isCurrent(pathname, card.href) ? 'page' : undefined}
 												onClick={() => {
 													menu.open = false;
@@ -705,7 +727,7 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 							}
 							<div class="menu-section menu-more">
 								<span class="menu-heading">More</span>
-								<a class="menu-link" href={github}><span class="menu-link-text">GitHub</span></a>
+								<a class="menu-link" href={github} target="_blank" rel="noopener"><span class="menu-link-text">GitHub</span></a>
 							</div>
 						</div>
 					</div>
@@ -728,14 +750,19 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 				position: fixed;
 				inset-block-start: 0;
 				inset-inline: 0;
-				z-index: calc(var(--grain-z) + 1);
+				/* Under the page grain, so the bar is the same paper as the page. */
+				z-index: 80;
 				box-sizing: border-box;
 				display: flex;
 				align-items: center;
 				block-size: var(--header-height);
 				padding-inline: 1rem;
-				background: var(--paper);
-				border-bottom: 2px solid var(--ink);
+				padding-block-end: 1px;
+				/* Safari extends the background-color behind the phone's status bar; the shadows paint the paper and the rule over it. */
+				background: var(--paper-seen);
+				box-shadow:
+					inset 0 -1px color-mix(in oklch, var(--ink) 18%, transparent),
+					inset 0 0 0 100vmax var(--paper);
 			}
 
 			.menu-bar {
@@ -874,8 +901,6 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 
 			.menu-tile .menu-link-text {
 				align-self: flex-start;
-				border-bottom: 2px solid transparent;
-				transition: border-color 150ms ease;
 			}
 
 			.menu-out {
@@ -885,9 +910,6 @@ function MobileMenu({ pathname }: { readonly pathname: string }) @{
 				vertical-align: -0.05em;
 			}
 
-			.menu-tile:hover .menu-link-text {
-				border-bottom-color: var(--pink);
-			}
 
 			/* A tap plays the card's hover motion while the finger is down, a little smaller than on the desktop card. */
 			@media (prefers-reduced-motion: no-preference) {
@@ -989,7 +1011,7 @@ function ThemeButton({ to }: { readonly to: 'dark' | 'light' }) @{
 				setTimeout(() => delete root.dataset.themeSwitching, 700);
 			}}
 		>
-			<ThemeDrawing to={to} />
+			<NavDrawing name={to === 'dark' ? 'sun' : 'moon'} />
 		</navbar.trigger>
 
 		<style>
@@ -1058,12 +1080,118 @@ function ThemeButton({ to }: { readonly to: 'dark' | 'light' }) @{
 	</>
 }
 
-function ThemeDrawing({ to }: { readonly to: 'dark' | 'light' }) @{
-	const drawing = to === 'dark' ? art.sun : art.moon;
-	const prefix = 'theme-art-' + to + '-';
+/** Two buttons, as the theme switch: CSS shows the one for the stored choice, which storage('sound') puts on <html> before first paint. The page's press listener sends its `soundpress` events here. */
+function SoundToggle({ bar }: { readonly bar: string }) @{
+	<span class="sound-toggle-island" data-sound-hub onSoundpress={(event) => playSound(event.detail)}>
+		<SoundButton to="off" bar={bar} />
+		<SoundButton to="on" bar={bar} />
+
+		<style>
+			.sound-toggle-island {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				inline-size: 2.5rem;
+				block-size: 2.5rem;
+				flex: none;
+			}
+		</style>
+	</span>
+}
+
+/** The button that turns sound `to` on or off. It draws the state it stands in: the speaker with waves while sound is on. */
+function SoundButton({ to, bar }: { readonly to: 'on' | 'off'; readonly bar: string }) @{
+	// oxlint-disable-next-line no-unused-vars -- the write persists the choice
+	let sound = storage('sound', 'on');
+	const label = to === 'off' ? 'Turn sound off' : 'Turn sound on';
+	const other = to === 'off' ? 'on' : 'off';
+	const drawing = to === 'off' ? art.soundOn : art.soundOff;
+	// Both bars render the toggle; ids shared with the hidden bar would clip the ink to nothing.
+	const prefix = 'sound-art-' + bar + '-' + to + '-';
+
+	<>
+		<navbar.trigger
+			class={'sound-toggle sound-toggle-to-' + to}
+			data-sound-toggle={to}
+			aria-label={label}
+			title={label}
+			onClick={(event) => {
+				const island = (event.target as Element).closest('.sound-toggle-island');
+				sound = to;
+				setTimeout(() => island?.querySelector<HTMLElement>(`[data-sound-toggle="${other}"]`)?.focus(), 0);
+			}}
+		>
+			<svg class="sound-toggle-icon" viewBox={'0 0 ' + drawing.width + ' ' + drawing.height} aria-hidden="true">
+				@for (const layer of drawing.layers; key layer.d) {
+					@if (layer.kind === 'over-wash') {
+						<>
+							<clipPath id={prefix + 'c' + layer.uses![0]}>
+								<path d={layer.d} />
+							</clipPath>
+							<g class="theme-toggle-over-wash" clip-path={'url(#' + prefix + 'c' + layer.uses![0] + ')'}>
+								@for (const id of layer.uses!; key id) {
+									<use href={'#' + prefix + id} />
+								}
+							</g>
+						</>;
+					} @else {
+						<path class={'theme-toggle-' + layer.kind} id={layer.id ? prefix + layer.id : undefined} d={layer.d} />;
+					}
+				}
+			</svg>
+		</navbar.trigger>
+
+		<style>
+			.sound-toggle {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				inline-size: 100%;
+				block-size: 100%;
+				padding: 0;
+				color: var(--ink);
+				background: none;
+				border: 0;
+				border-radius: 999px;
+				cursor: pointer;
+			}
+
+			.sound-toggle:hover {
+				background: color-mix(in oklch, var(--ink) var(--hover-wash), transparent);
+			}
+
+			.sound-toggle:focus-visible {
+				outline: 2px solid var(--ink);
+				outline-offset: 1px;
+			}
+
+			.sound-toggle-icon {
+				inline-size: 1.75rem;
+				block-size: 1.75rem;
+				overflow: visible;
+			}
+
+			.sound-toggle-to-on {
+				display: none;
+			}
+
+			:root[data-sound='off'] .sound-toggle-to-off {
+				display: none;
+			}
+
+			:root[data-sound='off'] .sound-toggle-to-on {
+				display: inline-flex;
+			}
+		</style>
+	</>
+}
+
+function NavDrawing({ name }: { readonly name: 'sun' | 'moon' | 'github' }) @{
+	const drawing = art[name];
+	const prefix = 'theme-art-' + name + '-';
 
 	<svg
-		class={to === 'dark' ? 'theme-toggle-icon theme-toggle-sun' : 'theme-toggle-icon theme-toggle-moon'}
+		class={'theme-toggle-icon theme-toggle-' + name}
 		viewBox={'0 0 ' + drawing.width + ' ' + drawing.height}
 		aria-hidden="true"
 	>
@@ -1090,6 +1218,15 @@ function ThemeDrawing({ to }: { readonly to: 'dark' | 'light' }) @{
 				block-size: 1.9rem;
 				overflow: visible;
 				transition: rotate var(--spring-hover-ms) var(--spring-hover);
+			}
+
+			.theme-toggle-github {
+				inline-size: 1.5rem;
+				block-size: 1.5rem;
+			}
+
+			.theme-toggle-github .theme-toggle-paper {
+				fill: var(--raised);
 			}
 
 			@media (prefers-reduced-motion: no-preference) {

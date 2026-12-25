@@ -1,0 +1,1110 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+
+<SiteNavbar />
+
+# Add a page by adding a file: four playgrounds
+
+[Back to the Pages page](/router/pages)
+
+In every take you work the real thing: a `pages/` list and an address bar. The file you name or move decides which address opens your page, and an address with no file shows not found.
+
+Idea test 1: the sneaker's file gets the name you type, and that name is the address that opens it, exactly `volt.tsrx` answering `/volt`.
+
+Idea test 2: the level-1 door leads to `/level-2`, which shows not found until you make `level-2.tsrx`, exactly a page existing because its file does.
+
+Idea test 3: dragging `2026.tsrx` into `wrapped/` moves its page from `/2026` to `/wrapped/2026`, exactly a folder adding a part to the address.
+
+Idea test 4: renaming `hull-212.tsrx` moves the ship's page to the new name and leaves `/hull-212` not found, exactly the file name being the address.
+
+## 1. The sneaker drop
+
+Name a file in `pages/`, and its name is its address.
+
+<Code bleed resultSize={50} lines={16} entry="shop.tsrx" steps={[{ label: 'Name the new file, then press Save and open.', shows: 'Volt Runner' }, { label: 'Type an address no file has, and press Enter.', shows: 'no file answers' }]}>
+```tsrx title="shop.tsrx"
+import { computed, state } from '@markless/core';
+import { Home, Sneaker } from './pages.tsrx';
+import { addressOf, field, fileAt, tidy } from './routes.ts';
+
+// Plays the router: the page shown is the file
+// in pages/ whose name is the address.
+export default function Shop() @{
+	let address = state('/');
+	let saved = state('');
+
+	const files = computed(() =>
+		saved ? ['index.tsrx', saved] : ['index.tsrx']);
+	const shown = computed(() => fileAt(files, address));
+
+	function visit(event: SubmitEvent) {
+		event.preventDefault();
+		address = tidy(field(event, 'to'));
+	}
+
+	function save(event: SubmitEvent) {
+		event.preventDefault();
+		saved = `${field(event, 'name')}.tsrx`;
+		address = addressOf(saved);
+	}
+
+	<div class="kicks">
+		<form class="bar" onSubmit={visit}>
+			kicks.example
+			<input name="to" value={address} aria-label="Address" />
+			<b data-found={shown ? 'yes' : 'no'}>{shown ? 200 : 404}</b>
+		</form>
+
+		<div class="floor">
+			@if (shown === 'index.tsrx') {
+				<Home />
+			} @else if (shown) {
+				<Sneaker />
+			} @else {
+				<p class="missing">Not found: no file answers {address}</p>
+			}
+		</div>
+
+		<form class="tree" onSubmit={save}>
+			<b>pages/</b>
+			<span>index.tsrx</span>
+			<label>
+				<input
+					name="name"
+					placeholder="name"
+					aria-label="The sneaker file's name"
+					required
+					pattern="(?!index$)[a-z0-9]+(-[a-z0-9]+)*"
+					title="Small letters and numbers, with - between words"
+					autocomplete="off"
+				/>
+				.tsrx
+			</label>
+			<button>Save and open</button>
+		</form>
+	</div>
+}
+```
+```tsrx title="pages.tsrx"
+// pages/index.tsrx: the shop's front page.
+export function Home() @{
+	<div class="home">
+		<i class="shoebox" />
+		<b>New drop soon</b>
+	</div>
+}
+
+// The new file you name: the sneaker's page.
+export function Sneaker() @{
+	<div class="drop">
+		<i class="shoe" />
+		<b>Volt Runner</b>
+	</div>
+}
+```
+```ts title="routes.ts"
+// The router's rule: a file's path in pages/,
+// without .tsrx, is its address, and a file
+// named index answers its folder.
+export function addressOf(file: string) {
+	const path = file.replace(/\.tsrx$/, '');
+	return `/${path.replace(/(^|\/)index$/, '')}`;
+}
+
+// The file in pages/ that answers an address.
+export const fileAt = (files: string[], address: string) =>
+	files.find((file) => addressOf(file) === address);
+
+// The text in a form's field, as it is sent.
+export function field(event: SubmitEvent, name: string) {
+	const form = event.currentTarget;
+	if (!(form instanceof HTMLFormElement)) return '';
+	return String(new FormData(form).get(name)).trim();
+}
+
+// An address as typed: one slash in front,
+// none at the end.
+export const tidy = (typed: string) =>
+	`/${typed.replace(/^\/+|\/+$/g, '')}`;
+```
+```css title="style.css"
+.kicks {
+	container-type: inline-size;
+	display: grid;
+	gap: 0.4rem;
+	padding: 0.4rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.kicks :is(.bar, .tree) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.5rem;
+	margin: 0;
+	padding: 0.25rem 0.4rem 0.25rem 0.9rem;
+	border: 2px solid;
+	border-radius: 2rem;
+	font: 0.8rem var(--font-mono);
+}
+
+.kicks .tree { border-radius: 0.8rem; }
+
+.kicks input {
+	flex: 1;
+	min-width: 4rem;
+	padding: 0.1rem 0.3rem;
+	border: 0;
+	border-bottom: 2px dashed;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.kicks label {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	min-width: 9rem;
+}
+
+.kicks input:focus-visible { outline: 2px solid var(--pink); }
+
+.kicks .bar b { color: #3a9a4c; }
+
+.kicks .bar b[data-found='no'] { color: #d9483b; }
+
+.kicks button {
+	padding: 0.1rem 0.6rem;
+	border: 2px solid;
+	border-radius: 1rem;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	user-select: none;
+}
+
+.kicks button:focus-visible { outline: 2px solid var(--pink); }
+
+/* The shop is 200 x 100 units; the plinth stands at 70 to 130. */
+.kicks .floor {
+	--u: calc(100cqw / 200);
+	position: relative;
+	aspect-ratio: 2;
+	background: url(/examples/ink/pages-files4-kicks-wall.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.kicks :is(.home, .drop) {
+	position: absolute;
+	inset: 0;
+	background: url(/examples/ink/pages-files4-kicks-plinth.svg)
+		no-repeat;
+	background-position: calc(70 * var(--u)) calc(52 * var(--u));
+	background-size: calc(60 * var(--u)) calc(34 * var(--u));
+}
+
+.kicks :is(.shoebox, .shoe) {
+	position: absolute;
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+}
+
+.kicks .shoebox {
+	left: calc(75 * var(--u));
+	top: calc(37 * var(--u));
+	width: calc(50 * var(--u));
+	height: calc(20 * var(--u));
+	background-image: url(/examples/ink/pages-files4-kicks-box.svg);
+}
+
+.kicks .shoe {
+	left: calc(60 * var(--u));
+	top: calc(19 * var(--u));
+	width: calc(80 * var(--u));
+	height: calc(40 * var(--u));
+	background-image: url(/examples/ink/pages-files4-kicks-shoe.svg);
+}
+
+.kicks :is(.home, .drop) b {
+	position: absolute;
+	left: calc(100 * var(--u));
+	top: calc(66 * var(--u));
+	color: #2d2a24;
+	font-size: calc(5.5 * var(--u));
+	white-space: nowrap;
+	translate: -50% 0;
+}
+
+.kicks .missing {
+	position: absolute;
+	left: 50%;
+	top: calc(40 * var(--u));
+	margin: 0;
+	padding: calc(1.5 * var(--u)) calc(3 * var(--u));
+	border: 2px solid #c0392b;
+	border-radius: calc(1.5 * var(--u));
+	color: #c0392b;
+	background: #fffaf0;
+	font-size: calc(5.5 * var(--u));
+	font-weight: 800;
+	white-space: nowrap;
+	translate: -50% 0;
+	rotate: -3deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.kicks .shoe {
+		animation: kicks-drop 0.5s cubic-bezier(0.3, 1.5, 0.6, 1);
+	}
+}
+
+@keyframes kicks-drop {
+	from { translate: 0 calc(-24 * var(--u)); opacity: 0; }
+}
+```
+</Code>
+
+In an app, `Home` is `pages/index.tsrx` and the sneaker is the file you named, each with `export default`.
+
+## 2. The missing level
+
+An address with no file shows not found until you add the file.
+
+<Code bleed resultSize={50} lines={16} entry="game.tsrx" steps={[{ label: 'Go through the door.', shows: 'no file answers' }, { label: 'Make level-2.tsrx in pages/.', shows: 'New level' }]}>
+```tsrx title="game.tsrx"
+import { computed, state } from '@markless/core';
+import { LevelOne, NewLevel } from './pages.tsrx';
+import { field, fileAt, tidy } from './routes.ts';
+
+// Plays the router: the page shown is the file
+// in pages/ whose name is the address.
+export default function Game() @{
+	let address = state('/level-1');
+	let files = state(['level-1.tsrx']);
+	const shown = computed(() => fileAt(files, address));
+
+	function visit(event: SubmitEvent) {
+		event.preventDefault();
+		address = tidy(field(event, 'to'));
+	}
+
+	function create(event: SubmitEvent) {
+		event.preventDefault();
+		const file = `${field(event, 'name')}.tsrx`;
+		if (!files.includes(file)) files.push(file);
+	}
+
+	<div class="levels">
+		<form class="bar" onSubmit={visit}>
+			play.example
+			<input name="to" value={address} aria-label="Address" />
+			<b data-found={shown ? 'yes' : 'no'}>{shown ? 200 : 404}</b>
+		</form>
+
+		<div class="world">
+			@if (shown === 'level-1.tsrx') {
+				<LevelOne go={(to) => (address = to)} />
+			} @else if (shown) {
+				<NewLevel />
+			} @else {
+				<div class="void">
+					<i class="hero" />
+					<p>Not found: no file answers {address}</p>
+				</div>
+			}
+		</div>
+
+		<form class="tree" onSubmit={create}>
+			<b>pages/</b>
+			@for (const file of files; key file) {
+				<span>{file}</span>
+			}
+			<label>
+				<input
+					name="name"
+					placeholder="name"
+					aria-label="New file's name"
+					required
+					pattern="(?!index$)[a-z0-9]+(-[a-z0-9]+)*"
+					title="Small letters and numbers, with - between words"
+					autocomplete="off"
+				/>
+				.tsrx
+			</label>
+			<button>New file</button>
+		</form>
+	</div>
+}
+```
+```tsrx title="pages.tsrx"
+// pages/level-1.tsrx: its door links to /level-2.
+export function LevelOne(props: {
+	go: (to: string) => void;
+}) @{
+	<div class="level one">
+		<i class="hero" />
+		<button
+			class="door"
+			aria-label="Go through the door to /level-2"
+			onClick={() => props.go('/level-2')}
+		/>
+		<b>Level 1</b>
+	</div>
+}
+
+// The file you make: a new, empty level.
+export function NewLevel() @{
+	<div class="level new">
+		<i class="hero" />
+		<b>New level</b>
+	</div>
+}
+```
+```ts title="routes.ts"
+// The router's rule: a file's path in pages/,
+// without .tsrx, is its address, and a file
+// named index answers its folder.
+export function addressOf(file: string) {
+	const path = file.replace(/\.tsrx$/, '');
+	return `/${path.replace(/(^|\/)index$/, '')}`;
+}
+
+// The file in pages/ that answers an address.
+export const fileAt = (files: string[], address: string) =>
+	files.find((file) => addressOf(file) === address);
+
+// The text in a form's field, as it is sent.
+export function field(event: SubmitEvent, name: string) {
+	const form = event.currentTarget;
+	if (!(form instanceof HTMLFormElement)) return '';
+	return String(new FormData(form).get(name)).trim();
+}
+
+// An address as typed: one slash in front,
+// none at the end.
+export const tidy = (typed: string) =>
+	`/${typed.replace(/^\/+|\/+$/g, '')}`;
+```
+```css title="style.css"
+.levels {
+	container-type: inline-size;
+	display: grid;
+	gap: 0.4rem;
+	padding: 0.4rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.levels :is(.bar, .tree) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.5rem;
+	margin: 0;
+	padding: 0.25rem 0.4rem 0.25rem 0.9rem;
+	border: 2px solid;
+	border-radius: 2rem;
+	font: 0.8rem var(--font-mono);
+}
+
+.levels .tree { border-radius: 0.8rem; }
+
+.levels input {
+	flex: 1;
+	min-width: 4rem;
+	padding: 0.1rem 0.3rem;
+	border: 0;
+	border-bottom: 2px dashed;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.levels label {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	min-width: 9rem;
+}
+
+.levels input:focus-visible { outline: 2px solid var(--pink); }
+
+.levels .bar b { color: #3a9a4c; }
+
+.levels .bar b[data-found='no'] { color: #d9483b; }
+
+.levels .tree button {
+	padding: 0.1rem 0.6rem;
+	border: 2px solid;
+	border-radius: 1rem;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	user-select: none;
+}
+
+.levels button:focus-visible { outline: 2px solid var(--pink); }
+
+/* The level is 200 x 100 units; the ground is at y 84. */
+.levels .world {
+	--u: calc(100cqw / 200);
+	position: relative;
+	aspect-ratio: 2;
+	overflow: hidden;
+}
+
+.levels :is(.level, .void) {
+	position: absolute;
+	inset: 0;
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+}
+
+.levels .one {
+	background-image: url(/examples/ink/pages-files4-levels-one.svg);
+}
+
+.levels .new {
+	background-image: url(/examples/ink/pages-files4-levels-new.svg);
+}
+
+.levels .void {
+	background-image: url(/examples/ink/pages-files4-levels-void.svg);
+}
+
+.levels .hero {
+	position: absolute;
+	left: calc(24 * var(--u));
+	top: calc(58 * var(--u));
+	width: calc(20 * var(--u));
+	height: calc(26 * var(--u));
+	background: url(/examples/ink/pages-files4-levels-hero.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.levels .one .hero { left: calc(146 * var(--u)); }
+
+.levels .door {
+	--glow: var(--yellow);
+	position: absolute;
+	left: calc(172 * var(--u));
+	top: calc(58 * var(--u));
+	width: calc(16 * var(--u));
+	height: calc(26 * var(--u));
+	padding: 0;
+	border: 0;
+	background: url(/examples/ink/pages-files4-levels-door.svg)
+		0 0 / 100% 100% no-repeat;
+	cursor: pointer;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 4px var(--glow));
+	-webkit-tap-highlight-color: transparent;
+}
+
+.levels .door:is(:hover, :focus-visible) {
+	--glow: var(--pink);
+	outline: none;
+}
+
+.levels .level b {
+	position: absolute;
+	left: calc(6 * var(--u));
+	top: calc(4 * var(--u));
+	padding: 0 calc(2 * var(--u));
+	border: 1.5px solid #2d2a24;
+	border-radius: calc(1.5 * var(--u));
+	color: #2d2a24;
+	background: #fffaf0;
+	font-size: calc(6 * var(--u));
+}
+
+.levels .void p {
+	position: absolute;
+	left: 50%;
+	top: calc(14 * var(--u));
+	margin: 0;
+	padding: calc(1.5 * var(--u)) calc(3 * var(--u));
+	border: 2px solid #c0392b;
+	border-radius: calc(1.5 * var(--u));
+	color: #c0392b;
+	background: #fffaf0;
+	font-size: calc(5.5 * var(--u));
+	font-weight: 800;
+	white-space: nowrap;
+	translate: -50% 0;
+}
+
+.levels .void .hero {
+	left: calc(90 * var(--u));
+	top: calc(110 * var(--u));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.levels .void .hero {
+		animation: levels-fall 0.9s ease-in;
+	}
+
+	.levels .new .hero {
+		animation: levels-land 0.6s cubic-bezier(0.3, 1.4, 0.6, 1);
+	}
+}
+
+@keyframes levels-fall {
+	from { top: calc(40 * var(--u)); rotate: 0; }
+	to { rotate: 200deg; }
+}
+
+@keyframes levels-land {
+	from { top: calc(-30 * var(--u)); }
+}
+```
+</Code>
+
+In an app, each level is its own file in `pages/` with `export default`, and the door is `<a href="/level-2">`.
+
+## 3. The year in review
+
+A folder adds its name to the address of each file in it.
+
+<Code bleed resultSize={50} lines={16} entry="desk.tsrx" steps={[{ label: 'Drag 2026.tsrx into wrapped/.', shows: 'no file answers' }, { label: 'Press its new address.', presses: '/wrapped/2026' }]}>
+```tsrx title="desk.tsrx"
+import { computed, state } from '@markless/core';
+import { Home, Year } from './pages.tsrx';
+import { addressOf, field, fileAt, tidy } from './routes.ts';
+
+// Plays the router: the page shown is the file
+// in pages/ whose path is the address.
+export default function Desk() @{
+	let address = state('/2026');
+	let folder = state('');
+
+	const year = computed(() => `${folder}2026.tsrx`);
+	const shown = computed(() =>
+		fileAt(['index.tsrx', year], address));
+
+	function visit(event: SubmitEvent) {
+		event.preventDefault();
+		address = tidy(field(event, 'to'));
+	}
+
+	<div class="year-desk">
+		<form class="bar" onSubmit={visit}>
+			year.example
+			<input name="to" value={address} aria-label="Address" />
+			<b data-found={shown ? 'yes' : 'no'}>{shown ? 200 : 404}</b>
+		</form>
+
+		<div class="desk">
+			@if (shown === 'index.tsrx') {
+				<Home />
+			} @else if (shown) {
+				<Year />
+			} @else {
+				<p class="gone">Not found: no file answers {address}</p>
+			}
+		</div>
+
+		<div class="tree" onDragOver={(event) => event.preventDefault()}>
+			<p onDrop={() => (folder = '')}>pages/</p>
+			<p class="folder" onDrop={() => (folder = 'wrapped/')}>
+				wrapped/
+			</p>
+			<p class="file" data-in={folder ? 'wrapped' : 'pages'}>
+				<button
+					class="name"
+					draggable="true"
+					aria-label="Move 2026.tsrx in or out of wrapped/"
+					onDragStart={(event) =>
+						event.dataTransfer?.setData('text/plain', year)}
+					onClick={() => (folder = folder ? '' : 'wrapped/')}
+				>
+					2026.tsrx
+				</button>
+				<button onClick={() => (address = addressOf(year))}>
+					{addressOf(year)}
+				</button>
+			</p>
+			<p class="file">
+				index.tsrx
+				<button onClick={() => (address = '/')}>/</button>
+			</p>
+		</div>
+	</div>
+}
+```
+```tsrx title="pages.tsrx"
+// pages/index.tsrx: the front page.
+export function Home() @{
+	<div class="home">
+		<i class="calendar" />
+		<b>Your year is ready</b>
+	</div>
+}
+
+// pages/2026.tsrx: the year on one card.
+export function Year() @{
+	<div class="card">
+		<b>Your 2026</b>
+		<p><span class="walks" /> walks</p>
+		<p>Longest: 31 km</p>
+		<p>Best day: Saturday</p>
+	</div>
+}
+```
+```ts title="routes.ts"
+// The router's rule: a file's path in pages/,
+// without .tsrx, is its address, and a file
+// named index answers its folder.
+export function addressOf(file: string) {
+	const path = file.replace(/\.tsrx$/, '');
+	return `/${path.replace(/(^|\/)index$/, '')}`;
+}
+
+// The file in pages/ that answers an address.
+export const fileAt = (files: string[], address: string) =>
+	files.find((file) => addressOf(file) === address);
+
+// The text in a form's field, as it is sent.
+export function field(event: SubmitEvent, name: string) {
+	const form = event.currentTarget;
+	if (!(form instanceof HTMLFormElement)) return '';
+	return String(new FormData(form).get(name)).trim();
+}
+
+// An address as typed: one slash in front,
+// none at the end.
+export const tidy = (typed: string) =>
+	`/${typed.replace(/^\/+|\/+$/g, '')}`;
+```
+```css title="style.css"
+.year-desk {
+	container-type: inline-size;
+	display: grid;
+	gap: 0.4rem;
+	padding: 0.4rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.year-desk :is(.bar, .tree) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.5rem;
+	margin: 0;
+	padding: 0.25rem 0.4rem 0.25rem 0.9rem;
+	border: 2px solid;
+	border-radius: 2rem;
+	font: 0.8rem var(--font-mono);
+}
+
+.year-desk input {
+	flex: 1;
+	min-width: 4rem;
+	padding: 0.1rem 0.3rem;
+	border: 0;
+	border-bottom: 2px dashed;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.year-desk input:focus-visible { outline: 2px solid var(--pink); }
+
+.year-desk .bar b { color: #3a9a4c; }
+
+.year-desk .bar b[data-found='no'] { color: #d9483b; }
+
+/* Folders first, then files, as an editor lists them. */
+.year-desk .tree {
+	display: grid;
+	gap: 0.2rem;
+	padding: 0.4rem 0.6rem 0.4rem 0.9rem;
+	border-radius: 0.8rem;
+}
+
+.year-desk .tree p {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 1.6rem;
+	margin: 0;
+}
+
+.year-desk .tree :is(.folder, .file) { padding-left: 1.4rem; }
+
+.year-desk .file[data-in='wrapped'] { padding-left: 2.8rem; }
+
+.year-desk button {
+	padding: 0.05rem 0.6rem;
+	border: 2px solid;
+	border-radius: 1rem;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	user-select: none;
+}
+
+.year-desk .name {
+	border-style: dashed;
+	border-radius: 0.4rem;
+	cursor: grab;
+}
+
+.year-desk button:focus-visible { outline: 2px solid var(--pink); }
+
+/* The desk is 200 x 100 units; the card lies at 50 to 150. */
+.year-desk .desk {
+	--u: calc(100cqw / 200);
+	position: relative;
+	aspect-ratio: 2;
+	color: #2d2a24;
+	background: url(/examples/ink/pages-files4-year-desk.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.year-desk :is(.card, .gone, .home) {
+	position: absolute;
+	left: calc(50 * var(--u));
+	top: calc(5 * var(--u));
+	width: calc(100 * var(--u));
+	height: calc(90 * var(--u));
+	margin: 0;
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+}
+
+.year-desk .card {
+	display: grid;
+	align-content: start;
+	padding: calc(14 * var(--u)) calc(12 * var(--u)) 0;
+	box-sizing: border-box;
+	background-image: url(/examples/ink/pages-files4-year-card.svg);
+	rotate: -4deg;
+}
+
+.year-desk .card b {
+	font-size: calc(11 * var(--u));
+	line-height: 1.1;
+}
+
+.year-desk .card p {
+	margin: calc(2 * var(--u)) 0 0;
+	font-size: calc(6 * var(--u));
+	font-weight: 700;
+}
+
+@property --walks {
+	syntax: '<integer>';
+	inherits: false;
+	initial-value: 0;
+}
+
+.year-desk .walks {
+	--walks: 412;
+	counter-reset: walks var(--walks);
+	font-size: calc(9 * var(--u));
+}
+
+.year-desk .walks::after { content: counter(walks); }
+
+.year-desk .gone {
+	display: grid;
+	place-items: center;
+	padding: 0 calc(8 * var(--u));
+	box-sizing: border-box;
+	background-image: url(/examples/ink/pages-files4-year-gone.svg);
+	color: #c0392b;
+	font-size: calc(6 * var(--u));
+	font-weight: 800;
+	text-align: center;
+}
+
+.year-desk .home {
+	display: grid;
+	justify-items: center;
+	align-content: center;
+	gap: calc(3 * var(--u));
+}
+
+.year-desk .calendar {
+	width: calc(40 * var(--u));
+	height: calc(40 * var(--u));
+	background: url(/examples/ink/pages-files4-year-calendar.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.year-desk .home b { font-size: calc(7 * var(--u)); }
+
+@media (prefers-reduced-motion: no-preference) {
+	.year-desk .walks { animation: year-count 1.4s ease-out; }
+
+	.year-desk .card { animation: year-deal 0.45s ease-out; }
+}
+
+@keyframes year-count { from { --walks: 0; } }
+
+@keyframes year-deal {
+	from { translate: calc(-30 * var(--u)) calc(10 * var(--u)); rotate: -16deg; opacity: 0; }
+}
+```
+</Code>
+
+In an app, `Home` is `pages/index.tsrx`, the card is `pages/wrapped/2026.tsrx` once you move it, and each has `export default`.
+
+## 4. The shipyard
+
+Rename a file, and its address moves with it.
+
+<Code bleed resultSize={50} lines={16} entry="yard.tsrx" steps={[{ label: 'Rename hull-212.tsrx and press Enter.', shows: 'no file answers' }, { label: 'Rename it sea-otter, then press /sea-otter.', presses: '/sea-otter' }]}>
+```tsrx title="yard.tsrx"
+import { computed, state } from '@markless/core';
+import { Home, Ship } from './pages.tsrx';
+import { addressOf, field, fileAt, tidy } from './routes.ts';
+
+// Plays the router: the page shown is the file
+// in pages/ whose name is the address.
+export default function Yard() @{
+	let address = state('/hull-212');
+	let name = state('hull-212');
+
+	const ship = computed(() => `${name}.tsrx`);
+	const shown = computed(() =>
+		fileAt(['index.tsrx', ship], address));
+
+	function visit(event: SubmitEvent) {
+		event.preventDefault();
+		address = tidy(field(event, 'to'));
+	}
+
+	function rename(event: SubmitEvent) {
+		event.preventDefault();
+		name = field(event, 'name');
+	}
+
+	<div class="shipyard">
+		<form class="bar" onSubmit={visit}>
+			yard.example
+			<input name="to" value={address} aria-label="Address" />
+			<b data-found={shown ? 'yes' : 'no'}>{shown ? 200 : 404}</b>
+		</form>
+
+		<div class="slipway">
+			@if (shown === 'index.tsrx') {
+				<Home />
+			} @else if (shown) {
+				<Ship />
+			} @else {
+				<p class="empty">Not found: no file answers {address}</p>
+			}
+		</div>
+
+		<div class="tree">
+			<b>pages/</b>
+			<p>
+				index.tsrx
+				<button onClick={() => (address = '/')}>/</button>
+			</p>
+			<form onSubmit={rename}>
+				<input
+					name="name"
+					value={name}
+					aria-label="Rename the ship's file"
+					required
+					pattern="(?!index$)[a-z0-9]+(-[a-z0-9]+)*"
+					title="Small letters and numbers, with - between words"
+					autocomplete="off"
+				/>
+				.tsrx
+				<button
+					type="button"
+					onClick={() => (address = addressOf(ship))}
+				>
+					{addressOf(ship)}
+				</button>
+			</form>
+		</div>
+	</div>
+}
+```
+```tsrx title="pages.tsrx"
+// pages/index.tsrx: the yard's front page.
+export function Home() @{
+	<div class="home">
+		<b>Harbour Yard</b>
+		<p>Building ships since 1921</p>
+	</div>
+}
+
+// The ship's page, in the file you rename.
+export function Ship() @{
+	<div class="ship">
+		<i class="hull" />
+		<b>Hull 212</b>
+		<p>Launches on Friday</p>
+	</div>
+}
+```
+```ts title="routes.ts"
+// The router's rule: a file's path in pages/,
+// without .tsrx, is its address, and a file
+// named index answers its folder.
+export function addressOf(file: string) {
+	const path = file.replace(/\.tsrx$/, '');
+	return `/${path.replace(/(^|\/)index$/, '')}`;
+}
+
+// The file in pages/ that answers an address.
+export const fileAt = (files: string[], address: string) =>
+	files.find((file) => addressOf(file) === address);
+
+// The text in a form's field, as it is sent.
+export function field(event: SubmitEvent, name: string) {
+	const form = event.currentTarget;
+	if (!(form instanceof HTMLFormElement)) return '';
+	return String(new FormData(form).get(name)).trim();
+}
+
+// An address as typed: one slash in front,
+// none at the end.
+export const tidy = (typed: string) =>
+	`/${typed.replace(/^\/+|\/+$/g, '')}`;
+```
+```css title="style.css"
+.shipyard {
+	container-type: inline-size;
+	display: grid;
+	gap: 0.4rem;
+	padding: 0.4rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.shipyard :is(.bar, .tree, .tree p, .tree form) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.5rem;
+	margin: 0;
+	font: 0.8rem var(--font-mono);
+}
+
+.shipyard :is(.bar, .tree) {
+	padding: 0.25rem 0.4rem 0.25rem 0.9rem;
+	border: 2px solid;
+	border-radius: 2rem;
+}
+
+.shipyard .tree {
+	display: grid;
+	gap: 0.2rem;
+	border-radius: 0.8rem;
+}
+
+.shipyard .tree :is(p, form) { padding-left: 1.4rem; }
+
+.shipyard input {
+	flex: 1;
+	min-width: 4rem;
+	padding: 0.1rem 0.3rem;
+	border: 0;
+	border-bottom: 2px dashed;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+.shipyard input:focus-visible { outline: 2px solid var(--pink); }
+
+.shipyard .bar b { color: #3a9a4c; }
+
+.shipyard .bar b[data-found='no'] { color: #d9483b; }
+
+.shipyard button {
+	margin-left: auto;
+	padding: 0.05rem 0.6rem;
+	border: 2px solid;
+	border-radius: 1rem;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	user-select: none;
+}
+
+.shipyard button:focus-visible { outline: 2px solid var(--pink); }
+
+/* The yard is 200 x 100 units; the slipway runs along y 80. */
+.shipyard .slipway {
+	--u: calc(100cqw / 200);
+	position: relative;
+	aspect-ratio: 2;
+	color: #2d2a24;
+	background: url(/examples/ink/pages-files4-ship-yard.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.shipyard :is(.home, .ship) {
+	position: absolute;
+	inset: 0;
+}
+
+.shipyard :is(.home, .ship) b,
+.shipyard .empty {
+	position: absolute;
+	left: calc(108 * var(--u));
+	top: calc(18 * var(--u));
+	margin: 0;
+	padding: calc(1 * var(--u)) calc(3 * var(--u));
+	border: 1.5px solid #2d2a24;
+	border-radius: calc(1.5 * var(--u));
+	background: #fffaf0;
+	font-size: calc(7 * var(--u));
+}
+
+.shipyard :is(.home, .ship) p {
+	position: absolute;
+	left: calc(108 * var(--u));
+	top: calc(32 * var(--u));
+	margin: 0;
+	font-size: calc(5 * var(--u));
+	font-weight: 700;
+}
+
+.shipyard .hull {
+	position: absolute;
+	left: calc(26 * var(--u));
+	top: calc(22 * var(--u));
+	width: calc(120 * var(--u));
+	height: calc(64 * var(--u));
+	background:
+		url(/examples/ink/pages-files4-ship-ship.svg) no-repeat,
+		url(/examples/ink/pages-files4-ship-blocks.svg) no-repeat;
+	background-position: 0 0, 0 100%;
+	background-size: 100% calc(60 * var(--u)), 100% calc(6 * var(--u));
+}
+
+.shipyard .empty {
+	left: calc(40 * var(--u));
+	top: calc(44 * var(--u));
+	border: 2px solid #c0392b;
+	color: #c0392b;
+	font-size: calc(5.5 * var(--u));
+	font-weight: 800;
+	white-space: nowrap;
+	rotate: -3deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.shipyard .hull {
+		animation: shipyard-lower 0.6s ease-out;
+	}
+}
+
+@keyframes shipyard-lower {
+	from { translate: 0 calc(-14 * var(--u)); }
+}
+```
+</Code>
+
+In an app, `Home` is `pages/index.tsrx` and the ship is a file in `pages/` with `export default`, whatever you name it.

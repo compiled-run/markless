@@ -12,6 +12,10 @@ export default function CodeLines({ lines }: { readonly lines: readonly CodeLine
 			}
 		</code>
 		<style>
+			.shiki {
+				margin-top: 0;
+			}
+
 			.line {
 				display: block;
 				min-height: 1lh;

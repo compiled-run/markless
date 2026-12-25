@@ -43,7 +43,7 @@ export const panels: readonly NavPanel[] = [
 		layout: 'stack',
 		cards: [
 			{ href: '/start/migrate', label: 'Migrate an app', description: 'Point it at an app, get a Markless port', art: 'migrate', size: 'tall' },
-			{ href: '/start/migrate#apps-moved-so-far', label: 'Apps being moved', description: 'Every port so far, with its report', art: 'apps', size: 'short' },
+			{ href: '/start/migrate#apps-moved-so-far', label: 'Apps being moved', description: 'The larger ports so far, each with its report', art: 'apps', size: 'short' },
 			{ href: 'https://github.com/compiled-run/markless-migrate', label: 'Markless Migrate', description: 'The source on GitHub', art: 'repo', size: 'short', external: true },
 		],
 	},

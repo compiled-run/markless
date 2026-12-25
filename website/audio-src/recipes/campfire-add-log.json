@@ -1,0 +1,62 @@
+{
+	"event": "campfire-add-log",
+	"range": [100, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Wood on the fire: a real recording of a piece of wood tossed onto a fire, a dry clatter, about 215 ms, for the log landing as the flame starts to grow",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/468179.mp3@388+230"],
+					"env": { "points": [[0, 1], [200, 0.7], [260, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Log and flare: a real heavy wood thud with a real flame flare rising under it, about 530 ms in all, matching the flame's 0.6 s springy grow",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["impact/impactWood_heavy_000.ogg", "impact/impactWood_heavy_002.ogg", "impact/impactWood_heavy_004.ogg"], "env": { "attack": 0.3, "decay": 180 }, "gain": 0 },
+				{
+					"files": ["freesound/637533.mp3@6+520"],
+					"at": 20,
+					"env": { "points": [[0, 0.3], [110, 1], [400, 0.5], [520, 0]] },
+					"gain": -4
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "c",
+			"says": "Plank and crackle: a real plank knock, the log on the pile, with real fire crackle catching after it, about 400 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["impact/impactPlank_medium_000.ogg", "impact/impactPlank_medium_002.ogg", "impact/impactPlank_medium_004.ogg"], "env": { "attack": 0.3, "decay": 150 }, "gain": 0 },
+				{
+					"files": ["freesound/530355.mp3@4+400"],
+					"at": 30,
+					"env": { "points": [[0, 0.5], [80, 1], [320, 0.5], [400, 0]] },
+					"gain": -5
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "d",
+			"says": "Flame whoomph: a real calm flame flare with no wood, about 555 ms, the fire itself growing with each log",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/475879.mp3@18+560"],
+					"env": { "points": [[0, 0.6], [120, 1], [420, 0.6], [560, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

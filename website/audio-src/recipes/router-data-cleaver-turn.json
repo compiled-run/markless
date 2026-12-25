@@ -1,0 +1,20 @@
+{
+	"event": "router-data-cleaver-turn",
+	"range": [800, 1000],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The heavy blade turning on its stand while you drag it: a real soft metal scrape (taure), low and slow, looped; it rests the moment the blade stops",
+			"vary": { "pitch": 0, "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/341280.mp3@1800+1000"],
+					"pitch": -5,
+					"filters": [{ "type": "highpass", "freq": 90 }, { "type": "lowpass", "freq": 3500 }]
+				}
+			],
+			"bus": { "tail": -120, "fade": 0, "length": 900, "loop": 100 }
+		}
+	]
+}

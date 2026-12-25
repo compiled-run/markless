@@ -22,7 +22,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "The part of the build that reads your whole app before anyone visits it.",
+				"prose": "A tool that opens your app in a browser and checks how it runs.",
 				"code": "",
 				"key": 0
 			}
@@ -31,10 +31,6 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 			{
 				"href": "/reference",
 				"title": "Packages"
-			},
-			{
-				"href": "/contributing",
-				"title": "Repo tour"
 			}
 		],
 		"key": 0
@@ -51,17 +47,17 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"key": 0
 			},
 			{
-				"prose": " block with ",
+				"prose": " block around slow data. ",
 				"code": "@pending",
 				"key": 1
 			},
 			{
-				"prose": " and ",
+				"prose": " shows while it loads, and ",
 				"code": "@catch",
 				"key": 2
 			},
 			{
-				"prose": " around an async read.",
+				"prose": " shows if it fails.",
 				"code": "",
 				"key": 3
 			}
@@ -81,7 +77,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "",
+				"prose": "A page drawn in the browser by ",
 				"code": "render()",
 				"key": 0
 			},
@@ -91,7 +87,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"key": 1
 			},
 			{
-				"prose": " mounts the app in the browser. You need no server.",
+				"prose": ", with no finished HTML sent first, so it has no payload.",
 				"code": "",
 				"key": 2
 			}
@@ -111,7 +107,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "A file that holds symbols. A click's code runs only when someone clicks. A production build can still fetch the chunk earlier.",
+				"prose": "One of the few files the build packs a page's code into. It downloads with the page, and each part's code runs only when someone first uses that part.",
 				"code": "",
 				"key": 0
 			}
@@ -123,35 +119,6 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 			}
 		],
 		"key": 3
-	},
-	{
-		"id": "client-render",
-		"term": "client render",
-		"icon": "click",
-		"sketch": "",
-		"parts": [
-			{
-				"prose": "Another name for browser-only rendering. The test helper ",
-				"code": "render()",
-				"key": 0
-			},
-			{
-				"prose": " uses it too.",
-				"code": "",
-				"key": 1
-			}
-		],
-		"usedIn": [
-			{
-				"href": "/how-it-works/the-big-idea",
-				"title": "The big idea"
-			},
-			{
-				"href": "/tooling/testing",
-				"title": "Testing"
-			}
-		],
-		"key": 4
 	},
 	{
 		"id": "compile",
@@ -180,12 +147,12 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "The build step that reads ",
+				"prose": "The build step that reads your ",
 				"code": ".tsrx",
 				"key": 0
 			},
 			{
-				"prose": " files. It plans the state, the updates and the code each event runs, before the app runs.",
+				"prose": " files and cuts each one into small pieces, so a change runs only the piece that shows it.",
 				"code": "",
 				"key": 1
 			}
@@ -210,8 +177,8 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"key": 0
 			},
 			{
-				"prose": " file whose body holds elements, written ",
-				"code": "function GuestList() @{ ... }",
+				"prose": " file whose body holds elements, written inside ",
+				"code": "@{ }",
 				"key": 1
 			},
 			{
@@ -244,7 +211,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"key": 0
 			},
 			{
-				"prose": " that Markless works out from state.",
+				"prose": ", worked out from other values and worked out again when they change.",
 				"code": "",
 				"key": 1
 			}
@@ -268,12 +235,12 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "In server output, the element with the ",
+				"prose": "The element that holds one Markless app in a page, marked with ",
 				"code": "data-async-container",
 				"key": 0
 			},
 			{
-				"prose": " attribute. It wraps the HTML and its payload.",
+				"prose": ". The app's HTML and its payload sit inside it.",
 				"code": "",
 				"key": 1
 			}
@@ -293,7 +260,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "A compiler message with a code, a title, a reason, suggested fixes and a docs link.",
+				"prose": "A message from the compiler about your code, like an error or a warning. It names the line, its code, why it happened and a fix to try.",
 				"code": "",
 				"key": 0
 			}
@@ -313,7 +280,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "What the compiler writes for a simple component. At mount, it builds the DOM and its own small state graph. It puts listeners on the elements and patches text directly. No full runtime comes along.",
+				"prose": "What the compiler writes for a simple component: no props, no child components, no styles and no slow data. It builds its elements and updates their text itself, and brings only the few Markless helpers it uses.",
 				"code": "",
 				"key": 0
 			}
@@ -333,14 +300,19 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "A reference from ",
+				"prose": "A variable from ",
 				"code": "element()",
 				"key": 0
 			},
 			{
-				"prose": " to one element on the page.",
-				"code": "",
+				"prose": " that points at one element on the page, so your code can call its functions, like ",
+				"code": "play()",
 				"key": 1
+			},
+			{
+				"prose": " on a video.",
+				"code": "",
+				"key": 2
 			}
 		],
 		"usedIn": [
@@ -382,7 +354,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "events",
 		"parts": [
 			{
-				"prose": "Things a person does: a click, a tap, a key press.",
+				"prose": "What the browser tells your code when something happens, like a click, a tap or a key press.",
 				"code": "",
 				"key": 0
 			}
@@ -402,12 +374,12 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "What ",
+				"prose": "The full Markless code ",
 				"code": "render()",
 				"key": 0
 			},
 			{
-				"prose": " uses when the compiler cannot write a direct module. A container listens for events and brings in the full runtime when it needs it.",
+				"prose": " uses for a component that is not simple enough for a direct module, like one with props, child components, styles or slow data.",
 				"code": "",
 				"key": 1
 			}
@@ -447,12 +419,12 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "The identity of each row in an ",
+				"prose": "The value that tells each row of an ",
 				"code": "@for",
 				"key": 0
 			},
 			{
-				"prose": ", as in ",
+				"prose": " apart, as in ",
 				"code": "key item.id",
 				"key": 1
 			},
@@ -481,12 +453,12 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "A comment that silences one warning, with a reason: ",
-				"code": "// markless-allow CODE: reason",
+				"prose": "Write ",
+				"code": "// markless-allow",
 				"key": 0
 			},
 			{
-				"prose": ". It cannot silence an error.",
+				"prose": ", a warning's code and a reason on the line above to keep that warning on purpose. It cannot silence an error.",
 				"code": "",
 				"key": 1
 			}
@@ -500,6 +472,26 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"key": 18
 	},
 	{
+		"id": "middleware",
+		"term": "middleware",
+		"icon": "gate",
+		"sketch": "",
+		"parts": [
+			{
+				"prose": "Code that runs before a page, so one file can check or change every request.",
+				"code": "",
+				"key": 0
+			}
+		],
+		"usedIn": [
+			{
+				"href": "/router/middleware",
+				"title": "Middleware"
+			}
+		],
+		"key": 43
+	},
+	{
 		"id": "multi-page-app",
 		"term": "multi-page app",
 		"icon": "map",
@@ -511,7 +503,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 				"key": 0
 			},
 			{
-				"prose": ": file routes, links, and pages rendered through Nitro, which deploys to many hosts.",
+				"prose": ", which turns a pages folder into an app: each file is one address, with links between them.",
 				"code": "",
 				"key": 1
 			}
@@ -535,9 +527,14 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "Proofs in the repo drive UIKit and AppKit controls with the same model. They are proofs, not a feature you can use.",
-				"code": "",
+				"prose": "An iPhone or Android phone that Markless builds your ",
+				"code": ".tsrx",
 				"key": 0
+			},
+			{
+				"prose": " files for. Markless's own tests run there, but you cannot build your own phone app yet.",
+				"code": "",
+				"key": 1
 			}
 		],
 		"usedIn": [
@@ -555,7 +552,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "The production build step that groups symbols into fewer chunks. It is on by default. Set ",
+				"prose": "The production build step that packs the compiler's pieces into a few files, by what each page needs. It is on by default. Set ",
 				"code": "packing: false",
 				"key": 0
 			},
@@ -580,17 +577,17 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "In server output, the data next to the HTML. ",
+				"prose": "The values written inside a page, so the browser starts from them without running your components first. ",
 				"code": "markless/state",
 				"key": 0
 			},
 			{
-				"prose": " scripts hold the values. ",
+				"prose": " holds the values, and ",
 				"code": "markless/view",
 				"key": 1
 			},
 			{
-				"prose": " scripts say which element does what.",
+				"prose": " says which element shows each one.",
 				"code": "",
 				"key": 2
 			}
@@ -610,17 +607,17 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "HTML made at build time. The bundler turns it on when ",
-				"code": "MARKLESS_PRERENDER",
+				"prose": "To make a page once, when you build, so every visitor gets the same file. Give the page ",
+				"code": "prerender: true",
 				"key": 0
 			},
 			{
-				"prose": " is ",
-				"code": "1",
+				"prose": " in ",
+				"code": "nitro.routeRules",
 				"key": 1
 			},
 			{
-				"prose": ". There is no public option yet, so treat it as a preview.",
+				"prose": ".",
 				"code": "",
 				"key": 2
 			}
@@ -680,7 +677,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "The browser carries on from server HTML and its payload. It does not run the component body again.",
+				"prose": "To carry on from the page as it arrived and its payload. The first press works at once, and your component does not run again.",
 				"code": "",
 				"key": 0
 			}
@@ -700,7 +697,7 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "The small inline script in server output. It waits for the first interaction, then brings in the code that interaction needs. A page with no interactions gets no resumer.",
+				"prose": "The small script written into the page. It catches each press, even one made before your code arrives, and runs the code that press needs.",
 				"code": "",
 				"key": 0
 			}
@@ -776,18 +773,23 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 	{
 		"id": "server-render",
 		"term": "server render",
-		"icon": "database",
+		"icon": "cloud-up",
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "",
+				"prose": "Writing a component's HTML before the page is shown, with ",
 				"code": "renderToString()",
 				"key": 0
 			},
 			{
-				"prose": " turns a component into HTML on a server. The component body runs there, and zero times in the browser.",
-				"code": "",
+				"prose": " from ",
+				"code": "@markless/core",
 				"key": 1
+			},
+			{
+				"prose": ". The component runs once then, and never again in the browser.",
+				"code": "",
+				"key": 2
 			}
 		],
 		"usedIn": [
@@ -840,10 +842,6 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 			}
 		],
 		"usedIn": [
-			{
-				"href": "/router/pages",
-				"title": "Pages"
-			},
 			{
 				"href": "/router/links",
 				"title": "Links"
@@ -912,19 +910,14 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "A string value from ",
+				"prose": "State from ",
 				"code": "storage()",
 				"key": 0
 			},
 			{
-				"prose": " that Markless saves in ",
-				"code": "localStorage",
-				"key": 1
-			},
-			{
-				"prose": ".",
+				"prose": " that the browser keeps, so it is still there after a reload. It holds text.",
 				"code": "",
-				"key": 2
+				"key": 1
 			}
 		],
 		"usedIn": [
@@ -942,15 +935,15 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "A response sent in parts, so the first part shows before the last part is ready.",
+				"prose": "A page sent in parts, so the first part shows before the last part is ready.",
 				"code": "",
 				"key": 0
 			}
 		],
 		"usedIn": [
 			{
-				"href": "/router/pages",
-				"title": "Pages"
+				"href": "/how-it-works/the-big-idea",
+				"title": "The big idea"
 			}
 		],
 		"key": 36
@@ -962,29 +955,20 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "",
+				"prose": "Writing a page before it is shown and sending it in pieces with ",
 				"code": "renderToStream()",
 				"key": 0
 			},
 			{
-				"prose": " from ",
-				"code": "@markless/web/render-to-stream",
-				"key": 1
-			},
-			{
-				"prose": " sends the HTML in pieces as slow parts finish.",
+				"prose": ", so the first part shows before slow parts are ready.",
 				"code": "",
-				"key": 2
+				"key": 1
 			}
 		],
 		"usedIn": [
 			{
-				"href": "/router/pages",
-				"title": "Pages"
-			},
-			{
-				"href": "/how-it-works/payload",
-				"title": "The payload"
+				"href": "/how-it-works/the-big-idea",
+				"title": "The big idea"
 			}
 		],
 		"key": 37
@@ -996,9 +980,14 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "One piece of code that the compiler split out, like one click handler.",
-				"code": "",
+				"prose": "One piece the compiler cuts from a file, like the function one button runs. Each has a number, as in ",
+				"code": "symbol:0",
 				"key": 0
+			},
+			{
+				"prose": ".",
+				"code": "",
+				"key": 1
 			}
 		],
 		"usedIn": [
@@ -1020,14 +1009,24 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "",
-				"code": "@markless/vitest-browser",
+				"prose": "Putting a component on a real page in a test, with ",
+				"code": "render()",
 				"key": 0
 			},
 			{
-				"prose": " renders a component in a browser test, either mounted directly or through a server render.",
-				"code": "",
+				"prose": " from ",
+				"code": "@markless/vitest-browser",
 				"key": 1
+			},
+			{
+				"prose": ". ",
+				"code": "renderSSR()",
+				"key": 2
+			},
+			{
+				"prose": " writes its HTML first, the way a page arrives.",
+				"code": "",
+				"key": 3
 			}
 		],
 		"usedIn": [
@@ -1045,12 +1044,12 @@ export const ENTRIES: readonly GlossaryEntry[] = [
 		"sketch": "",
 		"parts": [
 			{
-				"prose": "The error code your editor shows for a ",
+				"prose": "The error code your editor and type check show for a ",
 				"code": ".tsrx",
 				"key": 0
 			},
 			{
-				"prose": " file that doesn't parse.",
+				"prose": " file Markless cannot read, like one with a stray brace.",
 				"code": "",
 				"key": 1
 			}

@@ -23,7 +23,14 @@ export type EditSelect = {
 };
 
 /** What a key does; an empty action leaves the key to the browser. */
-export type EditAction = { readonly patch?: EditPatch; readonly select?: EditSelect };
+export type EditAction = {
+	readonly patch?: EditPatch;
+	readonly select?: EditSelect;
+	/** The text just after the final caret that the editor wrote for the reader, which typing may step over. */
+	readonly ahead?: string;
+	/** A block's header ending at its `{` at `end`, and where Tab in it moves the caret: `at` in its body. */
+	readonly stop?: { readonly end: number; readonly at: number };
+};
 
 export type IndentConfig = { readonly tabSize: number; readonly insertSpaces: boolean };
 
@@ -282,11 +289,25 @@ export function closingPairText(
 	}
 	const quote = open === close;
 	if (quote && /[\w$]/.test(value[selectionStart - 1] ?? '')) return NONE;
-	if (!CLOSES_BEFORE.includes(value[selectionStart] ?? '\n')) return NONE;
+	const next = value[selectionStart] ?? '\n';
+	// A bracket before a tag, as in `<p>{</p>`, starts an expression in markup; a quote there is prose.
+	if (!CLOSES_BEFORE.includes(next) && !(next === '<' && !quote)) return NONE;
 	return {
 		patch: { value: open + close, start: selectionStart, end: selectionEnd, mode: 'start' },
 		select: { start: selectionStart + 1, end: selectionStart + 1 },
 	};
+}
+
+/** The offset of 1-based `line` and `column` in `text`, clamped to the text. */
+export function offsetOf(text: string, line: number, column: number): number {
+	let at = 0;
+	for (let row = 1; row < line; row++) {
+		const next = text.indexOf('\n', at);
+		if (next < 0) return text.length;
+		at = next + 1;
+	}
+	const end = text.indexOf('\n', at);
+	return Math.min(at + Math.max(column - 1, 0), end < 0 ? text.length : end);
 }
 
 /** The text and selection after `action`, as the editor applies it. */

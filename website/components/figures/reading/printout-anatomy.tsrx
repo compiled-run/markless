@@ -1,88 +1,130 @@
-// The guest-list file printed on a sheet on the desk and marked up by hand: yellow on every value, a bracket down the instructions.
-import { computed, state } from '@markless/core';
-import { describeMarks, flip, MARK_TOUR, SAID } from './model.ts';
+import { state } from '@markless/core';
+import TornPaper from '../torn-paper.tsrx';
+import { CLEARED, describePart, RELOADED, stepPart } from './model.ts';
 import { art } from './printout.art.ts';
 
+/** Moves the one tab stop to `key`'s button, focusing it when asked. */
+function rove(group: Element, key: string, focus: boolean) {
+	for (const button of group.querySelectorAll<HTMLButtonElement>('button.part')) {
+		button.tabIndex = button.dataset.key === key ? 0 : -1;
+		if (focus && button.dataset.key === key) button.focus();
+	}
+}
+
 export default function PrintoutAnatomy() @{
-	const marks = art.marks;
-	let beat = state('rest');
-	let touched = state(false);
-	const said = computed(() => describeMarks(beat !== 'rest'));
+	const page = art.page;
+	let part = state('');
+	let guests = state('full');
+	let said = state('');
+
+	const pick = (key: string) => {
+		if (part === key) return;
+		part = key;
+		said = describePart(key, guests === 'empty' ? 'empty' : 'full');
+	};
 
 	<figure
 		class="anatomy"
-		onVisible={(event) => {
-			const host = event.target as Element;
-			if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			let seen = true;
-			let step = 0;
-			const watcher = new IntersectionObserver((entries) => {
-				seen = Boolean(entries.at(-1)?.isIntersecting);
-			});
-			watcher.observe(host);
-			const timer = setInterval(() => {
-				if (!seen || touched) return;
-				const next = MARK_TOUR[step % MARK_TOUR.length];
-				step++;
-				if (next === 'mark') beat = flip(beat);
-			}, 4200);
-			return () => {
-				clearInterval(timer);
-				watcher.disconnect();
-			};
+		onKeyDown={(event) => {
+			if (event.key !== 'Escape') return;
+			said = guests === 'empty' ? RELOADED : 'Nothing selected.';
+			part = '';
+			guests = 'full';
 		}}
 	>
-		<button
-			type="button"
-			class="stage"
-			aria-label="Mark up the printout again"
-			onClick={() => {
-				touched = true;
-				beat = flip(beat);
-			}}
-			onKeyDown={(event) => {
-				if (event.key === 'Escape') {
-					touched = true;
-					beat = 'rest';
-				}
-			}}
-		>
-			<svg class="scene" data-beat={beat} viewBox={art.view.x + ' ' + art.view.y + ' ' + art.view.width + ' ' + art.view.height} aria-hidden="true">
-				<path class="pencil" d={art.sheet.pencil} />
-				<path class="shadow-wash" d={art.sheet.curl.shadow} />
-				<path class="hatch deep" d={art.sheet.curl.hatch} />
-				<path class="shadow-wash light" d={art.sheet.contactWash} />
-				<path class="hatch deep" d={art.sheet.contact} />
-				<path class="hatch deep light" d={art.sheet.desk} />
-				<path class="sheet-paper" d={art.sheet.paper} />
-
-				@for (const slip of marks.slips; key slip.key) {
-					<path class="slip" d={slip.d} />
-				}
-				@for (const mark of marks.swipes; key mark.key) {
-					<path class={mark.desk ? 'swipe on-desk' : 'swipe'} d={mark.d} style={'stroke-width:' + mark.width + 'px;--l:' + mark.length + ';--at:' + mark.at + 'ms'} />
-				}
-				@for (const line of art.lines; key line.key) {
-					<g>
-						@for (const piece of line.pieces; key piece.key) {
-							<text class={(piece.tint === '' ? 'code' : 'code tint') + (piece.washed ? ' washed' : '')} style={piece.tint} transform={piece.matrix}>{piece.text}</text>
-						}
-					</g>
-				}
-				<path class="sheet-ink" d={art.sheet.curl.ink} />
-				<path class="sheet-ink" d={art.sheet.ink} />
-
-				@for (const mark of marks.pens; key mark.key) {
-					<path class={mark.desk ? 'pen' : 'pen on-sheet'} d={mark.d} style={'--l:' + mark.length + ';--at:' + mark.at + 'ms'} />
-				}
-				@for (const note of marks.notes; key note.key) {
-					<text class={'note ' + note.tone} transform={note.matrix} style={'--at:' + note.at + 'ms'}>{note.text}</text>
-				}
-			</svg>
-		</button>
+		<div class="stage" data-part={part} data-guests={guests}>
+			<div class="print">
+				<TornPaper bounds="inset:0" />
+				<svg class="scene" viewBox={'0 0 ' + art.view.width + ' ' + art.view.height} style={'--type:' + art.fontSize + 'px'} aria-hidden="true">
+					@for (const mark of art.parts; key mark.key) {
+						<path class={(mark.swipe ? 'mark swipe on-' : 'mark bracket on-') + mark.key} d={mark.mark.d} style={'stroke-width:' + (mark.swipe ? mark.mark.width : 1.7) + 'px'} />
+					}
+					@for (const line of art.lines; key line.key) {
+						<g>
+							@for (const piece of line.pieces; key piece.key) {
+								<text class={(piece.tint === '' ? 'code' : 'code tint') + (piece.lit ? ' on-' + piece.lit : '')} style={piece.tint} x={piece.x} y={line.y}>{piece.text}</text>
+							}
+						</g>
+					}
+				</svg>
+				<div
+					class="parts"
+					role="group"
+					aria-label="Parts of guest-list.tsrx"
+					onClick={(event) => {
+						const key = (event.target as HTMLElement).dataset.key;
+						if (!key) return;
+						rove(event.currentTarget as Element, key, false);
+						pick(key);
+					}}
+					onPointerOver={(event) => {
+						const key = (event.target as HTMLElement).dataset.key;
+						if (key && event.pointerType === 'mouse') pick(key);
+					}}
+					onFocusIn={(event) => {
+						const key = (event.target as HTMLElement).dataset.key;
+						if (key) pick(key);
+					}}
+					onKeyDown={(event) => {
+						if (event.key !== 'ArrowDown' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
+						const moves: Record<string, string> = { ArrowDown: stepPart(part, 1), ArrowRight: stepPart(part, 1), ArrowUp: stepPart(part, -1), ArrowLeft: stepPart(part, -1), Home: stepPart('', 1), End: stepPart('', -1) };
+						const key = moves[event.key];
+						if (!key) return;
+						event.preventDefault();
+						rove(event.currentTarget as Element, key, true);
+						pick(key);
+					}}
+				>
+					@for (const hit of art.parts; key hit.key) {
+						<button type="button" class="part" data-key={hit.key} style={hit.hit} tabindex={hit.key === 'guests' ? '0' : '-1'} aria-pressed={part === hit.key ? 'true' : 'false'} aria-label={hit.label} />
+					}
+				</div>
+			</div>
+			<div class="page">
+				<svg class="screen" viewBox={'0 0 ' + page.width + ' ' + page.height} aria-hidden="true">
+					@for (const shape of page.shapes; key shape.key) {
+						<path class={shape.cls} d={shape.d} />
+					}
+					@for (const word of page.texts; key word.key) {
+						<text class={word.cls} x={word.x} y={word.y}>{word.text}</text>
+					}
+					@for (const note of page.notes; key note.key) {
+						<text class={note.cls} x={page.noteAt.x} y={page.noteAt.y}>{note.text}</text>
+					}
+				</svg>
+				<button
+					type="button"
+					class="hit clear"
+					style={page.clear}
+					aria-label="Clear, on the page: runs the clear function"
+					onClick={() => {
+						guests = 'empty';
+						part = 'if';
+						said = CLEARED;
+					}}
+				/>
+				<button
+					type="button"
+					class="hit reload"
+					style={page.reload}
+					aria-label="Reload the page"
+					title="Reload the page"
+					onClick={() => {
+						guests = 'full';
+						part = '';
+						said = RELOADED;
+					}}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M20 14a8.3 8.3 0 1 1-2-7.8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+						<path d="M21 2v8h-8z" fill="currentColor" />
+					</svg>
+				</button>
+			</div>
+		</div>
 		<figcaption class="sr">
-			A pen-and-ink drawing of a printout of guest-list.tsrx lying on a desk, marked up by hand. {SAID} Press the drawing, or Enter or
-			Space, to watch the marks drawn again. Escape stops it.
+			A printout of guest-list.tsrx beside the small page it produces: Ada, Grace and a Clear button. Press a part of the file, or move between parts with
+			the arrow keys, to see what it is and what it becomes on the page. Escape clears.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -90,53 +132,112 @@ export default function PrintoutAnatomy() @{
 				margin: var(--flow-block, var(--space-m)) 0;
 
 				@media (max-width: 600px) {
-					margin-inline: calc(50% - 50vw + 0.4rem);
+					margin-inline: calc(50% - 50vw + 0.8rem);
+					overflow-x: clip;
+					padding: 1.2rem 0.25rem 0;
 				}
 			}
 
 			.stage {
-				display: block;
-				width: 100%;
-				padding: 0;
-				border: 0;
-				background: none;
-				color: inherit;
-				cursor: pointer;
-				border-radius: 12px;
-			}
-
-			.stage:focus-visible {
-				outline: 2px dashed var(--ink);
-				outline-offset: 4px;
-			}
-
-			.scene {
-				display: block;
-				width: 100%;
-				height: auto;
-				overflow: hidden;
+				display: grid;
+				grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+				align-items: center;
+				gap: 1.4rem;
 				--sheet: color-mix(in oklch, var(--paper) 50%, white);
 				--sheet-ink: var(--ink);
 				--shade: color-mix(in oklch, var(--ink) 24%, transparent);
-				--shade-ink: var(--ink);
 
 				html.dark & {
 					--sheet: var(--figure-sheet);
 					--shade: var(--figure-shade);
-					--shade-ink: var(--figure-hatch);
+				}
+
+				@media (max-width: 600px) {
+					grid-template-columns: minmax(0, 1fr);
 				}
 			}
 
-			.sheet-paper {
+			.print,
+			.page {
+				position: relative;
+			}
+
+			.page {
+				@media (max-width: 600px) {
+					justify-self: center;
+					width: min(18rem, 78%);
+					margin-top: -0.4rem;
+				}
+			}
+
+			.scene,
+			.screen {
+				position: relative;
+				display: block;
+				width: 100%;
+				height: auto;
+				overflow: hidden;
+			}
+
+			.part,
+			.hit {
+				position: absolute;
+				padding: 0;
+				border: 0;
+				border-radius: 4px;
+				background: none;
+				cursor: pointer;
+				-webkit-tap-highlight-color: transparent;
+			}
+
+			/* Pointing is enough here, so the pointer stays an arrow across the whole sheet. */
+			.part {
+				cursor: default;
+			}
+
+			.part:focus-visible,
+			.hit:focus-visible {
+				outline: 2px dashed var(--ink);
+				outline-offset: 1px;
+			}
+
+			.paper {
 				fill: var(--sheet);
 			}
 
-			.sheet-ink {
-				fill: var(--sheet-ink);
+			.chrome {
+				fill: color-mix(in oklch, var(--ink) 10%, var(--sheet));
 			}
 
-			.light {
-				opacity: 0.55;
+			.address {
+				fill: var(--paper);
+			}
+
+			.coral { fill: #ef9879; }
+			.honey { fill: #f6ce70; }
+			.mint { fill: #8fc7af; }
+
+			.url {
+				font: 600 12px 'Shantell Sans', sans-serif;
+				fill: var(--ink);
+			}
+
+			.reload {
+				display: grid;
+				place-items: center;
+				color: var(--ink);
+			}
+
+			.reload svg {
+				width: 69%;
+			}
+
+			.reload:is(:hover, :focus-visible) {
+				background: color-mix(in oklch, var(--ink) 9%, transparent);
+			}
+
+			.ink {
+				fill: var(--sheet-ink);
 			}
 
 			.hatch {
@@ -146,30 +247,14 @@ export default function PrintoutAnatomy() @{
 				stroke-linecap: round;
 			}
 
-			.deep {
-				stroke: var(--shade-ink);
-			}
-
-			.shadow-wash {
+			.shade {
 				fill: var(--shade);
 			}
 
-			.pencil {
-				fill: none;
-				stroke: var(--pencil);
-				stroke-width: 0.7;
-				stroke-linecap: round;
-				opacity: 0.5;
-
-				html.dark & {
-					opacity: 0.32;
-				}
-			}
-
 			.code {
-				font-family: 'Recursive', ui-monospace, monospace;
-				font-variation-settings: 'MONO' 1, 'CASL' 0;
-				font-size: 6.4px;
+				font-family: var(--font-mono);
+				font-variation-settings: 'MONO' 1, 'CASL' 1;
+				font-size: var(--type);
 				font-weight: 500;
 				white-space: pre;
 				fill: var(--sheet-ink);
@@ -179,111 +264,129 @@ export default function PrintoutAnatomy() @{
 				fill: var(--c);
 			}
 
-			.swipe {
+			.stage[data-part='guests'] .on-guests,
+			.stage[data-part='clear'] .on-clear,
+			.stage[data-part='section'] .on-section,
+			.stage[data-part='for'] .on-for,
+			.stage[data-part='class'] .on-class,
+			.stage[data-part='name'] .on-name,
+			.stage[data-part='if'] .on-if,
+			.stage[data-part='onclick'] .on-onclick {
+				--lit: 1;
+				--word: var(--on-accent);
+			}
+
+			.stage[data-guests='empty'] .full-only,
+			.stage[data-guests='full'] .empty-only {
+				display: none;
+			}
+
+			.mark,
+			.wash,
+			.ghost,
+			.ghost-text,
+			.note {
+				opacity: var(--lit, 0);
+				transition: opacity 160ms ease-out;
+			}
+
+			.mark {
 				fill: none;
-				stroke: var(--yellow);
 				stroke-linecap: round;
 				stroke-linejoin: round;
-				opacity: 0.75;
+			}
+
+			.swipe,
+			.wash {
 				mix-blend-mode: multiply;
-				stroke-dasharray: var(--l);
+				opacity: calc(var(--lit, 0) * 0.75);
 
 				html.dark & {
-					stroke: var(--mark);
-					opacity: 1;
 					mix-blend-mode: normal;
+					opacity: var(--lit, 0);
 				}
 			}
 
-			.pen {
-				fill: none;
-				stroke: var(--ink);
-				stroke-width: 1.3;
-				stroke-linecap: round;
-				stroke-linejoin: round;
-				stroke-dasharray: var(--l);
+			.swipe {
+				stroke: var(--yellow);
+
+				html.dark & {
+					stroke: var(--mark);
+				}
 			}
 
-			.pen.on-sheet {
+			.wash {
+				fill: var(--yellow);
+
+				html.dark & {
+					fill: var(--mark);
+				}
+			}
+
+			.bracket {
 				stroke: var(--sheet-ink);
+			}
+
+			.press {
+				fill: var(--pink);
+				opacity: 0;
+				transition: opacity 120ms ease-out;
+			}
+
+			.page:has(.clear:hover) .press {
+				opacity: 0.6;
+			}
+
+			.ui,
+			.ghost-text {
+				font-family: 'Shantell Sans', system-ui, sans-serif;
+				font-size: 15px;
+				fill: var(--word, var(--sheet-ink));
+			}
+
+			.host {
+				font-weight: 700;
+			}
+
+			.mid,
+			.note {
+				text-anchor: middle;
+			}
+
+			.ghost {
+				fill: none;
+				stroke: var(--sheet-ink);
+				stroke-width: 1;
+				stroke-dasharray: 3 4;
+				stroke-linecap: round;
+			}
+
+			.ghost-text {
+				fill: var(--sheet-ink);
+				opacity: calc(var(--lit, 0) * 0.5);
 			}
 
 			.note {
 				font-family: 'Joy Elia', system-ui, sans-serif;
-				font-size: 7px;
-				letter-spacing: 0.08em;
-				fill: var(--sheet-ink);
-			}
-
-			.desk {
+				font-size: 15px;
+				letter-spacing: 0.06em;
 				fill: var(--ink);
 			}
 
-			.print {
-				font-family: system-ui, sans-serif;
-				font-size: 5.6px;
-				letter-spacing: 0;
-				fill: var(--sheet-ink);
-			}
-
-			.slip {
-				fill: var(--sheet);
-			}
-
-			.scene[data-beat='odd'] {
-				--draw: draw-a;
-				--show: show-a;
-			}
-
-			.scene[data-beat='even'] {
-				--draw: draw-b;
-				--show: show-b;
-			}
-
-			.swipe,
-			.pen {
-				animation: var(--draw) 520ms var(--at) ease-out both;
-			}
-
-			.note {
-				animation: var(--show) 360ms var(--at) ease-out both;
-			}
-
-			@keyframes draw-a {
-				from {
-					stroke-dashoffset: var(--l);
-				}
-
-				to {
-					stroke-dashoffset: 0;
+			html.dark .scene {
+				.tint {
+					fill: var(--cd);
 				}
 			}
 
-			@keyframes draw-b {
-				from {
-					stroke-dashoffset: var(--l);
-				}
-
-				to {
-					stroke-dashoffset: 0;
-				}
-			}
-
-			@keyframes show-a {
-				from {
-					opacity: 0;
-				}
-			}
-
-			@keyframes show-b {
-				from {
-					opacity: 0;
-				}
+			html.dark .stage[data-part='class'] .code.on-class,
+			html.dark .stage[data-part='name'] .code.on-name,
+			html.dark .stage[data-part='onclick'] .code.on-onclick {
+				fill: var(--on-accent);
 			}
 
 			@media (prefers-reduced-motion: reduce) {
-				.scene * {
-					animation: none !important;
+				.stage * {
 					transition: none !important;
 				}
 			}
@@ -295,16 +398,6 @@ export default function PrintoutAnatomy() @{
 				overflow: hidden;
 				clip-path: inset(50%);
 				white-space: nowrap;
-			}
-
-			html.dark .scene {
-				.tint {
-					fill: var(--cd);
-				}
-
-				.washed {
-					fill: var(--on-accent);
-				}
 			}
 		</style>
 	</figure>

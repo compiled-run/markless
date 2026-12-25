@@ -889,8 +889,12 @@ function createNitroConfig(
 				dir: join(root, 'node_modules/.nitro/vite/services/ssr/assets'),
 			},
 			// Named so a missing hashed file answers 404 no-store; the files themselves are already in the public folder.
+			// Not the build folder's address when the app has pages there: Nitro would answer 404 for them.
 			...(isBuild
-				? [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR].map((prefix) => ({
+				? [
+						...(existsSync(join(root, 'pages', MARKLESS_BUILD_PREFIX)) ? [] : [MARKLESS_BUILD_PREFIX]),
+						LINK_BRIDGE_DIR,
+					].map((prefix) => ({
 						baseURL: `/${withoutTrailingSlash(prefix)}`,
 						dir: join(root, 'node_modules/.nitro/markless-router/no-files'),
 					}))

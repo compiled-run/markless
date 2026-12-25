@@ -1,0 +1,21 @@
+{
+	"event": "how-it-works-resuming-chess-lift",
+	"range": [20, 200],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Fingers take a piece: three of the faintest, shortest real touches from a recording of chess pieces being handled, well under the set-down",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/765866.mp3@2230+120", "freesound/765866.mp3@13190+120", "freesound/765866.mp3@38135+120"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "attack": 0.3, "hold": 15, "decay": 90 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -44, "fade": 12 }
+		}
+	]
+}

@@ -1,4 +1,4 @@
-// A small editor with card.tsrx and two type errors: hover a squiggle and TypeScript's message shows under the window; click the wrong value to fix it.
+// A small editor with card.tsrx and two type errors: hover a squiggle and TypeScript's message shows in a hover box under its line; click the wrong value to fix it.
 import { computed, state } from '@markless/core';
 import Part from '../editor-setup/part.tsrx';
 import { art } from './editor.art.ts';
@@ -10,18 +10,16 @@ export default function EditorFigure() @{
 	let over = state(0);
 	let jump = state(0);
 	let beat = state('a');
-	let touched = state(false);
 	let said = state('');
-	const dials = computed(() => '--size:' + (sizeFixed ? 0 : 1) + ';--titel:' + (titleFixed ? 0 : 1) + ';--jump:' + jump + ';--shift:' + (sizeFixed ? art.terminal.shift : 0) + 'px');
+	const tip = computed(() => {
+		const at = over || pin;
+		if (at === 1 && !sizeFixed) return 1;
+		if (at === 2 && !titleFixed) return 2;
+		return 0;
+	});
+	const dials = computed(() => '--size:' + (sizeFixed ? 0 : 1) + ';--titel:' + (titleFixed ? 0 : 1) + ';--jump:' + jump + ';--shift:' + (sizeFixed ? art.terminal.shift : 0) + 'px;--tip1:' + (tip === 1 ? 1 : 0) + ';--tip2:' + (tip === 2 ? 1 : 0));
 	const pulseClass = computed(() => 'pulse-' + beat);
 
-	const shown = computed(() => {
-		const at = over || pin;
-		if (at === 1 && !sizeFixed) return art.messages.size;
-		if (at === 2 && !titleFixed) return art.messages.titel;
-		return '';
-	});
-	const lineClass = computed(() => (shown ? 'hover-line on' : 'hover-line'));
 	const which = (event: Event) => {
 		const what = (event.target as Element).closest('[data-hit]')?.getAttribute('data-hit');
 		return what === 'size' || what === 'value' ? 1 : what === 'titel' ? 2 : 0;
@@ -42,6 +40,7 @@ export default function EditorFigure() @{
 	const goTo = (n: number) => {
 		if ((n === 1 && sizeFixed) || (n === 2 && titleFixed)) return;
 		jump = n;
+		pin = n;
 		beat = beat === 'a' ? 'b' : 'a';
 		said = n === 1 ? 'Jumped to line 8, column 11: ' + art.messages.size : 'Jumped to line 9, column 8: ' + art.messages.titel;
 	};
@@ -55,23 +54,7 @@ export default function EditorFigure() @{
 		class="anatomy toy"
 		tabindex={0}
 		aria-label="An editor with card.tsrx above a terminal that ran npm run check. Down arrow jumps to the next error, keys 1 and 2 show each error's message, Enter fixes the next error, Escape puts both errors back."
-		onVisible={() => {
-			if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			let off = 0;
-			const hint = setTimeout(() => {
-				if (touched) return;
-				pin = 1;
-				off = setTimeout(() => {
-					if (!touched) pin = 0;
-				}, 2400) as unknown as number;
-			}, 1200);
-			return () => {
-				clearTimeout(hint);
-				clearTimeout(off);
-			};
-		}}
 		onKeyDown={(event) => {
-			touched = true;
 			if (event.key === 'Escape') {
 				sizeFixed = false;
 				titleFixed = false;
@@ -98,6 +81,7 @@ export default function EditorFigure() @{
 			class="scene"
 			viewBox={art.view}
 			style={dials}
+			data-fixed={(sizeFixed ? 'size' : '') + (titleFixed ? ' title' : '')}
 			aria-hidden="true"
 			onPointerMove={(event) => {
 				over = which(event);
@@ -107,9 +91,10 @@ export default function EditorFigure() @{
 			}}
 			onPointerDown={(event) => {
 				if (event.button !== 0) return;
-				touched = true;
 				const what = (event.target as Element).closest('[data-hit]')?.getAttribute('data-hit');
-				if (what === 'value') fixSize();
+				// A finger cannot hover, so its first tap on titel shows the message.
+				if (what === 'titel' && event.pointerType !== 'mouse' && pin !== 2 && !titleFixed) show(2);
+				else if (what === 'value') fixSize();
 				else if (what === 'titel') fixTitle();
 				else if (what === 'size') show(1);
 				else if (what === 'err0') goTo(1);
@@ -139,12 +124,20 @@ export default function EditorFigure() @{
 			<g class="titel-right">
 				<Part art={art.titel.right} />
 			</g>
-			<Part art={art.terminal.base} />
-			<g class="err err-1">
-				<Part art={art.terminal.errors[0]!.art} />
+			<g class="term">
+				<Part art={art.terminal.base} />
+				<g class="err err-1">
+					<Part art={art.terminal.errors[0]!.art} />
+				</g>
+				<g class="err err-2">
+					<Part art={art.terminal.errors[1]!.art} />
+				</g>
 			</g>
-			<g class="err err-2">
-				<Part art={art.terminal.errors[1]!.art} />
+			<g class="tip tip-1">
+				<Part art={art.tips.size} />
+			</g>
+			<g class="tip tip-2">
+				<Part art={art.tips.titel} />
 			</g>
 			<rect class="hit err-hit err-hit-1" data-hit="err0" x={art.terminal.errors[0]!.hit.x} y={art.terminal.errors[0]!.hit.y} width={art.terminal.errors[0]!.hit.w} height={art.terminal.errors[0]!.hit.h} rx="4" />
 			<rect class="hit err-hit err-hit-2" data-hit="err1" x={art.terminal.errors[1]!.hit.x} y={art.terminal.errors[1]!.hit.y} width={art.terminal.errors[1]!.hit.w} height={art.terminal.errors[1]!.hit.h} rx="4" />
@@ -154,9 +147,8 @@ export default function EditorFigure() @{
 				<rect class="hit fixable titel" data-hit="titel" x={art.titel.hits.name.x} y={art.titel.hits.name.y} width={art.titel.hits.name.w} height={art.titel.hits.name.h} rx="3" />
 			</g>
 		</svg>
-		<p class={lineClass} aria-hidden="true">{shown}</p>
 		<figcaption class="sr">
-			A pen-and-ink drawing of an editor with card.tsrx. Line 8 passes size="large" to Avatar, whose size is a number, and has a red squiggle: Type 'string' is not assignable to type 'number'. Line 9 shows titel, a misspelt title, with a squiggle: Cannot find name 'titel'. Did you mean 'title'? Below it, a terminal ran npm run check and printed both errors with their line and column after two pass lines. Clicking an error line jumps the editor to it. Fixing each value clears its squiggle and drops its line from the terminal.
+			A pen-and-ink drawing of an editor with card.tsrx. Line 8 passes size="large" to Avatar, whose size is a number, and has a red squiggle: Type 'string' is not assignable to type 'number'. Line 9 shows titel, a misspelled title, with a squiggle: Cannot find name 'titel'. Did you mean 'title'? Below it, a terminal ran npm run check and printed both errors with their line and column after two pass lines. Clicking an error line jumps the editor to it. Fixing each value clears its squiggle and drops its line from the terminal.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
@@ -190,8 +182,10 @@ export default function EditorFigure() @{
 				--c-tag: var(--syntax-tag);
 				--c-num: var(--syntax-num);
 				--c-err: var(--figure-error);
+				--band: 1;
 
 				html.dark & {
+					--band: 0.3;
 					--sheet: var(--figure-sheet);
 					--shade: var(--figure-shade);
 					--shade-ink: var(--figure-hatch);
@@ -223,7 +217,7 @@ export default function EditorFigure() @{
 
 			.hit {
 				fill: transparent;
-				cursor: help;
+				cursor: pointer;
 			}
 
 			.fixable {
@@ -272,11 +266,11 @@ export default function EditorFigure() @{
 			}
 
 			.jump-1 {
-				opacity: calc(var(--size) * max(0, 1 - max(var(--jump) - 1, 1 - var(--jump))));
+				opacity: calc(var(--band) * var(--size) * max(0, 1 - max(var(--jump) - 1, 1 - var(--jump))));
 			}
 
 			.jump-2 {
-				opacity: calc(var(--titel) * max(0, 1 - max(var(--jump) - 2, 2 - var(--jump))));
+				opacity: calc(var(--band) * var(--titel) * max(0, 1 - max(var(--jump) - 2, 2 - var(--jump))));
 			}
 
 			.squig-1,
@@ -309,27 +303,26 @@ export default function EditorFigure() @{
 				}
 			}
 
-			.hover-line {
-				box-sizing: border-box;
-				min-height: 2.3em;
-				margin: 0.2rem auto 0;
-				padding: 0.35em 0.8em;
-				width: fit-content;
-				max-width: 100%;
-				border: 1.5px solid transparent;
-				border-radius: 6px 9px 7px 8px;
-				font: 500 0.88rem/1.4 var(--font-mono);
-				color: var(--ink);
-				transition: border-color 160ms ease;
+			.term {
+				--sheet: #26242e;
+				--sheet-ink: #f4f1e8;
 			}
 
-			.hover-line.on {
-				border-color: var(--ink);
-				background: color-mix(in oklch, var(--paper) 50%, white);
+			.err {
+				--sheet-ink: #ff9a8f;
+			}
 
-				html.dark & {
-					background: color-mix(in oklch, var(--ink) 10%, var(--paper));
-				}
+			.tip {
+				pointer-events: none;
+				transition: opacity 120ms ease;
+			}
+
+			.tip-1 {
+				opacity: var(--tip1);
+			}
+
+			.tip-2 {
+				opacity: var(--tip2);
 			}
 
 			@media (prefers-reduced-motion: reduce) {

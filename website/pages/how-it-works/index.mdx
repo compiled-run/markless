@@ -12,7 +12,7 @@ import RaceAnatomy from '../../components/figures/how-index/race-anatomy.tsrx';
 
 <PageMeta time="2 min" assumes="state, events" />
 
-<Subtitle text="Markless decides how each page works when you compile it, for any device, and picks it up in the browser on the first interaction." terms="compile" />
+<Subtitle text="Why Markless works the way it does: what you get, and what it asks of your code." />
 
 ```tsrx title="weather.tsrx"
 import { state } from '@markless/core';
@@ -24,49 +24,857 @@ export default function Weather() @{
 }
 ```
 
-**`unit`** is a value the page watches, and **`{unit}`** is the one spot that shows it. Before this file runs anywhere, the compiler knows both. Reading code for what it means, not only for how it is spelled, is called semantic analysis.
+**`unit`** is a value the page keeps, and **`{unit}`** is the only place that shows it. Markless finds both when it builds your app, before anyone opens the page.
 
-## The analyzer maps the whole project at compile time
+## The build knows what each value changes
 
-The compiler's *analyzer*, built on yuku, reads every `.tsrx` file for its names and references:
+Many frameworks run your code again after every change, just to find what to update. Markless makes that list once, when it builds your app, so a change updates only the places that show it.
 
-- each file becomes a plan: its values, the spots that read them, and the code each event runs
-- a link step joins the plans into one map of the project
-- the bundler packs each page's code from that map
+Press a spray can. A ring marks each place that updated.
 
-## The browser does less work
+<Code showUpdates bleed resultSize={42} lines={18} entry="sneaker.tsrx" steps={[{ label: 'Spray the shoe grape.', presses: 'grape' }, { label: 'The toe cap stays white. In sneaker.tsrx, change its `"white"` to `{dye}`, then spray again.', source: 'class="toe" data-dye={dye}' }]}>
+```tsrx title="sneaker.tsrx"
+import { state } from '@markless/core';
+import { Cans } from './cans.tsrx';
 
-Load both on a 3G phone, then press **Get Started** on each:
+export default function Sneaker() @{
+	let dye = state('white');
 
-<RaceAnatomy />
+	<section class="kicklab">
+		<i class="stripe" data-dye={dye} />
+		<i class="laces" data-dye={dye} />
+		<i class="sole" data-dye={dye} />
+		<i class="toe" data-dye="white" />
+		<p class="label">{dye}</p>
 
-- The port executes 131 kB of JavaScript at load; the original executes 1,403 kB.
-- On a 3G phone, the port answers its first click at 3.9 s; the original at 14.6 s.
-- The original runs its components again in the browser to attach their events. Markless decided that at compile time.
+		<Cans
+			onSpray={(paint) => (dye = paint)}
+		/>
+	</section>
+}
+```
+```tsrx title="cans.tsrx"
+type Props = {
+	onSpray: (paint: string) => void;
+};
 
-## The page resumes instead of starting over
+const PAINTS = [
+	'bubblegum',
+	'lemonade',
+	'mint',
+	'sky',
+	'grape',
+];
 
-When a server renders the page, its HTML arrives already wired. The browser doesn't run your components again; code loads only when an event needs it. [Resuming](/how-it-works/resuming) shows the first press.
+export function Cans(props: Props) @{
+	<div class="cans">
+		@for (
+			const paint of PAINTS;
+			key paint
+		) {
+			<button
+				class="can"
+				data-can={paint}
+				onClick={() => {
+					props.onSpray(paint);
+				}}
+			>
+				{paint}
+			</button>
+		}
+	</div>
+}
+```
+```css title="style.css"
+.kicklab {
+	position: relative;
+	container-type: inline-size;
+	inline-size: 100%;
+	aspect-ratio: 200 / 270;
+	background: url(/examples/ink/design-plan-sneaker-scene.svg)
+		0 0 / 100% 100% no-repeat;
+	user-select: none;
 
-## What it costs
+	& i,
+	& p,
+	& .cans {
+		position: absolute;
+		margin: 0;
+	}
+}
 
-- A handler can read only what crosses to the browser: state, element handles, props, imports and constants.
-- State sent from a server must be data, not functions.
-- Components live in `.tsrx` files, which need the Markless compiler and `@markless/typescript-plugin`.
-- Native screens are early proofs. The web is what ships.
+/* Each paint is one frame of a part's sheet. */
+.kicklab :is([data-dye='lemonade'], [data-can='lemonade']) {
+	--frame: 1;
+}
+.kicklab :is([data-dye='mint'], [data-can='mint']) {
+	--frame: 2;
+}
+.kicklab :is([data-dye='sky'], [data-can='sky']) {
+	--frame: 3;
+}
+.kicklab :is([data-dye='grape'], [data-can='grape']) {
+	--frame: 4;
+}
+.kicklab [data-dye='white'] {
+	--frame: 5;
+}
 
-<Collapsible sprite="star-badge" summary="How does this compare with other frameworks?">
+.kicklab i {
+	background-repeat: no-repeat;
+	background-size: 600% 100%;
+	background-position-x: calc(var(--frame, 0) * 20%);
+}
 
-The rows for other projects come from their public docs. They compare mechanisms, not speed.
+.kicklab .stripe {
+	inset: 21.85% auto auto 27%;
+	inline-size: 65.5%;
+	block-size: 23.33%;
+	background-image: url(/examples/ink/design-plan-sneaker-stripe.svg);
+}
 
-| | How you write a value | On update | Effect API | Over server HTML |
-| --- | --- | --- | --- | --- |
-| React | `useState` and a setter | Runs the component again, then diffs a virtual DOM | `useEffect` | Runs components again |
-| Solid | `createSignal`, read as `count()` | Signals write the DOM | `createEffect` | Runs components again |
-| Svelte 5 | The `$state` rune | Compiled signals | `$effect` | Runs components again |
-| Qwik | `useSignal`, read as `.value`, with `$` on lazy code | Signals | `useTask$` | Resumes |
-| Markless | `state('Celsius')`, then plain `unit` | Writes the compiler planned | None | Resumes |
+.kicklab .laces {
+	inset: 14.81% auto auto 31%;
+	inline-size: 36%;
+	block-size: 18.89%;
+	background-image: url(/examples/ink/design-plan-sneaker-laces.svg);
+}
+
+.kicklab .sole {
+	inset: 42.59% auto auto 3%;
+	inline-size: 91.5%;
+	block-size: 7.78%;
+	background-image: url(/examples/ink/design-plan-sneaker-sole.svg);
+}
+
+.kicklab .toe {
+	inset: 31.85% auto auto 3.5%;
+	inline-size: 22.5%;
+	block-size: 13.33%;
+	background-image: url(/examples/ink/design-plan-sneaker-toe.svg);
+}
+
+/* The sticker on the end of the shoebox. */
+.kicklab .label {
+	inset: 11.85% auto auto 8%;
+	inline-size: 32%;
+	block-size: 10.4%;
+	display: grid;
+	place-items: center;
+	font-family: 'Shantell Sans', sans-serif;
+	font-size: 5cqi;
+	font-weight: 700;
+	line-height: 1;
+	color: #2d2a24;
+	text-transform: capitalize;
+}
+
+.kicklab .cans {
+	inset: 58.52% 4% auto;
+	block-size: 37.04%;
+	display: flex;
+	justify-content: space-between;
+}
+
+.kicklab .can {
+	position: relative;
+	inline-size: 17.4%;
+	padding: 0;
+	border: 0;
+	font-size: 0;
+	color: transparent;
+	cursor: pointer;
+	background: url(/examples/ink/design-plan-sneaker-can.svg)
+		0 0 / 500% 100% no-repeat;
+	background-position-x: calc(var(--frame, 0) * 25%);
+	-webkit-tap-highlight-color: transparent;
+
+	&:focus-visible {
+		outline: 2px dashed currentColor;
+		outline-offset: 3px;
+	}
+
+	/* The puff of paint over the nozzle. */
+	&::after {
+		content: '';
+		position: absolute;
+		inset: auto auto 98% -106.25%;
+		inline-size: 312.5%;
+		aspect-ratio: 100 / 96;
+		background: url(/examples/ink/design-plan-sneaker-mist.svg)
+			0 0 / 500% 100% no-repeat;
+		background-position-x: calc(var(--frame, 0) * 25%);
+		opacity: 0;
+		pointer-events: none;
+		transform-origin: 50% 100%;
+	}
+}
+
+/* The can whose paint is on the shoe has just sprayed. */
+.kicklab:has(.sole[data-dye='bubblegum']) [data-can='bubblegum'],
+.kicklab:has(.sole[data-dye='lemonade']) [data-can='lemonade'],
+.kicklab:has(.sole[data-dye='mint']) [data-can='mint'],
+.kicklab:has(.sole[data-dye='sky']) [data-can='sky'],
+.kicklab:has(.sole[data-dye='grape']) [data-can='grape'] {
+	&::after {
+		animation: var(--puff, kicklab-fade) 0.9s ease-out;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.kicklab {
+		--puff: kicklab-puff;
+	}
+
+	.kicklab .can:active {
+		translate: 0 2%;
+	}
+}
+
+@keyframes kicklab-fade {
+	from {
+		opacity: 1;
+	}
+}
+
+@keyframes kicklab-puff {
+	from {
+		opacity: 1;
+		scale: 0.25;
+	}
+	35% {
+		opacity: 1;
+	}
+	to {
+		scale: 1.1;
+		translate: 0 -8%;
+	}
+}
+```
+</Code>
+
+Four places show `dye`: three parts of the shoe and the label on the box. The toe cap shows a fixed `"white"`, so a new paint leaves it alone.
+
+<Collapsible sprite="bulb" summary="How does Markless find every place that shows a value?">
+
+When it builds your app, Markless reads each `.tsrx` file once. For every value, it notes the markup that shows it and the code each event runs. It joins those notes into one map of the app, and puts each page's JavaScript together from that map.
 
 </Collapsible>
 
-[The big idea](/how-it-works/the-big-idea) shows one file planned for every device.
+## Pages answer the first tap sooner
+
+A page ignores taps until the code it runs while loading has finished. A Markless page runs far less of that code.
+
+Below is one page twice, the original and its Markless port. Load both on a 3G phone, then press **Get Started** on each.
+
+<RaceAnatomy />
+
+The original runs all its components again once the page arrives, just to make its buttons work. A Markless page arrives ready, and your code first runs when someone presses something. This is called *resuming*.
+
+<Collapsible sprite="bulb" summary="How much script runs on a Markless page with one button?">
+
+In a real build of a page with one button:
+
+- loading it ran 9 kB of script, none of it from your file
+- the first press ran the page's own code, 23 kB more
+
+A page with no state and no events ran 5 kB, and nothing after. [Resuming](/how-it-works/resuming) shows the first press.
+
+</Collapsible>
+
+## What it costs
+
+To skip running your code when the page arrives, Markless writes your state into the page. So state has to be data: text, numbers, true or false, lists and plain objects.
+
+Press what the puppy should go for. **What the page ships** shows its list of achievements as the page carries it.
+
+<Code payload bleed resultSize={40} lines={24} entry="puppy.tsrx" steps={[{ label: 'Let the puppy chew the slipper.', shows: 'Slipper snack' }, { label: 'Change `([])` to `(() => [])` to start the list from a function. The build stops on that line.', fails: 'MARKLESS_STATE_FUNCTION_UNSERIALIZABLE' }]}>
+```tsrx title="puppy.tsrx"
+import { state } from '@markless/core';
+import { Hall } from './hall.tsrx';
+
+export default function Puppy() @{
+	let deeds = state<string[]>([]);
+
+	<section class="hallpup">
+		<Hall
+			onMischief={(deed) => {
+				if (!deeds.includes(deed)) {
+					deeds.push(deed);
+				}
+			}}
+		/>
+		<ol class="stickers">
+			@for (
+				const deed of deeds;
+				key deed
+			) {
+				<li data-deed={deed}>{deed}</li>
+			}
+		</ol>
+	</section>
+}
+```
+```tsrx title="hall.tsrx"
+import { state } from '@markless/core';
+
+type Props = {
+	onMischief: (deed: string) => void;
+};
+
+const SPOTS = [
+	{
+		id: 'door',
+		act: 'Bark at the mail carrier',
+		deed: 'Guard dog',
+	},
+	{
+		id: 'slipper',
+		act: 'Chew the slipper',
+		deed: 'Slipper snack',
+	},
+	{
+		id: 'couch',
+		act: 'Jump on the couch',
+		deed: 'Couch potato',
+	},
+	{
+		id: 'roll',
+		act: 'Unroll the toilet paper',
+		deed: 'Paper trail',
+	},
+];
+
+export function Hall(props: Props) @{
+	let trip = state('');
+
+	<div class="hall" data-trip={trip}>
+		@for (
+			const spot of SPOTS;
+			key spot.id
+		) {
+			<button
+				class={spot.id}
+				onClick={() => (trip = spot.id)}
+			>
+				{spot.act}
+			</button>
+		}
+		<i
+			class="puppy"
+			onAnimationEnd={() => {
+				const spot = SPOTS.find(
+					(each) => each.id === trip,
+				);
+				if (spot) {
+					props.onMischief(spot.deed);
+				}
+				trip = '';
+			}}
+		/>
+	</div>
+}
+```
+```css title="style.css"
+.hallpup {
+	container-type: inline-size;
+	user-select: none;
+	font-family: 'Shantell Sans', sans-serif;
+	color: #2d2a24;
+}
+
+.hallpup .hall {
+	position: relative;
+	aspect-ratio: 200 / 250;
+	background: url(/examples/ink/design-costs-puppy-hall.svg)
+		0 0 / 100% 100% no-repeat;
+
+	& > * {
+		position: absolute;
+		background-repeat: no-repeat;
+	}
+
+	/* The doormat, and the paper trail down the stairs. */
+	&::before,
+	&::after {
+		content: '';
+		position: absolute;
+		pointer-events: none;
+	}
+
+	&::before {
+		inset: 84.8% auto auto 0;
+		inline-size: 32%;
+		block-size: 4%;
+		background: url(/examples/ink/design-costs-puppy-mat.svg)
+			0 0 / 100% 100% no-repeat;
+	}
+
+	&::after {
+		inset: 32% auto auto 49%;
+		inline-size: 51%;
+		block-size: 59.2%;
+		background: url(/examples/ink/design-costs-puppy-trail.svg)
+			0 0 / 100% 100% no-repeat;
+		opacity: 0;
+	}
+
+	& button {
+		padding: 0;
+		border: 0;
+		font-size: 0;
+		color: transparent;
+		cursor: pointer;
+		background-color: transparent;
+		-webkit-tap-highlight-color: transparent;
+
+		&:focus-visible {
+			outline: 2px dashed currentColor;
+			outline-offset: 2px;
+		}
+	}
+
+	/* The front door, with the mail carrier in its window. */
+	& .door {
+		inset: 28.8% auto auto 3%;
+		inline-size: 26%;
+		block-size: 56.8%;
+
+		&::before,
+		&::after {
+			content: '';
+			position: absolute;
+			background-repeat: no-repeat;
+			pointer-events: none;
+		}
+
+		&::before {
+			inset: 7.75% auto auto 17.3%;
+			inline-size: 65.4%;
+			block-size: 29.6%;
+			background-image: url(/examples/ink/design-costs-puppy-mail-carrier.svg);
+			background-size: 300% 100%;
+		}
+
+		&::after {
+			inset: 94.4% auto auto 26.9%;
+			inline-size: 50%;
+			block-size: 7%;
+			background-image: url(/examples/ink/design-costs-puppy-post.svg);
+			background-size: 100% 100%;
+			opacity: 0;
+		}
+	}
+
+	& .couch {
+		inset: 63.2% auto auto 33%;
+		inline-size: 32%;
+		block-size: 22.4%;
+		background-image: url(/examples/ink/design-costs-puppy-couch.svg);
+		background-size: 200% 100%;
+	}
+
+	& .roll {
+		inset: 26.4% auto auto 87.5%;
+		inline-size: 12%;
+		block-size: 8.8%;
+		background-image: url(/examples/ink/design-costs-puppy-roll.svg);
+		background-size: 200% 100%;
+	}
+
+	& .slipper {
+		inset: 88.8% auto auto 73%;
+		inline-size: 18%;
+		block-size: 6.8%;
+		background-image: url(/examples/ink/design-costs-puppy-slipper.svg);
+		background-size: 200% 100%;
+	}
+
+	& .puppy {
+		inset: 74.48% auto auto 40%;
+		inline-size: 28%;
+		block-size: 18.33%;
+		background-image: url(/examples/ink/design-costs-puppy-puppy.svg);
+		z-index: 1;
+		background-size: 700% 100%;
+		pointer-events: none;
+	}
+}
+
+/* The hall remembers each achievement on the list. */
+.hallpup:has([data-deed='Guard dog']) .door {
+	&::before {
+		background-position-x: 100%;
+	}
+
+	&::after {
+		opacity: 1;
+	}
+}
+
+.hallpup:has([data-deed='Slipper snack']) .slipper,
+.hallpup:has([data-deed='Couch potato']) .couch,
+.hallpup:has([data-deed='Paper trail']) .roll {
+	background-position-x: 100%;
+}
+
+.hallpup:has([data-deed='Paper trail']) .hall::after {
+	opacity: 1;
+}
+
+.hallpup:has(li) .puppy {
+	background-position-x: 83.33%;
+}
+
+/* A trip: the puppy's pose for each moment of the misdeed. */
+.hallpup [data-trip='door'] .puppy {
+	animation: hallpup-door-pose 2.4s step-end;
+}
+
+.hallpup [data-trip='slipper'] .puppy {
+	animation: hallpup-slipper-pose 2.4s step-end;
+}
+
+.hallpup [data-trip='couch'] .puppy {
+	animation: hallpup-couch-pose 2.4s step-end;
+}
+
+.hallpup [data-trip='roll'] .puppy {
+	animation: hallpup-roll-pose 3s step-end;
+}
+
+.hallpup [data-trip='door'] .door::before {
+	animation: hallpup-startle 2.4s step-end;
+}
+
+@keyframes hallpup-door-pose {
+	0% {
+		background-position-x: 16.67%;
+	}
+	28% {
+		background-position-x: 33.33%;
+	}
+	66% {
+		background-position-x: 16.67%;
+	}
+	97%,
+	100% {
+		background-position-x: 83.33%;
+	}
+}
+
+@keyframes hallpup-slipper-pose {
+	0% {
+		background-position-x: 16.67%;
+	}
+	25% {
+		background-position-x: 50%;
+	}
+	70% {
+		background-position-x: 16.67%;
+	}
+	97%,
+	100% {
+		background-position-x: 83.33%;
+	}
+}
+
+@keyframes hallpup-couch-pose {
+	0% {
+		background-position-x: 16.67%;
+	}
+	30% {
+		background-position-x: 66.67%;
+	}
+	80% {
+		background-position-x: 16.67%;
+	}
+	97%,
+	100% {
+		background-position-x: 83.33%;
+	}
+}
+
+@keyframes hallpup-roll-pose {
+	0% {
+		background-position-x: 16.67%;
+	}
+	35% {
+		background-position-x: 50%;
+	}
+	45% {
+		background-position-x: 100%;
+	}
+	97%,
+	100% {
+		background-position-x: 83.33%;
+	}
+}
+
+@keyframes hallpup-startle {
+	30%,
+	66% {
+		background-position-x: 50%;
+	}
+}
+
+/* Where the puppy goes, only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+	.hallpup [data-trip='door'] .puppy {
+		animation:
+			hallpup-door-pose 2.4s step-end,
+			hallpup-door 2.4s ease-in-out;
+	}
+
+	.hallpup [data-trip='slipper'] .puppy {
+		animation:
+			hallpup-slipper-pose 2.4s step-end,
+			hallpup-slipper 2.4s ease-in-out;
+	}
+
+	.hallpup [data-trip='couch'] .puppy {
+		animation:
+			hallpup-couch-pose 2.4s step-end,
+			hallpup-couch 2.4s ease-in-out;
+	}
+
+	.hallpup [data-trip='roll'] .puppy {
+		animation:
+			hallpup-roll-pose 3s step-end,
+			hallpup-roll 3s ease-in-out;
+	}
+
+	.hallpup [data-trip='roll'] .hall::after {
+		animation: hallpup-unroll 3s linear;
+	}
+}
+
+@keyframes hallpup-door {
+	0% {
+		scale: -1 1;
+	}
+	28%,
+	44%,
+	58%,
+	66% {
+		translate: -78.6% 0;
+		scale: -1 1;
+	}
+	38%,
+	52% {
+		translate: -78.6% -14%;
+		scale: -1 1;
+	}
+	68% {
+		translate: -78.6% 0;
+		scale: -1 1;
+	}
+	70% {
+		translate: -78.6% 0;
+		scale: 1 1;
+	}
+}
+
+@keyframes hallpup-slipper {
+	25%,
+	45%,
+	65% {
+		translate: 46.4% 8.7%;
+	}
+	35%,
+	55% {
+		translate: 51% 8.7%;
+	}
+	70% {
+		translate: 46.4% 8.7%;
+		scale: 1 1;
+	}
+	73%,
+	99% {
+		scale: -1 1;
+	}
+}
+
+@keyframes hallpup-couch {
+	0%,
+	78% {
+		scale: -1 1;
+	}
+	18% {
+		translate: -10% -120%;
+		scale: -1 1;
+	}
+	30%,
+	75% {
+		translate: -14.3% -83%;
+		scale: -1 1;
+	}
+	80% {
+		scale: 1 1;
+	}
+	84% {
+		translate: -6% -40%;
+	}
+}
+
+@keyframes hallpup-roll {
+	12% {
+		translate: 71.4% -39.3%;
+	}
+	35%,
+	45% {
+		translate: 125% -288%;
+		scale: 1 1;
+	}
+	47%,
+	99% {
+		scale: -1 1;
+	}
+	82% {
+		translate: 71.4% -39.3%;
+	}
+}
+
+@keyframes hallpup-unroll {
+	0%,
+	45% {
+		opacity: 1;
+		clip-path: inset(0 0 100% 0);
+	}
+	82%,
+	100% {
+		opacity: 1;
+		clip-path: inset(0);
+	}
+}
+
+/* The sticker sheet, and each achievement on it. */
+.hallpup .stickers {
+	position: relative;
+	display: grid;
+	grid-template-columns: 44cqi 44cqi;
+	grid-auto-rows: 14cqi;
+	gap: 3.5cqi 4cqi;
+	aspect-ratio: 200 / 80;
+	margin: 0;
+	padding: 4.5cqi 4cqi 0;
+	list-style: none;
+	background: url(/examples/ink/design-costs-puppy-sheet.svg)
+		0 0 / 100% 100% no-repeat;
+
+	& li {
+		--pop-x: 24cqi;
+		--pop-y: -72cqi;
+		position: relative;
+		display: flex;
+		align-items: center;
+		padding-inline-start: 12.5cqi;
+		font-size: 4.1cqi;
+		font-weight: 700;
+		background: url(/examples/ink/design-costs-puppy-sticker.svg)
+			0 0 / 100% 100% no-repeat;
+		animation: hallpup-arrive 0.5s ease-out;
+
+		&::after {
+			content: '';
+			position: absolute;
+			inset: 2.25cqi auto auto 2cqi;
+			inline-size: 9.5cqi;
+			aspect-ratio: 1;
+			background: url(/examples/ink/design-costs-puppy-icons.svg)
+				0 0 / 400% 100% no-repeat;
+			background-position-x: calc(var(--icon, 0) * 33.33%);
+		}
+
+		&:nth-child(even) {
+			--pop-x: -24cqi;
+		}
+
+		&:nth-child(n + 3) {
+			--pop-y: -89.5cqi;
+		}
+
+		&::before {
+			content: 'Achievement unlocked';
+			position: absolute;
+			inset: auto auto 88% 13cqi;
+			font-size: 2.8cqi;
+			font-weight: 600;
+			white-space: nowrap;
+			opacity: 0;
+			animation: hallpup-label 2.6s;
+		}
+	}
+}
+
+.hallpup [data-deed='Paper trail'] {
+	--icon: 1;
+}
+
+.hallpup [data-deed='Couch potato'] {
+	--icon: 2;
+}
+
+.hallpup [data-deed='Guard dog'] {
+	--icon: 3;
+}
+
+@keyframes hallpup-arrive {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes hallpup-label {
+	0%,
+	65% {
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.hallpup .stickers li {
+		animation: hallpup-pop 2.6s ease-in-out;
+	}
+}
+
+@keyframes hallpup-pop {
+	0% {
+		opacity: 0;
+		translate: var(--pop-x) calc(var(--pop-y) - 18cqi);
+		scale: 1.3;
+	}
+	12%,
+	65% {
+		opacity: 1;
+		translate: var(--pop-x) var(--pop-y);
+		scale: 1.3;
+	}
+}
+```
+</Code>
+
+A list of names is data, so the page carries it. A function can't be written into a page, so the build stops on that line.
+
+The functions you give to events have one rule too: they read state, props and imports, never a `let` from the component body. That `let` is gone once the page is made, so the build stops there as well.
+
+Two more costs:
+
+- Components live in `.tsrx` files, which need the Markless compiler and `@markless/typescript-plugin`.
+- Native phone apps are an early experiment. Web pages are what Markless ships today.
+
+<Collapsible sprite="balance" summary="How does Markless compare with other frameworks?">
+
+The rows for other projects come from their public docs. They compare how each one works, not speed.
+
+| | Write a value | When it changes | Run code after a change | When a page built ahead arrives |
+| --- | --- | --- | --- | --- |
+| React | `useState` and a setter | Runs the component again, then compares the result | `useEffect` | Runs components again |
+| Solid | `createSignal`, read as `count()` | Signals update the page | `createEffect` | Runs components again |
+| Svelte 5 | The `$state` rune | Compiled signals | `$effect` | Runs components again |
+| Qwik | `useSignal`, read as `.value`, with `$` on lazy code | Signals | `useTask$` | Resumes |
+| Markless | `state('Celsius')`, then plain `unit` | Updates the places the build listed | None | Resumes |
+
+</Collapsible>
+
+Next, [the big idea](/how-it-works/the-big-idea) shows a page that arrives finished.

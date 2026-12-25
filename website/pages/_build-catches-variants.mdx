@@ -1,0 +1,55 @@
+import KeeperAnatomy from '../components/figures/trial-build/keeper-anatomy.tsrx';
+import MoveAnatomy from '../components/figures/trial-build/move-anatomy.tsrx';
+import VisitorsAnatomy from '../components/figures/trial-build/visitors-anatomy.tsrx';
+import SquiggleAnatomy from '../components/figures/trial-build/squiggle-anatomy.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+
+<SiteNavbar />
+
+# Mistakes the build catches: figure variants
+
+Candidates for the State page's section "Mistakes the build catches for you". Each one has to make a reader believe one thing: the build tells you, before any visitor sees it. Escape resets a drawing.
+
+## D. The goalkeeper
+
+- Believe: you cannot get a mistake past the build; it stops every one and hands it back with the fix.
+- Objects: a goal (the live site), a goalkeeper (the build), and a ball carrying one mistake as a code tag.
+- Moves: the ball and the keeper; the tag keeps the mistake struck out and writes the fix under it. Still: the net never bulges.
+- Prevents: "these are limits". Every shot is saved and comes back mended.
+
+Drag from the ball to aim anywhere in the goal, or click a spot in the goal to shoot there. Press the ball for a shot of its own choosing. Arrow keys move the aim (Shift for bigger steps) and Enter shoots.
+
+<KeeperAnatomy />
+
+## A. Move the line
+
+- Believe: the build tells you where `state()` can't go, before any visitor sees it.
+- Objects: an editor page with one real line, `let cart = state(0)`, and the terminal under it.
+- Moves: the line, and the terminal's verdict. Still: the rest of the code.
+- Prevents: "these are limits". The red is a bug caught; move the line and it builds.
+
+Drag the line down inside the component, press it, or use the arrow keys. Then try dropping it into the handler at the bottom.
+
+<MoveAnatomy />
+
+## B. Why it is caught
+
+- Believe: up there, one cart would be shared by every visitor, so the build stops it.
+- Objects: the one line with its build verdict, and two visitors' phones.
+- Moves: the line, the verdict, and the cart counts. Still: the rest of the code.
+- Prevents: "this is a limit". The pencil shows the bug the build kept from shipping.
+
+Press **+** on one phone: only that phone's cart goes up. Then drag the line above the component and press **+** again.
+
+<VisitorsAnatomy />
+
+## C. The squiggle
+
+- Believe: the build marks each mistake and names what is left, before any visitor sees it.
+- Objects: an editor page with two real mistakes, each underlined in red, and the terminal's count.
+- Moves: the end of a pressed line, its squiggle, and the count. Still: the rest of the code.
+- Prevents: "these are limits". Each red mark is one fix away from a build.
+
+Press a line with a red squiggle. Press it again to put the mistake back, or press the terminal while mistakes are left.
+
+<SquiggleAnatomy />

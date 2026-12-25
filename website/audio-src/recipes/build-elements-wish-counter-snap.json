@@ -1,0 +1,26 @@
+{
+	"event": "build-elements-wish-counter-snap",
+	"range": [60, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Willow snap inside the packet: three real dry twig snaps with the card around it giving a dull knock, a real light thump on paper-covered cardboard under the crack; about 200 ms, on the frame the halves appear in the window",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/552006.mp3@1915+200", "freesound/552006.mp3@11010+200", "freesound/552006.mp3@3050+200"],
+					"filters": [{ "type": "highpass", "freq": 160 }],
+					"env": { "attack": 0.2, "hold": 40, "decay": 150 },
+					"gain": 0
+				},
+				{
+					"files": ["freesound/625306.mp3@4270+170", "freesound/625306.mp3@2990+170", "freesound/625306.mp3@4655+170"],
+					"filters": [{ "type": "highpass", "freq": 120 }, { "type": "lowpass", "freq": 3500 }],
+					"env": { "attack": 0.3, "hold": 20, "decay": 140 },
+					"gain": -13
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

@@ -1387,6 +1387,9 @@ importers:
       '@markless/ui':
         specifier: workspace:*
         version: link:../packages/headless/components
+      button-sounds:
+        specifier: ^1.0.0
+        version: 1.0.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       destr:
         specifier: ^2.0.5
         version: 2.0.5
@@ -1406,6 +1409,9 @@ importers:
       '@markless/typescript-plugin':
         specifier: workspace:*
         version: link:../packages/typescript-plugin
+      '@markless/web':
+        specifier: workspace:*
+        version: link:../packages/web
       '@tsrx/content-mapper':
         specifier: 0.1.2
         version: 0.1.2
@@ -3792,6 +3798,19 @@ packages:
     resolution: {integrity: sha512-tjwM5exMg6BGRI+kNmTntNsvdZS1X8BFYS6tnJ2hdH0kVxM6/eVZ2xy+FqStSWvYmtfFMDLIxurorHwDKfDz5Q==}
     engines: {node: '>=18'}
 
+  button-sounds@1.0.2:
+    resolution: {integrity: sha512-q3rDnZDvlUZbgDO7iPTwf10YFo9jp+tyiGFqqOsIx25POdb8mFfoD670b/YG1/4san1pivjArFy6S0gFjPZcrA==}
+    engines: {node: '>=18'}
+    hasBin: true
+    peerDependencies:
+      react: '>=18'
+      react-dom: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
+
   c12@3.3.4:
     resolution: {integrity: sha512-cM0ApFQSBXuourJejzwv/AuPRvAxordTyParRVcHjjtXirtkzM0uK2L9TTn9s0cXZbG7E55jCivRQzoxYmRAlA==}
     peerDependencies:
@@ -4026,6 +4045,9 @@ packages:
 
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
+
+  howler@2.2.4:
+    resolution: {integrity: sha512-iARIBPgcQrwtEr+tALF+rapJ8qSc+Set2GJQl7xT1MQzWaVkFebdJhR3alVlSiUf5U7nAANKuj3aWpwerocD5w==}
 
   html-aria@0.5.3:
     resolution: {integrity: sha512-2SkCacsjXJu0e6D5vLSHlLs7KEdPZ7pIJqLh9EFedPqrAaywthe7jJWQ+PjEyB7bpmWMMOsBJuV4WlYd9WRiug==}
@@ -6726,6 +6748,13 @@ snapshots:
     dependencies:
       run-applescript: 7.1.0
 
+  button-sounds@1.0.2(react-dom@19.2.8(react@19.2.8))(react@19.2.8):
+    dependencies:
+      howler: 2.2.4
+    optionalDependencies:
+      react: 19.2.8
+      react-dom: 19.2.8(react@19.2.8)
+
   c12@3.3.4:
     dependencies:
       chokidar: 5.0.0
@@ -6945,6 +6974,8 @@ snapshots:
   hast-util-whitespace@3.0.0:
     dependencies:
       '@types/hast': 3.0.4
+
+  howler@2.2.4: {}
 
   html-aria@0.5.3: {}
 

@@ -1,0 +1,19 @@
+{
+	"event": "concepts-events-weather-night",
+	"range": [2000, 5000],
+	"loudness": -10,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Crickets at night: four seconds of a real outdoor night recording of crickets, looped without a seam, while the moon is up",
+			"layers": [{ "files": ["freesound/521843.mp3@0+4300", "freesound/521843.mp3@4500+4300", "freesound/521843.mp3@2000+4300"], "gain": 0 }],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		},
+		{
+			"take": "b",
+			"says": "Night crickets, softer: a second real cricket recording, four seconds looped",
+			"layers": [{ "files": ["freesound/167304.mp3@500+4300", "freesound/167304.mp3@12000+4300", "freesound/167304.mp3@20000+4300"], "gain": 0 }],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		}
+	]
+}

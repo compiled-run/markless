@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { after, legal, movesOf, nearestSquare, noteOf, PIECES, placeOf, type Position, reply, sheetLines, START, whiteToMove } from './model.ts';
+import { after, describeMove, legal, movesOf, nearestSquare, PIECES, placeOf, type Position, reply, START, whiteToMove } from './model.ts';
 import { drawing, squareCentre } from './board.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const boardArt = drawing();
 
@@ -44,13 +45,12 @@ describe('the move generator', () => {
 		expect(movesOf({ wb: 'c4', bk: 'f7' } as Position, 'wb')).not.toContain('f7');
 	});
 
-	it('takes the captured piece off the board and writes the move the way a score sheet does', () => {
+	it('takes the captured piece off the board and says which piece was taken', () => {
 		const taken = after(START, 'wn', 'e5');
 		expect(taken.bp).toBeUndefined();
 		expect(taken.wn).toBe('e5');
-		expect(noteOf(START, 'wn', 'e5')).toBe('Nxe5');
-		expect(noteOf(START, 'wb', 'b5')).toBe('Bb5');
-		expect(noteOf({ wp: 'e4', bp: 'd5' }, 'wp', 'd5')).toBe('exd5');
+		expect(describeMove(START, 'wn', 'e5')).toBe('The white knight moved from f3 to e5, taking the black pawn.');
+		expect(describeMove(START, 'wb', 'b5')).toBe('The white bishop moved from c4 to b5.');
 	});
 
 	it('replies from whatever position it is given: the first capture, else a developing move', () => {
@@ -68,27 +68,24 @@ describe('the move generator', () => {
 });
 
 describe('the chess toy', () => {
-	it('finds the square under a dropped piece and writes the newest move first, numbered from move 9', () => {
+	it('finds the square under a dropped piece', () => {
 		const [x, y] = boardArt.squares.g5!;
 		expect(nearestSquare(boardArt.squares, x + 2, y - 1)).toBe('g5');
 		expect(placeOf(boardArt.squares, 'wn', 'f3', 0, 0)).toBe('transform:translate(0px,0px)');
-		expect(sheetLines(['Nxe5', 'Nxe5', 'Bb5'], 4)).toEqual(['10. Bb5', '9… Nxe5', '9. Nxe5', '']);
 	});
 
-	it('answers hover, drag and keys, crosses out setting up again, and draws the same scene every time', () => {
+	it('answers hover, drag and keys, and draws the same scene every time', () => {
 		expect(piece).toContain('onPointerenter');
 		expect(piece).toContain('onPointerdown');
 		expect(piece).toContain("event.key === 'ArrowUp'");
 		expect(piece).toContain("event.key === 'Escape'");
 		expect(piece).toContain('aria-live="polite"');
-		expect(piece).toContain('set up again from 1. e4?');
-		expect(piece).toContain('Next move');
 		expect(JSON.stringify(drawing())).toBe(JSON.stringify(boardArt));
 	});
 
 	it('sits on the Resuming page under its heading', () => {
 		expect(page).toContain("import ResumeAnatomy from '../../components/figures/resuming/resume-anatomy.tsrx';");
-		expect(page.indexOf('## The page arrives mid-game')).toBeLessThan(page.indexOf('<ResumeAnatomy />'));
+		expect(page.indexOf('## Opening a page runs none of your code')).toBeLessThan(page.indexOf('<ResumeAnatomy />'));
 	});
 });
 
@@ -97,7 +94,7 @@ describe('frozen art', () => {
 		const module = `// Written by resume.test.ts from board.ts. Run the figure test with -u to refresh.
 import type { drawing } from './board.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(boardArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(boardArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./board.art.ts');
 	});

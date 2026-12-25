@@ -1,0 +1,1881 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+
+<SiteNavbar />
+
+# Be the god of a tiny island: four takes
+
+In every take the whole island is one `shared()` value. Each islander, the sea and the sky read it on their own, and nothing is passed between them.
+
+## 1. Hands on
+
+Idea test: one `island` holds the rain and who is held, wet or dizzy; every part of the scene reads it.
+
+Pick someone up and drop them in the sea, throw them, or stand one on another's head. Tap the cloud, the palm, the sea or the crab.
+
+<Code bleed resultSize={50} lines={15} entry="beach.tsrx" steps={[{ label: 'Pick up an islander and drop them in the sea.', shows: 'Brrr!' }, { label: 'In island.tsrx, change `raining: false` to `raining: true`.', source: 'raining: true' }]}>
+```tsrx title="island.tsrx"
+import {
+	shared, state,
+} from '@markless/core';
+
+export const island = shared(() => {
+	const world = state({
+		held: '',
+		raining: false,
+		wet: new Array<string>(),
+		dizzy: new Array<string>(),
+		pinched: '',
+	});
+	return world;
+});
+```
+```tsrx title="beach.tsrx"
+import { computed, state } from '@markless/core';
+import { island } from './island.tsrx';
+import {
+	atEdge, backRow, carry, folk, grab, letGo,
+	nearest, nudge, placeOf, shelterOf,
+	spotOf, step, without,
+} from './toss.ts';
+import type { Body } from './toss.ts';
+
+export default function Beach() @{
+	<section
+		class="god-hands"
+		data-raining={island.raining}
+	>
+		<Sky />
+		<Palm />
+		<Crab />
+
+		<div class="folk">
+			@for (const one of folk; key one.name) {
+				<Islander name={one.name} />
+			}
+		</div>
+
+		<Sea />
+	</section>
+}
+
+const says: Record<string, string> = {
+	held: 'Hey!',
+	hop: 'Hup!',
+	fly: 'Wheee!',
+	swim: 'Brrr!',
+	dizzy: 'Ow…',
+	pinched: 'Yow!',
+};
+
+function Islander({ name }: { name: string }) @{
+	let x = state(spotOf(name));
+	let y = state(0);
+	let tilt = state(0);
+	let mode = state('rest');
+	let spot = state(spotOf(name));
+	let arc = state('');
+	let trips = state(0);
+	let splashAt = state(0);
+	let splashes = state(0);
+	let thudAt = state(0);
+	let thuds = state(0);
+
+	const pose = computed(() => {
+		if (mode !== 'rest' && mode !== 'perch') {
+			return mode;
+		}
+		if (island.pinched === name) return 'pinched';
+		if (island.dizzy.includes(name)) return 'dizzy';
+		if (island.wet.includes(name)) return 'wet';
+		if (island.raining) return 'wet';
+		return island.held ? 'look' : 'stand';
+	});
+
+	// Standing still, they go where the world says.
+	const at = computed(() => {
+		if (mode !== 'rest') return x;
+		return island.raining ? shelterOf(name) : spot;
+	});
+
+	function play(body: Body) {
+		body.wake = () => play(body);
+		if (body.playing) return;
+		body.playing = true;
+		let last = performance.now();
+		const frame = (now: number) => {
+			body.raining = island.raining;
+			const news = step(body, (now - last) / 1000);
+			last = now;
+			x = body.x;
+			y = body.y;
+			tilt = body.tilt;
+			mode = body.mode;
+			arc = body.arc;
+			if (news === 'land' || news === 'ashore') {
+				spot = body.spot;
+				trips++;
+			}
+			if (news === 'splash') {
+				splashAt = body.x;
+				splashes++;
+				island.wet = [...without(island.wet, name), name];
+			}
+			if (news === 'ashore') {
+				setTimeout(() => {
+					island.wet = without(island.wet, name);
+				}, 6000);
+			}
+			if (news === 'thud') {
+				thudAt = body.x;
+				thuds++;
+				island.dizzy = [...without(island.dizzy, name), name];
+				setTimeout(() => {
+					island.dizzy = without(island.dizzy, name);
+				}, 2500);
+			}
+			body.playing = body.mode !== 'rest';
+			if (body.playing) requestAnimationFrame(frame);
+		};
+		requestAnimationFrame(frame);
+	}
+
+	function drop(event: PointerEvent) {
+		island.held = '';
+		letGo(event, name);
+	}
+
+	<div
+		class="islander"
+		data-pose={pose}
+		data-mode={mode}
+		data-arc={arc}
+		data-trips={trips > 0 ? trips % 2 : ''}
+		data-back={island.raining && backRow(name)}
+		style={{
+			'--isle-x': at,
+			'--isle-y': y,
+			'--tilt': tilt,
+			'--splash-at': splashAt,
+			'--thud-at': thudAt,
+		}}
+	>
+		<button
+			class="body"
+			aria-label={name}
+			onPointerDown={(event) => {
+				const body = grab(event, name);
+				if (body.mode === 'held') island.held = name;
+				play(body);
+			}}
+			onPointerMove={(event) => carry(event, name)}
+			onPointerUp={drop}
+			onLostPointerCapture={drop}
+			onKeyDown={(event) => play(nudge(event, name))}
+		/>
+
+		@if (says[pose]) {
+			<span class="said">{says[pose]}</span>
+		}
+
+		@if (splashes > 0) {
+			<i class="splash" data-n={splashes % 2} />
+		}
+
+		@if (thuds > 0) {
+			<i class="puff" data-n={thuds % 2} />
+		}
+	</div>
+}
+
+function Sky() @{
+	let showers = state(0);
+
+	// A shower stops on a second tap, or by itself.
+	function rain() {
+		island.raining = !island.raining;
+		if (!island.raining) return;
+		showers++;
+		const shower = showers;
+		setTimeout(() => {
+			if (shower === showers) island.raining = false;
+		}, 6000);
+	}
+
+	<div class="sky">
+		<i class="sun" />
+		<button
+			class="cloud"
+			aria-label="Rain cloud"
+			aria-pressed={island.raining}
+			data-used={showers > 0}
+			onClick={rain}
+		/>
+
+		@if (island.raining) {
+			<i class="rain" />
+		}
+	</div>
+}
+
+function Palm() @{
+	let shakes = state(0);
+	let nut = state(140);
+	let hit = state('');
+
+	function shake() {
+		shakes++;
+		nut = 126 + Math.round(Math.random() * 3) * 7;
+		const who = nearest(nut, island.raining, 6);
+		hit = who;
+		if (!who) return;
+		setTimeout(() => {
+			island.dizzy = [...without(island.dizzy, who), who];
+		}, 450);
+		setTimeout(() => {
+			island.dizzy = without(island.dizzy, who);
+		}, 3000);
+	}
+
+	<div
+		class="palm"
+		data-used={shakes > 0}
+		data-shake={shakes > 0 ? shakes % 2 : ''}
+		style={{ '--nut': nut }}
+	>
+		<button
+			class="crown"
+			aria-label="Shake the palm"
+			onClick={shake}
+		/>
+
+		@if (shakes > 0) {
+			<i
+				class="nut"
+				data-drop={shakes % 2}
+				data-hit={hit !== ''}
+			/>
+		}
+	</div>
+}
+
+function Crab() @{
+	let x = state(46);
+	let pinches = state(0);
+
+	function scuttle() {
+		pinches++;
+		const who = nearest(x, island.raining, 200);
+		if (!who) return;
+		x = placeOf(who, island.raining) - 6;
+		setTimeout(() => (island.pinched = who), 300);
+		setTimeout(() => {
+			island.pinched = '';
+			x = 46;
+		}, 1100);
+	}
+
+	<button
+		class="crab"
+		aria-label="Crab"
+		data-used={pinches > 0}
+		data-pinch={pinches > 0 ? pinches % 2 : ''}
+		style={{ '--crab-x': x }}
+		onClick={scuttle}
+	/>
+}
+
+function Sea() @{
+	let waves = state(0);
+	let soaked = state(false);
+
+	function roll() {
+		waves++;
+		soaked = true;
+		setTimeout(() => (soaked = false), 3000);
+		const washed = atEdge(island.raining);
+		setTimeout(() => {
+			const dry = island.wet.filter(
+				(one) => !washed.includes(one),
+			);
+			island.wet = [...dry, ...washed];
+		}, 400);
+		setTimeout(() => {
+			island.wet = island.wet.filter(
+				(one) => !washed.includes(one),
+			);
+		}, 6000);
+	}
+
+	<div
+		class="sea"
+		data-used={waves > 0}
+		data-wave={waves > 0 ? waves % 2 : ''}
+	>
+		<i class="wave" />
+		<button aria-label="Make a wave" onClick={roll} />
+
+		@if (soaked) {
+			<i class="soaked" />
+		}
+	</div>
+}
+```
+```ts title="toss.ts"
+export const folk = [
+	{ name: 'Pip' },
+	{ name: 'Bo' },
+	{ name: 'Tam' },
+	{ name: 'Ula' },
+	{ name: 'Kit' },
+];
+
+// Places on the island, 7 apart, one left free.
+const spots = [56, 70, 84, 98, 112, 126];
+
+export function spotOf(name: string) {
+	return spots[folk.findIndex((one) => one.name === name)] ?? 98;
+}
+
+// Out of the rain under the palm, in two rows.
+export function shelterOf(name: string) {
+	return 119 + folk.findIndex((one) => one.name === name) * 7;
+}
+
+export function backRow(name: string) {
+	return folk.findIndex((one) => one.name === name) % 2 === 1;
+}
+
+// The sand's top at x; the sea's surface is y 135.
+export function ground(x: number) {
+	const out = (x - 100) / 58;
+	return 111 + 24 * out * out;
+}
+
+export function without(list: string[], name: string) {
+	return list.filter((one) => one !== name);
+}
+
+export type Body = ReturnType<typeof fresh>;
+
+function fresh(spot: number) {
+	return {
+		x: spot,
+		y: ground(spot),
+		tilt: 0,
+		vx: 0,
+		vy: 0,
+		spin: 0,
+		mode: 'rest',
+		arc: '',
+		on: '',
+		spot,
+		shore: 0,
+		perch: 0,
+		raining: false,
+		playing: false,
+		hand: { x: spot, y: 0 },
+		last: { x: 0, y: 0, at: 0 },
+		unit: 1,
+		moved: 0,
+		wake: () => {},
+	};
+}
+
+const bodies = new Map<string, Body>();
+for (const one of folk) {
+	bodies.set(one.name, fresh(spotOf(one.name)));
+}
+
+function bodyOf(name: string) {
+	const body = bodies.get(name) ?? fresh(98);
+	bodies.set(name, body);
+	return body;
+}
+
+// Where someone is: standing, where the world puts them.
+export function placeOf(name: string, raining: boolean) {
+	const body = bodyOf(name);
+	if (body.mode !== 'rest') return body.x;
+	return raining ? shelterOf(name) : body.spot;
+}
+
+export function nearest(x: number, raining: boolean, reach: number) {
+	let found = '';
+	let best = reach;
+	for (const [name, body] of bodies) {
+		if (body.mode !== 'rest') continue;
+		const away = Math.abs(placeOf(name, raining) - x);
+		if (away > best) continue;
+		best = away;
+		found = name;
+	}
+	return found;
+}
+
+export function atEdge(raining: boolean) {
+	return folk
+		.map((one) => one.name)
+		.filter((name) => {
+			if (bodyOf(name).mode !== 'rest') return false;
+			const x = placeOf(name, raining);
+			return x < 64 || x > 122;
+		});
+}
+
+// The nearest free place to where they came down.
+function claim(body: Body) {
+	const taken = [...bodies.values()]
+		.filter((other) => other !== body)
+		.map((other) => other.spot);
+	const free = spots.filter((x) => !taken.includes(x));
+	free.sort((a, b) => Math.abs(a - body.x) - Math.abs(b - body.x));
+	body.spot = free[0] ?? body.spot;
+}
+
+// Whoever stands on their head falls off too.
+function knockOff(name: string) {
+	for (const [other, body] of bodies) {
+		if (body.on !== name) continue;
+		body.on = '';
+		body.mode = 'fly';
+		body.arc = 'down';
+		body.vx = body.x < 100 ? -40 : 40;
+		knockOff(other);
+		body.wake();
+	}
+}
+
+function hop(body: Body) {
+	body.mode = 'hop';
+	body.vx = 0;
+	body.vy = -150;
+}
+
+// Picked up mid-walk, they start from where they are drawn.
+function lift(body: Body, name: string, target: EventTarget | null) {
+	if (!(target instanceof HTMLElement)) return;
+	body.unit = target.offsetWidth / 20;
+	if (body.mode === 'rest') {
+		const shown = getComputedStyle(target).getPropertyValue('--isle-x');
+		body.x = Number(shown) || placeOf(name, body.raining);
+		body.y = ground(body.x);
+	}
+	knockOff(name);
+	body.on = '';
+}
+
+// They are held by the hair, lifted 6 off the sand.
+export function grab(event: PointerEvent, name: string) {
+	const body = bodyOf(name);
+	const target = event.currentTarget;
+	if (!(target instanceof HTMLElement)) return body;
+	lift(body, name, target);
+	const reach = event.offsetX / body.unit - 10;
+	body.hand = { x: body.x + reach, y: body.y - 37 };
+	body.last = {
+		x: event.clientX,
+		y: event.clientY,
+		at: event.timeStamp,
+	};
+	body.moved = 0;
+	// A press that ended before this code woke is a poke.
+	try {
+		target.setPointerCapture(event.pointerId);
+	} catch {}
+	if (target.hasPointerCapture(event.pointerId)) {
+		body.mode = 'held';
+	} else hop(body);
+	return body;
+}
+
+export function carry(event: PointerEvent, name: string) {
+	const body = bodyOf(name);
+	if (body.mode !== 'held') return;
+	const dx = event.clientX - body.last.x;
+	const dy = event.clientY - body.last.y;
+	body.last.x = event.clientX;
+	body.last.y = event.clientY;
+	body.hand.x += dx / body.unit;
+	body.hand.y += dy / body.unit;
+	body.moved += Math.abs(dx) + Math.abs(dy);
+}
+
+export function letGo(event: PointerEvent, name: string) {
+	const body = bodyOf(name);
+	if (body.mode !== 'held') return;
+	const quick = event.timeStamp - body.last.at < 300;
+	if (quick && body.moved < 6) return hop(body);
+	body.mode = 'fly';
+	const speed = Math.hypot(body.vx, body.vy);
+	const slow = Math.min(1, 260 / speed);
+	// Never so high that their head leaves the sky.
+	const room = Math.max(0, body.y - 34);
+	const most = Math.sqrt(840 * room);
+	body.vx *= slow;
+	body.vy = Math.max(-most, body.vy * slow);
+	body.spin = body.vx * 1.6;
+	body.arc = body.vy < -40 ? 'up' : 'down';
+}
+
+// Space or Enter hops; the arrow keys throw them.
+export function nudge(event: KeyboardEvent, name: string) {
+	const body = bodyOf(name);
+	if (body.mode !== 'rest') return body;
+	if (event.key === ' ' || event.key === 'Enter') {
+		lift(body, name, event.currentTarget);
+		hop(body);
+	} else if (
+		event.key === 'ArrowLeft' ||
+		event.key === 'ArrowRight'
+	) {
+		lift(body, name, event.currentTarget);
+		body.mode = 'fly';
+		body.arc = 'up';
+		body.vx = event.key === 'ArrowLeft' ? -95 : 95;
+		body.vy = -170;
+		body.spin = body.vx * 1.6;
+	} else return body;
+	event.preventDefault();
+	return body;
+}
+
+function settle(body: Body) {
+	body.vx = 0;
+	body.vy = 0;
+	body.spin = 0;
+	body.tilt = 0;
+	body.mode = 'rest';
+}
+
+function follow(body: Body, dt: number) {
+	const pull = 1 - Math.exp(-dt * 22);
+	const handX = Math.max(10, Math.min(190, body.hand.x));
+	const handY = Math.max(4, body.hand.y);
+	const x = body.x + (handX - body.x) * pull;
+	const feet = body.y + (handY + 31 - body.y) * pull;
+	const floor = ground(x) < 135 ? ground(x) : 147;
+	const y = Math.min(feet, floor);
+	body.vx = (x - body.x) / dt;
+	body.vy = (y - body.y) / dt;
+	body.x = x;
+	body.y = y;
+	// The legs swing behind the hand.
+	const lean = Math.max(-50, Math.min(50, -body.vx * 0.3));
+	body.spin += ((lean - body.tilt) * 140 - body.spin * 7) * dt;
+	body.tilt += body.spin * dt;
+}
+
+function swim(body: Body, dt: number) {
+	const shore = body.x < 100 ? 44 + body.shore : 156 - body.shore;
+	body.x += Math.sign(shore - body.x) * 18 * dt;
+	body.tilt = Math.sin(body.x / 2) * 8;
+	if (Math.abs(shore - body.x) > 0.5) return '';
+	body.y = ground(body.x);
+	settle(body);
+	claim(body);
+	return 'ashore';
+}
+
+// Two high at most, and after a while they hop down.
+function perch(body: Body, dt: number) {
+	body.perch -= dt;
+	if (body.perch > 0) return '';
+	body.on = '';
+	body.mode = 'hop';
+	body.vx = body.x < 100 ? -45 : 45;
+	body.vy = -90;
+	return '';
+}
+
+function land(body: Body, before: number) {
+	for (const [other, below] of bodies) {
+		if (below === body || below.mode !== 'rest') continue;
+		const x = placeOf(other, body.raining);
+		const head = ground(x) - 30;
+		const near = Math.abs(x - body.x) < 7;
+		if (!near || before > head + 8 || body.y < head) continue;
+		if (below.on !== '') {
+			body.vx = body.x < x ? -50 : 50;
+			continue;
+		}
+		body.x = x;
+		body.y = head;
+		settle(body);
+		body.mode = 'perch';
+		body.perch = 4;
+		body.on = other;
+		return 'perch';
+	}
+	const floor = ground(body.x);
+	if (floor < 135 && body.y >= floor) {
+		body.y = floor;
+		if (body.vy < 160) {
+			settle(body);
+			claim(body);
+			return 'land';
+		}
+		body.vy *= -0.32;
+		body.vx *= 0.5;
+		body.spin *= -0.4;
+		return 'thud';
+	}
+	if (floor >= 135 && body.y >= 139) {
+		body.y = 139;
+		settle(body);
+		body.shore = Math.round(Math.random() * 2) * 7;
+		body.mode = 'swim';
+		return 'splash';
+	}
+	return '';
+}
+
+export function step(body: Body, seconds: number) {
+	const dt = Math.max(0.001, Math.min(seconds, 0.05));
+	if (body.mode === 'held') {
+		follow(body, dt);
+		return '';
+	}
+	if (body.mode === 'swim') return swim(body, dt);
+	if (body.mode === 'perch') return perch(body, dt);
+	const before = body.y;
+	body.vy += 420 * dt;
+	body.x += body.vx * dt;
+	body.y += body.vy * dt;
+	body.tilt += body.spin * dt;
+	if (body.x < 10 || body.x > 190) {
+		body.x = Math.max(10, Math.min(190, body.x));
+		body.vx *= -0.5;
+	}
+	return land(body, before);
+}
+```
+```css title="style.css"
+/* The island is 200 x 175 units of --u. */
+@property --isle-x {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 100;
+}
+
+@property --crab-x {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 46;
+}
+
+.god-hands {
+	--u: calc(100cqw / 200);
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 200 / 175;
+	overflow: hidden;
+	background:
+		url(/examples/ink/shared-god-shore-sand.svg)
+			0 0 / 100% 100% no-repeat,
+		url(/examples/ink/shared-god-shore-sky.svg)
+			0 0 / 100% 100% no-repeat;
+	font-family:
+		'Shantell Sans', 'Shantell Sans fallback',
+		system-ui, sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.god-hands :is(.sky, .palm, .folk) {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.god-hands i {
+	position: absolute;
+	pointer-events: none;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+.god-hands button {
+	position: absolute;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: 0 0 / 100% 100% no-repeat;
+	pointer-events: auto;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.god-hands button:focus-visible {
+	outline: 2px dashed;
+	outline-offset: 2px;
+}
+
+/* The sky: the sun, and a cloud you tap for rain. */
+.god-hands .sun {
+	left: calc(8 * var(--u));
+	top: calc(10 * var(--u));
+	width: calc(30 * var(--u));
+	height: calc(30 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-sun.svg);
+}
+
+.god-hands .cloud {
+	--cloud-x: 170;
+	z-index: 1;
+	left: calc((var(--cloud-x) - 30) * var(--u));
+	top: calc(14 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(30 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-cloud.svg);
+	transition: left 1.2s ease-in-out;
+}
+
+.god-hands[data-raining='true'] .cloud {
+	--cloud-x: 82;
+}
+
+/* It rains on the open sand, not under the palm. */
+.god-hands .rain {
+	left: calc(56 * var(--u));
+	top: calc(38 * var(--u));
+	width: calc(52 * var(--u));
+	height: calc(97 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-rain.svg);
+	background-size: calc(40 * var(--u)) calc(40 * var(--u));
+	background-repeat: repeat;
+}
+
+/* The palm sways from its root when you shake it. */
+.god-hands .palm {
+	background: url(/examples/ink/shared-god-shore-palm.svg)
+		0 0 / 100% 100% no-repeat;
+	transform-origin: 68% 70%;
+}
+
+.god-hands .crown {
+	left: calc(118 * var(--u));
+	top: calc(58 * var(--u));
+	width: calc(56 * var(--u));
+	height: calc(38 * var(--u));
+}
+
+.god-hands .nut {
+	--off: calc((var(--nut) - 100) / 58);
+	left: calc((var(--nut) - 4) * var(--u));
+	top: calc((103 + 24 * var(--off) * var(--off)) * var(--u));
+	width: calc(8 * var(--u));
+	height: calc(8 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-nut.svg);
+}
+
+/* A crab on the sand; it runs to the nearest toes. */
+.god-hands .crab {
+	--off: calc((var(--crab-x) - 100) / 58);
+	z-index: 6;
+	left: calc((var(--crab-x) - 12) * var(--u));
+	top: calc((99 + 24 * var(--off) * var(--off)) * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(14 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-crab.svg);
+	transition: --crab-x 0.3s ease-in;
+}
+
+/* The sea is in front; tap it for a wave. */
+.god-hands .sea {
+	position: absolute;
+	z-index: 4;
+	left: 0;
+	right: 0;
+	top: calc(131 * var(--u));
+	height: calc(44 * var(--u));
+	background: url(/examples/ink/shared-god-shore-sea.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.god-hands .sea button {
+	inset: 0;
+	cursor: pointer;
+}
+
+.god-hands .wave {
+	left: calc(-60 * var(--u));
+	right: calc(-60 * var(--u));
+	top: calc(-12 * var(--u));
+	height: calc(18 * var(--u));
+	background-image:
+		url(/examples/ink/shared-god-shore-wave.svg),
+		url(/examples/ink/shared-god-shore-wave-back.svg);
+	background-position: 0 0, 100% 0;
+	background-size: calc(60 * var(--u)) 100%;
+	background-repeat: no-repeat;
+	opacity: 0;
+}
+
+/* Under the palm the second row stands behind. */
+.god-hands [data-back='true'] {
+	z-index: -1;
+	translate: 0 calc(-4 * var(--u));
+}
+
+/* Things to press glow until you have pressed them. */
+.god-hands [data-used]:is(:hover, :focus-visible),
+.god-hands [data-used]:has(:hover, :focus-visible) {
+	filter: drop-shadow(0 0 calc(1.5 * var(--u)) #ffd84d);
+}
+
+/* Dark wet sand where the wave ran up. */
+.god-hands .soaked {
+	z-index: -1;
+	left: 0;
+	top: calc(-131 * var(--u));
+	width: 100%;
+	height: calc(175 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-wetsand.svg);
+}
+
+/* Islanders: 20 x 32.5, feet at (--isle-x, --isle-y). */
+.god-hands .folk {
+	z-index: 5;
+}
+
+.god-hands .islander {
+	--row: 0;
+	--pose: 0;
+	--off: calc((var(--isle-x) - 100) / 58);
+	--ground: calc(111 + 24 * var(--off) * var(--off));
+	position: absolute;
+	left: calc((var(--isle-x) - 10) * var(--u));
+	top: calc((var(--isle-y) - 32.5) * var(--u));
+	width: calc(20 * var(--u));
+	height: calc(32.5 * var(--u));
+}
+
+/* Standing, they walk where the world says, rocking a step every 7. */
+.god-hands .islander[data-mode='rest'] {
+	top: calc((var(--ground) - 32.5) * var(--u));
+	transition: --isle-x 1.4s ease-in-out;
+}
+
+.god-hands :is([data-mode='held'], [data-mode='fly'], [data-mode='hop']) {
+	z-index: 2;
+}
+
+.god-hands .body {
+	inset: 0;
+	background: url(/examples/ink/shared-god-shore-folk.svg)
+		0 0 / 1300% 500% no-repeat;
+	background-position:
+		calc(var(--pose) * 100% / 12) calc(var(--row) * 25%);
+	rotate: calc(var(--tilt) * 1deg);
+	transform-origin: 50% 12%;
+	cursor: grab;
+	touch-action: none;
+}
+
+.god-hands [data-mode='rest'] .body {
+	rotate: calc(sin(var(--isle-x) * 180deg / 7) * 7deg);
+	transform-origin: 50% 100%;
+}
+
+/* Under water only the head shows. */
+.god-hands :is([data-mode='swim'], [data-mode='held']) .body {
+	clip-path: inset(
+		0 0 calc(max(0, var(--isle-y) - 137) / 32.5 * 100%) 0
+	);
+}
+
+/* A finger needs more than the drawing to aim at. */
+.god-hands .body::before {
+	content: '';
+	position: absolute;
+	inset: calc(-5 * var(--u)) calc(-2 * var(--u));
+}
+
+.god-hands [aria-label='Bo'] { --row: 1; }
+.god-hands [aria-label='Tam'] { --row: 2; }
+.god-hands [aria-label='Ula'] { --row: 3; }
+.god-hands [aria-label='Kit'] { --row: 4; }
+
+.god-hands [data-pose='look'] { --pose: 1; }
+.god-hands [data-pose='held'] { --pose: 2; }
+.god-hands [data-pose='pinched'] { --pose: 3; }
+.god-hands [data-pose='fly'] { --pose: 4; }
+.god-hands [data-pose='dizzy'] { --pose: 5; }
+.god-hands [data-pose='swim'] { --pose: 6; }
+.god-hands [data-pose='wet'] { --pose: 7; }
+.god-hands [data-pose='hop'] { --pose: 8; }
+
+.god-hands [data-pose='held'] .body {
+	cursor: grabbing;
+}
+
+/* Pressed before the code has woken: lift them at once. */
+.god-hands :is([data-pose='stand'], [data-pose='look']) .body:active {
+	--pose: 2;
+	translate: 0 calc(-5 * var(--u));
+}
+
+/* The bubble stays inside the scene. */
+.god-hands .said {
+	--left: calc(var(--isle-x) - 17);
+	--right: calc(var(--isle-x) - 183);
+	--edge: (max(0, -1 * var(--left)) - max(0, var(--right)));
+	--drop: max(0, 44 - var(--isle-y));
+	position: absolute;
+	left: 50%;
+	bottom: 104%;
+	translate:
+		calc(-50% + var(--edge) * var(--u))
+		calc(var(--drop) * var(--u));
+	padding: 0.1em 0.45em;
+	border: 1.5px solid;
+	border-radius: 0.8em;
+	background: var(--paper, #fbf6ea);
+	font-family: inherit;
+	font-size: calc(6 * var(--u));
+	white-space: nowrap;
+}
+
+.god-hands [data-mode='rest'] .said {
+	--drop: 0;
+}
+
+/* A splash where they hit the water, a puff where they hit the sand. */
+.god-hands .splash {
+	left: calc((var(--splash-at) - var(--isle-x) - 5) * var(--u));
+	bottom: calc((var(--isle-y) - 137) * var(--u));
+	width: calc(30 * var(--u));
+	height: calc(24 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-splash.svg);
+	transform-origin: bottom;
+	opacity: 0;
+}
+
+.god-hands .puff {
+	left: calc((var(--thud-at) - var(--isle-x) - 4) * var(--u));
+	bottom: calc(-6 * var(--u));
+	width: calc(28 * var(--u));
+	height: calc(12 * var(--u));
+	background-image: url(/examples/ink/shared-god-shore-puff.svg);
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.god-hands [data-pose='held'] .body {
+		animation: god-hands-kick 0.32s steps(1) infinite;
+	}
+
+	.god-hands [data-pose='swim'] {
+		animation: god-hands-bob 0.8s infinite;
+	}
+
+	.god-hands [data-pose='wet'] .body {
+		animation: god-hands-shiver 0.5s 2;
+	}
+
+	.god-hands [data-pose='pinched'] .body {
+		animation: god-hands-ouch 0.6s;
+	}
+
+	/* Left alone, they glance about and wave. */
+	.god-hands [data-mode='rest'][data-pose='stand'] .body {
+		animation: god-hands-idle 11s step-end infinite;
+		animation-delay: calc(var(--row) * -2.3s);
+	}
+
+	.god-hands [data-used='false'] {
+		animation: god-hands-glow 2.4s ease-in-out infinite;
+	}
+
+	.god-hands .rain {
+		animation:
+			god-hands-rain-in 1.2s,
+			god-hands-rain 0.5s linear infinite;
+	}
+
+	.god-hands [data-shake='0'] {
+		animation: god-hands-sway-a 0.6s;
+	}
+
+	.god-hands [data-shake='1'] {
+		animation: god-hands-sway-b 0.6s;
+	}
+
+	.god-hands .nut[data-drop='0'] {
+		animation: god-hands-nut-a 2.4s;
+	}
+
+	.god-hands .nut[data-drop='1'] {
+		animation: god-hands-nut-b 2.4s;
+	}
+
+	.god-hands .crab[data-pinch='0'] {
+		animation: god-hands-snap-a 1.1s;
+	}
+
+	.god-hands .crab[data-pinch='1'] {
+		animation: god-hands-snap-b 1.1s;
+	}
+
+	.god-hands [data-wave='0'] .wave {
+		animation: god-hands-wave-a 1.1s ease-in-out;
+	}
+
+	.god-hands [data-wave='1'] .wave {
+		animation: god-hands-wave-b 1.1s ease-in-out;
+	}
+
+	.god-hands .splash {
+		animation: god-hands-splash 0.8s ease-out;
+	}
+
+	.god-hands .puff {
+		animation: god-hands-puff 0.7s ease-out;
+	}
+}
+
+@keyframes god-hands-glow {
+	50% { filter: drop-shadow(0 0 calc(1.5 * var(--u)) #ffd84d); }
+}
+
+@keyframes god-hands-kick {
+	50% { --pose: 3; }
+}
+
+@keyframes god-hands-bob {
+	50% { translate: 0 calc(1.5 * var(--u)); }
+}
+
+@keyframes god-hands-shiver {
+	25% { translate: calc(-1 * var(--u)) 0; }
+	75% { translate: calc(1 * var(--u)) 0; }
+}
+
+@keyframes god-hands-ouch {
+	40% { translate: 0 calc(-9 * var(--u)); }
+}
+
+@keyframes god-hands-idle {
+	40%, 52% { scale: 1; }
+	42%, 50% { scale: -1 1; }
+	70%, 76% { --pose: 8; translate: 0 calc(-2 * var(--u)); }
+	73% { --pose: 8; translate: 0 0; }
+}
+
+@keyframes god-hands-rain-in {
+	from, 80% { opacity: 0; }
+}
+
+@keyframes god-hands-rain {
+	to { background-position: calc(-4 * var(--u)) calc(40 * var(--u)); }
+}
+
+@keyframes god-hands-sway-a {
+	25% { rotate: -4deg; }
+	60% { rotate: 3deg; }
+}
+
+@keyframes god-hands-sway-b {
+	25% { rotate: -4deg; }
+	60% { rotate: 3deg; }
+}
+
+@keyframes god-hands-nut-a {
+	from { translate: 0 calc(-48 * var(--u)); }
+	18% { translate: 0 0; animation-timing-function: ease-out; }
+	24% { translate: calc(2 * var(--u)) calc(-3 * var(--u)); }
+	30%, 80% { translate: calc(3 * var(--u)) 0; opacity: 1; }
+	to { translate: calc(3 * var(--u)) 0; opacity: 0; }
+}
+
+@keyframes god-hands-nut-b {
+	from { translate: 0 calc(-48 * var(--u)); }
+	18% { translate: 0 0; animation-timing-function: ease-out; }
+	24% { translate: calc(2 * var(--u)) calc(-3 * var(--u)); }
+	30%, 80% { translate: calc(3 * var(--u)) 0; opacity: 1; }
+	to { translate: calc(3 * var(--u)) 0; opacity: 0; }
+}
+
+@keyframes god-hands-snap-a {
+	30%, 45% { scale: 1.15 0.9; }
+	38% { scale: 1; }
+}
+
+@keyframes god-hands-snap-b {
+	30%, 45% { scale: 1.15 0.9; }
+	38% { scale: 1; }
+}
+
+@keyframes god-hands-wave-a {
+	from, to { opacity: 1; translate: 0 calc(8 * var(--u)); }
+	45% {
+		opacity: 1;
+		translate: 0 calc(-8 * var(--u));
+		left: calc(10 * var(--u));
+		right: calc(10 * var(--u));
+	}
+}
+
+@keyframes god-hands-wave-b {
+	from, to { opacity: 1; translate: 0 calc(8 * var(--u)); }
+	45% {
+		opacity: 1;
+		translate: 0 calc(-8 * var(--u));
+		left: calc(10 * var(--u));
+		right: calc(10 * var(--u));
+	}
+}
+
+@keyframes god-hands-splash {
+	from { opacity: 1; scale: 0.3 0.2; }
+	35% { opacity: 1; scale: 1 1; }
+	to { opacity: 0; scale: 1.2 0.5; }
+}
+
+@keyframes god-hands-puff {
+	from { opacity: 1; scale: 0.4; }
+	to { opacity: 0; scale: 1.3 1; translate: 0 calc(-3 * var(--u)); }
+}
+```
+</Code>
+
+## 2. Night by the fire
+
+Idea test: one `isle` holds the night, the rain and the ghost story; every islander reads it.
+
+Drag the sun into the sea for night, tap the campfire for a ghost story, and pick up anyone who is asleep.
+
+<Code bleed resultSize={40} lines={13} entry="camp.tsrx" steps={[{ label: 'Drag the sun down into the sea, then tap the campfire.', shows: 'Eek!' }, { label: 'In isle.tsrx, change `night: false` to `night: true`.', source: 'night: true' }]}>
+```tsrx title="isle.tsrx"
+import {
+	shared, state,
+} from '@markless/core';
+
+export const isle = shared(() => {
+	const world = state({
+		held: '',
+		night: false,
+		story: false,
+		wet: new Array<string>(),
+	});
+	return world;
+});
+```
+```tsrx title="camp.tsrx"
+import {
+	computed, state,
+} from '@markless/core';
+import { isle } from './isle.tsrx';
+import { Fire, Sea, Sky } from './bay.tsrx';
+import {
+	folk, grab, hold, nameOf, next,
+	tapped, toss,
+} from './toss.ts';
+
+const held = { mode: 'held', time: 0 };
+
+export default function Camp() @{
+	let all = state(folk());
+	let hand = state({ x: 0, y: 0 });
+
+	// A change, then in time the next one.
+	function set(name: string, to: object) {
+		const one = all.find(
+			(it) => it.name === name,
+		);
+		if (!one) return;
+		const now = { ...one, ...to };
+		now.step = performance.now();
+		all = all.map((it) =>
+			it.name === name ? now : it,
+		);
+		if (!now.time) return;
+		setTimeout(() => {
+			const same = all.some(
+				(it) => it.step === now.step,
+			);
+			if (same) set(name, next(now));
+		}, now.time * 1000);
+	}
+
+	// One function owns the whole drag.
+	function drag(event: PointerEvent) {
+		const { type } = event;
+		let name = isle.held;
+		if (type === 'pointerdown') {
+			name = grab(event);
+			isle.held = name;
+			set(name, held);
+		}
+		if (!name) return;
+		hand = hold(event);
+		const { target, currentTarget } = event;
+		const left = type === 'pointerleave'
+			&& target === currentTarget;
+		if (event.buttons && !left) return;
+		isle.held = '';
+		if (name === 'Sun') {
+			isle.night = tapped()
+				? !isle.night
+				: hand.y > 120;
+		} else set(name, toss(hand));
+	}
+
+	// Enter or Space: a hop, or the sun.
+	function key(event: MouseEvent) {
+		const name = nameOf(event);
+		if (event.detail) return;
+		set(name, { mode: 'hop', time: 0.6 });
+		if (name !== 'Sun') return;
+		isle.night = !isle.night;
+	}
+
+	<section
+		class="night-isle"
+		data-night={isle.night}
+		style={{
+			'--hand-x': hand.x,
+			'--hand-y': hand.y,
+		}}
+		onPointerDown={drag}
+		onPointerMove={drag}
+		onPointerUp={drag}
+		onPointerCancel={drag}
+		onPointerLeave={drag}
+		onClick={key}
+		onVisible={() => (all = folk())}
+	>
+		<Sky />
+		<i class="sand" />
+		<i class="palm" />
+		<Fire />
+		<div class="folk">
+			@for (const it of all; key it.name) {
+				<div
+					class="islander"
+					data-mode={it.mode}
+					data-pose={it.mode}
+					data-arc={it.arc}
+					style={{
+						'--at-x': it.x,
+						'--at-y': it.y,
+						'--from-x': it.fromX,
+						'--from-y': it.fromY,
+						'--time': it.time,
+						'--row': it.row,
+					}}
+				>
+					<Islander
+						name={it.name}
+						mode={it.mode}
+					/>
+				</div>
+			}
+		</div>
+		<Sea />
+	</section>
+}
+
+const says: Record<string, string> = {
+	held: 'Hey!', fly: 'Wheee!', hop: 'Hup!',
+	swim: 'Brrr!', dizzy: 'Ow…',
+	asleep: 'Zzz', scared: 'Eek!',
+};
+
+function Islander({ name, mode }: {
+	name: string;
+	mode: string;
+}) @{
+	const pose = computed(() => {
+		const wet = isle.wet.includes(name);
+		if (mode !== 'rest') return mode;
+		if (isle.story) return 'scared';
+		if (wet) return 'wet';
+		if (isle.night) return 'asleep';
+		return isle.held ? 'look' : 'stand';
+	});
+
+	<div class="look" data-pose={pose}>
+		<button
+			class="body"
+			aria-label={name}
+		/>
+		<i class="figure" />
+		@if (says[pose]) {
+			<span class="said">{says[pose]}</span>
+		}
+		@if (mode === 'swim') {
+			<i class="splash" />
+		}
+		@if (mode === 'dizzy') {
+			<i class="puff" />
+		}
+	</div>
+}
+```
+```tsrx title="bay.tsrx"
+import { state } from '@markless/core';
+import { isle } from './isle.tsrx';
+
+// Drag the sun into the sea, or tap it.
+export function Sky() @{
+	<div class="sky">
+		<i class="night" />
+		<button
+			class="sun"
+			aria-label="Sun"
+			data-held={isle.held === 'Sun'}
+			data-used={isle.night}
+		/>
+	</div>
+}
+
+// Tap the fire for a ghost story.
+export function Fire() @{
+	let told = state(false);
+
+	function tell() {
+		told = true;
+		isle.story = true;
+		setTimeout(() => {
+			isle.story = false;
+		}, 2600);
+	}
+
+	<button
+		class="fire"
+		aria-label="Campfire"
+		data-lit={isle.night}
+		data-used={told}
+		onClick={tell}
+	>
+		@if (isle.story) {
+			<i class="ghost" />
+		}
+	</button>
+}
+
+// Tap the sea: a wave wets the edge.
+export function Sea() @{
+	let waves = state(0);
+
+	function roll() {
+		waves++;
+		isle.wet = ['Pip', 'Kit'];
+		setTimeout(() => (isle.wet = []), 3000);
+	}
+
+	<div
+		class="sea"
+		data-used={waves > 0}
+		data-wave={waves > 0 ? waves % 2 : ''}
+	>
+		<i class="water" />
+		<button
+			aria-label="Make a wave"
+			onClick={roll}
+		/>
+	</div>
+}
+```
+```ts title="toss.ts"
+// Each islander's own spot on the sand.
+const homes = new Map(Object.entries({
+	Pip: 49, Bo: 63, Tam: 77,
+	Ula: 119, Kit: 147,
+}));
+
+export const folk = () =>
+	[...homes].map(([name, home], row) => ({
+		name, home, row, mode: 'rest', arc: '',
+		x: home, y: 0, fromX: 0, fromY: 0,
+		time: 0, step: 0,
+	}));
+
+export type One =
+	ReturnType<typeof folk>[0];
+
+// The sand's top at x, or the sea's.
+export function ground(x: number) {
+	const off = (x - 100) / 58;
+	return Math.min(139, 111 + 24 * off ** 2);
+}
+
+export const nameOf = (event: Event) =>
+	event.target instanceof Element
+		? event.target.ariaLabel ?? ''
+		: '';
+
+let box = { left: 0, top: 0, width: 160 };
+let trail = [{ x: 0, y: 0, at: 0 }];
+const grip = { x: 0, y: 0 };
+
+// A spot on the page, in scene units.
+function point(left: number, top: number) {
+	const unit = box.width / 160;
+	return {
+		x: (left - box.left) / unit + 20,
+		y: (top - box.top) / unit - 10,
+	};
+}
+
+// They hang from where you took hold.
+export function grab(event: PointerEvent) {
+	const name = nameOf(event);
+	const area = event.currentTarget;
+	const body = event.target;
+	if (!homes.has(name) && name !== 'Sun') {
+		return '';
+	}
+	if (!(area instanceof Element)) return '';
+	if (!(body instanceof Element)) return '';
+	const { pointerId } = event;
+	try {
+		area.setPointerCapture(pointerId);
+	} catch {}
+	box = area.getBoundingClientRect();
+	const feet = body.getBoundingClientRect();
+	const mid = feet.left + feet.width / 2;
+	const { clientX, clientY } = event;
+	const hand = point(clientX, clientY);
+	const base = point(mid, feet.bottom);
+	grip.x = hand.x - base.x;
+	grip.y = hand.y - base.y;
+	trail = [];
+	return name;
+}
+
+// Their feet follow the hand, above ground.
+export function hold(event: MouseEvent) {
+	const { clientX, clientY } = event;
+	const hand = point(clientX, clientY);
+	const at = event.timeStamp;
+	trail.push({ ...hand, at });
+	const x = hand.x - grip.x;
+	const y = hand.y - grip.y;
+	return { x, y: Math.min(y, ground(x)) };
+}
+
+export const tapped = () =>
+	trail.length < 3;
+
+// One arc, at the hand's speed, capped.
+export function toss(from: typeof grip) {
+	const end = trail.at(-1);
+	if (!end) return {};
+	const start = trail.find(
+		(mark) => end.at - mark.at < 80,
+	) ?? end;
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const time = end.at - start.at || 8;
+	const fast = Math.hypot(dx, dy) / time;
+	const slow = Math.max(1, fast / 0.32);
+	const vx = (dx / time / slow) * 1000;
+	const vy = (dy / time / slow) * 1000;
+	const low = ground(from.x) - from.y;
+	const rise = (vy ** 2 + 840 * low) ** 0.5;
+	const air = (rise - vy) / 420;
+	const fall = Math.max(0.3, air);
+	const far = from.x + vx * fall;
+	const x = Math.max(24, Math.min(176, far));
+	return {
+		mode: 'fly', x, y: ground(x),
+		arc: vy < -40 ? 'up' : 'down',
+		fromX: from.x, fromY: from.y,
+		time: fall,
+	};
+}
+
+const lasts = new Map(Object.entries({
+	swim: 3.6, dizzy: 2.9, walk: 1.4,
+}));
+
+// Where they land decides what comes next.
+export function next(one: One) {
+	const mode = one.mode !== 'fly' ? 'rest'
+		: one.y > 135 ? 'swim'
+		: one.time > 0.6 ? 'dizzy' : 'walk';
+	const time = lasts.get(mode) ?? 0;
+	const { home, x } = one;
+	return { mode, x: home, fromX: x, time };
+}
+```
+```css title="style.css"
+/* Shows x 20 to 180 of the 200 units. */
+@property --x {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 100;
+}
+
+@property --y {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 111;
+}
+
+:has(> .night-isle) {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.night-isle {
+	--u: calc(100cqw / 160);
+	container-type: inline-size;
+	position: relative;
+	flex: 1;
+	aspect-ratio: 160 / 185;
+	overflow: hidden;
+	background: calc(-20 * var(--u))
+		calc(10 * var(--u)) /
+		calc(200 * var(--u)) auto
+		url(/examples/ink/isle-sky.svg)
+		no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	touch-action: none;
+
+	& :is(i, button, div) {
+		position: absolute;
+		padding: 0;
+		border: 0;
+		background: 0 0 / 100% 100% no-repeat;
+		pointer-events: none;
+	}
+
+	& button {
+		pointer-events: auto;
+		cursor: pointer;
+	}
+
+	& :is(.sky, .sand, .palm, .folk) {
+		inset: calc(10 * var(--u)) auto auto
+			calc(-20 * var(--u));
+		width: calc(200 * var(--u));
+		height: calc(175 * var(--u));
+	}
+
+	& .sand {
+		background-image:
+			url(/examples/ink/isle-sand.svg);
+	}
+
+	& .palm {
+		background-image:
+			url(/examples/ink/isle-palm.svg);
+	}
+
+	& .night {
+		inset: calc(-10 * var(--u)) 0 0;
+		background-image:
+			url(/examples/ink/isle-night.svg);
+		opacity: 0;
+		transition: opacity 1s;
+	}
+}
+
+.night-isle[data-night='true'] .night {
+	opacity: 1;
+}
+
+/* Drag the sun down into the sea. */
+.night-isle .sun {
+	--sun: 39;
+	left: calc(26 * var(--u));
+	top: calc((var(--sun) - 30) * var(--u));
+	width: calc(30 * var(--u));
+	aspect-ratio: 1;
+	background-image:
+		url(/examples/ink/isle-sun.svg);
+	transition: top 0.9s ease-in-out;
+
+	[data-night='true'] & { --sun: 165; }
+
+	&[data-held='true'] {
+		--sun: var(--hand-y);
+		transition: none;
+	}
+}
+
+.night-isle .fire {
+	z-index: 2;
+	left: calc(66 * var(--u));
+	top: calc(92 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(30 * var(--u));
+	background:
+		100% 0 / 300% 100% no-repeat
+		url(/examples/ink/isle-fire.svg);
+
+	&[data-lit='true'] {
+		background-position: 0 0;
+	}
+}
+
+.night-isle .ghost {
+	inset: calc(-46 * var(--u)) auto auto
+		calc(-8 * var(--u));
+	width: calc(40 * var(--u));
+	height: calc(44 * var(--u));
+	background-image:
+		url(/examples/ink/isle-ghost.svg);
+}
+
+/* The sea, in front: tap it for a wave. */
+.night-isle .sea {
+	z-index: 5;
+	inset: calc(141 * var(--u)) auto
+		calc(-10 * var(--u))
+		calc(-20 * var(--u));
+	width: calc(200 * var(--u));
+
+	& button {
+		inset: calc(10 * var(--u)) 0 0;
+	}
+}
+
+.night-isle .water {
+	inset: 0;
+	background:
+		0 0 / 100% calc(44 * var(--u))
+			url(/examples/ink/isle-sea.svg)
+			no-repeat,
+		0 calc(40 * var(--u)) / 100%
+			linear-gradient(#7fb0d8 0 0)
+			no-repeat;
+	transition: filter 1s;
+
+	[data-night='true'] & {
+		filter: brightness(0.55);
+	}
+}
+
+/* What can be pressed glows. */
+.night-isle :is(.sun, .fire, .sea) {
+	--glow: var(--yellow);
+	--blur: 7px;
+
+	&:not([data-used='true']),
+	&:is(:hover, :focus-visible),
+	&:has(:hover, :focus-visible) {
+		filter: drop-shadow(0 0 1px var(--glow))
+			drop-shadow(0 0 1px var(--glow))
+			drop-shadow(0 0 var(--blur)
+				var(--glow));
+	}
+
+	&:is(:hover, :focus-visible),
+	&:has(:hover, :focus-visible) {
+		--glow: var(--pink);
+		--blur: 10px;
+	}
+}
+
+/* Islanders: 20 x 32.5, feet at --x --y. */
+.night-isle .islander {
+	--x: var(--at-x);
+	--off: calc((var(--x) - 100) / 58);
+	--y: min(139,
+		111 + 24 * var(--off) * var(--off));
+	z-index: 3;
+	left: calc((var(--x) - 10) * var(--u));
+	top: calc((var(--y) - 32.5) * var(--u));
+	width: calc(20 * var(--u));
+	height: calc(32.5 * var(--u));
+	--rise: cubic-bezier(0.33, 0.67, 0.67, 1);
+
+	&[data-mode='held'] {
+		--x: var(--hand-x);
+		--y: var(--hand-y);
+		z-index: 6;
+	}
+
+	/* A throw: a glide plus a hump. */
+	&[data-mode='fly'] {
+		--y: var(--at-y);
+		--fall: calc(var(--time) * 1s);
+		animation: isle-fly var(--fall) linear;
+	}
+
+	/* Then they swim or walk back home. */
+	&[data-mode='swim'] {
+		animation: isle-go 3.6s ease-in-out;
+	}
+
+	&[data-mode='walk'] {
+		animation: isle-go 1.4s ease-in-out;
+	}
+
+	&[data-mode='dizzy'] {
+		animation: isle-go 1.4s 1.5s both;
+	}
+}
+
+.night-isle :is(.look, .body, .figure) {
+	inset: 0;
+}
+
+.night-isle .body {
+	clip-path: polygon(
+		32% 8%, 68% 8%, 76% 26%, 74% 52%,
+		76% 92%, 64% 100%, 36% 100%,
+		24% 92%, 26% 52%, 24% 26%
+	);
+	cursor: grab;
+}
+
+.night-isle .figure {
+	background:
+		calc(var(--pose) * 100% / 12)
+			calc(var(--row) * 25%) / 1300% 500%
+		url(/examples/ink/isle-folk.svg);
+}
+
+.night-isle .body:focus-visible + .figure {
+	outline: 2px dashed;
+}
+
+.night-isle .look {
+	--pose: 0;
+
+	&[data-pose='look'] { --pose: 1; }
+	&[data-pose='scared'] { --pose: 1; }
+	&[data-pose='held'] { --pose: 2; }
+	&[data-pose='fly'] { --pose: 4; }
+	&[data-pose='dizzy'] { --pose: 5; }
+	&[data-pose='swim'] { --pose: 6; }
+	&[data-pose='wet'] { --pose: 7; }
+	&[data-pose='hop'] { --pose: 8; }
+	&[data-pose='walk'] { --pose: 9; }
+	&[data-pose='asleep'] { --pose: 11; }
+}
+
+/* The bubble stays inside the scene. */
+.night-isle .said {
+	--in: calc(max(0, 36 - var(--x))
+		- max(0, var(--x) - 164));
+	position: absolute;
+	bottom: 102%;
+	left: 50%;
+	translate:
+		calc(-50% + var(--in) * var(--u));
+	padding: 0.1em 0.5em;
+	border: 1.5px solid;
+	border-radius: 0.8em;
+	background: var(--paper);
+	color: var(--ink);
+	font-size: calc(7 * var(--u));
+	line-height: 1.3;
+	white-space: nowrap;
+}
+
+/* A splash in the sea, a puff on sand. */
+.night-isle :is(.splash, .puff) {
+	inset: auto auto calc(-6 * var(--u))
+		calc(-5 * var(--u));
+	width: calc(30 * var(--u));
+	height: calc(20 * var(--u));
+	background-image:
+		url(/examples/ink/isle-splash.svg);
+	opacity: 0;
+}
+
+.night-isle .puff {
+	height: calc(12 * var(--u));
+	background-image:
+		url(/examples/ink/isle-puff.svg);
+}
+
+@media (prefers-reduced-motion:
+	no-preference) {
+	.night-isle .islander[data-mode='fly'] {
+		animation:
+			isle-fly var(--fall) linear,
+			isle-hump var(--fall) var(--rise);
+	}
+
+	.night-isle .islander[data-mode='hop'] {
+		--fall: 0.6s;
+		--time: 0.6;
+		animation: isle-hump 0.6s var(--rise);
+	}
+
+	.night-isle .fire[data-lit='true'] {
+		animation: isle-lit 0.4s steps(1)
+			infinite;
+	}
+
+	.night-isle .ghost {
+		animation: isle-rise 2.6s forwards;
+	}
+
+	.night-isle :is(.splash, .puff) {
+		animation: isle-pop 0.8s;
+	}
+
+	.night-isle [data-wave='0'] {
+		animation: isle-wave 0.9s ease-in-out;
+	}
+
+	.night-isle [data-wave='1'] {
+		animation: isle-tide 0.9s ease-in-out;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.night-isle [data-wave] {
+		animation: isle-swell 0.6s steps(1);
+	}
+}
+
+@keyframes isle-fly {
+	from {
+		--x: var(--from-x);
+		--y: var(--from-y);
+	}
+}
+
+@keyframes isle-go {
+	from { --x: var(--from-x); }
+}
+
+@keyframes isle-hump {
+	50% {
+		translate: 0 calc(var(--time) *
+			var(--time) * -52.5 * var(--u));
+		animation-timing-function:
+			cubic-bezier(0.33, 0, 0.67, 0.33);
+	}
+}
+
+@keyframes isle-lit {
+	50% { background-position: 50% 0; }
+}
+
+@keyframes isle-rise {
+	from { opacity: 0; scale: 0.3; }
+	25%, 80% { opacity: 1; scale: 1; }
+	to { opacity: 0; }
+}
+
+@keyframes isle-pop {
+	from { opacity: 1; scale: 0.4; }
+	to { opacity: 0; scale: 1.2 0.6; }
+}
+
+/* The sea's own edge rolls up and back. */
+@keyframes isle-wave {
+	40% { translate: 0 calc(-7 * var(--u)); }
+}
+
+@keyframes isle-tide {
+	40% { translate: 0 calc(-7 * var(--u)); }
+}
+
+@keyframes isle-swell {
+	from { translate: 0 calc(-4 * var(--u)); }
+}
+```
+</Code>

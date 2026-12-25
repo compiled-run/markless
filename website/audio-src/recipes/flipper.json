@@ -1,0 +1,89 @@
+{
+	"event": "flipper",
+	"range": [30, 250],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Metal clack: a heavy metal hit pitched up, on a click",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactMetal_heavy_004.ogg", "impact/impactMetal_heavy_002.ogg", "impact/impactMetal_heavy_000.ogg"],
+					"pitch": 2,
+					"trim": [0, 130],
+					"env": { "attack": 0.5, "decay": 120 },
+					"gain": 0
+				},
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"gain": -3
+				}
+			],
+			"bus": { "transient": 5, "tail": -46 }
+		},
+		{
+			"take": "b",
+			"says": "Switch kick: a tiny mechanical switch pitched down six semitones, on a brown-noise thump",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{ "files": ["ui/switch13.ogg", "ui/switch14.ogg", "ui/switch12.ogg"], "pitch": -6, "gain": 0 },
+				{
+					"synth": { "kind": "noise", "length": 70, "color": "brown" },
+					"filters": [
+						{ "type": "lowpass", "freq": 200 }
+					],
+					"env": { "attack": 1, "decay": 65 },
+					"gain": -4
+				}
+			],
+			"bus": { "transient": 4, "tail": -46 }
+		},
+		{
+			"take": "c",
+			"says": "Wood paddle: a light wood knock pitched up with a short tin tap on top",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactWood_light_000.ogg", "impact/impactWood_light_002.ogg", "impact/impactWood_light_004.ogg"],
+					"trim": [0, 100],
+					"pitch": 4,
+					"env": { "attack": 0.5, "decay": 90 },
+					"gain": 0
+				},
+				{
+					"files": ["impact/impactTin_medium_001.ogg", "impact/impactTin_medium_002.ogg", "impact/impactTin_medium_003.ogg"],
+					"trim": [0, 60],
+					"pitch": 5,
+					"env": { "attack": 0.5, "decay": 50 },
+					"gain": -8
+				}
+			],
+			"bus": { "transient": 5, "tail": -46 }
+		},
+		{
+			"take": "d",
+			"says": "Synth kick: a click, 14 ms of noise around 3 kHz and a sine falling 170 to 80 Hz, all synthesized",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"synth": { "kind": "click", "width": 0.1, "length": 2 },
+					"gain": 0
+				},
+				{
+					"synth": { "kind": "noise", "length": 14 },
+					"filters": [
+						{ "type": "bandpass", "freq": 3000, "q": 1 }
+					],
+					"env": { "attack": 0.2, "decay": 14 },
+					"gain": -3
+				},
+				{
+					"synth": { "kind": "tone", "freq": 170, "length": 80, "to": 80, "glide": 50 },
+					"env": { "attack": 1, "decay": 75 },
+					"gain": -2
+				}
+			],
+			"bus": { "transient": 6, "tail": -46 }
+		}
+	]
+}

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createHighlighter, type LanguageRegistration, type HighlighterGeneric } from 'shiki';
+import { liveInk } from '../components/docs/card-ink-picks.ts';
 import { docForToken, knownTokens, tooltipLabel, tooltipTitle } from './tsrx-docs.ts';
 import {
 	createQuickInfoService,
@@ -51,6 +52,8 @@ export function getHighlighter(): Promise<HighlighterGeneric<string, string>> {
 				'html',
 				'json',
 				'shellscript',
+				'markdown',
+				'mdx',
 				{ ...grammar, embeddedLangs: ['jsx', 'tsx', 'css'], name: 'tsrx' },
 			],
 		}) as Promise<HighlighterGeneric<string, string>>;
@@ -116,30 +119,48 @@ function hoverMarkup(
 	titleHtml: string,
 	doc: string,
 	label: string,
+	escape: (text: string) => string = escapeText,
+	ink?: string,
 ): string {
+	const attribute = escape === escapeText ? escapeAttribute : escape;
 	return [
 		'<span class="tsrx-hover" tabindex="0" role="img"',
-		` aria-label="${escapeAttribute(label)}"`,
-		` data-doc-title="${escapeAttribute(title)}" data-doc="${escapeAttribute(doc)}">`,
+		` aria-label="${attribute(label)}"`,
+		` data-doc-title="${attribute(title)}" data-doc="${attribute(doc)}">`,
 		rendered,
-		'<span class="tsrx-tip" aria-hidden="true">',
+		ink ? `<span class="tsrx-tip" aria-hidden="true" data-ink="${ink}">` : '<span class="tsrx-tip" aria-hidden="true">',
 		`<span class="tsrx-tip-title">${titleHtml}</span>`,
-		`<span class="tsrx-tip-body">${docHtml(doc)}</span>`,
+		`<span class="tsrx-tip-body">${docHtml(doc, escape)}</span>`,
 		'</span></span>',
 	].join('');
 }
 
 /** A doc sentence as markup: its backticked names in the code face. */
-function docHtml(doc: string): string {
-	return escapeText(doc).replace(/`([^`]+)`/g, '<span class="tsrx-tip-code">$1</span>');
+function docHtml(doc: string, escape: (text: string) => string = escapeText): string {
+	return doc
+		.split('`')
+		.map((piece, index) => (index % 2 === 1 ? `<span class="tsrx-tip-code">${escape(piece)}</span>` : escape(piece)))
+		.join('');
+}
+
+/**
+ * The explained-token markup around `rendered`, or undefined when `tsrx-docs.ts` has no doc for `token`.
+ * `escape` turns plain text into text safe where the markup lands: HTML for fences, MDX for prose.
+ */
+export function tokenHover(
+	token: string,
+	rendered: string,
+	escape: (text: string) => string = escapeText,
+): string | undefined {
+	const doc = docForToken(token);
+	if (!doc) return undefined;
+	const title = tooltipTitle(token, doc);
+	const titleHtml = `<span class="tsrx-tip-code">${escape(token)}</span>${escape(title.slice(token.length))}`;
+	return hoverMarkup(rendered, title, titleHtml, doc.doc, tooltipLabel(token, doc), escape, liveInk(token));
 }
 
 function hoverSpan(token: string, rendered: string): string {
-	const doc = docForToken(token);
-	if (!doc) return rendered;
-	const title = tooltipTitle(token, doc);
-	const titleHtml = `<span class="tsrx-tip-code">${escapeText(token)}</span>${escapeText(title.slice(token.length))}`;
-	return hoverMarkup(rendered, title, titleHtml, doc.doc, tooltipLabel(token, doc));
+	return tokenHover(token, rendered) ?? rendered;
 }
 
 /** Alternation of every documented token, longest first, ready to embed in a regex. */
@@ -217,12 +238,15 @@ export function addQuickInfoHovers(
 		const start = bufferStart + lead;
 		const info = byEnd.get(start + token.length);
 		if (!info || info.start < start) return plain;
+		const title = info.kind ? `${info.signature} · ${info.kind}` : info.signature;
 		const wrapped = hoverMarkup(
 			escapeText(token),
-			info.signature,
-			paint(info.signature),
+			title,
+			info.kind
+				? `<span class="tsrx-tip-code">${escapeText(info.signature)}</span>${escapeText(` · ${info.kind}`)}`
+				: paint(info.signature),
 			info.doc,
-			info.doc ? `${info.signature}. ${info.doc.replaceAll('`', '')}` : info.signature,
+			info.doc ? `${title}. ${info.doc.replaceAll('`', '')}` : title,
 		);
 		return `${open}${buffer.slice(0, lead)}${wrapped}${buffer.slice(lead + token.length)}</span>`;
 	};

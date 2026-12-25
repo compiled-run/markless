@@ -5,6 +5,7 @@ import Sidebar from '../sidebar.tsrx';
 import SiteNavbar from '../navbar/site-navbar.tsrx';
 import Sprite from '../../sprite.tsrx';
 import CodeLines from './code-lines.tsrx';
+import CodeName from './code-name.tsrx';
 import Segments from './segments.tsrx';
 import { errorIndex } from './errors-index.ts';
 import { findError, loadError } from './lookup.ts';
@@ -17,10 +18,10 @@ const SEVERITY: Readonly<Record<ErrorEntry['severity'], string>> = {
 	info: 'info',
 	'error-or-warning': 'error or warning',
 };
-const STAGE: Readonly<Record<ErrorEntry['stage'], string>> = {
-	compile: 'while it builds your .tsrx files',
-	build: 'while Vite builds or serves your app',
-	runtime: 'while a page runs',
+const STAGE: Readonly<Record<ErrorEntry['stage'], readonly [string, string, string]>> = {
+	compile: ['You see it when Markless turns your ', '.tsrx', ' files into JavaScript.'],
+	build: ['You see it when Vite builds your app, or serves it while you work.', '', ''],
+	runtime: ['You see it while a page runs.', '', ''],
 };
 
 const NO_GUIDE: ErrorGuide = { summary: '', what: [], how: [], example: [], before: [] };
@@ -29,6 +30,19 @@ const NO_GUIDE: ErrorGuide = { summary: '', what: [], how: [], example: [], befo
 function relatedTo(entry: ErrorEntry) {
 	const group = errorIndex.groups.find((g) => g.area === entry.area);
 	return (group ? group.codes : []).filter((code) => code.guided && code.code !== entry.code).slice(0, 3);
+}
+
+const ALL_CODES = errorIndex.groups.flatMap((group) => group.codes);
+const COMMON = ['MARKLESS', 'NOT', 'THE', 'AND', 'FOR', 'HAS', 'NO'];
+
+/** Up to three codes sharing the most words with a code that does not exist, for a misspelled or half-remembered one. */
+function closest(code: string) {
+	const wanted = code.toUpperCase().split(/[^A-Z0-9]+/).filter((word) => word.length > 2 && !COMMON.includes(word));
+	return ALL_CODES.map((item) => ({ item, score: item.code.split('_').filter((word) => wanted.includes(word)).length }))
+		.filter((match) => match.score > 0 && match.score >= Math.min(2, wanted.length))
+		.sort((a, b) => b.score - a.score)
+		.slice(0, 3)
+		.map((match) => match.item);
 }
 
 export default function ErrorPage({ code }: { readonly code: string }) @{
@@ -47,6 +61,8 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 	const sources = computed(() => entry.sources);
 	const more = computed(() => entry.moreSources);
 	const learn = computed(() => area.learn);
+	const when = computed(() => STAGE[entry.stage]);
+	const nearest = known ? [] : closest(code);
 
 	<div class="error-page">
 		<SiteNavbar pathname="/errors" />
@@ -61,9 +77,15 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 					</p>
 					<h1>{entry.title}</h1>
 					<p class="meta">
-						<code class="code">{entry.code}</code>
+						<span class="code">
+							<CodeName code={entry.code} />
+						</span>
 						<span class={'chip ' + entry.severity}>{SEVERITY[entry.severity]}</span>
-						<span class="when">Markless raises it {STAGE[entry.stage]}.</span>
+						<span class="when">
+							{when[0]}
+							<code hidden={when[1] === ''}>{when[1]}</code>
+							{when[2]}
+						</span>
 					</p>
 
 					<h2 id="message">The message</h2>
@@ -73,14 +95,14 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 								<code>{printed}</code>
 							</pre>
 							@if (varies) {
-								<p class="note">Words in angle brackets change from case to case.</p>
+								<p class="note">Each word in angle brackets stands for a detail from your code.</p>
 							}
 						</>
 					} @else {
 						<p>This error prints its code and nothing else.</p>
 					}
 
-					<h2 id="why">Why</h2>
+					<h2 id="why">Why it happens</h2>
 					@if (known.guide) {
 						<p>
 							<Segments parts={guide.what} />
@@ -93,7 +115,7 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 						<p>{entry.description}</p>
 					}
 
-					<h2 id="fix">Fix</h2>
+					<h2 id="fix">How to fix it</h2>
 					@if (known.guide) {
 						<>
 							<p>
@@ -152,7 +174,7 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 						</li>
 					</ul>
 					<details class="sources">
-						<summary>Where Markless raises it</summary>
+						<summary>Markless source files that show it</summary>
 						<ul>
 							@for (const source of sources; key source.id) {
 								<li>
@@ -174,9 +196,26 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 				<h1>No error with that code</h1>
 				<p>
 					<span>Markless has no error called </span>
-					<code>{code}</code>
-					<span>. Check the spelling against the message you saw, or look it up in the list.</span>
+					<span class="code">
+						<CodeName code={code} />
+					</span>
+					<span>. Check the spelling against the message you saw.</span>
 				</p>
+				@if (nearest.length) {
+					<>
+						<p>Did you mean one of these?</p>
+						<ul class="related">
+							@for (const item of nearest; key item.code) {
+								<li>
+									<a href={'/errors/' + item.code}>{item.title}</a>
+									<span class="code near">
+										<CodeName code={item.code} />
+									</span>
+								</li>
+							}
+						</ul>
+					</>
+				}
 			</div>
 		}
 		<p class="back">
@@ -206,7 +245,8 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 			.code {
 				font-family: var(--font-mono);
 				font-size: 0.85rem;
-				overflow-wrap: anywhere;
+				line-height: 1.4;
+				overflow-wrap: break-word;
 			}
 
 			.chip {
@@ -260,6 +300,11 @@ export default function ErrorPage({ code }: { readonly code: string }) @{
 			.note {
 				font-size: var(--step--1);
 				opacity: 0.8;
+			}
+
+			.near {
+				display: block;
+				opacity: 0.75;
 			}
 
 			.sources {

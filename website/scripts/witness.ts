@@ -9,6 +9,7 @@ import { flatNav, headFor, nav, siteOrigin } from '../nav.ts';
 import { findError } from '../components/docs/errors/lookup.ts';
 import { errorIndex } from '../components/docs/errors/errors-index.ts';
 import { defaultCompilerPasses } from '../../packages/compiler/src/pass-registry.ts';
+import { storageCookieName } from '../../packages/serializer/src/storage-slot.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shotsDir =
@@ -96,6 +97,10 @@ const tooltipIsVisible = (tip: Locator) =>
 		);
 	});
 
+/** Resolves once the router's link bridge listens for clicks; a click before it is a plain document load. */
+const routerListening = (page: Page) =>
+	page.waitForFunction(() => '__marklessFragmentTables' in document, undefined, { timeout: 10_000 });
+
 /** A page's screenshot name: /concepts/state -> concepts-state. */
 const slugFor = (href: string) => href.replace(/^\//, '').replace(/\//g, '-') || 'index';
 
@@ -173,7 +178,7 @@ try {
 	check(statePage.status === 200, 'GET /concepts/state', String(statePage.status));
 	const stateHtml = await statePage.text();
 	check(
-		stateHtml.includes('State is a variable the page watches'),
+		stateHtml.includes('State is one of your values that the page watches'),
 		'state page carries its prose',
 	);
 	check(
@@ -181,7 +186,7 @@ try {
 		'no code fence was left unhighlighted in the served HTML',
 	);
 
-	const assetPath = landingHtml.match(/(?:href|src)="(\/(?:assets|build)\/[^"]+)"/)?.[1];
+	const assetPath = landingHtml.match(/(?:href|src)="(\/(?:assets|build)\/[^"]+\.(?:js|css))"/)?.[1];
 	check(Boolean(assetPath), 'built asset URL found in served HTML', assetPath ?? 'none');
 	if (assetPath) {
 		const asset = await fetch(`${origin}${assetPath}`);
@@ -357,7 +362,10 @@ try {
 			);
 		const preHeightAtRest = await hoverBlockHeight();
 		await hover.hover();
-		await page.waitForTimeout(120);
+		// Pointer hover opens after the --tip-delay intent wait; focus opens at once.
+		for (let waited = 0; waited < 2000 && !(await tooltipIsVisible(tip)); waited += 100) {
+			await page.waitForTimeout(100);
+		}
 		check(await tooltipIsVisible(tip), 'the tooltip shows on hover');
 		const preHeightOnHover = await hoverBlockHeight();
 		check(
@@ -397,22 +405,84 @@ try {
 		check(await tooltipIsVisible(tip), 'the tooltip shows on keyboard focus');
 		await hover.blur();
 
+		// A hover doc never covers the token it explains and never leaves the screen:
+		// first and last tokens, each pushed to the top, middle and bottom of the
+		// viewport, on a desktop and a 390px phone, in prose fences and a playground.
+		const placement = await browser.newPage();
+		for (const width of [1280, 390]) {
+			await placement.setViewportSize({ width, height: 800 });
+			for (const path of ['/concepts/state', '/build/elements', '/router/pages', '/ui/accordion']) {
+				await placement.goto(`${origin}${path}`, { waitUntil: 'load' });
+				const tokens = placement.locator('.tsrx-hover:visible');
+				const count = await tokens.count();
+				for (const index of new Set([0, Math.floor(count / 2), count - 1])) {
+					for (const edge of ['top', 'middle', 'bottom'] as const) {
+						const placed = await tokens.nth(index).evaluate((node, edge) => {
+							node.scrollIntoView({ block: 'center' });
+							const start = node.getBoundingClientRect();
+							if (edge === 'top') scrollBy(0, start.top - 70);
+							if (edge === 'bottom') scrollBy(0, start.bottom - innerHeight + 4);
+							(node as HTMLElement).focus({ preventScroll: true });
+							const docs = [node.querySelector('.tsrx-tip'), ...document.querySelectorAll('.cp-doc')];
+							const doc = docs.find((one) => one && getComputedStyle(one).display !== 'none');
+							if (!doc) return { shown: false };
+							const a = node.getBoundingClientRect();
+							const b = doc.getBoundingClientRect();
+							(node as HTMLElement).blur();
+							return {
+								shown: true,
+								token: node.textContent?.slice(0, 24),
+								covers: !(b.bottom <= a.top || b.top >= a.bottom || b.right <= a.left || b.left >= a.right),
+								inside: b.top >= 0 && b.left >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5,
+								rects: `token ${Math.round(a.top)}-${Math.round(a.bottom)}, doc ${Math.round(b.top)}-${Math.round(b.bottom)} x ${Math.round(b.left)}-${Math.round(b.right)}`,
+							};
+						}, edge);
+						const where = `${path} at ${width}px, token ${index} of ${count} at the ${edge}`;
+						check(placed.shown, `${where}: focusing the token shows its doc`);
+						if (!placed.shown) continue;
+						check(!placed.covers, `${where}: the doc does not cover "${placed.token}"`, placed.rects);
+						check(placed.inside, `${where}: the doc stays inside the viewport`, placed.rects);
+					}
+				}
+			}
+		}
+		await placement.close();
+
 		// --- the island still resumes -----------------------------------------
 		const stage = page.locator('.code-block [data-code-stage]').first();
-		const button = stage.getByRole('button', { name: 'Switch user' });
-		const nameLine = stage.locator('h2').first();
+		const button = stage.getByRole('button', { name: 'Add to cart' });
+		const badge = stage.locator('.basket b').first();
+		const total = stage.locator('p', { hasText: 'Total:' }).first();
 		await button.waitFor();
 		await page.screenshot({ path: `${shotsDir}/T004-state-before.png`, fullPage: true });
 
-		const readName = async () => ((await nameLine.textContent()) ?? '').trim();
-		const before = await readName();
-		check(before === 'Hello, Jack', 'the profile renders Jack from the server', before);
+		const readBadge = async () => ((await badge.textContent()) ?? '').trim();
+		const before = await readBadge();
+		check(
+			before === '0' && (await badge.isHidden()),
+			'the cart renders 0 from the server, with its badge hidden',
+			before,
+		);
+		check(
+			((await total.textContent()) ?? '').trim() === 'Total: $0',
+			'the cart serves its empty total',
+			((await total.textContent()) ?? '').trim(),
+		);
 
 		// The first click both wakes the island and assigns; wait for the text to settle.
 		await button.click();
-		await settleText(nameLine, (text) => text === 'Hello, Ada', 'the profile switches to Ada on the first click');
-		const after = await readName();
-		check(after === 'Hello, Ada', 'the profile answers its button (island resumed)', after);
+		await settleText(badge, (text) => text === '1', 'the cart badge counts the first click');
+		const after = await readBadge();
+		check(
+			after === '1' && (await badge.isVisible()),
+			'the cart answers its button and shows its badge (island resumed)',
+			after,
+		);
+		await settleText(
+			total,
+			(text) => text === 'Total: $4',
+			'the cart total changes with the badge',
+		);
 		await page.screenshot({ path: `${shotsDir}/T004-state-after.png`, fullPage: true });
 
 		const heads: { href: string; title: string; description: string }[] = [];
@@ -527,13 +597,13 @@ try {
 			(await ticket.locator('p').allTextContents()).map((text) => text.trim());
 		const buttonText = async () => ((await markReady.textContent()) ?? '').trim();
 		check(
-			(await buttonText()) === 'Mark ready 🔔',
+			(await buttonText()) === 'Mark ready',
 			'the landing ticket serves its Mark ready button',
 			await buttonText(),
 		);
 		const servedLines = await ticketLines();
 		check(
-			servedLines.join(' | ') === '☕ Latte for Marcus | Status: Brewing ⏳',
+			servedLines.join(' | ') === 'Latte for Marcus | Status: Brewing ⏳',
 			'the landing ticket serves the order as brewing',
 			servedLines.join(' | '),
 		);
@@ -545,12 +615,12 @@ try {
 		);
 		const pressedLines = await ticketLines();
 		check(
-			pressedLines.join(' | ') === '☕ Latte for Marcus | Status: Ready for pickup ✅',
+			pressedLines.join(' | ') === 'Latte for Marcus | Status: Ready for pickup ✅',
 			'one press changes only the status line, so the landing ticket resumed',
 			pressedLines.join(' | '),
 		);
 		check(
-			(await buttonText()) === 'Mark ready 🔔',
+			(await buttonText()) === 'Mark ready',
 			'the button label stays put after the press',
 			await buttonText(),
 		);
@@ -573,10 +643,18 @@ try {
 		await playerStage.getByRole('button', { name: 'Skip 10s' }).waitFor();
 		await playerStage.getByRole('button', { name: 'Skip 10s' }).click();
 		await playerStage.getByRole('button', { name: 'Play or pause' }).click();
-		await settleText(playerStage.locator('p').first(), (text) => text === '10s, playing', 'player skips and plays');
+		// The timer may tick once before the read.
+		const playingLine = (text: string) => text === '10s, playing' || text === '11s, playing';
+		await settleText(playerStage.locator('p').first(), playingLine, 'player skips and plays');
 		check(
-			((await playerStage.locator('p').first().textContent()) ?? '').trim() === '10s, playing',
+			playingLine(((await playerStage.locator('p').first().textContent()) ?? '').trim()),
 			'a += and a ! assignment both reach the same line',
+		);
+		check(
+			(await playerStage
+				.locator('.disc')
+				.evaluate((node) => getComputedStyle(node).animationPlayState)) === 'running',
+			'the record spins while the player plays',
 		);
 		await page.screenshot({ path: `${shotsDir}/T005-theme-after.png`, fullPage: true });
 
@@ -584,7 +662,7 @@ try {
 		{
 			const codePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 			await codePage.goto(`${origin}/concepts/state`, { waitUntil: 'networkidle' });
-			const block = codePage.locator('.code-block');
+			const block = codePage.locator('.code-block', { hasText: 'cart.tsrx' }).first();
 			// A block runs nothing at load: prefetch links in the page download its boot, the first press or focus boots it.
 			const states = await codePage
 				.locator('[data-code]')
@@ -618,20 +696,20 @@ try {
 			const input = block.locator('[data-code-input]').first();
 			check(
 				(await input.getAttribute('readonly')) !== null &&
-					(await input.inputValue()).includes("let theme = state('light')"),
+					(await input.inputValue()).includes('let cart = state(0)'),
 				'Code: the server sends each file as a read-only textarea over its highlighted lines',
 			);
 			await block
 				.locator('[data-code-stage]')
-				.getByRole('button', { name: 'Dark' })
+				.getByRole('button', { name: 'Add to cart' })
 				.click();
 			await settleText(
-				block.locator('[data-code-stage] h2').first(),
-				(text) => text === 'Theme: dark',
+				block.locator('[data-code-stage] .cart b').first(),
+				(text) => text === '1',
 				'Code: the prerendered starter result is live before the editor loads',
 			);
 			const prerenderedSize = await block
-				.locator('[data-code-stage] h2')
+				.locator('[data-code-stage] .cart b')
 				.first()
 				.evaluate((node) => getComputedStyle(node).fontSize);
 			await block.hover();
@@ -641,15 +719,15 @@ try {
 				(await input.getAttribute('readonly')) === null,
 				'Code: pressing the block makes the code editable',
 			);
-			await retype(codePage, block, '<h2>Theme: {theme}</h2>', '<h2>Mode: {theme}</h2>');
+			await retype(codePage, block, 'Add to cart', 'Add a bag');
 			const frame = codePage.frameLocator('.code-frame');
-			await frame.locator('text=Mode: light').waitFor({ timeout: 30000 });
+			await frame.getByRole('button', { name: 'Add a bag' }).waitFor({ timeout: 30000 });
 			check(
 				await block.locator('[data-code-stage]').isHidden(),
 				'Code: an edit compiles in the browser and the frame takes over the Result pane',
 			);
 			const frameSize = await frame
-				.locator('h2')
+				.locator('.cart b')
 				.first()
 				.evaluate((node) => getComputedStyle(node).fontSize);
 			check(
@@ -663,34 +741,34 @@ try {
 				"Code: the highlighted lines repaint under the edit and stay the textarea's size",
 				JSON.stringify(layers),
 			);
-			await retype(codePage, block, "let theme = state('light')", "let theme = 'light';");
+			await retype(codePage, block, 'let cart = state(0)', 'let cart = 0;');
 			await block.locator('.line.problem').first().waitFor({ timeout: 30000 });
 			check(
-				/MARKLESS_STATE_STALE_LOCAL_WRITE/.test(
+				/MARKLESS_HANDLER_READS_RENDER_LOCAL/.test(
 					(await block.locator('.line.problem').first().getAttribute('data-problem')) ??
 						'',
 				) &&
-					/MARKLESS_STATE_STALE_LOCAL_WRITE/.test(
+					/MARKLESS_HANDLER_READS_RENDER_LOCAL/.test(
 						(await block.locator('[data-code-problems]').textContent()) ?? '',
 					),
 				'Code: a build error marks the line it names and is listed under the result',
 			);
-			await block.getByRole('button', { name: 'Reset code' }).click();
-			await frame.locator('text=Theme: light').waitFor({ timeout: 30000 });
+			await block.getByRole('button', { name: 'Reset code and saved values' }).click();
+			await frame.getByRole('button', { name: 'Add to cart' }).waitFor({ timeout: 30000 });
 			check(
 				(await block.locator('.line.problem').count()) === 0 &&
-					(await input.inputValue()).includes("let theme = state('light')"),
+					(await input.inputValue()).includes('let cart = state(0)'),
 				'Code: Reset restores the starter and clears the error',
 			);
-			await retype(codePage, block, "let theme = state('light')", "let theme = state('dark')");
+			await retype(codePage, block, 'let cart = state(0)', 'let cart = state(3);');
 			const typed = await input.inputValue();
 			await block.getByRole('button', { name: 'Run again' }).click();
 			await codePage.waitForTimeout(800);
 			check(
-				(await input.inputValue()) === typed && typed.includes("state('dark')"),
+				(await input.inputValue()) === typed && typed.includes('state(3)'),
 				'Code: Run again re-runs the preview and keeps the typed code',
 			);
-			await block.getByRole('button', { name: 'Reset code' }).click();
+			await block.getByRole('button', { name: 'Reset code and saved values' }).click();
 			const fullScreen = block.getByRole('button', { name: 'Full screen' });
 			await fullScreen.click();
 			const covered = await block
@@ -796,20 +874,31 @@ try {
 		}
 
 		await page.goto(`${origin}/concepts/computed`, { waitUntil: 'load' });
-		const paceStage = page.locator('.code-block [data-code-stage]').first();
-		const paceLine = paceStage.locator('p').nth(1);
-		const faster = paceStage.getByRole('button', { name: 'Run faster' });
-		await faster.waitFor();
+		const postStage = page.locator('.code-block [data-code-stage]').first();
+		const tallyLine = postStage.locator('p').nth(1);
+		const verdictStamp = postStage.locator('b').first();
+		const reply = postStage.getByRole('button', { name: 'Reply' });
+		await reply.waitFor();
+		const readPost = async () =>
+			`${((await tallyLine.textContent()) ?? '').trim()} / ${((await verdictStamp.textContent()) ?? '').trim()} / ${await verdictStamp.getAttribute('class')}`;
 		check(
-			((await paceLine.textContent()) ?? '').trim() === 'Pace: 5 min/km',
-			'pace renders 5 from the server',
-			((await paceLine.textContent()) ?? '').trim(),
+			(await readPost()) === '2 likes, 2 replies / thriving / thriving',
+			'the post serves its tally and a thriving verdict from the server',
+			await readPost(),
 		);
-		await faster.click();
-		await settleText(paceLine, (text) => text === 'Pace: 4.8 min/km', 'pace reaches 4.8');
+		await reply.click();
+		await settleText(verdictStamp, (text) => text === 'ratioed', 'a reply re-derives the verdict to ratioed');
 		check(
-			((await paceLine.textContent()) ?? '').trim() === 'Pace: 4.8 min/km',
-			'running faster re-derives the pace with no line updating it',
+			(await readPost()) === '2 likes, 3 replies / ratioed / ratioed',
+			'replying re-derives the verdict, its class follows, and no line assigns it',
+			await readPost(),
+		);
+		await postStage.getByRole('button', { name: 'Like' }).click();
+		await settleText(verdictStamp, (text) => text === 'thriving', 'a like re-derives the verdict back to thriving');
+		check(
+			(await readPost()) === '3 likes, 3 replies / thriving / thriving',
+			'the computed reads both values, so a like turns it back',
+			await readPost(),
 		);
 		await page.screenshot({ path: `${shotsDir}/T005-pace-after.png`, fullPage: true });
 
@@ -824,8 +913,21 @@ try {
 		check(((await rsvpHeading.textContent()) ?? '').trim() === 'Coming?', 'the values playground serves its question', ((await rsvpHeading.textContent()) ?? '').trim());
 		await rsvp.getByRole('button', { name: 'RSVP' }).click();
 		await settleText(rsvpHeading, (text) => text === 'See you there', 'every value in the RSVP playground follows the click');
-		check(((await readingDemos.nth(1).locator('p').nth(1).textContent()) ?? '').trim() === 'Plus 2 guests', 'the nested statement block renders its own element');
-		const blocks = page.locator('figure.blocks-demo');
+		const door = readingDemos.nth(1).locator('p.door');
+		check(((await door.textContent()) ?? '').trim() === 'Frodough is here. Guests: 0', 'the nested statement block renders its own element');
+		check(
+			((await door.locator('img').getAttribute('src')) ?? '') === '/examples/ink/frodough.svg',
+			'the nested block serves the photo of whoever came last',
+			String(await door.locator('img').getAttribute('src')),
+		);
+		await readingDemos.nth(1).getByRole('button', { name: 'Ring the bell' }).click();
+		await settleText(door, (text) => text === 'Linus is here. Guests: 1', 'the nested statement block re-derives its count after an invite');
+		check(
+			((await door.locator('img').getAttribute('src')) ?? '') === '/examples/ink/linus.svg',
+			'the nested block shows the photo of whoever came last',
+			String(await door.locator('img').getAttribute('src')),
+		);
+		const blocks = page.locator('figure.layout', { has: page.locator('.rows .row, .empty') }).first();
 		const guestRows = blocks.locator('.row');
 		check((await guestRows.count()) === 2, 'the @for in the blocks demo serves one row per guest', String(await guestRows.count()));
 		await blocks.getByRole('button', { name: 'Clear' }).click();
@@ -937,7 +1039,10 @@ try {
 		const back = await themeState();
 		check(back.attr === 'light', 'the toggle goes back to light', String(back.attr));
 		check(back.paper === atRest.paper, 'light is the light it started on', back.paper);
-		await page.evaluate(() => localStorage.removeItem('theme'));
+		await page.evaluate((cookie) => {
+			localStorage.removeItem('theme');
+			document.cookie = `${cookie}=; path=/; max-age=0`;
+		}, storageCookieName('theme'));
 
 		// A router link rewrites the server-set <html> class, so the painted theme must survive it.
 		for (const os of ['light', 'dark'] as const) {
@@ -1009,6 +1114,7 @@ try {
 		}
 
 		await page.goto(`${origin}/concepts/state`, { waitUntil: 'load' });
+		await routerListening(page);
 		const sidebarBox = () =>
 			page.evaluate(() => {
 				const box = document.querySelector('.sidebar')?.getBoundingClientRect();
@@ -1056,6 +1162,7 @@ try {
 		);
 		// The pager and the navbar's home link are plain anchors: the router takes them the same way.
 		const nextHref = await page.locator('a.pager-next').getAttribute('href');
+		await routerListening(page);
 		await page.locator('a.pager-next').click();
 		await page.waitForURL(`**${nextHref}`);
 		await page
@@ -1078,6 +1185,7 @@ try {
 			'the pager link is no document load and lands on the next page',
 			`${nextHref} / ${paged.canonical} / survived ${paged.survived}`,
 		);
+		await routerListening(page);
 		await page.locator('.site-navbar a[href="/"]:visible').first().click();
 		await page.waitForURL('**/');
 		await page
@@ -1173,6 +1281,7 @@ try {
 		{
 			const scroller = await browser.newPage({ viewport: { width: 1280, height: 600 } });
 			await scroller.goto(`${origin}/reference/cli`, { waitUntil: 'load' });
+			await routerListening(scroller);
 			await scroller.evaluate(() => {
 				const seen: number[] = [];
 				(window as { __landedAt?: number[] }).__landedAt = seen;
@@ -1184,13 +1293,13 @@ try {
 				const from = new URL(scroller.url()).pathname;
 				const link = scroller.locator(`.sidebar a[href="${href}"]:visible`).first();
 				await scroller.evaluate(() => {
-					const sidebar = document.querySelector('.sidebar')!;
+					const sidebar = document.querySelector('.sidebar-scroll')!;
 					sidebar.scrollTop = sidebar.scrollHeight;
 					scrollTo({ top: 400, behavior: 'instant' });
 				});
 				await scroller.waitForTimeout(150);
 				const before = await scroller.evaluate(
-					() => document.querySelector('.sidebar')!.scrollTop,
+					() => document.querySelector('.sidebar-scroll')!.scrollTop,
 				);
 				const box = await link.boundingBox();
 				if (box) await scroller.mouse.click(box.x + 8, box.y + box.height / 2);
@@ -1203,7 +1312,7 @@ try {
 					{ timeout: 10_000 },
 				);
 				const after = await scroller.evaluate(() => {
-					const sidebar = document.querySelector('.sidebar')!;
+					const sidebar = document.querySelector('.sidebar-scroll')!;
 					return {
 						top: sidebar.scrollTop,
 						max: sidebar.scrollHeight - sidebar.clientHeight,
@@ -1238,15 +1347,35 @@ try {
 			'the landing hero is the Markless mug, and it follows the pointer',
 			String(await heroMug.getAttribute('data-variant')),
 		);
+
+		// Only the page for an error code that does not exist still draws a sprite.
+		const spritePage = `${origin}/errors/MARKLESS_NO_SUCH_CODE`;
+		await page.goto(spritePage, { waitUntil: 'load' });
 		const sprites = await page
 			.locator('.sprite img.sprite-ink-light')
 			.evaluateAll((nodes) => nodes.map((node) => (node as HTMLImageElement).naturalWidth));
-		check(sprites.length > 0, 'the landing paints sprites', `${sprites.length} sprites`);
+		check(sprites.length > 0, 'an unknown error code page paints sprites', `${sprites.length} sprites`);
 		check(
 			sprites.length > 0 && sprites.every((width) => width > 0),
-			'every sprite on the landing decodes',
+			'every sprite on the unknown error code page decodes',
 			sprites.join(' '),
 		);
+		for (const theme of ['light', 'dark'] as const) {
+			await page.goto(spritePage, { waitUntil: 'load' });
+			await page.evaluate((wanted) => {
+				document.documentElement.setAttribute('data-theme', wanted);
+			}, theme);
+			await page.waitForTimeout(150);
+			const darkSpriteShown = await page.evaluate(() => {
+				const sprite = document.querySelector('.sprite img.sprite-ink-dark');
+				return sprite ? getComputedStyle(sprite).display !== 'none' : false;
+			});
+			check(
+				darkSpriteShown === (theme === 'dark'),
+				`the unknown error code page paints the ${theme} cut of its sprites`,
+				`dark cut shown: ${darkSpriteShown}`,
+			);
+		}
 
 		for (const [label, href] of [
 			['index', '/'],
@@ -1261,26 +1390,17 @@ try {
 				const painted = await page.evaluate(() => {
 					const body = getComputedStyle(document.body);
 					const token = document.querySelector('pre.shiki code span[style*="color"]');
-					const sprite = document.querySelector('.sprite img.sprite-ink-dark');
 					return {
 						attr: document.documentElement.getAttribute('data-theme'),
 						ground: body.backgroundColor,
 						ink: body.color,
 						token: token ? getComputedStyle(token).color : '',
-						darkSpriteShown: sprite
-							? getComputedStyle(sprite).display !== 'none'
-							: false,
 					};
 				});
 				check(
 					painted.attr === theme,
 					`${href} takes data-theme="${theme}"`,
 					String(painted.attr),
-				);
-				check(
-					painted.darkSpriteShown === (theme === 'dark'),
-					`${href} paints the ${theme} cut of its sprites`,
-					`dark cut shown: ${painted.darkSpriteShown}`,
 				);
 				themeShots.push({ page: label, theme, ...painted });
 				await page.screenshot({
@@ -1433,7 +1553,7 @@ try {
 									return id !== '' && document.getElementById(id) !== null;
 								},
 							),
-							pageH2s: [...document.querySelectorAll('.prose h2')].map((node) =>
+							pageH2s: [...document.querySelectorAll('.prose h2:not(.code-block h2)')].map((node) =>
 								(node.textContent ?? '').trim(),
 							),
 							navPosition: nav ? getComputedStyle(nav).position : '',
@@ -1484,7 +1604,7 @@ try {
 							prosePosition:
 								document.querySelector('.prose')?.getBoundingClientRect().width ??
 								0,
-							pager: Boolean(document.querySelector('.pager .pager-title')),
+							pager: Boolean(document.querySelector('.pager-top a.pager-next')),
 						};
 					});
 
@@ -1502,7 +1622,7 @@ try {
 					);
 					check(chrome.themeToggle, `${at}: the navbar carries the theme toggle`);
 					check(chrome.github, `${at}: the navbar links the repo`);
-					check(chrome.pager, `${at}: the page ends with a prev/next pager`);
+					check(chrome.pager, `${at}: the page has prev/next arrows beside its title`);
 					check(!chrome.scrollX, `${at}: the document is no wider than the viewport`);
 					check(
 						!chrome.overlap,
@@ -1713,21 +1833,32 @@ try {
 
 		// --- widget: the sign-up form on the events page ---------------------------
 		await page.goto(`${origin}/concepts/events`, { waitUntil: 'load' });
-		const signupStage = page.locator('.code-block [data-code-stage]').nth(3);
+		const signupStage = page.locator('.code-block', { hasText: 'waitlist.tsrx' }).first().locator('[data-code-stage]');
 		const emailField = signupStage.locator('input[name="email"]').first();
 		const joinedLine = signupStage.locator('p').first();
 		await emailField.waitFor();
-		await emailField.fill('ada@example.com');
+		check(
+			((await joinedLine.textContent()) ?? '').trim() === '' &&
+				(await signupStage.locator('form').getAttribute('class')) === 'queue',
+			'the waitlist serves no ticket before anyone joins',
+			String(await signupStage.locator('form').getAttribute('class')),
+		);
+		await emailField.fill('frodough@example.com');
 		const urlBeforeSubmit = page.url();
 		await emailField.press('Enter');
-		await settleText(joinedLine, (text) => text === 'ada@example.com', 'pressing Enter runs the submit handler');
+		await settleText(joinedLine, (text) => text === 'frodough@example.com', 'pressing Enter runs the submit handler');
+		check(
+			(await signupStage.locator('form').getAttribute('class')) === 'queue in',
+			'the submit handler prints the ticket, so the form takes its joined class',
+			String(await signupStage.locator('form').getAttribute('class')),
+		);
 		check(
 			page.url() === urlBeforeSubmit,
 			'pressing Enter does not navigate, because the handler calls preventDefault',
 			`${urlBeforeSubmit} then ${page.url()}`,
 		);
 		check(
-			(await emailField.inputValue()) === 'ada@example.com',
+			(await emailField.inputValue()) === 'frodough@example.com',
 			'the field still holds what was typed after the submit',
 			await emailField.inputValue(),
 		);
@@ -1744,33 +1875,37 @@ try {
 			'/concepts/conditionals states the rule for what outlives a branch',
 		);
 
-		// --- widget: the kept note on the conditionals page ---------------------
-		// The page's claim: the field leaves the page with the branch, and the note
+		// --- widget: the sign Melon buys on the conditionals page ----------------
+		// The page's claim: the field leaves the page with the branch, and the name
 		// survives because it is declared above the branch.
-		const noteBlock = page.locator('.code-block', { hasText: 'note-kept.tsrx' }).first();
-		const notePanel = noteBlock.locator('[data-code-stage]').first();
-		const noteToggle = notePanel.getByRole('button', { name: 'Play or pause' });
-		const noteField = notePanel.locator('input');
-		const noteLine = notePanel.locator('p').first();
-		await noteToggle.waitFor();
-		check((await noteField.count()) === 1, 'the note field is in the page while paused');
-		const keptNote = 'Great shot';
-		await noteField.fill(keptNote);
-		await settleText(noteLine, (text) => text === keptNote, 'the line under the field shows the note');
-		await noteToggle.click();
-		await noteField.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
-		check((await noteField.count()) === 0, 'pressing play takes the field out of the page');
+		const signBlock = page.locator('.code-block', { hasText: 'sign.tsrx' }).first();
+		const signPanel = signBlock.locator('[data-code-stage]').first();
+		const sell = signPanel.getByRole('button', { name: 'Sell to Melon' });
+		const signField = signPanel.locator('input');
+		const signLine = signPanel.locator('p');
+		await sell.waitFor();
 		check(
-			((await noteLine.textContent()) ?? '').trim() === keptNote,
-			'the note outlives the branch, because it is declared above it',
-			((await noteLine.textContent()) ?? '').trim(),
+			(await signField.count()) === 1 &&
+				(await signField.inputValue()) === 'Birdsite' &&
+				(await signLine.count()) === 0,
+			'the sign field is in the page before the sale, holding Birdsite',
 		);
-		await noteToggle.click();
-		await noteField.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+		const keptName = 'Chirp';
+		await signField.fill(keptName);
+		await sell.click();
+		await signField.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+		check((await signField.count()) === 0, 'selling takes the field out of the page');
+		await settleText(
+			signLine.first(),
+			(text) => text === keptName,
+			'the name outlives the branch, because it is declared above it',
+		);
+		await signPanel.getByRole('button', { name: 'Buy it back' }).click();
+		await signField.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
 		check(
-			(await noteField.inputValue()) === keptNote,
-			'pausing again shows the field with the note still in it',
-			await noteField.inputValue(),
+			(await signField.inputValue()) === keptName && (await signLine.count()) === 0,
+			'buying it back shows the field with the typed name still in it',
+			await signField.inputValue(),
 		);
 		await page.screenshot({ path: `${shotsDir}/T013-note-panel-after.png`, fullPage: true });
 
@@ -1788,43 +1923,70 @@ try {
 			(await idCard.locator('.name-spot').textContent()) ?? '',
 		);
 
-		// --- widget: the shopping list on the lists page --------------------------
+		// --- widget: the clones and the patch queue on the lists page ---------------
 		await page.goto(`${origin}/concepts/lists`, { waitUntil: 'load' });
-		const shopping = page.locator('.code-block [data-code-stage]').first();
-		const shoppingRows = async () =>
-			(await shopping.locator('li').allTextContents()).map((text) => text.trim());
-		const pears = shopping.getByRole('checkbox', { name: 'Pears' });
-		await pears.waitFor();
+		const clones = page.locator('.code-block [data-code-stage]').first();
+		const cloneRows = async () =>
+			(await clones.locator('li').allTextContents()).map((text) => text.trim());
+		const cloneMark = clones.getByRole('button', { name: 'Clone Mark' });
+		await cloneMark.waitFor();
 		check(
-			(await shoppingRows()).join('|') === 'Pears|Coffee|Milk',
-			'the list serves its rows in their first order',
-			(await shoppingRows()).join('|'),
+			(await cloneRows()).join('|') === 'id 1',
+			'the clone list serves its one Mark',
+			(await cloneRows()).join('|'),
 		);
-		await pears.check();
-		await shopping.getByRole('button', { name: 'Sort A to Z' }).click();
-		for (let attempt = 0; attempt < 40; attempt += 1) {
-			if ((await shoppingRows()).join('|') === 'Coffee|Milk|Pears') break;
-			await new Promise((done) => setTimeout(done, 100));
-		}
+		// Mark the served rows, so a keyed list that rebuilt them would show up as unmarked nodes.
+		await clones.locator('li').evaluateAll((rows) =>
+			rows.forEach((row) => ((row as HTMLElement & { __served?: boolean }).__served = true)),
+		);
+		await cloneMark.click();
+		await cloneMark.click();
+		const threeMarks = 'id 1|id 2|id 3';
 		check(
-			(await shoppingRows()).join('|') === 'Coffee|Milk|Pears',
-			'sorting reorders the rows',
-			(await shoppingRows()).join('|'),
+			await expectPoll(async () => (await cloneRows()).join('|'), threeMarks),
+			'two presses add two Marks, each its own row',
+			(await cloneRows()).join('|'),
+		);
+		const servedKept = await clones
+			.locator('li')
+			.evaluateAll((rows) =>
+				rows.map((row) => Boolean((row as HTMLElement & { __served?: boolean }).__served)),
+			);
+		check(
+			servedKept.join() === 'true,false,false',
+			'the served Mark keeps its node and only the new rows are built, because each row has a key',
+			servedKept.join(),
+		);
+
+		const queueBlock = page.locator('.code-block [data-code-stage]').nth(1);
+		const queueRows = async () =>
+			(await queueBlock.locator('li').allTextContents()).map((text) => text.trim());
+		const queueSays = async () => ((await queueBlock.locator('p').first().textContent()) ?? '').trim();
+		const reject = queueBlock.getByRole('button', { name: 'Reject' });
+		await reject.waitFor();
+		check(
+			(await queueRows()).join('|') === 'fix-typo.patch|tabs-to-spaces.patch' &&
+				(await queueSays()) === 'Did you even compile this?',
+			'the patch queue serves both patches',
+			`${(await queueRows()).join('|')} / ${await queueSays()}`,
+		);
+		await reject.click();
+		check(
+			await expectPoll(async () => (await queueRows()).join('|'), 'tabs-to-spaces.patch'),
+			'rejecting a patch drops its row and keeps the rest',
+			(await queueRows()).join('|'),
 		);
 		check(
-			(await pears.isChecked()) &&
-				!(await shopping.getByRole('checkbox', { name: 'Coffee' }).isChecked()),
-			'the tick moves with Pears through the sort, because each row has a key',
+			await expectPoll(queueSays, 'One left. Still too many.'),
+			'the line reading the queue length follows the reject',
+			await queueSays(),
 		);
-		await shopping.getByRole('button', { name: 'Remove ticked' }).click();
-		for (let attempt = 0; attempt < 40; attempt += 1) {
-			if ((await shoppingRows()).join('|') === 'Coffee|Milk') break;
-			await new Promise((done) => setTimeout(done, 100));
-		}
+		await reject.click();
 		check(
-			(await shoppingRows()).join('|') === 'Coffee|Milk',
-			'removing ticked rows drops Pears and keeps the rest',
-			(await shoppingRows()).join('|'),
+			await expectPoll(async () => (await queueRows()).join('|'), 'Queue empty') &&
+				(await queueBlock.locator('li.zero').count()) === 1,
+			'rejecting the last patch swaps in the @empty row',
+			(await queueRows()).join('|'),
 		);
 		await page.screenshot({ path: `${shotsDir}/T013-shopping-list-after.png`, fullPage: true });
 
@@ -1845,22 +2007,29 @@ try {
 			});
 		}
 
-		// --- widget: the mug facts on the async page ------------------------------
+		// --- widgets: the doorstep and the patch review on the async page ---------
 		// On the served page every text read while waiting must be the old or the new answer.
 		await page.goto(`${origin}/concepts/async`, { waitUntil: 'load' });
-		const facts = page.locator('.code-block [data-code-stage]').first();
-		const factLine = facts.locator('p').first();
-		await factLine.waitFor();
+		const doorstep = page.locator('.code-block [data-code-stage]').first();
+		const expecting = doorstep.locator('h2').first();
+		const doorLine = doorstep.locator('figcaption').first();
+		const frodoughLine = 'Sorry! My chores ran long.';
+		const grandalfLine = 'I arrive precisely when I mean to.';
+		await doorLine.waitFor();
 		await settleText(
-			factLine,
-			(text) => text === 'Pick a mug.',
-			'the async demo serves its prompt',
+			doorLine,
+			(text) => text === frodoughLine,
+			'the async demo serves the first visit',
 		);
-		const waitForFact = async (button: string, from: string, to: string, label: string) => {
-			await facts.getByRole('button', { name: button }).click();
+		const waitForVisit = async (guest: string, from: string, to: string, label: string) => {
+			await doorstep.getByRole('button', { name: guest }).click();
+			check(
+				await expectPoll(async () => ((await expecting.textContent()) ?? '').trim(), `Expecting ${guest}`),
+				`pressing ${guest} changes the sign without waiting for the visit`,
+			);
 			const seen = new Set<string>();
 			for (let attempt = 0; attempt < 60; attempt += 1) {
-				const text = ((await factLine.textContent()) ?? '').trim();
+				const text = ((await doorLine.textContent()) ?? '').trim();
 				seen.add(text);
 				if (text === to) break;
 				await new Promise((done) => setTimeout(done, 100));
@@ -1871,55 +2040,89 @@ try {
 				[...seen].join(' -> '),
 			);
 		};
-		await waitForFact(
-			'Tall mug',
-			'Pick a mug.',
-			'The tall mug holds a big coffee.',
+		await waitForVisit(
+			'Grandalf',
+			frodoughLine,
+			grandalfLine,
 			'the async demo holds the old answer until the new one is ready, then swaps',
 		);
-		await waitForFact(
-			'Cracked mug',
-			'The tall mug holds a big coffee.',
-			'That mug is not on the shelf.',
-			'a failed lookup swaps in the @catch block',
+		await waitForVisit(
+			'Frodough',
+			grandalfLine,
+			frodoughLine,
+			'pressing back to the first guest swaps his visit in again',
 		);
-		await waitForFact(
-			'Small mug',
-			'That mug is not on the shelf.',
-			'The small mug holds one espresso.',
-			'picking another mug after a failure recovers',
+
+		const reviewBlock = page.locator('.code-block [data-code-stage]').nth(1);
+		const reviewLine = reviewBlock.locator('p').first();
+		await settleText(
+			reviewLine,
+			(text) => text === 'NAK. Did you type this with your elbows?',
+			'a failed first load shows the @catch block with the error message',
+		);
+		for (const [version, reply] of [
+			[2, 'NAK. Tabs AND spaces? On one line?'],
+			[3, 'NAK. My cat sends better patches.'],
+		] as const) {
+			await reviewBlock.getByRole('button', { name: `Send v${version}` }).click();
+			await settleText(
+				reviewLine,
+				(text) => text === reply,
+				`sending v${version} re-runs the review into the next @catch answer`,
+			);
+		}
+		await reviewBlock.getByRole('button', { name: 'Send v4' }).click();
+		await settleText(
+			reviewLine,
+			(text) => text === 'Applied. Try not to gloat.',
+			'changing what the computed reads after a failure recovers into the @try block',
+		);
+		check(
+			(await reviewBlock.locator('p').count()) === 1 &&
+				(await reviewBlock.locator('p.patch-merged').count()) === 1,
+			'the @catch block leaves once the patch is applied',
+			String(await reviewBlock.locator('p').count()),
 		);
 		await page.screenshot({ path: `${shotsDir}/T014-mug-facts-after.png`, fullPage: true });
 
-		// --- widget: two cards on the styling page --------------------------------
+		// --- widget: Smeagle's two faces on the styling page -----------------------
 		await page.goto(`${origin}/concepts/styling`, { waitUntil: 'load' });
-		const cards = page.locator('.code-block [data-code-stage]').first().locator('article.card');
-		await cards.first().waitFor();
-		const cardGrounds = () =>
-			cards.evaluateAll((nodes) =>
-				nodes.map((node) => getComputedStyle(node as Element).backgroundColor),
+		const facesStage = page.locator('.code-block [data-code-stage]').first();
+		const smeagle = facesStage.locator('.smeagle').first();
+		const faces = smeagle.locator('article');
+		await faces.first().waitFor();
+		const faceLooks = () =>
+			faces.evaluateAll((nodes) =>
+				nodes.map((node) => {
+					const style = getComputedStyle(node as Element);
+					return { ground: style.backgroundColor, display: style.display };
+				}),
 			);
-		const groundsAtRest = await cardGrounds();
+		const looksAtRest = await faceLooks();
 		check(
-			groundsAtRest.length === 2 && groundsAtRest[0] !== groundsAtRest[1],
-			'two components both call it .card, and each keeps its own style',
-			groundsAtRest.join(' vs '),
+			looksAtRest.length === 2 && looksAtRest[0]!.ground !== looksAtRest[1]!.ground,
+			'two components both call it .face, and each keeps its own style',
+			looksAtRest.map((look) => look.ground).join(' vs '),
 		);
-		await page.getByRole('button', { name: 'Light it up' }).click();
-		for (let attempt = 0; attempt < 40; attempt += 1) {
-			if ((await cardGrounds())[1] !== groundsAtRest[1]) break;
-			await new Promise((done) => setTimeout(done, 100));
-		}
-		const groundsLit = await cardGrounds();
+		await facesStage.getByRole('button', { name: 'Flip him' }).click();
 		check(
-			groundsLit[1] !== groundsAtRest[1] && groundsLit[0] === groundsAtRest[0],
-			'lighting the chalk card restyles it and leaves the paper card alone',
-			groundsLit.join(' vs '),
+			await expectPoll(() => smeagle.getAttribute('class'), 'smeagle turn'),
+			'pressing Flip him adds the turn class from the class expression',
+			String(await smeagle.getAttribute('class')),
+		);
+		await expectPoll(async () => (await faceLooks())[0]!.display, looksAtRest[1]!.display);
+		const looksFlipped = await faceLooks();
+		check(
+			looksAtRest[0]!.display !== looksAtRest[1]!.display &&
+				looksFlipped[0]!.display === looksAtRest[1]!.display &&
+				looksFlipped.every((look, index) => look.ground === looksAtRest[index]!.ground),
+			'flipping swaps which face shows and each keeps its own background',
+			`${JSON.stringify(looksAtRest)} then ${JSON.stringify(looksFlipped)}`,
 		);
 
-		const paperTab = page.locator('.code-block [data-code-tab="paper-card.tsrx"]').first();
+		const paperTab = page.locator('.code-block [data-code-tab="precious.tsrx"]').first();
 		await paperTab.click();
-		const paperPane = page.locator('.code-block [data-code-file="paper-card.tsrx"]').first();
+		const paperPane = page.locator('.code-block [data-code-file="precious.tsrx"]').first();
 		for (let attempt = 0; attempt < 40; attempt += 1) {
 			if (await paperPane.isVisible()) break;
 			await new Promise((done) => setTimeout(done, 100));
@@ -1978,69 +2181,155 @@ try {
 
 		// A prop is a live read of the parent's value, and the child body runs once.
 		await page.goto(`${origin}/build/components`, { waitUntil: 'load' });
-		const profileBlock = liveBlock(0);
-		const greeting = profileBlock.locator('p').first();
-		const tagLine = profileBlock.locator('p').nth(1);
-		await greeting.waitFor();
-		const tagAtRest = ((await tagLine.textContent()) ?? '').trim();
-		check(((await greeting.textContent()) ?? '').trim() === 'Hello, Ada', 'the name tag serves Ada', tagAtRest);
-		await profileBlock.getByRole('button', { name: 'Grace' }).click();
-		await settleText(greeting, (text) => text === 'Hello, Grace', 'the name tag reads the parent name live');
-		check(((await tagLine.textContent()) ?? '').trim() === tagAtRest, 'the tag body did not run again, so its tag number stayed', tagAtRest);
-		const hostBlock = liveBlock(1);
-		const hostLine = hostBlock.locator('p').first();
-		check(((await hostLine.textContent()) ?? '').trim() === 'Host: nobody', 'the host picker serves nobody');
-		await hostBlock.getByRole('button', { name: 'Grace' }).click();
-		await settleText(hostLine, (text) => text === 'Host: Grace', 'a callback prop talks back to the parent');
+		const hypeBlock = liveBlock(0);
+		const bubbleWrap = hypeBlock.locator('div').first();
+		const bubble = hypeBlock.locator('b').first();
+		const ramLine = hypeBlock.locator('p').first();
+		const pump = hypeBlock.getByRole('button', { name: 'Pump' });
+		await pump.waitFor();
+		const hueAtRest = (await bubbleWrap.getAttribute('style')) ?? '';
+		check(
+			((await ramLine.textContent()) ?? '').trim() === 'AI is going to be big.' &&
+				(await bubble.getAttribute('class')) === 'whole' &&
+				(await bubble.getAttribute('style')) === '--size:1',
+			'the hype bubble serves size 1 and its first line',
+			`${hueAtRest} ${await bubble.getAttribute('style')}`,
+		);
+		await pump.click();
+		await settleText(ramLine, (text) => text === 'Really big.', 'Pump changes the line the parent reads');
+		check(
+			(await expectPoll(() => bubble.getAttribute('style'), '--size:2')) &&
+				(await bubble.getAttribute('class')) === 'whole',
+			'the bubble reads the size prop live',
+			String(await bubble.getAttribute('style')),
+		);
+		for (let press = 0; press < 3; press += 1) await pump.click();
+		await settleText(
+			ramLine,
+			(text) => text === 'Pop. Anyway, AGI in a few thousand days.',
+			'four presses take Ram to the pop',
+		);
+		check(
+			(await expectPoll(() => bubble.getAttribute('class'), 'popped')) &&
+				(await bubble.getAttribute('style')) === '--size:5',
+			'the bubble pops once its size prop passes 4',
+			`${await bubble.getAttribute('class')} ${await bubble.getAttribute('style')}`,
+		);
+		check(
+			/^--hue:\d+$/.test(hueAtRest) && ((await bubbleWrap.getAttribute('style')) ?? '') === hueAtRest,
+			'the Bubble body did not run again, so its random colour stayed',
+			`${hueAtRest} then ${await bubbleWrap.getAttribute('style')}`,
+		);
+		const remoteBlock = liveBlock(1);
+		const markSays = remoteBlock.locator('p').first();
+		const markPhoto = remoteBlock.locator('img').first();
+		check(
+			((await markSays.textContent()) ?? '').trim() === 'Awaiting a human instruction.' &&
+				(await markPhoto.getAttribute('src')) === '/examples/ink/components-idle.svg',
+			'the remote serves Mark idle',
+			((await markSays.textContent()) ?? '').trim(),
+		);
+		await remoteBlock.getByRole('button', { name: 'wave', exact: true }).click();
+		await settleText(markSays, (text) => text === 'Hello, fellow human.', 'a callback prop talks back to the parent');
+		check(
+			(await markPhoto.getAttribute('src')) === '/examples/ink/components-wave.svg',
+			'the parent state the callback set also swaps the photo',
+			String(await markPhoto.getAttribute('src')),
+		);
 		await page.screenshot({ path: `${shotsDir}/T006-components-after.png`, fullPage: true });
 
 		// The handle is the real node, so the check reads the browser's own focused element.
 		await page.goto(`${origin}/build/elements`, { waitUntil: 'load' });
-		const searchBlock = liveBlock(0);
-		const focusButton = searchBlock.getByRole('button', { name: 'Focus search' });
-		await focusButton.waitFor();
+		const shellBlock = liveBlock(0);
+		const fixEverything = shellBlock.getByRole('button', { name: 'Fix everything' });
+		await fixEverything.waitFor();
+		const shellField = shellBlock.locator('input');
 		const activeIsField = () =>
-			searchBlock.locator('input').evaluate((field) => document.activeElement === field);
+			shellField.evaluate((field) => document.activeElement === field);
 		const settleFocus = async () => {
 			for (let attempt = 0; attempt < 40; attempt += 1) {
 				if (await activeIsField()) return;
 				await new Promise((done) => setTimeout(done, 100));
 			}
 		};
-		check(!(await activeIsField()), 'the search field does not start out focused');
-		await focusButton.click();
+		check(
+			!(await activeIsField()) && (await shellField.inputValue()) === '',
+			'the terminal field does not start out focused or filled',
+		);
+		await fixEverything.click();
 		await settleFocus();
-		check(await activeIsField(), 'pressing Focus search puts the caret in the field');
-		await focusButton.focus();
-		await searchBlock.locator('label').click();
+		check(
+			(await expectPoll(() => shellField.inputValue(), 'rm -rf node_modules')) &&
+				(await activeIsField()),
+			'pressing Fix everything types the command into the field and puts the caret there',
+			await shellField.inputValue(),
+		);
+		await settleText(
+			shellBlock.locator('p').first(),
+			(text) => text === 'Typed into the real input',
+			'the handler that used the handle also sets the line under it',
+		);
+		await fixEverything.focus();
+		await shellBlock.locator('label').click();
 		await settleFocus();
-		check(await activeIsField(), 'clicking the label focuses the field, because for={field} names it');
+		check(await activeIsField(), 'clicking the label focuses the field, because for={cmd} names it');
 		await page.screenshot({ path: `${shotsDir}/T006-elements-after.png`, fullPage: true });
 
-		// A storage() value survives a reload, and is on <html> before the page shows.
+		// A storage() value survives a reload, and is on <html> before the page shows; a state() value does not.
 		await page.goto(`${origin}/build/storage`, { waitUntil: 'load' });
-		const modeButton = () => liveBlock(0).getByRole('button');
-		const modeAttr = () => page.evaluate(() => document.documentElement.getAttribute('data-mode'));
-		await modeButton().waitFor();
-		check(((await modeButton().textContent()) ?? '').trim() === 'Mode: light', 'the mode switch serves its starting value');
-		await modeButton().click();
-		await settleText(modeButton(), (text) => text === 'Mode: dark', 'pressing the switch shows dark');
-		check((await modeAttr()) === 'dark', 'the write lands on <html>', String(await modeAttr()));
+		const jarButton = () => liveBlock(0).getByRole('button', { name: /Jar:/ });
+		const plateButton = () => liveBlock(0).getByRole('button', { name: /Plate:/ });
+		const jarAttr = () => page.evaluate(() => document.documentElement.getAttribute('data-jar'));
+		await jarButton().waitFor();
+		check(
+			((await jarButton().textContent()) ?? '').trim() === 'Jar: 0' &&
+				((await plateButton().textContent()) ?? '').trim() === 'Plate: 0',
+			'the jar and the plate serve their starting value',
+		);
+		await jarButton().click();
+		await settleText(jarButton(), (text) => text === 'Jar: 1', 'pressing the jar adds a cookie');
+		await jarButton().click();
+		await settleText(jarButton(), (text) => text === 'Jar: 2', 'pressing the jar again adds a second cookie');
+		await plateButton().click();
+		await settleText(plateButton(), (text) => text === 'Plate: 1', 'pressing the plate adds a cookie');
+		await plateButton().click();
+		await settleText(plateButton(), (text) => text === 'Plate: 2', 'pressing the plate again adds a second cookie');
+		check(
+			(await liveBlock(0).locator('img').first().getAttribute('src')) === '/examples/ink/storage-jar-2.svg',
+			'the jar picture follows the storage value',
+			String(await liveBlock(0).locator('img').first().getAttribute('src')),
+		);
+		check((await jarAttr()) === '2', 'the storage write lands on <html>', String(await jarAttr()));
 		await page.reload({ waitUntil: 'load' });
-		check((await modeAttr()) === 'dark', 'the value is on <html> again after a reload', String(await modeAttr()));
-		await settleText(modeButton(), (text) => text === 'Mode: dark', 'the value survives a reload');
+		check((await jarAttr()) === '2', 'the value is on <html> again after a reload', String(await jarAttr()));
+		await settleText(jarButton(), (text) => text === 'Jar: 2', 'the storage() value survives a reload');
+		check(
+			((await plateButton().textContent()) ?? '').trim() === 'Plate: 0',
+			'the state() value starts over after a reload',
+			((await plateButton().textContent()) ?? '').trim(),
+		);
 		await page.screenshot({ path: `${shotsDir}/T006-storage-after.png`, fullPage: true });
 		await page.evaluate(() => localStorage.clear());
-		await page.context().clearCookies({ name: 'markless-mode' });
+		await page.context().clearCookies({ name: storageCookieName('jar') });
 
 		// shared() reaches a component with no prop: a press in one component shows in another.
 		await page.goto(`${origin}/build/shared`, { waitUntil: 'load' });
-		const playerBlock = liveBlock(0);
-		const miniLine = playerBlock.locator('p').first();
-		await miniLine.waitFor();
-		check(((await miniLine.textContent()) ?? '').trim() === 'Paused: Harbour Lights', 'the mini player serves paused');
-		await playerBlock.getByRole('button', { name: 'Play' }).click();
-		await settleText(miniLine, (text) => text === 'Playing: Harbour Lights', 'a press in NowPlaying shows in MiniPlayer');
+		const merchBlock = liveBlock(0);
+		const shirt = merchBlock.locator('b').first();
+		const mug = merchBlock.locator('i').first();
+		const merchNames = async () =>
+			`${((await shirt.textContent()) ?? '').trim()} / ${((await mug.textContent()) ?? '').trim()}`;
+		await shirt.waitFor();
+		check((await merchNames()) === 'Chirp / Chirp', 'the shirt and the mug serve Chirp', await merchNames());
+		await merchBlock.getByRole('button', { name: 'Rename it' }).click();
+		await settleText(shirt, (text) => text === 'X', 'a press in Merch shows in Shirt');
+		check(
+			(await expectPoll(merchNames, 'X / X')) &&
+				(await shirt.getAttribute('style')) === (await mug.getAttribute('style')) &&
+				(await shirt.getAttribute('style')) !== 'color:teal',
+			'the mug reads the same shared copy, name and ink together',
+			`${await merchNames()} ${await shirt.getAttribute('style')}`,
+		);
 		await page.screenshot({ path: `${shotsDir}/T006-shared-after.png`, fullPage: true });
 
 		// --- batch 5: the Router section, how it works, and the reference -------
@@ -2085,7 +2374,7 @@ try {
 		);
 		await tryBlock.locator('.title').click();
 		await tryBlock.and(page.locator('[data-code="ready"]')).waitFor({ timeout: 20000 });
-		await retype(page, tryBlock, 'Mark ready 🔔', 'Done 🎉');
+		await retype(page, tryBlock, 'Mark ready', 'Done 🎉');
 		await tryBlock
 			.frameLocator('.code-frame')
 			.getByRole('button', { name: 'Done 🎉' })
@@ -2318,7 +2607,7 @@ try {
 			);
 			const wanted = headFor(`/errors/${code}`, findError);
 			check(
-				parsed.title === `${code} | Markless docs` && parsed.title === wanted.title,
+				parsed.title === `${code} | Markless` && parsed.title === wanted.title,
 				`/errors/${code} serves its code as its <title>`,
 				parsed.title,
 			);
@@ -2330,7 +2619,7 @@ try {
 			);
 		}
 
-		await page.goto(`${origin}/how-it-works/payload`, { waitUntil: 'load' });
+		await page.goto(`${origin}/start/new-app`, { waitUntil: 'load' });
 		await page.evaluate(() => localStorage.setItem('mascot-glaze', 'green'));
 		await page.reload({ waitUntil: 'load' });
 		const spot = page.locator('.docs-mug');
@@ -2342,9 +2631,11 @@ try {
 			'a docs page shows one hidden-from-screen-readers mug spot with no click target',
 		);
 		check(
-			(await spot
-				.locator('.body-shape')
-				.evaluate((node) => getComputedStyle(node).fill)) === 'rgb(165, 206, 180)',
+			(await spot.locator('.body-shape').count()) > 0 &&
+				(await spot
+					.locator('.body-shape')
+					.first()
+					.evaluate((node) => getComputedStyle(node).fill)) === 'rgb(165, 206, 180)',
 			'the mug spot wears the glaze the reader saved in the studio',
 		);
 		await page.evaluate(() => localStorage.removeItem('mascot-glaze'));
@@ -2993,17 +3284,13 @@ try {
 			);
 		}
 
-		// --- the stickers are on the pages that ask for them --------------------
+		// --- the landing title and footer strip carry their drawings -----------
 		await page.goto(`${origin}/`, { waitUntil: 'load' });
-		const heroSticker = page.locator('.sticker.is-hero');
-		check((await heroSticker.count()) === 1, 'the landing hero carries one sticker');
-		const heroLoaded = await heroSticker.evaluate(
-			(node) => (node as HTMLImageElement).naturalWidth > 0,
-		);
-		check(heroLoaded, 'the hero sticker is a cut asset the server really serves');
+		const titleSparkles = page.locator('.sparkles:has(h1) .sparkle');
+		check((await titleSparkles.count()) > 0, 'the landing title twinkles with sparkles');
 		check(
-			(await page.locator('.pager-doodles .sticker').count()) === 2,
-			'the footer strip mixes two stickers in with the doodles',
+			(await page.locator('.pager-doodles .pager-doodle').count()) > 0,
+			'the footer strip carries its doodles',
 		);
 		await page.screenshot({ path: `${shotsDir}/T024-stickers-landing.png`, fullPage: true });
 

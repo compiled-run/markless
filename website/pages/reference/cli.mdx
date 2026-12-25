@@ -1,101 +1,77 @@
 import Subtitle from '../../components/docs/subtitle.tsrx';
 import MarkedList from '../../components/docs/marked-list.tsrx';
+import DefList from '../../components/docs/def-list.tsrx';
 import PageMeta from '../../components/page-meta.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
-import SessionFigure from '../../components/figures/cli/session-figure.tsrx';
+import CliTerminal from '../../components/figures/cli-terminal/terminal.tsrx';
 
 <SiteNavbar />
 <Sidebar />
 
 # The create-markless CLI
 
-<PageMeta time="5 min" assumes="nothing" />
+<PageMeta time="4 min" assumes="nothing" />
 
-<Subtitle text="create-markless is the command that writes a new Markless app into a folder, asking a few questions unless flags answer them first." />
+<Subtitle text="One command makes a new Markless app in a folder. It asks you a few questions, or reads the answers from the command." />
 
-```txt title="Usage"
-create-markless <target> [options]
-create-markless agents <add|remove> [--agents <list|none>]
+```bash title="Terminal"
+npm create markless@latest my-app
 ```
 
-**`<target>`** is the folder to create, and **options** answer the questions ahead of time. The **`agents`** command adds or removes a coding agent's skill file in an app you already have. For a walkthrough, see [Create an app](/start/new-app).
+This makes a `my-app` folder, then asks what to put in it. For a walkthrough, see [Create an app](/start/new-app).
+
+## Answer the questions in the command
+
+Each question has a *flag*, a word starting with `--` that answers it before it is asked. Press a key to run the command three ways.
+
+<CliTerminal />
+
+With npm, everything after a lone `--` goes to the CLI. Without it, npm reads the flags as its own and stops with an error, so the CLI never starts.
+
+From a script or a coding agent, where nobody is there to answer, pass `--yes`. It takes the default for every question you leave out:
+
+```bash title="Terminal"
+npm create markless@latest my-app -- --yes --starter app --no-git
+```
 
 ## Every option
 
-| Option | Default | What it does |
+Each option answers one question, so the CLI skips it.
+
+```txt title="Usage"
+create-markless <target> [options]
+```
+
+| Option | Answers | Default |
 | --- | --- | --- |
-| `--yes`, `-y` | off | Asks nothing and takes every default. Needs a `<target>`. |
-| `--starter <name>` | `minimal` | The starter to copy: `minimal`, `app`, `docs` or `full-stack`. |
-| `--format <name>` | `node` | A `package.json` set up for `node` or `bun`. |
-| `--editor <name>` | your terminal's editor, else `vscode` | Which settings folder to write: `vscode`, `zed` or `none`. |
-| `--agents <list>` | the agent running it, if any | Comma-separated `claude-code`, `codex`, `gemini-cli`, `github-copilot`, or `none`. |
-| `--no-install` | install | Skips the package manager's `install`. `--install` forces it. |
-| `--no-git` | `git init` | Skips `git init`. `--git` forces it. |
-| `--workspace` | kept separate | Joins the app to a workspace around the folder. `--no-workspace` keeps it out. |
-| `--force` | off | Writes into a folder that isn't empty. |
-| `--help`, `-h` | | Prints the usage and options. |
-| `--version`, `-v` | | Prints the CLI's version. |
+| `<target>` | What should we call it? The folder to create. | `my-markless-app` |
+| `--starter <name>` | What are you building today? `minimal`, `app`, `docs` or `full-stack`. | `minimal` |
+| `--format <name>` | Where should it run? `node` or `bun`. | `node` |
+| `--editor <name>` | Which editor do you use? Writes that editor's settings folder: `vscode`, `zed` or `none`. | your terminal's editor, else `vscode` |
+| `--agents <list>` | Add Markless to your agents? A comma-separated list of `claude-code`, `codex`, `gemini-cli`, `github-copilot`, or `none`. | the agent running it, if any |
+| `--no-install` | Install dependencies now? `--install` says yes. | install |
+| `--no-git` | Initialize git? `--git` says yes. | `git init` |
+| `--workspace` | How should my-app be installed? Asked only when the folder sits inside a repo that holds several packages (a *workspace*). `--no-workspace` keeps the app out of it. | kept out |
+| `--yes`, `-y` | Every question you leave out, and the last one, "Ready to create?". Needs a `<target>`. | off |
+| `--force` | None. Writes into a folder that isn't empty. | off |
+| `--help`, `-h` | None. Prints the usage and options. | |
+| `--version`, `-v` | None. Prints the CLI's version. | |
 
 Options take a value as `--starter app` or `--starter=app`. An unknown option stops the CLI, and a value it doesn't know gets an error naming the choices.
 
-## Every prompt has an option
-
-A *flag* is a word starting with `--` that answers a prompt before it's asked. The figure runs `npm create markless@latest my-app -- --yes --starter app --no-git`. Press the terminal to run it bare, then press a flag; tear off the `--` and try again:
-
-<SessionFigure />
-
-| Prompt | Answers | Option |
-| --- | --- | --- |
-| What are you building today? | Learn Markless, Build an app, Write docs or Full-stack app | `--starter` |
-| What should we call it? | a folder name, `my-markless-app` by default | `<target>` |
-| Where should it run? | Node, Bun | `--format` |
-| Which editor do you use? | VS Code, Zed, Other | `--editor` |
-| Add Markless to your agents? | the agents found on this machine | `--agents` |
-| Install dependencies now? | Yes, No | `--install`, `--no-install` |
-| Initialize git? | Yes, No | `--git`, `--no-git` |
-| Ready to create? | Create app, Cancel | `--yes` skips it |
-
-Inside an existing workspace it also asks "How should my-app be installed?", which `--workspace` or `--no-workspace` answers. In CI, or from a coding agent, pass every answer at once:
-
-```bash title="Terminal"
-npm create markless@latest my-app -- --yes --starter app \
-  --format node --editor none --agents none --no-git
-```
-
-With npm, everything after **`--`** goes to the CLI. Without it, npm reads `--yes` as its own option and stops on flags it doesn't know.
-
 ## Each starter's files
 
-Every starter is an app with pages, built on `@markless/router` and Nitro. Each also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` or `.zed/` for the editor you pick. `tsconfig.json` type-checks the files and folders the starter writes, and nothing it doesn't.
+Every starter is an app with pages, built on `@markless/router` and Nitro.
 
-```txt title="minimal"
-document.tsrx
-pages/index.tsrx
-```
+<DefList items={[
+	{ term: 'minimal', on: 'Learn Markless', text: '`document.tsrx` and `pages/index.tsrx`, a page with a counter button.' },
+	{ term: 'app', on: 'Build an app', text: 'The same, plus `pages/404.tsrx` and `pages/500.tsrx`.' },
+	{ term: 'full-stack', on: 'Full-stack app', text: 'The same as `app`, plus `api/health.ts`, `middleware/request.ts` and `test/health.test.ts`.' },
+	{ term: 'docs', on: 'Write docs', text: '`document.tsrx`, three MDX pages (`pages/index.mdx`, `pages/docs/index.mdx` and `pages/docs/[...slug].mdx`), and `Article.tsrx` and `Nav.tsrx` under `components/docs/`.' },
+]} />
 
-```txt title="app"
-document.tsrx
-pages/index.tsrx
-pages/404.tsrx
-pages/500.tsrx
-```
-
-```txt title="full-stack"
-document.tsrx
-pages/index.tsrx, pages/404.tsrx, pages/500.tsrx
-api/health.ts
-middleware/request.ts
-```
-
-```txt title="docs"
-document.tsrx
-pages/index.mdx
-pages/docs/index.mdx
-pages/docs/[...slug].mdx
-components/docs/Article.tsrx
-components/docs/Nav.tsrx
-```
+Every starter also gets `package.json`, `tsconfig.json`, `vite.config.ts`, `README.md`, `.gitignore`, `public/` and `scripts/route-types.mjs`, plus `.vscode/` or `.zed/` for the editor you pick.
 
 ## A new app's scripts
 
@@ -104,17 +80,17 @@ components/docs/Nav.tsrx
 | `dev` | `vp dev` | Starts the dev server on `http://localhost:3000`. |
 | `build` | `vp build` | Builds the app and its server into `.output/`. |
 | `preview` | `vp preview` | Serves the build. |
-| `check` | `vp check && vp run typecheck` | Checks formatting and lint, then runs `typecheck`. |
+| `check` | `vp check && vp run typecheck` | Checks formatting and lint, then type-checks `.ts` and `.tsrx` files. |
 | `fmt` | `vp fmt` | Formats the code. |
-| `test` | `vp test` | Runs Vitest. |
-| `typecheck` | `node scripts/route-types.mjs && tsc --runExternalCode` | Writes the route types, then type-checks every `.ts` and `.tsrx` file with TypeScript 7.1. `--runExternalCode` lets TypeScript run `@tsrx/content-mapper`, which reads `.tsrx`. |
+| `test` | `vp test run` | Runs Vitest. |
 
 `vp` is the Vite+ command line, so run `vp build`, not `vite build`. `node .output/server/index.mjs` runs the built server and reads the `PORT` variable.
 
 ## Exit codes and the environment
 
 - **Exit code 0:** the app was created, or you pressed Ctrl+C at a prompt.
-- **Exit code 1:** anything else. The CLI prints one line saying why: a Node.js it can't run on (it needs 22.22+, 24.11+ or 26+), an unknown option, a folder that isn't empty, a failed `install` or `git init`, or choosing Cancel.
+- **Exit code 1:** anything else, with one line saying why. An unknown option, a folder that isn't empty, a failed `install` or `git init`, and choosing Cancel all end here.
+- **Node.js:** the CLI needs 22.22+, 24.11+ or 26+, and stops with exit code 1 on any other.
 - **`npm_config_user_agent`:** the package manager that ran the CLI sets it. It decides which one installs the app.
 - **`TERM_PROGRAM`:** `vscode` or `zed` picks the default editor.
 
@@ -125,7 +101,9 @@ components/docs/Nav.tsrx
 - **Yarn:** `yarn create markless my-app --yes`.
 - **Bun:** `bun create markless my-app --yes`. Add `--format bun` for a Bun app.
 
-Whichever one runs the CLI also installs the app. Run with `--yes` inside a workspace, the app stays out unless you pass `--workspace`. Bun and Yarn 1 can't install a member of their own workspace on its own, so if you keep a declared member out, the CLI skips the install and says so.
+Whichever one runs the CLI also installs the app. Only npm needs the `--`.
+
+Inside a workspace, a run with `--yes` keeps the app out of it unless you pass `--workspace`. Bun and Yarn 1 can't install one member of their own workspace by itself, so when you keep a declared member out, the CLI skips the install and says so.
 
 ## Coding agents
 
@@ -133,4 +111,8 @@ Whichever one runs the CLI also installs the app. Run with `--yes` inside a work
 
 <MarkedList items="claude:Claude Code|codex:Codex|gemini:Gemini CLI|copilot:GitHub Copilot" />
 
-Cursor's rules apply to every project, so the CLI doesn't write one.
+Cursor's rules apply to every project, so the CLI doesn't write one. To add or remove the skill files later, without making an app, run the `agents` command:
+
+```txt title="Usage"
+create-markless agents <add|remove> [--agents <list|none>]
+```

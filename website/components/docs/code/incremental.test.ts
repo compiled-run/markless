@@ -11,20 +11,23 @@ import {
 	firstDifference,
 	withFile,
 } from './incremental-corpus.ts';
+import { isTrialPage } from '../../../tooling/docs-pages.ts';
 import { nodeSourceHost } from './node-sources.ts';
 
 // On disk, so the bundler's own file reads see the block's files as they do in the compile worker.
 const folder = join(realpathSync(mkdtempSync(join(tmpdir(), 'markless-code-'))), 'code');
+const shipped = corpus.filter((block) => !isTrialPage(block.name));
+const trial = corpus.filter((block) => isTrialPage(block.name));
 
 describe('incremental compiles', () => {
-	it('covers every <Code> block on the site', () => {
-		expect(corpus.length).toBeGreaterThan(20);
-		expect(corpus.filter((block) => block.files.length > 1).length).toBeGreaterThan(0);
-		for (const block of corpus)
+	it('covers every <Code> block on a shipped page', () => {
+		expect(shipped.length).toBeGreaterThan(20);
+		expect(shipped.filter((block) => block.files.length > 1).length).toBeGreaterThan(0);
+		for (const block of shipped)
 			expect(editSteps(block).length, `${block.name} gets no edit`).toBeGreaterThan(4);
 	});
 
-	it.each(corpus.map((block) => [block.name, block] as const))(
+	it.each(shipped.map((block) => [block.name, block] as const))(
 		'%s builds what a cold build builds after every edit',
 		async (_name, block) => {
 			const compiler = createBlockCompiler(nodeSourceHost(folder), BUILD_ID);
@@ -123,8 +126,28 @@ export default function Card() @{
 		expect(mismatches).toEqual([]);
 	}, 120_000);
 
+	it('builds a page again when an edit to a .ts its child imports drops the page\'s resolver', async () => {
+		const files = (steps: string) => [
+			{ name: 'pages/manual/[...rest].tsrx', code: "import Binder from '../../binder.tsrx';\n\nexport default function Manual({ params }: { params: { rest: string } }) @{\n\t<Binder rest={params.rest} />\n}\n" },
+			{
+				name: 'binder.tsrx',
+				code: "import { state } from '@markless/core';\nimport { steps } from './manual.ts';\n\nexport default function Binder({ rest }: { rest: string }) @{\n\tlet at = state(0);\n\t<button onClick={() => at++}>{rest} {steps[at]}</button>\n}\n",
+			},
+			{ name: 'manual.ts', code: `export const steps = ${steps};\n` },
+		];
+		const compiler = createBlockCompiler(nodeSourceHost(folder), BUILD_ID);
+		const mismatches: string[] = [];
+		for (const [index, steps] of ["['knobs']", "['knobs', 'feet']"].entries()) {
+			const step = files(steps);
+			const incremental = await compiler.compile(step);
+			const difference = firstDifference(incremental, await compileFiles(step, BUILD_ID, nodeSourceHost(folder)));
+			if (difference) mismatches.push(`step ${index}: ${difference}`);
+		}
+		expect(mismatches).toEqual([]);
+	}, 120_000);
+
 	it('transforms only the edited file and what Markless invalidation names', async () => {
-		const reaches = corpus.filter((block) =>
+		const reaches = shipped.filter((block) =>
 			block.files.some((file) => file.code.includes('@markless/ui')),
 		);
 		expect(reaches.length).toBeGreaterThan(0);
@@ -151,5 +174,20 @@ export default function Card() @{
 			expect(transformed.length, block.name).toBeGreaterThan(0);
 			expect(transformed.length, block.name).toBeLessThan(cold);
 		}
+	}, 120_000);
+});
+
+describe('trial pages', () => {
+	it.runIf(trial.length > 0)('build every <Code> block cold to modules or diagnostics', async () => {
+		const failures: string[] = [];
+		for (const block of trial) {
+			try {
+				const outcome = await compileFiles(block.files, BUILD_ID, nodeSourceHost(folder));
+				if (!outcome.ok && outcome.diagnostics.length === 0) failures.push(`${block.name}: no modules and no diagnostics`);
+			} catch (error) {
+				failures.push(`${block.name}: ${String(error)}`);
+			}
+		}
+		expect(failures).toEqual([]);
 	}, 120_000);
 });

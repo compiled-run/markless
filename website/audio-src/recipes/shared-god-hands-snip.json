@@ -1,0 +1,60 @@
+{
+	"event": "shared-god-hands-snip",
+	"range": [
+		120,
+		250
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The crab pinches a toe: a real quick snip, like small scissors",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/390169.mp3@225+160",
+						"freesound/390169.mp3@545+170",
+						"freesound/390169.mp3@880+190"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 200
+						},
+						{
+							"type": "lowpass",
+							"freq": 14000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								8,
+								1
+							],
+							[
+								50,
+								0.9
+							],
+							[
+								170,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

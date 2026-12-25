@@ -1,56 +1,33 @@
-// The dev overlay a Markless app shows for a list with no key, beside the file: add the key and the overlay clears to the list; key by index and the editor warns instead, quiet only with a markless-allow reason.
+// The dev overlay a Markless app shows for a list with no key, beside the file: add the key and the overlay clears to the list.
 import { computed, state } from '@markless/core';
 import InkScreen from '../ink/ink-screen.tsrx';
-import { ALLOW, ERROR, FOR, ITEMS, WARN } from './overlay.ts';
+import { ERROR, FOR, ITEMS } from './overlay.ts';
 
 export default function OverlayFigure() @{
-	let key = state('none');
-	let allow = state('');
+	let isKeyed = state(false);
 	let said = state('');
-	let tip = state('');
-	const header = computed(() => (key === 'keyed' ? FOR.keyed : key === 'index' ? FOR.index : FOR.none));
-	const comment = computed(() => (key === 'index' ? (allow === 'reason' ? ALLOW.reason : allow === 'bare' ? ALLOW.bare : '') : ''));
-	const broken = computed(() => key === 'none');
-	const warning = computed(() => (key !== 'index' ? '' : allow === 'reason' ? '' : allow === 'bare' ? 'bare' : 'index'));
-	const headerClass = computed(() => (key === 'none' ? 'src hot error' : warning === 'index' ? 'src hot warn' : 'src hot'));
-	const commentClass = computed(() => (comment === '' ? 'src comment gone' : warning === 'bare' ? 'src comment warn' : 'src comment'));
-	const pageClass = computed(() => (broken ? 'page broken' : 'page fine'));
-	const problems = computed(() => (warning === 'index' ? '⚠ ' + WARN.index.code + ': ' + WARN.index.message : warning === 'bare' ? '⚠ ' + WARN.reason.code + ': ' + WARN.reason.message + '  ·  ⚠ ' + WARN.index.code : key === 'index' ? 'No problems: the warning is silenced, with a reason.' : key === 'keyed' ? 'No problems.' : '✕ ' + ERROR.code));
-	const problemsClass = computed(() => (warning !== '' ? 'problems warn' : key === 'none' ? 'problems error' : 'problems ok'));
-	const commentText = computed(() => '\t\t\t' + comment);
-	const hidden = computed(() => (broken ? 'false' : 'true'));
-	const editNone = computed(() => (key === 'none' ? 'edit on' : 'edit'));
-	const editKeyed = computed(() => (key === 'keyed' ? 'edit on' : 'edit'));
-	const editIndex = computed(() => (key === 'index' ? 'edit on' : 'edit'));
-	const editAllow = computed(() => (allow === '' ? 'edit' : 'edit on'));
-	const caption = computed(() => (tip === '' ? 'Edit the @for line, or hover the error code.' : tip));
-	const n8 = computed(() => (comment === '' ? '8' : '9'));
+	const header = computed(() => (isKeyed ? FOR.keyed : FOR.none));
+	const headerClass = computed(() => (isKeyed ? 'src hot' : 'src hot error'));
+	const pageClass = computed(() => (isKeyed ? 'page fine' : 'page broken'));
+	const problems = computed(() => (isKeyed ? 'No problems.' : '✕ ' + ERROR.code));
+	const problemsClass = computed(() => (isKeyed ? 'problems ok' : 'problems error'));
+	const hidden = computed(() => (isKeyed ? 'true' : 'false'));
+	const linkTab = computed(() => (isKeyed ? -1 : 0));
+	const editNone = computed(() => (isKeyed ? 'edit' : 'edit on'));
+	const editKeyed = computed(() => (isKeyed ? 'edit on' : 'edit'));
 
-	const setKey = (to: string) => {
-		if (to !== 'index') allow = '';
-		key = to;
-		said = to === 'keyed' ? 'Added ; key item. The overlay is gone and the list renders.' : to === 'index' ? 'Keyed by index. The page renders, and the editor warns: ' + WARN.index.code + '.' : 'No key. The page shows the ' + ERROR.code + ' overlay.';
-	};
-	const cycleAllow = () => {
-		if (key !== 'index') setKey('index');
-		allow = allow === '' ? 'reason' : allow === 'reason' ? 'bare' : '';
-		said = allow === 'reason' ? 'markless-allow with a reason: the warning is silenced.' : allow === 'bare' ? 'markless-allow with no reason: ' + WARN.reason.code + ', and the warning stays.' : 'The comment is gone; the warning is back.';
+	const setKeyed = (to: boolean) => {
+		isKeyed = to;
+		said = to ? 'Added ; key item. The overlay is gone and the list shows.' : 'No key. The page shows the ' + ERROR.code + ' overlay.';
 	};
 
 	<figure
 		class="overlay-toy"
 		tabindex={0}
-		aria-label="A list file beside its page in the dev server. Press 1 for no key, 2 for key item, 3 for key by index, A to cycle a markless-allow comment. Escape resets."
+		aria-label="A list file beside its page in the dev server. Press 1 for no key, 2 to add the key."
 		onKeyDown={(event) => {
-			if (event.key === '1') setKey('none');
-			else if (event.key === '2') setKey('keyed');
-			else if (event.key === '3') setKey('index');
-			else if (event.key === 'a' || event.key === 'A') cycleAllow();
-			else if (event.key === 'Escape') {
-				key = 'none';
-				allow = '';
-				said = 'Back to the list with no key.';
-			}
+			if (event.key === '1') setKeyed(false);
+			else if (event.key === '2') setKeyed(true);
 		}}
 	>
 		<InkScreen url="pages/list.tsrx" label="The list file">
@@ -63,12 +40,8 @@ export default function OverlayFigure() @{
 					<span class="n">7</span>
 					{'\t\t<ul>'}
 				</p>
-				<p class={commentClass}>
-					<span class="n">8</span>
-					{commentText}
-				</p>
 				<p class={headerClass}>
-					<span class="n">{n8}</span>
+					<span class="n">8</span>
 					{'\t\t\t'}
 					<span class="code">{header}</span>
 				</p>
@@ -78,17 +51,11 @@ export default function OverlayFigure() @{
 				</p>
 				<p class={problemsClass}>{problems}</p>
 				<p class="edits" role="group" aria-label="Edit the @for line">
-					<button type="button" class={editNone} onClick={() => setKey('none')}>
-						no key
+					<button type="button" class={editNone} aria-pressed={isKeyed ? 'false' : 'true'} onClick={() => setKeyed(false)}>
+						No key
 					</button>
-					<button type="button" class={editKeyed} onClick={() => setKey('keyed')}>
-						; key item
-					</button>
-					<button type="button" class={editIndex} onClick={() => setKey('index')}>
-						; index i; key i
-					</button>
-					<button type="button" class={editAllow} onClick={() => cycleAllow()}>
-						markless-allow
+					<button type="button" class={editKeyed} aria-pressed={isKeyed ? 'true' : 'false'} onClick={() => setKeyed(true)}>
+						Add key
 					</button>
 				</p>
 			</div>
@@ -103,17 +70,7 @@ export default function OverlayFigure() @{
 				</div>
 				<div class="dev-overlay" aria-hidden={hidden}>
 					<div class="panel">
-						<span
-							class="badge"
-							onPointerEnter={() => {
-								tip = ERROR.docs;
-							}}
-							onPointerLeave={() => {
-								tip = '';
-							}}
-						>
-							{ERROR.code}
-						</span>
+						<span class="badge">{ERROR.code}</span>
 						<p class="h1">{ERROR.message}</p>
 						<p class="location">{ERROR.location}</p>
 						<p class="h2">Why</p>
@@ -121,12 +78,11 @@ export default function OverlayFigure() @{
 						<p class="h2">Suggested fix</p>
 						<p class="p">{ERROR.fix}</p>
 						<pre class="frame">{ERROR.frame}</pre>
-						<a class="docs" href="/errors/MARKLESS_REPEAT_KEY_REQUIRED">Read {ERROR.code} documentation</a>
+						<a class="docs" href="/errors/MARKLESS_REPEAT_KEY_REQUIRED" tabindex={linkTab}>Read {ERROR.code} documentation</a>
 					</div>
 				</div>
 			</div>
 		</InkScreen>
-		<p class="caption">{caption}</p>
 		<p class="sr" aria-live="polite">{said}</p>
 		<style>
 			.overlay-toy {
@@ -164,27 +120,9 @@ export default function OverlayFigure() @{
 				opacity: 0.45;
 			}
 
-			.comment {
-				opacity: 0.7;
-			}
-
-			.comment.gone {
-				display: none;
-			}
-
 			.error .code {
 				text-decoration: underline wavy #cb2431;
 				text-underline-offset: 4px;
-			}
-
-			.warn .code,
-			.comment.warn {
-				text-decoration: underline wavy oklch(70% 0.14 75);
-				text-underline-offset: 4px;
-			}
-
-			.src:hover {
-				background: color-mix(in oklch, var(--yellow) 25%, transparent);
 			}
 
 			.problems {
@@ -198,10 +136,6 @@ export default function OverlayFigure() @{
 
 			.problems.error {
 				color: #cb2431;
-			}
-
-			.problems.warn {
-				color: oklch(55% 0.13 70);
 			}
 
 			.problems.ok {
@@ -225,12 +159,11 @@ export default function OverlayFigure() @{
 				font-size: 0.78rem;
 				cursor: pointer;
 				box-shadow: 1px 2px 0 currentColor;
-				transition: background 160ms ease, transform 120ms ease;
+				transition: background 160ms ease;
 			}
 
 			.edit:hover {
 				background: color-mix(in oklch, var(--pink) 25%, transparent);
-				transform: translateY(-1px);
 			}
 
 			.edit.on {
@@ -298,15 +231,6 @@ export default function OverlayFigure() @{
 				background: color-mix(in srgb, #c9362b 14%, white);
 				color: #c9362b;
 				font: 600 0.7rem ui-monospace, monospace;
-				cursor: help;
-			}
-
-			.caption {
-				margin: 0.2rem 0.4rem 0;
-				min-height: 1.5em;
-				font-family: var(--font-mono);
-				font-size: 0.85rem;
-				opacity: 0.8;
 			}
 
 			.h1 {
@@ -359,15 +283,6 @@ export default function OverlayFigure() @{
 
 				.problems.error {
 					color: var(--figure-error);
-				}
-
-				.problems.warn {
-					color: oklch(80% 0.12 75);
-				}
-
-				.src:hover {
-					background: color-mix(in srgb, var(--yellow) 25%, var(--cream));
-					color: var(--on-accent);
 				}
 
 				.edit:hover {

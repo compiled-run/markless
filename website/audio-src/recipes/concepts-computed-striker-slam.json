@@ -1,0 +1,61 @@
+{
+	"event": "concepts-computed-striker-slam",
+	"range": [
+		60,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Mallet on the pad: a real heavy punch thump, the wooden mallet landing on the striker's rubber pad, about 450 ms; fired 115 ms after the release, when the mallet reaches the pad",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactPunch_heavy_000.ogg",
+						"impact/impactPunch_heavy_001.ogg",
+						"impact/impactPunch_heavy_002.ogg"
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 500
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		},
+		{
+			"take": "b",
+			"says": "Wood knock: a Kenney heavy wood hit, the mallet head itself, drier and shorter, about 250 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_heavy_000.ogg",
+						"impact/impactWood_heavy_001.ogg",
+						"impact/impactWood_heavy_002.ogg"
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 300
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

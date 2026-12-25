@@ -1,11 +1,11 @@
 import PageMeta from '../../components/page-meta.tsrx';
 import Subtitle from '../../components/docs/subtitle.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
+import Collapsible from '../../components/docs/collapsible.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
 import PrintoutAnatomy from '../../components/figures/reading/printout-anatomy.tsrx';
-import SketchAnatomy from '../../components/figures/reading/sketch-anatomy.tsrx';
-import BlocksDemo from '../../components/figures/reading/blocks-demo.tsrx';
+import ReadingExamples from '../../components/figures/reading/examples.tsrx';
+import StencilAnatomy from '../../components/figures/stencil/stencil-anatomy.tsrx';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,6 +15,8 @@ import BlocksDemo from '../../components/figures/reading/blocks-demo.tsrx';
 <PageMeta time="5 min" assumes="nothing" />
 
 <Subtitle text="Every .tsrx file is made of two things: values and instructions." terms="values instructions" />
+
+<ReadingExamples />
 
 ```tsrx title="guest-list.tsrx"
 import { state } from '@markless/core';
@@ -26,38 +28,43 @@ export default function GuestList() @{
 }
 ```
 
-`{ }` holds a **value**: `{guests.length}` becomes `2`. `@{ }` holds **instructions**: they run top to bottom, and the last one is what shows up.
+`{ }` holds a **value**: `{guests.length}` becomes `2`. `@{ }` holds **instructions**: some lines of setup, then the element to show.
 
-## Mark up a whole file
+## Point at a line
 
-Here's a fuller guest list, printed and marked up: yellow for every value, a bracket for the instructions. Press it to watch the marks go on again.
+Hover any line of this file, or tap it. It shows whether the line is a value or an instruction, and what it puts on the page.
 
 <PrintoutAnatomy />
 
 ## `{ }` holds a value
 
-A value is an *expression*: anything that produces a result. If it fits after `let x =`, it's an expression. One per pair of braces, and it can go:
+A value is an *expression*: anything that produces a result. Whatever fits after `let x =` is one. Each pair of braces holds one.
 
-- in text: `<p>{name}</p>`
-- in an attribute: `class={name === 'Ada' ? 'host' : ''}`
-- as a handler: `onClick={clear}`
+Whatever you write between the braces, the page shows its result. Step through four of them:
 
-<SketchAnatomy figure="values" />
+<StencilAnatomy motion="fan" />
 
-<Code steps={[{ label: 'Click RSVP. All three values change.', shows: 'See you there' }, { label: "Change `'Coming?'` to `'Are you in?'`.", source: 'Are you in?' }]}>
+### Text, attributes and handlers
+
+Braces go in three places: in text, in an attribute, and as a handler. The playground below is a party invitation with an RSVP button that uses all three.
+
+Its button says Going once you've pressed it, and RSVP before that.
+
+<Code steps={[{ label: 'Click RSVP. All three values change: the heading, the button’s class and its label. Grandalf lights up, because the stylesheet looks for the `yes` class.', shows: 'See you there' }, { label: "Change `'Coming?'` to `'Are you in?'`.", source: 'Are you in?' }]}>
 ```tsrx title="rsvp.tsrx"
 import { state } from '@markless/core';
 
 export default function Rsvp() @{
 	let going = state(false);
 
-	<section>
-		<style>
-			.yes {
-				font-weight: bold;
-			}
-		</style>
+	<section class="wizvite">
+		<img
+			src="/examples/ink/grandalf.svg"
+			alt=""
+		/>
 		<h2>{going ? 'See you there' : 'Coming?'}</h2>
+		<p>Grandalf’s party, 8pm.</p>
+		<p>He arrives precisely when he means to.</p>
 		<button
 			class={going ? 'yes' : 'maybe'}
 			onClick={() => (going = !going)}
@@ -67,50 +74,159 @@ export default function Rsvp() @{
 	</section>
 }
 ```
-</Code>
+```css title="style.css"
+.wizvite {
+	position: relative;
+	display: grid;
+	justify-items: center;
+	gap: 0.3rem;
+	padding: 0.8rem;
+	border: 2px dashed;
+	border-radius: 12px;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+}
 
-<Callout
-	sprite="cross"
-	title="Which functions can I call in { }?"
-	text="Braces show plain reads, maths, method calls and your own functions, like {guests.length}, {name.toUpperCase()} or {format(guest)}. A function held in a let, which could be swapped for another, stops the build with MARKLESS_TEMPLATE_EXPRESSION_UNSUPPORTED. Declare it with const or function instead."
-/>
+.wizvite img {
+	width: 6rem;
+}
 
-## `@{ }` holds instructions, run top to bottom
+.wizvite h2,
+.wizvite p {
+	margin: 0;
+}
 
-An instruction is a *statement*: a line that runs, like `let guests = state([])` or `@if (…) { … }`. Most hold a value, such as [`state([])`](/concepts/state) or [`computed(() => …)`](/concepts/computed).
+.wizvite p + p {
+	font-size: 0.85rem;
+}
 
-<SketchAnatomy figure="steps" />
+.wizvite button {
+	min-width: 8rem;
+	margin-top: 0.4rem;
+	padding: 0.4em 1em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
 
-- Statements first, then one element. No `return`.
-- Several elements? Wrap them in `<>` and `</>`.
-- Need a few more steps among the elements? Open another `@{ }`.
-
-<Code note="After </section>, add <p>See you!</p> and read the build error. Then wrap both in <> and </>.">
-```tsrx title="party.tsrx"
-export default function Party() @{
-	const guests = ['Ada', 'Grace', 'Linus'];
-	const host = guests[0];
-
-	<section>
-		<p>Hosted by {host}</p>
-		@{
-			const others = guests.length - 1;
-			<p>Plus {others} guests</p>
-		}
-	</section>
+.wizvite:has(.yes) img {
+	content: url(/examples/ink/reading-wave.svg);
 }
 ```
 </Code>
 
-- Two elements at the end, or a statement after the element, stops the build with `MARKLESS_PARSE_ERROR`.
+## `@{ }` holds instructions, run top to bottom
+
+An instruction is a *statement*: a line that does something. It makes a variable, defines a function, or decides what to show.
+
+The setup lines come first and the element comes last.
+
+The playground below keeps its guest list in a plain `guests.ts` file and imports it. Inside its `<section>`, a second `@{ }` adds a few more setup lines right where they're needed.
+
+<Code steps={[{ label: 'Press Ring the bell three times. Each ring lets one more guest in; the inner `@{ }` works out who came last, and Grandalf is the last to arrive.', shows: 'Grandalf is here. Guests: 3' }, { label: 'Try breaking it: after `</section>`, add `<p>See you!</p>`. Two elements at the end stop the build.', fails: 'MARKLESS_BLOCK_SIBLING_NODES' }, { label: 'Fix it: wrap both in `<>` and `</>`.', source: '</>' }]}>
+```tsrx title="party.tsrx"
+import { state } from '@markless/core';
+import { nextGuest } from './guests.ts';
+
+export default function Party() @{
+	let guests = state(['Frodough']);
+	const host = guests[0];
+
+	function ring() {
+		const next = nextGuest(guests.length);
+		if (next) guests = [...guests, next];
+	}
+
+	<section class="doorway">
+		<p>Hosted by {host}</p>
+		@{
+			const others = guests.length - 1;
+			const last = guests[others];
+			const who = last.toLowerCase();
+			const face = '/examples/ink/' + who;
+			<p class="door">
+				<img src={face + '.svg'} alt="" />
+				{last} is here. Guests: {others}
+			</p>
+		}
+		<button onClick={ring}>Ring the bell</button>
+	</section>
+}
+```
+```ts title="guests.ts"
+const LATE = ['Linus', 'Smeagle', 'Grandalf'];
+
+// Who rings next, once `count` guests are in.
+export function nextGuest(
+	count: number,
+): string | undefined {
+	return LATE[count - 1];
+}
+```
+```css title="style.css"
+.doorway {
+	display: grid;
+	gap: 0.6rem;
+	font-family: 'Shantell Sans', sans-serif;
+}
+
+.doorway p {
+	margin: 0;
+}
+
+.doorway .door {
+	position: relative;
+	margin: 0 auto;
+	width: 9.9rem;
+	padding-top: 9rem;
+	background: url(/examples/ink/reading-door.svg)
+		top / 9.9rem 8.85rem no-repeat;
+	font-weight: 700;
+	text-align: center;
+}
+
+/* Whoever came last fills the round doorway. */
+.doorway img {
+	position: absolute;
+	top: 3.96rem;
+	left: 2.11rem;
+	width: 3.96rem;
+	height: 3.96rem;
+	border-radius: 50%;
+	object-fit: cover;
+	object-position: top;
+}
+
+.doorway button {
+	padding: 0.5em;
+	border: 2px solid;
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+```
+</Code>
+
+<Collapsible sprite="balance" summary="How is this different from JSX?">
+
+In JSX a component returns its markup. Anything that isn't a value, like an `if` or a loop, has to sit above the `return`, or be rewritten as a ternary and a `.map()`.
+
+Here the markup is written straight in the body, with no `return`, and `@if` and `@for` go right among the elements.
+
+</Collapsible>
+
+- [Two elements at the end](/errors/MARKLESS_BLOCK_SIBLING_NODES) stop the build. So does [a statement after the element](/errors/MARKLESS_PARSE_ERROR).
 - A nested `@{ }` doesn't work straight inside a top-level `<>` yet.
-- Already use TypeScript? It works here too.
 
 ## Blocks that start with @
 
-A line that starts with `@` decides what the page shows. Press Add and Clear:
+A line that starts with `@` decides what the page shows. The file above has two of them. Each kind has its own page:
 
-<BlocksDemo />
-
-- An `@if` or `@switch` can't sit inside another `@if` yet.
-- A `const` at the top of an `@try` body doesn't work yet.
+- `@if` and `@switch` show one thing or another: [Conditionals](/concepts/conditionals)
+- `@for` repeats an element once for every item in a list: [Lists](/concepts/lists)
+- `@try` waits for a slow value: [Async](/concepts/async)

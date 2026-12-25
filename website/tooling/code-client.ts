@@ -12,7 +12,9 @@ import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
 import type { CodePrefetchManifest } from '../components/docs/code/prefetch.ts';
 import { codePrefetchManifest, type PrefetchBundle } from './code-prefetch.ts';
-import { BRAND_FONT_PRELOADS, brandFontMode, type BrandFontMode } from './brand-font.ts';
+import { BRAND_FONT_FACES, brandFontMode, type BrandFontMode } from './brand-font.ts';
+import { INK_PALETTE } from '../components/docs/code/ink-paths.ts';
+import { asset } from '../site-base.ts';
 
 const RUNTIME_SOURCES_SCRIPT = fileURLToPath(new URL('./code-runtime-sources.ts', import.meta.url));
 
@@ -56,19 +58,23 @@ export const CODE_PREFETCH_FILE = '_code-prefetch.json';
 const EMPTY_MANIFEST: CodePrefetchManifest = { session: [], live: [], cache: [], blocks: {} };
 const FONT_DIR = fileURLToPath(new URL('../styles/fonts/', import.meta.url));
 const BODY_FONT = 'ShantellSans-latin-variable.woff2';
-/** Each font file the frame loads, by file name, at the URL it is served from. */
+const CODE_FONT = 'Recursive-upright-300-800.woff2';
 type FrameFonts = Readonly<Record<string, string>>;
 
 function frameFontFiles(mode: BrandFontMode): readonly string[] {
-	return mode === 'brand' ? [BODY_FONT, ...BRAND_FONT_PRELOADS] : [BODY_FONT];
+	const brand = mode === 'brand' ? BRAND_FONT_FACES.map(({ woff2 }) => woff2) : [];
+	return [BODY_FONT, ...brand, CODE_FONT];
 }
 
-function frameBrandFaces(fonts: FrameFonts): string {
-	const [regular, bold] = BRAND_FONT_PRELOADS.map((file) => fonts[file]);
-	if (!regular || !bold)
-		return `@font-face{font-family:'Joy Elia';font-weight:400 700;font-display:swap;src:url('${fonts[BODY_FONT]}') format('woff2')}`;
-	return `@font-face{font-family:'Joy Elia';font-weight:400;font-display:swap;src:url('${regular}') format('woff2')}@font-face{font-family:'Joy Elia';font-weight:700;font-display:swap;src:url('${bold}') format('woff2')}`;
+function frameFontFaces(fonts: FrameFonts): string {
+	const face = (family: string, weight: string, url: string | undefined) =>
+		`@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url('${url}') format('woff2')}`;
+	const brand = BRAND_FONT_FACES.every(({ woff2 }) => fonts[woff2])
+		? BRAND_FONT_FACES.map(({ weight, woff2 }) => face('Joy Elia', weight, fonts[woff2]))
+		: [face('Joy Elia', '400 700', fonts[BODY_FONT])];
+	return [face('Shantell Sans', '400 700', fonts[BODY_FONT]), ...brand, face('Recursive', '300 800', fonts[CODE_FONT])].join('');
 }
+
 const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	'node:fs': `${CODE_DIR}source-fs.ts`,
 	'node:fs/promises': `${CODE_DIR}source-fs.ts`,
@@ -112,7 +118,8 @@ export function codeFrameHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Code result</title>
-<style>@font-face{font-family:'Shantell Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('${fonts[BODY_FONT]}') format('woff2')}${frameBrandFaces(fonts)}html{background:transparent;color-scheme:light}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
+<style>${frameFontFaces(fonts)}html{background:transparent;color-scheme:light;overflow:clip;-webkit-tap-highlight-color:transparent}html.dark{color-scheme:dark}body{margin:0;color:CanvasText;font-family:system-ui,sans-serif}</style>
+<link rel="stylesheet" href="${asset(INK_PALETTE)}">
 ${preloads.map((href) => `<link rel="modulepreload" href="${href}">`).join('\n')}
 <script type="module" src="${script}"></script>
 </head>

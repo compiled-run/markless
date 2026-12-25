@@ -1,0 +1,45 @@
+{
+	"event": "contributing-ci-course-land",
+	"range": [
+		80,
+		260
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Landing from a jump: a real soft impact (Kenney), a little heavier than a step, as the commit's feet meet the ground",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactSoft_medium_000.ogg",
+						"impact/impactSoft_medium_001.ogg",
+						"impact/impactSoft_medium_003.ogg"
+					],
+					"trim": [
+						0,
+						200
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 190
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

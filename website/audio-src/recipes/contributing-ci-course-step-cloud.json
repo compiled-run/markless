@@ -1,0 +1,49 @@
+{
+	"event": "contributing-ci-course-step-cloud",
+	"range": [
+		60,
+		220
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A step on the cloud bank on GitHub: a real footstep in soft snow (Kenney), cut to 150 ms, softer and duller than the grass",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/footstep_snow_000.ogg",
+						"impact/footstep_snow_002.ogg",
+						"impact/footstep_snow_004.ogg"
+					],
+					"trim": [
+						0,
+						160
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						},
+						{
+							"type": "lowpass",
+							"freq": 5000
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 150
+					},
+					"gain": -2
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

@@ -1,4 +1,4 @@
-// The guest-list file the reading figures print and mark up, and what each figure's live region says.
+// The guest-list file the reading figure prints, the parts a reader can press, and what each press says.
 
 /** One printed line: how many indent steps it sits in, and its text. */
 export interface Line {
@@ -27,18 +27,79 @@ export const LINES: readonly Line[] = [
 /** The file as it is printed, with a tab per indent step, so a highlighter can colour it. */
 export const SOURCE = LINES.map((line) => '\t'.repeat(line.indent) + line.text).join('\n');
 
-/** Every `{ }` in the markup, as the text it highlights on its line. */
-export const VALUES: readonly { readonly line: number; readonly text: string }[] = [
-	{ line: 5, text: "{name === 'Ada' ? 'host' : ''}" },
-	{ line: 6, text: '{name}' },
-	{ line: 12, text: '{clear}' },
+export type Kind = 'value' | 'instruction' | 'element' | 'block';
+export type Guests = 'full' | 'empty';
+
+/** A part of the file the reader can press: the characters it covers on `line`, and for a bracket the last line it spans. */
+export interface Part {
+	readonly key: string;
+	readonly kind: Kind;
+	readonly line: number;
+	readonly text: string;
+	readonly to: number;
+	readonly name: string;
+}
+
+const whole = (line: number) => LINES[line]!.text;
+
+/** In reading order, so arrow keys walk the file top to bottom. */
+export const PARTS: readonly Part[] = [
+	{ key: 'guests', kind: 'instruction', line: 1, text: whole(1), to: 1, name: 'let guests = state(…)' },
+	{ key: 'clear', kind: 'instruction', line: 2, text: whole(2), to: 2, name: 'const clear = …' },
+	{ key: 'section', kind: 'element', line: 3, text: whole(3), to: 13, name: 'the <section> element' },
+	{ key: 'for', kind: 'block', line: 4, text: whole(4), to: 8, name: '@for' },
+	{ key: 'class', kind: 'value', line: 5, text: "{name === 'Ada' ? 'host' : ''}", to: 5, name: 'the class value' },
+	{ key: 'name', kind: 'value', line: 6, text: '{name}', to: 6, name: '{name}' },
+	{ key: 'if', kind: 'block', line: 9, text: whole(9), to: 11, name: '@if' },
+	{ key: 'onclick', kind: 'value', line: 12, text: '{clear}', to: 12, name: '{clear}' },
 ];
 
-/** The lines the `@{ }` body spans, first and last, by index into LINES. */
-export const BODY = { from: 1, to: 13 } as const;
+/** Every `{ }` in the markup, as the text it highlights on its line. */
+export const VALUES = PARTS.filter((part) => part.kind === 'value');
 
-export const flip = (beat: string) => (beat === 'odd' ? 'even' : 'odd');
-export const MARK_TOUR = ['mark', 'rest', 'rest'] as const;
+const SHOWS_NOTHING = 'runs, shows nothing';
+
+/** The hand note under the page for each part, while the list is full and once it is empty. */
+export const NOTES: Readonly<Record<string, Readonly<Record<Guests, string>>>> = {
+	guests: { full: SHOWS_NOTHING, empty: SHOWS_NOTHING },
+	clear: { full: SHOWS_NOTHING, empty: SHOWS_NOTHING },
+	section: { full: 'goes on the page', empty: 'goes on the page' },
+	for: { full: 'a row per guest', empty: 'no guests, no rows' },
+	class: { full: "value → 'host'", empty: 'no rows to fill' },
+	name: { full: 'value → Ada, Grace', empty: 'no rows to fill' },
+	if: { full: 'hidden: 2 guests', empty: 'shown: no guests' },
+	onclick: { full: 'value → on click', empty: 'value → on click' },
+};
+
+const RUNS = ' is an instruction: it runs, and puts nothing on the page.';
+
+const SAY: Readonly<Record<string, Readonly<Record<Guests, string>>>> = {
+	guests: { full: "let guests = state(['Ada', 'Grace'])" + RUNS, empty: "let guests = state(['Ada', 'Grace'])" + RUNS },
+	clear: { full: 'const clear = () => (guests = [])' + RUNS, empty: 'const clear = () => (guests = [])' + RUNS },
+	section: {
+		full: 'The section element ends the block, so it is what goes on the page.',
+		empty: 'The section element ends the block, so it is what goes on the page.',
+	},
+	for: { full: '@for decides what shows: one row for each guest, Ada and Grace.', empty: '@for decides what shows: there are no guests, so it draws no rows.' },
+	class: { full: "The class value is 'host' on Ada's row, so Ada is bold, and empty on Grace's.", empty: 'The class value fills each row, and there are no rows now.' },
+	name: { full: '{name} is a value: it fills each row with a name, Ada then Grace.', empty: '{name} is a value that fills each row, and there are no rows now.' },
+	if: { full: '@if decides what shows: No one yet appears only when the list is empty, so it is hidden.', empty: '@if decides what shows: the list is empty, so No one yet is showing.' },
+	onclick: { full: "{clear} is a value: the clear function, handed to the Clear button's click.", empty: "{clear} is a value: the clear function, handed to the Clear button's click." },
+};
+
+export const CLEARED = 'Clear ran, and guests is now empty: the @for draws no rows and the @if shows No one yet. Reload or press Escape to bring them back.';
+export const RELOADED = 'Reloaded: Ada and Grace are back.';
+
+/** The one sentence the live region says for a selection; empty when nothing is selected. */
+export const describePart = (key: string, guests: Guests) => SAY[key]?.[guests] ?? '';
+
+/** The part an arrow key moves to from `key`, wrapping at both ends; from nothing it starts at the first or last. */
+export function stepPart(key: string, by: 1 | -1): string {
+	const at = PARTS.findIndex((part) => part.key === key);
+	if (at === -1) return PARTS[by === 1 ? 0 : PARTS.length - 1]!.key;
+	return PARTS[(at + by + PARTS.length) % PARTS.length]!.key;
+}
+
 
 const GUESTS = ['Ada', 'Grace', 'Linus', 'Margaret', 'Alan', 'Barbara', 'Edsger', 'Frances'];
 
@@ -48,28 +109,3 @@ export const nextGuest = (going: readonly string[]) => GUESTS.find((name) => !go
 /** What the blocks demo's live region says after a press. */
 export const describeBlocks = (count: number) =>
 	count === 0 ? 'No guests. The @for draws no rows, and the @if line, No one yet, is shown.' : `${count} ${count === 1 ? 'guest' : 'guests'}. The @for draws ${count === 1 ? 'one row' : count + ' rows'}, and the @if line is hidden.`;
-
-export type Sketch = 'values' | 'steps';
-
-/** What each sketch shows, in plain words, for its caption and the live region. */
-export const SKETCH_SAID: Record<Sketch, string> = {
-	values:
-		"On the left, four lines of guest-list.tsrx on a paper slip, each pair of braces drawn as an empty socket. On the right, a sketched phone showing the list. Arrows carry each value to its spot: the class value lands as a bold, highlighted style on Ada's row labelled host, {name} lands as the names Ada and Grace, and {clear} lands on the Clear button as a pointing hand ready to click.",
-	steps:
-		'Three index cards, read top to bottom with numbers 1, 2 and 3: let guests, const clear, and the section element. Cards 1 and 2 leave nothing on the page. Card 3, the element, is lifted off the stack and placed on a sketched phone as what shows up: Ada, Grace and a Clear button.',
-};
-
-export const sketchOf = (name: string): Sketch => (name === 'steps' ? name : 'values');
-
-export function describeSketch(sketch: Sketch, touched: boolean): string {
-	if (!touched) return '';
-	return sketch === 'values' ? 'The values travel again from their sockets to the screen.' : 'The cards are read again, and the last one lands on the page.';
-}
-
-/** What the printout shows, in plain words: its screen-reader caption, and what the live region says after a replay. */
-export const SAID =
-	"Every pair of braces in the markup has a yellow highlighter swipe and a note saying value: {name === 'Ada' ? 'host' : ''} in the class attribute, {name} inside the paragraph, and {clear} on the Clear button. A pen bracket runs down the left margin beside the whole component body, labelled instructions. A legend on the desk reads: yellow swipe equals value, written in { }; bracket equals instructions, written in @{ }.";
-
-export function describeMarks(again: boolean): string {
-	return (again ? 'Marked up again. ' : '') + SAID;
-}

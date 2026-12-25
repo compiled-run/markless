@@ -1,0 +1,20 @@
+{
+	"event": "tooling-editor-setup-defense-duck-cross",
+	"range": [400, 1300],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Balloons got away and the duck on the pond is cross: a real mallard quacking three or four times (calodas, Duck quack 2 Sweden), about 1 s",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/188375.mp3@0+1100", "freesound/188375.mp3@0+1100", "freesound/188375.mp3@0+1100"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [900, 0.8], [1100, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 60 }
+		}
+	]
+}

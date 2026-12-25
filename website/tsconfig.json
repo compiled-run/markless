@@ -37,5 +37,6 @@
 		"api",
 		"middleware",
 		"vite.config.ts"
-	]
+	],
+	"exclude": ["components/docs/code/generated", "components/docs/soundboard/trials.tsrx"]
 }

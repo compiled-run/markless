@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { add, CAP, describe as say, flip, PRODUCT, SHOTS, START } from './model.ts';
 import { drawing } from './wired.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const cupArt = drawing();
 
@@ -75,11 +76,13 @@ describe('the Beanshop cup', () => {
 		expect(piece).not.toContain('WIRED BEFORE');
 	});
 
-	it('is on the intro page, after the subtitle and before the counter', () => {
+	it('follows the homepage hero and precedes the breakfast playground', () => {
 		expect(page).toContain("import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsrx';");
 		const at = page.indexOf('<IntroAnatomy />');
-		expect(at).toBeGreaterThan(page.indexOf('<Subtitle'));
-		expect(at).toBeLessThan(page.indexOf('Here is an order like the one in the drawing, as code.'));
+		const hero = page.indexOf('</LandingHero>');
+		expect(hero).toBeGreaterThan(0);
+		expect(at).toBeGreaterThan(hero);
+		expect(at).toBeLessThan(page.indexOf('title="breakfast.tsrx"'));
 	});
 
 	it('inks every part: the cup, the doodle, the boxes, the sticker and the steam', () => {
@@ -103,7 +106,7 @@ describe('frozen art', () => {
 		const module = `// Written by wired.test.ts from wired.ts. Run \`vp test -u\` to refresh.
 import type { drawing } from './wired.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(cupArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(cupArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./wired.art.ts');
 	});

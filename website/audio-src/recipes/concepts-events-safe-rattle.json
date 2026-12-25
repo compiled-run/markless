@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-safe-rattle",
+	"range": [200, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Wrong code: a real lock rattled hard in its hasp, cut to the 350 ms the door shakes for",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/164670.mp3@660+340", "freesound/164670.mp3@900+340", "freesound/164670.mp3@1140+340"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "attack": 1, "hold": 240, "decay": 90 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

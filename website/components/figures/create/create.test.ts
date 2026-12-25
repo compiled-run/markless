@@ -62,6 +62,7 @@ import {
 import { FOOTERS } from './managers.ts';
 import { drawing } from './create.ts';
 import { recall, remember } from './history.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const COMMAND = createCommand('npm');
 const ids = MANAGERS.map((m) => m.id);
@@ -689,7 +690,7 @@ describe('frozen art', () => {
 		const module = `// Written by create.test.ts from create.ts. Run \`vp test -u\` to refresh.
 import type { drawing } from './create.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(scene, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(scene), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./create.art.ts');
 	});

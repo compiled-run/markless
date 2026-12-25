@@ -1,4 +1,4 @@
-// One seatmap.tsrx card above three hosts of equal weight: a browser, a phone and a server terminal, joined by dashed lines.
+// One seatmap.tsrx card above three hosts of equal weight on a painted sky: a browser, a phone and the HTML written ahead, joined by dashed lines.
 import { flatKit, rect, roundRect } from '../how/flat-kit.ts';
 import { SEATS } from './model.ts';
 
@@ -22,6 +22,7 @@ const seatBoxes = (area: Box, gap: number, rounded: boolean) =>
 
 export function drawing() {
 	const k = flatKit('b');
+	k.put('backdrop', k.pathOf(roundRect(0, 0, WIDTH, HEIGHT, 14, 6), true));
 	const card = { x: 262, y: 8, w: 156, h: 110 };
 	const file = k.group(() => {
 		k.card(rect(card.x, card.y, card.w, card.h), 9500, { shadow: 5 });
@@ -31,19 +32,22 @@ export function drawing() {
 	});
 	const [b, p, t] = COLS;
 	k.windowFrame(b!.x, ROW_Y, b!.w, HOST_H, 'seats.app', 9600);
+	k.put('screen-browser', k.pathOf(roundRect(b!.x + 3, ROW_Y + 28, b!.x + b!.w - 3, ROW_Y + HOST_H - 3, 7, 4), true));
 	const browserSeats = seatBoxes({ x: b!.x + 14, y: ROW_Y + 68, w: b!.w - 28, h: 90 }, 8, false);
 	k.card(roundRect(p!.x, ROW_Y - 10, p!.x + p!.w, ROW_Y + HOST_H + 10, 16, 6), 9700, { shadow: 5, w: 1.5 });
+	k.put('screen-phone', k.pathOf(roundRect(p!.x + 7, ROW_Y + 8, p!.x + p!.w - 7, ROW_Y + HOST_H - 8, 6, 4), true));
 	k.put('ink', k.outline(roundRect(p!.x + 7, ROW_Y + 8, p!.x + p!.w - 7, ROW_Y + HOST_H - 8, 6, 4), { w: 0.8, seed: 9701 }) + k.outline(roundRect(p!.x + 38, ROW_Y - 4, p!.x + p!.w - 38, ROW_Y + 1, 2, 3), { w: 0.7, seed: 9702 }));
 	const phoneSeats = seatBoxes({ x: p!.x + 13, y: ROW_Y + 74, w: p!.w - 26, h: 40 }, 5, true);
-	k.windowFrame(t!.x, ROW_Y, t!.w, HOST_H, 'server', 9800);
-	const tag = roundRect(p!.x + 16, ROW_Y + HOST_H + 18, p!.x + p!.w - 16, ROW_Y + HOST_H + 34, 7, 4);
+	k.windowFrame(t!.x, ROW_Y, t!.w, HOST_H, 'page.html', 9800);
+	k.put('screen-term', k.pathOf(roundRect(t!.x + 3, ROW_Y + 28, t!.x + t!.w - 3, ROW_Y + HOST_H - 3, 7, 4), true));
+	const tag = roundRect(p!.x + 8, ROW_Y + HOST_H + 18, p!.x + p!.w - 8, ROW_Y + HOST_H + 34, 7, 4);
 	k.put('paper', k.pathOf(tag, true));
 	k.put('ink', k.outline(tag, { w: 0.8, seed: 9810 }));
-	k.say('pencil-text early', p!.x + 26, ROW_Y + HOST_H + 30, 'early proof');
+	k.say('pencil-text early', p!.x + 18, ROW_Y + HOST_H + 30, 'not ready yet');
 	const labelY = ROW_Y + HOST_H + 52;
 	k.say('print host-label', b!.x + b!.w / 2 - 28, labelY, 'Browser');
 	k.say('print host-label', p!.x + p!.w / 2 - 22, labelY, 'Phone');
-	k.say('print host-label', t!.x + t!.w / 2 - 24, labelY, 'Server');
+	k.say('print host-label', t!.x + t!.w / 2 - 48, labelY, 'Written ahead');
 	const from: [number, number] = [card.x + card.w / 2, card.y + card.h];
 	const link = (to: [number, number], seed: number) => {
 		const mid: [number, number] = [(from[0] + to[0]) / 2, from[1] + 24];

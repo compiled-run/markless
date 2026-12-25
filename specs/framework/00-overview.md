@@ -176,9 +176,12 @@ Initial internal production package map:
   Rolldown-first plugin, virtual modules, symbol chunks, compact resolver table
   finalization, bundle-graph metadata, and Vite adapter
   dev/HMR/HTML integration.
-- `packages/typescript-plugin` — editor language integration for `.tsrx` files
-  on TypeScript 5.9 and the `markless-tsc` command-line checker, both
-  compiling through `@markless/compiler/editor`.
+- `packages/typescript-plugin` — deprecated. Editor language integration for
+  `.tsrx` files on TypeScript 5.9 and the `markless-tsc` command-line checker,
+  both compiling through `@markless/compiler/editor`. Being replaced by the
+  content mapper setup in
+  [15-editor-type-checking.md](./15-editor-type-checking.md); nothing new is
+  added here.
 - `packages/vitest-browser` — CSR-only Vitest browser-mode support for targeted
   real-browser DOM/runtime mechanics. It should provide framework-specific
   browser render helpers, cleanup, and Vitest browser `page` integration modeled

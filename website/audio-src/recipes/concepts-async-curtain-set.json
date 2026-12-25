@@ -1,0 +1,26 @@
+{
+	"event": "concepts-async-curtain-set",
+	"range": [150, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Piece set: a short real castor roll as the new piece slides into place, then a real wooden plank knock at 190 ms as it stops where the old one stood (the 220 ms swap)",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/443055.mp3@300+200", "freesound/443055.mp3@1100+200", "freesound/443055.mp3@600+200"],
+					"filters": [{ "type": "highpass", "freq": 80 }],
+					"env": { "points": [[0, 0.5], [40, 1], [180, 0.6], [200, 0]] },
+					"gain": -8
+				},
+				{
+					"files": ["impact/impactPlank_medium_000.ogg", "impact/impactPlank_medium_002.ogg", "impact/impactPlank_medium_003.ogg"],
+					"at": 190,
+					"pitch": -2,
+					"env": { "attack": 0.3, "decay": 200 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

@@ -1,0 +1,19 @@
+{
+	"event": "router-data-planets-penguins",
+	"range": [300, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The penguins on the ringed planet pop up in the porthole and call: real calls from a penguin colony recording (al.barbosa)",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/150873.mp3@5700+600", "freesound/150873.mp3@3500+600", "freesound/150873.mp3@5150+600"],
+					"env": { "attack": 2, "decay": 560 },
+					"filters": [{ "type": "highpass", "freq": 300 }]
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

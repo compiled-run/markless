@@ -1,126 +1,584 @@
 import PageMeta from '../../components/page-meta.tsrx';
 import Subtitle from '../../components/docs/subtitle.tsrx';
-import FilesAnatomy from '../../components/figures/styling/files-anatomy.tsrx';
 import Collapsible from '../../components/docs/collapsible.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
+import InspectorAnatomy from '../../components/figures/styling/inspector/inspector-anatomy.tsrx';
+import SnowGlobeAnatomy from '../../components/figures/styling/snow-globe/snow-globe-anatomy.tsrx';
 
 <SiteNavbar />
 <Sidebar />
 
 # Styling
 
-<PageMeta time="2 min" assumes="state" />
+<PageMeta time="4 min" assumes="state, events" />
 
-<Subtitle text="A style block styles the elements beside it and below it, and nothing else." terms="elements" />
+<Subtitle text="A .tsrx file can hold its own CSS, and those rules style only the elements in that file." />
 
-```tsrx title="profile-card.tsrx"
-export default function ProfileCard() @{
-	<>
-		<style>
-			.card {
-				background: peachpuff;
-			}
-		</style>
-		<article class="card">
-			<p>Ada Lovelace</p>
-		</article>
-	</>
-}
-```
-
-The **`<style>` block** sits beside the `<article>` in a fragment. Its **`.card`** rule reaches that `<article>`, and no other component's.
-
-## The same class name never collides
-
-A *scoped* rule is one that reaches only the elements its block styles. Markless adds an extra class, starting `mk-`, to every selector in the block and to every element the block reaches.
-
-- Two components can both style `.card`.
-- Each rule paints only its own component's card.
-- A rule in an imported stylesheet, like `global.css`, reaches every card.
-
-Change either file's colour, and hover a card to see its classes.
-
-<FilesAnatomy />
-
-<Code steps={[{ label: 'In `paper-card.tsrx`, change the background to `lightblue`. Only the paper card turns blue.', source: 'background: lightblue' }, { label: 'In `chalk-card.tsrx`, change `plum` to `gold`. Only the chalk card changes.', source: 'background: gold' }, { label: "Try breaking it: in `chalk-card.tsrx`, write `class={{ card: true, lit }}`. The build stops, because a class is a string.", fails: 'MARKLESS_ATTRIBUTE_OBJECT_VALUE' }]}>
-```tsrx title="two-cards.tsrx"
-import PaperCard from './paper-card.tsrx';
-import ChalkCard from './chalk-card.tsrx';
-
-export default function TwoCards() @{
-	<div>
-		<PaperCard />
-		<ChalkCard />
-	</div>
-}
-```
-
-```tsrx title="paper-card.tsrx"
-export default function PaperCard() @{
-	<>
-		<style>
-			.card {
-				padding: 0.6em 0.9em;
-				border: 2px solid currentColor;
-				background: lightyellow;
-				color: black;
-			}
-		</style>
-		<article class="card">
-			<p>Paper card</p>
-		</article>
-	</>
-}
-```
-
-```tsrx title="chalk-card.tsrx"
+```tsrx title="laundry.tsrx"
 import { state } from '@markless/core';
 
-export default function ChalkCard() @{
-	let lit = state(false);
+export default function Laundry() @{
+	let load = state('white');
 
-	<>
+	<section class={load}>
 		<style>
-			.card {
-				padding: 0.6em 0.9em;
-				border: 2px dashed currentColor;
-				background: darkslategray;
-				color: white;
-			}
-			.lit {
-				background: plum;
-				color: black;
+			.pink {
+				background: pink;
 			}
 		</style>
-		<article class={lit ? 'card lit' : 'card'}>
-			<p>Chalk card</p>
-			<button onClick={() => (lit = !lit)}>
-				Light it up
-			</button>
-		</article>
-	</>
+		<button onClick={() => (load = 'pink')}>
+			Add one red sock
+		</button>
+	</section>
+}
+```
+
+The button changes `load` to `'pink'`. **`class={load}`** puts that class on the `<section>`, and the `.pink` rule in the **`<style>`** block turns it pink.
+
+## Two files can use the same class name
+
+In plain CSS, two files that both write a `.card` rule fight over every card on the screen. In Markless a file's rules reach only the elements in that file, so each card keeps its own look.
+
+Pick a card, as you would with the browser's inspector.
+
+<InspectorAnatomy />
+
+Each card has a second class starting `mk-`, unique to its file. The file's `.card` rule became `.card.mk-…`, so it only matches that file's card.
+
+<Collapsible sprite="bulb" summary="Where does the mk- class come from?">
+
+Markless makes it from the file's path, so every file gets a different one. It adds the class to each element in the file and to the end of each rule in the file's `<style>` block.
+
+</Collapsible>
+
+## The look changes when the state does
+
+Put state in `class`, or in an attribute of your own like `data-costume`, and the look changes whenever the state does.
+
+<Code steps={[{ label: 'Pull the curtain across the booth. He comes back out as the cow.', shows: 'Now playing: the cow' }, { label: 'Keep pulling it until the ghost comes out.', shows: 'Now playing: the ghost' }, { label: "In the `<style>` block, change the cow's `--look: 1` to `--look: 3`. The cow now comes out in a sheet.", source: "[data-costume='cow'] { --look: 3" }]}>
+```tsrx title="quick-change.tsrx"
+import { element, state } from '@markless/core';
+import { next } from './costumes.ts';
+import type { Costume } from './costumes.ts';
+import * as curtain from './curtain.ts';
+
+export default function QuickChange() @{
+	let costume = state<Costume>('king');
+
+	const booth = element<HTMLElement>();
+
+	<section class="quick-change" el={booth}>
+		<style>
+			[data-costume='king'] { --look: 0; }
+			[data-costume='cow'] { --look: 1; }
+			[data-costume='tree'] { --look: 2; }
+			[data-costume='ghost'] { --look: 3; }
+		</style>
+
+		<i class="actor" data-costume={costume} />
+
+		<i
+			class="shadow"
+			onAnimationEnd={() => {
+				costume = next(costume);
+				curtain.open(booth);
+			}}
+		/>
+
+		<button
+			class="curtain"
+			aria-label="Curtain"
+			onPointerDown={(event) =>
+				curtain.grab(event, booth)}
+			onPointerMove={curtain.move}
+			onPointerUp={curtain.drop}
+			onClick={() => curtain.close(booth)}
+		/>
+
+		<p>Now playing: the {costume}</p>
+	</section>
+}
+```
+```ts title="costumes.ts"
+export const costumes = [
+	'king', 'cow', 'tree', 'ghost',
+] as const;
+
+export type Costume = (typeof costumes)[number];
+
+// After the last part, the play starts again.
+export function next(costume: Costume): Costume {
+	const at = costumes.indexOf(costume) + 1;
+	return costumes[at % costumes.length] ?? 'king';
+}
+```
+```ts title="curtain.ts"
+type Booth = HTMLElement | undefined;
+
+// Where the pull started, how far it has gone,
+// and the booth it belongs to.
+let grip: { x: number; unit: number } | undefined;
+let pulled = 0;
+let dragged = false;
+let scene: Booth;
+
+// The curtain is 36 units wide drawn back and 156
+// across the booth.
+const travel = 120;
+
+function pull(booth: HTMLElement, to: number) {
+	pulled = Math.min(1, Math.max(0, to));
+	booth.style.setProperty('--pull', `${pulled}`);
+}
+
+function shut(booth: HTMLElement) {
+	pull(booth, 1);
+	booth.classList.add('shut');
+}
+
+export function open(booth: Booth) {
+	if (!booth) return;
+	booth.classList.remove('shut');
+	pull(booth, 0);
+}
+
+export function grab(
+	event: PointerEvent,
+	booth: Booth,
+) {
+	const edge = event.currentTarget;
+	if (!(edge instanceof HTMLElement)) return;
+	if (!booth) return;
+	if (booth.classList.contains('shut')) return;
+	edge.setPointerCapture(event.pointerId);
+	const { width } = booth.getBoundingClientRect();
+	grip = { x: event.clientX, unit: width / 240 };
+	dragged = false;
+	scene = booth;
+}
+
+export function move(event: PointerEvent) {
+	if (!grip || !scene) return;
+	if (!event.buttons) return drop();
+	const moved = event.clientX - grip.x;
+	const units = moved / grip.unit;
+	if (Math.abs(units) > 3) dragged = true;
+	if (!dragged) return;
+	scene.classList.add('pulling');
+	pull(scene, units / travel);
+}
+
+// Let go past halfway and it closes; short of
+// that, it falls back open.
+export function drop() {
+	if (!grip || !scene) return;
+	grip = undefined;
+	scene.classList.remove('pulling');
+	if (!dragged) return;
+	if (pulled > 0.5) return shut(scene);
+	pull(scene, 0);
+}
+
+// A press with no drag, or Enter, closes it.
+export function close(booth: Booth) {
+	if (dragged) {
+		dragged = false;
+		return;
+	}
+	if (booth) shut(booth);
+}
+```
+```css title="style.css"
+/* The booth is 240 x 236 units of --u. */
+.quick-change {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	width: 100%;
+	max-width: 28rem;
+	margin: 0 auto;
+	background: 0 0 / 100% no-repeat
+		url(/examples/ink/st-quick-change-booth.svg);
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
+
+/* He and his shadow stand in the same spot. */
+.quick-change .actor,
+.quick-change .shadow {
+	position: absolute;
+	top: calc(50 * var(--u));
+	left: calc(70 * var(--u));
+	width: calc(100 * var(--u));
+	height: calc(170 * var(--u));
+	margin: 0;
+}
+
+/* Four costumes on one sheet: --look picks
+   which one. */
+.quick-change .actor {
+	background:
+		url(/examples/ink/st-quick-change-actor.svg)
+		0 0 / 400% 100% no-repeat;
+	background-position:
+		calc(var(--look) * 100% / 3) 0;
+}
+
+.quick-change .curtain {
+	position: absolute;
+	z-index: 1;
+	top: calc(18 * var(--u));
+	left: calc(42 * var(--u));
+	width: calc(
+		(36 + 120 * var(--pull, 0)) * var(--u)
+	);
+	height: calc(198 * var(--u));
+	padding: 0;
+	border: 0;
+	background:
+		url(/examples/ink/st-quick-change-curtain.svg)
+		0 0 / 100% 100% no-repeat;
+	cursor: grab;
+	touch-action: none;
+}
+
+.quick-change .curtain:focus-visible {
+	outline: 2px dashed;
+	outline-offset: 3px;
+}
+
+.quick-change.shut .curtain {
+	cursor: wait;
+}
+
+/* Seen through the cloth while he changes. */
+.quick-change .shadow {
+	z-index: 2;
+	background:
+		url(/examples/ink/st-quick-change-shadow.svg)
+		0 0 / 300% 100% no-repeat;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.quick-change.shut .shadow {
+	animation: quick-change-shadow 0.6s;
+}
+
+.quick-change p {
+	margin: calc(240 * var(--u)) 0 0;
+	font-weight: 700;
+}
+
+@keyframes quick-change-shadow {
+	15%, 85% {
+		opacity: 0.3;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.quick-change:not(.pulling) .curtain {
+		transition: width 0.2s ease-out;
+	}
+
+	.quick-change.shut .shadow {
+		animation-name: quick-change-scramble;
+	}
+}
+
+/* He hauls, hops and ducks into the next one. */
+@keyframes quick-change-scramble {
+	15%, 85% {
+		opacity: 0.3;
+	}
+
+	0%, 32% {
+		background-position-x: 0;
+		translate: 0 0;
+	}
+
+	33%, 65% {
+		background-position-x: 50%;
+		translate:
+			calc(-6 * var(--u)) calc(-4 * var(--u));
+	}
+
+	66%, 100% {
+		background-position-x: 100%;
+		translate: calc(4 * var(--u)) 0;
+	}
 }
 ```
 </Code>
 
-## What a block reaches
+## Send a number to your CSS
 
-A `<style>` block sits in a list of children: the children of an element, or of a fragment. It styles the other children in that list and everything inside them.
+When a look depends on a number, like how bright or how far, pass the number to your CSS as a variable: `style={'--light:' + light + '%'}`. Your CSS reads it with `var(--light)`.
 
-- It never styles the element that contains it. To style an element, put the block and the element side by side in a fragment, as the cards above do.
-- Two blocks in the same list share one extra class.
-- A block inside a nested element gets an extra class of its own. Rules from the outer block reach into the nested element; rules from the inner block never reach out.
-- A rule never reaches a child component, even one written in the same `.tsrx` file. The child styles itself with its own block.
+<Code steps={[{ label: 'Slide the lights all the way down.', shows: 'Lights: 0%' }, { label: 'In the `<style>` block, change `brightness` to `saturate`. Now the slider drains the color from the room instead.', source: 'saturate(var(--light))' }]}>
+```tsrx title="cantina.tsrx"
+import { state } from '@markless/core';
 
-For rules that cover the whole site, import an ordinary stylesheet.
+export default function Cantina() @{
+	let light = state(100);
 
-<Collapsible sprite="thought-bubble" summary="How do existing tools handle this?">
+	let shotFired = state(false);
 
-Scoped styles in single-file components work much the same way. You write the plain class name,
-and the build adds one class per component to selectors and elements. In the inspector you see your
-own class name next to the added one.
+	<section
+		class="cantina"
+		style={'--light:' + light + '%'}
+		data-shot={shotFired}
+	>
+		<style>
+			.room {
+				filter: brightness(var(--light));
+			}
+
+			.glow {
+				opacity: calc(100% - var(--light));
+			}
+		</style>
+
+		<i class="room" />
+		<i class="glow" />
+		<i class="lamp" />
+		<i class="eyes" />
+
+		<input
+			class="dimmer"
+			type="range"
+			aria-label="Lights"
+			value={light}
+			onInput={(event) => {
+				light = event.currentTarget.valueAsNumber;
+				if (light === 0) shotFired = true;
+			}}
+		/>
+
+		<p>Lights: {light}%</p>
+	</section>
+}
+```
+```css title="style.css"
+/* The drawing is 240 x 180 units. */
+.cantina {
+	position: relative;
+	container-type: inline-size;
+	width: 100%;
+	max-width: 26rem;
+	margin: 0 auto;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
+
+.cantina i,
+.cantina i::before,
+.cantina i::after,
+.cantina::after {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	aspect-ratio: 240 / 180;
+	background: 0 0 / 100% no-repeat;
+}
+
+.cantina .room {
+	position: relative;
+	display: block;
+	background-image:
+		url(/examples/ink/st-cantina-room.svg);
+}
+
+/* The hunter sits over the booth, upright
+   before the lights go out, slumped after. */
+.cantina .room::before {
+	content: '';
+	background-image:
+		url(/examples/ink/st-cantina-hunter.svg);
+}
+
+.cantina .room::after {
+	content: '';
+	background-image:
+		url(/examples/ink/st-cantina-slumped.svg);
+	opacity: 0;
+}
+
+.cantina[data-shot='true'] .room::before {
+	opacity: 0;
+}
+
+.cantina[data-shot='true'] .room::after {
+	opacity: 1;
+}
+
+.cantina .glow {
+	background-image:
+		url(/examples/ink/st-cantina-glow.svg);
+}
+
+.cantina .lamp {
+	background-image:
+		url(/examples/ink/st-cantina-lamp.svg);
+}
+
+.cantina .eyes {
+	background-image:
+		url(/examples/ink/st-cantina-his-eyes.svg);
+}
+
+.cantina .eyes::after {
+	content: '';
+	background-image:
+		url(/examples/ink/st-cantina-hunter-eyes.svg);
+}
+
+/* Afterwards, one pair of eyes fewer. */
+.cantina[data-shot='true'] .eyes::after {
+	opacity: 0;
+}
+
+.cantina[data-shot='true'] p::after {
+	content: '. Nobody saw a thing.';
+}
+
+/* The slider's plate stays lit, so you can
+   find it in the dark. */
+.cantina::after {
+	content: '';
+	background-image:
+		url(/examples/ink/st-cantina-plate.svg);
+	pointer-events: none;
+}
+
+/* The slider runs up and down the plate. */
+.cantina .dimmer {
+	position: absolute;
+	z-index: 1;
+	top: 21.67cqw;
+	left: 80.83cqw;
+	width: 16.67cqw;
+	height: 31.67cqw;
+	margin: 0;
+	writing-mode: vertical-lr;
+	direction: rtl;
+	appearance: none;
+	background: none;
+	cursor: grab;
+	touch-action: none;
+}
+
+.cantina .dimmer:active {
+	cursor: grabbing;
+}
+
+.cantina .dimmer::-webkit-slider-thumb {
+	width: 14.17cqw;
+	height: 6.67cqw;
+	border: 0;
+	appearance: none;
+	background: center / contain no-repeat
+		url(/examples/ink/st-cantina-knob.svg);
+}
+
+.cantina .dimmer::-moz-range-thumb {
+	width: 14.17cqw;
+	height: 6.67cqw;
+	border: 0;
+	border-radius: 0;
+	background: center / contain no-repeat
+		url(/examples/ink/st-cantina-knob.svg);
+}
+
+.cantina .dimmer:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+.cantina p {
+	margin: 0.4rem 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.cantina .room {
+		transition: filter 0.2s;
+	}
+
+	.cantina .glow {
+		transition: opacity 0.2s;
+	}
+
+	/* A beat in the dark, one flash, and then
+	   one pair of eyes is gone. */
+	.cantina[data-shot='true'] .lamp::after {
+		content: '';
+		background-image:
+			url(/examples/ink/st-cantina-flash.svg);
+		opacity: 0;
+		animation: cantina-flash 0.25s 0.5s ease-out;
+	}
+
+	.cantina[data-shot='true'] .eyes::after,
+	.cantina[data-shot='true'] .room::before,
+	.cantina[data-shot='true'] .room::after {
+		transition: opacity 0s 0.6s;
+	}
+}
+
+@keyframes cantina-flash {
+	30% {
+		opacity: 1;
+	}
+}
+```
+</Code>
+
+<Collapsible sprite="bulb" summary="Can style take an object?">
+
+Yes. Write property names in camelCase. A bare number gets `px` unless the property takes plain numbers, like `opacity`. `--name` keys stay as they are, and `null` leaves a property out.
+
+```tsrx
+<p style={{ marginTop: 8, opacity: faded ? 0.5 : 1, '--hue': hue }} />
+```
 
 </Collapsible>
 
-[Components](/build/components) shows how to split a page into components.
+## Styles for every page go in a CSS file
+
+For styles the whole site shares, like fonts and colors, write an ordinary `.css` file and import it once in `document.tsrx`:
+
+```tsrx title="document.tsrx"
+import './global.css';
+```
+
+## Another file's elements keep their own look
+
+Santa comes from another file, `santa.tsrx`. Two things in the globe's CSS treat him differently:
+
+- **A rule stops at the file's own elements.** `.roof` paints the cottage blue and leaves Santa's workshop alone.
+- **A CSS variable passes through.** `--snow` reaches Santa too.
+
+Shake the globe by dragging it.
+
+<SnowGlobeAnatomy />
+
+<Collapsible sprite="bulb" summary="What about dark mode?">
+
+Markless has no theme setting of its own. Start a rule with the class your site puts on `<html>`, as in `.dark .card`, or wrap it in `@media (prefers-color-scheme: dark)`. Both work inside a `<style>` block.
+
+</Collapsible>
+
+<Collapsible sprite="balance" summary="Coming from React or CSS modules?">
+
+- Write `class`, not `className`. It takes a string.
+- `style={{ marginTop: 8 }}` works as it does in React.
+- A file's styles reach only that file, like CSS modules, with nothing to import.
+- There is no `:global`. Site-wide rules go in a `.css` file.
+
+</Collapsible>
+
+Next, [call an element's own methods](/build/elements), like `focus()` and `play()`.

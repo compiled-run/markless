@@ -1,5 +1,5 @@
 // The build's themes, grammar and surface pass, on shiki's JavaScript regex engine so no Oniguruma wasm ships.
-// Spans come straight from shiki's tokens, the way its own HTML output writes them, so no HTML serializer ships.
+// Markup comes straight from shiki's tokens, folded as the build folds its runs, so no HTML serializer ships.
 import {
 	codeToTokens,
 	createShikiInternal,
@@ -10,7 +10,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import css from 'shiki/langs/css.mjs';
 import githubLight from 'shiki/themes/github-light.mjs';
 // Kept beside github-light: it brings github-dark, and the two themes gzip well only when adjacent in the chunk.
-import { DARK_THEME, LIGHT_THEME, siteDarkTheme, useSiteSurface } from '../../../tooling/shiki-surface.ts';
+import { DARK_THEME, LIGHT_THEME, foldRuns, siteDarkTheme, useSiteSurface } from '../../../tooling/shiki-surface.ts';
 import tsrxGrammar from '../../../tooling/tsrx.tmLanguage.json';
 import { languageOf } from './languages.ts';
 
@@ -21,28 +21,8 @@ export type Highlighter = {
 	lines(code: string, file: string): string[];
 };
 
-const WHITESPACE_ONLY = /^\s+$/;
-// Shiki's FontStyle.Underline | FontStyle.Strikethrough.
-const DECORATED = 4 | 8;
-
 function escapeText(text: string): string {
 	return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
-
-// Shiki's HTML output folds a whitespace-only token into the token after it.
-function mergeWhitespace(line: readonly ThemedToken[]): ThemedToken[] {
-	const merged: ThemedToken[] = [];
-	let carried = '';
-	line.forEach((token, index) => {
-		const mergeable = !(token.fontStyle && token.fontStyle & DECORATED);
-		if (mergeable && WHITESPACE_ONLY.test(token.content) && line[index + 1]) carried += token.content;
-		else if (carried) {
-			if (mergeable) merged.push({ ...token, content: carried + token.content });
-			else merged.push({ content: carried, offset: token.offset }, token);
-			carried = '';
-		} else merged.push(token);
-	});
-	return merged;
 }
 
 function styleOf(token: ThemedToken): string {
@@ -66,16 +46,14 @@ function fromInternal(internal: ShikiInternal): Highlighter {
 			} catch {
 				return code.split('\n').map(escapeText);
 			}
-			const lines = tokens.map((line) =>
-				mergeWhitespace(line)
-					.map((token) => {
-						const style = styleOf(token);
-						const text = token.content.replaceAll('&', '&#x26;').replaceAll('<', '&#x3C;');
-						return style ? `<span style="${style}">${text}</span>` : `<span>${text}</span>`;
+			const surfaced = tokens.map((line) =>
+				foldRuns(line.map((token) => ({ text: token.content, style: useSiteSurface(styleOf(token), light, dark) })))
+					.map(({ text, style }) => {
+						const escaped = text.replaceAll('&', '&#x26;').replaceAll('<', '&#x3C;');
+						return style ? `<span style="${style}">${escaped}</span>` : escaped;
 					})
 					.join(''),
 			);
-			const surfaced = useSiteSurface(lines.join('\n'), light, dark).split('\n');
 			const want = code.split('\n').length;
 			while (surfaced.length < want) surfaced.push('');
 			return surfaced;

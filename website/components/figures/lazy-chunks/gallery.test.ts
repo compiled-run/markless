@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawing } from './gallery.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/lazy-chunks.mdx', import.meta.url), 'utf8');
@@ -16,11 +17,12 @@ describe('the lazy-chunks figure', () => {
 		expect(Object.keys(objects).length).toBeLessThanOrEqual(3);
 	});
 
-	it('has one margin note, a live region, a tour that stops on touch, and no wires', () => {
+	it('has one margin note, a live region, nothing that moves before the reader acts, and no wires', () => {
 		expect(piece.match(/class="note"/g)).toHaveLength(1);
 		expect(piece).toContain('aria-live="polite"');
-		expect(piece).toContain('if (!seen || touched) return;');
-		expect(piece).toContain("window.matchMedia('(prefers-reduced-motion: reduce)').matches");
+		expect(piece).not.toContain('setInterval');
+		expect(piece).not.toContain('onVisible');
+		expect(piece).toContain("if (event.pointerType !== 'touch') hover = '';");
 		expect(piece).not.toMatch(/bags|counter/i);
 		expect(piece).toContain("event.key === 'Escape'");
 		expect(piece).not.toMatch(/\b(cord|crocodile|wire)s?\b/i);
@@ -41,7 +43,7 @@ describe('frozen art', () => {
 		const module = `// Written by gallery.test.ts from gallery.ts. Run the figure test with -u to refresh.
 import type { drawing } from './gallery.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(sceneArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(sceneArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./gallery.art.ts');
 	});

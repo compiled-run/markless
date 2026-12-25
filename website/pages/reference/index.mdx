@@ -1,10 +1,10 @@
 import Subtitle from '../../components/docs/subtitle.tsrx';
-import ReleaseVersion from '../../components/docs/release-version.tsrx';
 import PageMeta from '../../components/page-meta.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
 import PackagesFigure from '../../components/figures/reference/packages-figure.tsrx';
+import PackagesRoster from '../../components/figures/packages-roster/roster.tsrx';
+import RosterVersion from '../../components/figures/packages-roster/version.tsrx';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,57 +13,32 @@ import PackagesFigure from '../../components/figures/reference/packages-figure.t
 
 <PageMeta time="2 min" assumes="nothing" />
 
-<Subtitle text="Markless is a set of npm packages that share one version number: you install a few, and they bring the rest." />
+<Subtitle text="Markless is a set of packages, folders of code that npm downloads for you. One command starts an app with the ones you need." />
 
-```json title="package.json"
-"dependencies": {
-	"@markless/core": "{{marklessVersion}}",
-	"@markless/router": "{{marklessVersion}}"
-},
-"devDependencies": {
-	"@markless/analyzer": "{{marklessVersion}}",
-	"@markless/typescript-plugin": "{{marklessVersion}}"
-}
+```bash title="Terminal"
+npm create markless@latest my-app
 ```
 
-A new app from `npm create markless` lists four Markless packages: **`core`** and **`router`** to run the app, and **`analyzer`** and **`typescript-plugin`** to check it. The CLI fills in `{{marklessVersion}}` as a `^` range of its own version:
+The new app's `package.json` lists three Markless packages:
 
-<ReleaseVersion />
+- **`core`** and **`router`** run your app.
+- **`compiler`** is a tool. It lets your editor read `.tsrx` files.
 
-## You install four packages, and they bring the rest
+<RosterVersion />
 
-A *dependency* is a package another package needs, which npm installs along with it. Press the terminal to install `@markless/core`, then click a package to delete it:
+## One install brings six more
+
+A package can need other packages, and npm downloads those too. Watch npm install `@markless/core`, then press a package to delete it.
 
 <PackagesFigure />
 
-- Each package lands after the package that needs it.
+- `core` brings six packages with it, so you never install `web` or `runtime` yourself.
 - Delete one, and every package that needs it turns red.
 
-## You install core, and router for an app with pages
+## Find the package for a job
 
-<InkCards label="What you install" cards={[
-	{ icon: 'markless-mug', name: '@markless/core', line: 'Every app needs it: state, computed, render() and the Vite plugin.', command: 'npm install @markless/core' },
-	{ icon: 'map', name: '@markless/router', line: 'Add it for an app with pages: file routes, Link and server rendering through Nitro.', command: 'npm install @markless/router' },
-]} />
+Each card is one package: what it does, and how you get it. Search, pick a filter, or press a card to turn it over.
 
-## Add the rest when you need it
-
-<InkCards label="Add when you need it" cards={[
-	{ icon: 'terminal', name: 'create-markless', line: 'Starts a new app with core, router and the two dev packages below already in it.', command: 'npm create markless@latest my-app', href: '/reference/cli' },
-	{ icon: 'typecheck', name: '@markless/typescript-plugin', line: 'Lets your editor read .tsrx files: colours, hovers and red lines.', command: 'npm install -D @markless/typescript-plugin', href: '/tooling/editor-setup' },
-	{ icon: 'flask', name: '@markless/vitest-browser', line: 'Tests a component in a real browser with render() and renderSSR().', command: 'npm install -D @markless/vitest-browser', href: '/tooling/testing' },
-	{ icon: 'lens', name: '@markless/analyzer', line: 'Checks a running app for console errors, requests, event wiring and JavaScript budgets.', command: 'npm install -D @markless/analyzer' },
-	{ icon: 'shapes', name: '@markless/ui', line: 'Headless, accessible UI components. Not on npm yet: npm still holds an old 0.4.0.', href: '/ui' },
-]} />
-
-## These come along, and you never import them
-
-<InkCards label="Comes along, never imported" cards={[
-	{ icon: 'braces', name: '@markless/compiler', line: 'Reads .tsrx files and plans the state, the updates and the code each event runs.', muted: true },
-	{ icon: 'box-arrow', name: '@markless/bundler', line: 'Runs the compiler inside Vite and Rolldown.', muted: true },
-	{ icon: 'click', name: '@markless/web', line: 'The render code behind render() in the browser and renderToString() for HTML.', muted: true },
-	{ icon: 'graph', name: '@markless/runtime', line: 'Keeps state: reads, writes and computed updates.', muted: true },
-	{ icon: 'parcel', name: '@markless/serializer', line: 'The format for the state and page data that travel with rendered HTML.', muted: true },
-]} />
+<PackagesRoster />
 
 [The glossary](/reference/glossary) gives one meaning for each word these packages use.

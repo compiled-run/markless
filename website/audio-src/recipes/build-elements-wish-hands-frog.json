@@ -1,0 +1,29 @@
+{
+	"event": "build-elements-wish-hands-frog",
+	"range": [300, 900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A frog in your tea: a real small splash as the frog pops up out of the mug 30 ms after the snap, then one real low frog croak 180 ms later as it sits there staring; about 700 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/321490.mp3@195+190", "freesound/737233.mp3@85+230", "freesound/321490.mp3@470+140"],
+					"at": 30,
+					"filters": [{ "type": "highpass", "freq": 250 }],
+					"env": { "attack": 0.3, "hold": 40, "decay": 150 },
+					"gain": -4
+				},
+				{
+					"files": ["freesound/716959.mp3@150+520", "freesound/716959.mp3@760+280", "freesound/716959.mp3@150+520"],
+					"at": 210,
+					"vary": { "pitch": 0.8 },
+					"filters": [{ "type": "highpass", "freq": 70 }],
+					"env": { "attack": 2, "hold": 200, "decay": 280 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

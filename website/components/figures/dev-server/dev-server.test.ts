@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MANAGERS, scriptCommand } from '../../docs/walkthrough/facts.ts';
 import { BANNER, completesAt, describe as say, DONE, enter, FOOTER, ghostFor, HEADING, interrupt, LABEL, OUTPUT, PAGE_FILE, press, print, screen, showsFooter, SLOTS, START, TARGET, URL_LINE, washFor } from './model.ts';
 import { drawing } from './dev-server.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const COMMAND = scriptCommand('npm', 'dev');
 const ids = MANAGERS.map((m) => m.id);
@@ -181,7 +182,7 @@ describe('frozen art', () => {
 		const module = `// Written by dev-server.test.ts from dev-server.ts. Run \`vp test -u\` to refresh.
 import type { drawing } from './dev-server.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(scene, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(scene), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./dev-server.art.ts');
 	});

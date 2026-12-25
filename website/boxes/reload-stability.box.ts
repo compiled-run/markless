@@ -57,18 +57,18 @@ export default box(
 			rules.findLast((rule) => rule.pattern.test(path))?.cacheControl ?? WORKERS_DEFAULT_CACHE;
 
 		const html = readFileSync(join(out, 'index.html'), 'utf8');
-		const css = [
-			...[...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) =>
-				readFileSync(join(out, match[1]!), 'utf8'),
-			),
-			...[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1]!),
-		].join('\n');
-		const faces = [...css.matchAll(/@font-face\s*{([^}]*)}/g)].map((match) => ({
-			family: /font-family:\s*["']?([^"';]+)/.exec(match[1]!)?.[1]?.trim() ?? '',
-			urls: [...match[1]!.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((url) => url[1]!),
+		// theme.js adds the faces from its script's data-fonts, which document.tsrx fills from styles/fonts.ts.
+		const fontsAttribute = /<script src="[^"]*theme\.js"[^>]*data-fonts="([^"]+)"/.exec(html)?.[1];
+		if (!fontsAttribute) throw new Error('The home page has no theme.js script carrying data-fonts.');
+		const declared = JSON.parse(
+			fontsAttribute.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&'),
+		) as { family: string; source: string }[];
+		const faces = declared.map((face) => ({
+			family: face.family,
+			urls: [...face.source.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((url) => url[1]!),
 		}));
 		const fontUrls = faces.flatMap((face) => face.urls);
-		if (fontUrls.length === 0) throw new Error('The home page carries no @font-face with a url().');
+		if (fontUrls.length === 0) throw new Error('The home page declares no font face with a url().');
 		const mutable = fontUrls.filter((url) => !IMMUTABLE.test(cacheControl(url)));
 		if (mutable.length)
 			throw new Error(

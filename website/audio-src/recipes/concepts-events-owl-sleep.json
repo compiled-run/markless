@@ -1,0 +1,46 @@
+{
+	"event": "concepts-events-owl-sleep",
+	"range": [800, 1500],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The owl dozes off: a real screech owl's soft trill in a quiet backyard, cut to the start of the trill and faded",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/573771.mp3@230+1400", "freesound/573771.mp3@4750+1400", "freesound/573771.mp3@9110+1400"],
+					"filters": [{ "type": "highpass", "freq": 300 }, { "type": "lowpass", "freq": 5000 }],
+					"env": { "attack": 30, "hold": 800, "decay": 500 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 120 }
+		},
+		{
+			"take": "b",
+			"says": "The owl dozes off: an eastern screech owl's low call at night, quieter and further away",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/702034.mp3@166500+1300", "freesound/702034.mp3@166900+1200"],
+					"filters": [{ "type": "highpass", "freq": 150 }, { "type": "lowpass", "freq": 5000 }],
+					"env": { "attack": 30, "hold": 700, "decay": 450 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 120 }
+		},
+		{
+			"take": "c",
+			"says": "The owl dozes off: one soft, distant tawny owl hoot from a castle at night",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/745208.mp3@5630+1380", "freesound/745208.mp3@26860+1320", "freesound/745208.mp3@35680+1080"],
+					"filters": [{ "type": "highpass", "freq": 250 }, { "type": "lowpass", "freq": 5000 }],
+					"env": { "attack": 30, "hold": 700, "decay": 400 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 120 }
+		}
+	]
+}

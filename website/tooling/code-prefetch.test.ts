@@ -90,3 +90,29 @@ test('a warmed pack the import map does not name fails the build instead of pref
 		}),
 	).toThrow(/warms @markless\/c\/warm/);
 });
+
+test('a session the bundler folded into a shared chunk still downloads what that chunk imports on boot', () => {
+	const folded: PrefetchBundle = {
+		...bundle,
+		'build/session.js': chunk('build/session.js', '/src/session.ts', { moduleIds: [], imports: ['build/shared.js'] }),
+		'build/shared.js': chunk('build/shared.js', null, {
+			moduleIds: ['/src/util.ts', '/src/session.ts'],
+			dynamicImports: ['build/editor.js'],
+			code: 'new Worker(new URL("/assets/worker-1.js", import.meta.url))',
+		}),
+	};
+	const manifest = codePrefetchManifest(folded, {
+		base: '/',
+		sessionEntry: '/src/session.ts',
+		liveEntry: '/src/live.ts',
+		frameEntry: '/src/frame.ts',
+		runtimeTable: '/src/frame-runtime.ts',
+		frameFile: '/_code-frame.html',
+		blocks: {},
+		warmImports,
+		importMap: { '@markless/c/warm': '/build/warm.js' },
+		workerAssets: [],
+	});
+	expect(manifest.session).toEqual(['/build/editor.js', '/build/session.js', '/build/shared.js']);
+	expect(manifest.cache).toContain('/assets/worker-1.js');
+});

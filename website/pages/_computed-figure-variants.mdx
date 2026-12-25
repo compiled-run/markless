@@ -1,0 +1,33 @@
+import LevelAnatomy from '../components/figures/computed/level/level-anatomy.tsrx';
+import LampAnatomy from '../components/figures/computed/lamp/lamp-anatomy.tsrx';
+import BoardAnatomy from '../components/figures/computed/board/board-anatomy.tsrx';
+import CarparkAnatomy from '../components/figures/computed/carpark/carpark-anatomy.tsrx';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+
+<SiteNavbar />
+
+# Trial: Computed figures
+
+## A1. Spirit level
+
+Your function calculates a computed value from the state it reads, so the value is always right and you never have to set it by hand.
+
+<LevelAnatomy />
+
+## A2. Lamp and shadow
+
+Your function calculates a computed value from the state it reads. Change that state and the value follows. There is nothing else to hold.
+
+<LampAnatomy />
+
+## B1. Departures board
+
+When state changes, Markless calculates again only the computed values that read it, and redraws only the spots that show them. Nothing else on the page does any work.
+
+<BoardAnatomy />
+
+## B2. Car park
+
+A computed value is calculated again only when state it reads changes. Everything that reads something else stays exactly as it was.
+
+<CarparkAnatomy />

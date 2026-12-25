@@ -4,6 +4,7 @@ import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
 import MugSpot from '../../components/mascot/mug-spot.tsrx';
 import OverlayFigure from '../../components/figures/diagnostics/overlay-figure.tsrx';
+import Collapsible from '../../components/docs/collapsible.tsrx';
 
 <SiteNavbar />
 <Sidebar />
@@ -12,7 +13,7 @@ import OverlayFigure from '../../components/figures/diagnostics/overlay-figure.t
 
 <PageMeta time="2 min" assumes="lists" />
 
-<Subtitle text="A diagnostic is the message Markless gives when it can't compile your code: what broke, why, how to fix it, and where to read more." terms="compile" />
+<Subtitle text="Markless tells you what is wrong with your code, where it is, and how to fix it." />
 
 ```text title="npm run build"
 MARKLESS_COMPILE_BLOCKED: pages/list.tsrx has 1 compiler error(s).
@@ -20,61 +21,714 @@ MARKLESS_COMPILE_BLOCKED: pages/list.tsrx has 1 compiler error(s).
 MARKLESS_REPEAT_KEY_REQUIRED: @for (const item of items) repeats reactive state without a key. When items changes, the rows of this list have no identity to update, reorder, or resume by. (pages/list.tsrx:8:4)
 ```
 
-**`MARKLESS_REPEAT_KEY_REQUIRED`** is the code, and every code has [its own page](/errors/MARKLESS_REPEAT_KEY_REQUIRED). The sentence after it says what broke, and **`pages/list.tsrx:8:4`** is the file, line and column.
+Each problem Markless reports has three parts:
 
-## An error has four parts
+- **`MARKLESS_REPEAT_KEY_REQUIRED`** is its code. Every code has [its own page](/errors/MARKLESS_REPEAT_KEY_REQUIRED).
+- The sentence after the code says what broke.
+- **`pages/list.tsrx:8:4`** is the file, line and column.
 
-An *error* stops the page. In the dev server, the browser shows it on top of the page. Remove the key, then add it back:
+## While you work, an error shows over your page
+
+An *error* stops the page from building. Markless shows it over the page, with why it happened and a fix to try.
+
+Press **Add key**, then **No key**.
 
 <OverlayFigure />
 
-- The code, what broke, and where.
-- **Why** Markless can't build it.
-- **Suggested fix**: the first fix to try.
-- A link to the page for that code.
+## An error points at the line to fix
 
-## A key fixes this list
+An error names the exact line, so you never hunt for it. Press a roof to send the kid there, and press her to bring her back.
 
-This list builds. Try it:
+<Code bleed entry="afterimages.tsrx" resultSize={35} lines={17} steps={[{ label: 'Press a roof. She dashes there and leaves outline 3 where she stood.', shows: '3' }, { label: 'Delete `; key mark.id` from the `@for` line, and the error takes the place of the result.', fails: 'MARKLESS_REPEAT_KEY_REQUIRED' }]}>
+```tsrx title="afterimages.tsrx"
+import { Alley, kid } from './alley.tsrx';
 
-<Code steps={[{ label: 'Press Add an item.', shows: 'Tea 2' }, { label: 'Key the rows by position: change `key item` to `index i; key i`.', source: 'index i; key i' }]}>
-```tsrx title="list.tsrx"
-import { state } from '@markless/core';
-
-export default function List() @{
-	let items = state(['Milk', 'Eggs']);
-
-	<section>
-		<ul>
-			@for (const item of items; key item) {
-				<li>{item}</li>
-			}
-		</ul>
-		<button
-			onClick={() => {
-				items = [...items, 'Tea ' + items.length];
-			}}
-		>
-			Add an item
-		</button>
+export default function Afterimages() @{
+	<section class="chalk-alley">
+		<Alley />
+		@for (const mark of kid.marks; key mark.id) {
+			<i
+				class="chalk"
+				data-left={mark.left}
+				style={{ '--x': mark.x }}
+			>
+				{mark.id}
+			</i>
+		}
 	</section>
+}
+```
+```tsrx title="alley.tsrx"
+import { shared, state } from '@markless/core';
+import { aim } from './roofs.ts';
+
+export const kid = shared(() => {
+	const trail = state({
+		spot: { id: 3, x: 78, left: false },
+		marks: [
+			{ id: 1, x: 30, left: false },
+			{ id: 2, x: 54, left: false },
+		],
+	});
+	return trail;
+});
+
+export function Alley() @{
+	function dash(event: MouseEvent) {
+		const x = aim(event, kid.spot);
+		kid.marks = [...kid.marks, kid.spot];
+		kid.spot = {
+			id: kid.spot.id + 1,
+			x,
+			left: x < kid.spot.x,
+		};
+	}
+
+	function windBack() {
+		kid.spot = kid.marks.at(-1) ?? kid.spot;
+		kid.marks = kid.marks.slice(0, -1);
+	}
+
+	<div class="roofs">
+		<button
+			class="roof"
+			aria-label="Dash here"
+			onClick={dash}
+		/>
+		<button
+			class="kid"
+			aria-label="Wind back"
+			data-left={kid.spot.left}
+			style={{ '--x': kid.spot.x }}
+			onClick={windBack}
+		/>
+	</div>
+}
+```
+```ts title="roofs.ts"
+type Mark = { x: number; left: boolean };
+
+// The roofs: x 30 to 78, then 122 to 170.
+function land(x: number) {
+	const on = Math.min(170, Math.max(30, x));
+	if (on <= 78 || on >= 122) return on;
+	return on < 100 ? 78 : 122;
+}
+
+// A press sends her there, Enter moves her 40.
+export function aim(
+	event: MouseEvent,
+	from: Mark,
+) {
+	const { target, offsetX, detail } = event;
+	if (detail && target instanceof HTMLElement) {
+		const across = offsetX / target.offsetWidth;
+		return land(15 + across * 170);
+	}
+	const step = from.left ? -40 : 40;
+	const x = land(from.x + step);
+	return x === from.x ? land(x - step) : x;
+}
+```
+```css title="style.css"
+/* Shows x 15 to 185 of the 200-wide city. */
+:has(> .chalk-alley) {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.chalk-alley {
+	--u: calc(100cqw / 170);
+	container-type: inline-size;
+	position: relative;
+	isolation: isolate;
+	flex: 1;
+	aspect-ratio: 170 / 260;
+	overflow: hidden;
+	background:
+		url(/examples/ink/chalk-alley-city.svg)
+		50% 0 / 117.65% auto no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.chalk-alley button {
+	position: absolute;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+
+.chalk-alley .roof {
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+/* Feet on the left roof, or 14 up on the right. */
+.chalk-alley :is(.kid, .chalk) {
+	--roof: clamp(0, (var(--x) - 100) * 99, 1);
+	--top: calc(104.4 - 14 * var(--roof));
+	position: absolute;
+	left: calc((var(--x) - 26.75) * var(--u));
+	top: calc(var(--top) * var(--u));
+	width: calc(30 * var(--u));
+	height: calc(66 * var(--u));
+}
+
+.chalk-alley :is(.kid, .chalk)::before,
+.chalk-alley .chalk::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: calc(-14.25 * var(--u));
+	z-index: -1;
+	width: calc(52 * var(--u));
+	height: calc(67.6 * var(--u));
+}
+
+.chalk-alley [data-left='true'] {
+	scale: -1 1;
+}
+
+.chalk-alley .kid {
+	z-index: 2;
+}
+
+/* Her dash: a blink, too quick to see her run. */
+@media (prefers-reduced-motion: no-preference) {
+	.chalk-alley .kid {
+		transition:
+			left 0.14s cubic-bezier(0.3, 0.9, 0.3, 1),
+			top 0.14s;
+	}
+}
+
+.chalk-alley .kid::before {
+	background:
+		url(/examples/ink/chalk-alley-kid.svg)
+		0 0 / 300% 100% no-repeat;
+}
+
+/* Winding the key, while you hold her. */
+.chalk-alley .kid:active::before {
+	background-position-x: 50%;
+}
+
+/* No outline left to go back to. */
+.chalk-alley:not(:has(.chalk)) .kid::before {
+	background-position-x: 100%;
+}
+
+.chalk-alley .kid:focus-visible {
+	outline: 2px solid var(--pink);
+	outline-offset: 2px;
+	border-radius: 8px;
+}
+
+/* An outline, its number chalked on its chest. */
+.chalk-alley .chalk {
+	z-index: 1;
+	box-sizing: border-box;
+	--paper: light-dark(#f5ecde, #201e19);
+	padding-top: calc(30 * var(--u));
+	color: light-dark(#3f8fd2, #8ccaf4);
+	font-size: calc(12 * var(--u));
+	font-style: normal;
+	font-weight: 800;
+	text-shadow:
+		0 0 2px var(--paper),
+		0 0 2px var(--paper),
+		0 0 4px var(--paper);
+	line-height: 1;
+	text-align: center;
+	pointer-events: none;
+	transition: opacity 0.6s;
+}
+
+/* The number reads the right way round. */
+.chalk-alley .chalk[data-left='true'] {
+	scale: none;
+}
+
+.chalk-alley .chalk[data-left='true']::before,
+.chalk-alley .chalk[data-left='true']::after {
+	scale: -1 1;
+	transform-origin: calc(29.25 * var(--u)) 0;
+}
+
+.chalk-alley .chalk::before,
+.chalk-alley .chalk::after {
+	background:
+		url(/examples/ink/chalk-alley-marks.svg)
+		0 0 / 200% 100% no-repeat;
+}
+
+/* The newest glows, older ones fade. */
+.chalk-alley .chalk::after {
+	background-position-x: 100%;
+	opacity: 0;
+	transition: opacity 0.6s;
+}
+
+.chalk-alley .chalk:last-of-type::after {
+	opacity: 1;
+}
+
+.chalk-alley .chalk:nth-last-of-type(n + 5) {
+	opacity: 0.6;
+}
+
+.chalk-alley .chalk:nth-last-of-type(n + 7) {
+	opacity: 0.35;
 }
 ```
 </Code>
 
-Delete the key from the `@for` line, and the error shows under the result.
+Each outline is one item of `kid.marks`. Without `key`, Markless could not tell the outlines apart when the list changes, so it stops the build and names line 6. Put the key back, and she returns.
 
 <MugSpot mood="scared" react="duck" />
 
-## A reason silences a warning
+## A warning shows a bug, and the page still runs
 
-A *warning* is a wavy line in your editor, and the page still builds. To accept one on purpose, write `// markless-allow CODE: reason` above it:
+Some mistakes still build, and only go wrong once someone uses the page. Markless marks the line with a *warning* and runs the page anyway, so you can watch the bug happen.
+
+Drag a card to another column.
+
+<Code warnings bleed entry="schemes.tsrx" resultSize={30} lines={21} steps={[{ label: 'Drag Steal the moon to Doing.', presses: 'Steal the moon' }, { label: 'In schemes.tsrx, change `onDocumentPointerDown` to `onPointerDown`. The warning goes, and only the card you hold moves.', source: 'onPointerDown={() => grab(job)}' }]}>
+```tsrx title="schemes.tsrx"
+import { Villain, lair } from './den.tsrx';
+
+export default function Schemes() @{
+	function grab(job: { name: string }) {
+		lair.held = [...lair.held, job.name];
+	}
+
+	<section class="lair-board">
+		<Villain />
+		@for (const job of lair.jobs; key job.name) {
+			<button
+				onDocumentPointerDown={() => grab(job)}
+				data-col={job.col}
+				data-held={lair.held.includes(job.name)}
+			>
+				{job.name}
+			</button>
+		}
+	</section>
+}
+```
+```tsrx title="den.tsrx"
+import {
+	element, shared, state,
+} from '@markless/core';
+import {
+	colOf, evilPlans, move, track,
+} from './plans.ts';
+
+export const lair = shared(() => {
+	const board = state({
+		jobs: evilPlans(),
+		held: new Array<string>(),
+	});
+	return board;
+});
+
+// His corner, and the plans in your hand.
+export function Villain() @{
+	const room = element<HTMLDivElement>();
+	let hand = state(track());
+
+	function follow(event: PointerEvent) {
+		hand = track(event, hand, room);
+	}
+
+	function drop(event: MouseEvent) {
+		hand = track(event, hand, room);
+		lair.jobs = move(lair.jobs, lair.held, hand);
+		lair.held = [];
+	}
+
+	<div
+		class="corner"
+		el={room}
+		aria-hidden="true"
+		style={{ '--x': hand.x, '--y': hand.y }}
+		onDocumentPointerDown={follow}
+		onDocumentPointerMove={follow}
+		onDocumentPointerUp={drop}
+		onDocumentClick={drop}
+	>
+		<i class="villain" />
+		<p class="says" />
+		<p class="plotting">Plotting</p>
+		<p class="doing">Doing</p>
+		<p class="foiled">Foiled</p>
+		<i class="cat" />
+		@for (const name of lair.held; key name) {
+			<b data-col={colOf(lair.jobs, name)}>
+				{name}
+			</b>
+		}
+	</div>
+}
+```
+```ts title="plans.ts"
+type Column = 'plotting' | 'doing' | 'foiled';
+const columns: Column[] = [
+	'plotting',
+	'doing',
+	'foiled',
+];
+
+const plan = (name: string, col: Column) =>
+	({ name, col });
+type Card = ReturnType<typeof plan>;
+
+export const evilPlans = () => [
+	plan('Steal the moon', 'plotting'),
+	plan('Tiny umbrellas', 'plotting'),
+	plan('Hide left socks', 'plotting'),
+	plan('Secret decaf', 'doing'),
+	plan('Laser sharks', 'doing'),
+	plan('Cancel weekends', 'foiled'),
+];
+
+// The column a plan is pinned in.
+export function colOf(all: Card[], name: string) {
+	return all.find((it) => it.name === name)?.col;
+}
+
+type Hand = {
+	x: number;
+	y: number;
+	col?: Column;
+	key?: string;
+};
+const away: Hand = { x: -999, y: -999 };
+
+// The board's box while a press on it lasts.
+let box: DOMRect | null = null;
+
+const isInside = (x: number, y: number) =>
+	x >= 0 && x < 1 && y >= 0 && y < 1;
+
+// The pointer, its drop column, or a keyed job.
+export function track(
+	event?: MouseEvent,
+	hand = away,
+	room?: Element,
+): Hand {
+	if (!event) return hand;
+	const { type, target } = event;
+	const { clientX, clientY } = event;
+	if (type === 'click') {
+		const isKey = event.detail === 0;
+		const isJob = target instanceof HTMLElement;
+		if (!isKey || !isJob) return away;
+		return { ...away, key: target.textContent };
+	}
+	if (type === 'pointerdown' && room) {
+		const rect = room.getBoundingClientRect();
+		const { left, top, width, height } = rect;
+		const across = (clientX - left) / width;
+		const down = (clientY - top) / height;
+		box = isInside(across, down) ? rect : null;
+	}
+	if (!box) return away;
+	const x = clientX - box.left;
+	const y = clientY - box.top;
+	if (type !== 'pointerup') return { x, y };
+	const across = x / box.width;
+	const down = y / box.height;
+	const on = isInside(across, down);
+	box = null;
+	const col = columns[Math.floor(across * 3)];
+	return on ? { x, y, col } : away;
+}
+
+// Enter or Space moves a job one column on.
+function nudge(plans: Card[], name: string) {
+	return plans.map((one) => {
+		if (one.name !== name) return one;
+		const at = columns.indexOf(one.col);
+		const col = columns[(at + 1) % 3] ?? one.col;
+		return { ...one, col };
+	});
+}
+
+// Held jobs drop to the column under the pointer.
+export function move(
+	plans: Card[],
+	held: string[],
+	hand: Hand,
+) {
+	const { col, key } = hand;
+	if (key) return nudge(plans, key.trim());
+	if (!col) return plans;
+	const isHeld = (one: Card) =>
+		held.includes(one.name);
+	const stay = plans.filter((it) => !isHeld(it));
+	const moved = plans
+		.filter(isHeld)
+		.map((one) => ({ ...one, col }));
+	return [...stay, ...moved];
+}
+```
+```css title="style.css"
+/* The pane: the board on its easel, the floor. */
+:has(> .lair-board) {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	background:
+		url(/examples/ink/lair-floor.svg)
+			bottom / 100% auto no-repeat,
+		url(/examples/ink/lair-board.svg)
+			top / 100% auto no-repeat;
+}
+
+/* A 200-wide scene; the board is at 50 to 224. */
+.lair-board {
+	--u: calc(100cqw / 200);
+	--ink: light-dark(#2d2a24, #ebe2cc);
+	--paper: light-dark(#f5ecde, #201e19);
+	--mood: 0%;
+	--fur: 0%;
+	--line: 'Mwahaha.';
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	grid-auto-rows: minmax(0, 1fr);
+	grid-auto-flow: row dense;
+	column-gap: calc(5 * var(--u));
+	height: calc(224 * var(--u));
+	margin-bottom: calc(84 * var(--u));
+	padding: calc(84 * var(--u)) calc(10 * var(--u))
+		calc(20 * var(--u));
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	touch-action: none;
+}
+
+.lair-board :is(button, b) {
+	all: unset;
+	box-sizing: border-box;
+	width: calc(53 * var(--u));
+	aspect-ratio: 64 / 48;
+	padding-top: calc(6.5 * var(--u));
+	padding-inline:
+		calc(1.5 * var(--u)) calc(4.8 * var(--u));
+	background: url(/examples/ink/lair-cards.svg)
+		0 0 / 300% 100% no-repeat;
+	color: #2d2a24;
+	font-size: calc(9.5 * var(--u));
+	font-weight: 600;
+	line-height: 1.1;
+	text-align: center;
+}
+
+.lair-board > button {
+	position: relative;
+	align-self: start;
+	justify-self: center;
+	rotate: -1.5deg;
+	cursor: grab;
+}
+
+.lair-board > button:nth-of-type(even) {
+	rotate: 1.2deg;
+}
+
+.lair-board > button:focus-visible {
+	outline: 2px solid var(--pink);
+	outline-offset: 2px;
+}
+
+.lair-board > [data-col='plotting'] {
+	grid-column: 1;
+}
+
+.lair-board > [data-col='doing'] {
+	grid-column: 2;
+}
+
+.lair-board > [data-col='foiled'] {
+	grid-column: 3;
+}
+
+.lair-board [data-col='doing'] {
+	background-position: 50% 0;
+}
+
+.lair-board [data-col='foiled'] {
+	background-position: 100% 0;
+}
+
+/* Taken off the board: only a gap is left. */
+.lair-board > [data-held] {
+	opacity: 0;
+}
+
+.lair-board .corner {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	pointer-events: none;
+}
+
+/* A job in your hand hangs from the pointer. */
+.lair-board .corner b {
+	--i: 0;
+	--lift: calc(5 * var(--u));
+	position: absolute;
+	left: calc(var(--x) * 1px);
+	top: calc(var(--y) * 1px);
+	translate: calc(-50% + var(--i) * 3 * var(--u))
+		calc(-30% + var(--i) * 7 * var(--u));
+	rotate: calc(-6deg + var(--i) * 4deg);
+	filter: drop-shadow(0 var(--lift) 3px #0005);
+}
+
+.lair-board .corner b:nth-of-type(2) {
+	--i: 1;
+}
+
+.lair-board .corner b:nth-of-type(3) {
+	--i: 2;
+}
+
+.lair-board .corner b:nth-of-type(4) {
+	--i: 3;
+}
+
+.lair-board .corner b:nth-of-type(5) {
+	--i: 4;
+}
+
+.lair-board .corner b:nth-of-type(6) {
+	--i: 5;
+}
+
+.lair-board .corner p {
+	position: absolute;
+	margin: 0;
+	font-weight: 700;
+	text-align: center;
+}
+
+.lair-board :is(.plotting, .doing, .foiled) {
+	top: calc(69.5 * var(--u));
+	width: calc(50 * var(--u));
+	color: #2d2a24;
+	font-size: calc(8.5 * var(--u));
+}
+
+.lair-board p.plotting {
+	left: calc(13.3 * var(--u));
+}
+
+.lair-board p.doing {
+	left: calc(75 * var(--u));
+}
+
+.lair-board p.foiled {
+	left: calc(136.7 * var(--u));
+}
+
+/* His mood: jobs in hand, or foiled ones. */
+.lair-board:has(
+	> [data-col='foiled'] ~ [data-col='foiled']
+) {
+	--mood: 100%;
+	--line: 'Curses!';
+}
+
+.lair-board:has(> [data-held]) {
+	--mood: 33.33%;
+	--line: 'Yesss…';
+}
+
+.lair-board:has(> [data-held] ~ [data-held]) {
+	--mood: 66.67%;
+	--fur: 100%;
+	--line: 'Not ALL of them!';
+}
+
+.lair-board .villain {
+	position: absolute;
+	left: calc(50 * var(--u));
+	top: calc(-1 * var(--u));
+	width: calc(100 * var(--u));
+	height: calc(64 * var(--u));
+	background: url(/examples/ink/lair-villain.svg)
+		0 0 / 400% 100% no-repeat;
+	background-position-x: var(--mood);
+}
+
+.lair-board .cat {
+	position: absolute;
+	left: calc(14 * var(--u));
+	bottom: calc(3 * var(--u));
+	width: calc(90 * var(--u));
+	height: calc(73.6 * var(--u));
+	background: url(/examples/ink/lair-cat.svg)
+		0 0 / 200% 100% no-repeat;
+	background-position-x: var(--fur);
+}
+
+.lair-board .corner .says {
+	right: calc(3 * var(--u));
+	top: calc(22 * var(--u));
+	width: max-content;
+	max-width: calc(58 * var(--u));
+	padding: calc(4 * var(--u)) calc(6 * var(--u));
+	border: 2px solid var(--ink);
+	border-radius: calc(10 * var(--u));
+	background: var(--paper);
+	color: var(--ink);
+	font-size: calc(9.5 * var(--u));
+	line-height: 1.15;
+}
+
+.lair-board .says::after {
+	content: var(--line);
+}
+
+/* The bubble's tail points at him. */
+.lair-board .says::before {
+	content: '';
+	position: absolute;
+	left: calc(-6 * var(--u));
+	top: calc(8 * var(--u));
+	width: calc(8 * var(--u));
+	height: calc(8 * var(--u));
+	border: solid var(--ink);
+	border-width: 0 0 2px 2px;
+	background: var(--paper);
+	transform: skewY(-30deg) rotate(20deg);
+}
+```
+</Code>
+
+`onDocumentPointerDown` runs its function on a press anywhere on the page. Every card has one, so a single press picks up all six. `onPointerDown` runs only when that card itself is pressed.
+
+<Collapsible sprite="bulb" summary="How do I keep a warning on purpose?">
+
+Write `// markless-allow`, the warning's code and a reason on the line above it:
 
 ```tsrx
 // markless-allow MARKLESS_REPEAT_KEY_IS_INDEX: a fixed list
 @for (const item of items; index i; key i) {
 ```
 
-A comment with no reason doesn't silence anything; the figure above shows what happens instead.
+- With no reason, the warning stays, and a second one asks for a reason.
+- If the line below stops causing the warning, the comment gets a warning of its own, so it is never left behind.
 
-[All error codes](/errors) lists every one, grouped by the package that raises it, and each has a page with its fix.
+</Collapsible>
+
+[All error codes](/errors) lists every code Markless reports, each with a page on how to fix it.

@@ -1,0 +1,31 @@
+{
+	"event": "reference-cli-session-enter",
+	"range": [
+		40,
+		260
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Button Sounds wide key: the UHK space bar press, a bigger key than a flag, for running the command line bare",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 0.5
+			},
+			"layers": [
+				{
+					"files": [
+						"buttons/uhk-space#down1",
+						"buttons/uhk-space#down2",
+						"buttons/uhk-space#down3"
+					],
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

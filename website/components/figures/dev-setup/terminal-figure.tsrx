@@ -2,7 +2,7 @@
 import { computed, state } from '@markless/core';
 import InkButton from '../ink/ink-button.tsrx';
 import InkScreen from '../ink/ink-screen.tsrx';
-import { FILE, LINES, PANEL, RAIL, STEPS } from './terminal.ts';
+import { FILE_NAME, LINES, PANEL, RAIL, STEPS } from './terminal.ts';
 
 const LAST = STEPS.length - 1;
 const REST = PANEL.slice(2);
@@ -54,7 +54,7 @@ export default function TerminalFigure() @{
 				</InkScreen>
 			</div>
 			<div class="file">
-				<InkScreen url={FILE} label="The file you change">
+				<InkScreen url={FILE_NAME} label="The file you change">
 					<div class="code">
 						<p class="row">{PANEL[0]!.text}</p>
 						<p class="row slip">
@@ -127,6 +127,7 @@ export default function TerminalFigure() @{
 				margin: 0;
 				white-space: pre-wrap;
 				overflow-wrap: anywhere;
+				tab-size: 2;
 			}
 
 			.ln {

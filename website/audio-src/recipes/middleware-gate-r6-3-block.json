@@ -1,0 +1,33 @@
+{
+	"event": "middleware-gate-r6-3-block",
+	"range": [
+		80,
+		240
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The rival's palm stopping the visitor at the gate: a real arm blocked by a hand (mmasonghi), a dull smack",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/321810.mp3@50+170"
+					],
+					"env": {
+						"attack": 2,
+						"hold": 80,
+						"decay": 80
+					}
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

@@ -1,0 +1,157 @@
+{
+	"event": "concepts-conditionals-boss-bolt",
+	"range": [
+		300,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Bolt: a real electric zap, about 650 ms, crackling down as the bolt reveals from her staff to the one standing",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/136542.mp3@0+650"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								450,
+								0.7
+							],
+							[
+								650,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Tesla zap: a real tesla-coil zap, buzzier and lower, about 700 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/853286.mp3@140+700"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.7
+							],
+							[
+								60,
+								1
+							],
+							[
+								500,
+								0.7
+							],
+							[
+								700,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "c",
+			"says": "Arc: real high-voltage sparks snapping three times as the bolt comes down, then dying away, about 520 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/403252.mp3@2245+520"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.5
+							],
+							[
+								520,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "d",
+			"says": "Thunder crack: the crack of a real thunderclap and the start of its roll, low and heavy, about 800 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/475094.mp3@175+800"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								400,
+								0.6
+							],
+							[
+								800,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 60
+			}
+		}
+	]
+}

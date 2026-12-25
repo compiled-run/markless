@@ -1,0 +1,144 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+import Sidebar from '../components/docs/sidebar.tsrx';
+
+<SiteNavbar />
+<Sidebar />
+
+[← Reading a .tsrx file](/start/reading-tsrx)
+
+# 6. Say boo!
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · **6. Say boo!**
+
+## Text, attributes and handlers
+
+Nobody stood in front of the camera. So who’s in the photo?
+
+<Code bleed resultSize={40} lines={14} steps={[{ label: "Tap Take a photo. Watch the picture and the button label change.", shows: "Try again" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
+```tsrx title="camera.tsrx"
+import { state } from '@markless/core';
+import './style.css';
+
+export default function Camera() @{
+	let snapped = state(false);
+
+	<button
+		class="photo"
+		aria-pressed={snapped}
+		onClick={() => snapped = !snapped}
+	>
+		{snapped ? 'Try again' : 'Take a photo'}
+	</button>
+}
+```
+```css title="style.css"
+.photo {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.photo::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-photo.svg)
+		left center / 400% 100% no-repeat;
+}
+
+.photo[aria-pressed=true]::before {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.photo[aria-pressed=true]::before {
+		animation: photo-play .5s steps(3);
+	}
+	@keyframes photo-play {
+		from { background-position-x: 0%; }
+		to { background-position-x: 100%; }
+	}
+}
+```
+</Code>
+
+## Instructions, one step at a time
+
+Develop the photo in five-second steps. Each step reveals another clue.
+
+<Code bleed resultSize={40} lines={17} steps={[{ label: "Advance the clock three times. What appears on the film?", shows: "15s · A ghost!" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
+```tsrx title="darkroom.tsrx"
+import { state } from '@markless/core';
+import { film } from './film.ts';
+import './style.css';
+
+export default function Darkroom() @{
+	let frame = state(0);
+	const lastStep = film.length - 1;
+
+	<section>
+		@{
+			const clue = film[frame];
+			const seconds = frame * 5;
+			const done = frame === lastStep;
+			<button
+				class="photo-steps"
+				style={'--step:' + frame}
+				onClick={() => {
+					frame = done ? 0 : frame + 1;
+				}}
+			>
+				{seconds}s · {clue}
+				<span>{done ? 'Start over' : 'Wait 5 seconds'}</span>
+			</button>
+		}
+	</section>
+}
+```
+```ts title="film.ts"
+export const film = [
+	'Ready',
+	'A shadow',
+	'Two eyes',
+	'A ghost!',
+];
+```
+```css title="style.css"
+.photo-steps {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.photo-steps::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-photo.svg)
+		left center / 400% 100% no-repeat;
+	background-position-x: calc(var(--step) * 100% / 3);
+}
+
+.photo-steps span {
+	margin-top: .3em;
+	font-size: .85em;
+	font-weight: 500;
+}
+```
+</Code>
+
+[1. Midnight catch](/_reading-variants) · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · **6. Say boo!**

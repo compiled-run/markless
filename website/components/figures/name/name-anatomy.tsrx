@@ -1,128 +1,214 @@
-// The order code on a sheet, buried under red framework marks that say what each costs; on a press an eraser rubs out the pencil, the tabs peel off, and the barista signs it "Markless".
 import { computed, state } from '@markless/core';
-import { BANNER_FS, CODE_FS, describe, FLAG_FS, NAME, NAME_FS, NOTE_FS, type Phase } from './model.ts';
+import { asset } from '../../../site-base.ts';
+import { INK_MARKS } from '../../docs/ink-marks.ts';
+import TornPaper from '../torn-paper.tsrx';
+import { BANNER_FS, CODE_FS, describe, FLAG_FS, NAME, NAME_FS, NOTE_FS, ORDER_FS, type Phase } from './model.ts';
 import { art } from './name.art.ts';
+import INK from './name.ink.svg?url';
 
-export default function NameAnatomy() @{
+export default function NameAnatomy({ simple, torn, buttonArt, ink }: { simple?: boolean; torn?: boolean; buttonArt?: string; ink?: number }) @{
 	let phase = state('start');
 	let spoken = state('');
 	const label = computed(() => (phase === 'clean' ? '↺ show the marks' : '✎ erase the marks'));
+	const scenes = simple ? [art.order, art.phone] : [art];
 
-	<figure class="anatomy">
-		<svg class="scene" data-phase={phase} viewBox={'0 0 ' + art.width + ' ' + art.height} aria-hidden="true" style={'--code:' + CODE_FS + 'px;--flag:' + FLAG_FS + 'px;--name:' + NAME_FS + 'px;--note:' + NOTE_FS + 'px;--banner:' + BANNER_FS + 'px'}>
-			<path class="pencil" d={art.sheet.pencil} />
-			<path class="shadow-wash" d={art.sheet.shadow.wash} />
-			<path class="hatch deep faint" d={art.sheet.shadow.far} />
-			<path class="hatch deep light" d={art.sheet.shadow.mid} />
-			<path class="hatch deep" d={art.sheet.shadow.near} />
-
-			<path class="sheet" d={art.sheet.paper} />
-			<path class="hatch faint" d={art.sheet.tone} />
-			<path class="ink" d={art.sheet.edge} />
-			<text class="file" transform={art.code.file.m}>{art.code.file.text}</text>
-			<g class="code">
-				@for (const tok of art.code.tokens; key tok.key) {
-					<text class={'tok ' + tok.tone} transform={tok.m}>{tok.text}</text>
+	<figure class="anatomy" data-simple={simple ? 'yes' : undefined} data-ink={ink}>
+		<div class="scene" data-phase={phase} aria-hidden="true" style={'--code:' + (simple ? ORDER_FS : CODE_FS) + 'px;--flag:' + FLAG_FS + 'px;--name:' + NAME_FS + 'px;--note:' + NOTE_FS + 'px;--banner:' + BANNER_FS + 'px'}>
+			@for (const scene of scenes; key scene.layout) {
+				<>
+				@if (torn && scene.layout !== 'full') {
+					<div class="backdrop" data-layout={scene.layout}>
+						<TornPaper bounds={scene.strip} />
+					</div>
 				}
-			</g>
-
-			<g class="marks">
-				@for (const stop of art.scribbles.stops; key stop.key) {
-					@for (const mark of stop.marks; key mark.key) {
-						<path class="rub" d={mark.d} style={'--l:' + mark.length + ';--d:' + mark.from + 'ms;--t:' + (mark.to - mark.from) + 'ms'} />
+				<svg class="drawing" data-layout={scene.layout} viewBox={scene.viewBox}>
+					@if (!simple) {
+						<use class="pencil" href={INK + art.sheet.pencil} />
 					}
-				}
-				@for (const flag of art.flags; key flag.key) {
-					<g class="peel" style={flag.peel.style}>
-						<path class="hatch deep" d={flag.shadow} />
-						<path class="tape" d={flag.tape} />
-						<path class="hatch light" d={flag.tapeTone} />
-						<path class="tab" d={flag.tab} />
-						<path class="ink" d={flag.ink} />
-						<text class="flag-text" transform={flag.m}>{flag.label}</text>
-						<g class="grow" style={flag.cost.style}>
-							@for (const row of flag.cost.lines; key row.key) {
-								<text class="note" text-anchor={flag.cost.anchor} transform={row.m}>{row.text}</text>
+					@if (!torn) {
+						<>
+							<use class="shadow-wash" href={INK + scene.sheet.shadow.wash} />
+							<use class="hatch deep faint" href={INK + scene.sheet.shadow.far} />
+							<use class="hatch deep light" href={INK + scene.sheet.shadow.mid} />
+							<use class="hatch deep" href={INK + scene.sheet.shadow.near} />
+							<use class="sheet" href={INK + scene.sheet.paper} />
+							<use class="hatch faint" href={INK + scene.sheet.tone} />
+							<use class="ink" href={INK + scene.sheet.edge} />
+						</>
+					}
+					@if (scene.layout !== 'full') {
+						<>
+						<g style={scene.rows[0]!.delay}>
+							<text class="file original" transform={scene.file}>order.tsx</text>
+							<text class="file replacement" transform={scene.file}>{art.code.file.text}</text>
+						</g>
+						<g class="swipes">
+							@for (const swipe of scene.swipes; key swipe.key) {
+								<use class="rub" href={INK + swipe.d} style={swipe.style + ';--row:' + swipe.key} />
 							}
 						</g>
-					</g>
-				}
-				<g class="peel" style={art.card.peel.style}>
-					<path class="hatch deep" d={art.card.shadow} />
-					<path class="tab" d={art.card.paper} />
-					<path class="ink thin" d={art.card.rule} />
-					<path class="ink" d={art.card.ink} />
-					@for (const row of art.card.lines; key row.key) {
-						<text class={row.key === 0 ? 'card-text small' : 'card-text'} transform={row.m}>{row.text}</text>
+						</>
+					} @else {
+						<text class="file" transform={art.code.file.m}>{art.code.file.text}</text>
 					}
-					<path class="tape" d={art.card.tape} />
-					<path class="hatch light" d={art.card.tapeTone} />
-					<path class="ink thin" d={art.card.tapeInk} />
-				</g>
-				<g class="peel" style={art.sticky.peel.style}>
-					<path class="hatch deep" d={art.sticky.shadow} />
-					<path class="tab" d={art.sticky.paper} />
-					<path class="hatch light" d={art.sticky.curl} />
-					<path class="ink" d={art.sticky.ink} />
-					<text class="flag-text deps" transform={art.sticky.m}>{art.sticky.text}</text>
-					<g class="grow" style={art.sticky.cost.style}>
-						@for (const row of art.sticky.cost.lines; key row.key) {
-							<text class="note" text-anchor={art.sticky.cost.anchor} transform={row.m}>{row.text}</text>
+					<g class="code">
+						@if (scene.layout !== 'full') {
+							@for (const row of scene.rows; key row.key) {
+								<g style={row.delay} transform={row.m}>
+									@if (row.original) {
+										<text class="tok original">
+											@for (const token of row.original; key token.key) {
+												<tspan class={token.tone}>{token.text}</tspan>
+											}
+										</text>
+									}
+									<text class={row.original ? 'tok replacement' : 'tok continuation'}>
+										@for (const token of row.tokens; key token.key) {
+											<tspan class={token.tone}>{token.text}</tspan>
+										}
+									</text>
+								</g>
+							}
+						} @else {
+							@for (const tok of art.code.tokens; key tok.key) {
+								<text class={'tok ' + tok.tone} transform={tok.m}>{tok.text}</text>
+							}
 						}
 					</g>
-				</g>
-				<g class="banner" style={'--d:' + art.banner.fade + 'ms'}>
-					<g class="grow" style={art.banner.style}>
-						@for (const row of art.banner.lines; key row.key) {
-							<text class="banner-text" transform={row.m}>{row.text}</text>
+
+					<g class="marks">
+						@if (!simple) {
+							@for (const stop of art.scribbles.stops; key stop.key) {
+								@for (const mark of stop.marks; key mark.key) {
+									<use class="rub" href={INK + mark.d} style={'--l:' + mark.length + ';--d:' + mark.from + 'ms;--t:' + (mark.to - mark.from) + 'ms'} />
+								}
+							}
 						}
-						<path class="red-line" d={art.banner.doodle} />
+						@for (const flag of scene.flags; key flag.key) {
+							<g class="peel" style={flag.peel.style + ';--row:' + flag.key}>
+								<use class="hatch deep" href={INK + flag.shadow} />
+								<use class="tape" href={INK + flag.tape} />
+								<use class="hatch light" href={INK + flag.tapeTone} />
+								<use class="tab" href={INK + flag.tab} />
+								<use class="ink" href={INK + flag.ink} />
+								<text class="flag-text" transform={flag.m}>{flag.label}</text>
+								@for (const row of flag.cost.lines; key row.key) {
+									<text class="note" text-anchor={flag.cost.anchor} transform={row.m}>{row.text}</text>
+								}
+							</g>
+						}
+						@if (!simple) {
+							<g class="peel" style={art.card.peel.style}>
+								<use class="hatch deep" href={INK + art.card.shadow} />
+								<use class="tab" href={INK + art.card.paper} />
+								<use class="ink thin" href={INK + art.card.rule} />
+								<use class="ink" href={INK + art.card.ink} />
+								@for (const row of art.card.lines; key row.key) {
+									<text class={row.key === 0 ? 'card-text small' : 'card-text'} transform={row.m}>{row.text}</text>
+								}
+								<use class="tape" href={INK + art.card.tape} />
+								<use class="hatch light" href={INK + art.card.tapeTone} />
+								<use class="ink thin" href={INK + art.card.tapeInk} />
+							</g>
+						}
+						@if (!simple) {
+							<g class="peel" style={art.sticky.peel.style}>
+								<use class="hatch deep" href={INK + art.sticky.shadow} />
+								<use class="tab" href={INK + art.sticky.paper} />
+								<use class="hatch light" href={INK + art.sticky.curl} />
+								<use class="ink" href={INK + art.sticky.ink} />
+								<text class="flag-text deps" transform={art.sticky.m}>{art.sticky.text}</text>
+								<g class="grow" style={art.sticky.cost.style}>
+									@for (const row of art.sticky.cost.lines; key row.key) {
+										<text class="note" text-anchor={art.sticky.cost.anchor} transform={row.m}>{row.text}</text>
+									}
+								</g>
+							</g>
+						}
+						@if (!simple) {
+							<g class="banner" style={'--d:' + art.banner.fade + 'ms'}>
+								<g class="grow" style={art.banner.style}>
+									@for (const row of art.banner.lines; key row.key) {
+										<text class="banner-text" transform={row.m}>{row.text}</text>
+									}
+									<use class="red-line" href={INK + art.banner.doodle} />
+								</g>
+							</g>
+						}
 					</g>
-				</g>
-			</g>
 
-			<g class="name">
-				<g class="spot" style={'--w:' + art.name.washDelay + 'ms'}>
-					<path class="wash yellow" d={art.name.spot.wash} />
-					<path class="wash yellow pool" d={art.name.spot.pool} />
-					<path class="wash-edge" d={art.name.spot.edge} />
-				</g>
-				@for (const glyph of art.name.glyphs; key glyph.key) {
-					<text class="marker write" transform={glyph.m} style={'--d:' + glyph.delay + 'ms'}>{glyph.ch}</text>
-				}
-				<g class="after" style={'--w:' + art.name.washDelay + 'ms'}>
-					<g class="grow" style={art.banner.style}>
-						<path class="green-line" d={art.banner.clean.tick} />
-						<text class="clean-text" transform={art.banner.clean.m}>{art.banner.clean.text}</text>
+					@if (scene.layout !== 'full') {
+						<g class="name">
+							<use class="mug after" href={asset(INK_MARKS) + '#markless-mug'} transform={scene.mug.m}
+								x={-scene.mug.size / 2} y={-scene.mug.size / 2} width={scene.mug.size} height={scene.mug.size} style={'--w:' + scene.mug.delay + 'ms'} />
+						</g>
+					} @else {
+						<g class="name">
+							<g class="spot" style={'--w:' + art.name.washDelay + 'ms'}>
+								<use class="wash yellow" href={INK + art.name.spot.wash} />
+								<use class="wash yellow pool" href={INK + art.name.spot.pool} />
+								<use class="wash-edge" href={INK + art.name.spot.edge} />
+							</g>
+							@for (const glyph of art.name.glyphs; key glyph.key) {
+								<text class="marker write" transform={glyph.m} style={'--d:' + glyph.delay + 'ms'}>{glyph.ch}</text>
+							}
+							<g class="after" style={'--w:' + art.name.washDelay + 'ms'}>
+								<g class="grow" style={art.banner.style}>
+									<use class="green-line" href={INK + art.banner.clean.tick} />
+									<text class="clean-text" transform={art.banner.clean.m}>{art.banner.clean.text}</text>
+								</g>
+							</g>
+						</g>
+					}
+
+					@for (const crumb of scene.eraser.crumbs; key crumb.key) {
+						<use class="crumb" href={INK + crumb.d} style={crumb.style} />
+					}
+					<g class="eraser" style={scene.eraser.style}>
+						<use class="hatch deep" href={INK + scene.eraser.cast} />
+						<use class="rubber" href={INK + scene.eraser.rubber} />
+						<use class="hatch" href={INK + scene.eraser.side} />
+						<use class="sleeve" href={INK + scene.eraser.sleeve} />
+						<use class="hatch light" href={INK + scene.eraser.sleeveTone} />
+						<use class="ink" href={INK + scene.eraser.ink} />
 					</g>
-				</g>
-			</g>
-
-			@for (const crumb of art.eraser.crumbs; key crumb.key) {
-				<path class="crumb" d={crumb.d} style={crumb.style} />
+				</svg>
+				</>
 			}
-			<g class="eraser" style={art.eraser.style}>
-				<path class="hatch deep" d={art.eraser.cast} />
-				<path class="rubber" d={art.eraser.rubber} />
-				<path class="hatch" d={art.eraser.side} />
-				<path class="sleeve" d={art.eraser.sleeve} />
-				<path class="hatch light" d={art.eraser.sleeveTone} />
-				<path class="ink" d={art.eraser.ink} />
-			</g>
-		</svg>
+		</div>
 		<p class="toggle-row">
 			<button
 				type="button"
 				class="toggle"
-				onClick={() => {
+				data-drawn={buttonArt ? 'yes' : undefined}
+				onClick={(event) => {
 					const next: Phase = phase === 'clean' ? 'marks' : 'clean';
+					if (next === 'marks' && event.currentTarget instanceof Element) {
+						const sheet = event.currentTarget.closest('figure[data-ink="6"]');
+						for (const eraser of sheet?.querySelectorAll('.eraser') ?? []) {
+							if (eraser.getAnimations()[0]?.playState !== 'running') continue;
+							const from = getComputedStyle(eraser).transform;
+							eraser.animate({ transform: [from, 'none'] }, { duration: 280, easing: 'ease-in-out' });
+						}
+					}
 					phase = next;
-					spoken = describe(next);
+					spoken = describe(next, simple);
 				}}
 			>
-				{label}
+				@if (buttonArt) {
+					<svg class="button-art" viewBox="0 0 220 60" aria-hidden="true">
+						<use href={buttonArt} />
+					</svg>
+				}
+				{simple ? phase === 'clean' ? 'Show the marks' : 'Erase the marks' : label}
 			</button>
 		</p>
+		@if (simple) {
+			<figcaption class="sr">
+				The fictional angry-framework puts a dollar sign before status and .value after it.
+				Erase the marks to see how Markless reads and updates status directly.
+			</figcaption>
+		} @else {
 		<figcaption class="sr">
 			A pen-and-ink drawing of a sheet of paper on a desk with five lines of plain order code: let status equals state of Brewing, a
 			paragraph showing status, and a button whose click sets status to Ready for pickup. At first the sheet is covered in red
@@ -132,13 +218,14 @@ export default function NameAnatomy() @{
 			barista writes {NAME} across the top of the clean sheet, with a green tick and just your code where the red heading was. The
 			code underneath never changes.
 		</figcaption>
+		}
 		<p class="sr" aria-live="polite">{spoken}</p>
 		<style>
 			.anatomy {
 				margin: var(--space-m) 0;
 			}
 
-			.scene {
+			.drawing {
 				display: block;
 				width: 100%;
 				height: auto;
@@ -363,14 +450,10 @@ export default function NameAnatomy() @{
 				stroke: var(--yellow);
 				opacity: 0.85;
 
+				/* The stroke is smaller than the word, so on the dark sheet it is a glow under light letters, not a block under dark ones. */
 				html.dark & {
-					opacity: 1;
+					opacity: 0.34;
 				}
-			}
-
-			html.dark .name .marker {
-				fill: var(--on-accent);
-				stroke: var(--on-accent);
 			}
 
 			html.dark .marks {
@@ -458,9 +541,323 @@ export default function NameAnatomy() @{
 				outline-offset: 3px;
 			}
 
+			.anatomy[data-simple] {
+				container: order-sheet / inline-size;
+				margin-block: var(--space-xs);
+			}
+
+			.scene, .drawing {
+				position: relative;
+			}
+
+			.backdrop {
+				position: absolute;
+				inset: 0;
+				pointer-events: none;
+			}
+
+			.scene:not([data-phase='clean']) .replacement,
+			.scene[data-phase='clean'] .original {
+				opacity: 0;
+			}
+
+			.file.original, .file.replacement {
+				opacity: 1;
+				fill-opacity: .55;
+			}
+
+			.scene:not([data-phase='clean']) .file.replacement,
+			.scene[data-phase='clean'] .file.original {
+				opacity: 0;
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				[data-ink="2"] { --cut-at: 0ms; }
+				[data-ink="3"] { --cut-at: 2100ms; }
+				[data-ink="4"] { --cut-at: 2800ms; }
+				[data-ink="5"] :is(.original, .replacement) { --cut-at: calc(var(--peel, 2700ms) + 180ms); }
+				[data-ink="7"] { --from: 540px; }
+				[data-ink="9"] { --pencil-mark: #d5593b; --pencil-width: 1.4px; --hold-mark: 100ms; }
+				[data-ink="10"] { --hold-mark: 675ms; }
+
+				:where(:not([data-ink="6"])) > .scene[data-phase='clean'] :is(.original, .replacement) {
+					animation: cut-out 1ms var(--cut-at, var(--contact, 2100ms)) step-end both;
+				}
+
+				:where(:not([data-ink="6"])) > .scene[data-phase='clean'] .replacement {
+					animation-name: cut-in;
+				}
+
+				:is([data-ink="7"],[data-ink="8"]) .scene[data-phase='clean'] .code :is(.original, .replacement) {
+					--start: clamp(0px, var(--from, var(--mark-at)), var(--span));
+					animation: sweep-out 240ms calc(var(--contact) - 120ms) linear both;
+				}
+
+				:is([data-ink="7"],[data-ink="8"]) .scene[data-phase='clean'] .code .replacement {
+					animation-name: sweep-in;
+				}
+
+				[data-ink="6"] .scene[data-phase='clean'] .file {
+					transition: opacity 0s var(--contact);
+				}
+
+				[data-ink="6"] .code > g {
+					--start: calc(var(--contact) - 100ms);
+					--out: var(--erase-time, 120ms);
+					--in: var(--write-time, 195ms);
+					--change: calc(var(--start) + var(--out) + 16ms);
+				}
+
+				[data-ink="6"] .code :is(.original, .replacement) {
+					clip-path: inset(-3px);
+					transition: clip-path var(--in) var(--change) var(--glide, ease-out),
+						opacity var(--fade-in, 0ms) var(--change);
+				}
+
+				[data-ink="6"] .scene[data-phase='clean'] .code .original,
+				[data-ink="6"] .scene:not([data-phase='clean']) .code .replacement {
+					transition: clip-path var(--out) var(--start) ease-in-out,
+						opacity var(--fade-out, 0ms) calc(var(--start) + var(--out) - var(--fade-out, 0ms));
+				}
+
+				[data-ink="6"] .scene[data-phase='clean'] .code .original {
+					clip-path: inset(-3px -3px -3px calc(100% + 3px));
+				}
+
+				[data-ink="6"] .scene:not([data-phase='clean']) .code .replacement {
+					clip-path: inset(-3px calc(100% + 3px) -3px -3px);
+				}
+
+				[data-ink="6"] .scene[data-phase='marks'] :is(.file, .tok, .rub, .peel) {
+					--restore: calc(70ms + var(--row) * 145ms);
+				}
+
+				[data-ink="6"] .scene[data-phase='marks'] :is(.file, .code .tok) {
+					transition: opacity 0s var(--restore);
+				}
+
+				[data-ink="6"] .scene[data-phase='marks'] .code .replacement {
+					animation: hold-line var(--restore) step-end;
+				}
+
+				[data-ink="6"] .scene[data-phase='clean'] .swipes .rub {
+					animation: none;
+					stroke-dashoffset: calc(var(--l) * -1);
+					transition: opacity var(--t) var(--d) linear, stroke-dashoffset var(--t) var(--d) linear;
+				}
+
+				[data-ink="6"] .scene[data-phase='marks'] .swipes .rub {
+					transition: opacity 110ms var(--restore), stroke-dashoffset 185ms var(--restore) ease-out;
+				}
+
+				[data-ink="6"] .scene[data-phase='clean'] .marks .peel {
+					animation: none;
+					transform: translate(var(--px), var(--py)) rotate(var(--pr)) scale(1.08);
+					transition: opacity 434ms calc(var(--d) + 186ms) cubic-bezier(.45,0,.6,1),
+						transform 620ms var(--d) cubic-bezier(.55,0,.6,1);
+				}
+
+				[data-ink="6"] .scene[data-phase='marks'] .marks .peel {
+					transition: opacity 180ms calc(var(--restore) + 35ms) ease-out,
+						transform 260ms calc(var(--restore) + 35ms) cubic-bezier(.16,1,.3,1);
+				}
+
+				[data-ink="6"] .scene .name {
+					opacity: 1;
+				}
+
+				[data-ink="6"] .scene .mug {
+					opacity: 0;
+					transition: opacity 135ms ease-out;
+				}
+
+				[data-ink="6"] .scene[data-phase='clean'] .mug {
+					animation: none;
+					opacity: 1;
+					transition: opacity 520ms var(--w) ease-out;
+				}
+
+				@container order-sheet style(--letterwise: yes) {
+					[data-ink="6"] .scene[data-phase='clean'] .code .replacement {
+						--glide: steps(var(--columns), end);
+					}
+				}
+			}
+
+			@keyframes hold-line {
+				from { clip-path: inset(-3px); }
+			}
+
+			@keyframes cut-out {
+				from { opacity: 1; }
+				to { opacity: 0; }
+			}
+
+			@keyframes cut-in {
+				from { opacity: 0; }
+				to { opacity: 1; }
+			}
+
+			@keyframes sweep-out {
+				0% {
+					opacity: 1;
+					clip-path: polygon(-3px -24px, var(--span) -24px, var(--span) 24px, var(--start) 24px, var(--start) -24px, var(--start) -24px, var(--start) 24px, -3px 24px);
+				}
+				99.99% { opacity: 1; }
+				100% {
+					opacity: 0;
+					clip-path: polygon(-3px -24px, var(--span) -24px, var(--span) 24px, var(--span) 24px, var(--span) -24px, -3px -24px, -3px 24px, -3px 24px);
+				}
+			}
+
+			@keyframes sweep-in {
+				0% {
+					clip-path: polygon(var(--start) -24px, var(--start) -24px, var(--start) 24px, var(--start) 24px);
+				}
+				100% {
+					clip-path: polygon(-3px -24px, var(--span) -24px, var(--span) 24px, -3px 24px);
+				}
+			}
+
+			[data-layout="phone"] {
+				display: none;
+			}
+
+			@container order-sheet (max-width: 42rem) {
+				.backdrop {
+					overflow-x: clip;
+				}
+
+				.scene {
+					margin-inline: calc(var(--space-s-l) / -2);
+				}
+
+				[data-layout="wide"] {
+					display: none;
+				}
+
+				[data-layout="phone"] {
+					display: block;
+					max-width: 29rem;
+					margin-inline: auto;
+				}
+
+				.anatomy[data-simple] .toggle-row {
+					justify-content: center;
+					margin-top: var(--space-s);
+				}
+
+				.anatomy[data-simple] .toggle {
+					font-size: 1rem;
+				}
+			}
+
+			.anatomy[data-simple] .drawing,
+			html.dark .anatomy[data-simple] .drawing {
+				--sheet: var(--stock);
+				--ink: var(--stock-ink);
+				--tab: var(--sleeve);
+				--rubber: var(--eraser);
+				--crumb: var(--eraser);
+				--shade-ink: var(--order-shadow, var(--stock-ink));
+				--c-kw: var(--order-kw);
+				--c-fn: var(--order-fn);
+				--c-str: var(--order-str);
+				--c-tag: var(--order-tag);
+			}
+
+			.anatomy[data-simple] :is(.code, .file, .mug) {
+				--ink: var(--order-code-ink, var(--stock-ink));
+			}
+
+			.anatomy[data-simple] .marks {
+				--red: var(--tab-ink);
+				--red-tab: var(--tab-stock);
+			}
+
+			html.dark [data-simple] .drawing > .deep {
+				stroke: #e5c6a5;
+			}
+
+			[data-simple] .note {
+				fill: var(--lettering);
+			}
+
+			[data-simple] .tok {
+				font-weight: 500;
+			}
+
+			.tok tspan {
+				font: inherit;
+				font-variation-settings: inherit;
+			}
+
+			.mug {
+				color: var(--ink);
+			}
+
+			[data-simple] .swipes .rub {
+				stroke: var(--pencil-mark, var(--wash-ink));
+				stroke-width: var(--pencil-width, var(--code));
+			}
+
+			[data-simple] .toggle-row {
+				position: relative;
+				margin-top: -1%;
+			}
+
+			[data-simple] .toggle {
+				font-size: clamp(0.8rem, 2vw, 1rem);
+				text-decoration: none;
+				min-height: 44px;
+				padding: 0 0.75em;
+				background: var(--tab-stock);
+				color: var(--tab-ink);
+				font-weight: 700;
+				box-shadow: inset 0 0 0 1px var(--tab-ink), 0 2px 0 var(--on-accent);
+			}
+
+			[data-simple] .toggle:active {
+				translate: 0 2px;
+				box-shadow: inset 0 0 0 1px var(--tab-ink);
+			}
+
+			[data-simple] .toggle[data-drawn] {
+				position: relative;
+				isolation: isolate;
+				box-sizing: border-box;
+				width: var(--button-width);
+				aspect-ratio: 220 / 60;
+				padding: 0 0 var(--button-lift, 0) var(--button-offset, 0);
+				font-size: clamp(0.85rem, 2.25vw, 1.05rem);
+				white-space: nowrap;
+				color: var(--button-lettering);
+				background: none;
+				box-shadow: none;
+			}
+
+			.button-art {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				z-index: -1;
+				pointer-events: none;
+			}
+
+			@media (max-width: 30rem) {
+				[data-simple] .toggle-row:has([data-drawn]) {
+					margin-top: -1%;
+				}
+			}
+
 			@media (prefers-reduced-motion: no-preference) {
 				.scene[data-phase='clean'] .rub {
 					animation: rub-out var(--t) var(--d) linear both;
+				}
+
+				.scene[data-phase='clean'] .swipes .rub {
+					animation-delay: calc(var(--d) + var(--hold-mark, 0ms));
 				}
 
 				.scene[data-phase='clean'] .crumb {
@@ -483,7 +880,7 @@ export default function NameAnatomy() @{
 					animation: wash-in 520ms var(--w) ease-out both;
 				}
 
-				.scene[data-phase='marks'] :is(.peel, .rub, .banner) {
+				:where(:not([data-ink="6"])) > .scene[data-phase='marks'] :is(.peel, .rub, .banner) {
 					animation: stick-on 320ms ease-out both;
 				}
 

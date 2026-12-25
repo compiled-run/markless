@@ -48,8 +48,23 @@ function route(k: Kit) {
 	});
 	const all = resample([...pts, ...turn, AT[7]!], 0.3);
 	const on = (p: P[]) => k.raw.on('map', p);
-	k.raw.path(stroke(on(all), { w: 3.4, seed: 5000, over: 0, wobble: 0.3 }), 'route');
-	k.raw.path(stroke(on(all), { w: 1.2, seed: 5001, over: 0, wobble: 0.3 }), 'route-core');
+	k.raw.path(stroke(on(all), { w: 7, seed: 5000, over: 0, wobble: 0.3 }), 'route');
+	k.raw.path(stroke(on(all), { w: 1.6, seed: 5001, over: 0, wobble: 0.3 }), 'route-core');
+}
+
+/** The painted map: land edge to edge inside the frame, and a river the route crosses at its turn. */
+function land(k: Kit) {
+	const inset = 0.1;
+	const ground: P[] = [[inset, inset], [MAP.w - inset, inset], [MAP.w - inset, MAP.h - inset], [inset, MAP.h - inset]];
+	k.raw.path(pathOf(k.raw.on('map', ground), true), 'land');
+	const bank = (mid: number, phase: number): P[] => Array.from({ length: 41 }, (_, i) => {
+		const u = inset + (i / 40) * (MAP.w - inset * 2);
+		return [u, mid + Math.sin(u * 0.7 + phase) * 0.22];
+	});
+	const top = bank((ROW1 + ROW2) / 2 - 0.45, 0);
+	const bottom = bank((ROW1 + ROW2) / 2 + 0.45, 0.8);
+	k.raw.path(pathOf(k.raw.on('map', [...top, ...bottom.reverse()]), true), 'river');
+	k.raw.path(line(k.raw.on('map', top), { w: 0.9, seed: 4900, over: 0 }) + line(k.raw.on('map', bottom), { w: 0.9, seed: 4901, over: 0 }), 'sheet-ink');
 }
 
 /** A folder or a file glyph on the panel. */
@@ -79,6 +94,7 @@ export function drawing() {
 	const area = (key: string, pts: P[]) => pathOf(geo.raw.on(key, pts), true);
 	const base = scene();
 	base.lay();
+	land(base);
 	route(base);
 	SIDES.forEach((side, i) => {
 		const [u, v] = AT[side.at]!;
@@ -95,12 +111,10 @@ export function drawing() {
 		if (stop.name === 'browser') browserGlyph(base, u, v, 5200 + i * 7);
 		else {
 			const ring = base.raw.on('map', circle(u, v, R), 0.02);
-			base.raw.path(pathOf(ring, true), 'sheet-paper');
+			base.raw.path(pathOf(ring, true), 'station');
 			base.raw.path(outline(ring, { w: 1.6, heavy: 1.2, seed: 5200 + i * 7 }), 'sheet-ink');
 		}
 		base.row('map', u - stop.name.length * 0.15, v + 1.25, stop.name, 'bold');
-		if (stop.name === 'router') base.row('map', u + 1.3, v + 1.25, 'server', 'hand');
-		if (stop.name === 'web') base.row('map', u + 0.8, v + 1.25, 'browser', 'hand');
 	});
 	const baseArt = base.build();
 
@@ -116,7 +130,7 @@ export function drawing() {
 			move: 'translate(' + r1(at[0] - origin[0]) + 'px, ' + r1(at[1] - origin[1]) + 'px)',
 			hit: area('map', [[u - 1.4, v - 0.8], [u + 1.4, v - 0.8], [u + 1.4, v + 1.5], [u - 1.4, v + 1.5]]),
 			here: part((k) => {
-				const blot = k.raw.on('map', circle(u, v, R + 0.12), 0.03);
+				const blot = k.raw.on('map', stop.name === 'browser' ? roundRect(u - 0.9, v - 0.7, u + 0.9, v + 0.7, 0.2, 3) : circle(u, v, R + 0.12), 0.03);
 				k.raw.path(wash(blot, 5300 + i, 0.4, 1.2), 'here-wash');
 			}),
 			panel: part((k) => {
@@ -159,8 +173,8 @@ export function drawing() {
 		k.raw.path(pathOf(k.raw.on('map', cast, 0.3), true), 'shadow-wash light');
 		k.raw.path(pathOf(k.raw.on('map', c, 0.35), true), 'sheet-paper');
 		k.raw.path(outline(k.raw.on('map', c, 0.35), { w: 1.3, heavy: 1, seed: 5500 }) + line(k.raw.on('map', [[u + 1.3, v - 2.15], [u + 1.3, v - 1.75], [u + 1.7, v - 1.75]], 0.35), { w: 0.6, seed: 5501, over: 0 }), 'sheet-ink');
-		k.row('map', u - 1.35, v - 1.55, 'map.tsrx', 'bold');
-		k.row('map', u - 1.35, v - 1.1, CODE[0]!.slice(0, 18) + '…', 'mono tiny');
+		k.row('map', u - 1.35, v - 1.75, 'map.tsrx', 'bold');
+		k.row('map', u - 1.35, v - 1.35, CODE[0]!.slice(0, 18) + '…', 'mono tiny');
 	});
 	return { view: baseArt.view, base: flat(baseArt), stops, sides, card };
 }

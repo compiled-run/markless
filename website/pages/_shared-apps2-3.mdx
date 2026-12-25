@@ -1,0 +1,29 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsrx';
+import TwoAppsFold from '../components/demos/build/two-apps-fold.tsrx';
+
+<TrialSound />
+
+# The camera and the album
+
+Anchor: the owner's own idea (2026-12-04), the book-style folding phone, here holding a camera on one half and the photo album it fills on the other; the phone's "Storage full" is the everyday case. Idea test: the camera and the album are two apps built on their own that share one roll of photos, and that is exactly `roll.shots.push(...)` in one and `roll.shots.filter(...)` in the other.
+
+Two apps built separately, such as a shop and a chat widget from another team, can read the same shared state. A change in one shows in the other.
+
+Put the shared state in a package both apps install:
+
+```tsrx title="roll.tsrx"
+import { shared, state } from '@markless/core';
+
+export const roll = shared(() => {
+	const photos = state({
+		shots: new Array<{ id: number; frame: number; slot: number }>(),
+		taken: 0,
+		room: 4,
+	});
+	return photos;
+});
+```
+
+Catch the hamster in the air. When the phone is full, throw a photo in the bin.
+
+<TwoAppsFold pair="snap" title="A folding phone: a camera on one half and a photo album on the other, each built on its own" />

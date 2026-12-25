@@ -2,307 +2,2590 @@ import PageMeta from '../../components/page-meta.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
 import Subtitle from '../../components/docs/subtitle.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
 import Collapsible from '../../components/docs/collapsible.tsrx';
-import PlayerAnatomy from '../../components/figures/player/player-anatomy.tsrx';
+import TwoAppsFold from '../../components/demos/build/two-apps-fold.tsrx';
+import Pending from '../../components/docs/pending.tsrx';
+import WhatGoesIn from '../../components/figures/shared-what-goes-in/what-goes-in.tsrx';
 
 <SiteNavbar />
 <Sidebar />
 
 # Shared state
 
-<PageMeta time="5 min" assumes="state, components" />
+<PageMeta time="4 min" assumes="state, computed, components" />
 
-<Subtitle text="shared() is state with a name: every component that calls the name gets the same copy." terms="shared state" />
+<Subtitle text="When several components need the same state, shared state lets them all use it, with no props in between." terms="shared" />
 
-```tsrx title="player.tsrx"
+```tsrx title="score.tsrx"
 import { shared, state } from '@markless/core';
 
-export const player = shared(() => {
-	const box = state({ track: 'Harbour Lights' });
-	return { ...box };
+export const score = shared(() => {
+	const points = state({ total: 0 });
+	return points;
+});
+
+function Coin() @{
+	<button onClick={() => score.total++}>
+		Grab a coin
+	</button>
+}
+
+function Scoreboard() @{
+	<b>Score: {score.total}</b>
+}
+```
+
+`Coin` changes the score and `Scoreboard` shows it. Neither passes anything to the other.
+
+Change it in one place, and everything that reads it follows.
+
+<Code bleed resultSize={40} lines={13} entry="camp.tsrx" steps={[{ label: 'Drag the sun down into the sea, then tap the campfire.', shows: 'Eek!' }, { label: 'In isle.tsrx, change `night: false` to `night: true`.', source: 'night: true' }]}>
+```tsrx title="isle.tsrx"
+import {
+	shared, state,
+} from '@markless/core';
+
+export const isle = shared(() => {
+	const world = state({
+		held: '',
+		night: false,
+		story: false,
+		wet: new Array<string>(),
+	});
+	return world;
 });
 ```
+```tsrx title="camp.tsrx"
+import {
+	computed, state,
+} from '@markless/core';
+import { isle } from './isle.tsrx';
+import { Fire, Sea, Sky } from './bay.tsrx';
+import {
+	folk, grab, hold, nameOf, next,
+	tapped, toss,
+} from './toss.ts';
 
-**`shared()`** takes a function that makes the state, and names it `player`. Every component that calls **`player()`** gets the same `track`, with no props in between.
+const held = { mode: 'held', time: 0 };
 
-## Two components read one copy
+export default function Camp() @{
+	let all = state(folk());
+	let hand = state({ x: 0, y: 0 });
 
-A *shared definition* is the function you pass to `shared()`. Call it from any component, and:
+	// A change, then in time the next one.
+	function set(name: string, to: object) {
+		const one = all.find(
+			(it) => it.name === name,
+		);
+		if (!one) return;
+		const now = { ...one, ...to };
+		now.step = performance.now();
+		all = all.map((it) =>
+			it.name === name ? now : it,
+		);
+		if (!now.time) return;
+		setTimeout(() => {
+			const same = all.some(
+				(it) => it.step === now.step,
+			);
+			if (same) set(name, next(now));
+		}, now.time * 1000);
+	}
 
-- every caller reads the same values
-- a change in one caller shows in all of them
-- no prop has to carry it
+	// One function owns the whole drag.
+	function drag(event: PointerEvent) {
+		const { type } = event;
+		let name = isle.held;
+		if (type === 'pointerdown') {
+			name = grab(event);
+			isle.held = name;
+			set(name, held);
+		}
+		if (!name) return;
+		hand = hold(event);
+		const { target, currentTarget } = event;
+		const left = type === 'pointerleave'
+			&& target === currentTarget;
+		if (event.buttons && !left) return;
+		isle.held = '';
+		if (name === 'Sun') {
+			isle.night = tapped()
+				? !isle.night
+				: hand.y > 120;
+		} else set(name, toss(hand));
+	}
 
-Press play on either player, then turn one volume knob.
+	// Enter or Space: a hop, or the sun.
+	function key(event: MouseEvent) {
+		const name = nameOf(event);
+		if (event.detail) return;
+		set(name, { mode: 'hop', time: 0.6 });
+		if (name !== 'Sun') return;
+		isle.night = !isle.night;
+	}
 
-<PlayerAnatomy />
+	<section
+		class="night-isle"
+		data-night={isle.night}
+		style={{
+			'--hand-x': hand.x,
+			'--hand-y': hand.y,
+		}}
+		onPointerDown={drag}
+		onPointerMove={drag}
+		onPointerUp={drag}
+		onPointerCancel={drag}
+		onPointerLeave={drag}
+		onClick={key}
+		onVisible={() => (all = folk())}
+	>
+		<Sky />
+		<i class="sand" />
+		<i class="palm" />
+		<Fire />
+		<div class="folk">
+			@for (const it of all; key it.name) {
+				<div
+					class="islander"
+					data-mode={it.mode}
+					data-pose={it.mode}
+					data-arc={it.arc}
+					style={{
+						'--at-x': it.x,
+						'--at-y': it.y,
+						'--from-x': it.fromX,
+						'--from-y': it.fromY,
+						'--time': it.time,
+						'--row': it.row,
+					}}
+				>
+					<Islander
+						name={it.name}
+						mode={it.mode}
+					/>
+				</div>
+			}
+		</div>
+		<Sea />
+	</section>
+}
 
-<Code steps={[{ label: 'Press Play. The click runs in NowPlaying, and MiniPlayer changes too.', shows: 'Playing: Harbour Lights' }, { label: "Change the track to `'Tide Pool'`. Both components show the new name.", source: "track: 'Tide Pool'" }, { label: "Try breaking it: change `{ scope: 'app' }` to `{ scope: 'everyone' }`, and read the error under the result.", source: "scope: 'everyone'" }]}>
-```tsrx title="player.tsrx"
+const says: Record<string, string> = {
+	held: 'Hey!', fly: 'Wheee!', hop: 'Hup!',
+	swim: 'Brrr!', dizzy: 'Ow…',
+	asleep: 'Zzz', scared: 'Eek!',
+};
+
+function Islander({ name, mode }: {
+	name: string;
+	mode: string;
+}) @{
+	const pose = computed(() => {
+		const wet = isle.wet.includes(name);
+		if (mode !== 'rest') return mode;
+		if (isle.story) return 'scared';
+		if (wet) return 'wet';
+		if (isle.night) return 'asleep';
+		return isle.held ? 'look' : 'stand';
+	});
+
+	<div class="look" data-pose={pose}>
+		<button
+			class="body"
+			aria-label={name}
+		/>
+		<i class="figure" />
+		@if (says[pose]) {
+			<span class="said">{says[pose]}</span>
+		}
+		@if (mode === 'swim') {
+			<i class="splash" />
+		}
+		@if (mode === 'dizzy') {
+			<i class="puff" />
+		}
+	</div>
+}
+```
+```tsrx title="bay.tsrx"
+import { state } from '@markless/core';
+import { isle } from './isle.tsrx';
+
+// Drag the sun into the sea, or tap it.
+export function Sky() @{
+	<div class="sky">
+		<i class="night" />
+		<button
+			class="sun"
+			aria-label="Sun"
+			data-held={isle.held === 'Sun'}
+			data-used={isle.night}
+		/>
+	</div>
+}
+
+// Tap the fire for a ghost story.
+export function Fire() @{
+	let told = state(false);
+
+	function tell() {
+		told = true;
+		isle.story = true;
+		setTimeout(() => {
+			isle.story = false;
+		}, 2600);
+	}
+
+	<button
+		class="fire"
+		aria-label="Campfire"
+		data-lit={isle.night}
+		data-used={told}
+		onClick={tell}
+	>
+		@if (isle.story) {
+			<i class="ghost" />
+		}
+	</button>
+}
+
+// Tap the sea: a wave wets the edge.
+export function Sea() @{
+	let waves = state(0);
+
+	function roll() {
+		waves++;
+		isle.wet = ['Pip', 'Kit'];
+		setTimeout(() => (isle.wet = []), 3000);
+	}
+
+	<div
+		class="sea"
+		data-used={waves > 0}
+		data-wave={waves > 0 ? waves % 2 : ''}
+	>
+		<i class="water" />
+		<button
+			aria-label="Make a wave"
+			onClick={roll}
+		/>
+	</div>
+}
+```
+```ts title="toss.ts"
+// Each islander's own spot on the sand.
+const homes = new Map(Object.entries({
+	Pip: 49, Bo: 63, Tam: 77,
+	Ula: 119, Kit: 147,
+}));
+
+export const folk = () =>
+	[...homes].map(([name, home], row) => ({
+		name, home, row, mode: 'rest', arc: '',
+		x: home, y: 0, fromX: 0, fromY: 0,
+		time: 0, step: 0,
+	}));
+
+export type One =
+	ReturnType<typeof folk>[0];
+
+// The sand's top at x, or the sea's.
+export function ground(x: number) {
+	const off = (x - 100) / 58;
+	return Math.min(139, 111 + 24 * off ** 2);
+}
+
+export const nameOf = (event: Event) =>
+	event.target instanceof Element
+		? event.target.ariaLabel ?? ''
+		: '';
+
+let box = { left: 0, top: 0, width: 160 };
+let trail = [{ x: 0, y: 0, at: 0 }];
+const grip = { x: 0, y: 0 };
+
+// A spot on the page, in scene units.
+function point(left: number, top: number) {
+	const unit = box.width / 160;
+	return {
+		x: (left - box.left) / unit + 20,
+		y: (top - box.top) / unit - 10,
+	};
+}
+
+// They hang from where you took hold.
+export function grab(event: PointerEvent) {
+	const name = nameOf(event);
+	const area = event.currentTarget;
+	const body = event.target;
+	if (!homes.has(name) && name !== 'Sun') {
+		return '';
+	}
+	if (!(area instanceof Element)) return '';
+	if (!(body instanceof Element)) return '';
+	const { pointerId } = event;
+	try {
+		area.setPointerCapture(pointerId);
+	} catch {}
+	box = area.getBoundingClientRect();
+	const feet = body.getBoundingClientRect();
+	const mid = feet.left + feet.width / 2;
+	const { clientX, clientY } = event;
+	const hand = point(clientX, clientY);
+	const base = point(mid, feet.bottom);
+	grip.x = hand.x - base.x;
+	grip.y = hand.y - base.y;
+	trail = [];
+	return name;
+}
+
+// Their feet follow the hand, above ground.
+export function hold(event: MouseEvent) {
+	const { clientX, clientY } = event;
+	const hand = point(clientX, clientY);
+	const at = event.timeStamp;
+	trail.push({ ...hand, at });
+	const x = hand.x - grip.x;
+	const y = hand.y - grip.y;
+	return { x, y: Math.min(y, ground(x)) };
+}
+
+export const tapped = () =>
+	trail.length < 3;
+
+// One arc, at the hand's speed, capped.
+export function toss(from: typeof grip) {
+	const end = trail.at(-1);
+	if (!end) return {};
+	const start = trail.find(
+		(mark) => end.at - mark.at < 80,
+	) ?? end;
+	const dx = end.x - start.x;
+	const dy = end.y - start.y;
+	const time = end.at - start.at || 8;
+	const fast = Math.hypot(dx, dy) / time;
+	const slow = Math.max(1, fast / 0.32);
+	const vx = (dx / time / slow) * 1000;
+	const vy = (dy / time / slow) * 1000;
+	const low = ground(from.x) - from.y;
+	const rise = (vy ** 2 + 840 * low) ** 0.5;
+	const air = (rise - vy) / 420;
+	const fall = Math.max(0.3, air);
+	const far = from.x + vx * fall;
+	const x = Math.max(24, Math.min(176, far));
+	return {
+		mode: 'fly', x, y: ground(x),
+		arc: vy < -40 ? 'up' : 'down',
+		fromX: from.x, fromY: from.y,
+		time: fall,
+	};
+}
+
+const lasts = new Map(Object.entries({
+	swim: 3.6, dizzy: 2.9, walk: 1.4,
+}));
+
+// Where they land decides what comes next.
+export function next(one: One) {
+	const mode = one.mode !== 'fly' ? 'rest'
+		: one.y > 135 ? 'swim'
+		: one.time > 0.6 ? 'dizzy' : 'walk';
+	const time = lasts.get(mode) ?? 0;
+	const { home, x } = one;
+	return { mode, x: home, fromX: x, time };
+}
+```
+```css title="style.css"
+/* Shows x 20 to 180 of the 200 units. */
+@property --x {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 100;
+}
+
+@property --y {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 111;
+}
+
+:has(> .night-isle) {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+}
+
+.night-isle {
+	--u: calc(100cqw / 160);
+	container-type: inline-size;
+	position: relative;
+	flex: 1;
+	aspect-ratio: 160 / 185;
+	overflow: hidden;
+	background: calc(-20 * var(--u))
+		calc(10 * var(--u)) /
+		calc(200 * var(--u)) auto
+		url(/examples/ink/isle-sky.svg)
+		no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	touch-action: none;
+
+	& :is(i, button, div) {
+		position: absolute;
+		padding: 0;
+		border: 0;
+		background: 0 0 / 100% 100% no-repeat;
+		pointer-events: none;
+	}
+
+	& button {
+		pointer-events: auto;
+		cursor: pointer;
+	}
+
+	& :is(.sky, .sand, .palm, .folk) {
+		inset: calc(10 * var(--u)) auto auto
+			calc(-20 * var(--u));
+		width: calc(200 * var(--u));
+		height: calc(175 * var(--u));
+	}
+
+	& .sand {
+		background-image:
+			url(/examples/ink/isle-sand.svg);
+	}
+
+	& .palm {
+		background-image:
+			url(/examples/ink/isle-palm.svg);
+	}
+
+	& .night {
+		inset: calc(-10 * var(--u)) 0 0;
+		background-image:
+			url(/examples/ink/isle-night.svg);
+		opacity: 0;
+		transition: opacity 1s;
+	}
+}
+
+.night-isle[data-night='true'] .night {
+	opacity: 1;
+}
+
+/* Drag the sun down into the sea. */
+.night-isle .sun {
+	--sun: 39;
+	left: calc(26 * var(--u));
+	top: calc((var(--sun) - 30) * var(--u));
+	width: calc(30 * var(--u));
+	aspect-ratio: 1;
+	background-image:
+		url(/examples/ink/isle-sun.svg);
+	transition: top 0.9s ease-in-out;
+
+	[data-night='true'] & { --sun: 165; }
+
+	&[data-held='true'] {
+		--sun: var(--hand-y);
+		transition: none;
+	}
+
+	/* Its moon holds still up top while the
+	   sun slides: the two moves cancel. */
+	&::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: calc((39 - var(--sun)) * var(--u));
+		width: 100%;
+		aspect-ratio: 1;
+		background: center / contain no-repeat
+			url(/examples/ink/isle-crescent.svg);
+		opacity: 0;
+		transition: top 0.9s ease-in-out,
+			opacity 0.3s;
+	}
+
+	&[data-held='true']::after { transition: none; }
+
+	/* A sunken sun waits in the sea, so
+	   a tap on the moon lets it rise. */
+	[data-night='true'] &[data-held='true'] {
+		--sun: 165;
+	}
+
+	/* It rises once the sun is down. */
+	[data-night='true'] &::after {
+		opacity: 1;
+		transition: top 0.9s ease-in-out,
+			opacity 0.8s 1s;
+	}
+}
+
+.night-isle .fire {
+	z-index: 2;
+	left: calc(66 * var(--u));
+	top: calc(92 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(30 * var(--u));
+	background:
+		100% 0 / 300% 100% no-repeat
+		url(/examples/ink/isle-fire.svg);
+
+	&[data-lit='true'] {
+		background-position: 0 0;
+	}
+}
+
+.night-isle .ghost {
+	inset: calc(-46 * var(--u)) auto auto
+		calc(-8 * var(--u));
+	width: calc(40 * var(--u));
+	height: calc(44 * var(--u));
+	background-image:
+		url(/examples/ink/isle-ghost.svg);
+}
+
+/* The sea, in front: tap it for a wave. */
+.night-isle .sea {
+	z-index: 5;
+	inset: calc(141 * var(--u)) auto
+		calc(-10 * var(--u))
+		calc(-20 * var(--u));
+	width: calc(200 * var(--u));
+
+	& button {
+		inset: calc(10 * var(--u)) 0 0;
+	}
+}
+
+.night-isle .water {
+	inset: 0;
+	background:
+		0 0 / 100% calc(44 * var(--u))
+			url(/examples/ink/isle-sea.svg)
+			no-repeat,
+		0 calc(40 * var(--u)) / 100%
+			linear-gradient(#7fb0d8 0 0)
+			no-repeat;
+	transition: filter 1s;
+
+	[data-night='true'] & {
+		filter: brightness(0.55);
+	}
+}
+
+/* What can be pressed glows. */
+.night-isle :is(.sun, .fire, .sea) {
+	--glow: var(--yellow);
+	--blur: 7px;
+
+	&:not([data-used='true']),
+	&:is(:hover, :focus-visible),
+	&:has(:hover, :focus-visible) {
+		filter: drop-shadow(0 0 1px var(--glow))
+			drop-shadow(0 0 1px var(--glow))
+			drop-shadow(0 0 var(--blur)
+				var(--glow));
+	}
+
+	&:is(:hover, :focus-visible),
+	&:has(:hover, :focus-visible) {
+		--glow: var(--pink);
+		--blur: 10px;
+	}
+}
+
+/* Islanders: 20 x 32.5, feet at --x --y. */
+.night-isle .islander {
+	--x: var(--at-x);
+	--off: calc((var(--x) - 100) / 58);
+	--y: min(139,
+		111 + 24 * var(--off) * var(--off));
+	z-index: 3;
+	left: calc((var(--x) - 10) * var(--u));
+	top: calc((var(--y) - 32.5) * var(--u));
+	width: calc(20 * var(--u));
+	height: calc(32.5 * var(--u));
+	--rise: cubic-bezier(0.33, 0.67, 0.67, 1);
+
+	&[data-mode='held'] {
+		--x: var(--hand-x);
+		--y: var(--hand-y);
+		z-index: 6;
+	}
+
+	/* A throw: a glide plus a hump. */
+	&[data-mode='fly'] {
+		--y: var(--at-y);
+		--fall: calc(var(--time) * 1s);
+		animation: isle-fly var(--fall) linear;
+	}
+
+	/* Then they swim or walk back home. */
+	&[data-mode='swim'] {
+		animation: isle-go 3.6s ease-in-out;
+	}
+
+	&[data-mode='walk'] {
+		animation: isle-go 1.4s ease-in-out;
+	}
+
+	&[data-mode='dizzy'] {
+		animation: isle-go 1.4s 1.5s both;
+	}
+}
+
+.night-isle :is(.look, .body, .figure) {
+	inset: 0;
+}
+
+.night-isle .body {
+	clip-path: polygon(
+		32% 8%, 68% 8%, 76% 26%, 74% 52%,
+		76% 92%, 64% 100%, 36% 100%,
+		24% 92%, 26% 52%, 24% 26%
+	);
+	cursor: grab;
+}
+
+.night-isle .figure {
+	background:
+		calc(var(--pose) * 100% / 12)
+			calc(var(--row) * 25%) / 1300% 500%
+		url(/examples/ink/isle-folk.svg);
+}
+
+.night-isle .body:focus-visible + .figure {
+	outline: 2px dashed;
+}
+
+.night-isle .look {
+	--pose: 0;
+
+	&[data-pose='look'] { --pose: 1; }
+	&[data-pose='scared'] { --pose: 1; }
+	&[data-pose='held'] { --pose: 2; }
+	&[data-pose='fly'] { --pose: 4; }
+	&[data-pose='dizzy'] { --pose: 5; }
+	&[data-pose='swim'] { --pose: 6; }
+	&[data-pose='wet'] { --pose: 7; }
+	&[data-pose='hop'] { --pose: 8; }
+	&[data-pose='walk'] { --pose: 9; }
+	&[data-pose='asleep'] { --pose: 11; }
+}
+
+/* The bubble stays inside the scene. */
+.night-isle .said {
+	--in: calc(max(0, 36 - var(--x))
+		- max(0, var(--x) - 164));
+	position: absolute;
+	bottom: 102%;
+	left: 50%;
+	translate:
+		calc(-50% + var(--in) * var(--u));
+	padding: 0.1em 0.5em;
+	border: 1.5px solid;
+	border-radius: 0.8em;
+	background: var(--paper, #f6ecd9);
+	color: var(--ink, #2d2a24);
+	font-size: calc(7 * var(--u));
+	line-height: 1.3;
+	white-space: nowrap;
+}
+
+/* A splash in the sea, a puff on sand. */
+.night-isle :is(.splash, .puff) {
+	inset: auto auto calc(-6 * var(--u))
+		calc(-5 * var(--u));
+	width: calc(30 * var(--u));
+	height: calc(20 * var(--u));
+	background-image:
+		url(/examples/ink/isle-splash.svg);
+	opacity: 0;
+}
+
+.night-isle .puff {
+	height: calc(12 * var(--u));
+	background-image:
+		url(/examples/ink/isle-puff.svg);
+}
+
+@media (prefers-reduced-motion:
+	no-preference) {
+	.night-isle .islander[data-mode='fly'] {
+		animation:
+			isle-fly var(--fall) linear,
+			isle-hump var(--fall) var(--rise);
+	}
+
+	.night-isle .islander[data-mode='hop'] {
+		--fall: 0.6s;
+		--time: 0.6;
+		animation: isle-hump 0.6s var(--rise);
+	}
+
+	.night-isle .fire[data-lit='true'] {
+		animation: isle-lit 0.4s steps(1)
+			infinite;
+	}
+
+	.night-isle .ghost {
+		animation: isle-rise 2.6s forwards;
+	}
+
+	.night-isle :is(.splash, .puff) {
+		animation: isle-pop 0.8s;
+	}
+
+	.night-isle [data-wave='0'] {
+		animation: isle-wave 0.9s ease-in-out;
+	}
+
+	.night-isle [data-wave='1'] {
+		animation: isle-tide 0.9s ease-in-out;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.night-isle [data-wave] {
+		animation: isle-swell 0.6s steps(1);
+	}
+}
+
+@keyframes isle-fly {
+	from {
+		--x: var(--from-x);
+		--y: var(--from-y);
+	}
+}
+
+@keyframes isle-go {
+	from { --x: var(--from-x); }
+}
+
+@keyframes isle-hump {
+	50% {
+		translate: 0 calc(var(--time) *
+			var(--time) * -52.5 * var(--u));
+		animation-timing-function:
+			cubic-bezier(0.33, 0, 0.67, 0.33);
+	}
+}
+
+@keyframes isle-lit {
+	50% { background-position: 50% 0; }
+}
+
+@keyframes isle-rise {
+	from { opacity: 0; scale: 0.3; }
+	25%, 80% { opacity: 1; scale: 1; }
+	to { opacity: 0; }
+}
+
+@keyframes isle-pop {
+	from { opacity: 1; scale: 0.4; }
+	to { opacity: 0; scale: 1.2 0.6; }
+}
+
+/* The sea's own edge rolls up and back. */
+@keyframes isle-wave {
+	40% { translate: 0 calc(-7 * var(--u)); }
+}
+
+@keyframes isle-tide {
+	40% { translate: 0 calc(-7 * var(--u)); }
+}
+
+@keyframes isle-swell {
+	from { translate: 0 calc(-4 * var(--u)); }
+}
+```
+</Code>
+
+<Collapsible sprite="bulb" summary="What are some example use cases for shared state?">
+
+- Who is signed in
+- A shopping cart
+- The song that is playing
+- Notifications
+- A game's score and lives
+
+</Collapsible>
+
+## Read shared state from any component
+
+Put the debug settings in shared state, and every part of the game reads the same settings.
+
+Move a slider in the debug panel, or drag the house to turn the camera.
+
+<Code bleed resultSize={33} lines={18} entry="scene.tsrx" steps={[{ label: 'Drag Sun to 90°.', shows: 'Sun 90°' }, { label: 'In settings.tsrx, change `camera: 30` to `camera: 200`.', source: 'camera: 200' }]}>
+```tsrx title="settings.tsrx"
 import { shared, state } from '@markless/core';
 
-export const player = shared(
-	() => {
-		const box = state({
-			track: 'Harbour Lights',
-			playing: false,
-		});
-		return {
-			...box,
-			toggle() {
-				box.playing = !box.playing;
-			},
-		};
-	},
-	{ scope: 'app' },
-);
+export const debug = shared(() => {
+	const settings = state({
+		camera: 30,
+		sun: 240,
+		wireframe: false,
+	});
+	return settings;
+});
 
-function MiniPlayer() @{
-	const p = player();
-
-	<p>
-		{p.playing ? 'Playing' : 'Paused'}: {p.track}
+export function Stats() @{
+	<p class="stats">
+		<b>Camera {debug.camera}°</b>
+		<b>Sun {debug.sun}°</b>
 	</p>
 }
+```
+```tsrx title="scene.tsrx"
+import { Stats, debug } from './settings.tsrx';
+import { Panel } from './panel.tsrx';
 
-export default function NowPlaying() @{
-	const p = player();
+const faces = [
+	'front', 'back', 'left', 'right',
+	'roof-left', 'roof-right',
+];
 
-	<section>
-		<MiniPlayer />
-		<h2>{p.track}</h2>
-		<button onClick={() => p.toggle()}>
-			{p.playing ? 'Pause' : 'Play'}
-		</button>
+export default function Viewport() @{
+	function orbit(event: PointerEvent) {
+		if (event.buttons === 0) return;
+		const angle = 360 + debug.camera;
+		const turned = angle - event.movementX;
+		debug.camera = Math.round(turned) % 360;
+	}
+
+	<section
+		class="debug-scene"
+		data-wireframe={debug.wireframe}
+		style={{
+			'--camera': debug.camera,
+			'--sun': debug.sun,
+		}}
+	>
+		<div class="view" onPointerMove={orbit}>
+			<div class="world">
+				<i class="grid" />
+				<i class="shadow" />
+				@for (const face of faces; key face) {
+					<i class={face} />
+				}
+				<i class="sun" />
+			</div>
+		</div>
+
+		<i class="minimap" />
+		<Stats />
+		<Panel />
 	</section>
+}
+```
+```tsrx title="panel.tsrx"
+import { debug } from './settings.tsrx';
+
+export function Panel() @{
+	<div class="panel">
+		<b>Debug</b>
+		<label>
+			Camera
+			<input
+				type="range"
+				max="345"
+				step="15"
+				value={debug.camera}
+				onInput={(event) => {
+					const input = event.currentTarget;
+					debug.camera = input.valueAsNumber;
+				}}
+			/>
+			<output>{debug.camera}°</output>
+		</label>
+		<label>
+			Sun
+			<input
+				type="range"
+				max="345"
+				step="15"
+				value={debug.sun}
+				onInput={(event) => {
+					const input = event.currentTarget;
+					debug.sun = input.valueAsNumber;
+				}}
+			/>
+			<output>{debug.sun}°</output>
+		</label>
+		<label>
+			<input
+				type="checkbox"
+				checked={debug.wireframe}
+				onChange={(event) => {
+					const input = event.currentTarget;
+					debug.wireframe = input.checked;
+				}}
+			/>
+			Wireframe
+		</label>
+	</div>
+}
+```
+```css title="style.css"
+/* The panel, the view, then the
+   minimap and stats under it. */
+.debug-scene {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	display: grid;
+	grid-template:
+		'panel panel' auto
+		'view view' auto
+		'map stats' auto / auto 1fr;
+	align-items: end;
+	gap: 0.6rem;
+	padding: 0.6rem;
+	box-sizing: border-box;
+	font: 0.95rem 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* Every box from the camera down
+   keeps its children in 3D. */
+.debug-scene .view {
+	grid-area: view;
+	position: relative;
+	aspect-ratio: 240 / 210;
+	perspective: calc(520 * var(--u));
+	perspective-origin: 50% 45%;
+	transform-style: preserve-3d;
+	cursor: grab;
+	touch-action: pan-y;
+}
+
+.debug-scene .world {
+	position: absolute;
+	left: 50%;
+	top: 62%;
+	transform-style: preserve-3d;
+	transform: rotateX(-24deg)
+		rotateY(calc(var(--camera) * 1deg))
+		scale3d(1.45, 1.45, 1.45);
+}
+
+.debug-scene .world > i {
+	position: absolute;
+	backface-visibility: hidden;
+	background-size: 200% 100%;
+	background-repeat: no-repeat;
+}
+
+/* A face turned from the
+   sun is hatched in ink. */
+.debug-scene .world > i::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url(
+		/examples/ink/shared-space-panel-hatch.svg
+	) 0 0 / calc(10 * var(--u));
+	opacity: calc(
+		-0.8 * cos((var(--sun) - var(--face)) * 1deg)
+	);
+}
+
+.debug-scene :is(.front, .back) {
+	left: calc(-30 * var(--u));
+	top: calc(-58 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(58 * var(--u));
+	background-image: url(
+		/examples/ink/shared-space-panel-front.svg
+	);
+}
+
+.debug-scene :is(.front, .back)::after {
+	clip-path: polygon(
+		0 100%, 0 38%, 50% 0, 100% 38%, 100% 100%
+	);
+}
+
+.debug-scene .front {
+	--face: 0;
+	transform: translateZ(calc(22 * var(--u)));
+}
+
+.debug-scene .back {
+	--face: 180;
+	transform: rotateY(180deg)
+		translateZ(calc(22 * var(--u)));
+}
+
+.debug-scene :is(.left, .right) {
+	left: calc(-22 * var(--u));
+	top: calc(-36 * var(--u));
+	width: calc(44 * var(--u));
+	height: calc(36 * var(--u));
+	background-image: url(
+		/examples/ink/shared-space-panel-side.svg
+	);
+}
+
+.debug-scene .right {
+	--face: 90;
+	transform: rotateY(90deg)
+		translateZ(calc(30 * var(--u)));
+}
+
+.debug-scene .left {
+	--face: 270;
+	transform: rotateY(-90deg)
+		translateZ(calc(30 * var(--u)));
+}
+
+.debug-scene :is(.roof-left, .roof-right) {
+	top: calc(-25 * var(--u));
+	width: calc(40 * var(--u));
+	height: calc(50 * var(--u));
+	background-image: url(
+		/examples/ink/shared-space-panel-roof.svg
+	);
+}
+
+.debug-scene .roof-right {
+	--face: 90;
+	left: 0;
+	transform-origin: 0 50%;
+	transform: translateY(calc(-58 * var(--u)))
+		rotateZ(36.3deg) rotateX(90deg);
+}
+
+.debug-scene .roof-left {
+	--face: 270;
+	left: calc(-40 * var(--u));
+	transform-origin: 100% 50%;
+	transform: translateY(calc(-58 * var(--u)))
+		rotateZ(-36.3deg) rotateX(90deg);
+}
+
+/* The ground, the shadow away
+   from the sun, and the sun. */
+.debug-scene .world > :is(.grid, .shadow, .sun) {
+	backface-visibility: visible;
+	background-size: 100% 100%;
+}
+
+.debug-scene .world > .grid::after,
+.debug-scene .world > .shadow::after,
+.debug-scene .world > .sun::after {
+	content: none;
+}
+
+.debug-scene .grid {
+	left: calc(-80 * var(--u));
+	top: calc(-80 * var(--u));
+	width: calc(160 * var(--u));
+	height: calc(160 * var(--u));
+	background-image: url(
+		/examples/ink/shared-space-panel-grid.svg
+	);
+	transform: rotateX(90deg);
+}
+
+.debug-scene .shadow {
+	left: calc(-35 * var(--u));
+	top: calc(-35 * var(--u));
+	width: calc(70 * var(--u));
+	height: calc(70 * var(--u));
+	background-image: url(
+		/examples/ink/shared-space-panel-shadow.svg
+	);
+	transform: rotateX(90deg) translateZ(1px)
+		rotateZ(calc(var(--sun) * -1deg - 90deg));
+}
+
+.debug-scene .sun {
+	left: calc(-12 * var(--u));
+	top: calc(-12 * var(--u));
+	width: calc(24 * var(--u));
+	height: calc(24 * var(--u));
+	background-image:
+		url(/examples/ink/shared-space-panel-sun.svg);
+	transform: rotateY(calc(var(--sun) * 1deg))
+		translate3d(
+			0,
+			calc(-52 * var(--u)),
+			calc(58 * var(--u))
+		)
+		rotateY(
+			calc((var(--sun) + var(--camera)) * -1deg)
+		)
+		rotateX(24deg);
+}
+
+.debug-scene[data-wireframe='true'] .world > i {
+	background-position-x: 100%;
+	backface-visibility: visible;
+}
+
+.debug-scene[data-wireframe='true'] .shadow,
+.debug-scene[data-wireframe='true']
+	.world > i::after {
+	visibility: hidden;
+}
+
+/* The minimap turns with the
+   camera, which sits at its foot. */
+.debug-scene .minimap {
+	grid-area: map;
+	position: relative;
+	width: calc(76 * var(--u));
+	aspect-ratio: 1;
+	background: url(
+		/examples/ink/shared-space-panel-minimap.svg
+	) 0 0 / 100% no-repeat;
+}
+
+.debug-scene .minimap::before,
+.debug-scene .minimap::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+.debug-scene .minimap::before {
+	width: calc(20 * var(--u));
+	height: calc(15 * var(--u));
+	translate: -50% -50%;
+	rotate: calc(var(--camera) * -1deg);
+	background-image: url(
+		/examples/ink/shared-space-panel-map-house.svg
+	);
+}
+
+.debug-scene .minimap::after {
+	width: calc(12 * var(--u));
+	height: calc(12 * var(--u));
+	margin: calc(-6 * var(--u));
+	transform:
+		rotate(
+			calc((var(--sun) + var(--camera)) * -1deg)
+		)
+		translateY(calc(28 * var(--u)));
+	background-image: url(
+		/examples/ink/shared-space-panel-map-sun.svg
+	);
+}
+
+.debug-scene .stats {
+	grid-area: stats;
+	display: grid;
+	justify-items: end;
+	margin: 0;
+	font: 0.95rem / 1.5 ui-monospace, monospace;
+}
+
+.debug-scene .caption {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+
+/* The debug panel: a title bar with
+   a grip, then its controls. */
+.debug-scene .panel {
+	grid-area: panel;
+	display: grid;
+	gap: 0.5rem;
+	padding: 0 0.75rem 0.7rem;
+	border: 2px solid;
+	border-radius: 0.5rem;
+	box-sizing: border-box;
+}
+
+.debug-scene .panel b {
+	margin: 0 -0.75rem;
+	padding: 0.3rem 0.75rem 0.3rem 1.9rem;
+	border-bottom: 2px solid;
+	background:
+		url(/examples/ink/shared-space-panel-grip.svg)
+		0.7rem 50% / 0.6rem auto no-repeat;
+}
+
+.debug-scene .panel label {
+	display: grid;
+	grid-template-columns:
+		4.3em minmax(0, 1fr) 3.4em;
+	align-items: center;
+	gap: 0.4em;
+}
+
+.debug-scene .panel label:last-child {
+	display: flex;
+}
+
+.debug-scene .panel input {
+	min-width: 0;
+	margin: 0;
+	accent-color: currentColor;
+	cursor: pointer;
+}
+
+.debug-scene .panel input[type='range'] {
+	width: 100%;
+}
+
+.debug-scene .panel output {
+	text-align: right;
+	font-family: ui-monospace, monospace;
 }
 ```
 </Code>
 
-## One signed-in user for the whole app
+## Share the functions too
 
-A real app shows the same data in places far apart. Here the header shows who is signed in, and a settings form elsewhere edits the name. Neither passes the user to the other: both call **`viewer()`**, so there is one user.
+Return functions from `shared()` along with the values. Every component then changes the state the same way, and the code for a change is written once.
 
-<Code steps={[{ label: "Type Grace in the form. The header changes as you type.", shows: 'Signed in as Grace' }, { label: "Change `'Ada'` to `'Linus'`. Both places start with the new name.", source: "name: 'Linus'" }]}>
-```tsrx title="account.tsrx"
-import { shared, state } from '@markless/core';
+Pick a part of the sword, then a texture.
 
-export const viewer = shared(
-	() => {
-		const box = state({ name: 'Ada' });
-		return {
-			...box,
-			rename(name: string) {
-				box.name = name;
-			},
-		};
-	},
-	{ scope: 'app' },
-);
-
-function Header() @{
-	const v = viewer();
-
-	<header>Signed in as {v.name}</header>
-}
-
-function Settings() @{
-	const v = viewer();
-
-	<label>
-		Name
-		<input
-			value={v.name}
-			onInput={(event) =>
-				v.rename(event.currentTarget.value)
-			}
-		/>
-	</label>
-}
-
-export default function Account() @{
-	<section>
-		<Header />
-		<Settings />
-	</section>
-}
-```
-</Code>
-
-## Who shares one copy
-
-The second argument, the *scope*, says who shares one copy. You never write down where the sharing starts: the compiler finds it when it builds your app.
-
-<InkCards label="Who shares one copy" cards={[
-	{ icon: 'book', name: "{ scope: 'app' }", line: 'One copy per user: on the server, the request rendering the page; in the browser, until a reload. This is the default.' },
-	{ icon: 'puzzle', name: "{ scope: 'subtree' }", line: 'One copy for the component that calls it first and everything inside it, so each tab group gets its own.' },
-]} />
-
-Any other word stops the build, as the last step of the player example shows.
-
-## One copy per tab group
-
-A tab group is several components that work as one: a root, a list, triggers and panels. Each tab group needs its own copy, shared by its parts. A *subtree* is a component plus everything rendered inside it, and with one copy per subtree:
-
-- the outermost component that calls the definition gets a new copy
-- everything rendered inside it shares that copy
-- place the tab group twice, and you get two copies
-
-Below, `Tabs`, `Tab` and `Panel` all call **`tabs()`**. `Tabs` is the outermost, so each recipe card keeps its own open tab.
-
-<Code entry="recipes.tsrx" steps={[{ label: 'Press Cook on Pancakes. Soup stays on Prep.', shows: 'Fry.' }, { label: 'Add a third `<Tabs open="Cook">` card. It starts with its own copy.', source: 'open="Cook"' }]}>
-```tsrx title="tabs.tsrx"
-import type { Children } from '@markless/core';
+<Code resultSize={36} lines={20} entry="forge-room.tsrx" steps={[{ label: 'Give the blade a texture, then press Surprise me.', shows: 'Uncommon' }, { label: "In wear(), change `texture` to `'crystal'` in the `set` line. Now every control gives crystal.", source: "set(part, 'crystal')" }]}>
+```tsrx title="forge.tsrx"
 import {
-	computed,
+	computed, shared, state,
+} from '@markless/core';
+import { rarities } from './textures.ts';
+
+export const forge = shared(() => {
+	const sword = state({
+		worn: new Map<string, string>(),
+		history: new Array<Map<string, string>>(),
+	});
+	const rarity = computed(() => {
+		const looks = Array.from(sword.worn.values());
+		const fancy = looks.filter(
+			(look) => look !== 'grain',
+		);
+		return rarities[fancy.length];
+	});
+
+	return {
+		...sword,
+		rarity,
+		wear(part: string, texture: string) {
+			sword.history.push(new Map(sword.worn));
+			sword.worn.set(part, texture);
+		},
+		undo() {
+			sword.worn =
+				sword.history.pop() ?? new Map();
+		},
+	};
+});
+```
+```tsrx title="forge-room.tsrx"
+import { state } from '@markless/core';
+import { forge } from './forge.tsrx';
+import { parts, textures } from './textures.ts';
+
+function pick(list: string[]) {
+	return list[
+		Math.floor(Math.random() * list.length)
+	];
+}
+
+export default function Armoury() @{
+	let part = state('blade');
+
+	<section class="armoury">
+		<p class="rarity" data-rarity={forge.rarity}>
+			{forge.rarity}
+		</p>
+
+		<fieldset class="sword">
+			<legend>Press a part of the sword</legend>
+			<div class="hang">
+				@for (const name of parts; key name) {
+					<label
+						class={name}
+						data-texture={
+							forge.worn.get(name) ?? 'bare'
+						}
+					>
+						<input
+							type="radio"
+							name="part"
+							aria-label={name}
+							checked={name === part}
+							onChange={() => (part = name)}
+						/>
+					</label>
+				}
+			</div>
+		</fieldset>
+
+		<fieldset class="swatches">
+			<legend>Pick a texture</legend>
+			@for (
+				const texture of textures;
+				key texture
+			) {
+				<label
+					class="swatch"
+					data-texture={texture}
+				>
+					<input
+						type="radio"
+						name="texture"
+						aria-label={texture}
+						checked={
+							forge.worn.get(part) === texture
+						}
+						onChange={() =>
+							forge.wear(part, texture)}
+					/>
+				</label>
+			}
+		</fieldset>
+
+		<div class="actions">
+			<button
+				onClick={() =>
+					forge.wear(pick(parts), pick(textures))}
+			>
+				Surprise me
+			</button>
+			<button
+				class="undo"
+				disabled={forge.history.length === 0}
+				onClick={() => forge.undo()}
+			>
+				Undo
+			</button>
+		</div>
+	</section>
+}
+```
+```ts title="textures.ts"
+export const parts = [
+	'gem', 'grip', 'guard', 'blade',
+];
+
+export const textures = [
+	'scales', 'crystal', 'braid', 'grain',
+];
+
+export const rarities = [
+	'Common',
+	'Uncommon',
+	'Rare',
+	'Epic',
+	'Legendary',
+];
+```
+```css title="style.css"
+/* The forge wall is 190 x 100 units of --u. */
+.armoury {
+	--u: calc(100cqw / 190);
+	container-type: inline-size;
+	position: relative;
+	display: grid;
+	gap: calc(5 * var(--u));
+	width: 100%;
+	font-family: 'Shantell Sans', sans-serif;
+	line-height: 1.2;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.armoury > * {
+	margin: 0;
+	font-size: calc(9 * var(--u));
+}
+
+.armoury :focus-visible {
+	outline: 2px dashed;
+	outline-offset: 2px;
+}
+
+/* Each group's label on its own
+   line, left-aligned with it. */
+.armoury fieldset {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.armoury legend {
+	padding: 0;
+	font-size: calc(9 * var(--u));
+	opacity: 0.75;
+}
+
+.armoury input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+/* The forge: the wall, the
+   rack, and the sword on it. */
+.armoury .sword {
+	display: flex;
+	padding-top: calc(152 * var(--u));
+	background: url(
+		/examples/ink/shared-functions-forge2-wall.svg
+	) 0 0 no-repeat;
+	background-size: 100% auto;
+}
+
+.armoury .sword legend {
+	float: left;
+}
+
+.armoury .hang {
+	position: absolute;
+	left: 0;
+	top: calc(46 * var(--u));
+	width: calc(190 * var(--u));
+	height: calc(60 * var(--u));
+	rotate: -20deg;
+}
+
+.armoury .sword label {
+	position: absolute;
+	border-radius: calc(4 * var(--u));
+	background:
+		url(/examples/ink/shared-forge-sword.svg)
+		0 0 no-repeat;
+	background-size:
+		calc(190 * var(--u)) calc(300 * var(--u));
+	background-position:
+		calc(var(--x) * -1 * var(--u))
+		calc(
+			(var(--row, 0) * -60 - var(--y)) * var(--u)
+		);
+	left: calc(var(--x) * var(--u));
+	top: calc(var(--y) * var(--u));
+	width: calc(var(--w) * var(--u));
+	height: calc(var(--h) * var(--u));
+}
+
+.armoury .gem {
+	--x: 1;
+	--y: 22;
+	--w: 16;
+	--h: 16;
+}
+
+.armoury .grip {
+	--x: 17;
+	--y: 24;
+	--w: 36;
+	--h: 12;
+}
+
+.armoury .guard {
+	--x: 52;
+	--y: 10;
+	--w: 13;
+	--h: 40;
+}
+
+.armoury .blade {
+	--x: 65;
+	--y: 21;
+	--w: 124;
+	--h: 18;
+}
+
+.armoury .sword [data-texture='scales'] {
+	--row: 1;
+}
+
+.armoury .sword [data-texture='crystal'] {
+	--row: 2;
+}
+
+.armoury .sword [data-texture='braid'] {
+	--row: 3;
+}
+
+.armoury .sword [data-texture='grain'] {
+	--row: 4;
+}
+
+/* The textures: each swatch is a
+   tile of the texture itself. */
+.armoury .swatches {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(9 * var(--u));
+}
+
+.armoury .swatches legend {
+	width: 100%;
+	margin-bottom: calc(4 * var(--u));
+}
+
+.armoury .swatch {
+	position: relative;
+	width: calc(28 * var(--u));
+	aspect-ratio: 1;
+	border-radius: calc(4 * var(--u));
+	background-image:
+		url(/examples/ink/shared-forge-swatches.svg);
+	background-repeat: no-repeat;
+	background-size: 400% 100%;
+}
+
+.armoury .swatch[data-texture='crystal'] {
+	background-position-x: 33.333%;
+}
+
+.armoury .swatch[data-texture='braid'] {
+	background-position-x: 66.667%;
+}
+
+.armoury .swatch[data-texture='grain'] {
+	background-position-x: 100%;
+}
+
+/* A picked part or texture
+   wears the same ring. */
+.armoury label:has(:checked) {
+	outline: 2px solid;
+	outline-offset: 2px;
+}
+
+.armoury label:has(:focus-visible) {
+	outline-style: dashed;
+}
+
+/* The rarity, on a nameplate hung
+   on the wall below the blade. */
+.armoury .rarity {
+	position: absolute;
+	top: calc(106 * var(--u));
+	right: calc(8 * var(--u));
+	z-index: 1;
+	padding: calc(5 * var(--u)) calc(12 * var(--u))
+		calc(2 * var(--u));
+	background:
+		url(/examples/ink/shared-forge-plate.svg)
+		0 0 no-repeat;
+	background-size: 500% 100%;
+	color: #2d2a24;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.armoury [data-rarity='Uncommon'] {
+	background-position-x: 25%;
+}
+
+.armoury [data-rarity='Rare'] {
+	background-position-x: 50%;
+}
+
+.armoury [data-rarity='Epic'] {
+	background-position-x: 75%;
+}
+
+.armoury [data-rarity='Legendary'] {
+	background-position-x: 100%;
+}
+
+/* Each action: a swatch-sized drawing. */
+.armoury .actions {
+	display: flex;
+	gap: calc(9 * var(--u));
+}
+
+.armoury button {
+	display: grid;
+	justify-items: start;
+	padding: 0;
+	border: 0;
+	border-radius: calc(4 * var(--u));
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: calc(8 * var(--u));
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.armoury button::before {
+	content: '';
+	width: calc(28 * var(--u));
+	aspect-ratio: 1;
+	background:
+		url(/examples/ink/shared-forge-actions.svg)
+		0 0 / 200% 100% no-repeat;
+}
+
+.armoury .undo::before {
+	background-position-x: 100%;
+}
+
+.armoury button:active:not(:disabled) {
+	translate: 0 calc(1 * var(--u));
+}
+
+.armoury button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+/* A new texture flashes as it
+   lands; a new rarity pops. */
+@media (prefers-reduced-motion: no-preference) {
+	.armoury .sword [data-texture='scales'] {
+		animation: forge-scales 0.5s ease-out;
+	}
+
+	.armoury .sword [data-texture='crystal'] {
+		animation: forge-crystal 0.5s ease-out;
+	}
+
+	.armoury .sword [data-texture='braid'] {
+		animation: forge-braid 0.5s ease-out;
+	}
+
+	.armoury .sword [data-texture='grain'] {
+		animation: forge-grain 0.5s ease-out;
+	}
+
+	.armoury [data-rarity='Uncommon'],
+	.armoury [data-rarity='Epic'] {
+		animation: forge-pop 0.3s ease-out;
+	}
+
+	.armoury [data-rarity='Rare'],
+	.armoury [data-rarity='Legendary'] {
+		animation: forge-pop-again 0.3s ease-out;
+	}
+}
+
+@keyframes forge-scales {
+	from { filter: drop-shadow(0 0 4px #ffd84d); }
+}
+@keyframes forge-crystal {
+	from { filter: drop-shadow(0 0 4px #ffd84d); }
+}
+@keyframes forge-braid {
+	from { filter: drop-shadow(0 0 4px #ffd84d); }
+}
+@keyframes forge-grain {
+	from { filter: drop-shadow(0 0 4px #ffd84d); }
+}
+@keyframes forge-pop { 50% { scale: 1.2; } }
+@keyframes forge-pop-again { 50% { scale: 1.2; } }
+```
+</Code>
+
+<WhatGoesIn />
+
+## Shared state stays while the user moves between pages
+
+Only a reload resets it.
+
+Take the music to the party: press play, then follow the signs.
+
+<Code bleed resultSize={44} address="/street" steps={[{ label: 'Press play, then press the signs to carry the music to the party.', shows: 'Party on!' }, { label: 'Press the reload button above the result. The tape rewinds and the party goes quiet.', shows: 'No music...' }]}>
+```tsrx title="tape.tsrx"
+import {
 	shared,
 	state,
 } from '@markless/core';
 
-export const tabs = shared(
-	() => {
-		const box = state({ open: '' });
-		return {
-			...box,
-			show(name: string) {
-				box.open = name;
-			},
-		};
-	},
-	{ scope: 'subtree' },
-);
+export const tape = shared(() => {
+	const deck = state({
+		seconds: 0,
+		playing: false,
+		stops: 0,
+	});
+	return deck;
+});
+```
+```tsrx title="pages/[place].tsrx"
+import { computed, state } from '@markless/core';
+import { navigate } from '@markless/router';
+import { Boombox } from '../boombox.tsrx';
+import { tape } from '../tape.tsrx';
 
-type Props = {
-	name: string;
-	children?: Children;
-};
+const route = ['street', 'park', 'party'];
 
-export function Tabs({
-	open,
-	children,
-}: {
-	open: string;
-	children?: Children;
-}) @{
-	const t = tabs();
-	t.open = open;
+export default function Place({
+	params,
+}: { params: { place: string } }) @{
+	const here = route.indexOf(params.place);
+	const next = route[here + 1];
+	// Everyone here starts dancing from scratch.
+	let dancing = state(0);
+	// Did the music arrive playing?
+	let carried = state(false);
+	let leaving = state(false);
 
-	<div>{children}</div>
-}
-
-export function TabList({
-	children,
-}: {
-	children?: Children;
-}) @{
-	<div role="tablist">{children}</div>
-}
-
-export function Tab({ name }: Props) @{
-	const t = tabs();
-	const on = computed(() => t.open === name);
-
-	<button
-		role="tab"
-		aria-selected={on ? 'true' : 'false'}
-		onClick={() => t.show(name)}
-	>
-		<style>
-			[aria-selected='true'] {
-				font-weight: bold;
-			}
-		</style>
-		{name}
-	</button>
-}
-
-export function Panel(props: Props) @{
-	const t = tabs();
-
-	@if (t.open === props.name) {
-		<p role="tabpanel">{props.children}</p>
+	function carryOn() {
+		leaving = true;
+		tape.stops++;
 	}
+
+	const crowd = computed(() => {
+		if (tape.playing)
+			return carried
+				? 'Party on!'
+				: 'Here we go!';
+		if (tape.seconds) return 'It stopped!';
+		if (tape.stops) return 'Play something!';
+		return 'No music...';
+	});
+
+	<div
+		class="spages4"
+		data-place={params.place}
+		style={{
+			'--at': here,
+			'--pose': Math.min(dancing, 3),
+		}}
+		data-playing={tape.playing}
+		data-leaving={leaving}
+		attach={() => {
+			if (tape.playing) carried = true;
+			const timer = setInterval(() => {
+				if (!tape.playing) return;
+				tape.seconds++;
+				dancing++;
+			}, 1000);
+			return () => clearInterval(timer);
+		}}
+		onAnimationEnd={(event) => {
+			if (event.animationName === 'spages4-off')
+				navigate('/' + next);
+		}}
+	>
+		<p class="route">
+			@for (const stop of route; key stop) {
+				<span data-here={stop === params.place}>
+					{stop}
+				</span>
+			}
+		</p>
+		<b class="sign">{params.place}</b>
+		<i class="dancer" />
+		<small class="tally">
+			Danced here: {dancing} s
+		</small>
+		<div class="carry">
+			<Boombox />
+			<button
+				class="handle"
+				aria-label="Carry it on"
+				disabled={!next}
+				onClick={carryOn}
+			/>
+		</div>
+		@if (next) {
+			<button
+				class="signpost"
+				onClick={carryOn}
+			>
+				{next}
+			</button>
+		} @else {
+			<b class="crowd">{crowd}</b>
+		}
+	</div>
 }
 ```
+```tsrx title="boombox.tsrx"
+import { tape } from './tape.tsrx';
 
-```tsrx title="recipes.tsrx"
-import {
-	Panel,
-	Tab,
-	TabList,
-	Tabs,
-} from './tabs.tsrx';
+const pushed = (event: Event) =>
+	!(event instanceof KeyboardEvent) ||
+	event.key === 'Enter' ||
+	event.key === ' ';
 
-export default function Recipes() @{
-	<section>
-		<Tabs open="Prep">
-			<h3>Pancakes</h3>
-			<TabList>
-				<Tab name="Prep" />
-				<Tab name="Cook" />
-			</TabList>
-			<Panel name="Prep">Flour, eggs.</Panel>
-			<Panel name="Cook">Fry.</Panel>
-		</Tabs>
-		<Tabs open="Prep">
-			<h3>Soup</h3>
-			<TabList>
-				<Tab name="Prep" />
-				<Tab name="Cook" />
-			</TabList>
-			<Panel name="Prep">Leeks.</Panel>
-			<Panel name="Cook">Simmer.</Panel>
-		</Tabs>
-	</section>
+export function Boombox() @{
+	function play(event: Event) {
+		if (pushed(event)) tape.playing = true;
+	}
+
+	function stop(event: Event) {
+		if (pushed(event)) tape.playing = false;
+	}
+
+	<div
+		class="boombox"
+		style={{ '--seconds': tape.seconds }}
+	>
+		<button
+			class="play"
+			aria-label="Play"
+			aria-pressed={tape.playing}
+			onPointerDown={play}
+			onKeyDown={play}
+		/>
+		<button
+			class="stop"
+			aria-label="Stop"
+			onPointerDown={stop}
+			onKeyDown={stop}
+		/>
+		<i class="reel" />
+		<i class="reel" />
+		<b class="counter">
+			{String(tape.seconds).padStart(3, '0')}
+		</b>
+	</div>
+}
+```
+```css title="style.css"
+.spages4 {
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 200 / 120;
+	overflow: clip;
+	background:
+		url(/examples/ink/spages4-places.svg)
+		0 0 / 300% 100% no-repeat;
+	background-position-x: calc(var(--at) * 50%);
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.spages4 > *,
+.spages4 .carry > *,
+.spages4 .boombox > * {
+	position: absolute;
+	margin: 0;
+}
+
+.spages4 .route {
+	top: 1.5cqw;
+	left: 3cqw;
+	display: flex;
+	gap: 1.5cqw;
+	font-size: 3.4cqw;
+}
+
+.spages4 :is(.route, .signpost) {
+	text-transform: capitalize;
+}
+
+.spages4 .route span + span::before {
+	content: '→ ';
+}
+
+.spages4 .route [data-here='true'] {
+	font-weight: 700;
+}
+
+.spages4 :is(.tally, .crowd) {
+	top: 6.5cqw;
+	left: 3cqw;
+	font-size: 3.4cqw;
+}
+
+.spages4 .crowd {
+	top: 10.5cqw;
+}
+
+.spages4 .sign {
+	top: 8cqw;
+	left: 83.5cqw;
+	width: 15cqw;
+	color: #2d2a24;
+	font-size: 3.6cqw;
+	line-height: 7.5cqw;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.spages4[data-place='party'] .sign {
+	top: 6.5cqw;
+	left: 59cqw;
+	width: 36cqw;
+	font-size: 5cqw;
+}
+
+.spages4 .dancer {
+	top: 6.75cqw;
+	left: 56cqw;
+	width: 44cqw;
+	height: 50cqw;
+	background:
+		url(/examples/ink/spages4-dancers.svg)
+		0 0 / 1200% 100% no-repeat;
+	background-position-x: calc(
+		(var(--at) * 4 + var(--pose)) * 100% / 11
+	);
+}
+
+/* What can be pressed glows. */
+.spages4 button {
+	--glow: var(--yellow);
+	--blur: 7px;
+	all: unset;
+	position: absolute;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+.spages4 button:enabled {
+	cursor: pointer;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 var(--blur) var(--glow));
+}
+
+.spages4 button:is(:hover, :focus-visible) {
+	--glow: var(--pink);
+	--blur: 10px;
+}
+
+.spages4 .signpost {
+	top: 18.5cqw;
+	left: 82cqw;
+	width: 18cqw;
+	height: 6.5cqw;
+	background-image:
+		url(/examples/ink/spages4-arm.svg);
+	color: #2d2a24;
+	font-size: 3cqw;
+	line-height: 6.5cqw;
+	text-indent: 2cqw;
+}
+
+.spages4 .carry {
+	top: 26.5cqw;
+	left: 3cqw;
+	width: 54cqw;
+	height: 29.5cqw;
+}
+
+.spages4 .boombox {
+	inset: 0;
+}
+
+/* The case is drawn in front of its keys. */
+.spages4 .boombox::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background:
+		url(/examples/ink/spages4-body.svg)
+		0 0 / 100% 100% no-repeat;
+	pointer-events: none;
+}
+
+.spages4 :is(.reel, .counter) { z-index: 1; }
+
+.spages4 .handle {
+	top: -11cqw;
+	left: 4cqw;
+	width: 32cqw;
+	height: 11.5cqw;
+	background-image:
+		url(/examples/ink/spages4-handle.svg);
+}
+
+.spages4 :is(.play, .stop) {
+	top: -5cqw;
+	width: 8cqw;
+	height: 7.5cqw;
+}
+
+.spages4 .play {
+	left: 36.5cqw;
+	background-image:
+		url(/examples/ink/spages4-play.svg);
+}
+
+.spages4 .stop {
+	left: 45.5cqw;
+	background-image:
+		url(/examples/ink/spages4-stop.svg);
+}
+
+.spages4 .play[aria-pressed='true'],
+.spages4 .stop:active {
+	translate: 0 1.2cqw;
+}
+
+.spages4 .reel {
+	top: 10.75cqw;
+	left: 21.5cqw;
+	width: 4cqw;
+	height: 4cqw;
+	background:
+		url(/examples/ink/spages4-hub.svg)
+		0 0 / 100% 100% no-repeat;
+	rotate: calc(var(--seconds) * -150deg);
+}
+
+.spages4 .reel + .reel {
+	left: 28.5cqw;
+}
+
+.spages4 .counter {
+	top: 21.5cqw;
+	left: 21cqw;
+	width: 12cqw;
+	color: #2d2a24;
+	font-size: 4cqw;
+	line-height: 5.5cqw;
+	text-align: center;
+}
+
+.spages4[data-leaving='true'] .carry {
+	animation: spages4-off 1ms forwards;
+}
+
+@keyframes spages4-off {
+	to {
+		translate: 70cqw -2cqw;
+		rotate: -2deg;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.spages4[data-leaving='true'] .carry {
+		animation-duration: 0.6s;
+		animation-timing-function: ease-in;
+	}
+
+	@starting-style {
+		.spages4:not([data-place='street']) .carry {
+			translate: -60cqw -2cqw;
+		}
+	}
+
+	.spages4 .carry {
+		transition: translate 0.45s ease-out;
+	}
+
+	.spages4 .reel {
+		transition: rotate 1s linear;
+	}
 }
 ```
 </Code>
 
-The [UI components](/ui) work the same way, so two menus on one page open and close on their own.
+<Collapsible sprite="bulb" summary="Do I always need shared()?">
 
-A tab group inside another tab group gets its own copy too. Put a `Tabs` inside another one's `Panel`, and the inner `Tabs` starts a new copy, so its tabs never move the outer ones:
+No. Pick by who needs the value:
 
-```tsrx title="week.tsrx"
-import {
-	Panel,
-	Tab,
-	TabList,
-	Tabs,
-} from './tabs.tsrx';
-
-export default function Week() @{
-	<Tabs open="Plan">
-		<Panel name="Plan">
-			<Tabs open="Monday">
-				<TabList>
-					<Tab name="Monday" />
-					<Tab name="Tuesday" />
-				</TabList>
-			</Tabs>
-		</Panel>
-	</Tabs>
-}
-```
-
-## A copy lasts until a reload
-
-- On the server, every request starts from the starting values.
-- In the browser, one copy lives as long as the document, through links, Back and Forward.
-- A reload starts again from the starting values.
-
-## Two apps on one page share by name
-
-Two separately built apps on one page that call the same definition read and write one copy. This happens with *micro-frontends*: parts of one page that different teams build and ship on their own. The name is the file plus its export, like `lib/player.tsrx#player`, so both must import it from the same place.
-
-Both apps must also give the value the same shape: the same field names and types. To give each app its own copy instead, use `{ scope: 'container' }`.
-
-<Collapsible sprite="star-badge" summary="Coming from React context?">
-
-A subtree definition is context with no `Provider` to write. The outermost component that calls it is the provider, and the compiler sees which one that is at build time. Some component is always the outermost caller, so there is no missing-provider error to guard against.
-
-An app definition is one copy per user. On the server each request gets its own, so two requests rendering at once never share it. In the browser it is kept until a reload, across in-place navigation, and it starts from the values the server rendered.
+- **A prop** when a component hands the value to a component it renders.
+- **`shared()`** when components in different places need the same value.
+- **`storage()`** as well when the value must still be there after a reload, like a theme or a language.
 
 </Collapsible>
 
-Use `state()` when one component owns a value, and `shared()` when several need it. Next, [turn files into pages](/router/pages).
+## When two of the same component should not share
+
+Shared state is one value for the whole app, so every day below changes together. Pass **`{ scope: 'subtree' }`** as the second argument to `shared()` and each day keeps its own.
+
+<Code resultSize={50} lines={14} entry="year.tsrx" steps={[{ label: "Press any day. Every day bruises at once.", rewrites: 30 }, { label: "In toe.tsrx, add `{ scope: 'subtree' },` on a new line under line 11. Now press a day. Only that day bruises.", source: "scope: 'subtree'", apply: "{ scope: 'subtree' },", applyIn: 'toe.tsrx', applyUnder: 11 }]}>
+```tsrx title="toe.tsrx"
+import {
+	shared, state,
+} from '@markless/core';
+
+export const toe = shared(
+	() => {
+		const bruise = state({
+			log: [] as string[],
+		});
+		return bruise;
+	},
+);
+```
+```tsrx title="year.tsrx"
+import { element } from '@markless/core';
+import { toe } from './toe.tsrx';
+import {
+	blame, days, hop, months,
+} from './days.ts';
+
+export default function Year() @{
+	const squares = element<HTMLButtonElement[]>();
+
+	<section class="swidget2">
+		<div class="title">Stubbed toes, spring</div>
+		<div class="months">
+			@for (const month of months; key month.at) {
+				<span style={'grid-column:' + month.at}>
+					{month.name}
+				</span>
+			}
+		</div>
+		<div class="weekdays">
+			<span>Mon</span>
+			<span>Wed</span>
+			<span>Fri</span>
+		</div>
+		<div
+			class="days"
+			onKeyDown={(event) => hop(event, squares)}
+		>
+			@for (const day of days; key day.index) {
+				<Day
+					index={day.index}
+					date={day.date}
+					history={day.history}
+					squares={squares}
+				/>
+			}
+		</div>
+		<div class="legend">Fine <i /> Ouch</div>
+	</section>
+}
+
+type Props = {
+	index: number;
+	date: string;
+	history: string[];
+	squares: HTMLButtonElement[];
+};
+
+function Day(props: Props) @{
+	<div
+		class="day"
+		data-stubs={props.history.length + toe.log.length}
+	>
+		<button
+			el={props.squares}
+			tabindex={props.index === 0 ? 0 : -1}
+			aria-label={props.date}
+			onClick={() => {
+				const nth = props.history.length + toe.log.length;
+				toe.log.push(blame(props.index + nth));
+			}}
+		/>
+		<Tip date={props.date} history={props.history} />
+	</div>
+}
+
+type Past = { history: string[] };
+
+function Tip(props: Past & { date: string }) @{
+	<div class="tip">
+		<b>Toes stubbed: {props.history.length + toe.log.length}</b>
+		<span>{props.date}</span>
+		<Culprits history={props.history} />
+	</div>
+}
+
+function Culprits(props: Past) @{
+	<ul>
+		@for (const item of props.history; index i; key i) {
+			<li>{item}</li>
+		}
+		@for (const item of toe.log; index i; key i) {
+			<li>{item}</li>
+		}
+	</ul>
+}
+```
+```ts title="days.ts"
+const culprits = [
+	'the bed leg',
+	'a door frame',
+	'the coffee table',
+	'a toy brick',
+	'the bottom stair',
+	'a dumbbell',
+	'the sofa',
+];
+
+export function blame(count: number) {
+	const at = count % culprits.length;
+	return culprits[at] ?? 'the sofa';
+}
+
+// Toes stubbed on a day before you came, by day.
+const before = new Map([
+	[15, 3], [18, 4], [34, 3], [36, 4], [37, 1],
+	[43, 3], [46, 4], [61, 3], [78, 2], [81, 4],
+]);
+
+const spring = Array.from(
+	{ length: 13 * 7 },
+	(_, index) => new Date(2026, 2, 2 + index),
+);
+
+const long: Intl.DateTimeFormatOptions = {
+	weekday: 'short',
+	month: 'short',
+	day: 'numeric',
+};
+
+const label = (date: Date) =>
+	date.toLocaleDateString('en-US', long);
+
+export const days = spring.map(
+	(date, index) => ({
+		index,
+		date: label(date),
+		history: Array.from(
+			{ length: before.get(index) ?? 0 },
+			(_, nth) => blame(index + nth),
+		),
+	}),
+);
+
+const week = (index: number) =>
+	Math.floor(index / 7);
+
+// Each month's name, over the week it starts in.
+export const months = spring
+	.map((date, index) => ({
+		name: date.toLocaleDateString('en-US', {
+			month: 'short',
+		}),
+		at: week(index) + 1,
+		first: index === 0 || date.getDate() === 1,
+	}))
+	.filter((month) => month.first);
+
+// Up and down move a day, left and right a week.
+export function hop(
+	event: KeyboardEvent,
+	squares: HTMLButtonElement[],
+) {
+	if (
+		event.key !== 'ArrowUp' &&
+		event.key !== 'ArrowDown' &&
+		event.key !== 'ArrowLeft' &&
+		event.key !== 'ArrowRight'
+	)
+		return;
+	event.preventDefault();
+
+	const from = squares.findIndex(
+		(square) => square === event.target,
+	);
+	const step =
+		event.key === 'ArrowUp' ? -1
+		: event.key === 'ArrowDown' ? 1
+		: event.key === 'ArrowLeft' ? -7
+		: 7;
+	const to = from + step;
+	const square = squares[to];
+	const upOrDown = Math.abs(step) === 1;
+	if (!square) return;
+	if (upOrDown && week(from) !== week(to)) return;
+
+	squares[from]?.setAttribute('tabindex', '-1');
+	square.setAttribute('tabindex', '0');
+	square.focus();
+}
+```
+```css title="style.css"
+.swidget2 {
+	--ink: light-dark(#2d2a24, #ebe2cc);
+	--paper: light-dark(#f5ecde, #201e19);
+	display: grid;
+	grid-template-columns: 9% 1fr;
+	gap: 0.3rem 0.35rem;
+	container-type: inline-size;
+	color: var(--ink);
+	font: 0.75rem / 1.3 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.swidget2 .title {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	font-size: clamp(1rem, 4.6cqw, 1.35rem);
+	font-weight: 700;
+}
+
+.swidget2 .title::before {
+	content: '';
+	width: 1.8em;
+	aspect-ratio: 42 / 62;
+	background:
+		url(/examples/ink/swidget2-foot.svg)
+		center / contain no-repeat;
+}
+
+.swidget2 .months {
+	grid-column: 2;
+	display: grid;
+	grid-template-columns: repeat(13, 1fr);
+}
+
+.swidget2 > :not(.title) {
+	font-size: clamp(0.7rem, 3cqw, 0.95rem);
+}
+
+.swidget2 .weekdays {
+	display: grid;
+	grid-template-rows: repeat(7, 1fr);
+}
+
+.swidget2 .weekdays span {
+	grid-row: span 2;
+	display: grid;
+	align-items: center;
+	height: 50%;
+}
+
+.swidget2 .days {
+	display: grid;
+	grid-template-rows: repeat(7, 1fr);
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	aspect-ratio: 13 / 7;
+}
+
+.swidget2 .day {
+	--hand: 0%;
+	position: relative;
+}
+
+.swidget2 .day:nth-child(3n + 2) {
+	--hand: 50%;
+}
+
+.swidget2 .day:nth-child(3n) {
+	--hand: 100%;
+}
+
+.swidget2 .day button {
+	all: unset;
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+/* Only the drawing squashes, so a
+   press at the edge still lands. */
+.swidget2 .day button:active::before,
+.swidget2 .day button:active::after {
+	scale: 0.8;
+}
+
+.swidget2 .day button:focus-visible {
+	outline: 2px solid;
+	border-radius: 4px;
+}
+
+.swidget2 .day button::before,
+.swidget2 .day button::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background-repeat: no-repeat;
+	background-position-x: var(--hand);
+}
+
+.swidget2 .day button::after {
+	background-image:
+		url(/examples/ink/swidget2-square.svg);
+	background-size: 300% 100%;
+}
+
+/* A bruise per level; 4 or more is deepest. */
+.swidget2 .day button::before {
+	background-image:
+		url(/examples/ink/swidget2-bruise.svg);
+	background-size: 300% 400%;
+	background-position-y: 100%;
+}
+
+.swidget2 [data-stubs='1'] button::before {
+	background-position-y: 0%;
+}
+
+.swidget2 [data-stubs='2'] button::before {
+	background-position-y: 33.333%;
+}
+
+.swidget2 [data-stubs='3'] button::before {
+	background-position-y: 66.667%;
+}
+
+.swidget2 [data-stubs='0'] button::before,
+.swidget2 :not([data-stubs='0']) > button::after {
+	opacity: 0;
+}
+
+/* Bruises fade in. */
+@media (prefers-reduced-motion: no-preference) {
+	.swidget2 .day button::before,
+	.swidget2 .day button::after {
+		transition: opacity 0.25s;
+	}
+}
+
+.swidget2 .tip {
+	position: absolute;
+	z-index: 1;
+	bottom: calc(100% + 0.2rem);
+	left: 50%;
+	translate: -50%;
+	display: none;
+	width: max-content;
+	max-width: 12em;
+	padding: 0.3rem 0.55rem;
+	border: 2px solid;
+	border-radius: 0.5rem;
+	background: var(--paper);
+	pointer-events: none;
+}
+
+.swidget2 .day:hover .tip,
+.swidget2 .day:has(:focus-visible) .tip {
+	display: grid;
+}
+
+.swidget2 .days:hover .day:not(:hover) .tip {
+	display: none;
+}
+
+.swidget2 .day:nth-child(7n + 1) .tip,
+.swidget2 .day:nth-child(7n + 2) .tip,
+.swidget2 .day:nth-child(7n + 3) .tip {
+	top: calc(100% + 0.2rem);
+	bottom: auto;
+}
+
+.swidget2 .day:nth-child(-n + 21) .tip {
+	left: 0;
+	translate: 0;
+}
+
+.swidget2 .day:nth-child(n + 71) .tip {
+	left: auto;
+	right: 0;
+	translate: 0;
+}
+
+.swidget2 .tip ul {
+	margin: 0.2rem 0 0;
+	padding-left: 1rem;
+}
+
+.swidget2 .tip ul:empty,
+.swidget2 .tip li:nth-last-child(n + 5) {
+	display: none;
+}
+
+.swidget2 .legend {
+	grid-column: 2;
+	justify-self: end;
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.swidget2 .legend i {
+	width: 6em;
+	aspect-ratio: 120 / 24;
+	background:
+		url(/examples/ink/swidget2-legend.svg)
+		center / contain no-repeat;
+}
+```
+</Code>
+
+<Collapsible sprite="bulb" summary="Do I have to write a scope for shared()?">
+
+No. Leave it out and the whole app shares one value.
+
+Markless only asks you to choose when two components in the same file as the `shared()` both use it. Then write one of:
+
+- **`{ scope: 'subtree' }`** so the component gets its own value each time it is used.
+- **`{ scope: 'app' }`** to keep one value for the whole app.
+
+</Collapsible>
+
+## Share state between separate apps
+
+Two apps on one page, such as a camera and a photo album from another team, can read the same shared state. A change in one shows in the other.
+
+Put the shared state in a package both apps install:
+
+```tsrx title="roll.tsrx"
+import { shared, state } from '@markless/core';
+
+export const roll = shared(() => {
+	const photos = state({
+		shots: new Array<{
+			id: number; frame: number; slot: number;
+		}>(),
+		taken: 0,
+		room: 4,
+	});
+	return photos;
+});
+```
+
+Catch the hamster in the air. When the phone is full, throw a photo in the bin.
+
+<TwoAppsFold pair="snap" title="A folding phone: a camera on one half and a photo album on the other, each built on its own" />
+
+<Collapsible sprite="bulb" summary="What do the two apps have to agree on?">
+
+- **A different `name` in each app's `package.json`,** so the two never load each other's code.
+- **The same version of the shared state.** An app whose state has other fields keeps its own values and logs [MARKLESS_SHARED_SHAPE_MISMATCH](/errors/MARKLESS_SHARED_SHAPE_MISMATCH).
+
+</Collapsible>
+
+<Collapsible sprite="balance" summary="Is shared() like context and hooks in React?">
+
+Yes, it does the same job: state that several components use without passing props. In React that takes a context, a provider and a hook:
+
+```tsx title="React"
+const AccountContext = createContext(null);
+
+function AccountProvider({ children }) {
+	const [name, setName] = useState('');
+	const value = { name, signIn: setName };
+
+	return (
+		<AccountContext.Provider value={value}>
+			{children}
+		</AccountContext.Provider>
+	);
+}
+
+function Header() {
+	const account = useContext(AccountContext);
+	return <p>{account.name}</p>;
+}
+```
+
+In Markless you import the shared state and use it:
+
+```tsrx title="Markless"
+import { account } from './account.tsrx';
+
+function Header() @{
+	<p>{account.name}</p>
+}
+```
+
+- **No provider:** nothing wraps the app.
+- **No hook:** you read `account.name` directly.
+- **No selector:** only the parts that read a field update.
+
+</Collapsible>
+
+Use `state()` when one component needs a value, and `shared()` when several do. Next, [turn files into pages](/router/pages).

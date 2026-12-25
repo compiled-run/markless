@@ -11,31 +11,26 @@ import TourFigure from '../../components/figures/repo-tour/tour-figure.tsrx';
 
 <PageMeta time="2 min" assumes="nothing" />
 
-<Subtitle text="The Markless repo is one pnpm workspace whose packages form a pipeline: half of them compile your .tsrx files before your app runs, and half run the result." terms="compile" />
+<Subtitle text="Find where each part of Markless lives, and which files to read first." />
 
 ```bash title="Terminal"
-$ ls packages
-analyzer  bundler  cli  compiler  core  headless  router
-runtime  serializer  typescript-plugin  vitest-browser  web
+$ ls -d */
+assets/  docs/      patches/  scripts/  website/
+demos/   packages/  poc/      specs/
 ```
 
-**`core`** is the one package an app imports. The rest either turn a `.tsrx` file into code before your app runs, or run that code.
+- **`packages/`** holds the framework itself.
+- **`specs/`** says what each feature must do. [Specs and rules](/contributing/specs-and-rules) walks through them.
+- **`demos/`** holds example apps and benchmarks, and **`website/`** is this site.
 
-## Follow one file through the repo
+## Follow one file through the packages
 
-A *pipeline* is a chain where each package hands its output to the next. Press **Next stop**, or use the arrow keys, to follow `map.tsrx` from the code you write to a live page:
+Seven packages carry your `.tsrx` file to a live page. Press **Next stop** to follow `map.tsrx` through them:
 
 <TourFigure />
 
-- Each stop opens the package's real folder, so you know where to read next.
-- Hover a branch to see the packages beside the route: tools for your editor, your tests and new apps.
-- No package imports one that depends on it, so the route only runs one way.
+Each stop opens that package's folder at the files to read first. Hover or tap a name on a dashed line to see a package that sits beside the route.
 
-## The rest of the repo holds specs, demos and this site
-
-- `specs/` holds the behavior contract, `.ruler/` the agent rules and skills, and `docs/` the CI process.
-- `demos/` holds demo apps, `poc/fixtures/proofs/` the proof fixtures, `scripts/` the CI, release and benchmark tools, and `website/` this site.
-
-Start at `specs/framework-design.md`. `CONTRIBUTING.md` lists `goals/`, `dist/` and `.witness/` as local or generated output, so skip them while you read.
+An app imports from two of them: **`core`** for state, and **`router`** for things like `navigate`.
 
 [Dev setup](/contributing/dev-setup) gets every package building on your machine.

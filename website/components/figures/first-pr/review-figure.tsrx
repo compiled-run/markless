@@ -190,7 +190,7 @@ export default function ReviewFigure() @{
 				border: 2px solid oklch(68% 0.14 75);
 				border-right-color: transparent;
 				border-radius: 50%;
-				animation: spin 900ms linear infinite;
+				transform: rotate(-45deg);
 				transition: background 300ms ease, border-color 300ms ease;
 			}
 
@@ -199,13 +199,6 @@ export default function ReviewFigure() @{
 			.stage[data-step='5'] .dot {
 				border-color: oklch(52% 0.13 150);
 				background: color-mix(in oklch, oklch(52% 0.13 150) 45%, transparent);
-				animation: none;
-			}
-
-			@keyframes spin {
-				to {
-					transform: rotate(360deg);
-				}
 			}
 
 			.finding {

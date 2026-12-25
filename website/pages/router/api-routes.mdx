@@ -2,153 +2,705 @@ import PageMeta from '../../components/page-meta.tsrx';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
 import Sidebar from '../../components/docs/sidebar.tsrx';
 import Subtitle from '../../components/docs/subtitle.tsrx';
-import VendingAnatomy from '../../components/figures/vending/vending-anatomy.tsrx';
+import Collapsible from '../../components/docs/collapsible.tsrx';
 
 <SiteNavbar />
 <Sidebar />
 
 # API routes
 
-<PageMeta time="2 min" assumes="routes" />
+<PageMeta time="2 min" assumes="routes, async" />
 
-<Subtitle text="An API route is a file in api/ that answers a request with data instead of a page." terms="route" />
+<Subtitle text="An API route lets a page ask the server for data." terms="route" />
 
-```ts title="api/users/[id].get.ts"
-import type { EndpointHttpContext } from '@markless/router';
+The [weather example](/concepts/computed#weather-example) calls `fetch('/api/weather')`.
 
-export default function user({ params }: EndpointHttpContext<{ id: string }>) {
-	return Response.json({ id: params.id });
+```ts title="api/weather.get.ts"
+export default function weather() {
+	return Response.json({
+		city: 'Oslo',
+		degrees: 4,
+	});
 }
 ```
 
-`GET /api/users/42` answers `{"id":"42"}`. The **path** gives the address, **`.get`** in the name gives the method, and the **default export** is the function that runs.
+Put `api/` beside `pages/`.
 
-## The file name picks the method
+## Which file runs?
 
-An *endpoint* is one file in `api/`, at the app root next to `pages/`. Its name sets what it answers:
+`fetch` sends a `GET` request by default, so Markless runs `api/weather.get.ts`.
 
-- `[id]` is one part of the address, read as `params.id`.
-- `.get`, `.post`, `.put`, `.patch`, `.delete`, `.head`, `.options`, `.connect` or `.trace` picks one method.
-- No method in the name answers every method.
+Send a `POST` request to the **same address** and Markless runs `api/weather.post.ts`.
 
-Type an id, then drop the coin in GET or POST.
+<Collapsible sprite="bulb" summary="What about PUT and other methods?">
 
-<VendingAnatomy />
+For `PUT`, use `api/weather.put.ts`. Markless also recognizes `.patch`, `.delete`, `.head`, `.options`, `.connect` and `.trace`.
 
-Only the file that matches both the method and the path answers. A `POST` to `/api/users/42`, where only `users/[id].get.ts` exists, gets `405` with an `Allow: GET, HEAD` header naming the methods that do answer there. A `HEAD` request runs the `.get` file and sends its status and headers without the body. An address no file answers gets a 404.
+Leave the method out of the file name (`api/weather.ts`) to handle any method.
 
-## One function gets the whole request
+</Collapsible>
 
-The default export gets one object, the *context*:
+## Send data with `fetch`
 
-- `request`, `url` and `params` describe what was asked.
-- `locals` holds what middleware set.
-- `response.headers` lets you add headers; or return your own `Response`.
+Pick the ducks. **Verify** sends your picks in a `POST` to `/api/verify`.
 
-```ts title="api/users/[id].get.ts"
-export const cache = { maxAge: 60 };
+<Code bleed previewToggles resultSize={40} lines={18} address="/" steps={[{ label: 'Pick the mallard and duckling. Press Verify.', shows: 'Welcome, human' }, { label: "Change `'duckling'` to `'rubber'`. Try the new pair.", source: "'mallard', 'rubber'" }]}>
+```ts title="api/verify.post.ts"
+import type {
+	EndpointHttpContext,
+} from '@markless/router';
+import type { Tile } from '../check.tsrx';
+
+const ducks = ['mallard', 'duckling'];
+
+export default async function post({
+	request,
+}: EndpointHttpContext) {
+	const sent: Tile[] = await request.json();
+	const human = sent.every((tile) => {
+		const duck = ducks.includes(tile.kind);
+		return tile.picked === duck;
+	});
+	return Response.json({ human });
+}
 ```
-
-That line lets the answer be cached for 60 seconds.
-
-## Writes from other sites are refused
-
-A browser sends your app's cookies with every request to it, even one that a page on another site starts. Without a check, a page elsewhere could submit a form to your `POST` route as if your signed-in visitor had sent it. This attack is called *cross-site request forgery*.
-
-So every endpoint answers `403` to a write that a browser sent from another site, before your function runs. A write is any method except `GET`, `HEAD` and `OPTIONS`. The browser tells the server where a request came from in the `Sec-Fetch-Site` header. Only requests from the same *origin* (same scheme, host and port) pass, so `admin.example.com` cannot write to `example.com`. Older browsers that do not send `Sec-Fetch-Site` are judged by their `Origin` header, which must match the address the request was sent to. A request with neither header, such as one from `curl` or from another server, always passes.
-
-If a proxy in front of your app changes the host or the scheme (`https` to `http`) that the server sees, that `Origin` check can refuse your own pages in those older browsers. Current browsers send `Sec-Fetch-Site` and are not affected.
-
-There is no switch to trust another site's pages. If another site needs to write, have its server call your endpoint, with whatever credentials you choose to check.
-
-## A form can post straight to an endpoint
-
-A plain HTML form can send its fields to an endpoint, with no handler of your own:
-
 ```tsrx title="pages/index.tsrx"
-import { computed } from '@markless/core';
+import {
+	RobotCheck,
+	type Tile,
+} from '../check.tsrx';
 
-export default function Todos() @{
-	const todos = computed(async () => (await fetch('/api/todos')).json() as Promise<Array<{ id: number; title: string }>>);
+type Verdict = { human: boolean };
 
-	@try {
-		<form method="post" action="/api/todos">
-			<input name="title" />
-			<button type="submit">Add</button>
-		</form>
-		<ul>
-			@for (const todo of todos; key todo.id) {
-				<li>{todo.title}</li>
+export default function Page() @{
+	async function verify(tiles: Tile[]) {
+		const body = JSON.stringify(tiles);
+		const answer = await fetch('/api/verify', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+			},
+			body,
+		});
+		const verdict: Verdict = await answer.json();
+		return verdict.human;
+	}
+
+	<RobotCheck verify={verify} />
+}
+```
+```tsrx title="check.tsrx"
+import { computed, state } from '@markless/core';
+
+const kinds = [
+	'mallard', 'goose', 'rubber',
+	'cloud', 'duckling', 'decoy',
+	'swan', 'platypus', 'chicken',
+] as const;
+
+export type Kind = (typeof kinds)[number];
+export type Tile = {
+	kind: Kind;
+	picked: boolean;
+};
+
+type Props = {
+	verify: (tiles: Tile[]) => Promise<boolean>;
+};
+type Phase =
+	| 'pick'
+	| 'asking'
+	| 'robot'
+	| 'fresh'
+	| 'human';
+
+const ask = [
+	'Select all squares with',
+	'a duck',
+];
+const says: Record<Phase, string[]> = {
+	pick: ask,
+	asking: ask,
+	fresh: ask,
+	robot: ['Hmm. Just what', 'a robot would pick'],
+	human: ['You passed.', 'Welcome, human'],
+};
+
+export function RobotCheck({ verify }: Props) @{
+	let tiles = state<Tile[]>(
+		kinds.map((kind) => ({
+			kind,
+			picked: false,
+		})),
+	);
+	let phase = state<Phase>('pick');
+	const open = computed(
+		() => phase === 'pick' || phase === 'fresh',
+	);
+	const busy = computed(
+		() => phase === 'asking' || phase === 'robot',
+	);
+
+	async function press() {
+		if (phase === 'human') {
+			deal();
+			return;
+		}
+		phase = 'asking';
+		const human = await verify(tiles);
+		phase = human ? 'human' : 'robot';
+	}
+
+	function deal() {
+		tiles = kinds.map(() => ({
+			kind: kinds[Math.floor(Math.random() * 9)],
+			picked: false,
+		}));
+		phase = 'fresh';
+	}
+
+	function next(event: AnimationEvent) {
+		const name = event.animationName;
+		if (name === 'duckcheck-no') deal();
+	}
+
+	<div class="duckcheck" data-phase={phase}>
+		<p class="ask" onAnimationEnd={next}>
+			<small>{says[phase][0]}</small>
+			<b>{says[phase][1]}</b>
+		</p>
+
+		<p class="grid">
+			@for (const tile of tiles; index i; key i) {
+				<button
+					data-kind={tile.kind}
+					aria-label={tile.kind}
+					aria-pressed={tile.picked}
+					disabled={!open}
+					style={`--at: ${i}`}
+					onClick={() => {
+						tile.picked = !tile.picked;
+					}}
+				/>
 			}
-		</ul>
-	} @pending {
-		<p>Loading</p>
-	} @catch (error, reset) {
-		<p>{error.message} <button type="button" onClick={reset}>Dismiss</button></p>
+		</p>
+
+		<b class="quack">Quack!</b>
+		<button
+			class="verify"
+			disabled={busy}
+			onClick={press}
+		>
+			{phase === 'human' ? 'Again' : 'Verify'}
+		</button>
+	</div>
+}
+```
+```css title="style.css"
+/* The check is 200 x 270 units */
+.duckcheck {
+	--u: calc(100cqw / 200);
+	container-type: inline-size;
+	position: relative;
+	max-width: 24rem;
+	margin: 0 auto;
+	aspect-ratio: 200 / 270;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.duckcheck > * {
+	position: absolute;
+	margin: 0;
+}
+
+/* The question, on its yellow wash */
+.duckcheck .ask {
+	left: calc(9 * var(--u));
+	top: calc(9 * var(--u));
+	width: calc(182 * var(--u));
+	height: calc(38 * var(--u));
+	box-sizing: border-box;
+	padding: 0 calc(10 * var(--u));
+	display: grid;
+	align-content: center;
+	color: #2d2a24;
+	font-size: calc(9 * var(--u));
+	line-height: 1.1;
+	background:
+		url(/examples/ink/api-endpoint-r6-heads.svg)
+		0 0 / 300% 100% no-repeat;
+
+	& b {
+		font-size: calc(15 * var(--u));
 	}
 }
-```
 
-```ts title="api/todos.post.ts"
-import type { EndpointHttpContext } from '@markless/router';
+.duckcheck[data-phase='robot'] .ask {
+	background-position-x: 50%;
+	animation: duckcheck-no 1.4s linear;
+}
 
-const todos: Array<{ id: number; title: string }> = [];
+.duckcheck[data-phase='human'] .ask {
+	background-position-x: 100%;
+	animation: duckcheck-yes 0.4s;
+}
 
-export default async function addTodo({ request }: EndpointHttpContext) {
-	const title = String((await request.formData()).get('title') ?? '').trim();
-	if (!title) return new Response('A title is required.', { status: 422 });
-	todos.push({ id: todos.length + 1, title });
-	return new Response(null, { status: 303, headers: { location: '/' } });
+@keyframes duckcheck-no {
+	from { opacity: 0.3; }
+	10% { opacity: 1; }
+}
+
+@keyframes duckcheck-yes {
+	from { opacity: 0.3; }
+}
+
+/* Nine pictures from one sheet */
+.duckcheck .grid {
+	left: calc(9 * var(--u));
+	top: calc(53 * var(--u));
+	width: calc(182 * var(--u));
+	height: calc(182 * var(--u));
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: calc(4 * var(--u));
+}
+
+.duckcheck .grid button {
+	all: unset;
+	--kind: 0;
+	--frame: var(--kind);
+	position: relative;
+	cursor: pointer;
+	background:
+		url(/examples/ink/api-endpoint-r6-tiles.svg)
+		0 0 / 1000% 100% no-repeat;
+	background-position-x:
+		calc(var(--frame) * 100% / 9);
+
+	&:disabled {
+		cursor: default;
+	}
+
+	&:focus-visible {
+		outline: 2px dashed var(--pink);
+		outline-offset: 2px;
+	}
+
+	/* Ticked: smaller, with a tick */
+	&[aria-pressed='true'] {
+		scale: 0.84;
+	}
+
+	&::after {
+		content: '';
+		position: absolute;
+		left: calc(-5 * var(--u));
+		top: calc(-5 * var(--u));
+		width: calc(18 * var(--u));
+		height: calc(18 * var(--u));
+		background:
+			url(/examples/ink/api-endpoint-r6-tick.svg)
+			0 0 / 100% 100% no-repeat;
+		visibility: hidden;
+	}
+
+	&[aria-pressed='true']::after {
+		visibility: visible;
+	}
+
+	/* Its slice of the party duck */
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background:
+			url(/examples/ink/api-endpoint-r6-party.svg)
+			0 0 no-repeat;
+		background-size: calc(182 * var(--u));
+		background-position:
+			calc(mod(var(--at), 3) * -62 * var(--u))
+			calc(round(down, var(--at) / 3) * -62
+				* var(--u));
+		opacity: 0;
+	}
+}
+
+.duckcheck .grid {
+	& [data-kind='goose'] { --kind: 1; }
+	& [data-kind='rubber'] { --kind: 2; }
+	& [data-kind='cloud'] { --kind: 3; }
+	& [data-kind='duckling'] { --kind: 4; }
+	& [data-kind='decoy'] { --kind: 5; }
+	& [data-kind='swan'] { --kind: 6; }
+	& [data-kind='platypus'] { --kind: 7; }
+	& [data-kind='chicken'] { --kind: 8; }
+}
+
+.duckcheck[data-phase='human'] .grid button {
+	scale: 1;
+
+	&::before {
+		opacity: 1;
+	}
+
+	&::after {
+		visibility: hidden;
+	}
+}
+
+/* Quack, once the duck is whole */
+.duckcheck .quack {
+	left: calc(84 * var(--u));
+	top: calc(60 * var(--u));
+	width: calc(80 * var(--u));
+	height: calc(42 * var(--u));
+	box-sizing: border-box;
+	padding-bottom: calc(8 * var(--u));
+	display: grid;
+	place-items: center;
+	color: #2d2a24;
+	font-size: calc(14 * var(--u));
+	background:
+		url(/examples/ink/api-endpoint-r6-bubble.svg)
+		0 0 / 100% 100% no-repeat;
+	transform-origin: 15% 90%;
+	visibility: hidden;
+}
+
+.duckcheck[data-phase='human'] .quack {
+	visibility: visible;
+	animation: duckcheck-quack 0.2s 0.4s both;
+}
+
+@keyframes duckcheck-quack {
+	from { opacity: 0; }
+}
+
+.duckcheck .verify {
+	left: calc(129 * var(--u));
+	top: calc(245 * var(--u));
+	width: calc(62 * var(--u));
+	height: calc(20 * var(--u));
+	padding: 0;
+	border: 2px solid;
+	border-radius: calc(5 * var(--u));
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: calc(10 * var(--u));
+	font-weight: 700;
+	cursor: pointer;
+
+	&:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+
+	&:focus-visible {
+		outline: 2px dashed var(--pink);
+		outline-offset: 2px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.duckcheck[data-phase='robot'] {
+		animation: duckcheck-shake 0.5s ease-in-out;
+
+		& .grid button {
+			animation: duckcheck-over 0.3s both;
+			animation-delay:
+				calc(0.35s + var(--at) * 50ms);
+
+			&::after {
+				animation: duckcheck-untick 0.3s both;
+				animation-delay: inherit;
+			}
+		}
+	}
+
+	.duckcheck[data-phase='fresh'] .grid button {
+		animation: duckcheck-back 0.3s both;
+		animation-delay: calc(var(--at) * 50ms);
+	}
+
+	.duckcheck[data-phase='human'] .grid button {
+		animation: duckcheck-turn 0.4s both;
+		animation-delay: calc(var(--at) * 70ms);
+
+		&::before {
+			animation: duckcheck-show 0.4s both;
+			animation-delay: calc(var(--at) * 70ms);
+		}
+	}
+
+	.duckcheck[data-phase='human'] .quack {
+		animation-name: duckcheck-pop;
+		animation-duration: 0.35s;
+		animation-delay: 1.05s;
+		animation-timing-function:
+			cubic-bezier(0.3, 1.6, 0.6, 1);
+	}
+}
+
+@keyframes duckcheck-shake {
+	15% { translate: -4% 0; }
+	35% { translate: 3% 0; }
+	55% { translate: -2% 0; }
+	75% { translate: 1% 0; }
+}
+
+/* Turned over, its back showing */
+@keyframes duckcheck-over {
+	from, 49% { --frame: var(--kind); }
+	50% { scale: 0 1; }
+	50%, to { --frame: 9; }
+}
+
+@keyframes duckcheck-untick {
+	50%, to { visibility: hidden; }
+}
+
+@keyframes duckcheck-back {
+	from, 49% { --frame: 9; }
+	50% { scale: 0 1; }
+}
+
+@keyframes duckcheck-turn {
+	50% { scale: 0 1; }
+}
+
+@keyframes duckcheck-show {
+	from, 49% { opacity: 0; }
+	50%, to { opacity: 1; }
+}
+
+@keyframes duckcheck-pop {
+	from { scale: 0; opacity: 0; }
 }
 ```
+</Code>
 
-The endpoint answers `303` with a `location`: a *redirect*, which tells the browser which page to show next. Without JavaScript, the browser does what it always does with a form: it sends the `POST`, follows the redirect and loads the page again, now with the new item.
+`api/verify.post.ts` reads them with `request.json()`. The page reads the verdict with `answer.json()`.
 
-With JavaScript, Markless sends the same request without leaving the page:
+<Collapsible sprite="bulb" summary="Can the page fake a win?">
 
-- From the press until the list has loaded again, the form has `aria-busy="true"` and the button that sent it has `aria-disabled="true"`, as for [a form whose handler is sending](/concepts/events). Pressing the button again while nothing changed sends nothing.
-- A redirect back to the page you are on keeps the page: the values it shows inside a `@try` load again, and the form is cleared, as a freshly loaded page would show it, but only if it still holds exactly what that press sent: anything typed since the press stays. A form with a field that shows state, such as `value={title}`, keeps what it shows.
-- A redirect to another page of your app opens that page the way a link does, without a full page load.
-- A redirect to another site, such as a payment or sign-in page, loads that site, as the browser would.
-- An answer that is not a success (a status of 400 or more) shows in the form's `@catch`, and the page and what was typed stay. The message is the `message` field of a JSON answer, such as `{ "message": "The shelf is full." }`, the text of a `text/plain` answer, or otherwise the status text. No other JSON field is read, so an answer of `{ "error": "..." }` shows only the status text, such as `Conflict`. A failed connection shows the browser's own error.
+Yes. The page tells the server what’s in each square. A player could change those labels. Keep the grid on the server to check the picks against the original.
 
-The endpoint gets the request the browser would send: the same address, method and encoding (including files, for `enctype="multipart/form-data"`), and the name and value of the button that was pressed. Markless marks the request with a header, and the code that wraps every endpoint answers that `POST`'s `301`, `302` or `303` to a web address with the address in a header instead of a redirect, and tells caches not to store it. A redirect to an address that is not a web address, such as `javascript:`, is never followed: the save shows as failed in `@catch`. So your server does no more work than it would without JavaScript: the page the redirect names is never rendered and thrown away, and a one-time message the `POST` sets in a cookie is still there for the page that shows it. A `307` or `308`, which asks the browser to send the `POST` again, is left to the browser.
+</Collapsible>
 
-Your page's own JavaScript comes first. A `submit` listener you add with `addEventListener` runs before Markless decides, sees `event.defaultPrevented` as `false`, and if it calls `event.preventDefault()`, Markless sends nothing.
+## Submit a form
 
-If the code that sends the form cannot load, for example on a lost connection, the browser sends the form itself, as it would without JavaScript. Until it is sent, the form already has `aria-busy="true"`.
+Each tooth is a submit button. The form posts its number to `/api/polish`.
 
-This happens for a form inside a `@try` that has a `@catch`, whose `method` is `post` (written as text, or as an expression that is `post` when the form is sent), and that has no `onSubmit` on it or on an element around it. Everything else stays the browser's:
+<Code bleed resultSize={44} lines={18} address="/" steps={[{ label: 'Press 1. Choose “Polish another” and press 3.', shows: 'Ouch! That tooth hurts.' }, { label: "In `polish`, change `'3'` to `'1'`. Try tooth 3 again.", source: "=== '1'" }]}>
+```ts title="api/polish.post.ts"
+export default async function polish({
+	request,
+}: { request: Request }) {
+	const form = await request.formData();
+	const tooth = form.get('tooth');
 
-- A form outside any `@try` with a `@catch` loads the answer as a page, because there is nowhere on the page to show a failure.
-- A `target` other than `_self`, on the form, on the button as `formtarget`, or on a `<base>` element, sends the form where it says.
-- An `action`, or a button's `formaction`, on another site goes there.
-- `rel="external"` on the form loads the answer as a page, the same way it makes a link do a full page load.
-- A form inside another component counts only when that component is not exported, is used only as a tag in its own file, and every one of those tags sits inside a `@try` with a `@catch`. Otherwise it stays the browser's, because the build decides from the file it compiles, one file at a time, whether a `@catch` will be there to show a failure. When such a form renders inside a `@try` with a `@catch` in this file but stays the browser's, the build warns with [`MARKLESS_ASYNC_POST_FORM_LEAVES_PAGE`](/errors/MARKLESS_ASYNC_POST_FORM_LEAVES_PAGE), which names the reason and a fix.
-- A redirect that does not come from an endpoint, such as one from middleware, is followed by the request itself; one to another site then fails and shows in `@catch`, so give such a form `rel="external"`.
+	if (tooth === '3') {
+		return new Response(
+			'Ouch! That tooth hurts.',
+			{ status: 422 },
+		);
+	}
 
-A button with `formmethod="get"` sends no `POST`: it opens the page it names in place, as [a GET form](/router/links) does.
-
-The check that decides this is about 700 bytes compressed, and only pages with such a form carry it.
-
-## Middleware runs on every request
-
-A file in `middleware/` runs before every page and endpoint. The full-stack starter ships this one:
-
-```ts title="middleware/request.ts"
-export default function request(http: import('@markless/router').MiddlewareHttpContext) {
-	http.response.headers.set('x-markless-router', '1');
+	const page = `/clean/${tooth}`;
+	const to = new URL(page, request.url);
+	return Response.redirect(to, 303);
 }
 ```
+```tsrx title="pages/index.tsrx"
+const teeth = ['1', '2', '3', '4'];
 
-Each file in `api/` or `middleware/` is a `.ts` file with one `export default` function, and the file name gives the method.
+export default function Dentist() @{
+	<div class="chomp-check">
+		<i class="croc" />
 
-The function can live in another module, so a feature's code stays in one folder and the `api/` file is one line:
-
-```ts title="api/jobs/[id]/ledger.get.ts"
-export { listEndpoint as default } from '#features/ledger/ledger.ts';
+		@try {
+			<form method="post" action="/api/polish">
+				@for (const tooth of teeth; key tooth) {
+					<button name="tooth" value={tooth}>
+						{tooth}
+					</button>
+				}
+			</form>
+		} @catch (error) {
+			<p class="refused">
+				<b>{error.message}</b>
+				<a href="/">Try another tooth</a>
+			</p>
+		}
+	</div>
+}
 ```
+```tsrx title="pages/clean/[tooth].tsrx"
+export default function Clean({
+	params,
+}: { params: { tooth: string } }) @{
+	<div
+		class="chomp-check"
+		data-clean={params.tooth}
+	>
+		<i class="croc" />
+		<p>
+			Tooth {params.tooth} is sparkling!
+			<a href="/">Polish another</a>
+		</p>
+	</div>
+}
+```
+```css title="style.css"
+.chomp-check {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 240 / 270;
+	color: var(--ink);
+	text-align: center;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
 
-`import { listEndpoint } from '…'` followed by `export default listEndpoint;` works the same way. If the default export does not lead to a function, the build fails with a message naming the file and what to write instead.
+.chomp-check .croc {
+	display: block;
+	aspect-ratio: 240 / 210;
+	background:
+		url(/examples/ink/api-form-play-1-croc.svg)
+		0 0 / 300% 100% no-repeat;
+	transform-origin: 50% 96%;
+}
 
-Ready to put it online? [Build and deploy your app](/router/deploying).
+.chomp-check form {
+	position: absolute;
+	top: calc(133 * var(--u));
+	left: 20%;
+	width: 60%;
+	display: flex;
+}
+
+.chomp-check button {
+	all: unset;
+	display: grid;
+	place-items: center;
+	width: 25%;
+	aspect-ratio: 36 / 46;
+	color: #302b30;
+	font-size: calc(16 * var(--u));
+	font-weight: 800;
+	cursor: pointer;
+	background:
+		url(/examples/ink/api-form-play-1-tooth.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.chomp-check button:is(
+	:first-child, :last-child
+) {
+	position: relative;
+	bottom: calc(6 * var(--u));
+}
+
+.chomp-check button:active {
+	translate: 0 calc(4 * var(--u));
+}
+
+.chomp-check:has(.refused) {
+	& form { display: none; }
+	& .croc { background-position-x: 50%; }
+}
+
+.chomp-check[data-clean] .croc {
+	background-position-x: 100%;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: calc(130 * var(--u));
+		left: calc(var(--shine) * var(--u));
+		width: calc(34 * var(--u));
+		aspect-ratio: 34 / 33;
+		background:
+			url(/examples/ink/api-form-play-1-glint.svg)
+			0 0 / 100% 100% no-repeat;
+	}
+}
+
+.chomp-check[data-clean='1'] { --shine: 53; }
+.chomp-check[data-clean='2'] { --shine: 89; }
+.chomp-check[data-clean='3'] { --shine: 125; }
+.chomp-check[data-clean='4'] { --shine: 161; }
+
+.chomp-check p {
+	margin: 0;
+	font-size: max(12px, calc(11 * var(--u)));
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.chomp-check a {
+	display: block;
+	width: fit-content;
+	margin: calc(5 * var(--u)) auto 0;
+	padding: 0.42em 0.8em;
+	border: 2px solid;
+	border-radius: 0.5em;
+	color: inherit;
+	text-decoration: none;
+}
+
+.chomp-check :is(button, a):focus-visible {
+	outline: 2px dashed var(--ink);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.chomp-check:has(.refused) .croc {
+		animation: chomp-snap .38s ease-out;
+	}
+
+	.chomp-check[data-clean] .croc {
+		animation: chomp-grin .46s ease-out;
+
+		&::after {
+			animation: chomp-shine .5s .14s both;
+		}
+	}
+}
+
+@keyframes chomp-snap {
+	20% { scale: 1.05 .84; }
+	46% { scale: .98 1.06; rotate: -4deg; }
+	65% { rotate: 4deg; }
+	82% { rotate: -2deg; }
+}
+
+@keyframes chomp-grin {
+	32% { translate: 0 -5%; }
+	70% { scale: 1.04 .95; }
+}
+
+@keyframes chomp-shine {
+	from { scale: .1; rotate: -60deg; }
+	60% { scale: 1.35; rotate: 8deg; }
+}
+```
+</Code>
+
+Tooth 1 gets a `303` redirect to `/clean/1`. Tooth 3 gets a `422` error. `@catch` shows the message in place.
+
+<Collapsible sprite="bulb" summary="How do I show an error beside my form?">
+
+Put the form inside `@try`. Return plain text or JSON with a `message` and a status of `400` or higher. Read `error.message` in `@catch`.
+
+If the browser opens a new page, [check where the form is used](/errors/MARKLESS_ASYNC_POST_FORM_LEAVES_PAGE).
+
+</Collapsible>
+
+[Middleware](/router/middleware) runs before both pages and endpoints.

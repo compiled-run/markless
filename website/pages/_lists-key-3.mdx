@@ -1,0 +1,10 @@
+import TickedAnatomy from '../components/figures/lists2/ticked/ticked-anatomy.tsrx';
+
+
+# The wrong box is ticked
+
+When a list changes order, the page has to know which row belongs to which item, or your tick ends up beside the wrong one. Drag Feed the cat to the bottom of either list and see where each tick goes.
+
+<TickedAnatomy />
+
+Idea test: one drag moves Feed the cat in both phones; on the left the tick goes with it, on the right the tick stays on line 2 and Do the taxes is crossed out, and that difference is exactly `key todo.id` against `key i`.

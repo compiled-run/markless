@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AGENTS, ASK, breaks, CHECK, CHECKS, COLS, completesAt, describe as say, FOOTERS, ghostFor, inputRows, interrupt, invalidAt, labelOf, pickAgent, PLAN, print, printAll, printing, reportOf, ROUTES, ROWS, screen, sent, servedBy, session, showsFooter, START, submit, SWITCH, tour, tourAgent, TOUR_START, type Run, transcript } from './model.ts';
 import { drawing } from './migrate.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const scene = drawing();
 const piece = readFileSync(new URL('./migrate-anatomy.tsrx', import.meta.url), 'utf8');
@@ -186,7 +187,7 @@ describe('frozen art', () => {
 		const module = `// Written by migrate.test.ts from migrate.ts. Run \`vp test -u\` to refresh.
 import type { drawing } from './migrate.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(scene, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(scene), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./migrate.art.ts');
 	});
