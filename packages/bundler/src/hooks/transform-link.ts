@@ -54,6 +54,8 @@ export type LinkedTransformChildren = {
 	readonly input: TransformTsrxModuleInput;
 	readonly resolvedChildren: ReadonlyArray<LinkedModuleChildResolution>;
 	readonly resolvedInterfaceImports: ReadonlyArray<LinkedModuleChildResolution>;
+	/** Every file whose published facts the link read. */
+	readonly linkedSources: ReadonlyArray<string>;
 	readonly linkedChildHasBrowserTriggers: boolean;
 	readonly unawaitedSources: ReadonlySet<string>;
 	/** The imported claims as the link read them, behind the same barrier. */
@@ -354,6 +356,13 @@ export async function linkTransformChildren(
 		input: linkedTransformInput,
 		resolvedChildren,
 		resolvedInterfaceImports,
+		linkedSources: [
+			...new Set(
+				[...resolvedInterfaceImports, ...barrelComponents.children, ...resolvedChildren].map(
+					(child) => child.source,
+				),
+			),
+		],
 		linkedChildHasBrowserTriggers,
 		unawaitedSources,
 		importedClaims,

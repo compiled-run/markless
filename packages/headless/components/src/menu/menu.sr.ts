@@ -83,7 +83,7 @@ async function readOpened(component: Parameters<typeof render>[0], triggerId = '
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 	for (let unwind = 0; unwind < 4; unwind++) {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		await new Promise((resolve) => setTimeout(resolve, 0));

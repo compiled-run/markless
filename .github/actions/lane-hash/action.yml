@@ -29,6 +29,9 @@ outputs:
     image_os:
         description: The runner image, which names the browser caches.
         value: ${{ steps.playwright.outputs.image }}
+    image_version:
+        description: The runner image's version, which names the system-package cache; empty on a self-hosted runner.
+        value: ${{ steps.playwright.outputs.image_version }}
 
 runs:
     using: composite
@@ -57,6 +60,7 @@ runs:
               if [ -z "$version" ]; then echo 'pnpm-lock.yaml names no playwright-core version'; exit 1; fi
               echo "version=$version" >> "$GITHUB_OUTPUT"
               echo "image=${ImageOS:-${{ runner.os }}}" >> "$GITHUB_OUTPUT"
+              echo "image_version=${ImageVersion:-}" >> "$GITHUB_OUTPUT"
 
         # Inputs every lane shares. `.github/**` and `scripts/ci/**` stay out, so CI-only edits do not invalidate every
         # lane; the per-package manifests are in, because a changed `exports` map changes what every lane imports.

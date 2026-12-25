@@ -24,13 +24,19 @@ async function reply(key: string, failure?: string) {
 	answer(key, failure);
 }
 
+// The rows show a moment before the pager's own code puts its enabled button in place.
+async function press(name: string) {
+	await expect.poll(() => (button(name) as HTMLButtonElement).disabled).toBe(false);
+	button(name).click();
+}
+
 async function demo() {
 	expect(texts('tbody tr td:nth-child(2)')).toEqual(['INV-001', 'INV-002', 'INV-003', 'INV-004']);
 	usd().click();
 	await expect.poll(() => texts('[data-amount]')[0]).toBe('$275.00');
 	usd().click();
 	await expect.poll(() => texts('[data-amount]')[0]).toBe('€250.00');
-	button('Next').click();
+	await press('Next');
 	await reply('site:2:0');
 	await expect
 		.poll(() => texts('tbody tr td:nth-child(2)'))
@@ -42,7 +48,7 @@ async function demo() {
 			document.querySelector('[aria-label="Select INV-005"]')?.getAttribute('aria-checked'),
 		)
 		.toBe('true');
-	button('Next').click();
+	await press('Next');
 	await reply('site:3:0', 'offline');
 	await expect.poll(() => texts('[data-slot=alert]').length).toBe(1);
 	expect(texts('tbody tr td:nth-child(2)')).toEqual(['INV-005', 'INV-006', 'INV-007', 'INV-008']);
@@ -53,7 +59,7 @@ async function demo() {
 	usd().click();
 	await expect.poll(() => texts('[data-amount]')[0]).toBe('€550.00');
 	usd().click();
-	button('Previous').click();
+	await press('Previous');
 	await reply('site:1:0');
 	await expect
 		.poll(() => texts('tbody tr td:nth-child(2)'))

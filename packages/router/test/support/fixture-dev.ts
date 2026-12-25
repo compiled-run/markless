@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { resolve } from 'pathe';
+import { SMALL_YOUNG_HEAP } from './fixture-build.ts';
 
 export const FIXTURE_DEV_READY = 'markless fixture dev server at';
 
@@ -33,6 +34,7 @@ export async function startFixtureDev(
 	const proc = spawn(
 		process.execPath,
 		[
+			SMALL_YOUNG_HEAP,
 			resolve(import.meta.dirname, 'fixture-dev-child.ts'),
 			root,
 			String(port),
