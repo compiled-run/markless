@@ -1,4 +1,4 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalEntry, DomJournalResult } from '@markless/runtime';
 // Only resume.ts loads this module, and it imports the locators statically already.
 import { elementsBetweenAnchors, hostIdsInsideRemovedElements } from './resume-locators.ts';

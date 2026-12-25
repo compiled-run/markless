@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { parseSync } from 'rolldown/experimental';
-import { protocolIslandSegment } from '../../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../../serializer/src/protocol/constants.ts';
 import { transformMdxRoute } from '../../src/vite/mdx.ts';
 import { mdxSymbolLoader } from '../../src/vite/runtime/mdx-route.ts';
 

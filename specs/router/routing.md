@@ -562,7 +562,7 @@ and the props the next page passes flow into it.
   handles, branches, async content, lists or DOM updates, except the update that places its
   `{children}` and updates of attributes whose values come from its props alone), it marks the
   component's root element with `data-markless-keep="<hash>"` (`PROTOCOL_KEEP_ATTRIBUTE` in
-  `packages/serializer/src/protocol-keep.ts`). The hash covers the component's markup without the
+  `packages/serializer/src/protocol/keep.ts`). The hash covers the component's markup without the
   children the page passed and without the values of those prop-set attributes, so equal hashes are
   equal bytes but for those values.
 - A component with state of its own is marked the same way when nothing its state drives can add,

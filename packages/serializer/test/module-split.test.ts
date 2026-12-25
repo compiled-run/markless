@@ -9,12 +9,12 @@ import {
 import {
 	decodePayloadScripts as decodeClientPayloadScripts,
 	RuntimePayloadError as ClientRuntimePayloadError,
-} from '../src/protocol-client-storage.ts';
-import { decodePayloadScripts as decodeStorageFreePayloadScripts } from '../src/protocol-client.ts';
-import { createProtocolStatePayload } from '../src/protocol-state.ts';
+} from '../src/protocol/client-storage.ts';
+import { decodePayloadScripts as decodeStorageFreePayloadScripts } from '../src/protocol/client.ts';
+import { createProtocolStatePayload } from '../src/protocol/state.ts';
 import { deserializeGraphValueForClient } from '../src/value-decode-client.ts';
 import { deserializeGraphValue } from '../src/value-decode.ts';
-import { serializeGraphValue } from '../src/value.ts';
+import { serializeGraphValue } from '../src/value/value.ts';
 
 test('serializer split modules expose value, protocol-state, and payload-script boundaries', () => {
 	expect(typeof serializeGraphValue).toBe('function');
@@ -149,8 +149,8 @@ test('the browser decoder accepts storage protocol version 2', () => {
 });
 
 test('the storage-free browser decoder has no storage validation edge and rejects version 2', async () => {
-	const source = await readFile(new URL('../src/protocol-client.ts', import.meta.url), 'utf8');
-	expect(source).not.toMatch(/storage-key|storage-record-client|isValidStorageKey/);
+	const source = await readFile(new URL('../src/protocol/client.ts', import.meta.url), 'utf8');
+	expect(source).not.toMatch(/storage\/key|storage\/record-client|isValidStorageKey/);
 	expect(() =>
 		decodeStorageFreePayloadScripts({
 			stateScript:
@@ -209,7 +209,7 @@ test('the browser decoder validates async boundary decision fields', () => {
 });
 
 test('the browser decoder keeps the async boundary arm object out of its eager dependency path', async () => {
-	const source = await readFile(new URL('../src/protocol-client.ts', import.meta.url), 'utf8');
+	const source = await readFile(new URL('../src/protocol/client.ts', import.meta.url), 'utf8');
 
 	expect(source).not.toMatch(/\bASYNC_BOUNDARY_ARM\b/);
 });

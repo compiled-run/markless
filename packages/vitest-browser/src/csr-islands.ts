@@ -10,7 +10,7 @@ import {
 	type MdxChild,
 	type MdxRoutePart,
 } from '../../router/src/vite/runtime/mdx-route.ts';
-import { protocolIslandSegment } from '../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 // The client render a compiled artifact with a canonical renderData surface
 // takes under @markless/web render(). Not on that package's entry, so reached by
 // path the same way.

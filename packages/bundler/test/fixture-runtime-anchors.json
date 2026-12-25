@@ -11,18 +11,18 @@
 			"serializer/async-boundary-arm": 291,
 			"serializer/payload-scripts": 718,
 			"serializer/protocol": 587,
-			"serializer/protocol-constants": 1082,
-			"serializer/protocol-event-names": 315,
-			"serializer/protocol-locator-paths": 280,
-			"serializer/protocol-page-markers": 711,
-			"serializer/protocol-prop-prefix": 258,
-			"serializer/protocol-shared-instances": 342,
-			"serializer/storage-slot": 849,
-			"serializer/value-constants": 348,
+			"serializer/protocol/constants": 1082,
+			"serializer/protocol/event-names": 315,
+			"serializer/protocol/locator-paths": 280,
+			"serializer/protocol/page-markers": 711,
+			"serializer/protocol/prop-prefix": 258,
+			"serializer/protocol/shared-instances": 342,
+			"serializer/storage/slot": 849,
+			"serializer/value/constants": 348,
 			"serializer/value-decode-client": 3567,
-			"serializer/value-decode-client-lazy": 218,
-			"serializer/value-decode-extensions": 1708,
-			"serializer/value-own-field": 302,
+			"serializer/value/decode-client-lazy": 218,
+			"serializer/value/decode-extensions": 1708,
+			"serializer/value/own-field": 302,
 			"web/carry-edits": 1745,
 			"web/coded-error": 356,
 			"web/control-edit-hold": 3121,
@@ -110,18 +110,18 @@
 			"serializer/async-boundary-arm": 291,
 			"serializer/payload-scripts": 718,
 			"serializer/protocol": 587,
-			"serializer/protocol-constants": 1082,
-			"serializer/protocol-event-names": 315,
-			"serializer/protocol-locator-paths": 280,
-			"serializer/protocol-page-markers": 711,
-			"serializer/protocol-prop-prefix": 258,
-			"serializer/protocol-shared-instances": 342,
-			"serializer/storage-slot": 849,
-			"serializer/value-constants": 348,
+			"serializer/protocol/constants": 1082,
+			"serializer/protocol/event-names": 315,
+			"serializer/protocol/locator-paths": 280,
+			"serializer/protocol/page-markers": 711,
+			"serializer/protocol/prop-prefix": 258,
+			"serializer/protocol/shared-instances": 342,
+			"serializer/storage/slot": 849,
+			"serializer/value/constants": 348,
 			"serializer/value-decode-client": 3567,
-			"serializer/value-decode-client-lazy": 218,
-			"serializer/value-decode-extensions": 1708,
-			"serializer/value-own-field": 302,
+			"serializer/value/decode-client-lazy": 218,
+			"serializer/value/decode-extensions": 1708,
+			"serializer/value/own-field": 302,
 			"web/carry-edits": 1745,
 			"web/coded-error": 356,
 			"web/control-edit-hold": 3121,
@@ -198,9 +198,9 @@
 			"web/submit-hold": 1376
 		},
 		"@fixtures/vite-ssr": {
-			"serializer/protocol-locator-paths": 280,
-			"serializer/protocol-locator-paths-format": 340,
-			"serializer/protocol-page-markers": 365,
+			"serializer/protocol/locator-paths": 280,
+			"serializer/protocol/locator-paths-format": 340,
+			"serializer/protocol/page-markers": 365,
 			"web/fns/dom-order": 621,
 			"web/fns/resident-load": 378,
 			"web/fns/scalar-specialized": 1414,
@@ -803,7 +803,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-csr serializer/value-own-field",
+			"subject": "@fixtures/vite-csr serializer/value/own-field",
 			"from": null,
 			"to": 302,
 			"reason": "setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926)"
@@ -819,7 +819,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-plus serializer/value-own-field",
+			"subject": "@fixtures/vite-plus serializer/value/own-field",
 			"from": null,
 			"to": 302,
 			"reason": "setDataField keeps a \"__proto__\" key from decoded or copied state data as an own field; graph path writes are unchanged (issue #926)"
@@ -979,7 +979,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-csr serializer/storage-slot",
+			"subject": "@fixtures/vite-csr serializer/storage/slot",
 			"from": 768,
 			"to": 849,
 			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
@@ -1003,7 +1003,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-plus serializer/storage-slot",
+			"subject": "@fixtures/vite-plus serializer/storage/slot",
 			"from": 768,
 			"to": 849,
 			"reason": "client render() reads saved storage() values through the storage plane module, loaded only when the component declares storage cells; a storage-free render runs one check over its records"
@@ -1079,7 +1079,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-csr serializer/protocol-locator-paths-format",
+			"subject": "@fixtures/vite-csr serializer/protocol/locator-paths-format",
 			"from": 340,
 			"to": null,
 			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
@@ -1103,7 +1103,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-plus serializer/protocol-locator-paths-format",
+			"subject": "@fixtures/vite-plus serializer/protocol/locator-paths-format",
 			"from": 340,
 			"to": null,
 			"reason": "fixture lane now builds in production mode, so it counts only shipped code (development-only checks fold away)"
@@ -1191,7 +1191,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-csr serializer/protocol-page-markers",
+			"subject": "@fixtures/vite-csr serializer/protocol/page-markers",
 			"from": 552,
 			"to": 711,
 			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"
@@ -1295,7 +1295,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime module",
-			"subject": "@fixtures/vite-plus serializer/protocol-page-markers",
+			"subject": "@fixtures/vite-plus serializer/protocol/page-markers",
 			"from": 552,
 			"to": 711,
 			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload"

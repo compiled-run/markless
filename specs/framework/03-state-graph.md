@@ -1185,7 +1185,7 @@ inside one `.tsrx` module:
 How the browser keeps one instance per document:
 
 - **The instance is a versioned record on the document.** It lives under
-  `PROTOCOL_SHARED_INSTANCES_PROPERTY` (`packages/serializer/src/protocol-shared-instances.ts`)
+  `PROTOCOL_SHARED_INSTANCES_PROPERTY` (`packages/serializer/src/protocol/shared-instances.ts`)
   on the document, or on the container element for `container` scope, keyed by
   definition id. Each entry holds the shape, the live value of each state cell
   (structured clones, so no container holds another's objects) and the woken

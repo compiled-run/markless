@@ -133,7 +133,7 @@ describe('markless chunking defaults', () => {
 		expect(
 			groups
 				.get('markless-protocol-decode')
-				?.test?.test('/repo/packages/serializer/src/protocol-client.ts'),
+				?.test?.test('/repo/packages/serializer/src/protocol/client.ts'),
 		).toBe(true);
 	});
 

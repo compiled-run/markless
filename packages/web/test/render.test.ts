@@ -3014,7 +3014,7 @@ test('renderToString serializes runtime-attached async snapshots into valid payl
 	// into graph envelopes (the browser threw MARKLESS_PAYLOAD_INVALID on
 	// first interaction otherwise — caught by the browser matrix).
 	const { assertProtocolStatePayload } =
-		await import('../../serializer/src/protocol-validation.ts');
+		await import('../../serializer/src/protocol/validation.ts');
 	expect(() =>
 		assertProtocolStatePayload(
 			decodeProtocolPayloadLists('markless/state', JSON.parse(stateJson!)),

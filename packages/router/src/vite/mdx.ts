@@ -15,7 +15,7 @@ import {
 	visitHastHandle,
 } from 'satteri';
 import { decodePath, parsePath, parseURL, withQuery } from 'ufo';
-import { protocolIslandSegment } from '../../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../../serializer/src/protocol/constants.ts';
 import {
 	emitQueuedResumeContainerEvent,
 	emitAsyncPlanesLoaderInstall,

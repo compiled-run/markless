@@ -7,7 +7,7 @@ import type {
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
 import { decodeProtocolPayloadLists } from '@markless/serializer/record-templates';
 import { derivedReconcilePlane, installDerivedReconcilePlane } from '../reconcile-plane-slot.ts';
-import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol-stream-open.ts';
+import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol/stream-open.ts';
 
 // A runtime that wakes while the server still streams an @pending boundary's arm
 // runs every event at once and adopts the arm when it lands: the boundary's runner
@@ -314,6 +314,6 @@ async function firstAnswer(graphNodeId: string, states: Iterable<StreamedState>)
 
 async function deserialize(payload: SerializedGraphPayload): Promise<unknown> {
 	const { deserializeGraphValueForClient } =
-		await import('../../../serializer/src/value-decode-client-lazy.ts');
+		await import('../../../serializer/src/value/decode-client-lazy.ts');
 	return deserializeGraphValueForClient(payload);
 }

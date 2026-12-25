@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { protocolIslandSegment } from '../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 import {
 	protocolInstanceSegment,
 	protocolProjectionSegment,

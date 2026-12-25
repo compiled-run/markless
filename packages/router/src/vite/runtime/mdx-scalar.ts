@@ -13,7 +13,7 @@ import {
 	protocolInstancePath,
 	protocolInstanceQualifies,
 	protocolStateVersion,
-} from '../../../../serializer/src/protocol-constants.ts';
+} from '../../../../serializer/src/protocol/constants.ts';
 import {
 	decodeProtocolPayloadLists,
 	type RuntimePayloadType,

@@ -1,6 +1,6 @@
 import { cleanup, render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import { storageAttributeName, storageCookieName } from '../../../serializer/src/storage-slot.ts';
+import { storageAttributeName, storageCookieName } from '../../../serializer/src/storage/slot.ts';
 import ModuleScopeTheme from '../fixtures/storage-derived.tsrx';
 import MoodPage from './mood-page.tsrx';
 

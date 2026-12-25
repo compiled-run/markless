@@ -4,7 +4,7 @@ import {
 	renderMdxChild,
 	type MdxChild,
 } from '../../router/src/vite/runtime/mdx-route.ts';
-import { protocolIslandSegment } from '../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 
 const ROSTER = 'shared:src/rows.tsrx#rowsState/element:rowEls';
 

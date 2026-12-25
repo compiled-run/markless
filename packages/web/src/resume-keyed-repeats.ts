@@ -14,7 +14,7 @@ import type {
 } from './resume-types.ts';
 import type { DisposedRepeatRow, ResumeEventWiring } from './resume-events.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '../../serializer/src/protocol-prop-prefix.ts';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX } from '../../serializer/src/protocol/prop-prefix.ts';
 import { elementsOf, marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 declare const __MARKLESS_JOINED_KEYS__: boolean;
 declare const __MARKLESS_UNBUILT_ROWS__: boolean;

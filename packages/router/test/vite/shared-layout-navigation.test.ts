@@ -8,7 +8,7 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import {
 	PROTOCOL_KEEP_ATTRIBUTE,
 	PROTOCOL_OWN_ATTRIBUTE,
-} from '../../../serializer/src/protocol-keep.ts';
+} from '../../../serializer/src/protocol/keep.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
 // Two long pages render the same layout (a header with a hover transition, a sidebar, a stateful button):

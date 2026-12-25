@@ -3,7 +3,7 @@ import {
 	PROTOCOL_CONTAINER_END_COMMENT,
 	PROTOCOL_CONTAINER_START_COMMENT,
 	PROTOCOL_UNCOUNTED_COMMENT,
-} from '../../serializer/src/protocol-page-markers.ts';
+} from '../../serializer/src/protocol/page-markers.ts';
 import type { ResumeDomComment, ResumeDomElement, ResumeDomNode } from './resume-types.ts';
 
 export const isUncountedComment = (comment: ResumeDomComment): boolean =>

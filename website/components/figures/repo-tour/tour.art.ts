@@ -863,7 +863,7 @@ export const art: ReturnType<typeof drawing> = {
 					},
 					{
 						"key": 2,
-						"text": "protocol-client.ts",
+						"text": "protocol/client.ts",
 						"cls": "mono",
 						"style": "",
 						"matrix": "matrix(1.549 0.015 -0.05 1.48 195.885 444.029)"
