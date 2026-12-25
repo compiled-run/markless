@@ -496,12 +496,12 @@ function patchDirectRepeatRecord(
 ) {
 	repeat.classWrites.forEach((write, index) => {
 		const target = record.classTargets[index];
-		const stateValue = classValues[index];
-		const itemValue = readMarklessPublicPath(record.item, write.itemPath);
-		if (initial && write.falseClass === '' && stateValue !== itemValue) return;
-		const value = stateValue === itemValue ? write.trueClass : write.falseClass;
-		if (!initial && (target?.getAttribute?.('class') ?? '') === value) return;
-		target?.setAttribute?.('class', value);
+		const value =
+			classValues[index] === readMarklessPublicPath(record.item, write.itemPath)
+				? write.trueClass
+				: write.falseClass;
+		if ((initial ? '' : (target?.getAttribute?.('class') ?? '')) !== value)
+			target?.setAttribute?.('class', value);
 	});
 }
 
