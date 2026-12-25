@@ -379,6 +379,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 					),
 				),
 				elementHandleLocalNames(input.semanticGraph),
+				input.semanticGraph,
 			)
 				.filter(
 					(reference) =>
@@ -874,6 +875,8 @@ type UnresolvedGraphReference = {
 	 * advice.
 	 */
 	readonly moduleImport?: boolean;
+	/** Whether the name is a plain local of a `shared()` factory in this file. */
+	readonly factoryLocal?: boolean;
 	/**
 	 * The cross-module shared() method splice this name came out of.
 	 *
@@ -1027,7 +1030,12 @@ function unresolvedGraphReferences(
 	moduleDeclaredNames: ReadonlySet<string>,
 	moduleImportNames: ReadonlySet<string> = new Set(),
 	elementHandleNames: ReadonlySet<string> = new Set(),
+	semanticGraph?: SymbolModulesInput['semanticGraph'],
 ): ReadonlyArray<UnresolvedGraphReference> {
+	const functionLocals = new Set(
+		(semanticGraph?.localBindings ?? []).flatMap((binding) => (binding.componentName ? [] : [binding.name])),
+	);
+	const aliasNames = new Set((semanticGraph?.aliases ?? []).map((alias) => alias.name));
 	const anyCrossModuleInline = symbols.some(
 		(symbol) => crossModuleInlineOf(symbol) !== undefined,
 	);
@@ -1084,6 +1092,26 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
+		// A module binding of the same name hides the gap: the copy would read that one instead.
+		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
+			(name) =>
+				!functionLocals.has(name) &&
+				!graphNames.has(name) &&
+				!aliasNames.has(name) &&
+				!sharedInstanceNames.has(name) &&
+				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+		);
+		if (factoryLocals.length > 0)
+			return [
+				...allowlisted.filter(({ name }) => !factoryLocals.includes(name)),
+				...factoryLocals.map((name) => ({
+					symbolId: emitted.symbolId,
+					kind: emitted.kind,
+					name,
+					factoryLocal: true,
+				})),
+			];
+
 		// The inversion. For an ordinary symbol the allowlist above is the whole
 		// report, because every name the compiler could have dropped is a name this
 		// module declares. A symbol that adopted a body from another file breaks
@@ -1132,6 +1160,18 @@ function unresolvedGraphReferences(
 				.map((name) => mark(name, true)),
 		];
 	});
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function factoryLocalsOf(
+	symbol: PlannedSymbol | undefined,
+	semanticGraph: SymbolModulesInput['semanticGraph'],
+): ReadonlyArray<string> {
+	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
+		return symbol.inlinedFactoryLocals ?? [];
+	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
+	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
 /** The cross-module inline mark a planned symbol carries, if its kind can carry one. */
@@ -1313,6 +1353,7 @@ function unresolvedGraphReferenceDiagnostic(
 	// Highest precedence: the other three describe a name this file declares, and
 	// none of them is true of a name that arrived from another file.
 	if (reference.crossModuleInline) return sharedMethodCrossModuleDiagnostic(reference, where);
+	if (reference.factoryLocal === true) return factoryLocalReferenceDiagnostic(reference);
 	if (reference.rowLocal === true) return rowLocalReferenceDiagnostic(reference, where);
 	if (reference.sharedInstance === true)
 		return sharedInstanceReferenceDiagnostic(reference, where);
@@ -1337,6 +1378,26 @@ function unresolvedGraphReferenceDiagnostic(
 			},
 			{
 				message: `Or assign a shape the compiler already lowers: a direct read (\`${reference.name}.<field>\`), a field of the event (\`event.currentTarget.value\`), or that read passed straight to an imported or global call (\`Number(${reference.name}.<field>)\`).`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
+	};
+}
+
+function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
+	const name = reference.name;
+	return {
+		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
+		severity: 'error',
+		phase: 'public-render',
+		passId: 'symbol-modules',
+		artifactKeys: ['symbolModules'],
+		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
+		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		suggestions: [
+			{
+				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
@@ -1613,8 +1674,6 @@ type ArmRefusal = {
 	readonly escalatable?: boolean;
 	// What the browser runs instead, in the author's words: "the @try block it holds".
 	readonly runs?: string;
-	// Set when `runs` is an @if or @switch, which keeps nothing of its own.
-	readonly nestedBranch?: true;
 };
 
 type ArmPartsContext = {
@@ -1824,7 +1883,7 @@ function renderBranchArms(
 						...(rendersForCaller && { decidedByProps: true as const }),
 					});
 					const quiet =
-						(refusals.every((refusal) => refusal.nestedBranch) &&
+						(refusals.every((refusal) => refusal.runs !== undefined) &&
 							!armRunsComponents(renderData.chunks, branch.armChunkIds)) ||
 						(site !== undefined &&
 							input.semanticGraph !== undefined &&
@@ -1832,7 +1891,7 @@ function renderBranchArms(
 							armsNeedTheTestedValue(site, input.semanticGraph));
 					if (!quiet)
 						diagnostics.push(
-							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id),
+							refusedArmRendersInBrowserDiagnostic(branch, refusals, symbol.id, site?.keywordSpan),
 						);
 				}
 			}
@@ -1911,13 +1970,13 @@ function armRenders(
 	});
 }
 
-// Whether an arm holds a component or a @try block at any depth: the only content that keeps something a new render loses.
+// Whether an arm holds a component at any depth: the only content that keeps something a new render loses.
 function armRunsComponents(
 	chunks: ReadonlyArray<SemanticMarkupChunk>,
 	armChunkIds: ReadonlyArray<string>,
 ): boolean {
 	for (const slot of armSlots(chunks, armChunkIds))
-		if (slot.kind === 'child-component' || slot.kind === 'async' || slot.kind === 'dynamic-host') return true;
+		if (slot.kind === 'child-component' || slot.kind === 'dynamic-host') return true;
 	return false;
 }
 
@@ -2007,6 +2066,7 @@ function refusedArmRendersInBrowserDiagnostic(
 	branch: RenderDataBranch,
 	refusals: ReadonlyArray<ArmRefusal>,
 	symbolId: string,
+	keywordSpan: SourceSpan | undefined,
 ): SymbolModulesDiagnostic {
 	const names = [
 		...new Set(refusals.flatMap((refusal) => /^<([^>]+)>/.exec(refusal.detail)?.[1] ?? [])),
@@ -2016,7 +2076,7 @@ function refusedArmRendersInBrowserDiagnostic(
 		kind: branch.kind,
 		testSource: branch.testSource,
 		shown: names,
-		span: refusals[0]?.span,
+		span: refusals.find((refusal) => refusal.span)?.span ?? keywordSpan,
 		symbolId,
 	});
 }
@@ -2104,9 +2164,9 @@ function renderChunkParts(
 		return null;
 	};
 	// This module's own render answers it; an imported child's content keeps refuse()'s answer.
-	const renderedHere = (detail: string, runs: string, nestedBranch?: true) => {
+	const renderedHere = (detail: string, runs: string) => {
 		if (!context.inline || child?.imported) return refuse(detail);
-		context.refusals?.push({ detail, escalatable: true, runs, ...(nestedBranch ? { nestedBranch } : {}) });
+		context.refusals?.push({ detail, escalatable: true, runs });
 		return null;
 	};
 	const chunk = (child?.chunks ?? renderData.chunks).find(
@@ -2375,7 +2435,6 @@ function renderChunkParts(
 				return renderedHere(
 					armSlotRefusalDetail(slot),
 					`the ${nested?.kind === 'switch' ? '@switch' : '@if'} it holds`,
-					true,
 				);
 			}
 			return refuse(armSlotRefusalDetail(slot));
@@ -2823,26 +2882,7 @@ function isGraphReadExpression(node: AnyNode): boolean {
 	);
 }
 
-// ---------------------------------------------------------------------------
-// DOM-binding emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2 —
-// the last of the low-risk emitters. This band builds nodes and prints them
-// through `emit-codegen.ts`; it calls nothing in the string-scanner band that
-// invariant 5 keeps alive until the stage's final unit.
-//
-// It is not the wired path. `emitDomBindingModule` below still emits the
-// spliced string the compiler ships, and `test/emit-dom-binding.test.ts` runs
-// both over the same symbols and records exactly where the printed bytes differ
-// from the spliced ones. The printer normalizes rather than preserves, so the
-// two are behaviorally equal and not byte-equal, and invariant 2 makes the swap
-// an owner-approved step rather than a side effect of this unit.
-//
-// This site synthesizes its whole module from render data — no authored text is
-// spliced into it — so the emitted source map is non-null and names the authored
-// file (invariant 3) but carries no segments. There is no honest mapping to
-// carry: the emitted `context.value` is not the authored expression's text.
-// ---------------------------------------------------------------------------
+// The module is built from render data, so its source map has no segments.
 
 export type DomBindingEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'dom-update' }>;
@@ -2858,7 +2898,7 @@ type DomTextTarget = Extract<DomUpdateTarget, { readonly kind: 'text' }>;
 /**
  * Build the print input for a DOM-binding module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -2905,20 +2945,12 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 	};
 }
 
-/** The printed DOM-binding module, with its source map (invariant 3). */
+/** The printed DOM-binding module, with its source map. */
 export function emitDomBindingModuleNodes(input: DomBindingEmissionInput): EmittedModule {
 	return printEmittedModule(buildDomBindingEmission(input));
 }
 
-/**
- * The one target shape that emits a runtime call instead of a journal entry.
- *
- * Stated separately from `emitDomBindingModule`'s inline condition rather than
- * extracted out of it: the string path stays byte-for-byte as it is until the
- * swap, so the two conditions are duplicated on purpose while parity is still
- * accumulating. `test/emit-dom-binding.test.ts` covers both branches on the
- * same fixtures, so a divergence between them fails a test rather than hiding.
- */
+/** The one target shape that emits a runtime call instead of a journal entry. */
 function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 	return (
 		target.kind === 'text' &&
@@ -3131,25 +3163,6 @@ function isInlineFunctionSource(source: string): boolean {
 	return trimmed.includes('=>');
 }
 
-// ---------------------------------------------------------------------------
-// Behavior emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2.
-// This band builds nodes and prints them through `emit-codegen.ts`. It calls
-// nothing in the string-scanner band (`topLevelBinaryOperators` through
-// `sourceReferencesIdentifier`), which invariant 5 keeps alive until the
-// stage's final unit but which a migrated site may not call. The behavior
-// emitter never reached that band in the first place: its only authored input
-// is `functionSource`, which the text path splices whole.
-//
-// It is not yet the wired path. `emitBehaviorModule` above still produces the
-// bytes the compiler ships; `test/emit-behavior.test.ts` runs both paths over
-// the same inputs and records where the printed bytes differ from the spliced
-// ones. The printer normalizes rather than preserves, so the two are
-// behaviorally equal and not byte-equal, and invariant 2 makes the swap an
-// owner-approved step rather than a side effect of this unit.
-// ---------------------------------------------------------------------------
-
 export type BehaviorEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'behavior' }>;
 	readonly omitAuthoredSource: boolean;
@@ -3181,7 +3194,7 @@ export type BehaviorEmissionInput = {
 /**
  * Build the print input for a behavior module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -3266,7 +3279,7 @@ export function buildBehaviorEmission(input: BehaviorEmissionInput): EmissionPri
 	};
 }
 
-/** The printed behavior module, with its source map (invariant 3). */
+/** The printed behavior module, with its source map. */
 export function emitBehaviorModuleNodes(input: BehaviorEmissionInput): EmittedModule {
 	return printEmittedModule(buildBehaviorEmission(input));
 }
@@ -3405,22 +3418,6 @@ function behaviorModuleScopeCarry(input: BehaviorEmissionInput): {
 	};
 }
 
-// ---------------------------------------------------------------------------
-// State-initializer emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2.
-// This band builds nodes and prints them through `emit-codegen.ts`. It reaches
-// into nothing in the string-scanner band (lines "topLevelBinaryOperators
-// through sourceReferencesIdentifier"), which invariant 5 keeps alive until the
-// stage's final unit but which a migrated site may not call.
-//
-// It is not yet the wired path. `test/emit-state-initializer.test.ts` runs both
-// paths over the same inputs and records exactly where the printed bytes differ
-// from the spliced ones; the printer normalizes, so the two are behaviorally
-// equal and not byte-equal, and invariant 2 makes the swap an owner-approved
-// step rather than a side effect of this unit.
-// ---------------------------------------------------------------------------
-
 /** A component prop or graph value the initializer reads, before it becomes a graph read. */
 export type StateInitializerPropRead = {
 	readonly localName: string;
@@ -3443,7 +3440,7 @@ export type StateInitializerEmissionInput = {
 /**
  * Build the print input for a state-initializer module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -3520,7 +3517,7 @@ export function buildStateInitializerEmission(
 	};
 }
 
-/** The printed state-initializer module, with its source map (invariant 3). */
+/** The printed state-initializer module, with its source map. */
 export function emitStateInitializerModuleNodes(
 	input: StateInitializerEmissionInput,
 ): EmittedModule {
@@ -3665,7 +3662,7 @@ function sharedSeedValueNode(
 	return objectNode([spreadNode(read()), stringKeyPropertyNode(head, nested)]);
 }
 
-/** The printed shared-seed module, with its source map (invariant 3). */
+/** The printed shared-seed module, with its source map. */
 export function emitSharedSeedModuleNodes(input: SharedSeedEmissionInput): EmittedModule {
 	return printEmittedModule(buildSharedSeedEmission(input));
 }
@@ -3837,10 +3834,6 @@ function expressionFromSource(source: string, filename: string): EmissionNode {
 
 /**
  * The prop and graph-value reads a state initializer needs, as data.
- *
- * It decides which names the initializer mentions from the parsed tree rather
- * than from a text scan, because the scan lives in the band a migrated site may
- * not call.
  */
 export function stateInitializerReads(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'state-initializer' }>,
@@ -4052,10 +4045,7 @@ function declaredStatementNames(program: AnyNode): string[] {
  * Every identifier the tree mentions, excluding a non-computed member's
  * property name.
  *
- * That one exclusion is what `sourceReferencesIdentifier` approximates by
- * refusing a match preceded by a lone `.`; the tree states it exactly. Binding
- * positions are deliberately included, matching the text path, which appends a
- * selected declaration's whole source to the haystack.
+ * Binding positions are deliberately included.
  */
 function referencedIdentifierNames(root: AnyNode): Set<string> {
 	const names = new Set<string>();
@@ -4085,8 +4075,7 @@ function referencedIdentifierNames(root: AnyNode): Set<string> {
 }
 
 /**
- * The AST path's import dedupe. Same key as `uniqueModuleImports`, which sits
- * inside the scanner band a migrated site may not call.
+ * The import dedupe, with the same key as `uniqueModuleImports`.
  *
  * Every band's carry funnels through this or its twin, which is why the
  * type-only drop lives here rather than at each of the six selection sites.
@@ -4113,23 +4102,7 @@ function dedupeModuleImports(
 	return unique;
 }
 
-// ---------------------------------------------------------------------------
-// Sync computed derive emission — migrated to AST construction plus the printer
-// per `specs/framework/14-emission-codegen-migration.md` stage 1, sketch item 2.
-//
-// The authored derive function is parsed once, its dependency reads are
-// rewritten by *node identity* (invariant 6) rather than by span arithmetic over
-// the authored text, and the exported wrapper is printed through
-// `emit-codegen.ts` — which applies the TSRX-node assertion (invariant 4) and
-// the non-null source-map guard (invariant 3) at this site.
-//
-// The module frame around the printed function (imports, the `authoredSource`
-// export, the blank-line layout) is still assembled from lines. That is
-// deliberate: those pieces are produced by helpers shared with emitters this
-// unit does not own, and printing the whole module as one program would drop the
-// authored blank lines the printer does not preserve — a byte change beyond the
-// indentation difference this migration is scoped to.
-// ---------------------------------------------------------------------------
+// The module frame is assembled from lines, because printing it whole would drop the authored blank lines.
 
 /**
  * The authored derive source is a function *expression* (`() => ...`,
@@ -4146,9 +4119,8 @@ const DERIVE_SOURCE_FILENAME = 'markless-sync-computed-derive.ts';
 /**
  * The print input for one derive module's exported function.
  *
- * Exported so the site's focused test can run the foundation's determinism
- * helper (invariant 7: print twice, then reparse and reprint) against the exact
- * tree production builds.
+ * Exported so its test can run the determinism helper against the exact tree
+ * production builds.
  */
 export function syncComputedDeriveEmissionInput(
 	symbol: Extract<PlannedSymbol, { readonly kind: 'sync-computed-derive' }>,
@@ -4261,8 +4233,7 @@ function syncComputedDeriveEmission(
 			],
 		},
 		// The tree's offsets are offsets into the wrapped text, so the map is
-		// built against that text. Naming the *authored* file at every print site
-		// is the separate source-map wiring unit in the campaign sketch.
+		// built against that text.
 		source: wrappedSource,
 		outputFileName: `${exportName}.js`,
 		site: {
@@ -4319,12 +4290,6 @@ function emitSyncComputedDeriveModule(
 /**
  * The names the emitted body actually refers to, used to decide which module
  * imports the emitted module still needs.
- *
- * This replaces a call into the string-scanner band (`sourceReferencesIdentifier`
- * scans the emitted text), which is why it is here rather than reusing it: the
- * campaign requires a migrated site to reach no scanner. Reading the tree is
- * also more accurate — a name that appears only inside a string literal is not a
- * reference, and the text scan counted it as one.
  *
  * Non-computed member properties and non-computed object keys are excluded: they
  * are names of properties, not references to bindings.
@@ -4718,29 +4683,6 @@ function deriveReadNode(
 	});
 }
 
-// ---------------------------------------------------------------------------
-// Async-computed-runner emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 2,
-// third emitter. Built the same way the state-initializer band above is built:
-// nodes go to `emit-codegen.ts` and come back printed, with a source map.
-//
-// This band calls nothing in the scanner band (`topLevelBinaryOperators`
-// through `sourceReferencesIdentifier`), which invariant 5 keeps alive until
-// stage 1's final unit but which a migrated site may not reach. Two string-path
-// helpers are therefore re-expressed here rather than shared:
-// `graphReadCallSource` and `uniqueModuleImports` are inside the band, and
-// `staticSourcePath` reaches it through `isIdentifierObjectKey`. The foundation's
-// `graphReadCall` and the band-free `dedupeModuleImports` and
-// `asyncRunnerDependencyBinding` below stand in for them, with the same
-// behavior.
-//
-// It is not yet the wired path. `emitAsyncComputedRunnerModule` stays the active
-// emitter; `test/emit-async-runner.test.ts` runs both over the same inputs and
-// records where the printed bytes differ from the spliced ones. Invariant 2
-// makes the swap an owner-approved step, not a side effect of this unit.
-// ---------------------------------------------------------------------------
-
 export type AsyncComputedRunnerEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'async-computed-runner' }>;
 	readonly captureSlots: ReadonlyArray<CaptureSlot>;
@@ -4771,7 +4713,7 @@ export type AsyncComputedRunnerEmissionInput = {
 /**
  * Build the print input for an async-computed-runner module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -4849,7 +4791,7 @@ export function buildAsyncComputedRunnerEmission(
 	};
 }
 
-/** The printed async-computed-runner module, with its source map (invariant 3). */
+/** The printed async-computed-runner module, with its source map. */
 export function emitAsyncComputedRunnerModuleNodes(
 	input: AsyncComputedRunnerEmissionInput,
 ): EmittedModule {
@@ -5103,7 +5045,7 @@ function symbolExportName(symbolId: string): string {
 	return `_${name}`;
 }
 
-/** `dedupeModuleImports`' scanner-band twin; drops type-only imports the same way. */
+/** Drops type-only imports, as `dedupeModuleImports` does. */
 function uniqueModuleImports(
 	moduleImports: ReadonlyArray<SemanticModuleImport>,
 ): ReadonlyArray<SemanticModuleImport> {
@@ -5140,50 +5082,7 @@ function emitModuleImport(moduleImport: SemanticModuleImport): string {
 	return `import { ${moduleImport.importedName} as ${moduleImport.localName} } from ${source};`;
 }
 
-// ---------------------------------------------------------------------------
-// Arm emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 3 —
-// the two arm emitters, taken together because they emit the same module shape
-// over different arm data. This band builds nodes and prints them through
-// `emit-codegen.ts`; it calls nothing in the string-scanner band
-// (`topLevelBinaryOperators` through `sourceReferencesIdentifier`), which
-// invariant 5 keeps alive until the stage's final unit but which a migrated site
-// may not reach. Neither arm emitter reached that band on the text path either:
-// their only inputs are render data and `JSON.stringify`.
-//
-// It is not yet the wired path. `emitBranchUpdateModule` and
-// `emitAsyncBoundaryUpdateModule` above still produce the bytes the compiler
-// ships; `test/emit-arm-modules.test.ts` runs both paths over the same arms and
-// records where the printed bytes differ from the assembled ones. Invariant 2
-// makes the swap an owner-approved step, not a side effect of this unit.
-//
-// These two sites are assembled, not extracted: unlike every emitter migrated
-// before them, not one character of their output comes from authored text. The
-// arm HTML is render data, the selector and escaper helpers are the emitter's
-// own fixed code, and the graph reads are built from ids. Two consequences the
-// spec's map invariant does not anticipate, recorded here rather than papered
-// over:
-//
-//   - No printed node carries a span, so the emitted map has no segments. The
-//     DOM-binding band above reached the same state for the same reason; here it
-//     is total rather than near-total, since there is no authored expression
-//     behind the module at all.
-//   - `source` is therefore not recoverable from the symbol. `branch-update`
-//     carries `testSource`, but that text is not what the module emits — the
-//     emitted test is rebuilt from `testRead` ids — and `async-boundary-update`
-//     carries no source field whatsoever. Rather than pass a misleading
-//     substitute, both inputs take `authoredSource` explicitly: the authored
-//     module's own text, which is what `sourceFileName` already names and what
-//     the map's `sourcesContent` should therefore hold.
-//
-// The non-null-map guard (invariant 3) still runs, and still passes, but at
-// these two sites it proves less than it reads as: the `@tsrx/yuku` printer returns
-// a non-null map for an empty `source` too, so the guard cannot distinguish a
-// module whose source was threaded through from one whose source is absent. The
-// guard is kept because invariant 3 requires it and because it does catch a
-// print site that forgot `sourceMap` entirely.
-// ---------------------------------------------------------------------------
+// Arm modules are built from render data, so their source maps have no segments and the authored text is passed in.
 
 export type BranchUpdateEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'branch-update' }>;
@@ -5202,7 +5101,7 @@ export type BranchUpdateEmissionInput = {
 /**
  * Build the print input for a branch-update module.
  *
- * Split from the print so a test can run the determinism helper (invariant 7)
+ * Split from the print so a test can run the determinism helper
  * over the same tree the emitter would print, without emission paying for three
  * prints and two reparses per symbol in a real build.
  */
@@ -5321,7 +5220,7 @@ export function buildBranchUpdateEmission(input: BranchUpdateEmissionInput): Emi
 	};
 }
 
-/** The printed branch-update module, with its source map (invariant 3). */
+/** The printed branch-update module, with its source map. */
 export function emitBranchUpdateModuleNodes(input: BranchUpdateEmissionInput): EmittedModule {
 	return printEmittedModule(buildBranchUpdateEmission(input));
 }
@@ -5341,7 +5240,7 @@ export type AsyncBoundaryUpdateEmissionInput = {
  * Build the print input for an async-boundary-update module.
  *
  * Split from the print for the same reason `buildBranchUpdateEmission` is: the
- * determinism helper (invariant 7) needs the tree, and a real build must not pay
+ * determinism helper needs the tree, and a real build must not pay
  * for three prints and two reparses per symbol.
  */
 export function buildAsyncBoundaryUpdateEmission(
@@ -5481,7 +5380,7 @@ export function buildAsyncBoundaryUpdateEmission(
 	};
 }
 
-/** The printed async-boundary-update module, with its source map (invariant 3). */
+/** The printed async-boundary-update module, with its source map. */
 export function emitAsyncBoundaryUpdateModuleNodes(
 	input: AsyncBoundaryUpdateEmissionInput,
 ): EmittedModule {
@@ -5892,34 +5791,7 @@ function branchRowsFunctionNode(
 	);
 }
 
-// ---------------------------------------------------------------------------
-// Value-expression emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 4 —
-// `emitSymbolModule`, the general path, together with the value-source cluster
-// it reaches: `supportedValueSource` through `binaryValueOperatorPrecedence`
-// (the spec measures that cluster at lines 1552-2107 of the 2,789-line
-// baseline; it sits at `supportedValueSource` .. `binaryValueOperatorPrecedence`
-// in this file today).
-//
-// The cluster's whole job is to re-derive, from characters, facts a parser
-// already knows: where a top-level operator is, which colon separates an object
-// key from its value, which comma is a real separator and which one is inside a
-// nested literal or a string. This band asks the parser instead. One parse of
-// the authored value source, one recursive walk that keeps the same support
-// envelope, and the printer supplies precedence, parentheses, and quoting.
-//
-// It is not the wired path. `supportedValueSource` and `eventWriteValueSource`
-// above still produce the bytes the compiler ships;
-// `test/emit-symbol-module.test.ts` runs both over the same value sources and
-// records exactly where the printed text differs from the spliced text.
-// Invariant 5 keeps the scanners alive until stage 1's final unit, and this band
-// calls none of them: the four predicates it needs (`isIdentifierObjectKey`'s
-// regex, `isSupportedObjectLiteralKey`'s three regexes,
-// `isSupportedStaticCallCallee`'s dotted-path regex, and the
-// `knownGlobalStaticCallRoots` set) are re-expressed inside the band rather
-// than shared, exactly as the async-runner band re-expresses its two.
-// ---------------------------------------------------------------------------
+// Reads are rewritten by node identity, so a name inside a string literal is never taken for a read.
 
 /** `foo` — the identifier shape `isIdentifierObjectKey` tests for. */
 const VALUE_IDENTIFIER_PATTERN = /^[$A-Z_a-z][$0-9A-Z_a-z]*$/;
@@ -6034,14 +5906,7 @@ export function buildValueExpressionEmission(
  * The AST twin of `eventWriteValueSource`: the supported envelope first, then
  * the identifier-rewrite fallback for everything else.
  *
- * The fallback is where the text path is least defensible. `replaceIdentifierPath`
- * matches on characters with only identifier-boundary guards, so it rewrites a
- * graph-read name that happens to appear inside a string literal, and it turns
- * an authored shorthand property `{ count }` into the syntactically invalid
- * `{ context.locals?.count }`. Rewriting by node identity (invariant 6) cannot do
- * either: a string literal is not an identifier node, and a shorthand property
- * is expanded to `count: <rewritten>` because that is what the tree says it is.
- * Both divergences are recorded in the parity test rather than hidden here.
+ * A shorthand property `{ count }` is expanded to `count: <rewritten>`.
  */
 export function buildEventWriteValueEmission(
 	input: ValueExpressionEmissionInput,
@@ -6093,7 +5958,7 @@ function valueExpressionProjection(
 	return { source, expression: only.expression };
 }
 
-/** The authored text a node spans, trimmed — the string the scanners compared. */
+/** The authored text a node spans, trimmed. */
 function valueNodeText(node: AnyNode, source: string): string {
 	const { start, end } = node;
 	if (typeof start !== 'number' || typeof end !== 'number') return '';
@@ -6227,7 +6092,6 @@ function localValueNode(text: string, localNames: ReadonlySet<string>): Emission
 	]);
 }
 
-/** The band-local twin of `staticSourcePath`, which reaches the scanner band. */
 function staticDottedPath(text: string): ReadonlyArray<string> | null {
 	const parts = text.split('.');
 	if (parts.length === 0) return null;
@@ -6469,7 +6333,7 @@ function binaryValueNode(
 
 /**
  * The AST twin of `spliceGraphReadsAndLocals` — rewriting by node identity
- * rather than by character search (invariant 6).
+ * rather than by character search.
  *
  * A node is rewritten when its own authored text is a recorded graph read's
  * source, outermost first, which is what the string path's longest-source-first
@@ -6571,65 +6435,7 @@ function rewriteGraphReadsAndLocals(
 	return rewritten as unknown as EmissionNode;
 }
 
-// ---------------------------------------------------------------------------
-// Event-handler emission through the AST printer.
-//
-// `specs/framework/14-emission-codegen-migration.md`, stage 1, sketch item 5:
-// "`emitEventHandlerModule`, the largest and riskiest: the span-splicing band at
-// lines 490-900, capture-slot substitution, and write lowering. This is the unit
-// that must also settle comment migration across a move."
-//
-// **Comment migration across a move is settled, and the answer is yes.** The
-// spec lists it as an open question because probe `p5c` has no recorded output
-// and the acceptance case printed without `attachComments`. Re-probed against
-// the installed the `@tsrx/yuku` printer while writing this band, and asserted in
-// `test/emit-event-handler.test.ts`: with `EMISSION_PARSE_OPTIONS`'
-// `attachComments: true`, the parser hangs each comment off the *node* it
-// belongs to, in that node's own `comments` array. Moving the node into a
-// synthesized `Program` moves the array with it, and `comments: 'all'` prints it
-// back in place. Three classes were checked — a leading line comment, a leading
-// block comment, and a trailing same-line comment — and all three survive the
-// move. The band relies on that: a node this walk *replaces* has its `comments`
-// carried onto the replacement (`carryEventHandlerComments`), because a
-// replacement is the one operation that would otherwise drop them.
-//
-// The emitter also *writes* two comments of its own, and both are built rather
-// than carried:
-//
-// - `/* scalar leaf marker: context.graph.update({ */` above a scalar-leaf
-//   export, through the foundation's `withLeadingBlockComment`. It is not
-//   decoration: `packages/bundler/test/rolldown.test.ts` asserts that a
-//   scalar-leaf symbol module still contains the text `context.graph.update({`,
-//   which after the leaf rewrite exists only inside this comment.
-// - `/* legacy callback binding was: const <p> = context.event; */` under each
-//   argument-vector parameter binding, through the band-local
-//   `withTrailingBlockComment`. The foundation owns only the leading form; the
-//   trailing form is `position: 'after'`, which the same printer accepts.
-//
-// Everything else here is the span-splicing band rebuilt as a tree walk. The
-// authored handler is parsed once, and reads, writes, capture-slot invocations,
-// and element-handle calls are rewritten by *node identity* (invariant 6) rather
-// than by the offset arithmetic `spliceEventHandlerBody` does over the authored
-// text. Outermost wins by construction: a rewritten node is not descended into,
-// which is what the string path's "drop every strictly nested span" filter
-// approximates.
-//
-// It is not the wired path. `emitEventHandlerModule` above still produces the
-// bytes the compiler ships, and `SYMBOL_MODULE_AST_KINDS` does not list these
-// two kinds; `test/emit-event-handler.test.ts` runs both paths over the same
-// symbols and names every class of byte difference between them. Invariant 2
-// makes the swap an owner-approved step rather than a side effect of this unit.
-//
-// The band calls nothing in the scanner band (`topLevelBinaryOperators` through
-// `sourceReferencesIdentifier`), which invariant 5 keeps alive until stage 1's
-// final unit. Three of that band's helpers are re-expressed here rather than
-// shared, exactly as the value band re-expresses its four: `isIdentifierObjectKey`
-// (as the value band's `VALUE_IDENTIFIER_PATTERN`, reused because a fourth copy
-// of one regex buys nothing), `compoundAssignmentOperator` (as
-// `EVENT_COMPOUND_ASSIGNMENT_OPERATORS`), and `sourceReferencesIdentifier` (as
-// `deriveReferencedIdentifierNames`, which reads the tree instead of scanning
-// emitted text and so does not count a name that appears only inside a string).
-// ---------------------------------------------------------------------------
+// packages/bundler/test/rolldown.test.ts looks for the `context.graph.update({` text of the scalar-leaf marker comment.
 
 export type EventHandlerEmissionInput = {
 	readonly symbol: Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>;
@@ -6742,7 +6548,7 @@ type EventElementHandleCall = NonNullable<
  * Build the print input for one event-handler or callback-prop module.
  *
  * Split from the print so the site's focused test can run the foundation's
- * determinism helper (invariant 7) over the exact tree the emitter would print.
+ * determinism helper over the exact tree the emitter would print.
  * `null` is never returned today — both kinds always produce a module, as the
  * string path does — but the signature matches its sibling
  * `buildSymbolModuleEmission`, whose `null` means "no module for this symbol".
@@ -6760,7 +6566,7 @@ export function buildEventHandlerEmission(
 	};
 	const projection = eventHandlerProjection(symbol.source, input.sourceFileName);
 	// Every node with a span carries an offset into this one text, so it is what
-	// the print site hands the printer as its `source` (invariant 3).
+	// the print site hands the printer as its `source`.
 	const source = projection?.source ?? symbol.source;
 
 	const shownReads = symbol.kind === 'event-handler' ? symbol.shownReads : undefined;
@@ -7159,7 +6965,7 @@ function eventHandlerModuleScopeProjection(
 	};
 }
 
-/** The printed handler module, with its source map (invariant 3). */
+/** The printed handler module, with its source map. */
 export function emitEventHandlerModuleNodes(
 	input: EventHandlerEmissionInput,
 ): EmittedModule | null {
@@ -9647,21 +9453,6 @@ function isEventGuardCall(
 	return parameters.includes(valueNodeText(callee.object, source));
 }
 
-// ---------------------------------------------------------------------------
-// The general symbol-module path through the AST printer.
-//
-// `emitSymbolModule` is a dispatcher: it reads a planned symbol's kind and hands
-// the symbol to the emitter that owns it. Its AST twin is the same dispatch over
-// the sibling builders this file already carries, so a caller can ask for one
-// symbol's printed module without knowing which band answers.
-//
-// Two kinds have no AST path to dispatch to yet, and this band says so by name
-// rather than by silently emitting nothing: `SYMBOL_MODULE_UNMIGRATED_KINDS`
-// records which unit owns each. The branch-update and async-boundary-update
-// kinds never reach `emitSymbolModule` at all — `emitSymbolModules` routes them
-// before this dispatcher would see them — so they are listed there too.
-// ---------------------------------------------------------------------------
-
 export type SymbolModuleEmissionInput = {
 	readonly symbol: PlannedSymbol;
 	readonly moduleDeclarations: readonly string[];
@@ -9697,10 +9488,10 @@ export const SYMBOL_MODULE_UNMIGRATED_KINDS: ReadonlyMap<PlannedSymbol['kind'], 
 		'sync-computed-derive',
 		'emitted by emitSyncComputedDeriveModule, which prints through the derive band',
 	],
-	['branch-update', 'sketch item 3 - routed by emitSymbolModules, never by emitSymbolModule'],
+	['branch-update', 'routed by emitSymbolModules, never by emitSymbolModule'],
 	[
 		'async-boundary-update',
-		'sketch item 3 - routed by emitSymbolModules, never by emitSymbolModule',
+		'routed by emitSymbolModules, never by emitSymbolModule',
 	],
 ]);
 
@@ -9709,8 +9500,8 @@ export const SYMBOL_MODULE_UNMIGRATED_KINDS: ReadonlyMap<PlannedSymbol['kind'], 
  *
  * `null` means one of two things, and they are distinguished by
  * `SYMBOL_MODULE_AST_KINDS`: either the symbol produces no module at all (a
- * behavior whose function source is not callable, which the string path also
- * drops), or its kind's emitter has not been migrated yet.
+ * behavior whose function source is not callable), or another emitter owns its
+ * kind (`SYMBOL_MODULE_UNMIGRATED_KINDS`).
  */
 export function buildSymbolModuleEmission(
 	input: SymbolModuleEmissionInput,
@@ -9844,21 +9635,11 @@ function callsWithin(
 	return calls.filter((call) => call.start >= span.start && call.end <= span.end);
 }
 
-/** The printed module for one planned symbol, with its source map (invariant 3). */
+/** The printed module for one planned symbol, with its source map. */
 export function emitSymbolModuleNodes(input: SymbolModuleEmissionInput): EmittedModule | null {
 	const emission = buildSymbolModuleEmission(input);
 	return emission ? printEmittedModule(emission) : null;
 }
-
-// ---------------------------------------------------------------------------
-// Test seams.
-//
-// The string path's value emitters are module-private, and the parity test has
-// to run them against the AST path on the same inputs. Exporting them through
-// thin wrappers rather than by widening their declarations keeps the swap unit's
-// deletion mechanical: these two functions go when the cluster goes, and no
-// existing declaration was edited to add them.
-// ---------------------------------------------------------------------------
 
 /**
  * The widened module-scope filter, run over emitted modules a caller supplies
@@ -9892,6 +9673,3 @@ export function unresolvedModuleDeclarationDiagnostics(
 		moduleImportNames,
 	).map(unresolvedGraphReferenceDiagnostic);
 }
-
-/** The string path's `supportedValueSource`, for parity measurement only. */
-/** The string path's `eventWriteValueSource`, for parity measurement only. */

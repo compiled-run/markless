@@ -20,7 +20,7 @@ import { inPlaceNavigation } from '../../web/src/inline/in-place-navigation.ts';
 import { marklessStoragePaint } from '../../web/src/inline/storage-paint.ts';
 import { inPlaceSubmission } from '../../web/src/inline/sync-policy-core.ts';
 import type { MarklessExecutionLogMode } from './types.ts';
-import { minifySync, transformSync } from 'rolldown/experimental';
+import { minifySync, transformSync } from 'rolldown/utils';
 
 const compiledSources = new Map<string, Promise<InlineResumerSourceVariants>>();
 
