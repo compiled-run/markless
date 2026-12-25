@@ -2674,6 +2674,8 @@ export type StateLoweringDiagnostic = CompilerDiagnostic & {
 };
 
 export type LoweredStateRead = {
+	/** The name this read has in the symbol, when another inlined body already used its own. */
+	readonly inlinedName?: string;
 	readonly source: string;
 	readonly sourceSpan?: SourceSpan;
 	readonly bindingId?: string;
@@ -2946,6 +2948,14 @@ export type SymbolResolverInput = {
  * silent otherwise — the first ships a free name that throws on the first
  * dispatch, the second binds the foreign body's name to the consumer's value.
  */
+/** A `shared()` callback call whose inlined body took another name for the store's own state. */
+export type RespelledCallback = {
+	readonly definitionId: string;
+	readonly calleeSource: string;
+	/** The callee as the symbol's source spells it. */
+	readonly spelled: string;
+};
+
 export type PlannedSymbolCrossModuleInline = {
 	/** The files the adopted bodies were authored in. */
 	readonly definitionFilenames: ReadonlyArray<string>;
@@ -2982,6 +2992,7 @@ export type PlannedSymbol =
 			readonly parameters: ReadonlyArray<string>;
 			readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
+			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 			readonly order: number;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
@@ -3028,6 +3039,7 @@ export type PlannedSymbol =
 			readonly parameters?: ReadonlyArray<string>;
 			readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 			readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
+			readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 			readonly reads?: ReadonlyArray<LoweredStateRead>;
 			readonly writes?: ReadonlyArray<LoweredStateWrite>;
 			readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
@@ -3074,6 +3086,7 @@ export type PlannedSymbol =
 				readonly source?: string;
 				readonly moduleImports?: ReadonlyArray<SemanticModuleImport>;
 				readonly crossModuleInline?: PlannedSymbolCrossModuleInline;
+				readonly respelledCallbacks?: ReadonlyArray<RespelledCallback>;
 				readonly reads: ReadonlyArray<LoweredStateRead>;
 				readonly writes: ReadonlyArray<LoweredStateWrite>;
 				readonly elementHandleReads?: ReadonlyArray<LoweredElementHandleRead>;
