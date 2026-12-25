@@ -285,7 +285,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 	};
 
 	expect(nitroFor('build')?.routeRules).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 	});
@@ -293,7 +292,6 @@ test('production Nitro config serves hashed Markless chunks immutable and fixed-
 		nitroFor('build', { routeRules: { '/health': { headers: { 'x-health': 'ok' } } } })
 			?.routeRules,
 	).toEqual({
-		[buildRoute]: immutable,
 		[linkBridgeRoute]: immutable,
 		...metadata,
 		'/health': { headers: { 'x-health': 'ok' } },
