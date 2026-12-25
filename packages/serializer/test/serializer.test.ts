@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { deserializeGraphValue, serializeGraphValue } from '../src/index.ts';
+import { markPageRelativeUrl } from '../src/value.ts';
 
 test('serializeGraphValue preserves identity cycles and built-ins', () => {
 	const user: { id: number; manager?: unknown } = { id: 1 };
@@ -175,4 +176,30 @@ test('a typed array and the buffer it views get their own record ids', () => {
 	expect(new Set(ids).size).toBe(ids.length);
 	const decoded = deserializeGraphValue(result.payload) as { words: Uint16Array; view: DataView };
 	expect(decoded.words.buffer).toBe(decoded.view.buffer);
+});
+
+test('the URL of a page written at build time is stored from its path on, and read at the address the page is open at', () => {
+	const stored = (url: URL) => {
+		const result = serializeGraphValue(url);
+		if (!result.ok) throw new Error('not serializable');
+		return result.payload;
+	};
+	const built = () => markPageRelativeUrl(new URL('http://127.0.0.1:4000/guide?a=1#top'));
+	const moved = built();
+	moved.host = 'example.com';
+	const otherHost = markPageRelativeUrl(new URL('http://127.0.0.1:4000//example.com/guide'));
+	expect(stored(built()).records).toEqual([{ id: 0, type: 'url', value: '/guide?a=1#top' }]);
+	expect(stored(moved).records).toEqual([{ id: 0, type: 'url', value: 'http://example.com:4000/guide?a=1#top' }]);
+	expect(stored(otherHost).records).toEqual([{ id: 0, type: 'url', value: 'http://127.0.0.1:4000//example.com/guide' }]);
+
+	// The server that writes the page decodes its payload too, to check list keys.
+	expect((deserializeGraphValue(stored(built())) as URL).pathname).toBe('/guide');
+
+	vi.stubGlobal('location', new URL('https://visitor.example/now'));
+	try {
+		expect(String(deserializeGraphValue(stored(built())))).toBe('https://visitor.example/guide?a=1#top');
+		expect(String(deserializeGraphValue(stored(moved)))).toBe('http://example.com:4000/guide?a=1#top');
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });

@@ -299,6 +299,11 @@ Rules:
   replay the headers the page set. Nitro writes no file for a route that
   answers with an error status such as 404, and lists it as a failed route
   (the build stops only with `prerender.failOnError`).
+- The origin of that build request is not the site's. The payload of a
+  prerendered page holds its `url` from the path on, and the browser completes
+  it with the origin the page is open at, so event handlers and values worked
+  out in the browser read the visitor's address. Text and attributes written
+  into the file from `url.origin`, `url.host` or `url.href` keep the build's.
 - In the dev server, a request whose URL matches a key of Vite's
   `server.proxy` goes to that proxy before the router or Nitro sees it,
   matched as Vite matches it: a key starting with `^` is a regular expression,

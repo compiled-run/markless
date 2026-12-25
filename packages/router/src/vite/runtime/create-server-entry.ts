@@ -120,6 +120,7 @@ import {
 import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
 import { updateQueryInPlace } from '../query-in-place.ts';
+import { markPageRelativeUrl } from '../../../../serializer/src/value.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/page-url-follow.ts';
 import {
 	prefetches,
@@ -460,7 +461,9 @@ export function createServerEntry(options: ServerEntryOptions) {
 		const pageProps: PageComponentProps = {
 			http: http.context,
 			params,
-			url: new URL(url),
+			url: request.headers.has(NITRO_PRERENDER_HEADER)
+				? markPageRelativeUrl(new URL(url))
+				: new URL(url),
 			status,
 		};
 		const values = valuesAddress(new URL(request.url));

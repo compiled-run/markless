@@ -23,7 +23,11 @@ test('routes with a prerender route rule are written as their page HTML at build
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
 	await buildFixture({
 		root,
-		nitro: { routeRules: { '/': { prerender: true }, '/guide': { prerender: true } } },
+		nitro: {
+			routeRules: Object.fromEntries(
+				['/', '/guide', '/address', '/_markless/fragment/address'].map((path) => [path, { prerender: true }]),
+			),
+		},
 	});
 
 	const publicDir = join(root, '.output/public');
@@ -34,6 +38,13 @@ test('routes with a prerender route rule are written as their page HTML at build
 	const guide = await readFile(join(publicDir, 'guide/index.html'), 'utf8');
 	expect(guide).toContain('data-page="guide"');
 	expect(guide).toContain('Prerendered guide');
+	const address = await readFile(join(publicDir, 'address/index.html'), 'utf8');
+	const addressFragment = await readFile(join(publicDir, '_markless/fragment/address/index.html'), 'utf8');
+	for (const html of [address, addressFragment]) {
+		expect(html).toMatch(/<p[^>]* data-path[^>]*>\/address<\/p>/);
+		expect(html).toContain('"value":"/address"');
+		expect(html).not.toMatch(/http:\/\/(?:127\.0\.0\.1|localhost)/);
+	}
 
 	const server = await startBuiltServer(join(root, '.output/server/index.mjs'), {
 		env: { PATH: process.env.PATH, HOST: '127.0.0.1' },
@@ -50,5 +61,9 @@ test('routes with a prerender route rule are written as their page HTML at build
 	await page.click('[data-to-guide]');
 	await page.waitForSelector('[data-page="guide"]');
 	expect(new URL(page.url()).pathname).toBe('/guide');
+	// The page's own `url` holds the address the visitor opened, not the one the build rendered it at.
+	await page.goto(server.origin + '/address');
+	await page.click('[data-share]');
+	await expect.poll(() => page.textContent('[data-shared]')).toBe(server.origin + '/address');
 	expect(errors).toEqual([]);
 }, 180_000);
