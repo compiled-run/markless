@@ -16,6 +16,8 @@ interface NitroDevEnvironment {
 	readonly devServer: {
 		readonly ready: boolean;
 		waitForReady(timeout: number): Promise<void>;
+		onClose(listener: () => void): void;
+		offClose(listener: () => void): void;
 	};
 	dispatchFetch(request: Request): Promise<Response>;
 }
@@ -129,12 +131,36 @@ function closeDevServer(state: DevNitroState): Promise<void> {
 
 // Nitro answers 503 when its worker takes over three seconds to start, and at once between one that stopped and its replacement.
 function holdRequestsUntilWorkerRuns(environment: NitroDevEnvironment): void {
+	const { devServer } = environment;
 	const dispatch = environment.dispatchFetch.bind(environment);
+	const workerRuns = async () => {
+		if (!devServer.ready) await devServer.waitForReady(WORKER_START_TIMEOUT).catch(() => undefined);
+	};
 	environment.dispatchFetch = async (request) => {
-		if (!environment.devServer.ready)
-			await environment.devServer.waitForReady(WORKER_START_TIMEOUT).catch(() => undefined);
+		await workerRuns();
+		try {
+			return await dispatch(request);
+		} catch (error) {
+			// Refused before it was sent, so the app never saw it; a body is already read and cannot be sent again.
+			if ((error as NodeJS.ErrnoException | undefined)?.code !== 'ECONNREFUSED' || request.body) throw error;
+		}
+		if (devServer.ready) await workerStops(devServer);
+		await workerRuns();
 		return dispatch(request);
 	};
+}
+
+// A dying worker refuses connections before Nitro hears that it stopped.
+function workerStops(devServer: NitroDevEnvironment['devServer']): Promise<void> {
+	return new Promise((done) => {
+		const stopped = () => {
+			clearTimeout(timeout);
+			devServer.offClose(stopped);
+			done();
+		};
+		const timeout = setTimeout(stopped, WORKER_START_TIMEOUT);
+		devServer.onClose(stopped);
+	});
 }
 
 export function devNitroClosePlugin(state: DevNitroState): Plugin {
