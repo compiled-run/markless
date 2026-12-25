@@ -48,6 +48,19 @@ const SHEET_MARKS = {
 	shared: 'runtime-shared-sheet',
 };
 
+// What a plugin asks of the bundler: the real path of a file that exists, and its text as Vite's `?raw` module.
+const bundler = {
+	resolve: (file: string) =>
+		realpath(file).then(
+			(id) => ({ id }),
+			() => null,
+		),
+	load: async ({ id }: { id: string }) => ({
+		code: `export default ${JSON.stringify(await readFile(id.replace('?raw', ''), 'utf8'))}`,
+	}),
+	parse: parseAst,
+};
+
 const heldAnswers: ServerResponse[] = [];
 let holding = false;
 const gate = createServer((_request, response) => {
@@ -538,8 +551,9 @@ test('a require of such a package gets its Node require build, an import its Nod
 				},
 			}),
 		);
-		const hook = cloudflareNodeBuildsPlugin().resolveId as {
+		const { handler } = cloudflareNodeBuildsPlugin().resolveId as unknown as {
 			handler: (
+				this: object,
 				source: string,
 				importer: string,
 				options: { kind: string },
@@ -547,10 +561,10 @@ test('a require of such a package gets its Node require build, an import its Nod
 		};
 		const importer = join(dir, 'api.ts');
 		const real = await realpath(pkg);
-		expect(await hook.handler('dual', importer, { kind: 'import-statement' })).toBe(
+		expect(await handler.call(bundler, 'dual', importer, { kind: 'import-statement' })).toBe(
 			join(real, 'node.mjs'),
 		);
-		expect(await hook.handler('dual', importer, { kind: 'require-call' })).toBe(
+		expect(await handler.call(bundler, 'dual', importer, { kind: 'require-call' })).toBe(
 			join(real, 'node.cjs'),
 		);
 		await writeFile(
@@ -570,7 +584,7 @@ test('a require of such a package gets its Node require build, an import its Nod
 			}),
 		);
 		expect(
-			await hook.handler('nested', importer, { kind: 'import-statement' }),
+			await handler.call(bundler, 'nested', importer, { kind: 'import-statement' }),
 		).toBeUndefined();
 		const split = join(dir, 'node_modules/split');
 		await mkdir(split, { recursive: true });
@@ -585,13 +599,17 @@ test('a require of such a package gets its Node require build, an import its Nod
 				},
 			}),
 		);
-		expect(await hook.handler('split', importer, { kind: 'require-call' })).toBe(
+		expect(await handler.call(bundler, 'split', importer, { kind: 'require-call' })).toBe(
 			join(await realpath(split), 'node.cjs'),
 		);
-		expect(await hook.handler('split', importer, { kind: 'import-statement' })).toBeUndefined();
+		expect(
+			await handler.call(bundler, 'split', importer, { kind: 'import-statement' }),
+		).toBeUndefined();
 		for (const relative of ['./dual', '../dual', '..', '.'])
 			expect(
-				await hook.handler(relative, join(dir, 'src/api.ts'), { kind: 'import-statement' }),
+				await handler.call(bundler, relative, join(dir, 'src/api.ts'), {
+					kind: 'import-statement',
+				}),
 				relative,
 			).toBeUndefined();
 	} finally {
@@ -621,17 +639,6 @@ test('a Pages build, or one whose run_worker_first sends files to the Worker, ke
 	const above = await mkdtemp(join(tmpdir(), 'markless-wrangler-above-'));
 	const app = join(above, 'app');
 	await mkdir(app);
-	const context = {
-		resolve: (file: string) =>
-			readFile(file).then(
-				() => ({ id: file }),
-				() => null,
-			),
-		load: async ({ id }: { id: string }) => ({
-			code: `export default ${JSON.stringify(await readFile(id.replace('?raw', ''), 'utf8'))}`,
-		}),
-		parse: parseAst,
-	};
 	const drops = async (preset: string, wrangler?: object) => {
 		const state = cloudflareState();
 		cloudflareModule({ autoSubfolderIndex: false }, state).setup({
@@ -641,7 +648,7 @@ test('a Pages build, or one whose run_worker_first sends files to the Worker, ke
 		const { handler } = cloudflareWorkerPlugin(state).resolveId as unknown as {
 			handler: (this: object, source: string) => Promise<string | undefined>;
 		};
-		return (await handler.call(context, '#nitro/virtual/public-assets-data')) !== undefined;
+		return (await handler.call(bundler, '#nitro/virtual/public-assets-data')) !== undefined;
 	};
 	try {
 		expect(await drops('cloudflare-pages')).toBe(false);

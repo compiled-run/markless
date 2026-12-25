@@ -1,7 +1,6 @@
-import { readFile, realpath } from 'node:fs/promises';
 import { parseJSONC } from 'confbox/jsonc';
 import { parseTOML } from 'confbox/toml';
-import { dirname, join, resolve } from 'pathe';
+import { dirname, isAbsolute, join, resolve } from 'pathe';
 import type { OutputBundle, PluginContext } from 'rolldown';
 import type { Plugin } from 'vite';
 import { buildRouteManifestFromFileIds, normalizeRouteFileId } from '../route-manifest.ts';
@@ -273,19 +272,36 @@ function conditionTarget(entry: ExportsEntry, conditions: readonly string[]): st
 	return undefined;
 }
 
-async function installedPackage(name: string, importer: string) {
-	for (let dir = dirname(importer); dir !== dirname(dir); dir = dirname(dir)) {
-		const root = join(dir, 'node_modules', name);
-		const manifest = await readFile(join(root, 'package.json'), 'utf8').catch(() => undefined);
-		if (manifest === undefined) continue;
-		return {
-			root: await realpath(root),
-			exports: (JSON.parse(manifest) as { exports?: unknown }).exports as
-				| Record<string, ExportsEntry>
-				| ExportsEntry,
-		};
-	}
-	return undefined;
+interface InstalledPackage {
+	readonly root: string;
+	readonly exports: Record<string, ExportsEntry> | ExportsEntry;
+}
+
+type InstalledPackages = Map<string, Promise<InstalledPackage | undefined>>;
+
+// The nearest node_modules folder at or above `dir` that holds the package, as the bundler finds and reads it.
+function installedPackage(
+	context: PluginContext,
+	name: string,
+	dir: string,
+	known: InstalledPackages,
+): Promise<InstalledPackage | undefined> {
+	const key = `${name}\0${dir}`;
+	const find = async () => {
+		const manifest = await context.resolve(join(dir, 'node_modules', name, 'package.json'));
+		if (manifest && !manifest.external) {
+			const text = await bundledText(context, manifest.id);
+			return {
+				root: dirname(manifest.id),
+				exports: (JSON.parse(text) as { exports?: InstalledPackage['exports'] }).exports,
+			};
+		}
+		const above = dirname(dir);
+		return above === dir ? undefined : installedPackage(context, name, above, known);
+	};
+	const found = known.get(key) ?? find();
+	known.set(key, found);
+	return found;
 }
 
 /**
@@ -294,6 +310,7 @@ async function installedPackage(name: string, importer: string) {
  * APIs, so a Worker build takes the Node build there, as a Node server would.
  */
 export function cloudflareNodeBuildsPlugin(): Plugin {
+	const known: InstalledPackages = new Map();
 	return {
 		name: 'markless-router:cloudflare-node-builds',
 		apply: 'build',
@@ -314,9 +331,11 @@ export function cloudflareNodeBuildsPlugin(): Plugin {
 			order: 'pre',
 			async handler(source, importer, options) {
 				if (!importer || !/^(?:@[\w-][\w.-]*\/)?[\w-][\w.-]*(?:\/|$)/.test(source)) return;
+				const from = dirname(importer.split('?')[0]!);
+				if (!isAbsolute(from)) return;
 				const parts = source.split('/');
 				const name = source.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
-				const found = await installedPackage(name, importer.split('?')[0]!);
+				const found = await installedPackage(this, name, from, known);
 				if (!found || !found.exports || typeof found.exports !== 'object') return;
 				const subpath = `.${source.slice(name.length)}`;
 				const exportsMap = found.exports as Record<string, ExportsEntry>;
@@ -358,8 +377,7 @@ function nearestWranglerConfig(
 			for (const name of WRANGLER_FILES) {
 				const file = await context.resolve(join(dir, name));
 				if (!file || file.external) continue;
-				const { code } = await context.load({ id: `${file.id}?raw` });
-				const text = rawModuleText(context, code!);
+				const text = await bundledText(context, file.id);
 				return {
 					dir,
 					config: (name.endsWith('.toml')
@@ -373,15 +391,16 @@ function nearestWranglerConfig(
 }
 
 // Vite loads `?raw` as a module whose default export is the file's text.
-function rawModuleText(context: PluginContext, code: string): string {
-	const [statement] = context.parse(code).body;
+async function bundledText(context: PluginContext, file: string): Promise<string> {
+	const { code } = await context.load({ id: `${file}?raw` });
+	const [statement] = context.parse(code!).body;
 	if (
 		statement?.type === 'ExportDefaultDeclaration' &&
 		statement.declaration.type === 'Literal' &&
 		typeof statement.declaration.value === 'string'
 	)
 		return statement.declaration.value;
-	throw new Error('Markless Router: Vite did not hand over the text of the wrangler config.');
+	throw new Error(`Markless Router: Vite did not hand over the text of ${file}.`);
 }
 
 const PUBLIC_ASSETS_DATA = '#nitro/virtual/public-assets-data';
