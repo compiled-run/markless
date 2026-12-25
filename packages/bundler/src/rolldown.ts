@@ -322,6 +322,7 @@ export function createMarklessRolldownPlugin(input: {
 				prerenderWakeCapabilities: [...state.prerenderWakeCapabilities],
 				styleClosures: [...state.styleClosures].map(([source, ids]) => [source, [...ids]]),
 				changingProps: [...(internalOptions.changingProps ?? [])],
+				printedWarnings: state.compilerWarnings.printed(),
 			}),
 			adoptClientBuildHandoff: (handoff: ClientBuildHandoff) => {
 				const fill = (
@@ -351,6 +352,7 @@ export function createMarklessRolldownPlugin(input: {
 				// The server's records must say which arms the client renders in the browser.
 				if (handoff.changingProps.length)
 					internalOptions.changingProps = new Map(handoff.changingProps);
+				state.compilerWarnings.adopt(handoff.printedWarnings);
 			},
 		},
 		name,
@@ -448,6 +450,7 @@ export function createMarklessRolldownPlugin(input: {
 			}
 		},
 		async buildEnd(error) {
+			state.compilerWarnings.flush(this);
 			const hook = packing?.buildEnd;
 			await (typeof hook === 'function' ? hook : hook?.handler)?.call(this, error);
 			// Kept only to reuse a compile within the module graph; render and later environments never read it.
