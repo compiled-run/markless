@@ -44,9 +44,32 @@ export default box(
 				for (let by = askedBy.get(url); by && !files.includes(by); by = askedBy.get(by)) files.push(by);
 				return files.join('\n    asked for by ');
 			};
+			// Every wake of the page stores its module here first, so the setter sees what set it off.
+			await page.addInitScript(() => {
+				Object.defineProperty(Element.prototype, '__mResume', {
+					configurable: true,
+					set(module) {
+						const event = window.event;
+						const on = event?.target instanceof Element ? (event.target.cloneNode(false) as Element).outerHTML : '';
+						const inView = [...document.querySelectorAll('figure')].filter((figure) => {
+							const { top, bottom } = figure.getBoundingClientRect();
+							return bottom > 0 && top < innerHeight;
+						});
+						(window as Window & { __woken?: string }).__woken ??= [
+							`${event?.type ?? 'no event'} ${on}`,
+							`${Math.round(performance.now())} ms, page ${document.documentElement.scrollHeight} px high, scrolled ${scrollY}`,
+							`in view: ${inView.map((figure) => figure.className).join(', ') || 'no figure'}`,
+							new Error().stack,
+						].join('\n');
+						Object.defineProperty(this, '__mResume', { value: module, writable: true, configurable: true });
+					},
+				});
+			});
 			await page.goto(new URL('/concepts/state', server.url).href, { waitUntil: 'networkidle' });
 
-			expect(requested.filter((url) => OPEN_COST.test(url)).map(trail), 'no dialog code runs and no index is fetched with the page').toEqual([]);
+			const early = requested.filter((url) => OPEN_COST.test(url)).map(trail);
+			const woken = await page.evaluate(() => (window as Window & { __woken?: string }).__woken);
+			expect(early, `no dialog code runs and no index is fetched with the page; first woken by: ${woken ?? 'nothing'}`).toEqual([]);
 			await expect(dialog(page)).toBeHidden();
 
 			await page.keyboard.press('ControlOrMeta+k');
