@@ -3,6 +3,7 @@ import type {
 	BuildEnvironment,
 	Environment,
 	EnvironmentOptions,
+	HotUpdateOptions,
 	Plugin,
 	UserConfig,
 	ViteBuilder,
@@ -198,6 +199,8 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			| undefined,
 		isPage: undefined as ((moduleId: string) => boolean) | undefined,
 		pageForUrl: undefined as ((url: string) => string | undefined) | undefined,
+		repeatsEdit: (ctx: HotUpdateOptions) =>
+			repeatsAcceptedTsrxSource(ctx, acceptedTsrxSources),
 	};
 	let devPrerender: ReturnType<typeof createDevPrerender> | undefined;
 	let compileCache: PersistentCompileCache | undefined;
