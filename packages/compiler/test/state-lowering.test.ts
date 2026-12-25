@@ -1035,6 +1035,7 @@ test('lowerStateAccess warns for unresolved member-expression host writes', asyn
 			host.dataset.attached = true;
 			(event.target as HTMLButtonElement).dataset.remaining = '0';
 			document.body.dataset.cleanup = 'done';
+			document.cookie = 'seen=1';
 		}}>Attach</button>
 	}`;
 	const semanticGraph = await buildSemanticGraph({
@@ -1059,6 +1060,17 @@ test('lowerStateAccess warns for unresolved member-expression host writes', asyn
 			code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
 			severity: 'warning',
 			source: 'document.body.dataset.cleanup',
+		}),
+		expect.objectContaining({
+			code: 'MARKLESS_STATE_UNRESOLVED_WRITE',
+			severity: 'warning',
+			source: 'document.cookie',
+			suggestions: [
+				{
+					message:
+						'Keep the write as it is when the browser holds the value, as with document.cookie or a dataset. If the page shows the value, write it to state() as well.',
+				},
+			],
 		}),
 	]);
 });
