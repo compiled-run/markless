@@ -356,18 +356,20 @@ type ProjectionSpan = {
 	inAsyncArm: boolean;
 };
 
+type ProjectionTable = { readonly spans: Map<string, ProjectionSpan>; next: number };
+
 // Keyed by a counter rather than by the projection HTML: two renders in flight at
 // once (concurrent requests, or `@for` rows rendered with Promise.all) can produce
 // byte-identical projections whose tokens name different hosts.
 // One table per process, not per module copy: a parent and its child may run different copies of this module, when a
 // dev server reloads it mid-render or a dependency ships its own.
-const projections = ((globalThis as Record<symbol, unknown>)[Symbol.for('markless.projection-spans')] ??= {
+const projections = ((globalThis as { __marklessProjections?: ProjectionTable }).__marklessProjections ??= {
 	spans: new Map(),
-	nextKey: 0,
-}) as { readonly spans: Map<string, ProjectionSpan>; nextKey: number };
+	next: 0,
+});
 
 function openProjectionSpan(tokens: ReadonlyArray<StructureToken>): ProjectionSpan {
-	const key = String(projections.nextKey++);
+	const key = String(projections.next++);
 	const span: ProjectionSpan = {
 		key,
 		mark: `${PROJECTION_MARK_PREFIX}${key}-->`,
