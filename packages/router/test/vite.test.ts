@@ -160,16 +160,7 @@ test('preserves user Nitro config while adding Markless request scanning default
 				},
 			},
 			routesDir: '.output/markless/router/nitro-routes',
-			publicAssets: [
-				{
-					baseURL: '/assets',
-					dir: '/project/dist/assets',
-				},
-				{
-					baseURL: '/assets',
-					dir: '/project/node_modules/.nitro/vite/services/ssr/assets',
-				},
-			],
+			publicAssets: [],
 			scanDirs: ['.', 'server'],
 			watchOptions: {
 				followSymlinks: false,

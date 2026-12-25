@@ -880,17 +880,15 @@ function createNitroConfig(
 		// Vite's `base` names where browser files load from; pages answer at the addresses their files name.
 		baseURL: nitroConfig?.baseURL ?? (process.env.NITRO_APP_BASE_URL || '/'),
 		publicAssets: [
-			{
-				baseURL: '/assets',
-				dir: join(root, 'dist/assets'),
-			},
-			{
-				baseURL: '/assets',
-				dir: join(root, 'node_modules/.nitro/vite/services/ssr/assets'),
-			},
-			// Named so a link file of an older build answers 404 no-store; this build's files are already in the public folder.
+			// In dev Nitro answers 404 for every address under these that its folders lack, which hides the app's own files there.
 			...(isBuild
 				? [
+						{ baseURL: '/assets', dir: join(root, 'dist/assets') },
+						{
+							baseURL: '/assets',
+							dir: join(root, 'node_modules/.nitro/vite/services/ssr/assets'),
+						},
+						// Named so a link file of an older build answers 404 no-store; this build's files are already in the public folder.
 						{
 							baseURL: `/${LINK_BRIDGE_DIR}`,
 							dir: join(root, 'node_modules/.nitro/markless-router/no-files'),
