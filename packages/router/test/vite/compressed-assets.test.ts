@@ -254,7 +254,14 @@ test('every file with a gzip copy has a brotli copy written at the public brotli
 
 test('precompression stays off where the host compresses at its edge, inlines assets, or the app chose', () => {
 	const options = (serveStatic: boolean | string) => ({
-		options: { serveStatic, output: { publicDir: '/out/public' } } as {
+		options: {
+			serveStatic,
+			output: { publicDir: '/out/public' },
+			plugins: [],
+			virtual: {},
+		} as {
+			plugins: string[];
+			virtual: Record<string, string>;
 			serveStatic: boolean | string;
 			output: { publicDir: string };
 			compressPublicAssets?: unknown;
@@ -282,14 +289,23 @@ test('the prerenderer a build starts leaves the deployed output to the host pres
 	const state = compressedAssetsState();
 	const module = compressedAssetsModule(false, state);
 	const deployed = {
-		options: { preset: 'vercel', output: { publicDir: '/app/.vercel/output/static' } },
+		options: {
+			preset: 'vercel',
+			output: { publicDir: '/app/.vercel/output/static' },
+			plugins: [],
+			virtual: {},
+		},
 	};
 	const prerender = {
 		options: {
 			preset: 'nitro-prerender',
 			serveStatic: true,
 			output: { publicDir: '/app/.output/public' },
+			plugins: [],
+			virtual: {},
 		} as {
+			plugins: string[];
+			virtual: Record<string, string>;
 			preset: string;
 			serveStatic: boolean;
 			output: { publicDir: string };

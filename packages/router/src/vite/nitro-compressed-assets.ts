@@ -1,5 +1,5 @@
 import { availableParallelism } from 'node:os';
-import { access, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { access, readdir, readFile, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { brotliCompress, constants } from 'node:zlib';
 import { join } from 'pathe';
@@ -21,8 +21,8 @@ type CompressedAssetsNitro = {
 	options: {
 		preset?: string;
 		dev?: boolean;
-		buildDir?: string;
-		plugins?: string[];
+		plugins: string[];
+		virtual: Record<string, string>;
 		baseURL?: string;
 		serveStatic?: boolean | string;
 		output: { publicDir: string };
@@ -35,6 +35,7 @@ type CompressedAssetsNitro = {
 export const RENDERED_BROTLI_QUALITY = 5;
 
 // Each chunk is flushed as it is written, so a @pending arm reaches the browser before the data behind it is ready.
+const COMPRESS_RENDERED_ID = '#markless-router/compress-rendered';
 const compressRenderedSource = `import { constants, createBrotliCompress, createGzip } from 'node:zlib';
 const accepts = (header, name) =>
 	header.split(',').some((part) => {
@@ -122,7 +123,7 @@ export function compressedAssetsModule(
 ) {
 	return {
 		name: 'markless-router:compressed-assets',
-		async setup(nitro: CompressedAssetsNitro) {
+		setup(nitro: CompressedAssetsNitro) {
 			const { preset, serveStatic } = nitro.options;
 			// The prerenderer is a second Nitro with its own preset and output; the files served are the build's own.
 			if (preset === 'nitro-prerender') return;
@@ -160,12 +161,9 @@ export function compressedAssetsModule(
 				return;
 			}
 			if (!serveStatic || serveStatic === 'inline') return;
-			if (!nitro.options.dev && nitro.options.buildDir && nitro.options.plugins) {
-				const dir = join(nitro.options.buildDir, 'markless-router');
-				const plugin = join(dir, 'compress-rendered.mjs');
-				await mkdir(dir, { recursive: true });
-				await writeFile(plugin, compressRenderedSource);
-				nitro.options.plugins.push(plugin);
+			if (!nitro.options.dev) {
+				nitro.options.virtual[COMPRESS_RENDERED_ID] = compressRenderedSource;
+				nitro.options.plugins.push(COMPRESS_RENDERED_ID);
 			}
 			if (configured) return;
 			nitro.options.compressPublicAssets = { gzip: true };

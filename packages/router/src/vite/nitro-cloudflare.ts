@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { parseJSONC } from 'confbox/jsonc';
 import { parseTOML } from 'confbox/toml';
 import { dirname, join, resolve } from 'pathe';
@@ -12,7 +12,7 @@ interface CloudflareNitro {
 		readonly preset?: string;
 		readonly dev?: boolean;
 		entry?: string;
-		readonly buildDir?: string;
+		readonly virtual: Record<string, string>;
 		readonly rootDir?: string;
 		readonly cloudflare?: {
 			readonly wrangler?: {
@@ -51,6 +51,8 @@ async function versionBinding(nitro: CloudflareNitro): Promise<string> {
 	) as { version_metadata?: { binding?: string } };
 	return config.version_metadata?.binding ?? CLOUDFLARE_VERSION_BINDING;
 }
+
+const ENTRY_ID = '#markless-router/cloudflare-entry';
 
 // ISR on Vercel keeps a rendered page for its s-maxage; on Cloudflare the Cache API does, keyed by the URL and the deployed version.
 const edgeCacheEntrySource = (
@@ -94,19 +96,12 @@ export function cloudflareModule(configured: { readonly autoSubfolderIndex: bool
 				Boolean(nitro.options.cloudflare?.wrangler?.assets?.run_worker_first) ||
 				(await nearestWranglerSays(nitro.options.rootDir ?? '.', /run_worker_first/));
 			if (!configured.autoSubfolderIndex) nitro.options.prerender.autoSubfolderIndex = false;
-			if (
-				nitro.options.entry &&
-				nitro.options.buildDir &&
-				nitro.options.preset !== 'cloudflare-pages'
-			) {
-				const dir = join(nitro.options.buildDir, 'markless-router');
-				const entry = join(dir, 'cloudflare-entry.mjs');
-				await mkdir(dir, { recursive: true });
-				await writeFile(
-					entry,
-					edgeCacheEntrySource(nitro.options.entry, await versionBinding(nitro)),
+			if (nitro.options.entry && nitro.options.preset !== 'cloudflare-pages') {
+				nitro.options.virtual[ENTRY_ID] = edgeCacheEntrySource(
+					nitro.options.entry,
+					await versionBinding(nitro),
 				);
-				nitro.options.entry = entry;
+				nitro.options.entry = ENTRY_ID;
 			}
 			// Nitro prerenders before it writes the Worker, so the pages are left out once it is written.
 			let prerendered = new Set<string>();
