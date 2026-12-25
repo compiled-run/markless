@@ -37,6 +37,7 @@ import {
 	marklessGraphWidgetRegistry,
 	marklessInstancePath,
 	marklessInstanceSegments,
+	marklessNoteWidgetRoot,
 	marklessRecordRowScope,
 	marklessRowFreeSymbolId,
 	marklessRowPath,
@@ -400,12 +401,22 @@ export async function renderPrerenderBoundary(
 			servedPageProps(graph, page, ownerName),
 			arm,
 		);
-		const result = await settledBoundaryResult(output, drawnAt + rows + boundaryId, rows + boundaryId);
+		const result = await settledBoundaryResult(output, drawnAt + rows + boundaryId, rows + boundaryId, graph);
 		const cells = freshArmCells(output, arm.cellIds);
 		return { ...result, ...(cells.length > 0 && { cells }), ...(owner && { moduleRootPath: owner.moduleRootPath }) };
 	}
 	const output = await renderBuiltPage(page, propsOrLoadSymbol, { prerenderSettle: { graph } });
-	return settledBoundaryResult(output, pageBoundaryId ?? boundaryId, pageBoundaryId ?? boundaryId);
+	return settledBoundaryResult(output, pageBoundaryId ?? boundaryId, pageBoundaryId ?? boundaryId, graph);
+}
+
+// A widget the arm roots is known by its place before the arm's records register, so a prop that fills its state reaches it.
+function noteDrawnWidgets(definitions: ProtocolStatePayload['sharedDefinitions'] = [], graph: RuntimeGraph): void {
+	const { marklessPageGraph: page = graph, marklessQualifyGraphNodeId: qualify = (id: string) => id } =
+		graph as RuntimeGraph & Partial<MarklessScopedGraph>;
+	for (const { id, scope, projectionIds = [] } of definitions)
+		if (scope === 'subtree')
+			for (const widgetId of [id, ...projectionIds])
+				marklessNoteWidgetRoot(marklessGraphWidgetRegistry(page as RuntimeGraph), qualify(widgetId), marklessInstancePath(qualify(id)));
 }
 
 // With no placement the render starts at the module root, which draws a helper's ids, and the child state it places, from the wrong instance.
@@ -1907,8 +1918,9 @@ function runnerError(
 			return runnerError(next, computed, visited);
 }
 
-async function settledBoundaryResult(output: SsrRenderOutput, anchorId: string, boundaryId: string) {
+async function settledBoundaryResult(output: SsrRenderOutput, anchorId: string, boundaryId: string, graph: RuntimeGraph) {
 	const records = await prepareSsrResumeRecords(output);
+	noteDrawnWidgets(records.state.sharedDefinitions, graph);
 	const anchor = output.structure?.anchors.find(
 		(candidate) => candidate.kind === 'async' && candidate.id === anchorId,
 	);
