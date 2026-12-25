@@ -87,7 +87,8 @@ export type MenuContextareaProps = PropsOf<'div'>;
  * the default without a specificity fight:
  * `.my-menu { position-area: block-start span-inline-end }`. A menu opened from
  * `menu.contextarea` resolves no anchor, which leaves the `position-area` inert
- * and puts the surface at the pointer instead.
+ * and puts the surface at the pointer instead; near the window's edge it opens
+ * to the other side of the pointer.
  */
 export type MenuContentProps = PropsOf<'div'>;
 
