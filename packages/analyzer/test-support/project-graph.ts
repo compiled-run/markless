@@ -128,7 +128,6 @@ export const NO_UNIT_TEST_PATHS: readonly string[] = [
 /** Prose and editor settings: they select no test unless a graph edge or a disk reader below names them. */
 export const PROSE_PATHS: readonly string[] = [
 	'docs/**',
-	'specs/**',
 	'**/*.md',
 	'.agents/**',
 	'.vscode/**',
