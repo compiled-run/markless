@@ -48,7 +48,8 @@ const USAGE = `usage: node scripts/ci/unit-budget.mjs measure -- <command...>
            CPU-seconds and sampled peak RSS there, for MARKLESS_UNIT_BUDGET_SHARD (Linux only)
   check    fails when the shards' CPU-seconds or their largest peak RSS is over budget: above main's
            median (--main, one folder a landed run) by more than the noise margin, or main's median itself above
-           the ceiling, the committed anchor plus the margin. With no main, above the ceiling. Under main's band only warns. It
+           the ceiling, the committed anchor plus the margin. With no main, above the ceiling. Main's runs measured
+           before the current anchors were recorded do not count. Under main's band only warns. It
            reports test files over the build-slot line and fails for one only when --changed lists it
   main     downloads the unit budget measurements of main's last ${MAIN_RUNS} landed merge-queue runs (gh, GH_TOKEN)
   drift    warns when main's median has moved more than half the margin from the committed anchors
@@ -410,6 +411,7 @@ async function measure(command) {
 		fileUnslottedPeaksMb: atLeast(state.unslottedPeaks, RECORDED_FILE_MB),
 		wholeFileSlotS: state.wholeFileHeldSamples,
 		fileMs,
+		anchored: anchorsKey(readBudget(DEFAULT_BUDGET)),
 	};
 	rmSync(filesDir, { recursive: true, force: true });
 	mkdirSync(dirname(out), { recursive: true });
@@ -587,6 +589,31 @@ const suiteMargin = (budget) =>
 		: null;
 
 /**
+ * How the current anchors were recorded: `key` when only runs measured under them count as main's level, `problem`
+ * when the entry `accept` wrote does not back them. Anchors recorded before entries named their key have neither.
+ */
+function anchorRecord(budget) {
+	const entry = budget.history?.findLast(({ change }) => change === 'anchors');
+	if (!budget.anchors || entry?.anchored === undefined) return { key: null, problem: null };
+	const key = anchorsKey(budget);
+	if (
+		entry.anchored !== key ||
+		entry.to?.cpuS !== budget.anchors.cpuS ||
+		entry.to?.peakRssMb !== budget.anchors.peakRssMb
+	)
+		return { key: null, problem: 'the anchors are not the ones its last history entry recorded' };
+	if (!entry.reason?.trim()) return { key: null, problem: 'its history entry gives no measured reason' };
+	if (!entry.runs?.length) return { key: null, problem: 'its history entry names no measured runs' };
+	return { key, problem: null };
+}
+
+const measuredUnder = (latest, key) =>
+	key === null || [...latest.values()].every((m) => m.anchored === key);
+
+const tooFewRuns = (budget, main) =>
+	`main's last landed runs gave ${main.runs.length} of ${MAIN_RUNS} usable unit budget measurements${anchorRecord(budget).key === null ? '' : ' taken since the current anchors were recorded'}`;
+
+/**
  * The level a run's CPU per unit of test file time read under its band against, or null: a change that sped up most
  * test files moved the median file, which both suite readings take as the runner's speed.
  */
@@ -628,16 +655,19 @@ export function slotFindings(measurements, heavy, changed) {
 
 /**
  * Main's level: over the newest landed runs (newest first) whose shards match the anchors, the median of each run's
- * total CPU counted as `check` counts it and of its largest shard peak. Null levels when fewer than MAIN_RUNS qualify.
+ * total CPU counted as `check` counts it and of its largest shard peak. Runs measured under earlier anchors than the
+ * recorded ones do not count. Null levels when fewer than MAIN_RUNS qualify.
  */
 export function mainBaseline(budget, mainRuns) {
 	const levels = [];
+	const { key } = anchorRecord(budget);
 	for (const { source, measurements } of mainRuns) {
 		if (levels.length === MAIN_RUNS) break;
 		const latest = latestPerShard(measurements);
 		if (!latest.size || validate([...latest.values()], budget).length) continue;
 		if (shardList(latest.keys()) !== shardList(Object.keys(budget.anchors?.shards ?? {})))
 			continue;
+		if (!measuredUnder(latest, key)) continue;
 		const counted = countShards(budget, latest);
 		levels.push({
 			source,
@@ -773,6 +803,11 @@ export function evaluate(budget, measurements, heavy, changed = null, mainRuns =
 		failures.push(
 			'stale anchor: the suite reference changed after the anchors were accepted; re-anchor with `unit-budget.mjs accept`',
 		);
+	const { problem } = anchorRecord(budget);
+	if (problem)
+		failures.push(
+			`unrecorded anchor: ${problem}; record it with \`unit-budget.mjs accept --from <run>... --reason "<measured reason>"\``,
+		);
 	if (budget.margin && !sameCorrection(budget.margin.models, budget))
 		failures.push(
 			'stale margin: the CPU-model correction changed after the margin was derived; re-derive it with `unit-budget.mjs margin`',
@@ -800,7 +835,7 @@ export function evaluate(budget, measurements, heavy, changed = null, mainRuns =
 	const main = mainRuns && budget.anchors ? mainBaseline(budget, mainRuns) : null;
 	if (main && main.cpuS === null)
 		warnings.push(
-			`main's last landed runs gave ${main.runs.length} of ${MAIN_RUNS} usable unit budget measurements, so this run is held to the committed anchors alone`,
+			`${tooFewRuns(budget, main)}, so this run is held to the committed anchors alone`,
 		);
 	if (main && main.cpuS !== null) {
 		lines.push(
@@ -1104,6 +1139,7 @@ export function acceptAnchors(budget, runs, reason, date = today()) {
 					: null,
 				to: { cpuS: anchors.cpuS, peakRssMb: anchors.peakRssMb },
 				runs: anchors.runs,
+				anchored: anchorsKey({ anchors }),
 				reason: reason.trim(),
 			},
 		],
@@ -1527,7 +1563,7 @@ async function main(argv) {
 		const main = mainBaseline(budget, readMainRuns(mainDir));
 		if (main.cpuS === null) {
 			console.log(
-				`::warning::main's last landed runs gave ${main.runs.length} of ${MAIN_RUNS} usable unit budget measurements, so its drift is unknown`,
+				`::warning::${tooFewRuns(budget, main)}, so its drift is unknown`,
 			);
 			return 0;
 		}
