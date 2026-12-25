@@ -328,12 +328,9 @@ export function wireKeyedRepeats(
 				slots.branches ??= repeat.rowTemplate?.branchSlots && mint.branchValues;
 				if ((slots.read || slots.branches) && !slots.ready) {
 					const moved = stale();
-					// An item no write has touched is read itself: its copy stands nowhere in the list, and `rows.indexOf(row)` would say so.
+					// `rows.indexOf(copy)` is -1.
 					for (const [rowKey, [copy, index, item]] of served)
-						slots.values.set(
-							rowKey,
-							servedSlotValues(repeat, textOf(copy) === textOf(item) ? item : copy, index, input.graph, slots, moved),
-						);
+						slots.values.set(rowKey, servedSlotValues(repeat, textOf(copy) === textOf(item) ? item : copy, index, input.graph, slots, moved));
 					slots.ready = true;
 					if (slots.branches)
 						for (const [rowKey, rowRoot] of rowRootsByKey) registerRowEvents(rowRoot, rowKey, true);
@@ -785,21 +782,19 @@ export type PaintSnapshot = {
 	readonly moved: (read: SlotRead) => boolean;
 	readonly collections?: Map<string, ReadonlyArray<unknown>>;
 };
-// What a value says; an unserializable one compares by identity.
-function textOf(value: unknown): unknown {
+// An unserializable value compares by identity.
+function textOf(value: unknown) {
 	try {
-		return JSON.stringify(value, (_, v) =>
-			typeof v === 'bigint' ? `${v}n` : v instanceof Map || v instanceof Set ? [...v] : v,
-		);
+		return JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? `${v}n` : v instanceof Map || v instanceof Set ? [...v] : v));
 	} catch {
 		return value;
 	}
 }
 // Row code can arrive after a gesture's write, so a slot read is compared with the state its row was painted from.
 export function movedSincePaint(graph: Pick<RuntimeGraph, 'read'>, repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) {
-	const text = (read: SlotRead): unknown => {
+	const text = ({ graphNodeId, path }: SlotRead) => {
 		try {
-			return textOf(graph.read(read.graphNodeId, read.path));
+			return textOf(graph.read(graphNodeId, path));
 		} catch {}
 	};
 	const served = new Map(repeats.flatMap(rowSlotReads).map((read) => [JSON.stringify(read), text(read)]));
