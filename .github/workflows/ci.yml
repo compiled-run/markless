@@ -27,9 +27,11 @@ jobs:
         runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
+            # Two commits: the source rules check reads a pull request's base from the merge's first parent.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
+                  fetch-depth: 2
 
             - uses: pnpm/action-setup@v4
               with:
@@ -63,6 +65,21 @@ jobs:
             # "No library-specific code in the framework" in .ruler/AGENTS.md, checked on package manifests and the yuku project graph.
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
+
+            # "No dependence on Node" and "Strict types" in .ruler/AGENTS.md. What is left is listed in
+            # scripts/ci/source-rules-remaining.json, and the base comparison keeps that list from growing.
+            - name: Check that packages/*/src uses no Node and no loose types
+              env:
+                  QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+              run: |
+                  base=""
+                  if [ -n "$QUEUE_BASE" ]; then
+                    git fetch --no-tags --depth=1 origin "$QUEUE_BASE"
+                    base="$QUEUE_BASE"
+                  elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+                    base="$(git rev-parse HEAD^1)"
+                  fi
+                  node scripts/ci/source-rules.mjs ${base:+--base "$base"}
 
             # The website's build reads the committed error pages; only its dev server regenerates them.
             - name: Check the website's error pages match the error codes in packages/*/src
