@@ -1,3 +1,4 @@
+import { memberStep } from '../../artifact-helpers/names.ts';
 import { asNodes, isNode, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import {
@@ -713,11 +714,7 @@ function isRowItem(binding: Binding, state: WalkState): boolean {
 	return false;
 }
 
-function appendSegment(base: string, segment: string): string {
-	return /^[A-Za-z_$][\w$]*$/.test(segment)
-		? `${base}.${segment}`
-		: `${base}[${JSON.stringify(segment)}]`;
-}
+const appendSegment = (base: string, segment: string): string => base + memberStep(segment);
 
 function resolvesToGraph(text: string, state: WalkState): boolean {
 	const scope = state.currentSharedDefinitionId ?? null;

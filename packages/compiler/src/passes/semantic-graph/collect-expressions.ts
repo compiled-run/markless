@@ -7,6 +7,7 @@ import {
 	type AnyNode,
 } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { memberStep } from '../../artifact-helpers/names.ts';
 import {
 	graphBindingMap,
 	resolveGraphPath,
@@ -142,7 +143,7 @@ export function collectPassedStateWrites(node: AnyNode, state: WalkState): void 
 		const source = expressionSource(value, state.source);
 		for (const write of writes)
 			state.graph.stateWrites.push({
-				target: source + write.path.map(memberSegmentSource).join(''),
+				target: source + write.path.map(memberStep).join(''),
 				...writeScope(state),
 				targetSpan: sourceSpan(value, state.filename),
 				...rowWriteScope(value, state),
@@ -177,10 +178,6 @@ function unwrapPassedValue(node: AnyNode): AnyNode | undefined {
 }
 
 const WHOLE_VALUE: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
-
-function memberSegmentSource(segment: string): string {
-	return /^[A-Za-z_$][\w$]*$/.test(segment) ? `.${segment}` : `[${JSON.stringify(segment)}]`;
-}
 
 type CalleeWrites =
 	| { readonly kind: 'skip' }

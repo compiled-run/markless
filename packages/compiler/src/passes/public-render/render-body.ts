@@ -4,6 +4,7 @@ import type {
 	SemanticElementRosterCount,
 	SemanticElementRosterPosition,
 } from '../../artifacts.ts';
+import { leadingName, namesIn } from '../../artifact-helpers/names.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import {
@@ -296,9 +297,13 @@ function isSharedInstanceAssignment(
 	const assignment = statement.expression as AnyNode | undefined;
 	if (assignment?.type !== 'AssignmentExpression') return false;
 
-	const target = expressionSource(assignment.left as AnyNode, input.source.source);
-	const root = /^\s*([$A-Z_a-z][$\w]*)\s*[.[]/.exec(target ?? '')?.[1];
-	return !!root && sharedInstanceNames.has(root);
+	const target = expressionSource(assignment.left as AnyNode, input.source.source) ?? '';
+	const root = leadingName(target);
+	return (
+		!!root &&
+		sharedInstanceNames.has(root) &&
+		/^\s*[.[]/.test(target.trimStart().slice(root.length))
+	);
 }
 
 function seedValueSource(
@@ -638,14 +643,14 @@ export function renderValuePreludeLines(
 	const demandedText = new Set(demandedSources);
 	const demandedNames = new Set<string>();
 	for (const source of demandedSources)
-		for (const match of source.matchAll(/\b[$A-Z_a-z][$\w]*\b/g)) demandedNames.add(match[0]);
+		for (const name of namesIn(source)) demandedNames.add(name);
 	let changed = true;
 	while (changed) {
 		changed = false;
 		for (const statement of statements) {
 			const source = expressionSource(statement, input.source.source);
 			if (!source) continue;
-			const identifiers = [...source.matchAll(/\b[$A-Z_a-z][$\w]*\b/g)].map((match) => match[0]);
+			const identifiers = namesIn(source);
 			const demanded =
 				statement.type === 'VariableDeclaration'
 					? asNodes(statement.declarations).some((declaration) => {

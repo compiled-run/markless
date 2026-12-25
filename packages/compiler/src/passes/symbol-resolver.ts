@@ -58,6 +58,7 @@ import { asyncKeyInputs, asyncReach } from './paired-async-values.ts';
 import { handlerCatchBoundaryIds, resolveBoundaryRunners } from './public-render/boundary-runner.ts';
 import { forwardedSpreadAttributeUpdates } from './spread-forwarding.ts';
 import { withReadsAfterWrite } from './reads-after-write.ts';
+import { leadingName, standsAlone } from '../artifact-helpers/names.ts';
 
 export function planSymbolResolver(input: SymbolResolverInput): SymbolResolverPlan {
 	const symbols: PlannedSymbol[] = [];
@@ -1481,7 +1482,7 @@ function handlerBoundName(
 }
 
 export function rootIdentifierName(source: string): string {
-	return /^[$A-Z_a-z][$0-9A-Z_a-z]*/.exec(source)?.[0] ?? '';
+	return leadingName(source) ?? '';
 }
 
 function spanContains(container: SourceSpan, child: SourceSpan): boolean {
@@ -1555,20 +1556,11 @@ function sourceReferencesIdentifier(source: string, name: string): boolean {
 		index !== -1;
 		index = source.indexOf(name, index + name.length)
 	) {
-		const before = source[index - 1] ?? '';
-		const after = source[index + name.length] ?? '';
-		if (isIdentifierChar(before)) continue;
-		if (before === '.' && source.slice(index - 3, index) !== '...') continue;
-		if (isIdentifierChar(after)) continue;
-
-		return true;
+		if (source[index - 1] === '.' && source.slice(index - 3, index) !== '...') continue;
+		if (standsAlone(source, index, index + name.length)) return true;
 	}
 
 	return false;
-}
-
-function isIdentifierChar(char: string): boolean {
-	return /[$0-9A-Z_a-z]/.test(char);
 }
 
 function findModuleImport(

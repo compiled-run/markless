@@ -1,3 +1,4 @@
+import { isIdentifierName } from 'yuku/utils';
 import type {
 	CaptureAnalysisArtifact,
 	GeneratedSymbolModule,
@@ -1028,7 +1029,7 @@ function localPathValueSource(
 	localNames: ReadonlySet<string>,
 ): boolean {
 	const parts = source?.trim().split('.') ?? [];
-	return parts.length >= 2 && parts.every(isIdentifier) && localNames.has(parts[0] ?? '');
+	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '');
 }
 
 function localValuePath(
@@ -1036,7 +1037,7 @@ function localValuePath(
 	localNames: ReadonlySet<string>,
 ): ReadonlyArray<string> | null {
 	const parts = source?.trim().split('.') ?? [];
-	return parts.length >= 2 && parts.every(isIdentifier) && localNames.has(parts[0] ?? '')
+	return parts.length >= 2 && parts.every(isIdentifierName) && localNames.has(parts[0] ?? '')
 		? parts
 		: null;
 }
@@ -1106,10 +1107,6 @@ function textDomUpdatesForWrites(
 					startsWithPath(update.path, write.path),
 			),
 	);
-}
-
-function isIdentifier(value: string): boolean {
-	return /^[A-Za-z_$][\w$]*$/.test(value);
 }
 
 function runtimeModuleIdsForSymbol(

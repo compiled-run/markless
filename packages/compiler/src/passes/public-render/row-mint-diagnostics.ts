@@ -1,4 +1,5 @@
 import type { ProtocolRowTemplateSlotValue, ProtocolViewPayload } from '@markless/serializer';
+import { rootNamesIn } from '../../artifact-helpers/names.ts';
 import { asNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
 import {
 	isStaticTextNode,
@@ -487,8 +488,8 @@ function testDecidedBy(
 		for (const name of rowBoundNames(at)) rowNames.add(name);
 	}
 	const props = new Set<string>();
-	for (const [, name] of testSource.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)/g)) {
-		if (rowNames.has(name!)) continue;
+	for (const name of rootNamesIn(testSource)) {
+		if (rowNames.has(name)) continue;
 		const prop = graph.componentPropBindings.find((candidate) => candidate.localName === name);
 		if (prop?.propPath[0] !== undefined) {
 			props.add(prop.propPath[0]);

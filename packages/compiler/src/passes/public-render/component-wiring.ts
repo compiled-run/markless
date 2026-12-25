@@ -13,6 +13,9 @@ import { browserReadPath } from '../../artifact-helpers/graph-paths.ts';
 import { emitHtmlChildren } from './html.ts';
 import { componentEdgeInstanceSegment, objectPropertyName } from './shared.ts';
 import type { ComponentEdge, CsrRenderContext, SsrRenderContext } from './types.ts';
+import { NAME } from '../../artifact-helpers/names.ts';
+
+const CALLED_NAME = new RegExp(`(${NAME})\\s*\\(`, 'gu');
 
 export function emitSsrComponent(
 	node: AnyNode,
@@ -318,7 +321,7 @@ export function collectSsrPropEvents(
 	for (const event of semanticEvents) {
 		const handlerSource = event.handlerSource;
 		if (handlerSource === undefined) continue;
-		const invokedProps = [...handlerSource.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)]
+		const invokedProps = [...handlerSource.matchAll(CALLED_NAME)]
 			.map((match) => match[1]!)
 			.filter((name) => propNameSet.has(name));
 		if (invokedProps.length !== 1) continue;

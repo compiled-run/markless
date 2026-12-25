@@ -1,3 +1,5 @@
+import { isIdentifierName } from 'yuku/utils';
+import { mentionsName } from '../../artifact-helpers/names.ts';
 import { parseModule } from '../../js-ast.ts';
 import { createSourceMemo, ownedModuleAst } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
@@ -629,13 +631,8 @@ export function publicRenderValueImports(
 	return valueModuleImports(moduleImports).filter(
 		(moduleImport) =>
 			!componentLocalNames.has(moduleImport.localName) ||
-			referencesIdentifier(moduleScopeSource, moduleImport.localName),
+			mentionsName(moduleScopeSource, moduleImport.localName),
 	);
-}
-
-export function referencesIdentifier(text: string, name: string): boolean {
-	if (!/^[A-Za-z_$][\w$]*$/.test(name)) return false;
-	return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(text);
 }
 
 export function emitValueImport(moduleImport: SemanticModuleImport): string {
@@ -691,7 +688,7 @@ export function stateEntries(
 }
 
 export function objectPropertyName(name: string): string {
-	return /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
+	return isIdentifierName(name) ? name : JSON.stringify(name);
 }
 
 export function joinSsrExpressions(parts: ReadonlyArray<string>): string {

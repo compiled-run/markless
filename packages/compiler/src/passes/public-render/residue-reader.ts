@@ -6,6 +6,7 @@ import { COUNT_VALUE_PARAMETER } from '../semantic-graph/roster-count.ts';
 import type { PublicRenderModuleInput, SemanticMarkupResidue } from '../../artifacts.ts';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { splitStaticGraphPath } from '../../artifact-helpers/graph-paths.ts';
+import { leadingName, mentionsName, mentionsOf } from '../../artifact-helpers/names.ts';
 import { nodeSourceWithBuildResults } from '../semantic-graph/build-results.ts';
 import { patternIdentifiers } from '../semantic-graph/collect-aliases.ts';
 import {
@@ -471,7 +472,7 @@ function sharedInstanceReads(
 		// component's same-named instance would rebuild the wrong widget's members
 		// under that name, and the emitted scope would read them.
 		if (!sharedInstanceVisibleFrom(instance, componentName)) continue;
-		if (!references(text, instance.localName)) continue;
+		if (!mentionsName(text, instance.localName)) continue;
 
 		const definition = semanticGraph.sharedDefinitions.find(
 			(candidate) => candidate.id === instance.definitionId,
@@ -526,7 +527,7 @@ function sharedPathNames(
 			alias.componentName !== componentName ||
 			alias.sharedDefinitionId !== undefined ||
 			bound.has(alias.name) ||
-			!references(text, alias.name)
+			!mentionsName(text, alias.name)
 		)
 			return [];
 		const read = resolveSharedInstanceGraphPath(alias.target, semanticGraph, componentName);
@@ -1138,11 +1139,6 @@ export function componentAstsForResidueReaders(source: string, filename: string)
 	return sameModuleComponentMap(parseModule(source, filename) as unknown as AnyNode);
 }
 
-function references(text: string, name: string): boolean {
-	if (!/^[A-Za-z_$][\w$]*$/.test(name)) return false;
-	return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(text);
-}
-
 /**
  * Which members of `localName` this text reads, or null when it cannot be said.
  *
@@ -1151,14 +1147,12 @@ function references(text: string, name: string): boolean {
  * so those give up and the whole instance is rebuilt.
  */
 function instanceMemberReads(text: string, localName: string): ReadonlySet<string> | null {
-	if (!/^[A-Za-z_$][\w$]*$/.test(localName)) return null;
 	const members = new Set<string>();
-	for (const match of text.matchAll(new RegExp(`(^|[^\\w$.])${localName}(?![\\w$])`, 'g'))) {
-		const member = /^\s*\??\.\s*([A-Za-z_$][\w$]*)/.exec(
-			text.slice((match.index ?? 0) + match[0].length),
-		);
-		if (!member?.[1]) return null;
-		members.add(member[1]);
+	for (const at of mentionsOf(text, localName)) {
+		const after = /^\s*\??\.(.*)/s.exec(text.slice(at + localName.length));
+		const member = after && leadingName(after[1]!);
+		if (!member) return null;
+		members.add(member);
 	}
 	return members;
 }

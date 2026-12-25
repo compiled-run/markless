@@ -1,5 +1,6 @@
 import { getIdentifierName, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { leadingName } from '../../artifact-helpers/names.ts';
 import type { SemanticPropTest } from '../../artifacts.ts';
 import {
 	graphBindingMap,
@@ -96,7 +97,7 @@ function propRead(node: AnyNode, state: WalkState): SemanticPropTest | undefined
 	const source = memberReadPath(node) ?? expressionSource(node, state.source);
 	const componentName = state.currentComponentName;
 	const aliases = semanticAliasMap(state.graph, state.currentSharedDefinitionId, componentName);
-	const root = /^[A-Za-z_$][\w$]*/.exec(source)?.[0];
+	const root = leadingName(source);
 	const alias = root ? aliases.get(root) : undefined;
 	// A destructuring default replaces an absent prop, and a reassignable alias may not hold the prop at all.
 	if (alias && (alias.defaultSource !== undefined || alias.declarationKind !== 'const'))

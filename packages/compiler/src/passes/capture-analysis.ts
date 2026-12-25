@@ -43,6 +43,8 @@ import {
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
+import { isIdentifierName } from 'yuku/utils';
+import { leadingName } from '../artifact-helpers/names.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
 import { unaskedAsyncValueDiagnostics } from './unasked-async-values.ts';
 
@@ -1050,7 +1052,7 @@ function templateComputedPropDeclaration(
 	const componentName = input.semanticGraph.graphBindings.find(
 		(binding) => binding.id === symbol.graphNodeId,
 	)?.componentName;
-	const name = rootIdentifierName(source);
+	const name = leadingName(source);
 	if (!componentName || !name) return undefined;
 	return input.semanticGraph.componentPropBindings.find(
 		(declaration) =>
@@ -1109,9 +1111,9 @@ function componentPropDeclarationForSymbol(
 	const propName =
 		symbol.kind === 'dom-update' && symbol.graphNodeId.startsWith('prop:')
 			? symbol.graphNodeId === 'prop:props'
-				? rootIdentifierName(symbol.source)
+				? leadingName(symbol.source)
 				: symbol.graphNodeId.slice('prop:'.length)
-			: rootIdentifierName(symbolSource(symbol));
+			: leadingName(symbolSource(symbol));
 	return input.semanticGraph.componentPropBindings.find((declaration) => {
 		if (declaration.localName !== propName && declaration.propPath[0] !== propName)
 			return false;
@@ -1124,10 +1126,6 @@ function componentPropDeclarationForSymbol(
 function componentSourceRange(componentId: string) {
 	const match = /^component:(\d+):(\d+)$/.exec(componentId);
 	return match ? { start: Number(match[1]), end: Number(match[2]) } : undefined;
-}
-
-function rootIdentifierName(source: string): string | undefined {
-	return /^\s*([A-Za-z_$][\w$]*)/.exec(source)?.[1];
 }
 
 /**
@@ -1488,7 +1486,7 @@ function rowItemPath(
 ): { readonly itemName: string; readonly path: ReadonlyArray<string> } | undefined {
 	if (!source || edge.keyedRepeatScopeIds.length === 0) return undefined;
 	const segments = source.trim().split('.');
-	if (!segments.every((segment) => /^[A-Za-z_$][\w$]*$/.test(segment))) return undefined;
+	if (!segments.every(isIdentifierName)) return undefined;
 	const [itemName, ...path] = segments;
 	const enclosing = input.semanticGraph.keyedRepeats.filter((repeat) =>
 		edge.keyedRepeatScopeIds.includes(repeat.id),

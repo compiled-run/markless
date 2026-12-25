@@ -17,6 +17,7 @@ import {
 import { eventFieldReadsField } from './event-field-reads.ts';
 import { handlerMayReturnPromise, isFunctionNode } from './handler-returns-promise.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { NAME } from '../../artifact-helpers/names.ts';
 import {
 	getElementAttributes,
 	getDynamicTagExpression,
@@ -1362,7 +1363,7 @@ function elementHandleAbsence(state: WalkState): { readonly absentWhen?: Element
  * instance. Nothing with a call, an index, or a deeper path — those do not name
  * one compiler-proven row-owned slot, which is what the row refusal protects.
  */
-const HANDLE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?$/;
+const HANDLE_PATH = new RegExp(`^${NAME}(?:\\.${NAME})?$`, 'u');
 
 /**
  * The handle expressions one `el=` binds. An array LITERAL is a list of handles

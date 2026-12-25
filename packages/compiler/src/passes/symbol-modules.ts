@@ -145,6 +145,8 @@ import {
 	boundaryArmRendersInBrowserDiagnostic,
 	branchArmRendersInBrowserDiagnostic,
 } from './arm-renders-in-browser.ts';
+import { isIdentifierName } from 'yuku/utils';
+import { mentionsName } from '../artifact-helpers/names.ts';
 import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
 
@@ -1173,21 +1175,12 @@ function unresolvedGraphExpression(
 	const writes = symbol && 'writes' in symbol ? (symbol.writes ?? []) : [];
 	for (const write of writes) {
 		if (typeof write.valueSource !== 'string') continue;
-		if (!identifierRootNames(write.valueSource).has(name)) continue;
+		if (!mentionsName(write.valueSource, name)) continue;
 
 		return `${write.source} ${write.assignmentOperator ?? '='} ${write.valueSource}`;
 	}
 
 	return undefined;
-}
-
-/** The dotted roots a recorded value source names, without re-parsing it. */
-function identifierRootNames(valueSource: string): ReadonlySet<string> {
-	return new Set(
-		[...valueSource.matchAll(/(^|[^.\w$])([A-Za-z_$][\w$]*)/g)].flatMap((match) =>
-			match[2] ? [match[2]] : [],
-		),
-	);
 }
 
 /**
@@ -5734,12 +5727,6 @@ function branchRowsFunctionNode(
 
 // Reads are rewritten by node identity, so a name inside a string literal is never taken for a read.
 
-/** `foo` — the identifier shape `isIdentifierObjectKey` tests for. */
-const VALUE_IDENTIFIER_PATTERN = /^[$A-Z_a-z][$0-9A-Z_a-z]*$/;
-
-/** `a.b.c` — the callee shape `isSupportedStaticCallCallee` tests for. */
-const VALUE_STATIC_CALLEE_PATTERN = /^[$A-Z_a-z][$0-9A-Z_a-z]*(?:\.[$A-Z_a-z][$0-9A-Z_a-z]*)*$/;
-
 /** The band-local twin of `knownGlobalStaticCallRoots`. */
 const VALUE_GLOBAL_CALL_ROOTS: ReadonlySet<string> = new Set([
 	'Array',
@@ -5989,7 +5976,7 @@ function eventFieldValueNode(
 		.split('.')
 		.filter(Boolean);
 	if (fields.length === 0) return null;
-	if (fields.some((field) => !VALUE_IDENTIFIER_PATTERN.test(field))) return null;
+	if (fields.some((field) => !isIdentifierName(field))) return null;
 
 	if (fields[0] === 'currentTarget') {
 		const currentTargetFields = fields.slice(1);
@@ -6036,7 +6023,7 @@ function localValueNode(text: string, localNames: ReadonlySet<string>): Emission
 function staticDottedPath(text: string): ReadonlyArray<string> | null {
 	const parts = text.split('.');
 	if (parts.length === 0) return null;
-	if (parts.some((part) => !VALUE_IDENTIFIER_PATTERN.test(part))) return null;
+	if (parts.some((part) => !isIdentifierName(part))) return null;
 
 	return parts;
 }
@@ -6052,7 +6039,7 @@ function staticDottedPath(text: string): ReadonlyArray<string> | null {
 function optionalPathNode(base: EmissionNode, path: ReadonlyArray<string>): EmissionNode {
 	let expression = base;
 	for (const part of path) {
-		const named = VALUE_IDENTIFIER_PATTERN.test(part);
+		const named = isIdentifierName(part);
 		expression = {
 			type: 'MemberExpression',
 			object: expression,
@@ -6171,7 +6158,7 @@ function objectLiteralKeyNode(
 /** The band-local twin of `isSupportedObjectLiteralKey`. */
 function isSupportedObjectLiteralKeyText(text: string): boolean {
 	return (
-		VALUE_IDENTIFIER_PATTERN.test(text) ||
+		isIdentifierName(text) ||
 		/^(['"])(?:\\.|(?!\1).)*\1$/.test(text) ||
 		/^(?:\d+|\d*\.\d+)$/.test(text)
 	);
@@ -6187,7 +6174,7 @@ function staticCallValueNode(
 	if (!isNode(node.callee)) return null;
 
 	const calleeText = valueNodeText(node.callee, source);
-	if (!VALUE_STATIC_CALLEE_PATTERN.test(calleeText)) return null;
+	if (!calleeText.split('.').every(isIdentifierName)) return null;
 	if (!canEmitStaticCalleeText(calleeText, input.moduleImports)) return null;
 
 	const args: EmissionNode[] = [];
@@ -7151,7 +7138,7 @@ function eventHandlerImportedReference(symbol: EventHandlerSymbol): SemanticModu
 	if (!source) return null;
 
 	const firstName = source.split('.')[0] ?? '';
-	if (!VALUE_IDENTIFIER_PATTERN.test(firstName)) return null;
+	if (!isIdentifierName(firstName)) return null;
 
 	return (
 		(symbol.moduleImports ?? []).find((moduleImport) => moduleImport.localName === firstName) ??
@@ -7279,7 +7266,7 @@ function eventHandlerAuthoredStatements(
 	if (directReset) return [returnStatementNode(catchResetCall(directReset))];
 
 	const directReferenceRead = (symbol.reads ?? []).find((read) => read.source.trim() === trimmed);
-	if (directReferenceRead && VALUE_IDENTIFIER_PATTERN.test(trimmed)) {
+	if (directReferenceRead && isIdentifierName(trimmed)) {
 		return [
 			returnStatementNode(
 				callNode(

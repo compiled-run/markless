@@ -1,5 +1,6 @@
 import { asNodes, childNodes, walkNode, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { leadingName } from '../../artifact-helpers/names.ts';
 import type {
 	SemanticGraphAlias,
 	SemanticGraphBinding,
@@ -452,7 +453,7 @@ function graphDependency(
 	if (!namesGraphBinding(node, state, bodyRegion)) return null;
 
 	const source = expressionSource(node, state.source);
-	const root = /^[A-Za-z_$][\w$]*/.exec(source)?.[0];
+	const root = leadingName(source);
 	if (root && repeatRowBindsName(root, state)) return null;
 	// Own scope first: a factory local and the instance local naming it routinely collide.
 	const resolved =

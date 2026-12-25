@@ -1,3 +1,4 @@
+import { isIdentifierName } from 'yuku/utils';
 import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 
 /** A name a destructured `@for` binds, and where on the row item its value sits. */
@@ -41,9 +42,7 @@ export function aliasedItemPath(
 		if (source === alias.name) return alias.path;
 		if (!source.startsWith(`${alias.name}.`)) continue;
 		const rest = source.slice(alias.name.length + 1).split('.');
-		return rest.every((segment) => /^[A-Za-z_$][\w$]*$/.test(segment))
-			? [...alias.path, ...rest]
-			: null;
+		return rest.every(isIdentifierName) ? [...alias.path, ...rest] : null;
 	}
 	return null;
 }

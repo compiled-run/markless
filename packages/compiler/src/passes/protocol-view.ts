@@ -62,6 +62,7 @@ import { addressedHostNodeIds } from '../artifact-helpers/addressed-hosts.ts';
 import { armEscalationCandidateSiteIds, callerOpenedBranches } from './symbol-modules.ts';
 import { rowBoundNames } from './semantic-graph/repeat-item-binding.ts';
 import { handlerCatchBoundaryIds } from './public-render/boundary-runner.ts';
+import { mentionsName } from '../artifact-helpers/names.ts';
 import { showsAsyncChain } from './paired-async-values.ts';
 import { componentEdgeInstanceSegment, placedBoundSymbolIds } from '../component-edge-instance.ts';
 
@@ -857,7 +858,6 @@ function handlersRead(
 	name: string | undefined,
 ): boolean {
 	if (!name) return false;
-	const mention = new RegExp(`(^|[^\\w$.])${name}(?![\\w$])`);
 	return input.symbolResolver.symbols.some(
 		(symbol) =>
 			symbol.kind === 'event-handler' &&
@@ -865,7 +865,7 @@ function handlersRead(
 				(id) =>
 					id === symbol.id || id.startsWith(`bound:${encodeURIComponent(symbol.id)}:`),
 			) &&
-			mention.test(symbol.source ?? ''),
+			mentionsName(symbol.source ?? '', name),
 	);
 }
 

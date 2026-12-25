@@ -4,6 +4,8 @@ import {
 	marklessAttributeValue as attributeText,
 } from '@markless/web/dom-attribute';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
+import { isIdentifierName } from 'yuku/utils';
+import { mentionsName } from '../../artifact-helpers/names.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
@@ -1538,14 +1540,14 @@ function sourceResidue(
 	if (repeat && (source === repeat.itemName || source.startsWith(`${repeat.itemName}.`))) {
 		const path =
 			source === repeat.itemName ? [] : source.slice(repeat.itemName.length + 1).split('.');
-		if (path.every((part) => /^[A-Za-z_$][\w$]*$/.test(part))) {
+		if (path.every(isIdentifierName)) {
 			return { kind: 'repeat-item', repeatId: repeat.id, path };
 		}
 	}
 	const aliased = repeat && 'aliases' in repeat ? aliasedItemPath(repeat.aliases, source) : null;
-	if (repeat && aliased && aliased.every((part) => /^[\w$]+$/.test(part)))
+	if (repeat && aliased && aliased.every((part) => /^\d+$/.test(part) || isIdentifierName(part)))
 		return { kind: 'repeat-item', repeatId: repeat.id, path: aliased };
-	const resolved = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(memberPath)
+	const resolved = memberPath.split('.').every(isIdentifierName)
 		? // Component scope only: a factory local and a component's shared-instance
 			// local routinely share a name, and the instance is what markup names.
 			// The declaring component narrows it further: two sibling parts may each
@@ -1597,7 +1599,7 @@ function readsSharedInstance(
 	return context.graph.sharedInstances.some(
 		(instance) =>
 			sharedInstanceVisibleFrom(instance, componentName) &&
-			new RegExp(`(^|[^\\w$.])${instance.localName}(?![\\w$])`).test(source),
+			mentionsName(source, instance.localName),
 	);
 }
 

@@ -1,4 +1,5 @@
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
+import { mentionsName } from '../../artifact-helpers/names.ts';
 import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
@@ -105,14 +106,14 @@ function factoryModuleScopeCarry(
 		changed = false;
 		for (const declaration of candidates) {
 			if (declarations.has(declaration)) continue;
-			if (!declaration.names.some((name) => namesIdentifier(text, name))) continue;
+			if (!declaration.names.some((name) => mentionsName(text, name))) continue;
 			declarations.add(declaration);
 			text += `\n${declaration.source}`;
 			changed = true;
 		}
 		for (const moduleImport of state.graph.moduleImports) {
 			if (imports.has(moduleImport)) continue;
-			if (!namesIdentifier(text, moduleImport.localName)) continue;
+			if (!mentionsName(text, moduleImport.localName)) continue;
 			imports.add(moduleImport);
 			changed = true;
 		}
@@ -218,11 +219,6 @@ function moduleDeclaredNames(declaration: AnyNode): ReadonlyArray<string> {
 		});
 	const name = getIdentifierName(declaration.id as AnyNode | undefined);
 	return name ? [name] : [];
-}
-
-function namesIdentifier(text: string, name: string): boolean {
-	if (!/^[A-Za-z_$][\w$]*$/.test(name)) return false;
-	return new RegExp(`(^|[^\\w$.])${name}([^\\w$]|$)`).test(text);
 }
 
 const sharedInstancesByDeclarationStart = new WeakMap<
