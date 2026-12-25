@@ -278,6 +278,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	// So does one with a child's server read that some caller breaks, now compiled as the browser code it is.
 	let brokenChildReads: ReadonlyArray<ChildReadRefusal> = [];
 	rolldownOptions.clientBuildRunsAgain = () => brokenChildReads.length > 0;
+	let clientLogger: ViteBuilder['config']['logger'] | undefined;
 	const neededRuntimeParts = (): RuntimeParts => ({
 		joinedRepeatKeys: basePlugin.api.joinedRepeatKeys(),
 		nestedRowCollections: basePlugin.api.nestedRowCollections(),
@@ -289,9 +290,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const lateParts = lateRuntimeParts(
 		neededRuntimeParts,
 		(part) => rolldownOptions[part] === true,
+		(message) => clientLogger?.warn(message),
 	);
 	rolldownOptions.graphChunkEmitted = lateParts.expect;
 	const buildClient = async (builder: ViteBuilder, client: BuildEnvironment) => {
+		clientLogger = builder.config?.logger;
 		rolldownOptions.joinedKeysRebuild = true;
 		rolldownOptions.childServerReads = { refused: [] };
 		rolldownOptions.changingProps = undefined;

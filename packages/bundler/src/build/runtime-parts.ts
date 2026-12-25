@@ -13,6 +13,10 @@ export type RuntimeParts = Readonly<Record<RuntimePart, boolean>>;
 
 export const runtimePartNames = Object.keys(RUNTIME_PARTS) as RuntimePart[];
 
+export const NO_RUNTIME_PARTS = Object.fromEntries(
+	runtimePartNames.map((part) => [part, false]),
+) as RuntimeParts;
+
 export function runtimePartDefines(ships: (part: RuntimePart) => boolean): Record<string, string> {
 	return Object.fromEntries(
 		runtimePartNames.map((part) => [RUNTIME_PARTS[part], String(ships(part))]),
@@ -48,8 +52,12 @@ const EXTERNAL_CHECK_LIMIT = 8;
 /**
  * Holds the runtime modules that read a part's constant until every other module of the graph is parsed, then decides
  * the parts once. A guess it had to make early is safe: the build compares it with the finished graph's facts.
+ * Nothing may leave a held module waiting, so a decision that fails is told to `failed` and ships no part.
  */
-export function createRuntimePartsGate(decide: () => RuntimeParts) {
+export function createRuntimePartsGate(
+	decide: () => RuntimeParts,
+	failed: (error: unknown) => void,
+) {
 	const parsed = new Set<string>();
 	const pending = new Set<string>();
 	const held = new Set<string>();
@@ -66,8 +74,14 @@ export function createRuntimePartsGate(decide: () => RuntimeParts) {
 	const settle = () => {
 		if (decided) return;
 		clearInterval(watch);
-		decided = decide();
-		open(decided);
+		try {
+			decided = decide();
+		} catch (error) {
+			decided = NO_RUNTIME_PARTS;
+			failed(error);
+		} finally {
+			open(decided ?? NO_RUNTIME_PARTS);
+		}
 	};
 	const expect = (id: string) => {
 		if (!parsed.has(id) && !held.has(id)) pending.add(id);

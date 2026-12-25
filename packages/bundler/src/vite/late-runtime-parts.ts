@@ -3,6 +3,7 @@ import { transform } from 'rolldown/experimental';
 import type { Plugin } from 'vite';
 import {
 	createRuntimePartsGate,
+	NO_RUNTIME_PARTS,
 	RUNTIME_PARTS,
 	runtimePartDefines,
 	runtimePartNames,
@@ -13,8 +14,6 @@ import {
 } from '../build/runtime-parts.ts';
 import { pathname } from '../virtual-ids.ts';
 
-const NO_PARTS = Object.fromEntries(runtimePartNames.map((part) => [part, false])) as RuntimeParts;
-
 type GraphContext = {
 	resolve(
 		id: string,
@@ -24,9 +23,13 @@ type GraphContext = {
 };
 
 /** Decides the runtime's optional parts inside the one client build, once every module of the app is compiled. */
-export function lateRuntimeParts(needed: () => RuntimeParts, told: (part: RuntimePart) => boolean) {
+export function lateRuntimeParts(
+	needed: () => RuntimeParts,
+	told: (part: RuntimePart) => boolean,
+	warn: (message: string) => void,
+) {
 	let gate: RuntimePartsGate | undefined;
-	let shipped = NO_PARTS;
+	let shipped = NO_RUNTIME_PARTS;
 	const resolver = (context: GraphContext) => (id: string) => context.resolve(id);
 	const plugin = {
 		name: 'markless:late-runtime-parts',
@@ -75,12 +78,16 @@ export function lateRuntimeParts(needed: () => RuntimeParts, told: (part: Runtim
 	return {
 		plugin,
 		begin() {
-			shipped = NO_PARTS;
-			gate = createRuntimePartsGate(needed);
+			shipped = NO_RUNTIME_PARTS;
+			gate = createRuntimePartsGate(needed, (error) =>
+				warn(
+					`markless: which optional runtime parts this app needs could not be decided while its modules were read, so the client may build twice: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+				),
+			);
 		},
 		end() {
 			gate?.settle();
-			shipped = gate?.decided() ?? NO_PARTS;
+			shipped = gate?.decided() ?? NO_RUNTIME_PARTS;
 			gate = undefined;
 		},
 		/** Runs a compile the graph waits for. */

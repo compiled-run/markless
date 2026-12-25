@@ -203,7 +203,7 @@ export function collectComponentEdge(
 		state.graph.diagnostics.push(
 			componentTagUnresolvedDiagnostic({ tagName, node, filename: state.filename }),
 		);
-	} else if (isMemberTagName(tagName) && link.missingPart) {
+	} else if (link.missingPart && (isMemberTagName(tagName) || link.missingPart.certain)) {
 		state.graph.diagnostics.push(
 			memberTagPartMissingDiagnostic({
 				tagName,
@@ -804,6 +804,7 @@ export function resolveImportedChildComponent(
 		readonly partName: string;
 		readonly importSource: string;
 		readonly served: ReadonlyArray<string>;
+		readonly certain: boolean;
 	};
 	readonly nestedPart?: {
 		readonly surfacePath: ReadonlyArray<string>;
@@ -861,6 +862,12 @@ export function resolveImportedChildComponent(
 			partName: exportPath[0]!,
 			importSource: importSource.importSource,
 			served: servedComponentNames(moduleInterface),
+			// A plain module can export a component this compiler never sees; one that serves components of its own cannot.
+			certain:
+				moduleInterface.render.components.length > 0 &&
+				!moduleInterface.otherExports?.includes(exportPath[0]!) &&
+				!moduleInterface.exports.some((entry) => entry.exportName === exportPath[0]) &&
+				!moduleInterface.reexports?.some((entry) => ['*', exportPath[0]].includes(entry.exportName)),
 		},
 	};
 }
