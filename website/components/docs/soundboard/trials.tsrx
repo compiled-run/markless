@@ -1,5 +1,6 @@
 import fx from './fx-takes.json' with { type: 'json' };
-import { listenForPresses, listenForUnlock, playSound, VOICES } from '../sound.ts';
+import { playSound, SOUNDS } from '../sound.ts';
+import { listenForPresses, listenForUnlock } from '../sound-listener.ts';
 import { homeOf, PAGES, PICKED_TAKES, SOUND_ENTRIES } from '../sounds/index.ts';
 import Corridor from '../code/generated/concepts-async-1/block.tsrx';
 import Walkie from '../code/generated/concepts-async-2/block.tsrx';
@@ -165,8 +166,7 @@ const BY_PAGE = [...new Set(ROUNDS.map((round) => round.page ?? ''))].map((page)
 })).sort((a, b) => Number(a.page === '') - Number(b.page === ''));
 
 // Trials hear every page, so an entry shared by several pages must only be registered once.
-const shared = new Set(PAGES.flatMap(({ sounds }) => sounds));
-const voices = { ...VOICES, entries: Array.from(shared, (entry) => ({ ...entry, page: '*' })) };
+const voices = { ...SOUNDS, entries: [...new Set(PAGES.flatMap(({ sounds }) => sounds))] };
 const pressScript = `(${listenForUnlock.toString()})(document);(${listenForPresses.toString()})(document, ${JSON.stringify(voices)});`;
 
 /** Only the examples that play `event`, with the page's press listener and a sound hub of their own. */

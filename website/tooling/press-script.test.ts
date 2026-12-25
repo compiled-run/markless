@@ -1,24 +1,28 @@
 import { expect, test } from 'vitest';
-import { PRESS_FILE, pressScript } from '../components/docs/sound.ts';
-import { pressScriptFile } from './press-script.ts';
+import { PAGES } from '../components/docs/sounds/index.ts';
+import type { SoundSheet } from '../components/docs/sounds/sheet.ts';
+import { pressFiles, pressScriptFile, soundSheets } from './press-script.ts';
 
-test('the client build writes the listener under its content-named file and the server build writes nothing', () => {
+const { files, press, sheets } = pressFiles();
+
+test('the client build writes the listener and every sheet under content-named files and the server build writes nothing', () => {
 	const plugin = pressScriptFile();
 	const generateBundle = plugin.generateBundle as (this: unknown) => void;
 	const emitted = (consumer: string) => {
-		const files: { fileName: string; source: string }[] = [];
+		const written: { fileName: string; source: string }[] = [];
 		generateBundle.call({
 			environment: { config: { consumer } },
-			emitFile: (file: { fileName: string; source: string }) => files.push(file),
+			emitFile: (file: { fileName: string; source: string }) => written.push(file),
 		});
-		return files;
+		return written;
 	};
-	expect(emitted('client')).toEqual([{ type: 'asset', fileName: PRESS_FILE, source: pressScript }]);
-	expect(PRESS_FILE).toMatch(/^assets\/press-[0-9a-z]+\.js$/);
+	expect(emitted('client')).toEqual([...files].map(([fileName, source]) => ({ type: 'asset', fileName, source })));
+	expect(press).toMatch(/^assets\/press-[0-9a-z]+\.js$/);
+	expect(sheets.folder).toMatch(/^\/assets\/sounds-[0-9a-z]+\/$/);
 	expect(emitted('server')).toEqual([]);
 });
 
-test('the dev server answers the listener under the base path and passes everything else on', () => {
+test('the dev server answers the listener and the sheets under the base path and passes everything else on', () => {
 	const plugin = pressScriptFile();
 	(plugin.configResolved as (config: { base: string }) => void)({ base: '/docs/' });
 	let middleware: (req: { url: string }, res: unknown, next: () => void) => void = () => {};
@@ -34,6 +38,37 @@ test('the dev server answers the listener under the base path and passes everyth
 		);
 		return sent;
 	};
-	expect(request(`/docs/${PRESS_FILE}?v=1`)).toMatchObject({ type: 'text/javascript; charset=utf-8', body: pressScript });
-	expect(request(`/${PRESS_FILE}`).passed).toBe(true);
+	const home = [...files.keys()].find((name) => name.endsWith('/home.json'))!;
+	expect(request(`/docs/${press}?v=1`)).toMatchObject({ type: 'text/javascript; charset=utf-8', body: files.get(press) });
+	expect(request(`/docs/${home}`)).toMatchObject({ type: 'application/json; charset=utf-8', body: files.get(home) });
+	expect(request(`/${press}`).passed).toBe(true);
+	expect(request('/docs/assets/other.js').passed).toBe(true);
+});
+
+test("a page's sheet holds its own sounds and every page's, with the recordings they picked, and no other page's", () => {
+	const every = PAGES.filter(({ page }) => page === '*').flatMap(({ sounds }) => sounds);
+	const written = soundSheets(PAGES);
+	expect(written.size).toBe(sheets.pages.length + 1);
+	expect(written.get('site')!.entries).toHaveLength(every.length);
+	for (const path of sheets.pages) {
+		const sheet = written.get(path === '/' ? 'home' : path.slice(1).replaceAll('/', '-'))!;
+		const own = PAGES.filter(({ page }) => page === path).flatMap(({ sounds }) => sounds);
+		expect(sheet.entries.map(({ control }) => control), path).toEqual([...own, ...every].map(({ control }) => control));
+		const picks = sheet.entries.flatMap((entry) =>
+			'fx' in entry && entry.take !== undefined ? [entry.take].flat().map((take) => `${entry.fx}:${take}`) : [],
+		);
+		const held = Object.entries(sheet.takes).flatMap(([fx, takes]) => takes.map(({ take }) => `${fx}:${take}`));
+		expect(held.sort(), path).toEqual([...new Set(picks)].sort());
+	}
+});
+
+test('two pages whose sheets would share a name are refused', () => {
+	const sheet = (page: string) => ({ page, sounds: [] });
+	expect(() => soundSheets([sheet('/a/b'), sheet('/a-b')])).toThrow('a-b');
+});
+
+test('the listener carries no page sounds of its own', () => {
+	const listener: string = files.get(press)!;
+	const home = JSON.parse([...files].find(([name]) => name.endsWith('/home.json'))![1]) as SoundSheet;
+	for (const { control } of home.entries) expect(listener).not.toContain(JSON.stringify(control));
 });

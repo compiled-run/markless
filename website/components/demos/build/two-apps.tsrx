@@ -7,7 +7,7 @@ export default function TwoApps() @{
 	const frame = element<HTMLIFrameElement>();
 
 	async function listen() {
-		const { listenForPresses, listenForUnlock, VOICES } = await import('../../docs/sound.ts');
+		const [{ listenForPresses, listenForUnlock }, { VOICES }] = await Promise.all([import('../../docs/sound-listener.ts'), import('../../docs/sound-files.ts')]);
 		const wire = () => {
 			const doc = frame.contentDocument;
 			if (!doc?.querySelector('.host')) return;

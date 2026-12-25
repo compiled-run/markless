@@ -1,6 +1,6 @@
 # Docs sounds
 
-Each docs page keeps its sounds in its own file here, named for its path: `/concepts/state` is `concepts-state.ts`, `/build/elements` is `build-elements.ts`, and a route served by an `index.mdx` is named for its route too: `/reference` is `reference.ts`, and `/` is `home.ts`. `site.ts` holds sounds for every page, such as the navbar's. `index.ts` collects the files; add a new page's file there once. `../sound.ts` is only the engine that plays them.
+Each docs page keeps its sounds in its own file here, named for its path: `/concepts/state` is `concepts-state.ts`, `/build/elements` is `build-elements.ts`, and a route served by an `index.mdx` is named for its route too: `/reference` is `reference.ts`, and `/` is `home.ts`. `site.ts` holds sounds for every page, such as the navbar's. `index.ts` collects the files; add a new page's file there once. `../sound-listener.ts` hears the presses and moments, and `../sound.ts` plays them.
 
 A file exports its page and its entries:
 
@@ -244,7 +244,9 @@ A loop's file loads when the loop first starts, never ahead in the page's preloa
 
 ## Loading
 
-Nothing loads before the reader's first sounding press on a page. Then, while the browser is idle, the page's picked takes, loops aside, load and decode, its own entries first and every-page ones last, until `PRELOAD_BYTES` in `../sound.ts` (512 KB) have loaded. So the first play of each later sound is not held up by its download.
+Each page loads only its own sheet: its entries, the ones every page has, and the names of the recordings they picked. The build writes the sheets from these files (`../../../tooling/press-script.ts`); following a link inside the site loads the next page's. The full list of takes, `../soundboard/fx-takes.json`, loads only for a take no page picked, as `?fx=` plays.
+
+No recording loads before the reader's first sounding press on a page. Then, while the browser is idle, the page's picked takes, loops aside, load and decode, its own entries first and every-page ones last, until `PRELOAD_BYTES` in `../sound.ts` (512 KB) have loaded. So the first play of each later sound is not held up by its download.
 
 ## Checks
 

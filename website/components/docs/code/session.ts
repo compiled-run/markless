@@ -11,7 +11,8 @@ import {
 	transitionStorage,
 	type StorageState,
 } from './stored-values.ts';
-import { listenForPresses, listenForUnlock, VOICES } from '../sound.ts';
+import { VOICES } from '../sound-files.ts';
+import { listenForPresses, listenForUnlock } from '../sound-listener.ts';
 import type {
 	CodeDiagnostic,
 	CodeFile,

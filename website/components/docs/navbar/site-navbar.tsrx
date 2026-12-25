@@ -6,7 +6,8 @@ import { github, isCurrent, NAV_DECOR, type NavCard, type NavPanel, panels } fro
 import { art } from './theme-art.art.ts';
 import DocsSearch from '../search/docs-search.tsrx';
 import { openDocsSearch, warmDocsSearch } from '../search/open.ts';
-import { playSound, unlockScript } from '../sound.ts';
+import { playSound } from '../sound.ts';
+import { unlockScript } from '../sound-files.ts';
 
 
 /** The site's header: a floating bar with two panels and the Migrate link on a wide screen, a top bar and a full-screen menu on a narrow one. */

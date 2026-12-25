@@ -3,8 +3,10 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { DEFAULT_NAME, SOUND_NAMES } from 'button-sounds';
 import { describe, expect, it } from 'vitest';
-import { pressScript, SOUNDS, unlockScript } from './sound.ts';
+import { SOUNDS } from './sound.ts';
+import { listenForUnlock } from './sound-listener.ts';
 import { PAGES, SOUND_ENTRIES, THINGS } from './sounds/index.ts';
+import { pressFiles } from '../../tooling/press-script.ts';
 
 const packageDir = dirname(createRequire(import.meta.url).resolve('button-sounds/package.json'));
 const packaged = (file: string) => readFileSync(join(packageDir, file));
@@ -54,7 +56,7 @@ describe('press sounds', () => {
 		);
 		expect(new Set(keys).size).toBe(keys.length);
 		const files = readdirSync(new URL('./sounds/', import.meta.url)).filter(
-			(file) => !['index.ts', 'types.ts', 'things.ts', 'README.md'].includes(file),
+			(file) => !['index.ts', 'types.ts', 'things.ts', 'sheet.ts', 'README.md'].includes(file),
 		);
 		// A take made of several .tsrx pages in one folder names all of them in the file named for that folder.
 		const nameOf = (page: string) => {
@@ -99,7 +101,8 @@ describe('press sounds', () => {
 	});
 
 	it('writes an unlock and a listener that need nothing from their module', () => {
-		expect(() => new Function(unlockScript)).not.toThrow();
-		expect(() => new Function(pressScript)).not.toThrow();
+		const { files, press } = pressFiles();
+		expect(() => new Function(`(${listenForUnlock.toString()})(document);`)).not.toThrow();
+		expect(() => new Function(files.get(press)!)).not.toThrow();
 	});
 });
