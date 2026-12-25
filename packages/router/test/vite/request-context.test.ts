@@ -13,7 +13,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 vi.setConfig({ testTimeout: 120_000 });
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
-const wrangler = resolve(import.meta.dirname, '../../node_modules/.bin/wrangler');
+const workerChild = resolve(import.meta.dirname, '../support/unwatched-worker-child.ts');
 const LOADS = 200;
 
 // Every page's late arm waits until every page has sent its head, so all the pages are rendering at once.
@@ -134,27 +134,12 @@ async function buildApp(preset: string, gateUrl: string): Promise<string> {
 	return root;
 }
 
-function startWrangler(root: string): Promise<{ origin: string; worker: ChildProcess }> {
-	const worker = spawn(
-		wrangler,
-		[
-			'dev',
-			'--config',
-			join(root, '.output/server/wrangler.json'),
-			'--ip',
-			'127.0.0.1',
-			'--port',
-			'0',
-			'--inspector-port',
-			'0',
-			'--show-interactive-dev-session=false',
-		],
-		{
-			cwd: root,
-			env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
-			stdio: ['ignore', 'pipe', 'pipe'],
-		},
-	);
+function startWorker(root: string): Promise<{ origin: string; worker: ChildProcess }> {
+	const worker = spawn(process.execPath, [workerChild, join(root, '.output/server/wrangler.json')], {
+		cwd: root,
+		env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
+		stdio: ['ignore', 'pipe', 'pipe'],
+	});
 	let output = '';
 	return new Promise((ready, fail) => {
 		const read = (chunk: Buffer) => {
@@ -164,7 +149,7 @@ function startWrangler(root: string): Promise<{ origin: string; worker: ChildPro
 		};
 		worker.stdout!.on('data', read);
 		worker.stderr!.on('data', read);
-		worker.once('exit', (code) => fail(new Error(`wrangler dev exited (${code}):\n${output}`)));
+		worker.once('exit', (code) => fail(new Error(`the Worker's process exited (${code}):\n${output}`)));
 	});
 }
 
@@ -178,6 +163,7 @@ function load(url: string, id: string, answered: () => void): Promise<Load> {
 			let html = '';
 			response.setEncoding('utf8');
 			response.on('data', (chunk: string) => (html += chunk));
+			response.on('error', (error) => fail(new Error(`${id} was cut off`, { cause: error })));
 			response.on('end', () => done({ id, status: response.statusCode!, html }));
 		});
 		request.on('error', (error) => {
@@ -241,7 +227,7 @@ describe('a Worker on local workerd', () => {
 	let origin = '';
 	beforeAll(async () => {
 		const root = await buildApp('cloudflare-module', gateUrl());
-		({ origin, worker } = await startWrangler(root));
+		({ origin, worker } = await startWorker(root));
 	}, 240_000);
 	afterAll(() => {
 		worker?.kill();

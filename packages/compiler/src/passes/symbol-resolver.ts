@@ -989,12 +989,10 @@ type ForeignInlinedBody = {
  * The cross-module inline mark, or undefined when every inlined body was this
  * module's own.
  *
- * `capturedImportNames` is the collision half: this module's imports are matched
- * against the spliced text by `referencedModuleImports`, so a consumer import
- * whose local name also occurs in the foreign body is carried into the emitted
- * module and silently binds the foreign body's free name to the CONSUMER's
- * value. The match uses the same predicate the carry uses, so what is reported
- * is exactly what shipped.
+ * `capturedImportNames` is the collision half: a consumer import whose local
+ * name the foreign body also uses as a value is carried into the emitted module
+ * and silently binds that name to the CONSUMER's value. A name used only as a
+ * type is gone before the module runs, so it is no collision.
  */
 function crossModuleInlineMark(
 	foreignBodies: ReadonlyArray<ForeignInlinedBody>,
@@ -1002,7 +1000,10 @@ function crossModuleInlineMark(
 ): PlannedSymbolCrossModuleInline | undefined {
 	if (foreignBodies.length === 0) return undefined;
 
-	const foreignText = foreignBodies.map((item) => item.body).join('\n');
+	// A body names a type too, and one its parse could not answer for falls back to its text.
+	const captured = foreignBodies.flatMap(({ freeNames, body }) =>
+		freeNames ? moduleImports.filter((item) => freeNames.has(item.localName)) : referencedModuleImports(moduleImports, body),
+	);
 	const sortedUnique = (values: ReadonlyArray<string>) => [...new Set(values)].sort();
 	return {
 		definitionFilenames: sortedUnique(foreignBodies.map((item) => item.filename)),
@@ -1018,9 +1019,7 @@ function crossModuleInlineMark(
 			};
 		}),
 		methods: sortedUnique(foreignBodies.map((item) => item.method)),
-		capturedImportNames: sortedUnique(
-			referencedModuleImports(moduleImports, foreignText).map((item) => item.localName),
-		),
+		capturedImportNames: sortedUnique(captured.filter((item) => !item.typeOnly).map((item) => item.localName)),
 	};
 }
 

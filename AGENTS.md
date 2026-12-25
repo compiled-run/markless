@@ -5,7 +5,7 @@
 
 # Agent Guidance
 
-Agent rules, skills, and MCP config for this repo are generated from `.ruler/` by [Ruler](https://github.com/intellectronica/ruler). Edit sources in `.ruler/` and run `pnpm rules` to sync; never edit generated files directly.
+Agent rules and skills for this repo are generated from `.ruler/` by [Ruler](https://github.com/intellectronica/ruler). Edit sources in `.ruler/` and run `pnpm rules` to sync; never edit generated files directly.
 
 A change known to affect a consuming application must pass that application's checks before it lands; the framework's own suite passing is not sufficient evidence.
 Every write-task verify array must include `pnpm run typecheck`, the Markless-aware TypeScript checker; type red or test red blocks task completion, so never report a write task complete on a tree that does not typecheck or whose tests fail.

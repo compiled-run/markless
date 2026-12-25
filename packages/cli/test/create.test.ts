@@ -1445,6 +1445,44 @@ test('scaffolding the frameless shape installs only the new app', async () => {
 	expect(stdoutWrites.join('')).toContain('is not one of its members');
 });
 
+test('installs into a workspace with a fixed npm where the running npm would stop with an error', async () => {
+	const root = await makeWorkspace();
+	await writeFiles(root, { 'package.json': hostManifest(['packages/*']) });
+	const npm = (version: string) => ({
+		...lane('npm'),
+		userAgent: `npm/${version} node/v22.22.0`,
+	});
+	const fixed = { command: 'npx', args: ['--yes', 'npm@11.21.3', 'install'] };
+
+	for (const version of ['10.9.4', '11.5.2']) {
+		const member = await runThroughCli(root, npm(version), `packages/member-${version}`);
+		expect(member.spawnCalls, version).toMatchObject([{ ...fixed, cwd: member.targetDir }]);
+		expect(member.stdoutWrites[0]).toContain(`npm ${version} stops with an error`);
+
+		const joined = await runThroughCli(root, npm(version), `joined-${version}`, [
+			'--workspace',
+		]);
+		expect(joined.spawnCalls, version).toMatchObject([{ ...fixed, cwd: root }]);
+
+		const later = await runThroughCli(root, npm(version), `packages/later-${version}`, [
+			'--no-install',
+		]);
+		expect(later.spawnCalls).toEqual([]);
+		expect(later.stdoutWrites.join('')).toContain('npx npm@11.21.3 install');
+
+		const alone = await runThroughCli(root, npm(version), `apart/alone-${version}`);
+		expect(alone.spawnCalls).toMatchObject([
+			{ command: 'npm', args: ['install', '--workspaces=false'] },
+		]);
+	}
+
+	for (const version of ['11.6.0', '12.0.1']) {
+		const member = await runThroughCli(root, npm(version), `packages/member-${version}`);
+		expect(member.spawnCalls, version).toMatchObject([{ command: 'npm', args: ['install'] }]);
+		expect(member.stdoutWrites.join('')).not.toContain('npx');
+	}
+});
+
 test('leaves the install command alone when there is no enclosing workspace', () => {
 	const plain = {
 		args: ['install'],

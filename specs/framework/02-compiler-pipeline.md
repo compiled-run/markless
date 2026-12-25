@@ -127,8 +127,17 @@ that alternate shape without adding more benchmark literals, the slice must be
 rejected or moved behind a non-production benchmark harness instead of retained
 in the framework compiler.
 
-See `09-compiler-module-split-plan.md` for the concrete production module split
-target and migration order.
+### Source ownership in `packages/compiler/src`
+
+- `index.ts` holds curated exports only, and no internal module imports from it.
+- `compile-module.ts` runs the pipeline, `pass-registry.ts` lists the passes and
+  `pass-graph.ts` validates their graph. None of them holds pass behavior.
+- `artifacts.ts` and `diagnostics.ts` hold what passes share. A diagnostic only
+  one pass reports stays with that pass.
+- `ast/` holds syntax helpers that know no graph semantics; `artifact-helpers/`
+  holds helpers over pass artifacts.
+- `passes/semantic-graph/` is split into collectors by domain. Their walk state
+  never leaves that folder: later passes read `SemanticGraphArtifact`.
 
 ### Initial compiler substrate
 
