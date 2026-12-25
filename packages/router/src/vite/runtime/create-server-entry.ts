@@ -120,7 +120,7 @@ import {
 import type { FragmentPreload, FragmentSwapModules } from '../entries/fragment-entry.ts';
 import { fetchSwapModulesAtPress, SWAP_MODULES_SCRIPT_ATTRIBUTE } from '../swap-modules-at-press.ts';
 import { updateQueryInPlace } from '../query-in-place.ts';
-import { markPageRelativeUrl } from '../../../../serializer/src/page-relative-url.ts';
+import { markPageRelativeUrl } from '../../../../serializer/src/value.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../../../serializer/src/page-url-follow.ts';
 import {
 	prefetches,

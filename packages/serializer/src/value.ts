@@ -1,4 +1,3 @@
-import { payloadUrl } from './page-relative-url.ts';
 import { GRAPH_VALUE_PROTOCOL_VERSION } from './value-constants.ts';
 
 export type SerializedPrimitive =
@@ -497,4 +496,19 @@ function describeUnsupportedValue(value: unknown): string {
 
 function isSerializedSlot(value: SerializedSlot | undefined): value is SerializedSlot {
 	return value !== undefined;
+}
+
+const BUILD_ORIGIN = /* @__PURE__ */ Symbol.for('markless.buildOrigin');
+
+/** Marks the URL of a page written at build time: the origin a visitor opens it at is known only in the browser. */
+export function markPageRelativeUrl(url: URL): URL {
+	return Object.defineProperty(url, BUILD_ORIGIN, { value: url.origin });
+}
+
+/** How a payload spells a URL: whole, or for one still at the build's origin from its path on, which the browser completes. */
+function payloadUrl(url: URL & { readonly [BUILD_ORIGIN]?: string }): string {
+	// A path that starts with // would name another host.
+	return url[BUILD_ORIGIN] === url.origin && !url.pathname.startsWith('//')
+		? url.pathname + url.search + url.hash
+		: url.href;
 }

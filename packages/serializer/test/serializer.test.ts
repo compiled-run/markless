@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { deserializeGraphValue, serializeGraphValue } from '../src/index.ts';
-import { markPageRelativeUrl } from '../src/page-relative-url.ts';
+import { markPageRelativeUrl } from '../src/value.ts';
 
 test('serializeGraphValue preserves identity cycles and built-ins', () => {
 	const user: { id: number; manager?: unknown } = { id: 1 };
