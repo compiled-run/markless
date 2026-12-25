@@ -34,6 +34,9 @@ export const terminals = shared(
 			activate(id: string) {
 				terminalDesk()?.activate(id);
 			},
+			reveal(id: string) {
+				terminalDesk()?.reveal(id);
+			},
 			askToClose(id: string) {
 				terminalDesk()?.askToClose(id);
 			},

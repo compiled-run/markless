@@ -362,8 +362,8 @@ function rowAsyncGateReads(
 	state: WalkState,
 ): Pick<SemanticTemplateRead, 'asyncGateReads'> {
 	if (!state.currentAsyncBoundaryId || state.currentKeyedRepeatScopeIds.length === 0) return {};
-	const bindings = graphBindingMap(state.graph, state.currentSharedDefinitionId);
-	const aliases = semanticAliasMap(state.graph, state.currentSharedDefinitionId);
+	const bindings = graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined);
+	const aliases = semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined);
 	const reads = new Map<string, string>();
 	for (const source of freeReadSources(expression, state, true)) {
 		if (repeatRowBindsName(source, state)) continue;
@@ -706,8 +706,8 @@ function readsRenderDefinition(source: string, state: WalkState, caught?: GraphR
 	return (
 		!resolveGraphPath(
 			root,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		) && !resolveSharedInstanceGraphPath(source, state.graph, state.currentComponentName)
 	);
 }
@@ -717,8 +717,8 @@ function readsAsyncComputed(source: string, state: WalkState): boolean {
 	return (
 		resolveGraphPath(
 			source,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 		)?.binding.asyncCapable === true
 	);
 }
@@ -747,8 +747,8 @@ function refuseUnroutedExpression(expression: AnyNode, target: string, state: Wa
 	});
 	if (owned) return false;
 	const scope = {
-		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId),
-		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 	};
 	if (!readsUnroutedGraphCell(expression, state, scope, TEMPLATE_READ_OPTIONS, true))
 		return false;
@@ -1752,6 +1752,7 @@ function collectAttribute(
 					: [];
 				state.graph.behaviors.push({
 					hostNodeId,
+					...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
 					...parts,
 					...(catchResets.length > 0 ? { catchResets } : {}),
 					...(state.currentKeyedRepeatScopeIds.length > 0
@@ -2022,8 +2023,8 @@ function rendersStyleValue(value: AnyNode, state: WalkState): boolean {
 			value,
 			state,
 			{
-				bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId),
-				aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId),
+				bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+				aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
 			},
 			TEMPLATE_READ_OPTIONS,
 			true,

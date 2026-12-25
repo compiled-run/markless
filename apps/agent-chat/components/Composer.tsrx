@@ -1,11 +1,13 @@
 import { computed, element } from '@markless/core';
 import { DEFAULT_RUNTIME_MODE } from '@t3tools/contracts';
 import { navigate } from '@markless/router';
+import SetupIcon from './SetupIcon.tsrx';
 import { agentChat } from '../lib/agent-chat.tsrx';
-import { threadPath } from '../lib/t3-client.ts';
+import { newThreadPath, threadPath } from '../lib/t3-client.ts';
 import { accessOf } from '../lib/access-modes.ts';
 import { watchMessageBox } from '../lib/focus.ts';
 import { escapeIsTaken, watchEscape } from '../lib/escape.ts';
+import { cloning } from '../lib/cloning.tsrx';
 import { commentsOf, diffPanel } from '../lib/diff-panel.tsrx';
 import { commentLabel } from '../lib/line-comments.ts';
 import { chosenModel, pickedModel } from '../lib/models.ts';
@@ -22,6 +24,7 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 	const chat = agentChat();
 	const diff = diffPanel();
 	const drawer = terminals();
+	const clone = cloning();
 	const message = element<HTMLTextAreaElement>();
 	const draftKey = computed(() => (inThread ? chat.threadId : `new:${projectParam}`));
 	const question = computed(() => (inThread ? chat.question : null));
@@ -32,7 +35,8 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 	const comments = computed(() => (inThread ? commentsOf(diff.comments, chat.threadId) : []));
 	const quotes = computed(() => (inThread ? quotesOf(drawer.quotes, chat.threadId) : []));
 	const extras = computed(() => comments.length + quotes.length);
-	const sendable = computed(() => model !== null && chat.connection === 'live' && chat.send !== 'sending' && (text.trim() !== '' || extras > 0));
+	const isCloning = computed(() => !inThread && clone.view.phase !== 'none');
+	const sendable = computed(() => !isCloning && model !== null && chat.connection === 'live' && chat.send !== 'sending' && (text.trim() !== '' || extras > 0));
 	const showStop = computed(() => inThread && chat.stoppable && (question !== null || (text.trim() === '' && extras === 0)));
 
 	<form
@@ -62,10 +66,16 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 				return;
 			}
 			if (!model) return;
-			await chat.startThread(projectParam || (chat.projects[0]?.id ?? ''), model, sent, access);
-			if (chat.send !== 'sent') return;
+			const project = projectParam || chat.homeProject;
+			await chat.startThread(project, model, sent, access);
+			const begun = chat.sentThreadId;
+			if (begun === '') return;
 			chat.writeDraft(key, '');
-			navigate(threadPath(chat.sentThreadId));
+			navigate(threadPath(begun));
+			await chat.threadStarted(project);
+			if (chat.send !== 'failed') return;
+			if (draftOf(chat.drafts, key) === '') chat.writeDraft(key, sent);
+			if (chat.threadId === begun) navigate(projectParam === '' ? '/' : newThreadPath(projectParam));
 		}}
 		onDocumentKeyDown={(event) => {
 			if (event.key !== 'Escape' || event.repeat || !inThread || !chat.stoppable) return;
@@ -163,11 +173,16 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 				} @else if (!showStop) {
 					<button
 						type="submit"
-						aria-label="Send"
+						aria-label={chat.send === 'sending' ? 'Submitting message' : 'Send'}
+						aria-busy={chat.send === 'sending' ? 'true' : undefined}
 						disabled={!sendable}
 						class="relative flex size-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-phone-primary text-white transition-all duration-150 disabled:cursor-default disabled:bg-foreground/12 disabled:text-muted-foreground md:size-8 md:bg-message-action md:shadow-xs md:hover:scale-105 md:hover:bg-message-action-hover md:disabled:bg-foreground/12 md:disabled:hover:scale-100"
 					>
-						<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						@if (chat.send === 'sending') {
+							<SetupIcon status="running" />
+						} @else {
+							<svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						}
 					</button>
 				}
 				@if (showStop) {
@@ -184,8 +199,5 @@ export default function Composer({ projectParam, inThread }: { readonly projectP
 				}
 			</div>
 		</div>
-		@if (chat.sendError || chat.threadError) {
-			<p role="alert" class="mt-2 px-2 text-sm text-red-700">{chat.sendError || chat.threadError}</p>
-		}
 	</form>
 }

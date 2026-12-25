@@ -7,20 +7,35 @@ export function isAtEnd(box: HTMLElement): boolean {
 	return box.scrollHeight - box.clientHeight - box.scrollTop <= END_BAND;
 }
 
-const lastTop = new WeakMap<HTMLElement, number>();
+interface Seen {
+	readonly top: number;
+	readonly height: number;
+}
+const lastSeen = new WeakMap<HTMLElement, Seen>();
+const lastInput = new WeakMap<HTMLElement, number>();
+
+// A scroll this long after a wheel turn, a touch, a press or a key is still the reader's.
+const INPUT_LASTS = 1000;
+const INPUTS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+
+function see(box: HTMLElement): void {
+	lastSeen.set(box, { top: box.scrollTop, height: box.scrollHeight });
+}
 
 export function toEnd(box: HTMLElement | undefined): void {
 	if (!box) return;
 	box.scrollTo({ top: box.scrollHeight });
-	lastTop.set(box, box.scrollTop);
+	see(box);
 }
 
-/** What a scroll event means: a conversation that grew before the event came is not a reader leaving, only a move upwards is. */
-export function whereReaderWent(box: HTMLElement): 'end' | 'away' | 'nowhere' {
-	const from = lastTop.get(box) ?? 0;
-	lastTop.set(box, box.scrollTop);
+/** What a scroll event means: only a move upwards is a reader leaving, and not one the browser made because the conversation changed its height. */
+export function whereReaderWent(box: HTMLElement, now = performance.now()): 'end' | 'away' | 'nowhere' {
+	const from = lastSeen.get(box) ?? { top: 0, height: box.scrollHeight };
+	see(box);
 	if (isAtEnd(box)) return 'end';
-	return box.scrollTop < from ? 'away' : 'nowhere';
+	if (box.scrollTop >= from.top) return 'nowhere';
+	const isReader = now - (lastInput.get(box) ?? -INPUT_LASTS) < INPUT_LASTS;
+	return isReader || box.scrollHeight === from.height ? 'away' : 'nowhere';
 }
 
 /** Runs whenever the conversation or its window changes size, before that is painted. */
@@ -30,5 +45,10 @@ export function followEnd(box: HTMLElement, list: HTMLElement, isFollowing: () =
 	});
 	sizes.observe(list);
 	sizes.observe(box);
-	return () => sizes.disconnect();
+	const touched = () => lastInput.set(box, performance.now());
+	for (const input of INPUTS) box.addEventListener(input, touched, { passive: true });
+	return () => {
+		sizes.disconnect();
+		for (const input of INPUTS) box.removeEventListener(input, touched);
+	};
 }

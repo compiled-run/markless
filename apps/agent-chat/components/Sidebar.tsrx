@@ -13,8 +13,8 @@ export default function Sidebar({ home, threadId, projectId }: { readonly home: 
 	const chat = agentChat();
 	let query = state('');
 	const rows = computed(() => threadRows(chat.threads, chat.catalog.providers, query));
-	const note = computed(() => threadListNote(rows.length, chat.projects.length, chat.connection, query));
-	const failure = computed(() => (chat.connection === 'failed' ? chat.connectionError : ''));
+	const note = computed(() => (chat.trouble !== '' && rows.length === 0 ? '' : threadListNote(rows.length, chat.projects.length, chat.connection, query)));
+	const failure = computed(() => (chat.connection === 'failed' ? chat.connectionError : chat.trouble));
 
 	<aside
 		data-sidebar

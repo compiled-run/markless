@@ -23,6 +23,7 @@ T3 Code is MIT licensed: `vendor/t3code/LICENSE`. Notices for the npm packages t
 - `journey/phone-proof.ts`: plays the phone journey on the iOS simulator and the Android emulator through `pnpm --filter @markless/mobile proof`: it writes the filled journey beside the app as `expected.json` with its `flow.yaml` for the run, forwards the server's port to the emulator (`adb reverse`), and removes both files afterwards (`--simulator`, `--avd`, `--port`, `--report`).
 - The thread timeline is its own scroll box and follows its end as T3 Code's does: it opens at the end, a thread view that arrives while the reader is within 40 px of the end scrolls it into view, scrolling away stops that, and sending follows again.
 - `journey/web.ts`: starts a T3 Code server with the free `devReplay` agent and drives this app and T3's own web app side by side.
+- `journey/changes.ts`, `git.ts`, `keys.ts`, `terminal.ts`, `projects.ts`, `worktrees.ts`: one area each, against a server and throwaway folders of their own.
 
 ## Run
 

@@ -1,6 +1,6 @@
 // One T3 Code server with the devReplay agent, T3's own web app and agent-chat's dev server, all on scratch data and free ports.
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -78,6 +78,14 @@ async function waitForHttp(url: string): Promise<void> {
 	throw new Error(`${url} never answered`);
 }
 
+/** The script T3 runs in each new worktree: a setting of the server, which reads the file again when it changes. */
+export function writeSetupScript(base: string, command: string): void {
+	const file = join(base, 'userdata/settings.json');
+	const settings = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+	writeFileSync(`${file}.new`, JSON.stringify({ ...settings, defaultProjectScripts: command === '' ? [] : [{ id: 'prepare', name: 'Prepare', icon: 'configure', runOnWorktreeCreate: true, command }] }));
+	renameSync(`${file}.new`, file);
+}
+
 export async function startStack(options: { readonly t3: string; readonly keep: boolean; readonly isRepository?: boolean }) {
 	const scratch = mkdtempSync(join(tmpdir(), 'agent-chat-t3-'));
 	const home = join(scratch, 'home');
@@ -148,6 +156,7 @@ export async function startStack(options: { readonly t3: string; readonly keep: 
 		t3ThreadUrl: (threadId: string) => `${t3Origin}/${environment.environmentId}/${encodeURIComponent(threadId)}`,
 		seed,
 		mintToken,
+		setupScript: (command: string) => writeSetupScript(base, command),
 		async stop() {
 			await Promise.all(stopChildren());
 			if (options.keep) console.log(`kept ${scratch}`);

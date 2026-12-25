@@ -5,8 +5,6 @@ High-level product contract and index. Use this as the entry point before loadin
 **Original title:** Markless TSRX Framework — Design
 
 **Date:** 2026-06-12
-**Status:** Approved direction; production implementation started. See
-`../state.md` for current worktree progress.
 **Tagline:** A resumable UI framework for async-first apps.
 **Package:** `@markless/core`
 
@@ -146,11 +144,6 @@ Protocol and payload contract types live with serializer until implementation
 tests prove a separate public protocol package is needed; until then, do not
 document or rely on deep package APIs as public framework surface.
 
-The proof implementation lives under `poc/packages/*` and proof fixtures live
-under `poc/fixtures/proofs/*`. That POC tree is executable evidence that the
-design is possible, but it is not the production source tree. Real framework
-implementation begins in root `packages/*` using the same boundaries.
-
 Initial internal production package map:
 
 - `packages/core` — main authoring package for `@markless/core`;
@@ -262,10 +255,8 @@ that is a framework bug.
 - [Runtime Render/Resume](./06-runtime-resumer.md)
 - [Diagnostics](./07-diagnostics.md)
 - [Deferred Decisions](./08-deferred-decisions.md)
-- [Compiler Module Split Plan](./09-compiler-module-split-plan.md)
 - [Render Architecture](./10-render-architecture.md)
 - [Platform Organization](./11-platform-organization.md)
 - [Static Assets](./15-static-assets.md) (draft for owner review)
-- [Archived design thread](./archive/design-thread.md)
 
-The split files are the implementation-facing specs. The archive preserves the design conversation as a single document for historical context.
+The split files are the implementation-facing specs.

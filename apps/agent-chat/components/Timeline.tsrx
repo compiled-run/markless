@@ -1,8 +1,13 @@
 import { element } from '@markless/core';
 import ApprovalCard from './ApprovalCard.tsrx';
+import BackgroundSetup from './BackgroundSetup.tsrx';
 import CopyButton from './CopyButton.tsrx';
 import Elapsed from './Elapsed.tsrx';
+import JustSent from './JustSent.tsrx';
 import Markdown from './Markdown.tsrx';
+import GivenAnswers from './GivenAnswers.tsrx';
+import RetrySetup from './RetrySetup.tsrx';
+import SetupCard from './SetupCard.tsrx';
 import StepIcon from './StepIcon.tsrx';
 import { agentChat } from '../lib/agent-chat.tsrx';
 import { followEnd, toEnd, whereReaderWent } from '../lib/follow.ts';
@@ -60,6 +65,12 @@ export default function Timeline() @{
 							}
 						</div>
 					}
+					@case 'footer': {
+						<div data-role="footer" class="message-actions mt-0.5 mb-4 px-1">
+							<CopyButton label="Copy message" text={entry.text} />
+							<p class="text-xs text-muted-foreground tabular-nums">{entry.time}</p>
+						</div>
+					}
 					@case 'fold': {
 						<div class="mb-1.5 border-b border-phone-border pt-1 pb-2 md:border-border/60 md:pe-0.5">
 							<button
@@ -75,18 +86,47 @@ export default function Timeline() @{
 					}
 					@case 'working': {
 						<div data-role="working" class="mb-1.5 border-b border-phone-border pt-1 pb-2 md:border-border/60">
-							<p class="flex h-6 items-baseline px-1 text-sm leading-relaxed font-medium text-phone-muted tabular-nums md:font-normal md:text-muted-foreground"><span class="whitespace-pre">Working for </span><Elapsed since={entry.since} /></p>
+							<div class="flex h-6 items-baseline px-1 text-sm leading-relaxed font-medium text-phone-muted tabular-nums md:font-normal md:text-muted-foreground">
+								@if (entry.setup === 'making') {
+									<span data-live="true" class="work-label">Setting up worktree…</span>
+								} @else {
+									<><span class="whitespace-pre">Working for </span><Elapsed since={entry.since} /></>
+								}
+								@if (entry.setup === 'behind') {
+									<BackgroundSetup />
+								}
+							</div>
 						</div>
+					}
+					@case 'setup': {
+						<SetupCard />
 					}
 					@case 'thoughts': {
 						<div class="ms-7 max-h-96 overflow-auto px-0.5 pt-1 pb-3 text-sm leading-relaxed whitespace-pre-wrap text-phone-muted select-text md:text-muted-foreground">{entry.text}</div>
 					}
+					@case 'problem': {
+						<div class="work-step">
+							<p data-notice={entry.isNotice ? 'true' : 'false'} class="work-line">
+								<span data-failed={entry.isFailed ? 'true' : 'false'} class="work-icon"><StepIcon icon={entry.icon} /></span>
+								<span data-role="step" class={entry.isFailed ? 'min-w-0 font-medium [overflow-wrap:anywhere] text-diff-deletion' : 'min-w-0 font-medium [overflow-wrap:anywhere]'}>{entry.text}</span>
+							</p>
+							@if (entry.reason !== '') {
+								<p class="ms-8 py-1 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground/80">{entry.reason}</p>
+							}
+							@if (entry.retry !== '') {
+								<RetrySetup of={entry.retry} />
+							}
+						</div>
+					}
 					@case 'line': {
 						<div class="work-step">
-							<p class="work-line">
+							<p data-notice={entry.isNotice ? 'true' : 'false'} class="work-line">
 								<span role={entry.isFailed ? 'img' : undefined} aria-label={entry.isFailed ? 'Tool call failed' : undefined} data-failed={entry.isFailed ? 'true' : 'false'} class="work-icon"><StepIcon icon={entry.icon} /></span>
-								<span data-role="step" data-live={entry.streaming ? 'true' : 'false'} class="work-label">{entry.text}</span>
+								<span data-role="step" data-live={entry.streaming ? 'true' : 'false'} class="work-label">{entry.text}<span class="whitespace-pre-wrap opacity-70 empty:hidden">{entry.aside}</span></span>
 							</p>
+							@if (entry.retry !== '') {
+								<RetrySetup of={entry.retry} />
+							}
 						</div>
 					}
 					@default: {
@@ -97,12 +137,15 @@ export default function Timeline() @{
 									<span class="line-clamp-4 min-w-0 flex-1">{entry.thought}</span>
 								</p>
 							}
-							<button type="button" aria-expanded={entry.expanded ? 'true' : 'false'} onClick={() => chat.toggleRow(entry.opens)} class="work-line group cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset">
+							<button type="button" aria-expanded={entry.expanded ? 'true' : 'false'} onClick={() => chat.toggleRow(entry.opens)} data-notice={entry.isNotice ? 'true' : 'false'} class="work-line group cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-inset">
 								<span role={entry.isFailed ? 'img' : undefined} aria-label={entry.isFailed ? 'Tool call failed' : undefined} data-failed={entry.isFailed ? 'true' : 'false'} class="work-icon"><StepIcon icon={entry.icon} /></span>
 								<span data-role="step" data-live={entry.streaming ? 'true' : 'false'} class="work-label">{entry.text}</span>
+								<span data-role="answer" data-open={entry.expanded ? 'true' : 'false'} class="work-answer">{entry.answer}</span>
 								<svg class="size-3 shrink-0 text-icon-muted opacity-0 transition group-hover:opacity-70 group-focus-visible:opacity-70 group-aria-expanded:rotate-90 group-aria-expanded:opacity-70 pointer-coarse:opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
 							</button>
-							@if (entry.detail) {
+							@if (entry.detail && entry.detail.kind === 'answers') {
+								<GivenAnswers answers={entry.detail.answers} />
+							} @else if (entry.detail) {
 								<div data-role="step-detail" class="ms-1 mt-0.5 mb-1.5 space-y-1.5 ps-6 pb-2 font-mono text-2xs leading-relaxed break-words whitespace-pre-wrap select-text">
 									@if (entry.detail.kind === 'command') {
 										<>
@@ -138,6 +181,9 @@ export default function Timeline() @{
 			<li data-kind="approval" class="list-none"><ApprovalCard id={approval.id} /></li>
 		}
 	</ol>
+	@if (chat.leaving) {
+		<div class="just-sent conversation-column mx-auto w-full max-w-(--chat-content-max-width)"><JustSent /></div>
+	}
 	@if (chat.sync.phase !== 'none') {
 		<p role={chat.sync.phase === 'failed' || chat.sync.phase === 'lost' ? 'alert' : 'status'} data-kind="sync" class="sync-line conversation-column mx-auto w-full max-w-(--chat-content-max-width)">{chat.sync.text}</p>
 	}

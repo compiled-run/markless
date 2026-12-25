@@ -1,7 +1,7 @@
-import type { WorkEntryIconName } from '@t3tools/client-runtime/work-log/entry-icon';
+import type { TimelineEntry } from '../lib/timeline.ts';
 
 // Lucide's drawings (ISC) for the kinds of step T3's work log names.
-export default function StepIcon({ icon }: { readonly icon: WorkEntryIconName }) @{
+export default function StepIcon({ icon }: { readonly icon: TimelineEntry['icon'] }) @{
 	<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 		@switch (icon) {
 			@case 'bot': {
@@ -21,6 +21,9 @@ export default function StepIcon({ icon }: { readonly icon: WorkEntryIconName })
 			}
 			@case 'circle-alert': {
 				<path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 8v4M12 16h.01" />
+			}
+			@case 'circle-stop': {
+				<path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M10 9h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1" />
 			}
 			@case 'computer': {
 				<path d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 21h8M12 17v4" />

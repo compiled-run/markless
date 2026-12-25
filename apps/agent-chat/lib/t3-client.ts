@@ -12,20 +12,24 @@ import {
 	PrimaryConnectionTarget,
 	Wakeups,
 } from '@t3tools/client-runtime/connection';
+import { thrownErrorMessage } from '@t3tools/client-runtime/errors';
 import { fetchRemoteEnvironmentDescriptor } from '@t3tools/client-runtime/environment';
 import { layerRemoteHttpClient, makeEnvironmentHttpApiClient } from '@t3tools/client-runtime/rpc';
 import * as ClientState from '@t3tools/client-runtime/state/client-state';
 import { createEnvironmentCatalogAtoms, enabledEnvironmentIds } from '@t3tools/client-runtime/state/connections';
 import { turnItemDetailRevision, turnItemNeedsDetailFetch } from '@t3tools/client-runtime/work-log/item-detail';
 import { toServerClock } from '@t3tools/client-runtime/clock';
+import { type HeldWorktreeSetup, holdWorktreeSetupSnapshot, resolveVisibleWorktreeSetup, worktreeSetupAgentStarted } from '@t3tools/client-runtime/worktree-setup';
 import { createThreadFeedCache } from '@t3tools/client-runtime/work-log/thread-feed';
 import { createOrchestrationEnvironmentAtoms } from '@t3tools/client-runtime/state/orchestration';
 import { createEnvironmentSessionAtoms } from '@t3tools/client-runtime/state/session';
 import { resolveThreadProviderStack, scopeThreadShell } from '@t3tools/client-runtime/state/models';
 import { createEnvironmentProjectAtoms, createProjectEnvironmentAtoms, isScratchProject } from '@t3tools/client-runtime/state/projects';
-import { runAtomCommand, selectEnvironmentQueryData } from '@t3tools/client-runtime/state/runtime';
+import { runAtomCommand, selectEnvironmentQueryData, squashAtomCommandFailure } from '@t3tools/client-runtime/state/runtime';
+import { createFilesystemEnvironmentAtoms } from '@t3tools/client-runtime/state/filesystem';
 import { createInboxReturnTracker } from '@t3tools/client-runtime/state/thread-inbox';
 import { partitionThreadList } from '@t3tools/client-runtime/state/thread-list';
+import { getThreadSortTimestamp } from '@t3tools/client-runtime/state/thread-sort';
 import { appThreadOpens } from '@t3tools/client-runtime/state/thread-search';
 import { createThreadVisitTracker } from '@t3tools/client-runtime/state/thread-visits';
 import { createReviewEnvironmentAtoms } from '@t3tools/client-runtime/state/review';
@@ -42,19 +46,18 @@ import {
 	createEnvironmentThreadStateAtoms,
 	createThreadEnvironmentAtoms,
 	createThreadFamilyAtoms,
+	type EnvironmentThreadState,
 	ThreadHistoryController,
 	threadErrorText,
 } from '@t3tools/client-runtime/state/threads';
 import {
 	AuthSettingsWriteScope,
-	CommandId,
 	DEFAULT_PROVIDER_INTERACTION_MODE,
 	type EnvironmentId,
 	type EnvironmentMachineKind,
 	MessageId,
 	type OrchestrationV2ThreadProjection,
 	type OrchestrationV2TurnItem,
-	ProjectId,
 	ProviderInstanceId,
 	resolveEnvironmentMachineKind,
 	type RunId,
@@ -64,6 +67,7 @@ import {
 } from '@t3tools/contracts';
 import { RelayWebClientId } from '@t3tools/contracts/relay';
 import * as Context from 'effect/Context';
+import * as DateTime from 'effect/DateTime';
 import * as Digest from 'effect/crypto/Digest';
 import * as SecureRandom from 'effect/crypto/SecureRandom';
 import * as Effect from 'effect/Effect';
@@ -81,9 +85,13 @@ import { quoteRecord, type TerminalQuote, withQuotes } from './terminal-quotes.t
 import { codeReader } from './code-blocks.ts';
 import { markdownReader } from './markdown.ts';
 import type { ModelChoice, ProviderRow } from './models.ts';
+import { type Problem, runProblem } from './problem.ts';
 import { pendingWork, type PendingWork } from './requests.ts';
-import { arrivals, isDelivered, sentComments, type SentMessage, type TimelineEntry, timelineOf } from './timeline.ts';
+import { arrivals, hasBegun, isDelivered, sentComments, type SentMessage, type TimelineEntry, timelineOf } from './timeline.ts';
 import { later } from './later.ts';
+import type { SendPlace } from './new-place.ts';
+import { isStillStarting, startingState, type StartingThread } from './starting-thread.ts';
+import { type SetupView, setupView } from './worktree-setup.ts';
 import { markTime, threadMark, type ThreadMark } from './thread-mark.ts';
 
 // T3's client writes its errors through this library and throws, unseen, before it is set up.
@@ -295,7 +303,23 @@ function makeT3Client(origin: string) {
 	const registry = AtomRegistry.make();
 	const catalog = createEnvironmentCatalogAtoms(runtime);
 	const shell = createEnvironmentShellAtoms(runtime);
-	const threadState = createEnvironmentThreadStateAtoms(runtime);
+	const servedThreads = createEnvironmentThreadStateAtoms(runtime);
+	const startedHere = new Map<ThreadId, Atom.Atom<AsyncResult.AsyncResult<EnvironmentThreadState, unknown>>>();
+	const threadState = {
+		stateAtom: (environmentId: EnvironmentId, threadId: ThreadId): Atom.Atom<AsyncResult.AsyncResult<EnvironmentThreadState, unknown>> =>
+			startedHere.get(threadId) ?? servedThreads.stateAtom(environmentId, threadId),
+	};
+	/** Shows a thread before the server has it; `known` hands over to the server's own copy as soon as that arrives. */
+	const beginThread = (environmentId: EnvironmentId, thread: StartingThread) => {
+		const isKnown = Atom.keepAlive(Atom.make(false));
+		const begun = AsyncResult.success(startingState(thread));
+		startedHere.set(thread.id, Atom.make((get) => {
+			if (!get(isKnown)) return begun;
+			const served = get(servedThreads.stateAtom(environmentId, thread.id));
+			return served._tag === 'Success' && !isStillStarting(served.value) ? served : begun;
+		}));
+		return { known: () => registry.set(isKnown, true), refused: () => startedHere.delete(thread.id) };
+	};
 	const families = createThreadFamilyAtoms(runtime, shell.stateAtom);
 	const orchestration = createOrchestrationEnvironmentAtoms(runtime, { shellState: shell.stateValueAtom });
 	const commands = createThreadEnvironmentAtoms(runtime, families.snapshotAtom, shell.commandHistoryAtom);
@@ -332,6 +356,7 @@ function makeT3Client(origin: string) {
 	const vcs = createVcsEnvironmentAtoms(runtime);
 	const gitActions = createVcsActionManager(runtime);
 	const sourceControl = createSourceControlEnvironmentAtoms(runtime);
+	const filesystem = createFilesystemEnvironmentAtoms(runtime);
 	/** Reads a folder's status again when its reader comes back to the window from another app. */
 	const statusOnReturn = createVcsStatusRevalidationAtomFamily({
 		refreshStatus: vcs.refreshStatus,
@@ -339,7 +364,7 @@ function makeT3Client(origin: string) {
 		subscribeWake: onReturn,
 		wakeDebounceMs: 250,
 	});
-	return { runtime, registry, catalog, shell, threadState, commands, orchestration, session, server, review, vcs, gitActions, sourceControl, statusOnReturn, projects, visits };
+	return { runtime, registry, catalog, shell, threadState, beginThread, commands, orchestration, session, server, review, vcs, gitActions, sourceControl, filesystem, statusOnReturn, projects, visits };
 }
 
 type T3Client = ReturnType<typeof makeT3Client>;
@@ -428,7 +453,7 @@ export async function exchangePairingToken(origin: string, token: string): Promi
 		const result = await Effect.runPromise(exchange);
 		return { authenticated: result.authenticated, error: '' };
 	} catch (error) {
-		return { authenticated: false, error: messageOf(error) };
+		return { authenticated: false, error: /invalid_credential/.test(messageOf(error)) ? 'Invalid pairing token. Check the token and try again.' : messageOf(error) };
 	}
 }
 
@@ -442,6 +467,20 @@ export interface ShellView {
 	readonly machine: EnvironmentMachineKind;
 	/** The server keeps a folder for threads without a project. */
 	readonly offersScratch: boolean;
+}
+
+export function isScratchFolder(project: Parameters<typeof isScratchProject>[0], config: { readonly scratchWorkspaceRoot?: string | null } | null): boolean {
+	return isScratchProject(project, config?.scratchWorkspaceRoot ?? null);
+}
+
+/** T3's order: the project someone last wrote in comes first. */
+function byLastUse<T extends { readonly id: string; readonly title: string; readonly updatedAt: string }>(projects: readonly T[], threads: ReturnType<typeof scopeThreadShell>[]): T[] {
+	const lastUse = new Map<string, number>();
+	for (const thread of threads) {
+		if (thread.archivedAt === null) lastUse.set(thread.projectId, Math.max(lastUse.get(thread.projectId) ?? 0, getThreadSortTimestamp(thread, 'updated_at')));
+	}
+	const usedAt = (project: T) => lastUse.get(project.id) ?? Date.parse(project.updatedAt);
+	return [...projects].sort((a, b) => usedAt(b) - usedAt(a) || a.title.localeCompare(b.title));
 }
 
 const inboxReturns = createInboxReturnTracker();
@@ -484,8 +523,8 @@ export function watchShell(origin: string, onShell: (view: ShellView) => void): 
 			const snapshot = Option.getOrUndefined(value.snapshot);
 			const now = Date.now();
 			const scratchRoot = config?.scratchWorkspaceRoot ?? null;
-			const projects = (snapshot?.projects ?? []).map((project) => ({ id: project.id, title: project.title, isScratch: isScratchProject(project, scratchRoot) }));
 			const threads = (snapshot?.threads ?? []).map((thread) => scopeThreadShell(environmentId, thread));
+			const projects = byLastUse(snapshot?.projects ?? [], threads).map((project) => ({ id: project.id, title: project.title, isScratch: isScratchFolder(project, config) }));
 			shown = {
 				status: error !== '' ? 'failed' : value.status === 'live' ? 'live' : 'connecting',
 				error,
@@ -519,6 +558,7 @@ export function watchShell(origin: string, onShell: (view: ShellView) => void): 
 }
 
 export interface ThreadView extends PendingWork {
+	readonly problem: Problem;
 	readonly title: string;
 	readonly projectId: string;
 	/** The name of its own worktree; '' while it works in the project's folder. */
@@ -526,6 +566,8 @@ export interface ThreadView extends PendingWork {
 	readonly access: RuntimeMode;
 	readonly model: ModelChoice;
 	readonly timeline: TimelineEntry[];
+	/** The worktree being made for it, while there is something to tell. */
+	readonly setup: SetupView | null;
 }
 
 let openRuns: ReadonlySet<RunId> = new Set();
@@ -533,6 +575,10 @@ let openRuns: ReadonlySet<RunId> = new Set();
 let openRows: ReadonlySet<string> = new Set();
 /** A message on its way, shown at once; the server's own copy takes its place under the same id. */
 let sending: SentMessage | null = null;
+/** The thread whose worktree is being made for a message sent here, before the server lists it. */
+let settingUp = '';
+/** Why the thread begun last was refused; '' once the server has it. */
+let started: Promise<string> = Promise.resolve('');
 let reemit: () => void = () => {};
 let closeOpenThread: () => void = () => {};
 
@@ -571,9 +617,16 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 	const code = codeReader(() => reemit === emit && emit());
 	let latest: OrchestrationV2ThreadProjection | undefined;
 	let environment: EnvironmentId | undefined;
+	let heldSetup: HeldWorktreeSetup | null = null;
+	let isSetupFollowed = false;
 	const emit = () => {
 		if (latest === undefined || environment === undefined) return;
 		if (sending?.threadId === threadId && isDelivered(sending, latest)) sending = null;
+		const providers = registry.get(server.configValueAtom(environment))?.providers ?? [];
+		const clockAhead = toServerClock(environment, 0);
+		const userMessages = latest.visibleTurnItems.flatMap(({ item }) => (item.type === 'user_message' ? [{ id: item.messageId as string, createdAt: DateTime.formatIso(item.startedAt ?? item.updatedAt) }] : []));
+		if (sending?.threadId === threadId && !userMessages.some((message) => message.id === sending!.id)) userMessages.push({ id: sending.id, createdAt: new Date(sending.at + clockAhead).toISOString() });
+		const setup = resolveVisibleWorktreeSetup({ live: heldSetup?.snapshot ?? null, recorded: null, runs: latest.runs, userMessages });
 		onThread({
 			title: latest.thread.title,
 			projectId: latest.thread.projectId,
@@ -590,15 +643,19 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 				openRuns,
 				openRows,
 				sending: sending?.threadId === threadId ? sending : null,
-				providers: registry.get(server.configValueAtom(environment))?.providers ?? [],
+				setup,
+				isMakingWorktree: settingUp === threadId && sending?.threadId === threadId,
+				providers,
 				folder: threadFolder(origin, environment, threadId),
-				clockAhead: toServerClock(environment, 0),
+				clockAhead,
 				cache,
 				arrivals: arriving,
 				readMarkdown,
 				readTyped,
 				code,
 			}),
+			setup: setup === null ? null : setupView(setup, worktreeSetupAgentStarted(setup) && hasBegun(latest, providers), clockAhead, threadFolder(origin, environment, threadId) ?? ''),
+			problem: runProblem(latest),
 			...pendingWork(latest, mayRemember),
 		});
 	};
@@ -606,6 +663,16 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 	openRows = new Set();
 	reemit = emit;
 	stops.push(code.close);
+	const followSetup = (environmentId: EnvironmentId) => {
+		isSetupFollowed = true;
+		stops.push(registry.subscribe(vcs.worktreeSetup({ environmentId, input: { threadId: ThreadId.make(threadId) } }), (answer) => {
+			if (answer._tag !== 'Success') return;
+			const next = holdWorktreeSetupSnapshot(heldSetup, answer.value);
+			if (next === heldSetup) return;
+			heldSetup = next;
+			emit();
+		}, { immediate: true }));
+	};
 	const watch = (environmentId: EnvironmentId) => {
 		environment = environmentId;
 		stops.push(registry.mount(visits({ environmentId, threadId: ThreadId.make(threadId) })));
@@ -634,6 +701,7 @@ export function watchThread(origin: string, threadId: string, onThread: (view: T
 				const projection = Option.getOrUndefined(result.value.data);
 				if (projection === undefined) return;
 				latest = projection;
+				if (!isSetupFollowed && (settingUp === threadId || projection.thread.worktreePath !== null || projection.runs.some((run) => run.status === 'preparing'))) followSetup(environmentId);
 				for (const { item } of projection.visibleTurnItems) {
 					if (!turnItemNeedsDetailFetch(item) || requested.has(item.id)) continue;
 					requested.add(item.id);
@@ -768,47 +836,70 @@ export async function openScratch(origin: string): Promise<{ readonly projectId:
 	return opened._tag === 'Success' ? { projectId: opened.value.id, error: '' } : { projectId: '', error: 'Could not start without a project.' };
 }
 
+/** Begins a thread and shows it at once; `threadStarted` tells what the server made of it. */
 export async function startThread(input: {
 	readonly origin: string;
 	readonly projectId: string;
 	readonly model: ModelChoice;
 	readonly text: string;
 	readonly access: RuntimeMode;
+	readonly place: SendPlace;
 }): Promise<{ readonly threadId: string; readonly error: string }> {
-	const origin = input.origin;
-	const { registry, commands, environmentId } = await connectedClient(origin);
+	const { registry, commands, shell, beginThread, environmentId } = await connectedClient(input.origin);
+	const project = Option.getOrUndefined(registry.get(shell.stateValueAtom(environmentId)).snapshot)?.projects.find((each) => each.id === input.projectId);
+	if (project === undefined) return { threadId: '', error: 'The project is no longer there.' };
 	const threadId = ThreadId.make(randomUUID());
 	const mine: SentMessage = { threadId, id: randomUUID(), text: input.text, comments: [], hasContext: false, at: Date.now(), instanceId: input.model.instanceId };
 	const modelSelection = selectionOf(input.model);
-	const created = await runAtomCommand(registry, commands.create, {
-		environmentId,
-		input: {
-			commandId: CommandId.make(randomUUID()),
-			threadId,
-			projectId: ProjectId.make(input.projectId),
-			title: input.text.split('\n')[0]?.slice(0, 80) || 'New thread',
-			modelSelection,
-			runtimeMode: input.access,
-			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-			branch: null,
-			worktreePath: null,
-		},
-	});
-	if (created._tag !== 'Success') return { threadId: '', error: 'The server did not create the thread.' };
+	const title = input.text.split('\n')[0]?.slice(0, 80) || 'New thread';
+	const { branch, worktree, newWorktree } = input.place;
+	const begun = beginThread(environmentId, { id: threadId, projectId: project.id, title, modelSelection, access: input.access, branch, worktree, at: mine.at });
 	sending = mine;
-	const sent = await runAtomCommand(registry, commands.startTurn, {
+	settingUp = newWorktree === null ? '' : threadId;
+	const stopLooking = registry.subscribe(shell.stateValueAtom(environmentId), ({ snapshot }) => {
+		if (Option.getOrUndefined(snapshot)?.threads.some((thread) => thread.id === threadId)) begun.known();
+	});
+	started = runAtomCommand(registry, commands.startTurn, {
 		environmentId,
 		input: {
 			threadId,
 			message: { messageId: MessageId.make(mine.id), role: 'user', text: input.text, attachments: [] },
 			modelSelection,
+			titleSeed: title,
 			runtimeMode: input.access,
 			interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+			bootstrap: {
+				createThread: {
+					projectId: project.id,
+					title,
+					modelSelection,
+					runtimeMode: input.access,
+					interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+					branch,
+					worktreePath: worktree,
+					createdAt: new Date(mine.at).toISOString(),
+				},
+				...(newWorktree === null
+					? {}
+					: {
+							prepareWorktree: { projectCwd: project.workspaceRoot, baseBranch: newWorktree.base, ...(newWorktree.fromRemote ? { startFromOrigin: true } : {}) },
+							runSetupScript: true,
+						}),
+			},
 		},
-	});
-	if (sent._tag !== 'Success') {
+	}, { reportFailure: false }).then((sent) => {
+		stopLooking();
+		if (sent._tag === 'Success') {
+			begun.known();
+			return '';
+		}
+		begun.refused();
 		if (sending === mine) sending = null;
-		return { threadId, error: 'The server did not accept the message.' };
-	}
+		return thrownErrorMessage(squashAtomCommandFailure(sent)) ?? 'The server did not start the thread.';
+	});
 	return { threadId, error: '' };
+}
+
+export function threadStarted(): Promise<string> {
+	return started;
 }

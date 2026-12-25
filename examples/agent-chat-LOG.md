@@ -665,3 +665,48 @@ could not be reached. The menu now opens to the other side of the pointer when t
 Cmd+J pressed twice at once left the keyboard in the message box, because the size of a drawer hidden and shown within a frame never changes for its
 observer. The first fix brought the second: the keyboard went to the terminal's frame and not its input, as the view was not shown yet. Both are steps of
 the terminal journey now.
+
+### Projects and worktrees
+
+Adding a project (a clone, a folder on the machine, a new project), the banner while a clone runs, choosing between this checkout and a new worktree, the base
+branch, the approval of a project's setup commands, the setup card with its output, and the details of a thread that is not sent yet. The draft in the message
+box goes along when the project changes. The journey is journey/worktrees.ts.
+
+Different from T3 on purpose or for now: the Changes panel and the terminals cannot be opened before the first message; no "Open in Finder" and no "Add project
+script" in the details; no "Work locally" in the setup card; "New project" has no option to publish; Escape at the list of sources closes the dialog;
+"Setup Required" is a label until there are settings; the hosts have neutral icons; a clone reports on the page it belongs to only.
+
+### A new row kept an old drawing for good when its item changed while it was drawn (fixed)
+
+The working row said "Setting up worktree..." for as long as the agent ran, though the data said otherwise, and a reload put it right. A row that is built around a
+component takes a moment to draw. When its item changed in that moment, the row was placed with the old drawing and noted down as drawn from the new item, so
+every later comparison found nothing to do. It hits the first row of a kind most, while its code still loads. Example: row-moves-while-drawn.
+
+### The server read a field of a store's computed object as nothing (fixed)
+
+`@if (chat.problem.text !== '')`, with `problem` a computed object of a store, sent an empty red error bar with every page. In an expression the server handed
+over `problem` already read down to `.text`, and the expression then asked that for `.text` again. The browser's own code was right, and so is a plain
+`{chat.problem.text}`. Nothing said so. Example: store-computed-field-on-the-server.
+
+### A button two @if or @switch deep in a list row stops new rows from being drawn (open)
+
+A Retry button in an `@if` inside a `@switch` of the timeline row left the conversation empty after the next message, and nothing said so. One `@if` is fine, two are
+not. An inner list at that depth does the same. Both are components of their own now (RetrySetup, GivenAnswers). Example: button-two-ifs-deep-in-a-row.
+
+### An @if could not close around a component whose @switch matched nothing (fixed)
+
+A dialog with such a component could not go back. Example: switch-without-a-match.
+
+### The dev server took minutes to start a page with many imports (fixed)
+
+It walked the same imports again for each file that reached them. The note is in the examples' README.
+
+### On the dev server every page load asks for all of `@markless/ui` (open, dev only)
+
+`import { menu } from '@markless/ui'` loads the library's index, and in dev each component file there loads all its handlers: 2,093 requests for a page that uses a
+dozen components, 14 s on a busy machine before the thread list stands. The production build of the same page asks for 51.
+
+### This app's own fault: a new browser waited for ever on "Loading threads..."
+
+Every check paired first, so none met a browser without a session. The page now asks the server at once whether it knows the browser: if not, the pairing page
+opens; a pairing link (`/pair#token=...`) pairs by itself; and a server that does not answer is named above the list, also when it goes away later.

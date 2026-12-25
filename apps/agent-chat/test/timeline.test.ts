@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createThreadFeedCache } from '@t3tools/client-runtime/work-log/thread-feed';
-import type { OrchestrationV2ThreadProjection } from '@t3tools/contracts';
+import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE, type OrchestrationV2ThreadProjection } from '@t3tools/contracts';
 import * as DateTime from 'effect/DateTime';
 import { initializeGT } from 'gt-i18n';
 import { elapsed, elapsedShort } from '../lib/git-rules.ts';
@@ -46,13 +46,14 @@ const run = (status: string) => ({ id: 'run-1', ordinal: 1, status, userMessageI
 const live = [{ providerInstanceId: 'replay', status: 'ready', driver: 'replay', lastError: null }];
 const mine: SentMessage = { threadId: 'thread', id: 'message-1', text: 'Please', comments: [], hasContext: false, at: 7, instanceId: '' };
 
-function timeline(projection: OrchestrationV2ThreadProjection, over: { readonly sending?: SentMessage; readonly openRuns?: ReadonlySet<never>; readonly clockAhead?: number } = {}) {
+function timeline(projection: OrchestrationV2ThreadProjection, over: { readonly sending?: SentMessage; readonly openRuns?: ReadonlySet<never>; readonly openRows?: ReadonlySet<string>; readonly clockAhead?: number } = {}) {
 	return timelineOf({
 		projection,
 		details: new Map(),
 		openRuns: new Set(),
 		openRows: new Set(),
 		sending: null,
+		setup: null,
 		providers: [],
 		folder: FOLDER,
 		clockAhead: 0,
@@ -102,6 +103,22 @@ describe('a run', () => {
 	});
 });
 
+test('a stopped run says so on its own line, under the steps before it', () => {
+	const command = item('command', 'command_execution', { input: 'vp test run', output: '', exitCode: 0 });
+	const stop = item('stop', 'run_interrupt_result', { message: 'Stopped by user' });
+	const rows = timeline(thread([asked, edited, command, stop], [run('interrupted')]));
+	assert.deepEqual(rows.slice(-1).map((row) => [row.kind, row.text, row.aside, row.icon, row.opens]), [['line', 'Run interrupted', ' Stopped by user', 'circle-stop', '']]);
+	assert.equal(rows.filter((row) => /update/.test(row.text)).length, 0);
+});
+
+test('the time and copy button of an answer stand under the steps that followed it', () => {
+	const answer = item('answer', 'assistant_message', { messageId: 'answer', text: 'So far', streaming: false });
+	const command = item('command', 'command_execution', { input: 'vp test run', output: '', exitCode: 0 });
+	const stop = item('stop', 'run_interrupt_result', { message: 'Stopped by user' });
+	const rows = timeline(thread([asked, answer, command, stop], [run('interrupted')])).slice(1);
+	assert.deepEqual(rows.map((row) => [row.kind, row.kind === 'step' ? '' : row.text, row.time !== '']), [['assistant', 'So far', false], ['step', '', false], ['line', 'Run interrupted', false], ['footer', 'So far', true]]);
+});
+
 test('a task list says how far it is and the task at hand', () => {
 	const step = (status: 'completed' | 'pending') => ({ id: status, text: status, status });
 	assert.equal(todoLabel([step('completed'), step('pending')]), 'Tasks 1/2 · pending');
@@ -129,4 +146,34 @@ test('lines from a terminal are named in the message, not shown as a link', () =
 	const quote = { id: 'q', terminalId: 't', terminalLabel: 'Terminal 1', lineStart: 2, lineEnd: 3, text: 'out' };
 	const rows = timeline(thread([], []), { sending: { ...mine, text: withQuotes('Why?', [quote]), hasContext: true } });
 	assert.equal(rows[0]?.text, 'Terminal 1 lines 2-3\n\nWhy?');
+});
+
+test('a question that was answered shows the answer behind it, and both in full once opened', () => {
+	const options = [{ value: 'strict', label: 'Strict schemas' }, { value: 'free', label: 'UI flexibility' }];
+	const asked2 = item('question', 'user_input_request', {
+		requestId: 'request-1',
+		questions: [{ id: 'q', header: 'Fixture', question: 'Which one?', options, multiSelect: false }],
+		questionAnswer: { requestId: 'request-1', answers: { q: 'free' }, questionTextById: { q: 'Which one?' }, attachmentsByQuestionId: {} },
+	});
+	const find = (openRows: ReadonlySet<string>) => timeline(thread([asked, asked2], [run('running')], live), { openRows }).find((row) => row.answer !== '');
+	const closed = find(new Set());
+	assert.deepEqual([closed?.kind, closed?.text, closed?.answer, closed?.detail], ['step', 'Which one?', 'UI flexibility', null]);
+	assert.deepEqual(find(new Set([closed!.opens]))?.detail?.answers, [{ key: 'q', question: 'Which one?', text: 'UI flexibility' }]);
+});
+
+test('a worktree that could not be made says why, and its run can be tried again', () => {
+	const failure = { class: 'provider_error', code: ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE, message: 'fatal: invalid reference: nope' };
+	const error = item('error', 'error', { status: 'failed', title: 'Workspace preparation failed', failure });
+	const failed = { ...run('failed'), startedAt: null, workspacePreparation: { type: 'worktree' } };
+	const rows = (runs: readonly object[]) => timeline({ ...thread([asked, error], runs), turnItems: [error.item] } as never);
+	const row = rows([failed]).find((each) => each.kind === 'problem');
+	assert.deepEqual([row?.reason, row?.retry, row?.isFailed], ['fatal: invalid reference: nope', 'run-1', true]);
+	assert.equal(rows([{ ...failed, workspacePreparation: undefined }]).find((each) => each.kind === 'problem')?.retry, '');
+});
+
+test('a used-up limit is a notice that says when it ends, without a way to try again', () => {
+	const error = item('error', 'error', { status: 'failed', failure: { class: 'usage_limit', message: 'limit', resetAt: '2030-01-02T03:04:00Z' } });
+	const row = timeline(thread([asked, error], [run('failed')])).find((each) => each.kind === 'problem');
+	assert.match(row?.text ?? '', /^Usage limit reached\. Retry after .*2030.*\.$/);
+	assert.deepEqual([row?.isNotice, row?.isFailed, row?.reason, row?.retry], [true, false, '', '']);
 });

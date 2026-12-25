@@ -7,6 +7,7 @@ import Composer from '../../components/Composer.tsrx';
 import DefaultBranchDialog from '../../components/DefaultBranchDialog.tsrx';
 import DiffPanel from '../../components/DiffPanel.tsrx';
 import Messages from '../../components/Messages.tsrx';
+import ProblemBar from '../../components/ProblemBar.tsrx';
 import ProjectBadge from '../../components/ProjectBadge.tsrx';
 import PublishDialog from '../../components/PublishDialog.tsrx';
 import Sidebar from '../../components/Sidebar.tsrx';
@@ -87,9 +88,10 @@ export default function Thread({ params, url }: PageProps<{ threadId: string }>)
 					<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM9 10h6M12 13V7M9 17h6" /></svg>
 				</button>
 			</header>
-			<ThreadDetails threadId={params.threadId} />
+			<ThreadDetails threadId={params.threadId} isNew={false} />
 			<div class="relative flex min-h-0 flex-1 flex-col">
 			<Timeline />
+			<ProblemBar />
 			<div data-composer-lane class="conversation-lane pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-linear-to-b from-phone-screen/0 via-phone-screen/60 to-phone-screen/90 px-3 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] md:from-background/0 md:via-background/80 md:to-background md:px-12 md:pb-5">
 				<div class="pointer-events-auto">
 					<Composer projectParam="" inThread={true} />

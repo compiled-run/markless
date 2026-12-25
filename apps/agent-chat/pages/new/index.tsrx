@@ -7,8 +7,11 @@ import { agentChat } from '../../lib/agent-chat.tsrx';
 export default function NewThreadAnywhere({ url }: PageProps) @{
 	const chat = agentChat();
 
-	<div data-connection={chat.connection} attach={() => chat.connectShell(url.origin)} onIdle={() => {}}>
+	<div data-connection={chat.connection} attach={() => {
+		chat.openHome();
+		chat.connectShell(url.origin);
+	}} onIdle={() => {}}>
 		<Sidebar home={false} threadId="" projectId="" />
-		<NewThread projectParam="" home={false} />
+		<NewThread projectParam="" home={false} origin={url.origin} />
 	</div>
 }

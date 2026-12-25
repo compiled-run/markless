@@ -3,6 +3,7 @@ import { shared, state, storage } from '@markless/core';
 import { toaster } from '@markless/ui';
 import { withClosed } from './details-card.ts';
 import { withGit, startGit } from './git-desk.ts';
+import type { NewPlace } from './new-place.ts';
 import { type GitView, NO_GIT } from './git-session.ts';
 import { pickedFor } from './picked-comparison.ts';
 
@@ -16,12 +17,30 @@ export const git = shared(
 			...box,
 			closedCards,
 
+			/** The folder of a thread that is not sent yet; `onPick` keeps what is picked for it. */
+			watchNew(origin: string, projectId: string, picked: NewPlace | null, onPick: (place: NewPlace) => void) {
+				box.view = NO_GIT;
+				box.over = 'closed';
+				return startGit({
+					origin,
+					subject: { kind: 'new', projectId, picked, onPick },
+					baseRef: '',
+					hideWhitespace: false,
+					onView: (view) => {
+						box.view = view;
+					},
+					onProblem: (problem) => {
+						toasts.queue = toaster.say(toasts.queue, problem.title, { id: 'git', tone: 'error', description: problem.note, duration: Infinity });
+					},
+				});
+			},
+
 			watch(origin: string, threadId: string, hideWhitespace: boolean) {
 				box.view = NO_GIT;
 				box.over = 'closed';
 				return startGit({
 					origin,
-					threadId,
+					subject: { kind: 'thread', threadId },
 					baseRef: pickedFor(threadId).baseRef,
 					hideWhitespace,
 					onView: (view) => {
@@ -89,6 +108,12 @@ export const git = shared(
 			},
 			pickBranch(name: string) {
 				withGit((session) => session.pickBranch(name));
+			},
+			pickWorkspace(kind: 'local' | 'worktree' | 'previous') {
+				withGit((session) => session.pickWorkspace(kind));
+			},
+			startFromRemote(isRemote: boolean) {
+				withGit((session) => session.startFromRemote(isRemote));
 			},
 			compareWith(baseRef: string, hideWhitespace: boolean) {
 				withGit((session) => session.compareWith(baseRef, hideWhitespace));

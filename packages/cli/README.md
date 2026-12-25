@@ -41,4 +41,9 @@ Both flags do nothing when no enclosing workspace was found. Without
 that already matches a member declaration is left alone entirely: no question,
 no config change, and a normal workspace install.
 
+npm before 11.6 stops with an error on the first install of Vite+ in a workspace
+([npm/cli#9787](https://github.com/npm/cli/issues/9787)). There the CLI says so and runs
+that one install as `npx npm@11.21.3 install`. Your own npm works after it, as long as
+you keep `package-lock.json`. If you delete that file, run the same command again.
+
 See the repository for documentation: https://github.com/compiled-run/markless

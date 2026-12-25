@@ -121,6 +121,8 @@ export function isInTerminal(target: EventTarget | null | undefined): boolean {
 export interface TerminalsSession {
 	run(command: TerminalCommand): void;
 	activate(id: string): void;
+	/** Opens the drawer on one terminal, also one nobody here has shown yet. */
+	reveal(id: string): void;
 	askToClose(id: string): void;
 	answerClose(isConfirmed: boolean): void;
 	resizeDrawer(height: number): void;
@@ -414,6 +416,10 @@ export function openTerminals(origin: string, threadId: string, onView: (view: T
 		},
 		activate(terminalId) {
 			if (terminalId !== mine().layout.activeId) change(withActive(mine(), terminalId));
+			focusActive();
+		},
+		reveal(terminalId) {
+			change(mine().layout.ids.includes(terminalId) ? withOpen(withActive(mine(), terminalId), true) : withTerminal(mine(), terminalId, 'new'));
 			focusActive();
 		},
 		askToClose(terminalId) {

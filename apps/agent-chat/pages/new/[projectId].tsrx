@@ -8,6 +8,6 @@ export default function NewThreadPage({ params, url }: PageProps<{ projectId: st
 
 	<div data-connection={chat.connection} attach={() => chat.connectShell(url.origin)} onIdle={() => {}}>
 		<Sidebar home={false} threadId="" projectId={params.projectId} />
-		<NewThread projectParam={params.projectId} home={false} />
+		<NewThread projectParam={params.projectId} home={false} origin={url.origin} />
 	</div>
 }

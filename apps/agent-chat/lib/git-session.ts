@@ -1,11 +1,14 @@
 // The git side of the open thread's folder: what T3 reports about it, what is running, and what is being asked. After T3 Code's GitActionsControl.tsx and BranchToolbarBranchSelector.tsx (MIT).
-import { AuthSourceControlWriteScope, type GitActionProgressEvent, type GitStackedAction, sessionGrantsScope, ThreadId, type VcsRef, type VcsStatusResult } from '@t3tools/contracts';
+import { AuthSourceControlWriteScope, type GitActionProgressEvent, type GitStackedAction, sessionGrantsScope, ProjectId, T3_PROJECT_FILE_NAME, ThreadId, type VcsRef, type VcsStatusResult } from '@t3tools/contracts';
 import { gitCommandErrorDetail, thrownErrorMessage } from '@t3tools/client-runtime/errors';
 import { type AtomCommandResult, isAtomCommandInterrupted, runAtomCommand, selectEnvironmentQueryData, squashAtomCommandFailure } from '@t3tools/client-runtime/state/runtime';
 import { branchChangesStatusRevision, revisionedQuery } from '@t3tools/client-runtime/state/revisionedQuery';
 import { deriveThreadRuntime, threadRuntimeHasInterruptibleRun } from '@t3tools/client-runtime/state/thread-execution';
 import { requiresDefaultBranchConfirmation } from '@t3tools/client-runtime/state/vcs';
 import { deriveLocalBranchNameFromRemoteRef } from '@t3tools/shared/git';
+import { resolveNewThreadEnvMode, resolveProjectSettings } from '@t3tools/shared/projectSettings';
+import { parseT3ProjectFile } from '@t3tools/shared/t3ProjectFile';
+import * as DateTime from 'effect/DateTime';
 import * as Equal from 'effect/Equal';
 import * as Option from 'effect/Option';
 import { AsyncResult, Atom } from 'effect/reactivity';
@@ -26,7 +29,8 @@ import {
 	runningAction,
 	type RunningAction,
 } from './git-rules.ts';
-import { connectedClient, randomUUID } from './t3-client.ts';
+import { branchLabel, defaultBase, makesWorktree, type NewPlace, type NewPlaceView, NO_PLACE, previousWorktree } from './new-place.ts';
+import { connectedClient, isScratchFolder, randomUUID } from './t3-client.ts';
 
 export interface CommitFile {
 	readonly path: string;
@@ -67,6 +71,8 @@ export interface GitView {
 	readonly commit: CommitDraft;
 	readonly branches: readonly BranchRow[];
 	readonly branchesNote: string;
+	/** Where a thread not sent yet will work. */
+	readonly start: NewPlaceView;
 }
 
 const NO_COMMIT: CommitDraft = { branch: '', isDefaultBranch: false, message: '', phase: 'loading', failure: '', files: [], included: 0, additions: 0, deletions: 0 };
@@ -88,6 +94,7 @@ export const NO_GIT: GitView = {
 	commit: NO_COMMIT,
 	branches: [],
 	branchesNote: '',
+	start: NO_PLACE,
 };
 
 export interface Problem {
@@ -108,6 +115,8 @@ type Asking = { readonly kind: 'nothing' | 'commit' | 'publish' } | { readonly k
 
 const DONE_FOR = 10_000;
 const PAGE = 100;
+/** How long a message waits to hear what its folder is. */
+const START_WAIT = 5_000;
 
 function reasonOf(result: AtomCommandResult<unknown, unknown>): string {
 	if (result._tag !== 'Failure') return '';
@@ -136,24 +145,73 @@ export interface GitSession {
 	moreBranches(): void;
 	pickBranch(name: string): Promise<void>;
 	compareWith(baseRef: string, hideWhitespace: boolean): void;
+	pickWorkspace(kind: 'local' | 'worktree' | 'previous'): void;
+	startFromRemote(isRemote: boolean): void;
+	/** Where the new thread goes, once that is known. */
+	settledStart(): Promise<NewPlaceView>;
 	close(): void;
 }
 
+/** An open thread, or the one being written for a project, whose place is still a choice. */
+export type GitSubject =
+	| { readonly kind: 'thread'; readonly threadId: string }
+	| { readonly kind: 'new'; readonly projectId: string; readonly picked: NewPlace | null; readonly onPick: (place: NewPlace) => void };
+
 export async function openGit(
 	origin: string,
-	threadId: string,
+	subject: GitSubject,
 	start: { readonly baseRef: string; readonly hideWhitespace: boolean },
 	onView: (view: GitView) => void,
 	onProblem: (problem: Problem) => void,
 ): Promise<GitSession> {
-	const { registry, environmentId, shell, threadState, session, commands, review, vcs, gitActions, sourceControl, statusOnReturn } = await connectedClient(origin);
-	const id = ThreadId.make(threadId);
+	const { registry, environmentId, shell, threadState, session, commands, review, vcs, gitActions, sourceControl, statusOnReturn, server, projects } = await connectedClient(origin);
+	const id = subject.kind === 'thread' ? ThreadId.make(subject.threadId) : undefined;
+	const picks = Atom.make(subject.kind === 'new' ? subject.picked : null);
 	const comparison = Atom.make(start);
 	const wantsFiles = Atom.make(false);
 	const branchList = Atom.make<{ readonly typed: string; readonly cursors: readonly (number | undefined)[] } | null>(null);
 
+	// What a new thread gets without a pick: the server's settings, the project's own and its t3.json decide.
+	const choice = Atom.make((get): NewPlace | null => {
+		const picked = get(picks);
+		if (picked !== null || subject.kind === 'thread') return picked;
+		const config = get(server.configValueAtom(environmentId));
+		const snapshot = Option.getOrUndefined(get(shell.stateValueAtom(environmentId)).snapshot);
+		const project = snapshot?.projects.find((each) => each.id === subject.projectId);
+		if (config === null || project === undefined) return null;
+		const read = get(projects.readFile({ environmentId, input: { cwd: project.workspaceRoot, relativePath: T3_PROJECT_FILE_NAME, allowMissing: true } }));
+		if (read._tag === 'Initial') return null;
+		const file = selectEnvironmentQueryData(read);
+		const projectSettings = resolveProjectSettings(config.settings, project.id, project, file && file.exists !== false && !file.truncated ? parseT3ProjectFile(file.contents) : null);
+		const mode = resolveNewThreadEnvMode({
+			projectSettings,
+			workspaceRoot: project.workspaceRoot,
+			newProjectsRoot: config.newProjectsRoot,
+			projectHasThreads: snapshot!.threads.some((thread) => thread.projectId === project.id),
+		});
+		return { mode, branch: null, worktree: null, fromRemote: mode === 'worktree' && projectSettings.settings.newWorktreesStartFromOrigin };
+	}).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));
+
+	const newPlace = Atom.make((get) => {
+		if (subject.kind === 'thread') return null;
+		const snapshot = Option.getOrUndefined(get(shell.stateValueAtom(environmentId)).snapshot);
+		const project = snapshot?.projects.find((each) => each.id === subject.projectId);
+		const picked = get(choice);
+		if (project === undefined || picked === null) return null;
+		return {
+			project: project.workspaceRoot,
+			folder: project.title,
+			worktree: picked.worktree,
+			branch: picked.branch,
+			hasSession: false,
+			isWorking: false,
+			isScratch: isScratchFolder(project, get(server.configValueAtom(environmentId))),
+			previous: previousWorktree(snapshot!.threads.filter((thread) => thread.projectId === project.id && thread.archivedAt === null).map(({ branch, worktreePath, updatedAt }) => ({ branch, worktreePath, usedAt: DateTime.toEpochMillis(updatedAt) })), picked.worktree),
+		};
+	});
 	// A streaming answer changes the thread many times a second; only these parts matter here.
 	const place = Atom.make((get) => {
+		if (id === undefined) return get(newPlace);
 		const projection = AsyncResult.getOrElse(get(threadState.stateAtom(environmentId, id)), () => null);
 		const open = projection === null ? undefined : Option.getOrUndefined(projection.data);
 		const project = Option.getOrUndefined(get(shell.stateValueAtom(environmentId)).snapshot)?.projects.find((each) => each.id === open?.thread.projectId);
@@ -166,6 +224,8 @@ export async function openGit(
 			branch: open.thread.branch,
 			hasSession: runtime !== null,
 			isWorking: runtime?.status === 'running' || threadRuntimeHasInterruptibleRun(runtime),
+			isScratch: false,
+			previous: null,
 		};
 	}).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));
 	const checkout = Atom.make((get) => {
@@ -224,6 +284,13 @@ export async function openGit(
 		return { shown: shownRefs, isWaiting: pages.some((page) => page.waiting), hasFailed: pages.some((page) => page._tag === 'Failure') };
 	});
 
+	// A new worktree needs a base before its picker is opened.
+	const bases = Atom.make((get) => {
+		const target = get(checkout);
+		if (subject.kind === 'thread' || target === null || !get(statusAtom)?.isRepo) return null;
+		return get(vcs.listRefs({ environmentId, input: { cwd: target.cwd, limit: PAGE } }));
+	});
+
 	let asking: Asking = { kind: 'nothing' };
 	let message = '';
 	let excluded: ReadonlySet<string> = new Set();
@@ -244,7 +311,33 @@ export async function openGit(
 		refs: get(refsAtom),
 		typed: get(branchList)?.typed ?? '',
 		root: get(projectRoot),
+		start: get(choice),
+		bases: get(bases),
 	}));
+
+	const startOf = ({ at, read, status, start: chosen, bases: listed, refs }: Atom.Type<typeof facts>): NewPlaceView => {
+		if (at === null || chosen === null) return NO_PLACE;
+		const hasModes = status?.isRepo === true && !at.isScratch;
+		const known = listed === null ? [] : (selectEnvironmentQueryData(listed)?.refs ?? []);
+		const isNew = makesWorktree(chosen);
+		const base = isNew ? (chosen.branch ?? defaultBase(known)) : (status?.refName ?? chosen.branch ?? '');
+		const ref = [...known, ...(refs?.shown?.refs ?? [])].find((each) => each.name === base);
+		// Without an answer about the folder a worktree that was asked for must not turn into the project's own folder.
+		const isAnswered = status !== null || (read?._tag === 'Failure' && chosen.mode === 'local');
+		return {
+			isKnown: isAnswered && (!hasModes || !isNew || chosen.branch !== null || (listed !== null && listed._tag !== 'Initial')),
+			hasModes,
+			place: chosen,
+			base,
+			branchLabel: branchLabel(chosen, base, ref ? ref.isRemote === true : null),
+			previous: at.previous,
+		};
+	};
+	const choose = (next: NewPlace) => {
+		if (subject.kind !== 'new') return;
+		registry.set(picks, next);
+		subject.onPick(next);
+	};
 
 	const wouldInterrupt = (ref: VcsRef) => {
 		const { at, root } = registry.get(facts);
@@ -281,13 +374,16 @@ export async function openGit(
 		asking.kind === 'default-branch' ? (shownQuestion = defaultBranchQuestion(asking.request.action as Parameters<typeof defaultBranchQuestion>[0], asking.branch, asking.includesCommit, status)) : shownQuestion;
 
 	const show = () => {
-		const { at, read, status, action, preview, mayWrite: canWrite, refs, typed } = registry.get(facts);
+		const known = registry.get(facts);
+		const { at, read, status, action, preview, mayWrite: canWrite, refs, typed } = known;
+		const starts = startOf(known);
+		const isBase = subject.kind === 'new' && makesWorktree(starts.place);
 		const current = status?.refName ?? '';
 		if (picked?.isSettled && (current !== picked.instead || current === picked.branch)) picked = null;
 		const isBusy = action.isRunning && (action.operation === 'run_change_request' || action.operation === 'pull' || action.operation === 'publish_repository');
 		const quick = isInitializing ? ({ kind: 'hint', label: 'Initializing...', icon: 'commit', hint: '' } as const) : quickAction(status, isBusy);
 		const listed = refs?.shown?.refs ?? [];
-		const rows = refs === null ? [] : branchRows(listed, typed, at?.project ?? '', wouldInterrupt);
+		const rows = refs === null ? [] : branchRows(listed, typed, at?.project ?? '', wouldInterrupt, !isBase);
 		onView({
 			phase: status === null ? (read?._tag === 'Failure' ? 'repository' : 'loading') : status.isRepo ? 'repository' : 'plain',
 			folder: at?.folder ?? '',
@@ -318,6 +414,7 @@ export async function openGit(
 								: refs.shown.next !== null
 									? `Showing ${listed.length} of ${refs.shown.total} refs`
 									: '',
+			start: starts,
 		});
 	};
 
@@ -352,6 +449,11 @@ export async function openGit(
 	const follow = async (branch: string, worktreePath: string | null | undefined) => {
 		const at = registry.get(place);
 		if (at === null || (at.branch === branch && worktreePath === undefined)) return true;
+		if (id === undefined) {
+			const chosen = registry.get(choice);
+			if (chosen !== null) choose({ ...chosen, branch, worktree: worktreePath === undefined ? chosen.worktree : worktreePath, mode: (worktreePath ?? null) === null ? 'local' : 'worktree' });
+			return true;
+		}
 		const saved = await runAtomCommand(registry, commands.updateMetadata, {
 			environmentId,
 			input: worktreePath === undefined ? { threadId: id, branch, expectedBranch: at.branch } : { threadId: id, branch, worktreePath },
@@ -370,7 +472,7 @@ export async function openGit(
 			{
 				actionId: randomUUID(),
 				action: request.action,
-				threadId: id,
+				...(id === undefined ? {} : { threadId: id }),
 				...(request.message ? { commitMessage: request.message } : {}),
 				...(request.onNewBranch ? { featureBranch: true } : {}),
 				...(request.expectedBranch ? { expectedBranch: request.expectedBranch } : {}),
@@ -532,6 +634,11 @@ export async function openGit(
 			const { at, refs, root } = registry.get(facts);
 			if (at === null || (picked !== null && !picked.isSettled)) return;
 			const ref = refs?.shown?.refs.find((each) => each.name === name);
+			const chosen = registry.get(choice);
+			if (chosen !== null && makesWorktree(chosen)) {
+				if (ref) choose({ ...chosen, branch: ref.name });
+				return;
+			}
 			if (!ref) {
 				await changeBranch(name, 'Failed to create and switch ref.', async () => {
 					const made = await runAtomCommand(registry, vcs.createRef, { environmentId, input: { cwd: at.worktree ?? at.project, refName: name, switchRef: true } }, { reportFailure: false });
@@ -550,7 +657,7 @@ export async function openGit(
 					if (!isThere) claimed = { ...ref, worktreePath: null };
 				}
 				const next = branchTarget(claimed, at.project, root, at.worktree);
-				if (next.nextWorktree !== at.worktree && at.hasSession) await runAtomCommand(registry, commands.stopSession, { environmentId, input: { threadId: id } }, { reportFailure: false });
+				if (next.nextWorktree !== at.worktree && at.hasSession && id !== undefined) await runAtomCommand(registry, commands.stopSession, { environmentId, input: { threadId: id } }, { reportFailure: false });
 				if (next.isHeldElsewhere) return { branch: ref.name, worktree: next.nextWorktree };
 				const switched = await runAtomCommand(registry, vcs.switchRef, { environmentId, input: { cwd: next.checkoutFolder, refName: ref.name } }, { reportFailure: false });
 				return switched._tag === 'Success' ? { branch: switched.value.refName ?? local, worktree: next.nextWorktree } : switched;
@@ -558,6 +665,40 @@ export async function openGit(
 		},
 		compareWith(baseRef, hideWhitespace) {
 			registry.set(comparison, { baseRef, hideWhitespace });
+		},
+		pickWorkspace(kind) {
+			const at = registry.get(place);
+			const chosen = registry.get(choice);
+			if (at === null || chosen === null) return;
+			if (kind === 'previous' && at.previous !== null) choose({ mode: 'worktree', branch: at.previous.branch, worktree: at.previous.worktree, fromRemote: false });
+			if (kind === 'worktree' && !makesWorktree(chosen)) {
+				const settings = registry.get(server.configValueAtom(environmentId))?.settings;
+				const own = subject.kind === 'new' && settings ? resolveProjectSettings(settings, ProjectId.make(subject.projectId)).settings : undefined;
+				choose({ mode: 'worktree', branch: null, worktree: null, fromRemote: own?.newWorktreesStartFromOrigin ?? false });
+			}
+			if (kind === 'local' && makesWorktree(chosen)) choose({ mode: 'local', branch: null, worktree: null, fromRemote: false });
+		},
+		startFromRemote(isRemote) {
+			const chosen = registry.get(choice);
+			if (chosen !== null) choose({ ...chosen, fromRemote: isRemote });
+		},
+		settledStart() {
+			return new Promise((resolve) => {
+				let stop: (() => void) | undefined;
+				let isDone = false;
+				const finish = (view: NewPlaceView) => {
+					isDone = true;
+					clearTimeout(limit);
+					stop?.();
+					resolve(view);
+				};
+				const limit = setTimeout(() => finish(startOf(registry.get(facts))), START_WAIT);
+				stop = registry.subscribe(facts, (known) => {
+					const view = startOf(known);
+					if (view.isKnown && !isDone) finish(view);
+				}, { immediate: true });
+				if (isDone) stop();
+			});
 		},
 		close() {
 			clearTimeout(doneTimer);

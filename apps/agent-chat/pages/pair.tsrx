@@ -1,13 +1,14 @@
 import { element } from '@markless/core';
-import { navigate, type PageProps } from '@markless/router';
+import type { PageProps } from '@markless/router';
 import { agentChat } from '../lib/agent-chat.tsrx';
+import { takeLinkToken } from '../lib/session.ts';
 
 // T3's pairing card (PairingRouteSurface.tsx), with agent-chat's own name in place of T3's wordmark.
 export default function Pair({ url }: PageProps) @{
 	const chat = agentChat();
 	const token = element<HTMLInputElement>();
 
-	<main class="flex min-h-svh items-center justify-center bg-background p-4">
+	<main attach={() => void chat.pair(url.origin, takeLinkToken())} class="flex min-h-svh items-center justify-center bg-background p-4">
 		<div class="w-full max-w-[36rem] rounded-2xl border border-border bg-card p-6 shadow-xl">
 			<p class="text-sm font-medium tracking-tight text-foreground">agent-chat</p>
 			<h1 class="mt-6 text-lg font-semibold text-foreground">Pair with this environment</h1>
@@ -17,7 +18,6 @@ export default function Pair({ url }: PageProps) @{
 				onSubmit={async (event) => {
 					event.preventDefault();
 					await chat.pair(url.origin, token?.value ?? '');
-					if (chat.pairing === 'paired') navigate('/');
 				}}
 			>
 				<label for={token} class="text-sm font-medium text-foreground">Pairing token</label>
@@ -33,7 +33,7 @@ export default function Pair({ url }: PageProps) @{
 					type="submit"
 					disabled={chat.pairing === 'pairing'}
 					class="mt-4 inline-flex h-9 cursor-pointer items-center rounded-(--control-radius) bg-primary px-3 text-sm font-medium text-white disabled:opacity-64 sm:h-8"
-				>Pair</button>
+				>{chat.pairing === 'pairing' ? 'Pairing...' : 'Pair'}</button>
 			</form>
 			<p data-pairing={chat.pairing} class="sr-only">Pairing: {chat.pairing}</p>
 			@if (chat.pairingError) {

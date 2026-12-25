@@ -195,12 +195,12 @@ function badgeOf(ref: VcsRef, projectFolder: string): string {
 }
 
 /** What the branch picker lists for what is typed; a name nobody has can be created. */
-export function branchRows(refs: readonly VcsRef[], typed: string, projectFolder: string, isBlocked: (ref: VcsRef) => boolean): BranchRow[] {
+export function branchRows(refs: readonly VcsRef[], typed: string, projectFolder: string, isBlocked: (ref: VcsRef) => boolean, mayCreate = true): BranchRow[] {
 	const query = typed.trim();
 	const name = sanitizeNewRefName(query);
 	const shown = query === '' ? refs : refs.filter((ref) => refSearchMatches(ref.name, query) || refSearchMatches(ref.name, name));
 	const rows = shown.map((ref): BranchRow => ({ name: ref.name, kind: 'branch', badge: badgeOf(ref, projectFolder), isBlocked: isBlocked(ref) }));
-	return name === '' || refs.some((ref) => ref.name === name) ? rows : [...rows, { name, kind: 'create', badge: '', isBlocked: false }];
+	return !mayCreate || name === '' || refs.some((ref) => ref.name === name) ? rows : [...rows, { name, kind: 'create', badge: '', isBlocked: false }];
 }
 
 export interface BranchTarget {

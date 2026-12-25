@@ -94,3 +94,14 @@ export function stopDigitKeys(): () => void {
 	document.addEventListener('keydown', onKey);
 	return () => document.removeEventListener('keydown', onKey);
 }
+
+/** Escape goes back one step instead of closing the dialog. Workaround: a dialog hears Escape on its way in, before a handler inside it can take the key. */
+export function escapeGoesTo(onEscape: () => void): () => void {
+	const onKey = (event: KeyboardEvent) => {
+		if (event.key !== 'Escape' || event.isComposing) return;
+		event.preventDefault();
+		onEscape();
+	};
+	window.addEventListener('keydown', onKey, true);
+	return () => window.removeEventListener('keydown', onKey, true);
+}

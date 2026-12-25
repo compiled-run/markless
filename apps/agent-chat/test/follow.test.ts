@@ -25,3 +25,12 @@ test('a move upwards is the reader leaving, and the way back down to the end is 
 	box.scrollTop = 1170;
 	assert.equal(whereReaderWent(node), 'end');
 });
+
+test('a conversation that shrank and grew again under the browser is still followed, unless the reader turned the wheel', () => {
+	const box = conversation();
+	const node = box as unknown as HTMLElement;
+	toEnd(node);
+	box.scrollTop = 700;
+	box.scrollHeight = 2300;
+	assert.equal(whereReaderWent(node), 'nowhere');
+});
