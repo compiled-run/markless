@@ -1,5 +1,5 @@
 import type { InputOptions } from 'rolldown';
-import { transform } from 'rolldown/experimental';
+import { transform } from 'rolldown/utils';
 import type { Plugin } from 'vite';
 import {
 	createRuntimePartsGate,

@@ -29,7 +29,7 @@ export const MARKLESS_BUILD_METADATA_FILES = [
 // The in-page execution log fetches this one, so it also stays served (and revalidated) while the log can activate.
 export const MARKLESS_PUBLIC_BUILD_METADATA_FILES = [MARKLESS_EXECUTION_SIZES] as const;
 
-// Progressive runtime execution (specs/framework/06-runtime-resumer.md): each web
+// Progressive runtime execution (docs/specs/framework/06-runtime-resumer.md): each web
 // runtime capability chunks separately so an action never executes untouched
 // capabilities and no runtime chunk can absorb the others (per-chunk walls in
 // fixture-builds.test.ts). Named groups FORCE-merge their matches into one chunk,

@@ -7,7 +7,7 @@ import {
 	parseJavaScriptModule,
 	renderDataClaimManifest,
 } from '@markless/compiler';
-import { parseSync } from 'rolldown/experimental';
+import { parseSync } from 'rolldown/utils';
 import { invalidateAllGeneratedModules } from '../dev-invalidation.ts';
 import {
 	delegateLoadOptions,
