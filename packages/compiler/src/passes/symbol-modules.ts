@@ -379,6 +379,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 					),
 				),
 				elementHandleLocalNames(input.semanticGraph),
+				input.semanticGraph,
 			)
 				.filter(
 					(reference) =>
@@ -874,6 +875,8 @@ type UnresolvedGraphReference = {
 	 * advice.
 	 */
 	readonly moduleImport?: boolean;
+	/** Whether the name is a plain local of a `shared()` factory in this file. */
+	readonly factoryLocal?: boolean;
 	/**
 	 * The cross-module shared() method splice this name came out of.
 	 *
@@ -1027,7 +1030,12 @@ function unresolvedGraphReferences(
 	moduleDeclaredNames: ReadonlySet<string>,
 	moduleImportNames: ReadonlySet<string> = new Set(),
 	elementHandleNames: ReadonlySet<string> = new Set(),
+	semanticGraph?: SymbolModulesInput['semanticGraph'],
 ): ReadonlyArray<UnresolvedGraphReference> {
+	const functionLocals = new Set(
+		(semanticGraph?.localBindings ?? []).flatMap((binding) => (binding.componentName ? [] : [binding.name])),
+	);
+	const aliasNames = new Set((semanticGraph?.aliases ?? []).map((alias) => alias.name));
 	const anyCrossModuleInline = symbols.some(
 		(symbol) => crossModuleInlineOf(symbol) !== undefined,
 	);
@@ -1084,6 +1092,26 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
+		// A module binding of the same name hides the gap: the copy would read that one instead.
+		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
+			(name) =>
+				!functionLocals.has(name) &&
+				!graphNames.has(name) &&
+				!aliasNames.has(name) &&
+				!sharedInstanceNames.has(name) &&
+				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+		);
+		if (factoryLocals.length > 0)
+			return [
+				...allowlisted.filter(({ name }) => !factoryLocals.includes(name)),
+				...factoryLocals.map((name) => ({
+					symbolId: emitted.symbolId,
+					kind: emitted.kind,
+					name,
+					factoryLocal: true,
+				})),
+			];
+
 		// The inversion. For an ordinary symbol the allowlist above is the whole
 		// report, because every name the compiler could have dropped is a name this
 		// module declares. A symbol that adopted a body from another file breaks
@@ -1132,6 +1160,18 @@ function unresolvedGraphReferences(
 				.map((name) => mark(name, true)),
 		];
 	});
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function factoryLocalsOf(
+	symbol: PlannedSymbol | undefined,
+	semanticGraph: SymbolModulesInput['semanticGraph'],
+): ReadonlyArray<string> {
+	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
+		return symbol.inlinedFactoryLocals ?? [];
+	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
+	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
 /** The cross-module inline mark a planned symbol carries, if its kind can carry one. */
@@ -1313,6 +1353,7 @@ function unresolvedGraphReferenceDiagnostic(
 	// Highest precedence: the other three describe a name this file declares, and
 	// none of them is true of a name that arrived from another file.
 	if (reference.crossModuleInline) return sharedMethodCrossModuleDiagnostic(reference, where);
+	if (reference.factoryLocal === true) return factoryLocalReferenceDiagnostic(reference);
 	if (reference.rowLocal === true) return rowLocalReferenceDiagnostic(reference, where);
 	if (reference.sharedInstance === true)
 		return sharedInstanceReferenceDiagnostic(reference, where);
@@ -1337,6 +1378,26 @@ function unresolvedGraphReferenceDiagnostic(
 			},
 			{
 				message: `Or assign a shape the compiler already lowers: a direct read (\`${reference.name}.<field>\`), a field of the event (\`event.currentTarget.value\`), or that read passed straight to an imported or global call (\`Number(${reference.name}.<field>)\`).`,
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
+	};
+}
+
+function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
+	const name = reference.name;
+	return {
+		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
+		severity: 'error',
+		phase: 'public-render',
+		passId: 'symbol-modules',
+		artifactKeys: ['symbolModules'],
+		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
+		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		suggestions: [
+			{
+				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
 			},
 		],
 		docsUrl: `https://markless.dev/errors/${SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE}`,
