@@ -290,7 +290,7 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 
 // CI installs nothing during a build, so what Nitro loads on demand has to come with @markless/router.
 test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
-	'%s: in CI a new app keeps values with useStorage, and its Worker imports a node: module Cloudflare lacks',
+	'%s: in CI a new app uses storage and a database, and its Worker imports a node: module Cloudflare lacks',
 	async (manager) => {
 		const { app } = await create(manager, 'minimal', join(root, 'optional', manager));
 		await mkdir(join(app, 'api'), { recursive: true });
@@ -309,22 +309,52 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 		const manifest = await readFile(join(app, 'package.json'), 'utf8');
 		const ci = { ...visitorEnv(), CI: 'true' };
 		const build = (env = {}) => run(manager, ['run', 'build'], app, { ...ci, ...env });
+		const answer = async (path: string) => {
+			const server = await startBuiltServer(join(app, '.output/server/index.mjs'), {
+				cwd: app,
+				env: ci,
+			});
+			try {
+				return await (await fetch(server.origin + path)).json();
+			} finally {
+				await server.close();
+			}
+		};
 		await succeed('typecheck', run(manager, ['run', 'typecheck'], app, ci));
 		await succeed('build', build());
-		const server = await startBuiltServer(join(app, '.output/server/index.mjs'), { env: ci });
-		try {
-			expect(await (await fetch(`${server.origin}/api/note`)).json()).toEqual({
-				note: 'kept',
-			});
-		} finally {
-			await server.close();
-		}
+		expect(await answer('/api/note')).toEqual({ note: 'kept' });
 
 		await writeFile(
 			join(app, 'api/repl.ts'),
 			"import * as repl from 'node:repl';\n\nexport default function names() {\n\treturn Response.json(Object.keys(repl));\n}\n",
 		);
 		await succeed('Cloudflare build', build({ NITRO_PRESET: 'cloudflare-module' }));
+
+		await writeFile(
+			join(app, 'api/rows.ts'),
+			[
+				"import { useDatabase } from 'nitro/database';",
+				'',
+				'export default async function rows() {',
+				'\tconst db = useDatabase();',
+				'\tawait db.sql`CREATE TABLE IF NOT EXISTS notes (text TEXT)`;',
+				"\tawait db.sql`INSERT INTO notes VALUES (${'kept'})`;",
+				'\treturn Response.json((await db.sql`SELECT text FROM notes`).rows);',
+				'}',
+				'',
+			].join('\n'),
+		);
+		const config = await readFile(join(app, 'vite.config.ts'), 'utf8');
+		await writeFile(
+			join(app, 'vite.config.ts'),
+			config.replace(
+				'\tplugins:',
+				'\tnitro: { experimental: { database: true } },\n\tplugins:',
+			),
+		);
+		await succeed('database typecheck', run(manager, ['run', 'typecheck'], app, ci));
+		await succeed('database build', build());
+		expect(await answer('/api/rows')).toEqual([{ text: 'kept' }]);
 		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
 	},
 	STEP_TIMEOUT_MS * 3,
