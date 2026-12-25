@@ -14,8 +14,8 @@ const createRuntimeGraph = (input: RuntimeGraphInput) =>
 		reconcile: createDerivedReconcilePlane,
 	});
 
-// Derived reconciliation (specs/framework/03-state-graph.md "Derived
-// reconciliation", specs/framework/06-runtime-resumer.md flush bullet): a
+// Derived reconciliation (docs/specs/framework/03-state-graph.md "Derived
+// reconciliation", docs/specs/framework/06-runtime-resumer.md flush bullet): a
 // recomputed derived value is compared structurally with the node's previous
 // value, and only the changed graph paths invalidate. The oracle for the whole
 // feature is `demos/derived-reconcile`, which counts DOM-expression re-checks;
@@ -53,6 +53,54 @@ function subscriptionRecorder() {
 		},
 	};
 }
+
+// --- what a page showed before its graph computed it ----------------------
+
+test('a first change to undefined reaches the subscriber of a value never computed here', async () => {
+	const graph = createRuntimeGraph({
+		cells: [{ graphNodeId: 'state:off', value: true }],
+		computed: [
+			{
+				graphNodeId: 'computed:mark',
+				dependencies: [{ graphNodeId: 'state:off', path: [] }],
+				compute: (read) => (read('state:off', []) ? '' : undefined),
+			},
+		],
+	});
+	// The page arrived showing the mark: nothing in this graph has read it yet.
+	const shown = subscriptionRecorder();
+	graph.subscribe({ id: 'view-dom-update:mark', graphNodeId: 'computed:mark', path: [], run: shown.run });
+
+	graph.write({ graphNodeId: 'state:off', path: [], value: false });
+	await graph.flush();
+	expect(shown.values).toEqual([undefined]);
+
+	// From then on it is compared as any other: undefined again is no change.
+	graph.write({ graphNodeId: 'state:off', path: [], value: 0 });
+	await graph.flush();
+	expect(shown.runs).toBe(1);
+});
+
+test('the same for a value whatever derives it writes whole', async () => {
+	const graph = createRuntimeGraph({
+		cells: [
+			{ graphNodeId: 'state:off', value: true },
+			// As an arm's records list it: known, with no value.
+			{ graphNodeId: 'computed:mark', value: undefined },
+		],
+		computed: [{ graphNodeId: 'computed:mark', dependencies: [{ graphNodeId: 'state:off', path: [] }] }],
+	});
+	const shown = subscriptionRecorder();
+	graph.subscribe({ id: 'view-dom-update:mark', graphNodeId: 'computed:mark', path: [], run: shown.run });
+
+	graph.write({ graphNodeId: 'computed:mark', path: [], value: undefined });
+	await graph.flush();
+	expect(shown.values).toEqual([undefined]);
+
+	graph.write({ graphNodeId: 'computed:mark', path: [], value: undefined });
+	await graph.flush();
+	expect(shown.runs).toBe(1);
+});
 
 // --- the pure diff helper -------------------------------------------------
 

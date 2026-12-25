@@ -28,6 +28,23 @@ export async function registerDormantContainer(
 	(await instances()).registerDormantContainer(...input);
 }
 
+// A write to one field lands on the cell's value as it is, so the live value a left page still owes its cell is taken first.
+function readBeforeWriting(graph: RuntimeGraph, state: ProtocolStatePayload): void {
+	const cells = new Set(
+		(state.sharedDefinitions ?? []).flatMap((definition) =>
+			definition.scope === 'subtree' ? [] : definition.graphNodeIds,
+		),
+	);
+	for (const computed of state.computed) cells.delete(computed.graphNodeId);
+	for (const name of ['write', 'update', 'call', 'delete'] as const) {
+		const run = graph[name] as (input: { readonly graphNodeId: string }) => unknown;
+		(graph as Record<typeof name, unknown>)[name] = (input: { readonly graphNodeId: string }) => {
+			if (cells.has(input.graphNodeId)) graph.read(input.graphNodeId, []);
+			return run(input);
+		};
+	}
+}
+
 /**
  * Binds now when another container's write or a previous page left an instance holding values;
  * otherwise the binding loads on the first value that moves, here or in another container.
@@ -57,6 +74,7 @@ export async function bindSharedCells(root: object, state: ProtocolStatePayload,
 			bound && {
 				cells: bound.cells,
 				connect(graph: RuntimeGraph) {
+					readBeforeWriting(graph, state);
 					bound.connect(graph);
 					host.__mSharedReconcile = true;
 				},
@@ -66,13 +84,14 @@ export async function bindSharedCells(root: object, state: ProtocolStatePayload,
 	return {
 		cells,
 		connect(graph: RuntimeGraph) {
+			readBeforeWriting(graph, state);
 			const life = host.__mL;
 			const written = new Set<string>();
 			let binding: Promise<void> | undefined;
 			const bind = () =>
 				(binding ??= instances().then(async (module) => {
-					if (host.__mL === life)
-						await module.bindRunningGraph(root, state, graph, written);
+					// A page left before its first write still publishes it, and one not yet left keeps listening.
+					await module.bindRunningGraph(root, state, graph, written, life);
 				}));
 			for (const [definition, store] of records) {
 				for (const graphNodeId of definition.graphNodeIds) {
@@ -88,7 +107,11 @@ export async function bindSharedCells(root: object, state: ProtocolStatePayload,
 					shape: '',
 					cells: {},
 					listeners: [],
-				}).listeners.push({ root, apply: () => void bind() });
+				}).listeners.push({
+					root,
+					apply: () => void bind(),
+					left: () => void (host.__mL !== life && bind()),
+				});
 			}
 		},
 	};

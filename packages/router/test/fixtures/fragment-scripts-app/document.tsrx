@@ -11,6 +11,10 @@ const heads: Record<string, { readonly title: string; readonly scripts: readonly
 	},
 };
 
+// Every page's head: longer than a name for it, so a page moved to in place names it.
+const SITE_SCRIPT = 'window.__siteRuns = (window.__siteRuns || 0) + 1; window.__site = "the script every page of this site carries in its head, word for word";';
+const SITE_STYLE = '[data-page] { --site-style: carried-by-every-page; } [data-page]::selection { color: rgb(1, 2, 3); background: rgb(4, 5, 6); }';
+
 export default function Document({
 	url,
 	children,
@@ -24,6 +28,8 @@ export default function Document({
 		<head>
 			<meta charset="utf-8" />
 			<title>{head.title}</title>
+			<script>{SITE_SCRIPT}</script>
+			<style>{SITE_STYLE}</style>
 			@if (head.inline) {
 				<script>{head.inline}</script>;
 			}

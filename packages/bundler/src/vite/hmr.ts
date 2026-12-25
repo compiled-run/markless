@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { joinURL, parsePath } from 'ufo';
-import type {
-	DevEnvironment,
-	EnvironmentModuleNode,
-	FetchResult,
-	HotUpdateOptions,
-	ViteDevServer,
+import {
+	normalizePath,
+	type DevEnvironment,
+	type EnvironmentModuleNode,
+	type FetchResult,
+	type HotUpdateOptions,
+	type ViteDevServer,
 } from 'vite';
 import type { FetchFunctionOptions } from 'vite/module-runner';
 import type { MarklessEnvironment } from '../types.ts';
@@ -40,6 +41,8 @@ interface ViteHmrOptions {
 	base: string;
 	clientEnvironment: string;
 	enabled: boolean;
+	// Whether a save left the file as the last edit had it.
+	repeatsEdit?: (ctx: HotUpdateOptions) => Promise<boolean>;
 	invalidateGeneratedModules?: (
 		parent: string,
 		environment?: MarklessEnvironment,
@@ -277,9 +280,9 @@ export function createViteHmr(options: ViteHmrOptions) {
 	// runner asks. This gate hands each such module its invalidation on the fetch itself.
 	function installRunnerInvalidationGate(nextServer: ViteDevServer) {
 		for (const [name, environment] of Object.entries(nextServer.environments ?? {})) {
-			if (name === options.clientEnvironment || hasInProcessModuleRunner(environment)) {
-				continue;
-			}
+			if (name === options.clientEnvironment) continue;
+			// With Vite's hmr off a runner in this process hears no reload either.
+			if (hasInProcessModuleRunner(environment) && !viteHmrOff(nextServer)) continue;
 			// Partial adapters and test doubles omit fetchModule despite the declared type.
 			const fetchModule =
 				typeof environment.fetchModule === 'function'
@@ -456,6 +459,7 @@ export function createViteHmr(options: ViteHmrOptions) {
 			server = nextServer;
 			installRunnerInvalidationGate(nextServer);
 			installServerRenderBarrier(nextServer);
+			if (viteHmrOff(nextServer)) followEdits(nextServer);
 			nextServer.httpServer?.once('close', cleanup);
 			nextServer.watcher?.once?.('close', cleanup);
 			if (options.enabled) {
@@ -554,7 +558,59 @@ export function createViteHmr(options: ViteHmrOptions) {
 		return pages;
 	}
 
+	// Vite calls no hotUpdate hook with its hmr off. One pass refreshes every environment.
+	function followEdits(nextServer: ViteDevServer) {
+		const environment = nextServer.environments?.[options.clientEnvironment];
+		if (!environment) return;
+		for (const [event, type] of [
+			['change', 'update'],
+			['add', 'create'],
+			['unlink', 'delete'],
+		] as const) {
+			nextServer.watcher?.on?.(event, async (path: string) => {
+				const file = normalizePath(path);
+				const ctx: HotUpdateOptions = {
+					type,
+					file,
+					timestamp: Date.now(),
+					modules: [...(environment.moduleGraph.getModulesByFile(file) ?? [])],
+					read: () => readFile(file, 'utf8'),
+					server: nextServer,
+				};
+				beginHotUpdatePass();
+				try {
+					if (!(await options.repeatsEdit?.(ctx))) await runHotUpdate(environment, ctx);
+				} catch (error) {
+					nextServer.config.logger.error(String(error));
+				} finally {
+					endHotUpdatePass();
+				}
+			});
+		}
+	}
+
 	async function runHotUpdate(environment: DevEnvironment | undefined, ctx: HotUpdateOptions) {
+		if (options.enabled) return refreshEdit(environment, ctx, !viteHmrOff(server));
+
+		const env = environment && marklessEnvironment(environment);
+		const hot = clientHot(server, options, environment);
+		if (!environment || !env || env === 'lib' || !hot?.send) return undefined;
+		await refreshEdit(environment, ctx, false);
+		hot.send({ type: 'full-reload' });
+		for (const runnerHot of moduleRunnerHots(
+			invalidationTargets(server, options, environment, env),
+			hot,
+		))
+			runnerHot.send?.({ type: 'full-reload' });
+		return [];
+	}
+
+	// Unannounced, the edit reaches the next request and no open page is told, of an error in it either.
+	async function refreshEdit(
+		environment: DevEnvironment | undefined,
+		ctx: HotUpdateOptions,
+		announce: boolean,
+	) {
 		if (!environment) {
 			return undefined;
 		}
@@ -596,11 +652,23 @@ export function createViteHmr(options: ViteHmrOptions) {
 			for (const module of invalidated) if (module.file) runnerFiles.add(module.file);
 		};
 
-		if (!options.enabled) {
-			hot.send({ type: 'full-reload' });
-			reloadModuleRunner();
-			return [];
-		}
+		// The edited file and everything importing it.
+		const invalidateFile = () => {
+			if (!ctx.file) return;
+			for (const target of targets.keys()) {
+				for (const module of target.moduleGraph?.getModulesByFile?.(ctx.file) ?? []) {
+					const invalidated = new Set<EnvironmentModuleNode>();
+					target.moduleGraph?.invalidateModule?.(
+						module,
+						invalidated,
+						ctx.timestamp,
+						true,
+						true,
+					);
+					recordInvalidation(target, invalidated);
+				}
+			}
+		};
 
 		const modules = new Set(ctx.modules ?? []);
 		if (ctx.file) {
@@ -643,11 +711,12 @@ export function createViteHmr(options: ViteHmrOptions) {
 			);
 		}
 		if (!files.size) {
+			if (!announce) invalidateFile();
 			return undefined;
 		}
 
 		let editedSource: string | undefined;
-		if (ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) && ctx.read) {
+		if (announce && ctx.file && SOURCE_FILE_EXTENSION.test(ctx.file) && ctx.read) {
 			const sourceId = parsePath(ctx.file).pathname;
 			try {
 				editedSource = await ctx.read();
@@ -736,24 +805,10 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 		// The edited source and everything importing it must reach the out-of-process
 		// runners too, not just the generated modules linked off them.
-		if (ctx.file) {
-			for (const targetEnvironment of invalidationEnvironments) {
-				for (const module of targetEnvironment.moduleGraph?.getModulesByFile?.(ctx.file) ??
-					[]) {
-					const invalidated = new Set<EnvironmentModuleNode>();
-					targetEnvironment.moduleGraph?.invalidateModule?.(
-						module,
-						invalidated,
-						ctx.timestamp,
-						true,
-						true,
-					);
-					recordInvalidation(targetEnvironment, invalidated);
-				}
-			}
-		}
+		invalidateFile();
 
 		reloadModuleRunner(ctx.type === 'update' ? runnerFiles : undefined);
+		if (!announce) return [];
 		const pages = ctx.type === 'update' && ctx.file ? editedPages(targets, ctx.file) : 'all';
 		const edit = recordEdit(`${ctx.file}\0${ctx.timestamp}`, pages);
 		if (pages === 'all') {
@@ -768,6 +823,10 @@ export function createViteHmr(options: ViteHmrOptions) {
 
 		return [];
 	}
+}
+
+function viteHmrOff(server: ViteDevServer | undefined) {
+	return server?.config?.server?.hmr === false;
 }
 
 // Vite's glob plugin names, per environment, the modules whose import.meta.glob lists the added
@@ -872,8 +931,8 @@ export function injectDevClients(html: string, base: string, reloads?: number) {
 				]),
 	].join('');
 	if (!tags) return html;
-	if (html.includes('</head>')) return html.replace('</head>', `${tags}</head>`);
-	if (html.includes('<head>')) return html.replace('<head>', `<head>${tags}`);
+	if (html.includes('</head>')) return html.replace('</head>', () => `${tags}</head>`);
+	if (html.includes('<head>')) return html.replace('<head>', () => `<head>${tags}`);
 	return `${tags}${html}`;
 }
 

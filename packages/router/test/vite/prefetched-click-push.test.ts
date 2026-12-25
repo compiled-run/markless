@@ -91,15 +91,28 @@ async function openA(holdFragments = false): Promise<Session> {
 	};
 }
 
-// The page /b has arrived and every module preload the page started has landed.
+// The router holds /b, read to its end, and every module preload the page started has landed. The browser's timing entry
+// for /b says neither: it can come before that read, and a request the press on the page dropped leaves one too.
 async function fetchedAhead(page: Page): Promise<void> {
 	await page.waitForFunction(
-		(fragment) =>
-			performance.getEntriesByName(new URL(fragment, location.href).href).length > 0 &&
-			[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].every(
-				(link) => performance.getEntriesByName(link.href).length > 0,
-			),
-		`${FRAGMENT_PATH_PREFIX}/b`,
+		() => {
+			const { __marklessFragmentNav: state } = document as Document & {
+				__marklessFragmentNav?: {
+					prefetches: Map<string, { phase: number }>;
+					fresh(entry: object, now: number): boolean;
+				};
+			};
+			const entry = state?.prefetches.get('/b');
+			return (
+				!!entry &&
+				entry.phase === 2 &&
+				state!.fresh(entry, performance.now()) &&
+				[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].every(
+					(link) => performance.getEntriesByName(link.href).length > 0,
+				)
+			);
+		},
+		undefined,
 		{ timeout: 10_000 },
 	);
 }
@@ -150,13 +163,38 @@ describe('a click on a link whose page was fetched ahead (chromium)', () => {
 		await page.close();
 	});
 
-	test('fetched at idle: a page left alone downloads no swap module; Back just after the click stays on the site', async () => {
+	test('fetched at idle: the swap modules come with the page, once, so the click asks for nothing and Back stays on the site', async () => {
 		const session = await openA();
 		await fetchedAhead(session.page);
 		const { listed, requested } = await swapModules(session.page);
-		expect(requested).toEqual([]);
-		// The click fetches only the swap modules, and the address it wrote lets Back return to /a meanwhile.
-		await clickThenBack(session, listed);
+		expect(requested).toEqual(listed);
+		await clickThenBack(session);
+	});
+
+	test('the first Back, to the page the visit began on, asks the server for no page, and its values are the live ones', async () => {
+		const { page, errors } = await openA();
+		await fetchedAhead(page);
+		// /b without its link to /a, so nothing but the rule for Back can fetch /a ahead.
+		await page.evaluate(() =>
+			new MutationObserver(() => document.querySelector('[data-to-a]')?.remove()).observe(document, {
+				childList: true,
+				subtree: true,
+			}),
+		);
+		await page.locator('[data-to-b]').click();
+		await page.waitForFunction(() => document.querySelector('[data-page="b"]') && !document.querySelector('[data-to-a]'));
+		const landing = `${FRAGMENT_PATH_PREFIX}/a`;
+		await expect
+			.poll(() => page.evaluate((path) => performance.getEntriesByName(new URL(path, location.href).href).length, landing))
+			.toBe(1);
+		const asked: string[] = [];
+		page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+		await page.evaluate(() => history.back());
+		await page.waitForFunction(() => document.querySelector('[data-page="a"]'));
+		expect(asked.filter((path) => path === landing)).toEqual([]);
+		expect(await page.locator('[data-style]').textContent()).toBe('default');
+		expect(errors).toEqual([]);
+		await page.close();
 	});
 
 	test('fetched on hover: the hover brings the swap modules, so the click fetches no code, and Back stays on the site', async () => {

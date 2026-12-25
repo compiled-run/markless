@@ -551,11 +551,12 @@ async function prepareBoundarySettle(
 		if (rawArmRecords !== undefined && !armRecords) throw emptySettleRenderError(boundary.id);
 		if (armRecords) {
 			if (claim?.() === false) return;
-			const { computed, cells, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'cells'> & {
+			const { computed, sharedSeeds, cells, moduleRootPath } = update as Pick<ArmCommitUpdate, 'computed' | 'sharedSeeds' | 'cells'> & {
 				readonly moduleRootPath?: string;
 			};
 			const own = {
 				...(computed && { computed }),
+				...(sharedSeeds && { sharedSeeds }),
 				...(cells && { cells }),
 				...(moduleRootPath !== undefined && { moduleRootPath }),
 				armRecords,

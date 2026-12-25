@@ -4,7 +4,7 @@ import type { markless } from '@markless/bundler/vite';
 import type { MarklessRouterOptions } from '../../src/vite/index.ts';
 import { takeBuildSlot } from './build-slots.ts';
 
-export { holdBuildSlot } from './build-slots.ts';
+export { holdBuildSlot, waitForBuildSlotBeforeEachTest } from './build-slots.ts';
 
 /** The JSON-serializable part of a fixture's `createBuilder` config. */
 export type FixtureBuild = {
@@ -29,6 +29,9 @@ export type FixtureBuild = {
 
 /** A failed fixture build: the build's own message, and each message of an aggregate. */
 export type FixtureBuildError = Error & { readonly errors?: readonly Error[] };
+
+/** Keeps V8's young generation small: a fixture build then peaks about 14% lower for the same CPU time. */
+export const SMALL_YOUNG_HEAP = '--max-semi-space-size=4';
 
 const child = resolve(import.meta.dirname, 'fixture-build-child.ts');
 const failure = (build: FixtureBuild, report: string, output: string, exit: string) => {
@@ -70,7 +73,7 @@ export async function buildFixtureOutput(build: FixtureBuild): Promise<string> {
 	const release = await takeBuildSlot();
 	try {
 		return await new Promise<string>((done, fail) => {
-			const proc = spawn(process.execPath, [child, config], {
+			const proc = spawn(process.execPath, [SMALL_YOUNG_HEAP, child, config], {
 				stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
 			});
 			let output = '';

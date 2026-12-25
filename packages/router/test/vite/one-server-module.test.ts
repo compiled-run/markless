@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { buildFixture } from '../support/fixture-build.ts';
+import { buildFixture, waitForBuildSlotBeforeEachTest } from '../support/fixture-build.ts';
 import { startFixtureDev } from '../support/fixture-dev.ts';
 
 // server/counter.ts keeps two counts in module variables: api/bump.post.ts raises one, middleware/pages.ts the other, and
@@ -48,9 +48,17 @@ async function expectOneCounter(origin: string, mode: 'dev' | 'prod'): Promise<v
 	expect(await text(origin, '/total')).toContain('<p data-total="">total 1</p>');
 	expect(await json(origin, '/api/total')).toEqual({ total: 'total 1' });
 	expect(await json(origin, '/api/mode')).toEqual({ mode });
+	// Each of these api files is one line naming a handler in features/ledger/endpoints.ts.
+	expect(await json(origin, '/api/ledger/42')).toEqual({ entry: '42', count: 1 });
+	expect(await json(origin, '/api/ledger/total')).toEqual({
+		total: 1,
+		path: '/api/ledger/total',
+	});
 }
 
 describe('one server module instance per server', () => {
+	waitForBuildSlotBeforeEachTest();
+
 	test('production build: the page render sees what an api route wrote', async () => {
 		const root = await app();
 		await buildFixture({ root });
@@ -64,6 +72,23 @@ describe('one server module instance per server', () => {
 		}
 	});
 
+	test('production build: an api file whose default export is not a function fails, naming the file and the export', async () => {
+		const root = await app();
+		await writeFile(
+			join(root, 'features/ledger/labels.ts'),
+			"export const label = 'Ledger';\n",
+		);
+		await writeFile(
+			join(root, 'api/ledger/label.get.ts'),
+			"export { label as default } from '#features/ledger/labels.ts';\n",
+		);
+		await expect(buildFixture({ root })).rejects.toThrow(
+			`Markless Router: api/ledger/label.get.ts must default export a function, written in the file or imported from another module, but its default export is label in ${join(root, 'features/ledger/labels.ts')}, which is not a function.`,
+		);
+	});
+});
+
+describe('one server module instance per server', () => {
 	test('dev server: the page render sees what an api route wrote', async () => {
 		const root = await app();
 		const server = await startFixtureDev(root);

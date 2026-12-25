@@ -10,7 +10,7 @@ import {
 } from '../../../serializer/src/protocol-shared-instances.ts';
 import type { RuntimePayloadType } from '../../../serializer/src/protocol-client.ts';
 import { RESUME_MODULE_ATTRIBUTE } from './container-region.ts';
-import { decodeServedComputedValues, decodeStateCells } from '../payload-graph-construct.ts';
+import { decodeStateCells } from '../payload-graph-construct.ts';
 
 
 type Definition = NonNullable<ProtocolStatePayload['sharedDefinitions']>[number];
@@ -30,6 +30,7 @@ type Bound = {
 	readonly cellIds: ReadonlyArray<string>;
 };
 
+type Listener = ProtocolSharedInstance['listeners'][number];
 type DormantRoot = Host & {
 	readonly querySelector: (selector: string) => {
 		readonly textContent: string | null;
@@ -82,23 +83,23 @@ export async function bindRunningGraph(
 	state: ProtocolStatePayload,
 	graph: RuntimeGraph,
 	written: ReadonlySet<string>,
+	life = (root as Host).__mL,
 ): Promise<void> {
-	const served = [
-		...(await decodeStateCells(state)),
-		...(await decodeServedComputedValues(state)),
-	];
+	const served = await decodeStateCells(state);
 	const base = new Map(served.map((cell) => [cell.graphNodeId, cell.value]));
 	const { bound } = bindDefinitions(placesOf(root), state, served, root, true);
 	const seeded = new Set((state.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
-	// A computed follows the cells this loop reconciles; writing its served value back would pin a stale derive.
-	const derived = new Set(state.computed.map((computed) => computed.graphNodeId));
+	// A page already left takes the live values when its late code next reaches them.
+	const left = (root as Host).__mL !== life;
 	const agreed = new Map<string, unknown>();
 	const published: Array<[Bound, string]> = [];
 	for (const binding of bound)
 		for (const id of binding.cellIds) {
 			const now = graph.read(id, []);
 			agreed.set(id, now);
-			if (written.has(id)) {
+			const follows = seeded.has(id);
+			// A write still on its way to `written` already stands in the graph, so a value unlike the served one was written here.
+			if (written.has(id) || (!follows && !sameValue(base.get(id), now))) {
 				// Another container may have written other fields while this one's binding loaded.
 				const merged = mergeWrite(base.get(id), binding.instance.cells[id], now);
 				if (!sameValue(merged, now))
@@ -106,14 +107,14 @@ export async function bindRunningGraph(
 				agreed.set(id, merged);
 				binding.instance.cells[id] = cloneValue(merged);
 				published.push([binding, id]);
-			} else if (!seeded.has(id) && !derived.has(id) && !sameValue(binding.instance.cells[id], now)) {
+			} else if (!left && !follows && !sameValue(binding.instance.cells[id], now)) {
 				agreed.set(id, binding.instance.cells[id]);
 				graph.write({ graphNodeId: id, value: cloneValue(binding.instance.cells[id]) });
 			}
 		}
-	connectGraph(root as Host, graph, bound, agreed);
+	const listeners = connectGraph(root as Host, graph, bound, agreed, life);
 	for (const [binding, id] of published)
-		publish(root as Host, binding.instance, binding.definition, id);
+		publish(root as Host, binding.instance, binding.definition, id, listeners);
 }
 
 // This container's changes since `base` laid over `theirs`, field by field where both are plain objects.
@@ -128,11 +129,14 @@ function mergeWrite(base: unknown, theirs: unknown, ours: unknown): unknown {
 	return merged;
 }
 
-// Called once the runtime's bindings exist: the reads land the live values through them.
+// Called once the runtime's bindings exist: the reads land the live values through them, announced again for what start-up read early.
 export function reconcileSharedCells(graph: RuntimeGraph): boolean {
 	const reads = reconcileReads.get(graph);
 	reconcileReads.delete(graph);
-	for (const id of reads ?? []) graph.read(id, []);
+	for (const id of reads ?? []) {
+		graph.read(id, []);
+		graph.changed({ graphNodeId: id, path: [] });
+	}
 	return !!reads?.length;
 }
 
@@ -180,10 +184,12 @@ export function bindDefinitions(
 ): { readonly bound: Bound[]; readonly differing: Set<string> } {
 	const served = new Map(cells.map((cell) => [cell.graphNodeId, cell.value]));
 	const seeded = new Set((state.sharedSeeds ?? []).map((seed) => seed.graphNodeId));
+	// Only a page that reads a computed is served its value; each container derives it from the shared cells.
+	const derived = new Set(state.computed.map((computed) => computed.graphNodeId));
 	const bound: Bound[] = [];
 	const differing = new Set<string>();
 	for (const definition of liveDefinitions(state)) {
-		const cellIds = definition.graphNodeIds.filter((id) => served.has(id));
+		const cellIds = definition.graphNodeIds.filter((id) => served.has(id) && !derived.has(id));
 		if (cellIds.length === 0) continue;
 		const shape = cellIds
 			.slice()
@@ -217,47 +223,73 @@ function connectGraph(
 	graph: RuntimeGraph,
 	bound: ReadonlyArray<Bound>,
 	agreed: ReadonlyMap<string, unknown>,
-): void {
-	const life = root.__mL;
+	life = root.__mL,
+): ReadonlySet<Listener> {
 	const alive = () => root.__mL === life && root.isConnected !== false;
 	// The value another container delivered, so its write here is not published back.
 	const received = new Map<string, unknown>();
 	// What this container last agreed with the instance; a cell that moved since has a write of its own still to publish.
 	const synced = new Map<string, unknown>();
+	const own = new Set<Listener>();
+	const take = (graphNodeId: string, value: unknown) => {
+		if (synced.has(graphNodeId) && !sameValue(graph.read(graphNodeId, []), synced.get(graphNodeId)))
+			return;
+		received.set(graphNodeId, value);
+		synced.set(graphNodeId, cloneValue(value));
+		graph.write({ graphNodeId, value });
+	};
+	// A page left behind hears no more writes; its own late code takes the live value when it next reads the state.
+	const leave = () => {
+		for (const { instance, cellIds } of bound)
+			for (const id of cellIds) {
+				const pull = () => {
+					if (!sameValue(instance.cells[id], synced.get(id))) take(id, cloneValue(instance.cells[id]));
+					graph.pullBeforeRead?.(id, pull);
+				};
+				graph.pullBeforeRead?.(id, pull);
+			}
+	};
 	for (const { instance, definition, cellIds } of bound) {
 		const store = instancesAt(placesOf(root), definition);
-		if (store?.dormant?.includes(root)) store.dormant = store.dormant.filter((other) => other !== root);
-		const listener = {
-			root,
-			apply: (graphNodeId: string, value: unknown) => {
-				if (!alive()) return false;
-				if (!cellIds.includes(graphNodeId)) return true;
-				if (synced.has(graphNodeId) && !sameValue(graph.read(graphNodeId, []), synced.get(graphNodeId)))
-					return true;
-				received.set(graphNodeId, value);
-				synced.set(graphNodeId, cloneValue(value));
-				graph.write({ graphNodeId, value });
-				return true;
-			},
-		};
 		for (const id of cellIds) synced.set(id, cloneValue(agreed.get(id)));
-		const others = instance.listeners.filter((other) => other.root !== root);
-		instance.listeners.splice(0, instance.listeners.length, ...others, listener);
+		if (alive()) {
+			if (store?.dormant?.includes(root)) store.dormant = store.dormant.filter((other) => other !== root);
+			const listener: Listener = {
+				root,
+				apply: (graphNodeId: string, value: unknown) => {
+					if (!alive()) return leave(), false;
+					if (cellIds.includes(graphNodeId)) take(graphNodeId, value);
+					return true;
+				},
+				left: () => void (alive() || leave()),
+			};
+			own.add(listener);
+			const earlier = instance.listeners.filter((other) => other.root === root);
+			const others = instance.listeners.filter((other) => other.root !== root);
+			instance.listeners.splice(0, instance.listeners.length, ...others, listener);
+			for (const page of earlier) page.left?.();
+		}
 		for (const graphNodeId of cellIds)
 			graph.subscribe({
 				id: `shared-instance:${graphNodeId}`,
 				graphNodeId,
 				path: [],
 				run: (value) => {
-					const delivered = received.has(graphNodeId) && received.get(graphNodeId) === value;
+					// A write to one field after the delivery changes the delivered object itself.
+					const delivered =
+						received.has(graphNodeId) &&
+						received.get(graphNodeId) === value &&
+						sameValue(value, synced.get(graphNodeId));
 					received.delete(graphNodeId);
 					synced.set(graphNodeId, cloneValue(value));
-					if (delivered || !alive() || sameValue(instance.cells[graphNodeId], value)) return;
+					if (delivered || sameValue(instance.cells[graphNodeId], value)) return;
 					instance.cells[graphNodeId] = cloneValue(value);
-					publish(root, instance, definition, graphNodeId);
+					publish(root, instance, definition, graphNodeId, own);
 				},
 			});
 	}
+	if (!alive()) leave();
+	return own;
 }
 
 function publish(
@@ -265,9 +297,10 @@ function publish(
 	instance: ProtocolSharedInstance,
 	definition: Definition,
 	graphNodeId: string,
+	own: ReadonlySet<Listener>,
 ): void {
 	for (const listener of instance.listeners.slice()) {
-		if (listener.root === root) continue;
+		if (own.has(listener)) continue;
 		if (listener.apply(graphNodeId, cloneValue(instance.cells[graphNodeId])) === false)
 			instance.listeners.splice(instance.listeners.indexOf(listener), 1);
 	}

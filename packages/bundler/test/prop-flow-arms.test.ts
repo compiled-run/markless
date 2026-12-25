@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { transformTsrxModule } from '../src/transform.ts';
 import { PropFlowRegistry, type ModulePropFlow } from '../src/prop-flow.ts';
 
 const caption = '/app/components/caption.tsrx';
@@ -7,7 +8,7 @@ const icon = '/app/components/icon.tsrx';
 
 // Caption renders Gloss only in its @if (word) arm, and Icon outside any branch.
 const captionFlow: ModulePropFlow = {
-	components: [{ name: 'Caption', exportName: 'default' }],
+	components: [{ name: 'Caption', exportNames: ['default'] }],
 	decided: [],
 	edges: [
 		{
@@ -41,7 +42,7 @@ const captionFlow: ModulePropFlow = {
 
 function page(props: ModulePropFlow['edges'][number]['props']): ModulePropFlow {
 	return {
-		components: [{ name: 'Page', exportName: 'default' }],
+		components: [{ name: 'Page', exportNames: ['default'] }],
 		decided: [],
 		edges: [
 			{
@@ -190,4 +191,53 @@ test('an MDX page recorded with its literal props decides the arm as a TSRX call
 	expect(unreachable(flows, ['/app/pages/notes.mdx'])).toEqual({});
 	// A literal caller passes nothing that changes, so no prop-decided refusal names it.
 	expect(flows.refusals()).toEqual([]);
+});
+
+test.each([
+	['its own name', 'export function Panel', '', "import { Panel } from './panel.tsrx';", '<Panel open={shown} />'],
+	['a namespace import', 'export function Panel', '', "import * as ui from './panel.tsrx';", '<ui.Panel open={shown} />'],
+	['another exported name', 'function Panel', 'export { Panel as Sheet };', "import { Sheet } from './panel.tsrx';", '<Sheet open={shown} />'],
+	['a second exported name', 'export function Panel', 'export { Panel as Sheet };', "import { Sheet as Shown } from './panel.tsrx';", '<Shown open={shown} />'],
+	['a default export written after it', 'function Panel', 'export default Panel;', "import Any from './panel.tsrx';", '<Any open={shown} />'],
+])('a caller that changes a prop is found through %s', async (_, declared, exported, imports, use) => {
+	const panel = '/app/panel.tsrx';
+	const main = '/app/main.tsrx';
+	const flows = new PropFlowRegistry();
+	const record = async (filename: string, source: string) => {
+		const { propFlow } = await transformTsrxModule({ filename, source, environment: 'client' });
+		flows.record(filename, propFlow!, new Map(propFlow!.edges.map(({ id, importSource }) => [id, importSource ? panel : filename])));
+	};
+	await record(
+		panel,
+		`import { state } from '@markless/core';
+
+function Counter() @{
+	let count = state(0);
+	<button onClick={() => count++}>{count}</button>
+}
+
+${declared}({ open }: { readonly open: boolean }) @{
+	<section>
+		@if (open) {
+			<Counter />
+		}
+	</section>
+}
+${exported}
+`,
+	);
+	await record(
+		main,
+		`import { state } from '@markless/core';
+${imports}
+
+export function Main() @{
+	let shown = state(false);
+	<main><button onClick={() => (shown = !shown)}>flip</button>${use}</main>
+}
+`,
+	);
+	expect(flows.decidedRefusals().map(({ source, sources }) => ({ source, sources: [...sources].sort() }))).toEqual([
+		{ source: panel, sources: [main, panel] },
+	]);
 });

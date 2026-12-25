@@ -362,7 +362,7 @@ export function childrenWidgetRootMarkerLine(
 ): string | null {
 	const links = chain.flatMap((link) =>
 		link.surfaceArgs
-			? [`marklessSsrWidgetRoots(${link.surfaceArgs}).length?${JSON.stringify(link.instancePath)}:`]
+			? [`marklessSsrWidgetRoots(${link.surfaceArgs}).length?${JSON.stringify(link.instancePath)}+marklessSsrChildrenWidgetRoot(${link.surfaceArgs}):`]
 			: [],
 	);
 	// Innermost first: the nearest composed root is the one that owns the parts.

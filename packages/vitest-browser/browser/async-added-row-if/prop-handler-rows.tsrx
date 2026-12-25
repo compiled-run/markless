@@ -1,7 +1,7 @@
 import { computed, state } from '@markless/core';
 import { postsAt, type Post } from './posts.ts';
 
-// Refused: the block is drawn by a child given changing open state as a prop, and its open arm holds a nested @if.
+// The block is drawn by a child given changing open state as a prop, and its open arm holds a nested @if.
 function NoteBlock({ open, onClose }: { open: boolean; onClose: () => void }) @{
 	let deep = state(false);
 

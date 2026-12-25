@@ -3,6 +3,7 @@ import type {
 	SemanticGraphArtifact,
 	SemanticGraphBinding,
 } from '../artifacts.ts';
+import { leadingName, memberStep, NAME } from './names.ts';
 
 const asyncSnapshotKeys = new Set(['status', 'version', 'key', 'error', 'value']);
 
@@ -48,6 +49,14 @@ export function graphBindingMap(
 		) {
 			continue;
 		}
+		// An unscoped lookup reaches every store in the module; the reader's own name still wins.
+		if (
+			sharedDefinitionId === undefined &&
+			binding.sharedDefinitionId !== undefined &&
+			bindings.has(binding.name) &&
+			bindings.get(binding.name)!.sharedDefinitionId === undefined
+		)
+			continue;
 		bindings.set(binding.name, binding);
 	}
 
@@ -78,6 +87,25 @@ export function asyncComputedGraphNodeIds(
 		(graph?.graphBindings ?? []).flatMap((binding) =>
 			binding.kind === 'computed' && binding.async === true ? [binding.id] : [],
 		),
+	);
+}
+
+/**
+ * Whether a value is a loaded one or can be worked out from one, as far as this file knows: what a prop or a helper
+ * from another file brings is decided there, so it counts.
+ */
+export function mayComeFromLoadedValue(
+	graph: Pick<SemanticGraphArtifact, 'graphBindings'> | undefined,
+	graphNodeId: string,
+	seen: ReadonlySet<string> = new Set(),
+): boolean {
+	const binding = graph?.graphBindings.find(({ id }) => id === graphNodeId);
+	if (!binding || binding.kind === 'prop') return true;
+	if (binding.kind !== 'computed') return false;
+	if (binding.async || binding.asyncCapable || !binding.dependencies) return true;
+	const within = new Set(seen).add(graphNodeId);
+	return binding.dependencies.some(
+		(read) => !within.has(read.graphNodeId) && mayComeFromLoadedValue(graph, read.graphNodeId, within),
 	);
 }
 
@@ -117,6 +145,9 @@ export function semanticAliasMap(
 
 	for (const alias of graph.aliases) {
 		if (!isInGraphScope(alias.sharedDefinitionId, sharedDefinitionId)) continue;
+		// A store's local names nothing in a component.
+		if (sharedDefinitionId === undefined && typeof componentName === 'string' && alias.sharedDefinitionId !== undefined)
+			continue;
 		if (
 			componentName !== undefined &&
 			alias.componentName !== undefined &&
@@ -214,17 +245,14 @@ function aliasExcludesPath(alias: SemanticGraphAlias, path: ReadonlyArray<string
 	});
 }
 
-const STATIC_GRAPH_PATH_SEGMENT = /^(?:[A-Za-z_$][A-Za-z0-9_$]*|\d+)$/;
 const QUOTED_MEMBER = /^\[\s*(?:'([^'\\]*)'|"([^"\\]*)")\s*\]/;
 const INDEX_MEMBER = /^\[\s*(\d+)\s*\]/;
-const DOTTED_MEMBER = /^\.\s*([A-Za-z_$][A-Za-z0-9_$]*|\d+)/;
+const DOTTED_MEMBER = new RegExp(`^\\.\\s*(${NAME}|\\d+)`, 'u');
 
 // The source form of one member step: dotted when it can be, quoted otherwise, so
 // `splitStaticGraphPath` reads a hyphenated key such as `aria-label` back intact.
 export function graphMemberSource(base: string, key: string): string {
-	return STATIC_GRAPH_PATH_SEGMENT.test(key)
-		? `${base}.${key}`
-		: `${base}[${JSON.stringify(key)}]`;
+	return /^\d+$/.test(key) ? `${base}.${key}` : `${base}${memberStep(key)}`;
 }
 
 // Graph/member path parsing for compiler artifacts, not filesystem or URL path handling.
@@ -232,10 +260,10 @@ export function graphMemberSource(base: string, key: string): string {
 // was never a static path, and a partial split would read a key no object has.
 export function splitStaticGraphPath(source: string): string[] {
 	let rest = source.trim();
-	const head = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(rest);
+	const head = leadingName(rest);
 	if (!head) return [];
-	const segments = [head[0]];
-	rest = rest.slice(head[0].length).trimStart();
+	const segments = [head];
+	rest = rest.slice(head.length).trimStart();
 	while (rest.length > 0) {
 		const quoted = QUOTED_MEMBER.exec(rest);
 		const step = quoted ?? INDEX_MEMBER.exec(rest) ?? DOTTED_MEMBER.exec(rest);

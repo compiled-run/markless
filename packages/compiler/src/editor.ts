@@ -1,10 +1,18 @@
 import {
 	compileTsrxForTypeService,
 	type MarklessTsrxTypeServiceResult,
+	type RepairedError,
 	type TsrxCodeMapping,
 	type TsrxTypeServiceOptions,
 } from './type-service.ts';
-import { type OpenTagStop, openTagStop, unfinishedMemberAccesses } from './js-ast.ts';
+import {
+	findAll,
+	type MarklessCompileError,
+	type OpenTagStop,
+	openTagStop,
+	parseModule,
+	unfinishedMemberAccesses,
+} from './js-ast.ts';
 
 /**
  * Compile Markless TSRX into the TSX and mappings consumed by Volar language tools.
@@ -30,28 +38,30 @@ export function compileToVolarMappings(
  * The same TSX the editor gets, minus the half-typed-file recovery.
  *
  * A checker must not accept what a recovery rung invented: inferring `</Foo>` for an
- * unclosed tag turns a real syntax error into a clean compile, so `markless-tsc` compiles
- * the authored source once and lets the failure stand.
+ * unclosed tag turns a real syntax error into a clean compile, so the check, which
+ * names `@markless/compiler/editor-strict`, compiles the authored source once and lets the failure stand.
  */
 export function compileToVolarMappingsWithoutRecovery(
 	source: string,
 	filename: string,
 	options: TsrxTypeServiceOptions = {},
 ): MarklessTsrxTypeServiceResult {
-	return marklessTsxFor(compileEditorSource(source, filename, options, false), source, filename);
+	return marklessTsxFor(compileEditorSource(source, filename, options, false), source, filename, false);
 }
 
 function marklessTsxFor(
 	selection: EditorSourceSelection,
 	source: string,
 	filename: string,
+	completeTypedTags = true,
 ): MarklessTsrxTypeServiceResult {
 	const result = selection.result;
 	// The TSRX tools read the tree at authored offsets, like the mappings, so a recovered tree's positions cross over here.
 	if (selection.source !== source)
 		moveTreeToAuthoredOffsets(result.sourceAst, selection.toAuthoredOffset);
 	addImportClauseInteriorMappings(result, source);
-	escapeMarkupTextLessThan(result);
+	const typedTagStarts = escapeMarkupTextLessThan(result);
+	if (completeTypedTags) for (const offset of typedTagStarts) completeTagNameAt(result, offset);
 	return {
 		...result,
 		cssMappings: result.cssMappings.map((mapping, index) => ({
@@ -129,15 +139,27 @@ export function compileEditorSource(
 			const compiled = compileTsrxForTypeService(candidate.source, fileName, options);
 			if (compiled.errors.length !== 0) continue;
 			markClosedTagsUnclosed(compiled, candidate.edits);
-			removeInferredClosingTagsFromGenerated(compiled, candidate.edits);
+			const reopened = removeInferredClosingTagsFromGenerated(
+				compiled,
+				candidate.edits,
+				options.wrongClosingTags,
+			);
 			repairSelectedSourceMappings(compiled, candidate.edits);
+			// Closing an open tag early can leave a block with two nodes, which is no mistake of the author's.
+			const wraps = reopened.length > 0 ? candidate.edits.filter((edit) => edit.wrapsBlock) : [];
+			const leftInCode = new Set([...reopened, ...wraps]);
 			for (const edit of candidate.edits) {
 				if (isMemberAccessToken(edit.deletedText)) {
-					restoreTypedMemberAccess(compiled, edit.offset, edit.deletedText, source);
+					const restored = restoreTypedMemberAccess(compiled, edit.offset, edit.deletedText, source);
+					if (restored) leftInCode.add(edit);
 				} else if (edit.deletedText === '@' && edit.replacement.trim() === '') {
 					mapRemovedConstructStart(compiled, edit.offset);
+				} else if (edit.deletedText === '<') {
+					completeTagNameAt(compiled, edit.offset);
 				}
 			}
+			if (leftInCode.size < candidate.edits.length)
+				compiled.repairedError = firstErrorAfter([...leftInCode], source, fileName);
 			return selectedSource(compiled, candidate.source, candidate.edits);
 		} catch {
 			// Continue to the next cumulative, source-preserving recovery shape.
@@ -145,6 +167,22 @@ export function compileEditorSource(
 	}
 
 	throw asFatal(originalError);
+}
+
+/** The first syntax error that these repairs alone do not settle. */
+function firstErrorAfter(
+	repairs: readonly RecoveryEdit[],
+	source: string,
+	fileName: string,
+): RepairedError | undefined {
+	const partial = withRecoveryEdits({ source, edits: [] }, source, repairs);
+	const errors: MarklessCompileError[] = [];
+	parseModule(partial.source, fileName, { collect: true, errors });
+	const fatal = errors.find((error) => error.type === 'fatal');
+	if (!fatal) return;
+	const authored = (offset: number | undefined) =>
+		offset === undefined ? offset : selectedOffsetToOriginal(offset, partial.edits);
+	return { message: fatal.message, pos: authored(fatal.pos), end: authored(fatal.end) };
 }
 
 function asFatal(error: unknown): unknown {
@@ -170,6 +208,7 @@ type AstNode = {
 	readonly start?: number;
 	readonly end?: number;
 	readonly specifiers?: readonly AstNode[];
+	readonly source?: AstNode;
 	readonly body?: readonly AstNode[];
 };
 
@@ -196,6 +235,10 @@ function addImportClauseInteriorMappings(
 		const namedSpecifiers = specifiers.filter(
 			(specifier) => specifier.type === 'ImportSpecifier',
 		);
+		if (namedSpecifiers.length === 0) {
+			mapEmptyImportBraces(compiled, source, declaration);
+			continue;
+		}
 		const rawFirst = namedSpecifiers[0];
 		const rawLast = namedSpecifiers.at(-1);
 		if (
@@ -248,18 +291,49 @@ function addImportClauseInteriorMappings(
 	}
 }
 
+// `import { }` has no specifier to map by, so its braces map beside the module name that follows them.
+function mapEmptyImportBraces(
+	compiled: MarklessTsrxTypeServiceResult,
+	source: string,
+	declaration: AstNode,
+): void {
+	const moduleName = declaration.source;
+	if (moduleName?.start === undefined || declaration.start === undefined) return;
+	const clause = /\{\s*\}(?=\s*from\s*$)/.exec(source.slice(declaration.start, moduleName.start));
+	if (!clause) return;
+	const moduleNameStart = moduleName.start;
+	const mapping = compiled.mappings.find(
+		(candidate) =>
+			candidate.sourceOffsets[0] <= moduleNameStart &&
+			candidate.sourceOffsets[0] + candidate.lengths[0] > moduleNameStart,
+	);
+	if (!mapping) return;
+	const sourceStart = declaration.start + clause.index;
+	const generatedStart = sourceStart + mapping.generatedOffsets[0] - mapping.sourceOffsets[0];
+	const length = clause[0].length;
+	if (compiled.code.slice(generatedStart, generatedStart + length) !== clause[0]) return;
+	compiled.mappings.push({
+		sourceOffsets: [sourceStart],
+		generatedOffsets: [generatedStart],
+		lengths: [length],
+		generatedLengths: [length],
+		data: { ...typedConstructStartData, customData: {} },
+	});
+}
+
 /**
  * A `<` that cannot open a tag is literal text in TSRX markup, but TSX has no such
  * rule and reads it as a malformed tag, so the emitted document would not parse.
  * Rewrite each one to the `&lt;` entity and move the mappings that follow along by
  * the three characters it adds - the same generated-code edit `restoreTypedMemberAccess`
- * makes for a dot.
+ * makes for a dot. Returns where each one is in the authored source.
  */
-function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): void {
+function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): number[] {
 	const textSpans = markupTextSpans(compiled.sourceAst);
-	if (textSpans.length === 0) return;
+	if (textSpans.length === 0) return [];
 
 	const positions = new Set<number>();
+	const authored = new Set<number>();
 	for (const mapping of compiled.mappings) {
 		const sourceStart = mapping.sourceOffsets[0];
 		const inText = textSpans.some(
@@ -274,6 +348,7 @@ function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): void
 		let index = generated.indexOf('<');
 		while (index !== -1) {
 			positions.add(generatedStart + index);
+			if (mapping.lengths[0] === mapping.generatedLengths[0]) authored.add(sourceStart + index);
 			index = generated.indexOf('<', index + 1);
 		}
 	}
@@ -288,6 +363,31 @@ function escapeMarkupTextLessThan(compiled: MarklessTsrxTypeServiceResult): void
 			}
 		}
 	}
+	return [...authored];
+}
+
+/**
+ * A `<` typed on its own names no tag yet, so the emitted markup holds none to complete. It maps to
+ * the `<` of a tag after the module's code instead, where TypeScript offers the tag names in scope.
+ */
+function completeTagNameAt(compiled: MarklessTsrxTypeServiceResult, offset: number): void {
+	const mappings: TsrxCodeMapping[] = [];
+	for (const mapping of compiled.mappings) {
+		const start = mapping.sourceOffsets[0];
+		const end = start + mapping.lengths[0];
+		if (!mapping.data.completion || start > offset + 1 || end <= offset) mappings.push(mapping);
+		else mappings.push({ ...mapping, data: { ...mapping.data, completion: false } });
+	}
+	compiled.mappings = mappings;
+	const tag = '\n;< b/>;';
+	compiled.mappings.push({
+		sourceOffsets: [offset],
+		generatedOffsets: [compiled.code.length + tag.indexOf('<')],
+		lengths: [1],
+		generatedLengths: [1],
+		data: { ...typedConstructStartData, customData: {} },
+	});
+	compiled.code += tag;
 }
 
 function moveTreeToAuthoredOffsets(
@@ -346,6 +446,8 @@ type RecoveryEdit = {
 	readonly replacement: string;
 	/** The replacement is the closing tag of an element or fragment the author left open. */
 	readonly closesAuthoredTag?: true;
+	/** The replacement wraps a block's nodes in one fragment. */
+	readonly wrapsBlock?: true;
 };
 
 type RecoveryCandidate = {
@@ -433,6 +535,11 @@ function closeUnclosedTags(
 		const stop = openTagStop(recovered.source, fileName);
 		if (!stop) break;
 		let edits = recovered.edits;
+		if (stop.kind === 'nameless-tag') {
+			const removal = { offset: selectedOffsetToOriginal(stop.offset, edits), deletedText: '<', replacement: ' ' };
+			recovered = withRecoveryEdits(recovered, originalSource, [removal]);
+			continue;
+		}
 		for (const insertion of stopInsertions(stop).toSorted((left, right) => right.at - left.at))
 			edits = insertedAt(edits, insertion);
 		recovered = withRecoveryEdits({ source: recovered.source, edits: [] }, originalSource, edits);
@@ -444,9 +551,10 @@ type Insertion = {
 	readonly at: number;
 	readonly replacement: string;
 	readonly closesAuthoredTag?: true;
+	readonly wrapsBlock?: true;
 };
 
-function stopInsertions(stop: OpenTagStop): Insertion[] {
+function stopInsertions(stop: Exclude<OpenTagStop, { kind: 'nameless-tag' }>): Insertion[] {
 	switch (stop.kind) {
 		case 'unended-opening-tag':
 			return [{ at: stop.offset, replacement: '/>' }];
@@ -456,8 +564,8 @@ function stopInsertions(stop: OpenTagStop): Insertion[] {
 			return [{ at: stop.offset, replacement: stop.closingTag, closesAuthoredTag: true }];
 		case 'extra-block-node':
 			return [
-				{ at: stop.previousStart, replacement: '<>' },
-				{ at: stop.end, replacement: '</>' },
+				{ at: stop.previousStart, replacement: '<>', wrapsBlock: true },
+				{ at: stop.end, replacement: '</>', wrapsBlock: true },
 			];
 	}
 }
@@ -489,10 +597,13 @@ function withRecoveryEdits(
 }
 
 
+/** Takes out the closing tags the repair added, and returns the repairs it took back. */
 function removeInferredClosingTagsFromGenerated(
 	compiled: MarklessTsrxTypeServiceResult,
 	edits: readonly RecoveryEdit[],
-): void {
+	wrongClosingTags = false,
+): RecoveryEdit[] {
+	const reopened: RecoveryEdit[] = [];
 	const starts = selectedStarts(edits);
 	for (const [index, edit] of [...edits.entries()].toReversed()) {
 		if (!edit.closesAuthoredTag) continue;
@@ -512,15 +623,46 @@ function removeInferredClosingTagsFromGenerated(
 				(mapping) => mapping.generatedOffsets[0] + mapping.generatedLengths[0],
 			),
 		);
-		compiled.code = `${compiled.code.slice(0, generatedStart)}${compiled.code.slice(
+		// A fragment's `</` with no `>` is the only end TypeScript reports as missing and still reads on from.
+		const isFragment = edit.replacement === '</>';
+		const tag = !wrongClosingTags ? '' : isFragment ? '</' : `${edit.replacement.slice(0, -1)}_>`;
+		compiled.code = `${compiled.code.slice(0, generatedStart)}${tag}${compiled.code.slice(
 			generatedEnd,
 		)}`;
 		for (const mapping of [...compiled.mappings, ...compiled.cssMappings]) {
 			if (mapping.generatedOffsets[0] >= generatedEnd) {
-				mapping.generatedOffsets[0] -= generatedEnd - generatedStart;
+				mapping.generatedOffsets[0] -= generatedEnd - generatedStart - tag.length;
 			}
 		}
+		reopened.push(edit);
+		const openingName = tag && !isFragment && openingNameOf(compiled, selectedStart);
+		if (!openingName) continue;
+		// TypeScript reports the wrong name, which belongs to the tag the author left open.
+		compiled.mappings.push({
+			sourceOffsets: [openingName.start],
+			generatedOffsets: [generatedStart + '</'.length],
+			lengths: [openingName.end - openingName.start],
+			generatedLengths: [tag.length - '</>'.length],
+			data: wrongNameData,
+		});
 	}
+	return reopened;
+}
+
+const wrongNameData: TsrxCodeMapping['data'] = {
+	verification: true,
+	completion: false,
+	semantic: false,
+	navigation: false,
+	structure: false,
+	format: false,
+	customData: { wrongName: true },
+};
+
+function openingNameOf(compiled: MarklessTsrxTypeServiceResult, closingStart: number) {
+	for (const node of findAll(compiled.sourceAst, 'JSXElement'))
+		if (node.type === 'JSXElement' && node.closingElement?.start === closingStart)
+			return node.openingElement.name;
 }
 
 // The TSRX tools read `unclosed` to tell a tag the author still has to close from one already closed.
@@ -726,7 +868,7 @@ function restoreTypedMemberAccess(
 	dotPosition: number,
 	token: string,
 	source: string,
-): void {
+): boolean {
 	const dotMapping = compiled.mappings.find((mapping) => {
 		if (!mapping.data.completion) return false;
 		if (mapping.sourceOffsets[0] + mapping.lengths[0] !== dotPosition) return false;
@@ -737,7 +879,7 @@ function restoreTypedMemberAccess(
 		);
 		return generated === recoveredToken;
 	});
-	if (!dotMapping) return;
+	if (!dotMapping) return false;
 
 	const generatedPosition = dotMapping.generatedOffsets[0] + dotMapping.generatedLengths[0];
 	compiled.code = `${compiled.code.slice(0, generatedPosition)}${token}${compiled.code.slice(generatedPosition)}`;
@@ -757,4 +899,5 @@ function restoreTypedMemberAccess(
 			mapping.generatedOffsets[0] += token.length;
 		}
 	}
+	return true;
 }

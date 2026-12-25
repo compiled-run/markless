@@ -1,9 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve as pathResolve } from 'node:path';
 import { defineConfig } from 'vite-plus';
 import type { PackUserConfig } from 'vite-plus/pack';
+import { packedModulesPlugin } from './scripts/release/packed-modules.ts';
 
+import { UnitSequencer } from './scripts/ci/unit-shards.ts';
 import { useNodeCompileCache } from './scripts/test-utils/node-compile-cache.ts';
 import { vitestInstallCacheKey } from './scripts/test-utils/vitest-install-cache-key.ts';
 
@@ -12,6 +13,9 @@ const NATIVE_WEB_TESTS = [
 	'packages/mobile/test/ladder-web.test.ts',
 	'packages/mobile/test/apps-web.test.ts',
 ];
+
+// Tests of the compiler's own caches and parse counts: each needs a process no other file has compiled in.
+const COMPILER_CACHE_TESTS = ['perf', 'parse-cache'];
 
 // Per-package pack configs (QDS buildOrder shape): each package builds from
 // its own directory into its own ./dist so publishConfig.exports can target
@@ -67,6 +71,7 @@ const marklessPack = (options: {
 	devDependencies?: boolean;
 	dts?: PackUserConfig['dts'];
 	copy?: PackUserConfig['copy'];
+	plugins?: PackUserConfig['plugins'];
 }): PackUserConfig => ({
 	name: `@markless/${options.packageName}`,
 	cwd: packageDir(options.packageDirectory ?? options.packageName),
@@ -80,6 +85,7 @@ const marklessPack = (options: {
 	dts: options.dts ?? true,
 	clean: true,
 	...(options.copy ? { copy: options.copy } : {}),
+	...(options.plugins ? { plugins: options.plugins } : {}),
 	deps: {
 		neverBundle: [
 			...buildToolImportPatterns,
@@ -117,6 +123,7 @@ const buildOrder: PackUserConfig[] = [
 			'protocol-global-events': './src/protocol-global-events.ts',
 			'protocol-validation': './src/protocol-validation-storage.ts',
 			'record-templates': './src/protocol-record-templates.ts',
+			'compiled-records': './src/compiled-records.ts',
 			'render-data-hosts': './src/render-data-hosts.ts',
 			'native-view': './src/native-view.ts',
 			'native-device': './src/native-device.ts',
@@ -137,6 +144,7 @@ const buildOrder: PackUserConfig[] = [
 	}),
 	marklessPack({
 		packageName: 'web',
+		plugins: [packedModulesPlugin(pathResolve(packageDir('web'), 'src'))],
 		entry: {
 			index: './src/index.ts',
 			'dom-attribute': './src/dom-attribute.ts',
@@ -148,7 +156,10 @@ const buildOrder: PackUserConfig[] = [
 			'event-only-lean/scalar-resume': './src/event-only-lean/scalar-resume.ts',
 			'event-resume': './src/event-resume.ts',
 			'inline/resumer': './src/inline/resumer.ts',
+			'inline/sync-policy-core-lazy': './src/inline/sync-policy-core-lazy.ts',
+			'held-script': './src/held-script.ts',
 			'overlay-protocol': './src/overlay-protocol.ts',
+			'packed-modules': './src/packed-modules.ts',
 			payload: './src/payload.ts',
 			render: './src/render.ts',
 			'render-to-stream': './src/render-to-stream.ts',
@@ -165,10 +176,22 @@ const buildOrder: PackUserConfig[] = [
 		entry: {
 			index: './src/index.ts',
 			native: './src/native.ts',
+			'module-code': './src/module-code.ts',
 			'type-service': './src/type-service.ts',
 			editor: './src/editor.ts',
 			'editor-strict': './src/editor-strict.ts',
+			'content-mapper': './src/content-mapper/host.ts',
 		},
+		// The markup types behind `./jsx-runtime`.
+		copy: [
+			{
+				from: [
+					'./src/markless-tsrx.d.ts',
+					'./src/element-attribute-names.generated.d.ts',
+					'./src/global-event-types.generated.d.ts',
+				],
+			},
+		],
 	}),
 	marklessPack({
 		packageName: 'bundler',
@@ -200,7 +223,6 @@ const buildOrder: PackUserConfig[] = [
 			'vite/runtime/cached-request-handler': './src/vite/runtime/cached-request-handler.ts',
 			'vite/route-href': './src/vite/entries/route-href.ts',
 			'vite/route-types': './src/vite/route-typegen.ts',
-			'typescript-plugin': './src/typescript-plugin/index.ts',
 		},
 	}),
 	marklessPack({
@@ -241,26 +263,6 @@ const buildOrder: PackUserConfig[] = [
 		},
 	}),
 	marklessPack({
-		packageName: 'icons',
-		packageDirectory: 'headless/icons',
-		platform: 'node',
-		entry: {
-			index: './src/index.ts',
-			vite: './src/vite.ts',
-		},
-		// The per-icon declarations are generated, not compiled; clean: true would
-		// otherwise leave the published ./dist/packs.d.ts target absent after a build.
-		copy: ['./generated/packs.d.ts'],
-	}),
-	marklessPack({
-		packageName: 'ui-tools',
-		packageDirectory: 'headless/tools',
-		platform: 'node',
-		entry: {
-			vite: './src/vite.ts',
-		},
-	}),
-	marklessPack({
 		packageName: 'ui',
 		packageDirectory: 'headless/components',
 		platform: 'node',
@@ -281,6 +283,11 @@ const buildOrder: PackUserConfig[] = [
 	}),
 ];
 
+// CI's unit budget splits its memory peak by test file.
+const unitBudgetSetup = process.env.MARKLESS_UNIT_BUDGET_FILES
+	? ['scripts/ci/unit-budget-attribution.ts']
+	: [];
+
 export default defineConfig({
 	staged: {
 		'*': 'vp check --fix',
@@ -289,6 +296,7 @@ export default defineConfig({
 	test: {
 		// Keep CPU available for the concurrent Chromium + Vite transform pipeline.
 		maxWorkers: '50%',
+		sequence: { sequencer: UnitSequencer },
 		projects: [
 			{
 				plugins: [vitestInstallCacheKey()],
@@ -302,21 +310,32 @@ export default defineConfig({
 					],
 					exclude: [
 						'**/node_modules/**',
-						'packages/typescript-plugin/test/completion-matrix.test.ts',
 						'scripts/experiments/**/results/**',
 						...NATIVE_WEB_TESTS,
+						// The compiler project runs these.
+						'packages/compiler/test/*.test.ts',
+						`packages/compiler/test/!(${COMPILER_CACHE_TESTS.join('|')})/**`,
 					],
-					// One id per run: the typescript-plugin test files build the same
-					// dist/ from separate workers and lock on it to build it once.
-					env: { MARKLESS_TSPLUGIN_CJS_BUILD_RUN: randomUUID() },
 					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
 					setupFiles: [
 						'scripts/ci/in-worker-build-slot.ts',
-						// CI's unit budget splits its memory peak by test file.
-						...(process.env.MARKLESS_UNIT_BUDGET_FILES
-							? ['scripts/ci/unit-budget-attribution.ts']
-							: []),
+						...unitBudgetSetup,
 					],
+				},
+			},
+			{
+				plugins: [vitestInstallCacheKey()],
+				test: {
+					name: 'compiler',
+					environment: 'node',
+					include: ['packages/compiler/test/**/*.test.ts'],
+					exclude: ['**/node_modules/**', ...COMPILER_CACHE_TESTS.map((dir) => `packages/compiler/test/${dir}/**`)],
+					// Loading the compiler costs a file more than its tests do. Files that share a worker load it once.
+					isolate: false,
+					// Last: Vitest's main process keeps about 100 MB of these files, which the node project's largest builds need.
+					sequence: { groupOrder: 1 },
+					globalSetup: ['scripts/test-utils/run-temp-dir.ts'],
+					setupFiles: ['scripts/test-utils/fresh-compiler-caches.ts', ...unitBudgetSetup],
 				},
 			},
 			{
@@ -325,7 +344,10 @@ export default defineConfig({
 					name: 'native-web',
 					environment: 'node',
 					include: [...NATIVE_WEB_TESTS],
-					globalSetup: ['scripts/test-utils/run-temp-dir.ts', 'scripts/test-utils/browser-broker-setup.ts'],
+					globalSetup: [
+						'scripts/test-utils/run-temp-dir.ts',
+						'scripts/test-utils/browser-broker-setup.ts',
+					],
 					setupFiles: ['scripts/ci/in-worker-build-slot.ts'],
 				},
 			},
@@ -345,11 +367,11 @@ export default defineConfig({
 			'.cache/**',
 			'website/public/**',
 			'website/components/docs/playground/generated/**',
-			// Editor-completion probes and deliberately unparsable inputs, not source.
-			'packages/typescript-plugin/test/fixtures/**',
+			// Type-check probes and deliberately unparsable inputs, not source.
+			'packages/compiler/test/fixtures/typecheck/**',
 			'demos/chained-async-comparison/**/routeTree.gen.ts',
-			'packages/typescript-plugin/src/element-attribute-names.generated.d.ts',
-			'packages/typescript-plugin/src/global-event-types.generated.d.ts',
+			'packages/compiler/src/element-attribute-names.generated.d.ts',
+			'packages/compiler/src/global-event-types.generated.d.ts',
 			'packages/compiler/src/ast/global-event-types.generated.ts',
 			// Written by packages/mobile/test/write-conformance.ts: the phone engine's text, which native-script.ts holds as strings.
 			'packages/mobile/conformance/engine/**',
@@ -392,8 +414,8 @@ export default defineConfig({
 			'.cache/**',
 			'website/public/**',
 			'website/components/docs/playground/generated/**',
-			// Editor-completion probes and deliberately unparsable inputs, not source.
-			'packages/typescript-plugin/test/fixtures/**',
+			// Type-check probes and deliberately unparsable inputs, not source.
+			'packages/compiler/test/fixtures/typecheck/**',
 			// Tool-written: TanStack's route tree and the bench baselines are regenerated, not authored.
 			'demos/chained-async-comparison/**/routeTree.gen.ts',
 			'demos/benchmarks/baselines/**/*.json',

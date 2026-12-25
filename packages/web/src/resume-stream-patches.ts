@@ -52,10 +52,13 @@ export function adoptStreamedArmPatches(
 		[...query('template[m\\:arm]')].map((template) => template.getAttribute('m:arm')),
 	);
 	const armPatchesByBoundary = new Map<string, ProtocolStreamedArmPatch>();
-	const deltas = new Map<string, StreamedStateDelta>();
+	const deltas: StreamedStateDelta[] = [];
+	// An arm's state patch is the script after its records: two boundaries can show one value.
+	let armBoundaryId: string | undefined;
 	for (const script of scripts) {
 		const boundaryId = script.getAttribute('data-boundary');
 		if (boundaryId) {
+			armBoundaryId = boundaryId;
 			if (!uncommittedBoundaryIds.has(boundaryId))
 				armPatchesByBoundary.set(
 					boundaryId,
@@ -65,26 +68,26 @@ export function adoptStreamedArmPatches(
 		}
 		const graphNodeId = script.getAttribute('data-graph-node') ?? '';
 		const boundary = decoded.view.asyncBoundaries.find(
-			(candidate) => candidate.runnerGraphNodeId === graphNodeId,
+			(candidate) => candidate.id === armBoundaryId && candidate.runnerGraphNodeId === graphNodeId,
 		);
 		if (!boundary || uncommittedBoundaryIds.has(boundary.id)) continue;
 		const delta = decodeProtocolPayloadLists(
 			'markless/state',
 			JSON.parse(script.textContent as string) as StreamedStateDelta | null,
 		);
-		if (delta) deltas.set(graphNodeId, delta);
+		if (delta) deltas.push(delta);
 	}
-	const cells = mergeStateRecords(decoded.state.cells, deltas.values(), 'cells');
-	const computed = mergeStateRecords(decoded.state.computed, deltas.values(), 'computed');
+	const cells = mergeStateRecords(decoded.state.cells, deltas, 'cells');
+	const computed = mergeStateRecords(decoded.state.computed, deltas, 'computed');
 	const sharedSeeds = mergeStateRecords(
 		decoded.state.sharedSeeds ?? [],
-		deltas.values(),
+		deltas,
 		'sharedSeeds',
 	);
 	const sharedDefinitions = new Map(
 		(decoded.state.sharedDefinitions ?? []).map((definition) => [definition.id, definition]),
 	);
-	for (const delta of deltas.values())
+	for (const delta of deltas)
 		for (const definition of delta.sharedDefinitions ?? [])
 			if (!sharedDefinitions.has(definition.id)) sharedDefinitions.set(definition.id, definition);
 

@@ -93,7 +93,7 @@ In a multi-page app built with the router, the list is `[ui(), markless(), route
 <Callout
 	sprite="bolt"
 	title="Why does my icon tag throw 'reached runtime'?"
-	text="If ui() is missing, an icon tag such as <lucide.check /> is still code when the page runs. It throws this error: @markless/icons: <lucide.check /> reached runtime. Add ui() from '@markless/ui/vite' before markless() in vite.config, or icons() from '@markless/icons/vite' when you use icons without @markless/ui. Add ui() to your plugins and the error goes away."
+	text="If ui() is missing, an icon tag such as <lucide.check /> is still code when the page runs. It throws this error: @markless/ui: <lucide.check /> reached runtime. Add ui() from '@markless/ui/vite' before markless() in vite.config. Add ui() to your plugins and the error goes away."
 />
 
 ## Import a family

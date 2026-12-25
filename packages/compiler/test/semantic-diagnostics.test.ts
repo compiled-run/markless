@@ -1,15 +1,16 @@
 import { expect, test } from 'vitest';
+import { b } from 'yuku';
 import {
 	buildSemanticGraph,
 	collectTsrxModuleDiagnostics,
 	compileTsrxModule,
 } from '../src/index.ts';
-import type { AnyNode } from '../src/ast/nodes.ts';
 import { collectKeyedRepeat } from '../src/passes/semantic-graph/collect-repeat.ts';
 import {
 	createMutableSemanticGraphArtifact,
 	createWalkState,
 } from '../src/passes/semantic-graph/types.ts';
+import { parsedNodes } from './parsed-nodes.ts';
 
 const moduleScopeSource = `
 import { state, computed } from '@markless/core';
@@ -1795,6 +1796,35 @@ export function App() @{
 	]);
 });
 
+test.each([
+	['@if', '<li>@if (item.on) { <b el={marks}>x</b> }</li>'],
+	['@if', '<li>@if (item.on) { <i>n</i> } @else { <b el={marks}>x</b> }</li>'],
+	['@switch', '<li>@switch (item.id) { @case "a": { <b el={marks}>x</b> } @default: { <i>n</i> } }</li>'],
+	['<Card>', '<li><Card><b el={marks}>x</b></Card></li>'],
+	['', '<li el={marks}>@if (item.on) { <b>x</b> }</li>'],
+	['', '<li><Card>c</Card><b el={marks}>x</b>@if (item.on) { <i>n</i> }</li>'],
+])('a handle bound inside %s in a row is refused, and one the row always has is not: %s', async (block, row) => {
+	const result = await compileTsrxModule({
+		filename: 'src/RowMarks.tsrx',
+		source: `import { element, state } from '@markless/core';
+function Card({ children }: { readonly children?: unknown }) @{ <section>{children}</section> }
+export default function App() @{
+	let items = state([{ id: 'a', on: true }]);
+	const marks = element<HTMLElement[]>();
+	<ul><button onClick={() => { items = [...items]; marks[0]?.focus(); }}>go</button>@for (const item of items; key item.id) { ${row} }</ul>
+}`,
+		symbols: [],
+	});
+	const errors = Object.values(result)
+		.flatMap((artifact) => artifact?.diagnostics ?? [])
+		.filter((diagnostic) => diagnostic.severity === 'error');
+	expect([...new Set(errors.map(({ code, message }) => `${code}: ${message.split(':')[0]}`))]).toEqual(
+		block
+			? [`MARKLESS_ROW_ELEMENT_HANDLE_UNSUPPORTED: Cannot bind el={marks} inside ${block} in a @for row`]
+			: [],
+	);
+});
+
 test('a repeat with neither a graph node nor a readable collection expression fails closed', () => {
 	const filename = 'src/UnreadableCollection.tsrx';
 	const source = `export function App() @{
@@ -1810,21 +1840,11 @@ test('a repeat with neither a graph node nor a readable collection expression fa
 	state.currentHostNodeId = 'h0';
 	// A collection node without a source range: the walk can neither resolve a
 	// graph path from it nor read its authored text back.
-	const node = {
-		type: 'ForOfStatement',
-		start: source.indexOf('@for'),
-		end: source.lastIndexOf('}'),
-		left: { type: 'Identifier', name: 'entry' },
-		right: { type: 'Identifier', name: 'nav' },
-		key: {
-			type: 'MemberExpression',
-			start: source.indexOf('entry.href'),
-			end: source.indexOf('entry.href') + 'entry.href'.length,
-		},
-		body: { type: 'BlockStatement', body: [] },
-	} as unknown as AnyNode;
+	const [loop] = parsedNodes(source, 'JSXForExpression');
 
-	expect(collectKeyedRepeat(node, state)).toBeNull();
+	expect(
+		collectKeyedRepeat({ ...loop, right: b.Identifier({ name: 'nav' }) }, state),
+	).toBeNull();
 	expect(graph.keyedRepeats).toEqual([]);
 	expect(graph.diagnostics).toEqual([
 		expect.objectContaining({

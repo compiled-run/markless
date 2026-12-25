@@ -52,7 +52,7 @@ The plugin wraps the upstream `@tsrx/typescript-plugin`, which provides the Vola
 |---|---|---|---|
 | `.tsrx` type checking on the CLI | `markless-tsc` (`tsc.ts`), using Volar `runTsc` | Native: `tsc --runExternalCode` | Verified. Same diagnostics at the same authored line and column for wrong, missing and unknown props, member errors and errors inside `@if` arms |
 | Imports between `.ts` and `.tsrx` files | `resolution.ts` hooks `resolveModuleNameLiterals` | Native when the specifier names `.tsrx` explicitly. Extensionless imports are refused (#64546) | Verified hover and definition from a `.ts` file. Markless code and starters use explicit `.tsrx` (718 explicit relative imports on the website; the only extensionless ones point at `.ts` files) |
-| JSX contract (`markless-tsrx.d.ts`), M10 | `getExternalFiles` | Not needed: the generated `@jsxImportSource @markless/typescript-plugin` resolves the contract through package exports | Verified: removing it from `include` changes nothing |
+| JSX contract (`markless-tsrx.d.ts`), M10 | `getExternalFiles` | Not needed: the generated `@jsxImportSource @markless/compiler` resolves the contract through package exports | Verified: removing it from `include` changes nothing |
 | Parse-error diagnostic (TS91001) | `getSyntacticDiagnostics` decorator | Mapper `diagnostics`. They print as `error markless91001` instead of `error TS91001` | Verified, CLI and LSP |
 | Hover and go-to-definition on tags and imports (M1, M5, M11) | Volar | Native | Verified |
 | Member completion through `state()`/`computed()` (M2, M3) | Volar | Native | Verified |

@@ -53,7 +53,7 @@ Typed route error: /blgo/[slug] does not match any route in pages/.
 An *in-place navigation* keeps the page you're on and swaps in only its middle.
 
 - The address changes when the new middle lands, not at the click.
-- Back and Forward bring back each page and its scroll.
+- Back and Forward bring back each page and its scroll. Back pressed before the new middle lands keeps you where you are.
 - Plain `<a>` links to your pages do the same.
 
 Swap the sheet, then try to pull the clip off.
@@ -85,6 +85,7 @@ A form whose `method` is `get`, or that has no `method`, is a link whose query t
 - The page renders for the new address, so everything that reads `url` shows the new query. State the page holds starts over, as after any link.
 - One submit adds one history entry. Back and Forward bring back the address, the page and its fields together.
 - A button with `formmethod="get"` sends its form the same way.
+- Letters typed while the results load stay, with the cursor. A field nobody touched since shows the server's value.
 - Without JavaScript, the browser sends the form itself, empty fields included, so read an empty value as absent.
 
 The form stays the browser's when it has an `onSubmit` on it or on an element around it, a `target` other than `_self`, `rel="external"`, or an `action` on another site, and when your own `submit` listener calls `event.preventDefault()`. Only a page with such a form carries the check that decides this, about 750 bytes compressed.
@@ -113,7 +114,7 @@ router({
 		intent: 'all', // a resting pointer, a focus or a press
 		viewport: 'none', // every page link while it's on screen
 		idle: 'fast', // once the page is idle, up to six links on screen
-		concurrency: 2, // viewport and idle fetches in flight at once
+		concurrency: 6, // viewport and idle fetches in flight at once
 		budget: 2 * 1024 * 1024, // bytes viewport and idle may spend per page
 	},
 });
@@ -147,5 +148,16 @@ export default function Checkout() @{
 **`navigate()`** resolves once the new page is in place. **`replace`** swaps the current history entry instead of adding one, on `navigate()` and on `Link`.
 
 `prefetch={false}` belongs on a link, or on a component that passes it to one ([why anywhere else stops the build](/errors/MARKLESS_ELEMENT_ONLY_ATTRIBUTE_MISPLACED)).
+
+## A link to this page reads it again
+
+Link to the address you're on and the page loads again, as it does in any browser: new values, the top of the page, no new history entry. Here it happens in place. So a refresh button is a link, or one line:
+
+```tsrx title="orders.tsrx"
+<a href="">Refresh</a>
+<button onClick={() => navigate(location.pathname + location.search, { scroll: false })}>Refresh, stay here</button>
+```
+
+The old values stay on screen until the new ones arrive. A link with a `#` only scrolls, so leave the `#` out of `navigate()` when you want new values.
 
 Pages often need data from somewhere slow. [Load it in the page](/router/data).

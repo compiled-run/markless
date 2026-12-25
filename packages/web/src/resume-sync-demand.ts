@@ -47,6 +47,8 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 	readonly loadSymbol: ResumeRuntimeInput['loadSymbol'];
 	readonly elementHandles: ResumePreparedCore['elementHandles'];
 	readonly storeContainerSubscription: (release: () => void) => void;
+	/** The records belong to markup the browser just built (an arm a press showed), not to the page it resumed. */
+	readonly built?: true;
 }): Promise<void> {
 	const records = [
 		...input.computed.filter(
@@ -67,6 +69,12 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 		loadSymbol: input.loadSymbol,
 		elementHandles: input.elementHandles,
 	});
+	const derive = async (computed: DemandRecord) => {
+		const module = (syncComputedModule ??= await import('./resume-sync-computed.ts'));
+		return batches && computed.deriveOnRead
+			? module.refreshWhenShown(at(module, computed), onReadBatches.get(graph)!)
+			: module.refreshSyncComputed(at(module, computed));
+	};
 	for (const computed of records) {
 		for (const dependency of computed.dependencies ?? []) {
 			input.storeContainerSubscription(
@@ -76,56 +84,33 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 					path: dependency.path,
 					async run() {
 						const done = graph.asyncPlane?.()?.startDerive(computed.graphNodeId);
-						const module = (syncComputedModule ??=
-							await import('./resume-sync-computed.ts'));
-						await (batches && computed.deriveOnRead
-							? module.refreshWhenShown(at(module, computed), onReadBatches.get(graph)!)
-							: module.refreshSyncComputed(at(module, computed))
-						).finally(done);
+						await derive(computed).finally(done);
 					},
 				}),
 			);
 		}
 	}
-	// A sync computed the page does not carry, which a browser render can read before any write derives it, derives at that first read.
-	const unserved = graph.pullBeforeRead
-		? input.computed.filter(
-				(record) =>
-					record.async === false &&
-					typeof record.deriveSymbolId === 'string' &&
-					!record.deriveOnRead &&
-					graph.read(record.graphNodeId, []) === undefined,
-			)
-		: [];
-	if (unserved.length > 0) {
-		// Started since the last settle, so a render that read one, even one that has since landed, renders again.
-		const started: Promise<void>[] = [];
-		for (const computed of unserved as ReadonlyArray<DemandRecord>)
-			graph.pullBeforeRead!(computed.graphNodeId, () => {
-				// A write derived it since: nothing to pull.
-				if (graph.read(computed.graphNodeId, []) !== undefined) return;
-				started.push(
-					import('./resume-sync-computed.ts')
-						.then((module) => (syncComputedModule ??= module).refreshSyncComputed(at(module, computed)))
-						.catch(() => undefined),
-				);
-			});
+	// One nothing carries or derives yet: its first read derives it, and the render that read it waits and runs again.
+	for (const computed of batches ? records : []) {
+		const unserved = () => graph.read(computed.graphNodeId, []) === undefined;
+		if (!('async' in computed) || computed.deriveOnRead || !unserved()) continue;
+		let deriving: Promise<void> | undefined;
+		graph.pullBeforeRead!(computed.graphNodeId, () => {
+			if (unserved()) deriving = derive(computed).catch(() => {});
+		});
 		input.storeContainerSubscription(
 			graph.subscribeWrite?.({
-				graphNodeId: unserved[0]!.graphNodeId,
-				settle: () => (started.length ? Promise.all(started.splice(0)).then(() => undefined) : undefined),
+				graphNodeId: computed.graphNodeId,
+				settle: () => [deriving, (deriving = undefined)][0],
 				run() {},
 			}) ?? (() => {}),
 		);
 	}
-	// A module constant reads no node, so no write wakes it and the page does not carry it: its first read derives it.
+	// A value the page does not carry (a module constant, or a computed of a component the browser built) waits for no write: its first read derives it.
 	const constant =
 		batches &&
 		records.find(
-			(record) =>
-				record.deriveOnRead &&
-				!record.dependencies?.length &&
-				graph.read(record.graphNodeId, []) === undefined,
+			(record) => record.deriveOnRead && graph.read(record.graphNodeId, []) === undefined,
 		);
 	// An async value's key may read a sync computed nothing derived yet: the async plane derives it now.
 	const keys =
@@ -141,6 +126,7 @@ export function wireSyncComputedDemandRecordsWithoutLoadingCapability(input: {
 						at(module, constant),
 						onReadBatches.get(graph)!,
 						true,
+						input.built,
 					),
 				)
 				.then(() => keys)

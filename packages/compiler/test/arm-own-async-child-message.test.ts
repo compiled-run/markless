@@ -21,7 +21,7 @@ function Ledger({ account }: { account: number }) @{
 }
 `;
 
-test('the arm refusal suggests only restructures that build, never moving the @if into the child', async () => {
+test('the arm refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/accounts.tsrx',
 		source: source + UNLINKED_RENDER,
@@ -31,9 +31,15 @@ test('the arm refusal suggests only restructures that build, never moving the @i
 		(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
 	);
 	const suggestion = refusal?.suggestions?.[0]?.message ?? '';
-	expect(suggestion).toContain('hide it with the `hidden` attribute instead of the @if');
-	expect(suggestion).toContain('declare what it keeps in the component that owns the @if');
-	expect(suggestion).toContain('Moving the @if into the component does not help');
+	const offered = [
+		'Keep the state that decides this @if in the component that holds the @if, not in a prop passed to it',
+		'import it from its own file',
+		'keep the @if content to plain elements, text, and state reads',
+		'As a last resort, render the component outside the @if and hide it with the `hidden` attribute',
+		'hidden content stays in the page',
+	].map((text) => suggestion.indexOf(text));
+	expect(offered).not.toContain(-1);
+	expect(offered).toEqual([...offered].sort((a, b) => a - b));
 	expect(JSON.stringify(collectTsrxModuleDiagnostics(result))).not.toContain('marklessProps');
 	const shipped = await compileTsrxModule({ filename: 'src/accounts.tsrx', source, symbols: [] });
 	expect(

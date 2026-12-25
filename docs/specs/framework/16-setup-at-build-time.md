@@ -1,0 +1,217 @@
+# Setup at Build Time
+
+Some code an app runs in the browser could have run during the build: a call to a function whose arguments are all
+written in the source, which reads nothing of the page and fetches only the app's own files. When the
+build can show that, it runs the call itself, keeps the result, and the browser receives that result at the moment the
+call would have run, with the same value and types, instead of running the code. The author writes nothing, and there
+is no setting: when the build cannot show a call is safe, or anything goes wrong while it checks, the call stays in the
+browser as written. This follows the rule the records rebuilt on first interaction follow (`06-runtime-resumer.md`):
+the work runs where it cannot observe or touch the page, parity is checked, and the page resumes plain data.
+
+Every reason the build gives is labelled **proven** (the analysis showed it) or **checked** (running the call at
+build time showed it, for this build's inputs). A checked reason is never reported as proven.
+
+### Candidates (proven)
+
+A candidate is a call, in an app module (under the app root, not a dependency), to an imported function or to a
+function declared at the top level of the same module, whose arguments are all build-time constants: literals, and
+top-level `const` values of the same module that hold plain data no statement writes through. Each candidate is
+decided on its own: a large setup split into smaller calls gets each part stored or declined by its own cost.
+
+- The framework's own calls (`state`, `computed`, ...) are compiled, never candidates.
+- In a `.tsrx` module a call is a candidate where the compiler places what component code becomes: a component's body,
+  its handlers, its `attach` behaviors and its `computed` derives. A call outside every component is refused: the
+  browser runs the module code it copies as written.
+- A call whose argument is state or a prop is refused, and the reason names the argument and which it is; any other
+  argument the build does not know is named too.
+- Emitted code finds a call by its text, so a call whose text names a different function elsewhere in the module is
+  refused.
+- A same-module function goes to the runs the way handler code goes to its own module: the function and the imports
+  and top-level constants (`const`, functions, classes) it names, transitively, and nothing else of its module. One
+  that names a top-level `let` or `var` is refused: another statement can change it before the call runs.
+- A `const` holds a value other code can still change, and the run leaves that code out, so the call is also refused
+  when code that does not go with the function can run before the call and:
+  - assigns, writes through, calls a method on, or hands to other code (an argument, an alias that does) the function
+    or a constant or import it names. Handing on a primitive constant, a primitive read off a plain-data constant, or
+    a function the run only calls changes nothing; or
+  - when the function reads an import or a global: is a side-effect import, or is top-level code (with the callbacks
+    it passes) that calls an import, waits, writes an import or a global, or calls a module function whose code does.
+
+  Code inside a function can run before the call. Top-level code runs in order, so top-level code after a top-level
+  call does not count. An exported object counts as changeable, since importers can change it (see the reach rules below).
+
+The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
+
+- nothing unfollowable: no code from text, `with`, `Proxy`, `Reflect`, code-running property descriptors, computed
+  dynamic imports, CommonJS exports, `import.meta`, unparsed modules, unresolved imports or missing exports;
+- no read of the page, GPU, workers, locale, weak references or code from text;
+- no read that runs only where a page global exists (`typeof document !== 'undefined' ? ... : ...`): the page could
+  compute something different from the build;
+- no change to a value a module keeps: no assignment to a module variable, write through one, or method called on
+  one, whether its module exports it or not. Once the result is stored the page never makes that change, and code
+  that reads the value later would see it unchanged;
+- no read of a module value that can change after its module loads: a variable a function or class of its module
+  assigns, an object one writes through or calls a method on, an object any code hands on (an argument, an alias, a
+  return, an export: importers can change what they import), a class or function whose properties one writes, or a
+  value a function keeps between its calls in a function around it (`(() => { let n = 0; return () => ++n; })()`).
+  A value declared inside the called function is made anew by each call and does not count.
+  The page could call at a moment the value differs from the build's. A `const` holding a literal or arithmetic on
+  literals never changes, and a read of
+  an object's members that only feeds a comparison, arithmetic or a template keeps nothing of it, nor does calling a
+  function held in a `const`, and iterating or spreading a `const` array of literals hands out only primitives, so
+  none of these counts.
+  An imported value counts when the module it comes from, through any re-export, can change it;
+- no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
+  stored result would skip the wait;
+- no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
+  already refuses a component module's helpers called from a component, and its values imported into a script.)
+
+Clock and randomness reads, and fetches, are left to the runs.
+
+### Runs (checked)
+
+A run that throws, exceeds its limits, or is refused by the process's permissions declines its call; nothing that goes wrong while deciding fails the build.
+
+
+The trusted build process, which already runs Vite, bundles the code the call reaches into one self-contained
+JavaScript file, resolving each import as the app's build does and filling in `import.meta.env` as the build does. The
+build runs the call from that file in a child process with no page and no GPU, within 60 s and 4096 MB
+(`SETUP_RUN_LIMITS`). The child reads files but can write only its results' folder, and cannot start processes or
+workers or load native add-ons. `fetch` answers only with the app's own public files and logs each one read.
+
+- One module's calls share one bundle and one process per run. A call whose reach writes module state imports a fresh
+  instance of the bundle, so no call sees module state another left; the others share one instance.
+- When a shared process fails as a whole (a crash, a timeout, running out of memory), each of its calls runs again in a
+  process of its own, so a failing call declines only itself.
+- A build runs at most four such processes at once.
+- A second run seeds `Math.random` differently and moves the clock by 2.5 hours. It is made only for a call whose first
+  run the cost model would store (see Cost): a call the first run already declines needs no check.
+- The run file counts the work each call does in it, the **work count**: one unit each time a function body is
+  entered, a loop iteration starts, or an object, array or `new` instance is made. The sites come from the call-reach
+  analysis of each module (`workSites`); the bundle adds a counter at each one and nothing else, and only the run file
+  carries it: the page's code never does. Work inside the engine's own built-ins (sorting, `JSON.parse`, a typed
+  array's `fill`) is not counted, so the count depends only on the app's code and the call's arguments, never on
+  the machine or its speed. A built-in's callbacks are app code and count.
+
+The call is declined unless:
+
+- both runs finish within the limits;
+- the result is plain data by the value rule (`05-resumability-payload.md`, tiers 1 and 2). Live library objects are
+  refused: the library makes its own objects on the page from the data;
+- every fetch was one of the app's files;
+- the two stored results are byte-identical. When they are not, the report counts the values that differ and names
+  the first;
+- the data modules (`.json`) the call reads are deep-frozen in both runs, so a call that writes its own input fails
+  and is declined. A stored result that reads one says in the report that no other module writing that data after it
+  loads is assumed, not proven (see Not covered yet);
+- the second run makes the call twice in the same module instance and both give the same bytes. This catches a result
+  that depends on what earlier calls left behind in ways the analysis missed. It is a check, not a proof: the proof is
+  the module-state rule above;
+- for a call stored for its work alone (see Cost), both runs counted the same work. A count that moves with the clock
+  or the seed could make two builds of one tree choose differently.
+
+A file the call fetched is a build input: other build stages can read which files each call read.
+
+### Cost (checked)
+
+`storingSetupPays` stores a result when either holds:
+
+- **It is smaller than what the call reads:** its gzip size is smaller than the gzip size of the app files the call
+  reads: the files it fetches from the app's public folder, and the data modules (`.json`) its import graph reaches.
+  Those are what the page then no longer downloads. Script code the call reaches earns no credit: whether the page
+  still loads it once the call is stored is known only when the whole client graph is, after the call is decided.
+- **It saves more work than its bytes cost:** its work count is at least `SETUP_WORK_MIN` (2,000,000 units) and at
+  least `SETUP_WORK_PER_GZIP_BYTE` (300) units for each gzip byte of the result.
+
+The choice reads bytes and counts only, never a measured time, so two builds of one tree choose alike on any machine.
+`packages/bundler/test/perf-guards/bench-determinism.guard.ts` builds the benchmark app twice, cold under CPU load and
+then warm, and compares every output byte.
+
+Why these two numbers. Counted by the build on 11 December 2026 on macOS arm64 (the test fixtures' counts are pinned
+in tests CI runs on Linux x64):
+
+| Call | Work count | Result, gzip | Stored? |
+| --- | --- | --- | --- |
+| The benchmark app's table of records (`generateRecords()`) | 2,203 | 5,088 B | no: 908 times under the floor |
+| A 3D app's washing line settled for 240 frames (`settledLine()`) | 89,824,447 | 21,352 B | its count pays 14 times over; refused by the module-state rule (see Candidates) |
+| The same app's land analysis and dressing step | 1,018,583,263 | 1,948,418 B | yes: 1.7 times what its bytes need |
+
+- **The floor** sits near the geometric middle of the two ends, the records and the dressing step (462,000 times
+  apart), so each is hundreds of times from it: the records 908 times under, the dressing 509 times over. A call at
+  the floor takes about 5 ms on the fastest machine measured, so a stored result replaces work a visitor would notice.
+- **The rate** prices the bytes at the slowest link the game is measured on. At 10 Mbit/s a gzip byte takes 0.8 µs to
+  arrive. The fastest per-unit times measured are 2.7 to 3.1 ns (the washing line, 240 to 280 ms in Chromium on a quiet
+  machine) and 3.3 ns (the dressing step, 3.4 s); 0.8 µs is about 240 to 300 units. At 300 units per byte, a stored
+  result arrives over 10 Mbit/s no later than a fast machine would finish the work; on a faster link or a slower
+  machine it wins by more.
+
+A call that reads no app file is run so it can be counted, unless the analysis bounds its count first (proven): when
+its reach holds no loop, no recursion, no function handed to other code (a built-in that calls back, such as `map`)
+and no member the engine runs without a call (an accessor, `next`, `then`, `valueOf`), each run of a function counts
+its own sites and makes at most its own number of calls, each into a function it can reach. The bound is a function's
+sites plus its calls times the largest bound among what it calls. A call bounded under `SETUP_WORK_MIN` is declined
+without running. A wrong bound could only decline a call, never store one: storing still needs a counted run. A sync
+result over the inline limit below is still declined, whatever its count.
+
+An async call's result is a file fetched when the call runs. A sync call's result travels inside its module,
+only up to `INLINE_SETUP_MAX_BYTES` (64 KB); a larger sync result is declined.
+
+Measured on 11 December 2026 through the size rule: a chart's counts (1,068 B gzip from 5.6 MB gzip of trips) and a
+search index (120 KB gzip from 1.5 MB gzip of notes) are stored by the build. A 3D app's whole prepared land and its
+dressing step are declined by the analysis as written (imports it cannot follow, reads of `self`). Run by hand, the
+land is 43.7 MB gzip against 6.1 MB gzip of the height maps it reads, so this rule declines it too; the dressing step
+can only be a call that reads those same maps, and at 1.95 MB gzip this rule would store it once the analysis lets
+it through. The same app's washing line, once its settle is a plain function, reads no file and pays by its work,
+but it is refused: the 3D library it reaches keeps scratch objects in its modules, and the analysis cannot yet tell
+scratch, written before it is read on every call, from state that outlives a call.
+
+### Key
+
+A stored result is reused while no module in the call's import graph and no file it read has changed. There is no
+hand-written list of sources.
+
+### On the page
+
+The chosen call is replaced by a read of its stored result in every browser module the call's code lands in, and only
+those modules import the reader of that result. An app with no chosen call builds byte for byte as it would without
+this feature.
+
+- A sync call's result travels inside its reader; each read decodes a fresh copy, as each call returned a fresh value.
+- An async call's result is a file its reader imports, so the file is fetched with the code that imports it
+  (`15-static-assets.md`): with the page's startup code for a call in it, with a handler's code, at intent or idle,
+  for a call in that handler. A read checks the bytes against their hash.
+- In a `.tsrx` page the compiler writes the read into each module the call lands in: a handler's or behavior's own
+  module, a computed's derive, and the browser's reader of the component body, which renders an arm in the browser.
+- The server render runs a component body's call as written, in Node, the engine the build ran it in twice. The page's
+  first HTML and what the browser reads later are the same value: the build checked that the result depends on no
+  clock and no randomness, and its answer is the definition (see Engines).
+- The dev server stores nothing and runs every call as written, so an edit is never answered with a result from before
+  it. Storing would put two confined runs and a bundle in front of every edit.
+
+### Report
+
+The report is a build output, so it holds bytes, work counts, reasons and outcomes, never measured times. `build/build-time-setup.json` holds one entry per candidate, chosen or declined: the call and its place, its reasons
+with their basis, the cost figures, the key, and the modules and files the key covers. A declined call can have tens of thousands of proven reasons; the report lists the
+first 20, says in `reasonsLeftOut` how many more there are, and always lists every checked one.
+
+### Engines
+
+The build's result is the definition: engines may differ in the last bits of `Math` functions ECMAScript leaves to
+them. Normal builds never launch a browser; a separate command and a CI lane run the chosen calls in a browser and
+record the largest difference against the build.
+
+### Not covered yet
+
+- **Known unsoundness: data modules changed by another module.** A data module (`.json`) hands every importer the same
+  object. A stored result computed from it is stale if another module writes through its own import of that data
+  after load (`table.rows.push(...)` elsewhere in the app): the page's call would see the changed data, the stored
+  result does not. The build decides a call from its reach alone and never sees every importer, so it cannot rule
+  this out; the runs only stop the call itself from writing the data. The fix is a whole-program fact, decided once
+  the routes' module graph is complete: no importer writes through this data module (or exported object). That fact
+  also makes the refusal of exported objects exact.
+
+- Calls at the top level of a `.tsrx` module, outside every component.
+- Arguments read from another module's constants.
+- `import.meta` reads stay unfollowable for the analysis, though the run file fills in `import.meta.env`.
+- The browser comparison command and its CI lane.
+- Results travel in a side file of their own until the value format carries binary buffers; then they use it.

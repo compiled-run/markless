@@ -1,20 +1,12 @@
 import type { PrerenderDataSurface } from './evaluator.ts';
 
 // Lives here, not in evaluator.ts, so a browser row mint never loads the evaluator.
-export function surfaceImportKey(edge: {
-	readonly childComponentName: string;
-	readonly importSource?: string;
-}): string {
-	return edge.importSource ?? edge.childComponentName;
-}
-
+/** The surface whose components hold this edge's child: an imported child is never looked up by name on the page. */
 export function childEdgeSurface(
 	surface: PrerenderDataSurface,
-	edge: { readonly childComponentName: string; readonly importSource?: string },
+	edge: { readonly importSource?: string },
 ): PrerenderDataSurface | undefined {
-	return surface.components[edge.childComponentName]
-		? surface
-		: surface.imports[surfaceImportKey(edge)];
+	return edge.importSource ? surface.imports[edge.importSource] : surface;
 }
 
 export type OwningSurfaceReach = {
@@ -24,8 +16,6 @@ export type OwningSurfaceReach = {
 	/** The edge that composed the owner, and the prefix its props are spelled under. */
 	readonly edge?: NonNullable<PrerenderDataSurface['components'][string]['edges']>[number];
 	readonly edgePrefix?: string;
-	/** The reach that composed this one, whose edge answers a prop this edge only passes through. */
-	readonly composer?: OwningSurfaceReach;
 };
 
 /** The surface whose own components hold `componentName`, and the prefixes the page reaches it under. */
@@ -35,36 +25,31 @@ export function marklessOwningSurface(
 	ownerHostNodeId?: string,
 ): OwningSurfaceReach | undefined {
 	const seen = new Set<PrerenderDataSurface>();
-	// Breadth-first: the shortest composition path is the one the page rendered.
-	let frontier: ReadonlyArray<OwningSurfaceReach> = [
-		{ surface, hostPrefix: '', symbolPrefix: '' },
-	];
-	while (frontier.length > 0) {
-		const next: OwningSurfaceReach[] = [];
-		// Two islands of one module share a surface; the owning host names which one rendered the row.
-		const owners = frontier.filter((reach) => reach.surface.components[componentName]);
-		if (owners.length > 0)
-			return (
-				owners.find((reach) => ownerHostNodeId?.startsWith(reach.hostPrefix)) ?? owners[0]
-			);
-		for (const reach of frontier) {
-			if (seen.has(reach.surface)) continue;
-			seen.add(reach.surface);
-			for (const definition of Object.values(reach.surface.components))
-				for (const edge of definition.edges ?? []) {
-					const imported = childEdgeSurface(reach.surface, edge);
-					if (imported && imported !== reach.surface)
-						next.push({
-							surface: imported,
-							hostPrefix: reach.hostPrefix + edge.hostPrefix,
-							symbolPrefix: reach.symbolPrefix + edge.symbolPrefix,
-							edge,
-							edgePrefix: reach.symbolPrefix,
-							composer: reach,
-						});
-				}
-		}
-		frontier = next;
+	// Breadth-first, growing as it is walked: the shortest composition path is the one the page rendered.
+	const reaches: OwningSurfaceReach[] = [{ surface, hostPrefix: '', symbolPrefix: '' }];
+	for (const reach of reaches) {
+		if (seen.has(reach.surface)) continue;
+		seen.add(reach.surface);
+		for (const definition of Object.values(reach.surface.components))
+			for (const edge of definition.edges ?? [])
+				if (edge.importSource && reach.surface.imports[edge.importSource])
+					reaches.push({
+						surface: reach.surface.imports[edge.importSource]!,
+						hostPrefix: reach.hostPrefix + edge.hostPrefix,
+						symbolPrefix: reach.symbolPrefix + edge.symbolPrefix,
+						edge,
+						edgePrefix: reach.symbolPrefix,
+					});
 	}
-	return undefined;
+	const owners = reaches.filter((reach) => reach.surface.components[componentName]);
+	// Modules can share the name and islands the surface; the host the owner rendered tells them apart.
+	return (
+		owners.findLast(
+			(reach) =>
+				ownerHostNodeId?.startsWith(reach.hostPrefix) &&
+				reach.surface.components[componentName]!.hostNodeIds?.some((hostNodeId) =>
+					ownerHostNodeId.endsWith(hostNodeId),
+				),
+		) ?? owners[0]
+	);
 }

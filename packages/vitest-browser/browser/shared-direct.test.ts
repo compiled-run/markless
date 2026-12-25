@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { cleanup, renderSSR } from '../src/index.ts';
+import { cleanup, render, renderSSR } from '../src/index.ts';
 import BasketPage from './shared-direct/basket.tsrx';
 import PlainPage from './shared-direct/plain-page.tsrx';
 import ReadersPage from './shared-direct/readers-page.tsrx';
@@ -30,6 +30,23 @@ test('SSR: readers through a renamed re-export, in a computed, an @if arm and a 
 	expect(text(container, '[data-desk-reader]')).toBe('oak');
 	click(container, '[data-swap]');
 	await expect.poll(() => text(container, '[data-desk-reader]')).toBe('pine');
+});
+
+test.each([
+	['CSR', () => render(ReadersPage)],
+	['SSR', () => renderSSR(ReadersPage)],
+])('%s: values taken out of the instance with a pattern show and follow a write', async (_way, show) => {
+	const { container } = await show();
+	const shown = () => [
+		text(container, '[data-parts-reader]'),
+		container.querySelector('[data-parts-reader]')?.getAttribute('title'),
+	];
+	const before = shown()[1] === 'ink' ? 'ink' : 'paper';
+	const after = before === 'ink' ? 'paper' : 'ink';
+	const line = (name: string, loud: string) => `${name} ${loud} ${name}?${loud} ${name}${loud} ${name} ${loud}`;
+	expect(shown()).toEqual([line(before, before.toUpperCase()), before]);
+	click(container, '[data-flip]');
+	await expect.poll(shown).toEqual([line(after, after.toUpperCase()), after]);
 });
 
 test('SSR: a component seeds the value from its props and a sibling reads the seed; another request does not see it', async () => {

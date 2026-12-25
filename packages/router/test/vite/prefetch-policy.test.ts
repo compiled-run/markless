@@ -9,10 +9,10 @@ import {
 import * as routerVite from '../../src/vite/index.ts';
 
 describe('router prefetch policy', () => {
-	test('defaults: intent on every network, idle on fast links, viewport off, two in flight', () => {
+	test('defaults: intent on every network, idle on fast links, viewport off, six in flight', () => {
 		expect(prefetchPolicy(undefined)).toEqual({
 			levels: [2, 0, 1],
-			concurrency: 2,
+			concurrency: 6,
 			budget: 2 * 1024 * 1024,
 		});
 		expect(prefetchPolicy(true)).toEqual(prefetchPolicy(undefined));

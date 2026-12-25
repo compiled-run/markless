@@ -1,0 +1,48 @@
+{
+	"changes": [
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-async-wiring"
+			],
+			"delta": 216,
+			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-csr",
+				"web/resume-sync-demand"
+			],
+			"delta": 594,
+			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-async-wiring"
+			],
+			"delta": 216,
+			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
+			"date": "2026-12-25"
+		},
+		{
+			"surface": "fixture-runtime",
+			"path": [
+				"modules",
+				"@fixtures/vite-plus",
+				"web/resume-sync-demand"
+			],
+			"delta": 594,
+			"reason": "a value the page did not send is worked out when it is first read, so a link in a streamed list row never becomes /undefined",
+			"date": "2026-12-25"
+		}
+	]
+}

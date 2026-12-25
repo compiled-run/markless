@@ -1,6 +1,6 @@
 {
 	"name": "@markless/compiler",
-	"version": "0.18.0",
+	"version": "0.26.0",
 	"description": "Markless TSRX compiler: semantic graph, state lowering, payload planning, emit.",
 	"license": "MIT",
 	"repository": {
@@ -9,16 +9,35 @@
 		"directory": "packages/compiler"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"THIRD-PARTY-NOTICES.md"
 	],
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
 		".": "./src/index.ts",
 		"./native": "./src/native.ts",
+		"./module-code": "./src/module-code.ts",
 		"./type-service": "./src/type-service.ts",
 		"./editor": "./src/editor.ts",
-		"./editor-strict": "./src/editor-strict.ts"
+		"./editor-strict": "./src/editor-strict.ts",
+		"./content-mapper": "./src/content-mapper/host.ts",
+		"./jsx-runtime": {
+			"types": "./src/markless-tsrx.d.ts"
+		},
+		"./jsx-dev-runtime": {
+			"types": "./src/markless-tsrx.d.ts"
+		}
+	},
+	"typescript": {
+		"contentMapper": {
+			"exec": [
+				"node",
+				"--input-type=module",
+				"--eval",
+				"import '@markless/compiler/content-mapper'"
+			]
+		}
 	},
 	"publishConfig": {
 		"access": "public",
@@ -31,6 +50,10 @@
 				"types": "./dist/native.d.ts",
 				"default": "./dist/native.js"
 			},
+			"./module-code": {
+				"types": "./dist/module-code.d.ts",
+				"default": "./dist/module-code.js"
+			},
 			"./type-service": {
 				"types": "./dist/type-service.d.ts",
 				"default": "./dist/type-service.js"
@@ -42,6 +65,16 @@
 			"./editor-strict": {
 				"types": "./dist/editor-strict.d.ts",
 				"default": "./dist/editor-strict.js"
+			},
+			"./content-mapper": {
+				"types": "./dist/content-mapper.d.ts",
+				"default": "./dist/content-mapper.js"
+			},
+			"./jsx-runtime": {
+				"types": "./dist/markless-tsrx.d.ts"
+			},
+			"./jsx-dev-runtime": {
+				"types": "./dist/markless-tsrx.d.ts"
 			}
 		},
 		"provenance": true
@@ -53,10 +86,14 @@
 		"@markless/serializer": "workspace:*",
 		"@markless/web": "workspace:*",
 		"@tsrx/yuku": "0.9.0",
-		"yuku": "^0.30.0",
-		"yuku-css": "0.1.0"
+		"csstype": "catalog:",
+		"yuku": "^0.30.2",
+		"yuku-css": "0.2.0"
 	},
 	"devDependencies": {
-		"satteri": "catalog:"
+		"@tsrx/language-server": "0.6.3",
+		"html-element-attributes": "3.5.0",
+		"satteri": "catalog:",
+		"svg-element-attributes": "2.2.0"
 	}
 }

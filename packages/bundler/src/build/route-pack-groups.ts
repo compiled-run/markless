@@ -11,6 +11,8 @@ import {
 
 // Code nothing needs at landing or navigation time; fetched on first import().
 export const MARKLESS_DEFERRED_PACK = 'markless-deferred';
+// Fetched with a page moved to in place, so it shares no file with code a landing or a press needs.
+export const MARKLESS_RECORDS_PACK = `${MARKLESS_DEFERRED_PACK}-records`;
 // Navigation-only code: fetched on navigation intent, never on a landing page.
 export const MARKLESS_NAVIGATION_PACK_PREFIX = 'navigation:';
 // A navigation pack of closed-arm templates: a landing page preloads it after its markup, a navigation with the rest.
@@ -82,6 +84,8 @@ export function planRoutePackGroups(input: {
 			readonly app?: boolean;
 			// A style module: its pack's one stylesheet is linked by every route loading the pack.
 			readonly stylesheet?: boolean;
+			// Never joins a pack that a route not reaching it loads.
+			readonly pageOwn?: boolean;
 		}
 	>;
 	readonly routes: ReadonlyMap<string, readonly string[]>;
@@ -289,6 +293,8 @@ export function planRoutePackGroups(input: {
 	const deferIdle = deferralPays(gzipKb(idleIds));
 	if (!deferIdle) for (const id of idleIds) firstUse.set(id, owners.get(id)!);
 
+	const ownKey = (id: string, routes: ReadonlySet<string>) =>
+		`${routeKey(routes)}${input.modules.get(id)?.pageOwn ? OWN_MARK : ''}`;
 	const groups = new Map<string, string>();
 	for (const id of owners.keys())
 		if (!eager.has(id) && !(reachedOutsideRoutes.has(id) && routeSpecific(id)))
@@ -299,23 +305,25 @@ export function planRoutePackGroups(input: {
 		if (!routes) continue;
 		// A route pack carries only code no other route can reach; loading it elsewhere loads the route.
 		const foreign = [...owners.get(id)!].some((route) => !routes.has(route));
-		push(critical, `${routeKey(routes)}${foreign ? SHARED_MARK : ''}`, id);
+		push(critical, `${ownKey(id, routes)}${foreign ? SHARED_MARK : ''}`, id);
 	}
 	const landingRoutes = new Set([...critical.keys()].flatMap(routesOf));
+	// A wider pack than the routes that reach it would charge the others.
 	for (const [marked, ids] of critical) {
-		const key = marked.replace(SHARED_MARK, '');
-		const routes = routesOf(key);
+		const routes = routesOf(marked);
+		const key = routes.join(ROUTE_KEY_SEPARATOR);
 		const name =
-			routes.length === 1 && key === marked
+			routes.length === 1 && !marked.includes(SHARED_MARK)
 				? `route:${routes[0]}`
 				: routes.length === landingRoutes.size ||
 					  !input.pagesLoadOneRoute ||
-					  mergeIntoWiderPack({
-							gzipKb: gzipKb(ids),
-							loadersNeeding: routes.length,
-							loadersNotNeeding: landingRoutes.size - routes.length,
-							msPerGzipKb: PACK_COST_MODEL.bootMsPerGzipKb,
-					  })
+					  (!marked.includes(OWN_MARK) &&
+							mergeIntoWiderPack({
+								gzipKb: gzipKb(ids),
+								loadersNeeding: routes.length,
+								loadersNotNeeding: landingRoutes.size - routes.length,
+								msPerGzipKb: PACK_COST_MODEL.bootMsPerGzipKb,
+							}))
 					? 'shared'
 					: `shared:${routeSetId(key)}`;
 		if (name.startsWith('shared:')) input.routeSets?.set(name, routes);
@@ -329,20 +337,22 @@ export function planRoutePackGroups(input: {
 	}
 	if (deferRender) {
 		const rendered = new Map<string, string[]>();
-		for (const id of renderIds) push(rendered, routeKey(render.get(id)!), id);
+		for (const id of renderIds) push(rendered, ownKey(id, render.get(id)!), id);
 		const renderRoutes = new Set([...rendered.keys()].flatMap(routesOf));
-		for (const [key, ids] of rendered) {
-			const routes = routesOf(key);
+		for (const [marked, ids] of rendered) {
+			const routes = routesOf(marked);
+			const key = routes.join(ROUTE_KEY_SEPARATOR);
 			const name =
 				routes.length === 1
 					? `${MARKLESS_NAVIGATION_PACK_PREFIX}${routes[0]}`
 					: routes.length === renderRoutes.size ||
-						  mergeIntoWiderPack({
-								gzipKb: gzipKb(ids),
-								loadersNeeding: routes.length,
-								loadersNotNeeding: renderRoutes.size - routes.length,
-								msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
-						  })
+						  (!marked.includes(OWN_MARK) &&
+								mergeIntoWiderPack({
+									gzipKb: gzipKb(ids),
+									loadersNeeding: routes.length,
+									loadersNotNeeding: renderRoutes.size - routes.length,
+									msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
+								}))
 						? `${MARKLESS_NAVIGATION_PACK_PREFIX}shared`
 						: `${MARKLESS_NAVIGATION_PACK_PREFIX}shared:${routeSetId(key)}`;
 			for (const id of ids) groups.set(id, name);
@@ -350,18 +360,20 @@ export function planRoutePackGroups(input: {
 	}
 	if (deferIdle) {
 		const deferred = new Map<string, string[]>();
-		for (const id of idleIds) push(deferred, routeKey(owners.get(id)!), id);
+		for (const id of idleIds) push(deferred, ownKey(id, owners.get(id)!), id);
 		const reachingRoutes = new Set([...deferred.keys()].flatMap(routesOf));
-		for (const [key, ids] of deferred) {
-			const routes = routesOf(key);
+		for (const [marked, ids] of deferred) {
+			const routes = routesOf(marked);
+			const key = routes.join(ROUTE_KEY_SEPARATOR);
 			const wide =
 				routes.length === reachingRoutes.size ||
-				mergeIntoWiderPack({
-					gzipKb: gzipKb(ids),
-					loadersNeeding: routes.length,
-					loadersNotNeeding: reachingRoutes.size - routes.length,
-					msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
-				});
+				(!marked.includes(OWN_MARK) &&
+					mergeIntoWiderPack({
+						gzipKb: gzipKb(ids),
+						loadersNeeding: routes.length,
+						loadersNotNeeding: reachingRoutes.size - routes.length,
+						msPerGzipKb: PACK_COST_MODEL.interactionMsPerGzipKb,
+					}));
 			const name = wide
 				? MARKLESS_DEFERRED_PACK
 				: `${MARKLESS_DEFERRED_PACK}-${routeSetId(key)}`;
@@ -805,6 +817,8 @@ const FRAMEWORK_PIECE = '~1';
 
 const ROUTE_KEY_SEPARATOR = '\n';
 const SHARED_MARK = '\t';
+const OWN_MARK = '\v';
+const GZIP_WINDOW_BYTES = 32 * 1024;
 
 function routeKey(routes: ReadonlySet<string>): string {
 	return [...routes].sort().join(ROUTE_KEY_SEPARATOR);
@@ -821,7 +835,7 @@ function routeSetId(key: string): string {
 function revealPays(
 	ids: readonly string[],
 	landing: readonly string[],
-	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
+	modules: ReadonlyMap<string, { readonly size?: number; readonly dependencies: readonly string[] }>,
 	compressedBytes: ((ids: readonly string[]) => number) | undefined,
 	gzipKb: (ids: readonly string[]) => number,
 ): boolean {
@@ -837,11 +851,16 @@ function revealPays(
 			imports.push(dependency);
 			pending.push(dependency);
 		}
+	// Gzip looks back one window, so the landing's end tells what the arm adds to it.
+	let start = landing.length;
+	for (let size = 0; start > 0 && size < GZIP_WINDOW_BYTES; )
+		size += modules.get(landing[--start]!)?.size ?? 0;
+	const landingEnd = landing.slice(start);
 	return revealSplitPays({
 		armGzipBytes: compressedBytes(ids),
 		importsGzipBytes: imports.length ? compressedBytes(imports) : 0,
-		landingGzipBytes: compressedBytes(landing),
-		togetherGzipBytes: compressedBytes([...landing, ...ids]),
+		landingGzipBytes: compressedBytes(landingEnd),
+		togetherGzipBytes: compressedBytes([...landingEnd, ...ids]),
 	});
 }
 
@@ -869,7 +888,7 @@ function reachedOutsidePages(
 }
 
 function routesOf(key: string): string[] {
-	return key.replace(SHARED_MARK, '').split(ROUTE_KEY_SEPARATOR);
+	return key.replace(SHARED_MARK, '').replace(OWN_MARK, '').split(ROUTE_KEY_SEPARATOR);
 }
 
 function add<K, V>(map: Map<K, Set<V>>, key: K, value: V) {

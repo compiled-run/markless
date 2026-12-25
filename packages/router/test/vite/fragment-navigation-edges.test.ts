@@ -128,22 +128,22 @@ describe('fragment navigation edges (chromium)', () => {
 		await page.close();
 	});
 
-	test('a link to the page already shown keeps it: no fetch, no history entry, scroll and state kept', async () => {
+	test('a link to the page already shown shows it afresh: one fetch, no history entry, the top, state reset', async () => {
 		const { page, errors, requests } = await open(browser);
-		await page.locator('[data-increment]').click();
-		await expect.poll(() => text(page, '[data-count]')).toBe('1');
 		const entries = await page.evaluate(() => history.length);
+		let turns = 0;
 		// Each link twice: the first click lands before the router code has woken, the second after.
 		for (const selector of ['[data-nav="home"]', '[data-plain-home]', '[data-nav="home"]', '[data-plain-home]']) {
+			await page.locator('[data-increment]').click();
+			await expect.poll(() => text(page, '[data-count]')).toBe('1');
 			await page.evaluate(() => scrollTo(0, 300));
 			await page.locator(selector).evaluate((link) => (link as HTMLElement).click());
-			await page.waitForTimeout(400);
-			expect(await page.evaluate(() => scrollY)).toBe(300);
+			await expect.poll(() => text(page, '[data-count]')).toBe('0');
+			expect(await page.evaluate(() => scrollY)).toBe(0);
+			expect(fragments(requests)).toHaveLength(++turns);
 		}
 		expect(page.url()).toBe(`${origin}/`);
 		expect(await page.evaluate(() => history.length)).toBe(entries);
-		expect(await text(page, '[data-count]')).toBe('1');
-		expect(fragments(requests)).toEqual([]);
 		expect(errors).toEqual([]);
 		await page.close();
 	});

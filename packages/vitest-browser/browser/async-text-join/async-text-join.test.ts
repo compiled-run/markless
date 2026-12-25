@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
+import ArmPage from './arm-page.tsrx';
 import Page from './atj-page.tsrx';
 
 afterEach(cleanup);
@@ -31,4 +32,25 @@ test('CSR: an async value and state joined in one run of text inside @try both u
 test('SSR: an async value and state joined in one run of text inside @try both update', async () => {
 	await renderSSR(Page);
 	await pinJoinedText();
+});
+
+async function pinJoinedTextInArm() {
+	await expect.poll(() => text('h1')).toBe('901 Products!');
+	document.querySelector<HTMLElement>('[data-one]')!.click();
+	await expect.poll(() => text('h1')).toBe('1 Product.');
+	document.querySelector<HTMLElement>('[data-none]')!.click();
+	await expect.poll(() => text('h1')).toBe('none');
+	document.querySelector<HTMLElement>('[data-many]')!.click();
+	await expect.poll(() => text('h1')).toBe('7 Products!');
+}
+
+test('CSR: every value of a text inside an @if inside @try shows and updates', async () => {
+	await render(ArmPage);
+	await pinJoinedTextInArm();
+});
+
+test('SSR: every value of a text inside an @if inside @try is in the served page and updates', async () => {
+	await renderSSR(ArmPage);
+	expect(text('h1')).toBe('901 Products!');
+	await pinJoinedTextInArm();
 });

@@ -14,12 +14,13 @@ import {
 } from '@markless/web/inline/resumer';
 import { __marklessDebugBootstrapSource } from '../../web/src/debug-channel.ts';
 import { createMarklessDefer } from '../../web/src/inline/defer.ts';
+import { authoredFieldCaptureSource } from '../../web/src/inline/field-capture.ts';
 import { authoredGlobalRelaySource } from '../../web/src/inline/global-relay.ts';
 import { inPlaceNavigation } from '../../web/src/inline/in-place-navigation.ts';
 import { marklessStoragePaint } from '../../web/src/inline/storage-paint.ts';
 import { inPlaceSubmission } from '../../web/src/inline/sync-policy-core.ts';
 import type { MarklessExecutionLogMode } from './types.ts';
-import { minifySync, transformSync } from 'rolldown/experimental';
+import { minifySync, transformSync } from 'rolldown/utils';
 
 const compiledSources = new Map<string, Promise<InlineResumerSourceVariants>>();
 
@@ -73,6 +74,7 @@ async function compileInlineResumerSourceVariants(options: {
 	return {
 		...shared,
 		globalRelay,
+		fieldCapture: compileExpressionSource('markless-field-capture.js', authoredFieldCaptureSource()),
 		inPlaceCheck: compileExpressionSource('markless-in-place-check.js', inPlaceSubmission.toString()),
 		inPlaceNavigation: compileExpressionSource(
 			'markless-in-place-navigation.js',

@@ -16,8 +16,13 @@ type ControlLike = Record<string, unknown>;
 
 const EDITABLE_TAG = /^(?:input|textarea|select)$/i;
 
+/** A property a flush paints; `graphNodeId` names the value it paints, when that can be a loaded one. */
+export type PropertyWrite = { readonly name: string; readonly value: unknown; readonly graphNodeId?: string };
+
+/** What a control read like by property name, and under `event` the event the dispatch runs for. */
+export type ControlNote = Map<string, unknown>;
 // One note per dispatch still running on the control, oldest first.
-const noted = new WeakMap<ControlLike, Array<Map<string, unknown>>>();
+const noted = new WeakMap<ControlLike, ControlNote[]>();
 
 export function marklessEditableControl(target: unknown): ControlLike | undefined {
 	if (!target || typeof target !== 'object') return undefined;
@@ -35,7 +40,7 @@ export function marklessEditableControl(target: unknown): ControlLike | undefine
  * Remember what this dispatch's own control read like before its handlers run,
  * and hand back the release its commit closes with.
  */
-export function marklessNoteControlEdits(target: unknown): () => void {
+export function marklessNoteControlEdits(target: unknown, event?: object): () => void {
 	const element = marklessEditableControl(target);
 	if (!element) return noRelease;
 	let properties: Map<string, unknown> | undefined;
@@ -45,6 +50,7 @@ export function marklessNoteControlEdits(target: unknown): () => void {
 		(properties ??= new Map()).set(name, live);
 	}
 	if (!properties) return noRelease;
+	properties.set('event', event);
 	const notes = noted.get(element) ?? [];
 	notes.push(properties);
 	noted.set(element, notes);
@@ -95,23 +101,40 @@ function edited(element: ControlLike): boolean {
  *
  * A write that matches the newest dispatch's note is the ordinary case and
  * refreshes the note, so a second write in the same commit is judged against it.
- * One that changes the control while an earlier dispatch runs may answer older text.
+ * One that changes the control while an earlier dispatch runs may answer older text,
+ * unless `savedEdits.lands` knows whose it is.
  */
-export function marklessControlWriteHeld(target: unknown, name: string, value: unknown): boolean {
-	if (heldForUnread(target as ControlLike, name, value)) return true;
+export function marklessControlWriteHeld(target: unknown, { name, value, graphNodeId }: PropertyWrite): boolean {
+	if (savedEdits.hold?.(target as object, name, graphNodeId) || heldForUnread(target as ControlLike, name, value)) return true;
 	const notes = noted.get(target as ControlLike);
-	const newest = notes?.[notes.length - 1];
+	const lands = savedEdits.lands?.(target as object, name, notes);
+	if (lands === false) return true;
+	const newest = notes?.at(-1);
 	if (!newest?.has(name)) return false;
 	const live = (target as ControlLike)[name];
-	if (live !== newest.get(name)) return true;
 	if (
-		value !== live &&
-		notes!.some((note) => note !== newest && note.has(name) && note.get(name) !== live)
+		!lands &&
+		(live !== newest.get(name) ||
+			(value !== live && notes!.some((note) => note.has(name) && note.get(name) !== live)))
 	)
 		return true;
 	newest.set(name, value);
 	return false;
 }
+
+/** Filled by the async-value code, as only an async value loads again after a save; `fields` are those changed since one was sent. */
+export const savedEdits: {
+	fields?: Set<EventTarget>;
+	start?: () => void;
+	/** Ends the noting once what `landed` names is painted, if `idle` still says nothing is on its way. */
+	release?: (landed: Promise<void> | undefined, idle: () => boolean) => void;
+	/** Whether painting the value `graphNodeId` names is a reload's own write to a changed field. */
+	hold?: (target: object, name: string, graphNodeId: string | undefined) => boolean;
+	/** Filled by the code of handlers that read their field: whether a write lands, undefined when the notes here decide. */
+	lands?: (target: object, name: string, notes: ReadonlyArray<ControlNote> | undefined) => boolean | undefined;
+	/** Before a range is rebuilt: the call that hands the changes in it on to what takes its place. */
+	leaving?: (outgoing: Iterable<unknown>) => ((incoming: Iterable<unknown>) => void) | undefined;
+} = {};
 
 function heldForUnread(target: ControlLike, name: string, value: unknown): boolean {
 	if (unread.get(target)?.size && target[name] !== value) return true;

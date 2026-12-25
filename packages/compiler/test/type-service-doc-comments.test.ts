@@ -66,7 +66,7 @@ export default function Widget({ label }: { label: string; tone: Tone }) @{
 	const result = compileTsrxForTypeService(plain, 'Widget.tsrx', { loose: true });
 
 	expect(result.code).toBe(
-		`/** @jsxImportSource @markless/typescript-plugin */
+		`/** @jsxImportSource @markless/compiler */
 import { state } from '@markless/core';
 type Tone = 'quiet' | 'loud';
 export default function Widget(props: { label: string; tone: Tone }) {

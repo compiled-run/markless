@@ -176,10 +176,19 @@ function handlerCaptureRouteReads(input: PublicRenderModuleInput): ReadonlyArray
 	);
 }
 
+// A behavior gets its inputs when it starts, before anything it reads is written.
+function behaviorInputReadGraphNodeIds(input: PublicRenderModuleInput): ReadonlyArray<string> {
+	return [
+		...input.protocolView.behaviors,
+		...(input.protocolView.keyedRepeats ?? []).flatMap((repeat) => repeat.rowBehaviors ?? []),
+	].flatMap((behavior) => (behavior.inputGraphReads ?? []).map((read) => read.graphNodeId));
+}
+
 function requiredResumeReads(input: PublicRenderModuleInput): ReadonlyArray<string> {
 	return [
 		...input.symbolResolver.symbols.flatMap(authoredHandlerReads),
 		...handlerCaptureRouteReads(input),
+		...behaviorInputReadGraphNodeIds(input),
 		...flippedArmReadGraphNodeIds(input),
 		...rowSlotReadGraphNodeIds(input),
 		// A lifted collection's derive can read a constant prop no browser graph holds.
@@ -318,12 +327,19 @@ function componentHandlerReadGraphNodeIds(
 			.flatMap((chunk) => chunk.hosts.map((host) => host.hostNodeId)),
 	);
 	const edgeIds = new Set(componentEdgesFor(input, componentName).map((edge) => edge.id));
-	return input.symbolResolver.symbols.flatMap((symbol) =>
-		(symbol.kind === 'event-handler' && hostNodeIds.has(symbol.hostNodeId)) ||
-		(symbol.kind === 'callback-prop' && edgeIds.has(symbol.componentEdgeId))
-			? authoredHandlerReads(symbol)
-			: [],
-	);
+	return [
+		...input.symbolResolver.symbols.flatMap((symbol) =>
+			(symbol.kind === 'event-handler' && hostNodeIds.has(symbol.hostNodeId)) ||
+			(symbol.kind === 'callback-prop' && edgeIds.has(symbol.componentEdgeId))
+				? authoredHandlerReads(symbol)
+				: [],
+		),
+		...input.protocolView.behaviors.flatMap((behavior) =>
+			hostNodeIds.has(behavior.hostNodeId)
+				? (behavior.inputGraphReads ?? []).map((read) => read.graphNodeId)
+				: [],
+		),
+	];
 }
 
 /**
@@ -723,8 +739,10 @@ function foreignComputedBodies(input: PublicRenderModuleInput): ReadonlyArray<Fo
 		input.renderData.chunks.map((chunk) => chunk.componentName),
 	)) {
 		const reachable = componentDeriveGraphNodeIds(input, componentName);
+		// The server render also derives what only a handler reads, to put it in the payload.
+		const served = payloadServedComputedGraphNodeIds(input, componentName);
 		for (const graphNodeId of factoryComputedIds)
-			if (reachable.has(graphNodeId)) reached.add(graphNodeId);
+			if (reachable.has(graphNodeId) || served.has(graphNodeId)) reached.add(graphNodeId);
 	}
 	return [...reached].flatMap((graphNodeId) => {
 		const source = sharedSources.get(graphNodeId);

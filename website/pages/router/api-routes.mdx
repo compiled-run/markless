@@ -143,4 +143,12 @@ export default function request(http: import('@markless/router').MiddlewareHttpC
 
 Each file in `api/` or `middleware/` is a `.ts` file with one `export default` function, and the file name gives the method.
 
+The function can live in another module, so a feature's code stays in one folder and the `api/` file is one line:
+
+```ts title="api/jobs/[id]/ledger.get.ts"
+export { listEndpoint as default } from '#features/ledger/ledger.ts';
+```
+
+`import { listEndpoint } from '…'` followed by `export default listEndpoint;` works the same way. If the default export does not lead to a function, the build fails with a message naming the file and what to write instead.
+
 Ready to put it online? [Build and deploy your app](/router/deploying).

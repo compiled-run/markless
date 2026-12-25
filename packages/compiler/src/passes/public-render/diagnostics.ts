@@ -1,6 +1,7 @@
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { Node } from 'yuku';
 import { sourceSpan } from '../../ast/source.ts';
 import type { CompilerDiagnostic } from '../../diagnostics.ts';
+import type { StaleChildrenBranch } from '../row-mint.ts';
 import { DEBUGGING_PLAYBOOK_HINT } from '../../debugging-playbook.ts';
 
 // The public render plan pass owns these diagnostic contract values. Tests and
@@ -14,7 +15,7 @@ export const PUBLIC_RENDER_UNSUPPORTED_CONSTRUCT_CODE =
 export function gatePlanDisagreementDiagnostic(input: {
 	readonly label: '@try' | '@if' | '@switch' | '@for';
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 }): CompilerDiagnostic {
@@ -39,7 +40,7 @@ export function gatePlanDisagreementDiagnostic(input: {
 export function unsupportedRenderConstructDiagnostic(input: {
 	readonly label: string;
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 	readonly severity?: 'warning' | 'error';
@@ -64,7 +65,7 @@ export function unsupportedRenderConstructDiagnostic(input: {
 // still server-renders, but it cannot update in the browser after settle.
 export function asyncArmRenderUnsupportedDiagnostic(input: {
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 	readonly severity?: 'warning' | 'error';
@@ -104,11 +105,19 @@ export const KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE =
 export type KeyedRepeatRowMintRefusal =
 	| { readonly kind: 'component'; readonly componentName: string }
 	| { readonly kind: 'component-content'; readonly componentName: string }
+	| ({ readonly kind: 'children-branch' } & StaleChildrenBranch)
 	| { readonly kind: 'component-root-boundary'; readonly componentName: string }
 	| { readonly kind: 'nested-construct'; readonly label: string }
 	| { readonly kind: 'attribute'; readonly attributeName: string }
 	| { readonly kind: 'style-object' }
 	| { readonly kind: 'between-lists' }
+	/** A value the page changes that a live row gives the browser no way to find again. */
+	| {
+			readonly kind: 'unplaced-value';
+			readonly read: string;
+			readonly attributeName?: string;
+			readonly cause: 'beside-text' | 'uncounted';
+	  }
 	| {
 			readonly kind: 'unfillable-read';
 			/** The read in the author's own words, so the clause names it, not its category. */
@@ -119,7 +128,7 @@ export type KeyedRepeatRowMintRefusal =
 export function keyedRepeatRowMintUnsupportedDiagnostic(input: {
 	readonly itemName: string;
 	readonly refusal: KeyedRepeatRowMintRefusal;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const cause = refusalCause(input.itemName, input.refusal);
@@ -128,8 +137,8 @@ export function keyedRepeatRowMintUnsupportedDiagnostic(input: {
 		severity: KEYED_REPEAT_ROW_MINT_UNSUPPORTED_SEVERITY,
 		phase: PUBLIC_RENDER_PHASE,
 		title: 'This list can never grow in the browser',
-		message: `${cause.message} The browser has no renderer, so a row that arrives after the page loads has no markup to be built from: this list will render the rows the server sent, reorder them and remove them, and silently ignore every new one.`,
-		why: 'The payload carries one row of finished markup so the browser can build a row the server never rendered. It can fill text and attributes read off the row item or off a state cell the page holds, and nothing else, so a row needing anything more ships no template at all.',
+		message: `${cause.message} The browser cannot build a row like this for an item that arrives after the page loads: this list will render the rows the server sent, reorder them and remove them, and silently ignore every new one.`,
+		why: 'The browser builds a new row from its markup, or by running the components in it, and then has to find every element in the row that handles an event or shows a value the page can change. A row it cannot draw, or cannot keep current once drawn, ships nothing to build from.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: PUBLIC_RENDER_PLAN_PASS_ID,
 		artifactKeys: ['publicRenderPlan'],
@@ -143,7 +152,14 @@ export const KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE =
 
 export type KeyedRepeatRowValueUnpaintedCause =
 	| { readonly kind: 'between-lists' }
-	| { readonly kind: 'served-only-list'; readonly listSource: string };
+	| { readonly kind: 'served-only-list'; readonly listSource: string }
+	/** A constant list, whose served rows the browser only patches. */
+	| {
+			readonly kind: 'constant-list';
+			readonly unplaced: { readonly read: string; readonly cause: 'beside-text' | 'uncounted' } | null;
+	  }
+	/** Text beside content that can bring text of its own, which a write could not tell apart. */
+	| { readonly kind: 'beside-nodes' };
 
 // A row value reading page state with no row markup to patch it would keep the served value forever.
 export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
@@ -151,12 +167,15 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 	readonly source: string;
 	readonly attributeName?: string;
 	readonly cause: KeyedRepeatRowValueUnpaintedCause;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const value = input.attributeName
 		? `sets ${input.attributeName} from \`${input.source}\``
 		: `renders \`${input.source}\``;
+	if (input.cause.kind === 'constant-list')
+		return constantListValueDiagnostic({ ...input, value, unplaced: input.cause.unplaced });
+	if (input.cause.kind === 'beside-nodes') return textBesideNodesDiagnostic({ ...input, value });
 	const between = input.cause.kind === 'between-lists';
 	return {
 		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
@@ -181,6 +200,65 @@ export function keyedRepeatRowValueUnpaintedDiagnostic(input: {
 	};
 }
 
+function constantListValueDiagnostic(input: {
+	readonly itemName: string;
+	readonly value: string;
+	readonly unplaced: { readonly read: string; readonly cause: 'beside-text' | 'uncounted' } | null;
+	readonly node: Node;
+	readonly filename: string;
+}): CompilerDiagnostic {
+	const { unplaced } = input;
+	return {
+		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
+		severity: 'warning',
+		phase: PUBLIC_RENDER_PHASE,
+		title: 'This value in a @for row never updates in the browser',
+		message: `This @for row over ${input.itemName} ${input.value}, which reads page state. The browser has to find every value like that in a row it did not draw, and ${
+			unplaced?.cause === 'beside-text'
+				? `\`${unplaced.read}\` stands beside something else in the same element`
+				: unplaced
+					? `\`${unplaced.read}\` comes after a component or list whose number of elements is only known when it renders`
+					: 'an @if, @switch or value in this row leaves it no way to'
+		}, so the row can keep the value the server rendered.`,
+		why: 'The browser updates a @for row from one row of markup the payload carries. A row this cannot address or rebuild ships no markup, so every value in it stays as the server rendered it.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: PUBLIC_RENDER_PLAN_PASS_ID,
+		artifactKeys: ['publicRenderPlan'],
+		suggestions: [
+			{
+				message:
+					unplaced?.cause === 'beside-text'
+						? `Give the value an element of its own, such as <span>{${unplaced.read}}</span>.`
+						: unplaced
+							? 'Put the element in front of that component or list, or wrap the component or list in an element of its own.'
+							: 'Move the row into a component of its own and pass it the value as a prop.',
+			},
+		],
+		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,
+	};
+}
+
+function textBesideNodesDiagnostic(input: {
+	readonly itemName: string;
+	readonly value: string;
+	readonly node: Node;
+	readonly filename: string;
+}): CompilerDiagnostic {
+	return {
+		code: KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE,
+		severity: 'warning',
+		phase: PUBLIC_RENDER_PHASE,
+		title: 'This value in a @for row never updates in the browser',
+		message: `This @for row over ${input.itemName} ${input.value} beside a component or a block that is not a single element. The row renders a component, so after the page loads the browser changes the row in place, by rewriting the text between two elements. Here it cannot tell the row's text from the text beside it, so when the value changes the row keeps the old one.`,
+		why: 'The browser updates a @for row that renders a component without building it again, so the component keeps its state. It can replace text that stands alone in an element or between single elements.',
+		primarySpan: sourceSpan(input.node, input.filename),
+		passId: PUBLIC_RENDER_PLAN_PASS_ID,
+		artifactKeys: ['publicRenderPlan'],
+		suggestions: [{ message: 'Put the text in an element of its own, such as a <span>.' }],
+		docsUrl: `https://markless.dev/errors/${KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE}`,
+	};
+}
+
 export const ROW_BRANCH_FLIP_UNSUPPORTED_CODE = 'MARKLESS_ROW_BRANCH_FLIP_UNSUPPORTED' as const;
 
 // A row that ships no markup has no way to show another arm, so its @if keeps the arm the server chose.
@@ -189,7 +267,7 @@ export function rowBranchFlipUnsupportedDiagnostic(input: {
 	readonly branchLabel: string;
 	readonly testSource: string;
 	readonly refusal: KeyedRepeatRowMintRefusal;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const cause = refusalCause(input.itemName, input.refusal);
@@ -210,7 +288,7 @@ export function rowBranchFlipUnsupportedDiagnostic(input: {
 
 export function keyedRepeatRowsUnplacedDiagnostic(input: {
 	readonly itemName: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -238,7 +316,7 @@ export function keyedRepeatRowNotOneElementDiagnostic(input: {
 	readonly rowShape: string;
 	readonly reason: string;
 	readonly innerFor?: { readonly itemName: string; readonly collectionSource: string };
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -267,7 +345,7 @@ export function keyedRepeatRowCanBeEmptyDiagnostic(input: {
 	readonly collectionSource: string;
 	readonly branchLabel: string;
 	readonly testSource: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const filter =
@@ -310,6 +388,20 @@ function refusalCause(
 				message: `This @for row renders <${refusal.componentName}>, and something <${refusal.componentName}> renders cannot be built in the browser for a new row.`,
 				suggestion: `Keep <${refusal.componentName}> to elements, text, attributes and components that read only its props, or move <${refusal.componentName}> outside the @for.`,
 			};
+		case 'children-branch': {
+			const { componentName, branchLabel, testSource } = refusal;
+			const content = `the old content of the ${branchLabel} (${testSource}) inside <${componentName}>`;
+			return {
+				message: refusal.lastRowChanges
+					? `When \`${testSource}\` changes, only the last row of this @for over ${itemName} changes, and the other rows keep showing ${content}.`
+					: `When \`${testSource}\` or a value it shows changes, every row of this @for over ${itemName} keeps showing ${content}.`,
+				suggestion: `Move the ${branchLabel} into a component of its own, pass it what it reads as props, and render that component inside <${componentName}>.${
+					refusal.worksAround
+						? ` Or put the ${branchLabel} around <${componentName}>, with a <${componentName}> in each arm, which starts fresh each time the arm changes.`
+						: ''
+				}`,
+			};
+		}
 		case 'component-root-boundary':
 			return {
 				message: `This @for row is <${refusal.componentName}>, and <${refusal.componentName}> renders a @try at its top level, outside every element. The browser adds and moves a row as one element, so the @try's place in the page would be left behind.`,
@@ -339,6 +431,21 @@ function refusalCause(
 				suggestion:
 					'Wrap one of the two nested @for lists in its own element, so the element holding the value has nested rows on one side only.',
 			};
+		case 'unplaced-value': {
+			const value = refusal.attributeName
+				? `sets ${refusal.attributeName} from \`${refusal.read}\``
+				: `shows \`${refusal.read}\``;
+			return refusal.cause === 'beside-text'
+				? {
+						message: `This @for row over ${itemName} ${value}, which reads page state, beside something else in the same element, so the browser cannot tell which part of that element to change.`,
+						suggestion: `Give the value an element of its own, such as <span>{${refusal.read}}</span>.`,
+					}
+				: {
+						message: `This @for row over ${itemName} ${value}, which reads page state, after a component or list whose number of elements is only known when it renders, so the browser cannot count to that element.`,
+						suggestion:
+							'Put the element in front of that component or list, or wrap the component or list in an element of its own.',
+					};
+		}
 		case 'unfillable-read':
 			return {
 				message: `This @for row over ${itemName} ${refusal.attributeName ? `sets ${refusal.attributeName} from` : 'renders'} ${refusal.read}, which only rendering produces - the browser fills a row from ${itemName} and from state the page holds, and this is neither.`,
@@ -350,7 +457,7 @@ function refusalCause(
 export function repeatRowStateScopeUnsupportedDiagnostic(input: {
 	readonly apiName: 'state' | 'computed' | 'storage';
 	readonly name: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -378,7 +485,7 @@ export function repeatRowStateScopeUnsupportedDiagnostic(input: {
 // row readers share one scope, so the name would have to mean two things at once.
 export function repeatBindingNameConflictDiagnostic(input: {
 	readonly name: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -403,7 +510,7 @@ export function repeatBindingNameConflictDiagnostic(input: {
 // Spec 01-tsrx-host-contract: children are an opaque compiler-owned template
 // projection. Inspecting or transforming them React-style is diagnosed.
 export function childrenOpacityDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -462,7 +569,7 @@ export function serverDeriveUnreachableDiagnostic(input: {
 
 export function unsupportedRenderRootDiagnostic(input: {
 	readonly message: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly suggestion: string;
 }): CompilerDiagnostic {
@@ -482,7 +589,7 @@ export function unsupportedRenderRootDiagnostic(input: {
 }
 
 export function noRenderableRootDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	return {
@@ -507,7 +614,7 @@ export function noRenderableRootDiagnostic(input: {
 }
 
 export function unsupportedRenderBodyDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly message: string;
 	readonly suggestion: string;
@@ -529,7 +636,7 @@ export function unsupportedRenderBodyDiagnostic(input: {
 
 export function undeclaredTemplateReadDiagnostic(input: {
 	readonly name: string;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 }): CompilerDiagnostic {
 	const message = `${input.name} would throw ReferenceError when the render module runs because no prop, body declaration, module declaration, or import with that name is in scope.`;
@@ -553,7 +660,7 @@ export function undeclaredTemplateReadDiagnostic(input: {
 }
 
 export function conditionalComponentRootDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly componentName: string;
 }): CompilerDiagnostic {
@@ -578,7 +685,7 @@ export function conditionalComponentRootDiagnostic(input: {
 }
 
 export function elementGuardReturnUnsupportedDiagnostic(input: {
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly filename: string;
 	readonly componentName: string;
 }): CompilerDiagnostic {

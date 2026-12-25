@@ -3,6 +3,7 @@ import type {
 	CompileTsrxModuleInput,
 	CompileTsrxModuleResult,
 	ModuleGraphInterfaceArtifact,
+	ModuleGraphInterfaceSharedDefinition,
 	PayloadArenaArtifact,
 	PublicRenderModuleArtifact,
 	PublicRenderPlanArtifact,
@@ -16,12 +17,14 @@ import type {
 	SemanticGraphArtifact,
 	ProjectionArmsArtifact,
 	ServerOnlyPropsArtifact,
+	ServerModuleReachArtifact,
 	StateLoweringArtifact,
 	SymbolModulesArtifact,
 	SymbolResolverModuleInput,
 	SymbolResolverModuleManifest,
 	SymbolResolverPlan,
 } from './artifacts.ts';
+import { asyncArmsSeedShared, componentsAskingPage } from './passes/semantic-graph/idle-records.ts';
 import { memoizedCompile } from './compile-cache.ts';
 import type { SourceSpan } from './diagnostics.ts';
 import { runCompilerPassPipeline } from './pass-pipeline.ts';
@@ -35,6 +38,7 @@ import { withStaticRowProps } from './passes/link/static-row-props.ts';
 import { withRosterDerivations } from './passes/link/roster-derivations.ts';
 import { withStorageCells } from './passes/link/storage-cells.ts';
 import { withRowSlotReaders } from './passes/link/row-slot-readers.ts';
+import { withStateBranches } from './passes/link/state-branches.ts';
 import { PROJECTION_PROP_NAME } from './passes/public-render/shared-seed-pass.ts';
 import { defaultCompilerPasses } from './pass-registry.ts';
 import { analyzeCaptures, componentComposition } from './passes/capture-analysis.ts';
@@ -44,6 +48,7 @@ import { emitPublicRenderModule } from './passes/public-render/module.ts';
 import { planPublicRender } from './passes/public-render/plan.ts';
 import { createProtocolStatePayloadFromArena } from './passes/protocol-state.ts';
 import { createProtocolViewPayload } from './passes/protocol-view.ts';
+import { withListlessRowChunks } from './passes/row-chunk-plan.ts';
 import { createRenderData } from './passes/render-data/index.ts';
 import {
 	componentFirstUseReach,
@@ -51,15 +56,17 @@ import {
 	firstUseScope,
 	mergeFirstUseReach,
 } from './passes/runtime-demand-map.ts';
+import { requestReach } from './passes/request-reach.ts';
 import { planProjectionArms } from './passes/projection-arms.ts';
 import { checkServerOnlyProps } from './passes/server-only-props.ts';
+import { planServerModuleReach } from './passes/server-module-reach.ts';
 import { createTriggerGroups } from './passes/trigger-groups.ts';
 import { buildSemanticGraph } from './passes/semantic-graph/index.ts';
 import { branchElseSpellingParseDiagnostic } from './passes/semantic-graph/diagnostics.ts';
 import { createMutableSemanticGraphArtifact } from './passes/semantic-graph/types.ts';
 import { moduleIdOf } from './module-id.ts';
 import { lowerStateAccess } from './passes/state-lowering.ts';
-import { emitSymbolModules } from './passes/symbol-modules.ts';
+import { callerOpenedBranches, emitSymbolModules } from './passes/symbol-modules.ts';
 import { TYPE_STRIP_PARAMETER_PROPERTY_CODE } from './passes/semantic-graph/parameter-properties.ts';
 import {
 	createSymbolResolverModuleManifest,
@@ -101,6 +108,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		readonly publicRenderPlan: PublicRenderPlanArtifact;
 		readonly publicRenderModule: PublicRenderModuleArtifact;
 		readonly serverOnlyProps: ServerOnlyPropsArtifact;
+		readonly serverModuleReach: ServerModuleReachArtifact;
 		readonly projectionArms: ProjectionArmsArtifact;
 		readonly symbolModules: SymbolModulesArtifact;
 		readonly runtimeDemandMap: RuntimeDemandMapArtifact;
@@ -136,7 +144,10 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 						withSeedsFromProps(
 							withStorageCells(
 								withStaticRowProps(
-									withDerivedProps(artifacts.semanticGraph.moduleGraphInterface, publicRenderInput),
+									withStateBranches(
+										withDerivedProps(withPageAsks(artifacts, input), publicRenderInput),
+										publicRenderInput,
+									),
 									publicRenderInput,
 								),
 								storageCellsInput,
@@ -162,6 +173,9 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 					componentEdges: artifacts.semanticGraph.componentEdges,
 					planned: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
 						(action) => action.plan?.kind === 'closure',
+					),
+					sending: artifacts.runtimeDemandMaps['plain-ssr'].actions.some(
+						(action) => action.plan?.kind === 'closure' && action.plan.sends === true,
 					),
 					importedModuleInterfaces: input.importedModuleInterfaces,
 				},
@@ -199,6 +213,7 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		publicRenderPlan: artifacts.publicRenderPlan,
 		publicRenderModule: artifacts.publicRenderModule,
 		serverOnlyProps: artifacts.serverOnlyProps,
+		serverModuleReach: artifacts.serverModuleReach,
 		projectionArms: artifacts.projectionArms,
 		symbolModules: artifacts.symbolModules,
 		runtimeDemandMap: artifacts.runtimeDemandMap,
@@ -206,6 +221,36 @@ async function runCompile(input: CompileTsrxModuleInput): Promise<CompileTsrxMod
 		triggerGroups: artifacts.triggerGroups,
 		symbolResolverModule: artifacts.symbolResolverModule,
 		symbolResolverModuleManifest: artifacts.symbolResolverModuleManifest,
+	};
+}
+
+function withPageAsks(
+	artifacts: { readonly semanticGraph: SemanticGraphArtifact; readonly serverModuleReach: ServerModuleReachArtifact },
+	input: Pick<CompileTsrxModuleInput, 'importedModuleInterfaces'>,
+): ModuleGraphInterfaceArtifact {
+	const { moduleGraphInterface } = artifacts.semanticGraph;
+	const { pageReloads } = artifacts.serverModuleReach;
+	const asking = componentsAskingPage(artifacts.semanticGraph, pageReloads, input.importedModuleInterfaces);
+	if (asking.size === 0 && pageReloads.length === 0) return moduleGraphInterface;
+	const reloads = new Set(pageReloads.map((reload) => reload.graphNodeId));
+	const marked = (published: ModuleGraphInterfaceSharedDefinition): ModuleGraphInterfaceSharedDefinition => ({
+		...published,
+		graphBindings: published.graphBindings.map((binding) =>
+			reloads.has(binding.id) ? { ...binding, asksPage: true } : binding,
+		),
+		...(published.composedDefinitions && { composedDefinitions: published.composedDefinitions.map(marked) }),
+	});
+	return {
+		...moduleGraphInterface,
+		...(moduleGraphInterface.sharedDefinitions && {
+			sharedDefinitions: moduleGraphInterface.sharedDefinitions.map(marked),
+		}),
+		render: {
+			...moduleGraphInterface.render,
+			components: moduleGraphInterface.render.components.map((component) =>
+				asking.has(component.componentName) ? { ...component, asksPage: true } : component,
+			),
+		},
 	};
 }
 
@@ -343,6 +388,12 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						semanticGraph,
 						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 						symbols: inputs.symbols as CompileTsrxModuleInput['symbols'],
+						callerOpened: callerOpenedBranches({
+							source: sourceInput(inputs.source),
+							semanticGraph,
+							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+							renderData: inputs.renderData as RenderDataArtifact,
+						}).symbolIds,
 					});
 					const bound = planBoundSymbolResolver({ semanticGraph, captureAnalysis });
 					return {
@@ -400,6 +451,7 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 							semanticGraph,
 							payloadArena: inputs.payloadArena as PayloadArenaArtifact,
 							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+							protocolView: inputs.protocolView as CompileTsrxModuleResult['protocolView'],
 						}),
 					};
 				},
@@ -418,7 +470,10 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						publicRenderModule: emitPublicRenderModule({
 							source: sourceInput(inputs.source),
 							semanticGraph,
-							renderData: inputs.renderData as RenderDataArtifact,
+							renderData: withListlessRowChunks(
+								inputs.renderData as RenderDataArtifact,
+								inputs.protocolView as CompileTsrxModuleResult['protocolView'],
+							),
 							publicRenderPlan: inputs.publicRenderPlan as PublicRenderPlanArtifact,
 							symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
 							captureAnalysis: inputs.captureAnalysis as CaptureAnalysisArtifact,
@@ -437,12 +492,25 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 				...pass,
 				run({ inputs }) {
 					const semanticGraph = inputs.semanticGraph as SemanticGraphArtifact;
+					const source = sourceInput(inputs.source);
+					const serverModuleReach = planServerModuleReach({
+						filename: source.filename,
+						source: source.source,
+						serverModuleImports: source.serverModuleImports,
+						childServerReads: source.childServerReads,
+						additionalFrameworkApiSources: source.additionalFrameworkApiSources,
+						pageAddressProps: source.routeRoot ? source.pageAddressProps : undefined,
+						semanticGraph,
+						symbolResolver: inputs.symbolResolver as SymbolResolverPlan,
+					});
 					if (hasUnserveableDiagnostic(semanticGraph)) {
 						return {
 							serverOnlyProps: { passId: 'server-only-props', diagnostics: [] },
+							serverModuleReach,
 						};
 					}
 					return {
+						serverModuleReach,
 						serverOnlyProps: checkServerOnlyProps({
 							source: sourceInput(inputs.source),
 							semanticGraph,
@@ -571,6 +639,25 @@ function defaultRunnableCompilerPasses(): ReadonlyArray<RunnableCompilerPassDefi
 						rendersUpdateMoments:
 							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
 								.updateMoments === true,
+						asksPageAfterSave:
+							(inputs.serverModuleReach as ServerModuleReachArtifact).pageReloads.length > 0 ||
+							componentsAskingPage(
+								inputs.semanticGraph as SemanticGraphArtifact,
+								[],
+								(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
+							).size > 0,
+						asyncArmsSeedShared: asyncArmsSeedShared(
+							inputs.semanticGraph as SemanticGraphArtifact,
+							(inputs.source as CompileTsrxModuleInput).importedModuleInterfaces,
+						),
+						loadsValues:
+							(inputs.semanticGraph as SemanticGraphArtifact).moduleGraphInterface
+								.asyncPlanes?.async === true,
+						sendsRequest: requestReach({
+							filename: (inputs.source as CompileTsrxModuleInput).filename,
+							source: (inputs.source as CompileTsrxModuleInput).source,
+							graphBindings: (inputs.semanticGraph as SemanticGraphArtifact).graphBindings,
+						}),
 					};
 					const runtimeDemandMaps = {
 						'plain-ssr': createRuntimeDemandMap(demandInput, 'plain-ssr'),
