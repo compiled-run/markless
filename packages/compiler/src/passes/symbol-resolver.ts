@@ -7,6 +7,7 @@ import type {
 	BoundSymbolResolverInput,
 	BoundSymbolResolverRow,
 	BoundSymbolCaptureRoute,
+	RowLocalStep,
 	LoweredElementHandleRead,
 	LoweredStateRead,
 	LoweredStateWrite,
@@ -674,19 +675,19 @@ function qualifiedRoute(
 	ownerPath: (ownerEdgeCount: number | undefined) => string,
 	componentEdgePath: ReadonlyArray<string>,
 ): BoundSymbolCaptureRoute {
-	if (route.kind === 'row-local' && route.rows && route.rowEdgeId) {
-		const { rowEdgeId, ...rest } = route;
-		const rowPiece = componentEdgePath.indexOf(rowEdgeId);
+	if ((route.kind === 'row-local' || route.kind === 'callback-route') && route.rowEdgeId) {
+		const rowPiece = componentEdgePath.indexOf(route.rowEdgeId);
 		const owner = ownerPath(rowPiece);
-		return {
-			...rest,
-			rowPiece,
-			rows: route.rows.map((step) =>
+		const placed = (rows: ReadonlyArray<RowLocalStep>) =>
+			rows.map((step) =>
 				step.graphNodeId && owner && protocolInstanceQualifies(step.graphNodeId) === true
 					? { ...step, graphNodeId: owner + step.graphNodeId }
 					: step,
-			),
-		};
+			);
+		const { rowEdgeId: _rowEdgeId, ...rest } = route;
+		return rest.kind === 'row-local'
+			? { ...rest, rowPiece, rows: placed(rest.rows ?? []) }
+			: { ...rest, rowPiece, rowItems: rest.rowItems?.map((item) => ({ ...item, rows: placed(item.rows) })) };
 	}
 	if (route.kind !== 'graph-reference') return route;
 	const { ownerEdgeCount, asyncValue, ...own } = route;

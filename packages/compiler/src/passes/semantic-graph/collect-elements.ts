@@ -1684,6 +1684,7 @@ function collectAttribute(
 				hostNodeId,
 				eventName: normalizeEventName(attributeName),
 				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
+				...(state.currentKeyedRepeatScopeIds.length > 0 ? { inKeyedRow: true as const } : {}),
 				...(handler
 					? {
 							handlerSource: moduleCall?.source ?? relayed?.source ?? inlined?.source ?? handler.source,
