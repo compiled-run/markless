@@ -643,7 +643,7 @@ export type SemanticGraphBinding = {
 	readonly functionSource?: string;
 	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
 	readonly writtenAt?: number;
-	/** A `shared()` computed only: names its function reads that are declared in the factory around it. */
+	/** Inside `shared()` only: names a computed's function or a state's start value reads that are declared in the factory around it. */
 	readonly factoryLocals?: ReadonlyArray<string>;
 	/** Published shared() values only: the page asks its own address for this one after a save. */
 	readonly asksPage?: true;

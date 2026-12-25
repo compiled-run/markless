@@ -275,6 +275,10 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 				);
 			}
 			const classInstances = stateClassInstances(initial, state);
+			const factoryLocals =
+				initial && !evaluatedInitial.ok && state.currentSharedDefinitionId
+					? enclosingFunctionLocals(initial, state)
+					: [];
 			const binding: SemanticGraphBinding & {
 				readonly initialValueKnown?: boolean;
 				readonly initializerSource?: string;
@@ -301,6 +305,7 @@ export function collectVariableDeclaration(node: AnyNode, state: WalkState): voi
 							}
 						: {}),
 				...(classInstances.length > 0 ? { classInstances } : {}),
+				...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 			};
 			state.graph.graphBindings.push(binding);
 			rememberStateClassBinding(id, binding, state);
@@ -411,10 +416,6 @@ function isArrayTypeNode(node: AnyNode): boolean {
 	return name === 'Array' || name === 'ReadonlyArray';
 }
 
-// One `computed(...)` call becomes one graph node. `name` is whatever names the
-// node in source: a declared local, or the property key when a shared() factory
-// returns the call inline. Returns the node it declared, or null when a
-// diagnostic was reported instead.
 /** Value names read inside `node` whose binding is declared outside it, in the function around it. */
 export function enclosingFunctionLocals(node: AnyNode, state: WalkState): ReadonlyArray<string> {
 	const start = node.start as number;
@@ -429,6 +430,10 @@ export function enclosingFunctionLocals(node: AnyNode, state: WalkState): Readon
 	return [...names].sort();
 }
 
+// One `computed(...)` call becomes one graph node. `name` is whatever names the
+// node in source: a declared local, or the property key when a shared() factory
+// returns the call inline. Returns the node it declared, or null when a
+// diagnostic was reported instead.
 export function collectComputedBinding(input: {
 	readonly name: string;
 	readonly init: AnyNode;

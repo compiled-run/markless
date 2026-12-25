@@ -1162,7 +1162,7 @@ function unresolvedGraphReferences(
 	});
 }
 
-/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed or start value of the factory. */
 function factoryLocalsOf(
 	symbol: PlannedSymbol | undefined,
 	semanticGraph: SymbolModulesInput['semanticGraph'],
@@ -1170,7 +1170,12 @@ function factoryLocalsOf(
 	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
 		return symbol.inlinedFactoryLocals ?? [];
 	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
-	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	if (
+		symbol?.kind !== 'sync-computed-derive' &&
+		symbol?.kind !== 'async-computed-runner' &&
+		symbol?.kind !== 'state-initializer'
+	)
+		return [];
 	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
@@ -1386,15 +1391,16 @@ function unresolvedGraphReferenceDiagnostic(
 
 function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
 	const name = reference.name;
+	const reader = reference.kind === 'state-initializer' ? 'start value' : 'method or computed';
 	return {
 		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
 		severity: 'error',
 		phase: 'public-render',
 		passId: 'symbol-modules',
 		artifactKeys: ['symbolModules'],
-		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		title: `A shared() ${reader} reads "${name}", a local of the shared() callback`,
 		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
-		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		why: 'A method, computed or start value of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
 		suggestions: [
 			{
 				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,

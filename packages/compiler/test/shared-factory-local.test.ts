@@ -63,3 +63,35 @@ test.each([
 ])('a shared() method %s compiles', async (_name, input) => {
 	expect(await errors(input)).toEqual([]);
 });
+
+async function startErrors(callback: string, module = '') {
+	const result = await compileTsrxModule({
+		filename: 'src/tally.tsrx',
+		source: `
+import { shared, state } from '@markless/core';
+${module}
+export const tally = shared(() => { ${callback} return { ...box, go() { box.at = 1; } }; }, { scope: 'app' });
+export function Page() @{ const t = tally(); ${BUTTON} }`,
+		symbols: [],
+	});
+	return result.symbolModules.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+}
+
+test.each([
+	['a const', 'const step = 5; const box = state({ at: step });', ''],
+	['a let', 'let step = 5; const box = state({ at: step + 1 });', ''],
+	['a const named like a module one', 'const step = 5; const box = state({ at: step });', 'const step = 9;'],
+])('a start value of shared() state reading %s of the callback is refused by name', async (_name, callback, module) => {
+	const found = await startErrors(callback, module);
+	expect(found.map(({ code }) => code)).toEqual([CODE]);
+	expect(found[0]!.title).toBe('A shared() start value reads "step", a local of the shared() callback');
+	expect(found[0]!.suggestions[0]!.message).toContain('Move "step" to module scope');
+});
+
+test.each([
+	['a module const', 'const box = state({ at: step });', 'const step = 5;'],
+	['a call of a module function', 'const box = state({ at: first() });', 'const first = () => Date.now();'],
+	['a type of the callback', 'type Step = { at: number }; const box = state<Step>({ at: Date.now() });', ''],
+])('a start value of shared() state reading %s compiles', async (_name, callback, module) => {
+	expect(await startErrors(callback, module)).toEqual([]);
+});
