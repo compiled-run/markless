@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { shortHash } from '../../../../packages/compiler/src/artifact-helpers/short-hash.ts';
 import { describeRepaint, nextColour, scopeOf, SCOPES, scrub } from './files-model.ts';
 import { drawing } from './files.ts';
 
@@ -10,8 +11,8 @@ const scopes = readFileSync(new URL('../../../../packages/compiler/src/passes/pu
 
 describe('two files that both style .card', () => {
 	it('hashes each file the way the compiler does', () => {
-		expect(scopes).toContain('return `mk-${hash.toString(36)}`;');
-		expect(scopeOf('src/a.tsrx')).toMatch(/^mk-[0-9a-z]+$/);
+		expect(scopes).toContain('return `mk-${shortHash(`${moduleId}:${first.start as number}`)}`;');
+		expect(scopeOf('src/a.tsrx')).toBe(`mk-${shortHash('src/a.tsrx')}`);
 		expect(SCOPES[0]).not.toBe(SCOPES[1]);
 	});
 
