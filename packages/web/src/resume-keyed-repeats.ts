@@ -328,10 +328,11 @@ export function wireKeyedRepeats(
 				slots.branches ??= repeat.rowTemplate?.branchSlots && mint.branchValues;
 				if ((slots.read || slots.branches) && !slots.ready) {
 					const moved = stale();
+					// An item no write has touched is read itself: its copy stands nowhere in the list, and `rows.indexOf(row)` would say so.
 					for (const [rowKey, [copy, index, item]] of served)
 						slots.values.set(
 							rowKey,
-							servedSlotValues(repeat, saysSame(copy, item) ? item : copy, index, input.graph, slots, moved),
+							servedSlotValues(repeat, textOf(copy) === textOf(item) ? item : copy, index, input.graph, slots, moved),
 						);
 					slots.ready = true;
 					if (slots.branches)
@@ -710,14 +711,6 @@ export function itemCopy(item: unknown): unknown {
 		return item;
 	}
 }
-// An item no write has touched is read itself: its copy stands nowhere in the list, and `rows.indexOf(row)` would say so.
-function saysSame(copy: unknown, item: unknown): boolean {
-	try {
-		return JSON.stringify(copy) === JSON.stringify(item);
-	} catch {
-		return false;
-	}
-}
 // Text slots first, then one entry per @if; compared by value, since a mutation in place keeps the item's identity.
 function rowSlotValues(
 	repeat: ResumeKeyedRepeatRecord,
@@ -792,19 +785,22 @@ export type PaintSnapshot = {
 	readonly moved: (read: SlotRead) => boolean;
 	readonly collections?: Map<string, ReadonlyArray<unknown>>;
 };
+// What a value says; an unserializable one compares by identity.
+function textOf(value: unknown): unknown {
+	try {
+		return JSON.stringify(value, (_, v) =>
+			typeof v === 'bigint' ? `${v}n` : v instanceof Map || v instanceof Set ? [...v] : v,
+		);
+	} catch {
+		return value;
+	}
+}
 // Row code can arrive after a gesture's write, so a slot read is compared with the state its row was painted from.
 export function movedSincePaint(graph: Pick<RuntimeGraph, 'read'>, repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) {
-	// An unserializable value compares by identity.
 	const text = (read: SlotRead): unknown => {
-		let value: unknown;
 		try {
-			value = graph.read(read.graphNodeId, read.path);
-			return JSON.stringify(value, (_, v) =>
-				typeof v === 'bigint' ? `${v}n` : v instanceof Map || v instanceof Set ? [...v] : v,
-			);
-		} catch {
-			return value;
-		}
+			return textOf(graph.read(read.graphNodeId, read.path));
+		} catch {}
 	};
 	const served = new Map(repeats.flatMap(rowSlotReads).map((read) => [JSON.stringify(read), text(read)]));
 	return (read: SlotRead) => served.has(JSON.stringify(read)) && served.get(JSON.stringify(read)) !== text(read);
