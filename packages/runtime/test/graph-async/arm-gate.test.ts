@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { createRuntimeGraph } from '../src/index.ts';
-import { createAsyncComputedPlane } from '../src/graph-async.ts';
-import { NODE_DROPPED, NODE_RUNNING, NODE_SETTLED, assertAsyncNodeMove } from '../src/graph-async-load.ts';
-import { createHeldInputsPlane } from '../src/graph-held.ts';
+import { createRuntimeGraph } from '../../src/index.ts';
+import { createAsyncComputedPlane } from '../../src/graph-async.ts';
+import { NODE_DROPPED, NODE_RUNNING, NODE_SETTLED, assertAsyncNodeMove } from '../../src/graph-async-load.ts';
+import { createHeldInputsPlane } from '../../src/graph-held.ts';
 
 // A value an @if or @switch arm owns runs only while that arm shows: a write that closes the arm starts nothing,
 // and dropping the closed arm's values aborts a run in flight and lets a reopen define them afresh.

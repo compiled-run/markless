@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { createRuntimeGraph as createGraph } from '../src/index.ts';
-import { createAsyncComputedPlane } from '../src/graph-async.ts';
+import { createRuntimeGraph as createGraph } from '../../src/index.ts';
+import { createAsyncComputedPlane } from '../../src/graph-async.ts';
 import {
 	assertAsyncNodeMove,
 	moveNode,
@@ -11,8 +11,8 @@ import {
 	NODE_RUNNING_ON_SHOWN,
 	NODE_SETTLED,
 	type AsyncNodePhase,
-} from '../src/graph-async-load.ts';
-import { createHeldInputsPlane } from '../src/graph-held.ts';
+} from '../../src/graph-async-load.ts';
+import { createHeldInputsPlane } from '../../src/graph-held.ts';
 
 const graphOf: typeof createGraph = (input) =>
 	createGraph({ async: createAsyncComputedPlane, held: createHeldInputsPlane, ...input });

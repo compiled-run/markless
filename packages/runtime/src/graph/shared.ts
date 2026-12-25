@@ -3,8 +3,8 @@ import type {
 	RuntimeGraphRead,
 	RuntimeGraphSharedPatch,
 	RuntimeGraphSharedWrite,
-} from './graph.ts';
-import { dirtyPathForGraphWrite, findLastSharedReturnProperty, writePath } from './graph-core.ts';
+} from '../graph.ts';
+import { dirtyPathForGraphWrite, findLastSharedReturnProperty, writePath } from './core.ts';
 
 type RuntimeSharedDefinition = NonNullable<ProtocolStatePayload['sharedDefinitions']>[number];
 

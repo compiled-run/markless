@@ -4,7 +4,7 @@ import {
 	type AsyncComputedPlane,
 	type AsyncComputedPlaneInternals,
 	type RuntimeGraph,
-} from '../src/index.ts';
+} from '../../src/index.ts';
 
 // Pins when the flush scheduler runs passes: which microtask, in what order, and
 // what hasPendingFlush, holds and the user-action latch answer around each step.

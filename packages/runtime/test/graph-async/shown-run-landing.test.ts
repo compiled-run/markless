@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { createAsyncComputedPlane } from '../src/graph-async.ts';
-import { createHeldInputsPlane } from '../src/graph-held.ts';
-import { createDerivedReconcilePlane } from '../src/graph-reconcile.ts';
-import { createRuntimeGraph } from '../src/index.ts';
+import { createAsyncComputedPlane } from '../../src/graph-async.ts';
+import { createHeldInputsPlane } from '../../src/graph-held.ts';
+import { createDerivedReconcilePlane } from '../../src/graph-reconcile.ts';
+import { createRuntimeGraph } from '../../src/index.ts';
 
 // `tasks` is keyed by the member `account` answers and by a filter list. A run on the inputs the screen shows can land
 // before or after the account it waits on settles, and either order ends with the value settled.

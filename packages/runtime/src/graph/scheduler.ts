@@ -1,4 +1,4 @@
-import type { DomJournalEntry, DomJournalResult } from './graph.ts';
+import type { DomJournalEntry, DomJournalResult } from '../graph.ts';
 
 export type DirtyPath = {
 	readonly graphNodeId: string;
