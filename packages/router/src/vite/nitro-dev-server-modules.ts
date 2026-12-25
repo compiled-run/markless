@@ -1,4 +1,5 @@
 import type { Plugin as RolldownPlugin } from 'rolldown';
+import { ssrImportMetaKey } from 'vite/module-runner';
 
 export const DEV_SERVER_MODULES_ID = 'virtual:markless-router/dev-server-modules';
 const RESOLVED_DEV_SERVER_MODULES_ID = `\0${DEV_SERVER_MODULES_ID}`;
@@ -37,11 +38,58 @@ export function disposeReplacedModules(runner) {
 	const { disposeMap, dataMap } = runner.hmrClient;
 	const modules = runner.evaluatedModules;
 	let disposed = Promise.resolve();
+	const close = (url, disposer) =>
+		(disposed = disposed.then(() => disposer(dataMap.get(url))).catch((error) => console.error(error)));
+	// Two runs of one module can overlap, and Vite holds one disposer per URL, so each run holds its own.
+	const runs = new WeakMap();
+	const settle = (run) => {
+		if (!run.replaced || !run.ended || !run.disposer) return;
+		const { disposer } = run;
+		run.disposer = undefined;
+		if (disposeMap.get(run.url) === disposer) disposeMap.delete(run.url);
+		return close(run.url, disposer);
+	};
 	const dispose = (mod) => {
+		const run = runs.get(mod);
+		if (run) {
+			run.replaced = true;
+			return settle(run);
+		}
+		// It ran before this did.
 		const disposer = disposeMap.get(mod.url);
-		if (!disposer) return;
-		disposeMap.delete(mod.url);
-		disposed = disposed.then(() => disposer(dataMap.get(mod.url))).catch((error) => console.error(error));
+		if (disposeMap.delete(mod.url)) return close(mod.url, disposer);
+	};
+	const evaluator = runner.evaluator;
+	const runInlinedModule = evaluator.runInlinedModule.bind(evaluator);
+	evaluator.runInlinedModule = async (context, code, mod) => {
+		await dispose(mod);
+		const run = { url: mod.url, replaced: modules.getModuleById(mod.id) !== mod };
+		runs.set(mod, run);
+		const meta = context[${JSON.stringify(ssrImportMetaKey)}];
+		let hot;
+		context[${JSON.stringify(ssrImportMetaKey)}] = Object.defineProperties({}, {
+			...Object.getOwnPropertyDescriptors(meta),
+			hot: {
+				enumerable: true,
+				get() {
+					if (hot) return hot;
+					hot = meta.hot;
+					const register = hot.dispose.bind(hot);
+					hot.dispose = (disposer) => {
+						register(disposer);
+						run.disposer = disposer;
+						settle(run);
+					};
+					return hot;
+				},
+			},
+		});
+		try {
+			return await runInlinedModule(context, code, mod);
+		} finally {
+			run.ended = true;
+			settle(run);
+		}
 	};
 	const invalidateModule = modules.invalidateModule.bind(modules);
 	modules.invalidateModule = (mod) => {

@@ -188,7 +188,7 @@ own row's cells. Nothing is ever told a coordinate.
   `role="columnheader"`/`role="rowheader"` outright and does not depend on it,
   but a consumer cannot write `scope` on their own plain headers today and
   `colspan` is unavailable to the row model the charter's acceptance test names.
-  This is a framework gap owned by `packages/typescript-plugin`, not by this
+  This is a framework gap owned by the JSX contract in `packages/compiler`, not by this
   family, and it is the one thing here that needs a fix elsewhere.
 - A loop cannot open directly inside a component tag, and a `<tr>` may hold
   nothing but cells to open one in — so a page with a variable column set has to

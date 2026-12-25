@@ -4,9 +4,9 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { compileToVolarMappings } from '@markless/compiler/editor';
 
 const require = createRequire(import.meta.url);
-const volarRequire = createRequire(require.resolve('@markless/typescript-plugin/language'));
 
 type VolarLanguage = {
 	readonly scripts: {
@@ -38,8 +38,6 @@ type VolarTypeScript = {
 	resolveFileLanguageId(path: string): string | undefined;
 };
 
-type TsrxVirtualCode = { update(snapshot: ts.IScriptSnapshot): void };
-
 /** The editor compile marks an element `unclosed` when it closed the tag for the author. */
 function hasUnclosedElement(node: unknown, seen = new Set<unknown>()): boolean {
 	if (!node || typeof node !== 'object' || seen.has(node)) return false;
@@ -50,15 +48,6 @@ function hasUnclosedElement(node: unknown, seen = new Set<unknown>()): boolean {
 	}
 	return false;
 }
-
-type MarklessLanguage = {
-	MARKLESS_TSRX_LANGUAGE_ID: string;
-	isMarklessTsrxFile(fileName: string): boolean;
-	MarklessTsrxVirtualCode: new (
-		fileName: string,
-		snapshot: ts.IScriptSnapshot,
-	) => TsrxVirtualCode;
-};
 
 /** One resolved hover, in offsets into the fence source the caller passed in. */
 export type QuickInfo = {
@@ -140,22 +129,44 @@ function flatten(text: string): string {
 	return text.replace(/\s+/g, ' ').trim();
 }
 
+const TSRX_LANGUAGE_ID = 'markless-tsrx';
+
+/** The TSX the editor compiler makes of one `.tsrx` file, in the shape Volar serves. */
+class TsrxVirtualCode {
+	readonly id = 'root';
+	readonly languageId = TSRX_LANGUAGE_ID;
+	snapshot = ts.ScriptSnapshot.fromString('');
+	mappings: ReturnType<typeof compileToVolarMappings>['mappings'] = [];
+	sourceAst: unknown;
+	readonly fileName: string;
+
+	constructor(fileName: string, source: ts.IScriptSnapshot) {
+		this.fileName = fileName;
+		this.update(source);
+	}
+
+	update(source: ts.IScriptSnapshot): void {
+		let compiled: ReturnType<typeof compileToVolarMappings>;
+		try {
+			compiled = compileToVolarMappings(source.getText(0, source.getLength()), this.fileName, {
+				loose: true,
+			});
+		} catch {
+			// A fence that does not compile gets no hovers.
+			return;
+		}
+		this.snapshot = ts.ScriptSnapshot.fromString(compiled.code);
+		this.mappings = compiled.mappings;
+		this.sourceAst = compiled.sourceAst;
+	}
+}
+
 function marklessLanguagePlugin(): unknown {
-	const language = require('@markless/typescript-plugin/language') as MarklessLanguage;
 	return {
-		getLanguageId(scriptId: string): string | undefined {
-			return language.isMarklessTsrxFile(scriptId)
-				? language.MARKLESS_TSRX_LANGUAGE_ID
-				: undefined;
-		},
-		createVirtualCode(
-			scriptId: string,
-			languageId: string,
-			snapshot: ts.IScriptSnapshot,
-		): TsrxVirtualCode | undefined {
-			if (languageId !== language.MARKLESS_TSRX_LANGUAGE_ID) return undefined;
-			return new language.MarklessTsrxVirtualCode(scriptId, snapshot);
-		},
+		getLanguageId: (scriptId: string) =>
+			scriptId.endsWith('.tsrx') ? TSRX_LANGUAGE_ID : undefined,
+		createVirtualCode: (scriptId: string, languageId: string, snapshot: ts.IScriptSnapshot) =>
+			languageId === TSRX_LANGUAGE_ID ? new TsrxVirtualCode(scriptId, snapshot) : undefined,
 		updateVirtualCode(
 			_scriptId: string,
 			virtualCode: TsrxVirtualCode,
@@ -282,8 +293,8 @@ function createService(): {
 	selectFence(key: string, extension: string, text: string): FenceFile;
 	closesAuthoredTag(fileName: string): boolean;
 } {
-	const core = volarRequire('@volar/language-core') as VolarCore;
-	const volarTs = volarRequire('@volar/typescript') as VolarTypeScript;
+	const core = require('@volar/language-core') as VolarCore;
+	const volarTs = require('@volar/typescript') as VolarTypeScript;
 
 	const fenceByName = new Map<string, FenceFile>();
 	let activeFence: FenceFile | undefined;

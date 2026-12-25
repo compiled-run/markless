@@ -34,6 +34,8 @@ catalogs:
     satteri: 0.6.3
     typescript: ^5.9.3
     ufo: ^1.6.4
+    unenv: ^2.0.0-rc.25
+    unstorage: ^2.0.0-beta.0
     vscode-languageserver-types: ^3.17.5
     zimmerframe: ^1.1.2
 
@@ -41,5 +43,8 @@ overrides:
   "@types/node": 24.12.2
   vite: npm:@voidzero-dev/vite-plus-core@1.3.0
   vitest: 5.0.5
+  # One Vite for the whole workspace: scripts/typescript-7 would otherwise give some projects a second one.
+  "@voidzero-dev/vite-plus-core>typescript": 5.9.3
 patchedDependencies:
+  '@async/witness@0.11.0': patches/@async__witness@0.11.0.patch
   '@guidepup/virtual-screen-reader@0.32.1': patches/@guidepup__virtual-screen-reader@0.32.1.patch

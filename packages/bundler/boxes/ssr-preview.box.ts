@@ -10,7 +10,7 @@ import { MARKLESS_EXECUTION_DEMAND, MARKLESS_EXECUTION_SIZES } from '../src/buil
 import { readExecutionDemandAsset } from '../src/build/execution-demand.ts';
 import { executedModulesPlugin } from '../test-support/executed-modules-plugin.ts';
 import { runtimeSizeReport, type RuntimeSizeReport } from '../test-support/runtime-size.ts';
-import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../../../poc/fixtures/proofs/resumer-script/src/resumer-source.mjs';
+import { EVENT_ONLY_RESUMER_TARGET_BYTES } from '../test-support/resumer-budget.ts';
 import { unpackedFixture } from './unpacked-fixture.ts';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 

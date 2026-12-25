@@ -1,6 +1,6 @@
 // Classifies every shipped client module so byte gates can price framework overhead apart from the app.
 import { MARKLESS_BYTE_ATTRIBUTION } from './chunking.ts';
-import { runtimeModuleIdFromOrigin } from './bundle-graph.ts';
+import { runtimeModuleIdsOf } from './bundle-graph.ts';
 import type { MarklessBuildMetadataBundle } from './build-metadata.ts';
 import { rootRelativeId } from '../module-id.ts';
 import { withoutMachinePaths } from './machine-paths.ts';
@@ -46,16 +46,20 @@ const RUNTIME_PACKAGE_PATH = new RegExp(
 const NODE_MODULES = /.*[/\\]node_modules[/\\]((?:@[^/\\]+[/\\])?[^/\\]+)/;
 const MARKLESS_VIRTUAL = 'virtual:markless:';
 // Handler bodies and compiled markup are the author's code; the per-construct wrapper around them is priced by construct anchors.
-const AUTHOR_VIRTUAL_KINDS = ['symbol', 'render-data', 'render-data-served', 'render-data-shared', 'render-data-records'].map(
-	(kind) => `${MARKLESS_VIRTUAL}${kind}:`,
-);
+const AUTHOR_VIRTUAL_KINDS = [
+	'symbol',
+	'render-data',
+	'render-data-served',
+	'render-data-shared',
+	'render-data-records',
+].map((kind) => `${MARKLESS_VIRTUAL}${kind}:`);
 const MARKLESS_QUERY = /[?&]markless-/;
 const AUTHOR_QUERY = /[?&]markless-render-data\b/;
 
 /** Runtime module key (`web/resume-branches`), the same id the compiler's demand maps name. */
 export function runtimeModuleKey(id: string): string | undefined {
 	const path = (id.startsWith('\0') ? id.slice(1) : id).replace(/[?#].*$/, '');
-	const known = runtimeModuleIdFromOrigin(path);
+	const [known] = runtimeModuleIdsOf(path);
 	if (known) return known;
 	const match = RUNTIME_PACKAGE_PATH.exec(path);
 	return match ? `${match[1]}/${match[2]!.replace(/\\/g, '/')}` : undefined;

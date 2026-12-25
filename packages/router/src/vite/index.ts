@@ -87,6 +87,7 @@ import { prefetches, prefetchPolicy, type RouterPrefetch } from './prefetch-poli
 import { fetchSwapModulesAtPress } from './swap-modules-at-press.ts';
 import { updateQueryInPlace } from './query-in-place.ts';
 import { fetchFilesAtIdle } from './runtime/idle-files.ts';
+import { nitroPackagePaths } from './nitro-packages.ts';
 import { endpointMethodsModule } from './nitro-endpoint-methods.ts';
 import { fragmentRequestModule } from './nitro-fragment-requests.ts';
 import { requestContextModule } from './nitro-request-context.ts';
@@ -117,6 +118,7 @@ import {
 } from './nitro-page-server-handlers.ts';
 import { routerNitroImportsPlugin } from './nitro-imports.ts';
 export { parseRequestFile } from './request-file-exports.ts';
+import { buildFileCacheModule } from './nitro-build-file-cache.ts';
 import {
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
@@ -519,7 +521,8 @@ function routerConfigPlugin(
 				compressedAssets,
 				pageServerHandlers,
 			);
-			config.server = { ...config.server, watch: serverWatch };
+			if (config.server?.watch !== null)
+				config.server = { ...config.server, watch: serverWatch };
 		},
 		configResolved(config) {
 			productionBuild = config.command === 'build';
@@ -875,6 +878,7 @@ function createNitroConfig(
 
 	return {
 		...nitroConfig,
+		deps: { ...nitroConfig?.deps, paths: nitroPackagePaths(nitroConfig?.deps?.paths) },
 		apiDir: nitroConfig?.apiDir ?? 'api',
 		devServer: nitroConfig?.devServer,
 		// Vite's `base` names where browser files load from; pages answer at the addresses their files name.
@@ -912,6 +916,7 @@ function createNitroConfig(
 			cloudflareModule({
 				autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
 			}),
+			...(isBuild ? [buildFileCacheModule()] : []),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [
@@ -922,9 +927,6 @@ function createNitroConfig(
 		],
 		...(isBuild && {
 			routeRules: {
-				[`/${MARKLESS_BUILD_PREFIX}**`]: {
-					headers: { 'cache-control': 'public, max-age=31536000, immutable' },
-				},
 				[`/${LINK_BRIDGE_DIR}/**`]: {
 					headers: { 'cache-control': 'public, max-age=31536000, immutable' },
 				},

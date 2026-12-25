@@ -147,6 +147,10 @@ import {
 	inlineRenderLocals,
 	liftRenderLocalComposite,
 	liftArmShownValue,
+	callsBodyFunction,
+	holdsMarkupOrWrite,
+	readsGraphRoot,
+	writesOutside,
 } from './render-local-inline.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { statementFreeNames } from '../capture-semantics.ts';
@@ -614,6 +618,19 @@ function directTextRoute(
 	};
 }
 
+// A value beside others in one text, written so the browser can work it out again; null when it cannot.
+function joinedValue(value: AnyNode, state: WalkState): ReturnType<typeof inlineRenderLocals> | null {
+	const opaque = !pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
+	if (opaque && holdsMarkupOrWrite(value)) return null;
+	const inlineFunctions = opaque && callsBodyFunction(value, state);
+	const inlined = inlineRenderLocals(value, state, { catchErrors: true, inlineFunctions });
+	return inlineFunctions &&
+		inlined.kind === 'inlined' &&
+		inlined.definitions.some((definition) => writesOutside(definition, state))
+		? null
+		: inlined;
+}
+
 // Several interpolations that render into one text node update as one joined derive.
 function joinTextParts(
 	children: ReadonlyArray<AnyNode>,
@@ -645,8 +662,8 @@ function joinTextParts(
 					catchErrorInstanceofs: [],
 					catchErrorFields: new Map<string, Array<string | null>>(),
 				}
-			: inlineRenderLocals(value, state, { catchErrors: true });
-		if (entry.kind !== 'inlined') return null;
+			: joinedValue(value, state);
+		if (entry?.kind !== 'inlined') return null;
 		for (const [name, boundaryId] of entry.catchErrors) {
 			if ((catchErrors.get(name) ?? boundaryId) !== boundaryId) return null;
 			catchErrors.set(name, boundaryId);
@@ -669,7 +686,11 @@ function joinTextParts(
 	const valueSources = new Map<AnyNode, ReadonlySet<string>>();
 	const readSources = joinReadSources([
 		...values.map((value) => {
-			const sources = pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS);
+			const sources =
+				pureCompositeReadSources(value, state, TEMPLATE_READ_OPTIONS) ??
+				(shared
+					? null
+					: collectGraphDependencies(value as AnyNode, state).filter((read) => readsGraphRoot(read.source, state)));
 			valueSources.set(value as AnyNode, new Set(sources?.map((read) => read.source)));
 			return shared
 				? sources
@@ -1079,7 +1100,9 @@ function fixedBesideChanging(
 	const values = children
 		.filter((child) => isTemplateExpressionChild(child) && !projectsChildren(child))
 		.map((child) => child.expression as AnyNode);
-	const fixed = values.find((value) => inlineRenderLocals(value, state, { catchErrors: true }).kind === 'render-local');
+	const fixed = values.find(
+		(value) => (joinedValue(value, state) ?? inlineRenderLocals(value, state, { catchErrors: true })).kind === 'render-local',
+	);
 	const changing = fixed && values.find((value) => collectGraphDependencies(value, state).length > 0);
 	return changing ? { fixed, changing } : null;
 }
@@ -3173,12 +3196,22 @@ function carriedBehaviorFunction(
 		leaveRowItems: true,
 		inlineFunctions: true,
 	});
-	if (inlined.kind !== 'inlined') return null;
+	if (inlined.kind !== 'inlined') {
+		if (ownReadsLower) refuseBehaviorRenderLocal(fn, inlined.name, state);
+		return null;
+	}
 	// A reset binds only through a lowered span, which a factory does not have.
 	if (!ownReadsLower && inlined.catchResets.size > 0) return null;
 	const unlowered = ownReadsLower ? inlined.definitions : [fn, ...inlined.definitions];
-	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0))
+	if (unlowered.some((definition) => collectGraphDependencies(definition, state).length > 0)) {
+		const derived = [...new Set(inlined.definitions)].findIndex(
+			(definition) =>
+				!isFunctionNode(definition) && collectGraphDependencies(definition, state).length > 0,
+		);
+		if (ownReadsLower && derived >= 0)
+			refuseBehaviorRenderLocal(fn, [...inlined.names][derived]!, state);
 		return null;
+	}
 	// Only the behavior's own body lowers, so every other source it carries must name no state or prop.
 	const unloweredSources = [
 		...unlowered.map((definition) => expressionSource(definition, state.source)),
@@ -3191,6 +3224,21 @@ function carriedBehaviorFunction(
 		source: inlined.source,
 		catchResets: [...inlined.catchResets].map(([name, boundaryId]) => ({ name, boundaryId })),
 	};
+}
+
+function refuseBehaviorRenderLocal(fn: AnyNode, localName: string, state: WalkState): void {
+	state.graph.diagnostics.push(
+		handlerReadsRenderLocalDiagnostic({
+			handlerLabel: 'attach',
+			localName,
+			handler: fn,
+			filename: state.filename,
+			unroutable: {
+				why: 'An attach function runs in the browser from graph reads, props, and module values. A `const` local built only from module values is recomputed in place; any other local has no value the browser can reach.',
+				rewrite: `Declare \`${localName}\` inside the attach function when only this element uses it, or make it state when the page shows it: \`const ${localName} = state(...)\`.`,
+			},
+		}),
+	);
 }
 
 // A name declared once and never written stands for its initializer; any other binding's value at the attach is unknown.
