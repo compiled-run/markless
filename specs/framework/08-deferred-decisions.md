@@ -42,15 +42,12 @@ their prerequisites exist:
 - A development overlay with the execution log's totals. The console log itself is
   built (`packages/bundler/src/execution-log.ts`).
 - Devtools (graph visualization).
-- Editor support on TypeScript 7. Until TypeScript 7.1 is stable, auto-import
-  into `.tsrx` works there (microsoft/TypeScript#64119), and Markless decides
-  how to deliver `@` block suggestions and part hints without a plugin API,
-  the editor stays on the TypeScript 5.9 plugin. CI type-checks on both
-  TypeScript 5.9 (`typecheck`) and 7.1 (`typecheck-ts7`); the 5.9 job is
-  retired only after 7.1 is stable and both have agreed over time. Also
-  deferred: `markless-tsc` running the native TypeScript 7 compiler when that
-  is the installed `typescript`, as `tsrx-tsc` does. Known gaps:
-  tsrx-org/tsrx#136.
+- Editor features TypeScript 7.1 does not give `.tsrx` yet: Markless compiler
+  warnings in the editor and the check (the content mapper reports errors
+  only), part hints, go to definition from an `href` to its page, and an
+  auto-import that adds an `import` line (microsoft/TypeScript#64119). Each
+  belongs in `@markless/compiler/editor` or the content mapper; there is no
+  plugin API. Known gaps: tsrx-org/tsrx#136.
 - Strict no-inline CSP mode for the resumer, including external bootstrap
   emission, hash/nonce automation beyond caller-provided `renderToString`
   nonces, and the tradeoff between extra requests and per-container
