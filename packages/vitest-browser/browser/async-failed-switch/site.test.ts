@@ -17,11 +17,24 @@ const button = (name: string) =>
 	[...document.querySelectorAll<HTMLElement>('button')].find(
 		(node) => node.textContent?.trim() === name,
 	)!;
+// Its own @try shows the button disabled until the page is known, and a disabled button ignores a press.
+async function press(name: string) {
+	await expect.poll(() => (button(name) as HTMLButtonElement).disabled).toBe(false);
+	button(name).click();
+}
 const usd = () => document.querySelector<HTMLElement>('[role=switch]')!;
 
 async function reply(key: string, failure?: string) {
 	await expect.poll(() => asked(key)).toBe(true);
 	answer(key, failure);
+}
+
+// The table before the restart stays, with its rows and its switch, until the new one takes its place.
+async function restart() {
+	const before = usd();
+	button('restart').click();
+	await reply('site:1:0');
+	await expect.poll(() => before.isConnected).toBe(false);
 }
 
 async function demo() {
@@ -30,7 +43,7 @@ async function demo() {
 	await expect.poll(() => texts('[data-amount]')[0]).toBe('$275.00');
 	usd().click();
 	await expect.poll(() => texts('[data-amount]')[0]).toBe('€250.00');
-	button('Next').click();
+	await press('Next');
 	await reply('site:2:0');
 	await expect
 		.poll(() => texts('tbody tr td:nth-child(2)'))
@@ -42,7 +55,7 @@ async function demo() {
 			document.querySelector('[aria-label="Select INV-005"]')?.getAttribute('aria-checked'),
 		)
 		.toBe('true');
-	button('Next').click();
+	await press('Next');
 	await reply('site:3:0', 'offline');
 	await expect.poll(() => texts('[data-slot=alert]').length).toBe(1);
 	expect(texts('tbody tr td:nth-child(2)')).toEqual(['INV-005', 'INV-006', 'INV-007', 'INV-008']);
@@ -53,7 +66,7 @@ async function demo() {
 	usd().click();
 	await expect.poll(() => texts('[data-amount]')[0]).toBe('€550.00');
 	usd().click();
-	button('Previous').click();
+	await press('Previous');
 	await reply('site:1:0');
 	await expect
 		.poll(() => texts('tbody tr td:nth-child(2)'))
@@ -107,8 +120,7 @@ test('SSR: the site demo follows its switch after a failed refresh after resume'
 
 test('SSR: the restarted site demo follows its switch after a failed refresh', async () => {
 	await renderSSR(SitePage);
-	button('restart').click();
-	await reply('site:1:0');
+	await restart();
 	await expect.poll(() => texts('[data-amount]').length).toBe(4);
 	await demo();
 });
@@ -127,8 +139,7 @@ test('SSR: the site demo inside its card follows its switch after a failed refre
 
 test('SSR: the restarted site demo inside its card follows its switch after a failed refresh', async () => {
 	await renderSSR(SiteCardPage);
-	button('restart').click();
-	await reply('site:1:0');
+	await restart();
 	await expect.poll(() => texts('[data-amount]').length).toBe(4);
 	await demo();
 });

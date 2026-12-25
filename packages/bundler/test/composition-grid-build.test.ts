@@ -22,8 +22,7 @@ const exec = promisify(execFile);
 const root = resolve(import.meta.dirname, '../../..');
 const app = resolve(import.meta.dirname, 'fixtures/composition-grid');
 const vp = resolve(root, 'node_modules/.bin/vp');
-// The runner itself can be stopped for seconds on a loaded machine, so a wait only ends a page that never gets there.
-const poll = { timeout: 30_000, interval: 20 };
+const poll = { timeout: 5_000, interval: 20 };
 // Each page runs several steps against a real server and browser.
 vi.setConfig({ testTimeout: 60_000 });
 

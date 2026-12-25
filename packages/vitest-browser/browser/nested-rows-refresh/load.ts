@@ -27,7 +27,8 @@ export function useChanged(): void {
 // A fresh copy stamped with when it loaded, as a reload from the network answers.
 export async function loadEntries(): Promise<{ readonly loadedAt: number; readonly entries: Entry[] }> {
 	await new Promise((done) => setTimeout(done, 5));
-	return { loadedAt: ++counts.loads, entries: structuredClone(answer) };
+	// The server's answer is stamped 0, so its HTML never passes for a refresh in the browser.
+	return { loadedAt: typeof window === 'undefined' ? 0 : ++counts.loads, entries: structuredClone(answer) };
 }
 
 export async function loadRuns(): Promise<{ readonly count: number }> {
