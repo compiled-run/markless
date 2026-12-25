@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -8,6 +8,7 @@ import { releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
+import { startWeight } from './support/start-weight.ts';
 
 // Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
 const enabled = process.env.MARKLESS_STARTER_INSTALL === '1';
@@ -328,4 +329,54 @@ test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
 	},
 	STEP_TIMEOUT_MS * 3,
+);
+
+// Our own size guards build from source files, an app builds from the packed ones. A build step that knows runtime
+// modules by their source path does nothing in an installed app, and only this comparison shows it.
+test.skipIf(!enabled)(
+	'an app on the packed packages loads no more than the same app on their source',
+	async () => {
+		const { app: packed } = await create('npm', 'minimal', join(root, 'same-start'));
+		await cp(join(import.meta.dirname, 'fixtures/same-start'), join(packed, 'pages'), {
+			recursive: true,
+		});
+		const source = join(root, 'same-start', 'source');
+		await cp(packed, source, { recursive: true, verbatimSymlinks: true });
+		const installed = await readdir(join(source, 'node_modules/@markless'));
+		const dirs = new Map(releasePackages().map((entry) => [entry.name, entry.packageDir]));
+		for (const name of installed) {
+			const link = join(source, 'node_modules/@markless', name);
+			await rm(link, { recursive: true });
+			await symlink(dirs.get(`@markless/${name}`)!, link, 'dir');
+		}
+		await Promise.all(
+			[packed, source].map((app) =>
+				succeed(`build ${app}`, run('npm', ['run', 'build'], app)),
+			),
+		);
+		const paths = ['/plain', '/form'];
+		const [ours, theirs] = await Promise.all([
+			startWeight(source, paths),
+			startWeight(packed, paths),
+		]);
+
+		// File names and the order of code differ a little, never by a percent.
+		const heavier = (theirSize: number, ourSize: number) => theirSize > ourSize * 1.01;
+		for (const path of paths) {
+			const report = JSON.stringify(
+				{ source: ours.modules[path], packed: theirs.modules[path] },
+				null,
+				2,
+			);
+			expect(
+				heavier(theirs.pages[path]!, ours.pages[path]!),
+				`${path} starts with ${theirs.pages[path]} bytes on the packed packages and ${ours.pages[path]} from source\n${report}`,
+			).toBe(false);
+		}
+		expect(
+			heavier(theirs.everything, ours.everything),
+			`all scripts: ${theirs.everything} bytes on the packed packages, ${ours.everything} from source`,
+		).toBe(false);
+	},
+	STEP_TIMEOUT_MS * 2,
 );
