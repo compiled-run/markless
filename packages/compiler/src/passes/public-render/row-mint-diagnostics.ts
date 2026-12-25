@@ -23,6 +23,7 @@ import {
 	resolveRowComponentMint,
 	rowBranchMints,
 	rowValueDecidedBy,
+	staleChildrenBranch,
 	stepsAfterNestedRows,
 	textRunIsPlaced,
 	textRunOf,
@@ -734,6 +735,12 @@ function rowMintRefusal(input: {
 		if (slot.kind === 'child-component') continue;
 		return { kind: 'nested-construct', label: nestedConstructLabel(slot, input.branchSites) };
 	}
+	const stale = staleChildrenBranch(
+		{ ...input, semanticGraph: input.graph },
+		chunk,
+		[...input.rowNames],
+	);
+	if (stale) return { kind: 'children-branch', ...stale };
 	return componentSlot?.kind === 'child-component'
 		? { kind: 'component-content', componentName: componentSlot.childComponentName }
 		: null;

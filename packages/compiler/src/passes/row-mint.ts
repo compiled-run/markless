@@ -238,6 +238,65 @@ export function childPartMints(
 	return childIsMintable(input, edge, slot.childTemplateId, new Set());
 }
 
+/** An @if or @switch among what a row passes to a component as children that no page record keeps current in every row. */
+export type StaleChildrenBranch = {
+	readonly componentName: string;
+	readonly branchLabel: '@if' | '@switch';
+	readonly testSource: string;
+	/** Page state alone picks the arm: the one record the page holds for it then changes the last row. */
+	readonly lastRowChanges: boolean;
+	/** The same branch around the component is one the browser draws again in every row. */
+	readonly worksAround: boolean;
+};
+
+export function staleChildrenBranch(
+	input: RowMintInput,
+	rowChunk: SemanticMarkupChunk,
+	rowNames: ReadonlyArray<string>,
+): StaleChildrenBranch | null {
+	const parts = (chunk: SemanticMarkupChunk) =>
+		chunk.slots.flatMap((slot) =>
+			slot.kind === 'child-component' && slot.projectionChunkId !== undefined ? [slot] : [],
+		);
+	const only = rowChunk.slots.filter((slot) => slot.kind === 'child-component').length === 1;
+	const find = (
+		part: ReturnType<typeof parts>[number],
+		placed: boolean,
+	): StaleChildrenBranch | null => {
+		const chunk = input.chunks.find((candidate) => candidate.id === part.projectionChunkId);
+		for (const slot of chunk?.slots ?? []) {
+			if (slot.kind !== 'branch' || !chunk!.componentName) continue;
+			const site = input.semanticGraph?.branchSites.find(
+				(candidate) => candidate.id === slot.branchSiteId,
+			);
+			if (!site || site.asyncBoundaryId) continue;
+			if (rowOnlyContentIsMintable(input, slot, chunk!.componentName, rowNames)) continue;
+			const readsRow = sourceReads(site.testSource, new Set(rowNames));
+			if (!readsRow && readsOnlyTheRow(input, chunk!.componentName, site.testSource, rowNames))
+				continue;
+			return {
+				componentName: part.childComponentName,
+				branchLabel: site.kind === 'switch' ? '@switch' : '@if',
+				testSource: site.testSource,
+				lastRowChanges: !readsRow,
+				worksAround:
+					placed &&
+					slot.armTemplateIds.every((id) => rowContentIsMintable(input, id, new Set(), rowNames)),
+			};
+		}
+		for (const inner of chunk ? parts(chunk) : []) {
+			const found = find(inner, false);
+			if (found) return found;
+		}
+		return null;
+	};
+	for (const part of parts(rowChunk)) {
+		const found = find(part, only && rowChunk.hosts.length > 0);
+		if (found) return found;
+	}
+	return null;
+}
+
 function rowContentIsMintable(
 	input: RowMintInput,
 	chunkId: string,
