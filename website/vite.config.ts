@@ -5,7 +5,7 @@ import { ui } from '@markless/ui/vite';
 import { router } from '@markless/router/vite';
 import type { UserConfig } from 'vite';
 import type { NitroConfig } from 'nitro/types';
-import type { OxlintConfig } from 'oxlint';
+import type { OxlintConfig } from 'vite-plus/lint';
 import { highlightMdx } from './tooling/highlight-mdx.ts';
 import { uiDemos } from './tooling/ui-demos.ts';
 import { pageProps } from './tooling/page-props.ts';
