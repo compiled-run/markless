@@ -1,13 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'pathe';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseAst } from 'vite';
 import { __marklessRouteHref } from '../../src/vite/entries/route-href.ts';
 import { anchorTransformPlugin, transformAnchorSource } from '../../src/vite/anchor-transform.ts';
-import type { RouteTypegenFileSystem } from '../../src/vite/route-typegen.ts';
 
 const routePatterns = new Map([
 	['/blog/[slug]', [{ name: 'slug', kind: 'dynamic' }]],
 	['/docs/[...slug]', [{ name: 'slug', kind: 'catch-all' }]],
 ]);
+
+let project = '';
+
+beforeAll(async () => {
+	project = await mkdtemp(join(tmpdir(), 'markless-anchors-'));
+	await mkdir(join(project, 'pages/blog'), { recursive: true });
+	await writeFile(join(project, 'pages/blog/[slug].tsrx'), '');
+});
+
+afterAll(() => rm(project, { recursive: true, force: true }));
 
 describe('anchor transform', () => {
 	it.each(['@markless/router', '@markless/core/router'])(
@@ -21,9 +33,9 @@ export default function Menu({ pages, replace, scroll }) @{
 }`;
 			const plugin = anchorTransformPlugin();
 			const handler = (plugin.transform as { handler: Function }).handler;
-			(plugin.configResolved as Function)({ root: '/project' });
+			(plugin.configResolved as Function)({ root: project });
 			const result = await handler.call(
-				{ fs: routeTypegenFs(), parse: parseAst },
+				{ parse: parseAst },
 				source,
 				'/project/menu.tsrx',
 			);
@@ -55,9 +67,9 @@ export default function Nav({ mode }) @{
 }`;
 		const plugin = anchorTransformPlugin();
 		const handler = (plugin.transform as { handler: Function }).handler;
-		(plugin.configResolved as Function)({ root: '/project' });
+		(plugin.configResolved as Function)({ root: project });
 		const result = await handler.call(
-			{ fs: routeTypegenFs(), parse: parseAst },
+			{ parse: parseAst },
 			source,
 			'/project/nav.tsrx',
 		);
@@ -85,8 +97,8 @@ export default function Nav({ mode }) @{
 	async function lowered(source: string) {
 		const plugin = anchorTransformPlugin();
 		const handler = (plugin.transform as { handler: Function }).handler;
-		(plugin.configResolved as Function)({ root: '/project' });
-		return handler.call({ fs: routeTypegenFs(), parse: parseAst }, source, '/project/nav.tsrx');
+		(plugin.configResolved as Function)({ root: project });
+		return handler.call({ parse: parseAst }, source, '/project/nav.tsrx');
 	}
 
 	it('lowers prefetch on a plain anchor the way it does on Link', async () => {
@@ -137,9 +149,9 @@ export default function Tag({ tag }) @{
 }`;
 		const plugin = anchorTransformPlugin();
 		const handler = (plugin.transform as { handler: Function }).handler;
-		(plugin.configResolved as Function)({ root: '/project' });
+		(plugin.configResolved as Function)({ root: project });
 		const result = await handler.call(
-			{ fs: routeTypegenFs(), parse: parseAst },
+			{ parse: parseAst },
 			source,
 			'/project/tag.tsrx',
 		);
@@ -283,7 +295,6 @@ export default function Home() {
 			plugin.transform as {
 				handler: (
 					this: {
-						fs: RouteTypegenFileSystem;
 						parse: (code: string, options: Record<string, unknown>) => unknown;
 					},
 					code: string,
@@ -295,11 +306,10 @@ export default function Home() {
 		const source = `export default () => <a href="/blog/[slug]" params={{ slug: "hello" }}>Post</a>;`;
 
 		(plugin.configResolved as ((config: { root: string }) => void) | undefined)?.({
-			root: '/project',
+			root: project,
 		});
 		const result = await transformHandler.call(
 			{
-				fs: routeTypegenFs(),
 				parse: (code, options) =>
 					parseAst(code, options as Parameters<typeof parseAst>[1], id),
 			},
@@ -424,37 +434,4 @@ function transformsId(plugin: ReturnType<typeof anchorTransformPlugin>, id: stri
 		plugin.transform as { filter: { id: { include: RegExp; exclude: RegExp } } }
 	).filter.id;
 	return include.test(id) && !exclude.test(id);
-}
-
-function routeTypegenFs(): RouteTypegenFileSystem {
-	return {
-		async mkdir() {},
-		async readdir(path) {
-			if (path === '/project/pages') {
-				return [dirent('blog', 'directory')];
-			}
-
-			if (path === '/project/pages/blog') {
-				return [dirent('[slug].tsrx', 'file')];
-			}
-
-			throw notFound(path);
-		},
-		async readFile(path) {
-			throw notFound(path);
-		},
-		async writeFile() {},
-	};
-}
-
-function dirent(name: string, type: 'directory' | 'file') {
-	return {
-		name,
-		isDirectory: () => type === 'directory',
-		isFile: () => type === 'file',
-	};
-}
-
-function notFound(path: string) {
-	return Object.assign(new Error(`${path} not found`), { code: 'ENOENT' });
 }

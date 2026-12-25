@@ -203,16 +203,6 @@ test('preserves user Nitro config while adding Markless request scanning default
 
 	expect(result?.nitro?.devServer?.watch).toEqual({ include: ['api/**'] });
 	expect((userNitro as { publicAssets?: unknown }).publicAssets).toBeUndefined();
-
-	const nitroConfig = result?.nitro;
-	const firstPlugin = (config: { plugins?: unknown } | undefined) =>
-		Array.isArray(config?.plugins) ? config.plugins[0] : undefined;
-	expect(firstPlugin(nitroConfig?.rolldownConfig)).toMatchObject({
-		name: 'markless-router:nitro-imports',
-	});
-	expect(firstPlugin(nitroConfig?.rollupConfig)).toMatchObject({
-		name: 'markless-router:nitro-imports',
-	});
 });
 
 test('an app that turns file watching off keeps it off', () => {

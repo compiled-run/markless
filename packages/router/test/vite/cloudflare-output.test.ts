@@ -14,13 +14,16 @@ import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
+import { parseAst } from 'vite';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { MARKLESS_BUILD_PREFIX } from '@markless/bundler/rolldown';
 import {
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
-	cloudflareWorkerTrimPlugin,
-	pruneRenderedPages,
+	cloudflareState,
+	cloudflareWorkerPlugin,
+	pageImports,
+	pagesServedAsFiles,
 	workerFirstPatterns,
 } from '../../src/vite/nitro-cloudflare.ts';
 import { FRAGMENT_PATH_PREFIX } from '../../src/vite/fragment-navigation.ts';
@@ -43,6 +46,19 @@ const SHEET_MARKS = {
 	intro: 'prerendered-intro-sheet',
 	held: 'runtime-held-sheet',
 	shared: 'runtime-shared-sheet',
+};
+
+// What a plugin asks of the bundler: the real path of a file that exists, and its text as Vite's `?raw` module.
+const bundler = {
+	resolve: (file: string) =>
+		realpath(file).then(
+			(id) => ({ id }),
+			() => null,
+		),
+	load: async ({ id }: { id: string }) => ({
+		code: `export default ${JSON.stringify(await readFile(id.replace('?raw', ''), 'utf8'))}`,
+	}),
+	parse: parseAst,
 };
 
 const heldAnswers: ServerResponse[] = [];
@@ -456,6 +472,8 @@ test('the Worker leaves out the modules of pages it never renders, because every
 			.map((file) => readFile(join(serverDir, file), 'utf8')),
 	);
 	const shipped = (text: string) => code.some((source) => source.includes(text));
+	const chunks = (await readdir(join(serverDir, '_ssr'))).filter((file) => file.endsWith('.mjs'));
+	expect(chunks.filter((file) => !shipped(`/${file}`))).toEqual([]);
 	expect(shipped('Prerendered guide')).toBe(false);
 	expect(shipped('Prerendered intro')).toBe(false);
 	expect(shipped('loading report')).toBe(true);
@@ -490,63 +508,46 @@ test('the Worker carries the text of only the stylesheets its runtime pages use,
 	);
 });
 
-test('a page whose URL, in either spelling, run_worker_first sends to the Worker keeps its module', async () => {
-	const dir = await mkdtemp(join(tmpdir(), 'markless-cloudflare-prune-'));
-	try {
-		await writeFile(
-			join(dir, 'index.mjs'),
-			'export const pages = { "/pages/a.tsrx": () => import("./a.mjs"), "/pages/b.tsrx": () => import("./b.mjs") };\n',
-		);
-		await writeFile(join(dir, 'a.mjs'), 'export default "a";\n');
-		await writeFile(join(dir, 'b.mjs'), 'export default "b";\n');
-		const prerendered = new Set([
-			'/a',
-			`${FRAGMENT_PATH_PREFIX}/a`,
-			'/b',
-			`${FRAGMENT_PATH_PREFIX}/b`,
-		]);
-		expect(await pruneRenderedPages(dir, prerendered, ['/b/', '!/b/static/*'])).toMatchObject({
-			pages: 1,
-		});
-		expect((await readdir(dir)).toSorted()).toEqual(['b.mjs', 'index.mjs']);
-		expect(
-			await pruneRenderedPages(dir, prerendered, [
-				'/*',
-				'!/b',
-				'!/b/',
-				'!/_markless/fragment/*',
-			]),
-		).toMatchObject({
-			pages: 1,
-		});
-		expect((await readdir(dir)).toSorted()).toEqual(['index.mjs']);
-	} finally {
-		await rm(dir, { recursive: true, force: true });
-	}
+test('a page whose URL, in either spelling, run_worker_first sends to the Worker keeps its module', () => {
+	const pages = ['/pages/a.tsrx', '/pages/b.tsrx', '/pages/[id].tsrx'];
+	const prerendered = new Set(
+		['/a', '/b', '/7'].flatMap((path) => [path, `${FRAGMENT_PATH_PREFIX}${path}`]),
+	);
+	const served = (workerFirst: string[]) => [
+		...pagesServedAsFiles(pages, prerendered, workerFirst),
+	];
+	expect(served(['/b/', '!/b/static/*'])).toEqual(['pages/a.tsrx']);
+	expect(served(['/*', '!/b', '!/b/', '!/_markless/fragment/*'])).toEqual(['pages/b.tsrx']);
+	expect([...pagesServedAsFiles(pages, new Set(['/a', '/b']))]).toEqual([]);
+});
+
+test('only the imports of a route table are taken for pages, also where a page shares its chunk', () => {
+	const code = [
+		'const styles = { "pages/a.tsrx": ["/a.css"], "/pages/a.tsrx": () => "pages/a.tsrx" };',
+		'const pages = { "/pages/a.tsrx": () => import("./a.js"), "/pages/b.tsrx": () => import("./b.js").then((n) => n.t) };',
+		'const other = () => import("./a.js");',
+	].join('\n');
+	expect(
+		pageImports(parseAst(code)).map(({ page, start, end }) => [page, code.slice(start, end)]),
+	).toEqual([
+		['/pages/a.tsrx', 'import("./a.js")'],
+		['/pages/b.tsrx', 'import("./b.js")'],
+	]);
 });
 
 test('pages are left out only when every environment serves prerendered URLs from their files', () => {
-	expect(
-		workerFirstPatterns({ main: 'index.mjs', assets: { run_worker_first: ['/api/*'] } }),
-	).toEqual(['/api/*']);
+	expect(workerFirstPatterns({ assets: { run_worker_first: ['/api/*'] } })).toEqual(['/api/*']);
 	expect(
 		workerFirstPatterns({
-			main: 'index.mjs',
 			env: { production: { assets: { run_worker_first: true } } },
 		}),
 	).toBeUndefined();
 	expect(
 		workerFirstPatterns({
-			main: 'index.mjs',
 			env: { staging: { assets: { run_worker_first: ['/x'] } } },
 		}),
 	).toEqual(['/x']);
-	expect(
-		workerFirstPatterns({ main: 'index.mjs', assets: { html_handling: 'none' } }),
-	).toBeUndefined();
-	expect(
-		workerFirstPatterns({ main: 'index.mjs', pages_build_output_dir: '..' }),
-	).toBeUndefined();
+	expect(workerFirstPatterns({ assets: { html_handling: 'none' } })).toBeUndefined();
 });
 
 test('a dependency with only a Node build and a default one runs its Node build in the Worker', async () => {
@@ -570,8 +571,9 @@ test('a require of such a package gets its Node require build, an import its Nod
 				},
 			}),
 		);
-		const hook = cloudflareNodeBuildsPlugin().resolveId as {
+		const { handler } = cloudflareNodeBuildsPlugin().resolveId as unknown as {
 			handler: (
+				this: object,
 				source: string,
 				importer: string,
 				options: { kind: string },
@@ -579,10 +581,10 @@ test('a require of such a package gets its Node require build, an import its Nod
 		};
 		const importer = join(dir, 'api.ts');
 		const real = await realpath(pkg);
-		expect(await hook.handler('dual', importer, { kind: 'import-statement' })).toBe(
+		expect(await handler.call(bundler, 'dual', importer, { kind: 'import-statement' })).toBe(
 			join(real, 'node.mjs'),
 		);
-		expect(await hook.handler('dual', importer, { kind: 'require-call' })).toBe(
+		expect(await handler.call(bundler, 'dual', importer, { kind: 'require-call' })).toBe(
 			join(real, 'node.cjs'),
 		);
 		await writeFile(
@@ -602,7 +604,7 @@ test('a require of such a package gets its Node require build, an import its Nod
 			}),
 		);
 		expect(
-			await hook.handler('nested', importer, { kind: 'import-statement' }),
+			await handler.call(bundler, 'nested', importer, { kind: 'import-statement' }),
 		).toBeUndefined();
 		const split = join(dir, 'node_modules/split');
 		await mkdir(split, { recursive: true });
@@ -617,13 +619,17 @@ test('a require of such a package gets its Node require build, an import its Nod
 				},
 			}),
 		);
-		expect(await hook.handler('split', importer, { kind: 'require-call' })).toBe(
+		expect(await handler.call(bundler, 'split', importer, { kind: 'require-call' })).toBe(
 			join(await realpath(split), 'node.cjs'),
 		);
-		expect(await hook.handler('split', importer, { kind: 'import-statement' })).toBeUndefined();
+		expect(
+			await handler.call(bundler, 'split', importer, { kind: 'import-statement' }),
+		).toBeUndefined();
 		for (const relative of ['./dual', '../dual', '..', '.'])
 			expect(
-				await hook.handler(relative, join(dir, 'src/api.ts'), { kind: 'import-statement' }),
+				await handler.call(bundler, relative, join(dir, 'src/api.ts'), {
+					kind: 'import-statement',
+				}),
 				relative,
 			).toBeUndefined();
 	} finally {
@@ -650,39 +656,33 @@ test('the Worker carries no list of the uploaded files, which Cloudflare serves 
 });
 
 test('a Pages build, or one whose run_worker_first sends files to the Worker, keeps the list', async () => {
-	const plugin = cloudflareWorkerTrimPlugin();
-	const resolve = (plugin.resolveId as { handler: (source: string) => string | undefined })
-		.handler;
-	const setup = (preset: string) =>
-		cloudflareModule({ autoSubfolderIndex: false }).setup({
-			options: { preset, prerender: {}, output: { serverDir: '/tmp/none' } },
-		} as never);
-	await setup('cloudflare-pages');
-	expect(resolve('#nitro/virtual/public-assets-data')).toBeUndefined();
-	await setup('cloudflare-module');
-	expect(resolve('#nitro/virtual/public-assets-data')).toBeDefined();
-	await cloudflareModule({ autoSubfolderIndex: false }).setup({
-		options: {
-			preset: 'cloudflare-module',
-			prerender: {},
-			output: { serverDir: '/tmp/none' },
-			cloudflare: { wrangler: { assets: { run_worker_first: ['/*'] } } },
-		},
-	} as never);
-	expect(resolve('#nitro/virtual/public-assets-data')).toBeUndefined();
 	const above = await mkdtemp(join(tmpdir(), 'markless-wrangler-above-'));
-	await writeFile(join(above, 'wrangler.jsonc'), '{ "assets": { "run_worker_first": true } }');
-	await mkdir(join(above, 'app'));
-	await cloudflareModule({ autoSubfolderIndex: false }).setup({
-		options: {
-			preset: 'cloudflare-module',
-			rootDir: join(above, 'app'),
-			prerender: {},
-			output: { serverDir: '/tmp/none' },
-		},
-	} as never);
-	expect(resolve('#nitro/virtual/public-assets-data')).toBeUndefined();
-	await rm(above, { recursive: true, force: true });
+	const app = join(above, 'app');
+	await mkdir(app);
+	const drops = async (preset: string, wrangler?: object) => {
+		const state = cloudflareState();
+		cloudflareModule({ autoSubfolderIndex: false }, state).setup({
+			options: { preset, rootDir: app, prerender: {}, cloudflare: { wrangler } },
+			hooks: { hook: () => {} },
+		});
+		const { handler } = cloudflareWorkerPlugin(state).resolveId as unknown as {
+			handler: (this: object, source: string) => Promise<string | undefined>;
+		};
+		return (await handler.call(bundler, '#nitro/virtual/public-assets-data')) !== undefined;
+	};
+	try {
+		expect(await drops('cloudflare-pages')).toBe(false);
+		expect(await drops('cloudflare-module')).toBe(true);
+		expect(await drops('cloudflare-module', { assets: { run_worker_first: ['/*'] } })).toBe(
+			false,
+		);
+		await writeFile(join(above, 'wrangler.toml'), '[assets]\nrun_worker_first = true\n');
+		expect(await drops('cloudflare-module')).toBe(false);
+		await writeFile(join(app, 'wrangler.jsonc'), '{ // the nearest one counts\n"assets": {} }');
+		expect(await drops('cloudflare-module')).toBe(true);
+	} finally {
+		await rm(above, { recursive: true, force: true });
+	}
 });
 
 test('a Worker answer marked for shared caches is answered from the edge cache for the same URL, never with a cookie on either side', async () => {

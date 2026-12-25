@@ -1,9 +1,9 @@
 import type { Plugin as RolldownPlugin } from 'rolldown';
 import type { Plugin } from 'vite';
-import { readFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'pathe';
 import { DEV_SERVER_MODULES_ID } from './nitro-dev-server-modules.ts';
 import { requestFileId, requestFileModule } from './request-file-exports.ts';
+import { sourceText } from './source-text.ts';
 
 // Nitro's scanned handlers (api/, middleware/) and the app's own Nitro plugins run from the page server's build, so all share one instance of each module.
 
@@ -140,7 +140,7 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 				const handler = await requestFileModule(
 					fileId,
 					file,
-					await readFile(file, 'utf8'),
+					await sourceText(this, file),
 					{
 						resolve: async (specifier, importer) => {
 							const resolved = await this.resolve(specifier, importer, {
@@ -153,7 +153,7 @@ export function pageServerHandlerChunksPlugin(state: PageServerHandlersState): P
 						},
 						read: (module) => {
 							this.addWatchFile(module);
-							return readFile(module, 'utf8');
+							return sourceText(this, module);
 						},
 					},
 				);

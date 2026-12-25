@@ -1,7 +1,11 @@
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, normalize, relative } from 'pathe';
+import { isAbsolute, join, normalize } from 'pathe';
 import { joinURL } from 'ufo';
-import { marklessBuildManifestDir } from '@markless/bundler/rolldown';
+import {
+	listFiles,
+	marklessBuildManifestDir,
+	readTextFiles,
+	writeBuildFacts,
+} from '@markless/bundler/rolldown';
 import type { IdleFile, TrackedFilePreload } from '@markless/bundler/preload';
 import type { FragmentSwapModules } from './entries/fragment-entry.ts';
 
@@ -115,40 +119,33 @@ function renameUrls<Value>(value: Value, rename: (url: string) => string): Value
 	return value;
 }
 
-export async function removeClientAssetsManifest(clientOutDir: string): Promise<void> {
-	const path = clientAssetsManifestPath(clientOutDir);
-	await Promise.all([
-		rm(path, { force: true }),
-		rm(clientAssetsManifestTemporaryPath(clientOutDir), { force: true }),
-	]);
-}
-
+/** Writes the manifest beside the client output and returns its text, for the server build to take from memory. */
 export async function writeClientAssetsManifest(
 	clientOutDir: string,
 	manifest: MarklessRouterClientAssetsManifest,
-): Promise<void> {
-	const validated = await validateClientAssetsManifest(manifest, manifest.base, clientOutDir);
-	const path = clientAssetsManifestPath(clientOutDir);
-	const temporaryPath = clientAssetsManifestTemporaryPath(clientOutDir);
-	await mkdir(dirname(path), { recursive: true });
-	await writeFile(temporaryPath, `${JSON.stringify(validated, null, 2)}\n`, 'utf8');
-	await rename(temporaryPath, path);
+): Promise<string> {
+	const clientFiles = new Set(await listFiles(clientOutDir));
+	const validated = validateClientAssetsManifest(manifest, manifest.base, clientFiles);
+	const text = `${JSON.stringify(validated, null, 2)}\n`;
+	await writeBuildFacts(
+		clientOutDir,
+		new Map([[MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST, text]]),
+	);
+	return text;
 }
 
+/** The manifest from the text the client build of this command handed on, else from the file an earlier command left. */
 export async function readClientAssetsManifest(
 	clientOutDir: string,
 	base: string,
+	handedOn?: string,
 ): Promise<MarklessRouterClientAssetsManifest> {
 	const path = clientAssetsManifestPath(clientOutDir);
-	let source: string;
-	try {
-		source = await readFile(path, 'utf8');
-	} catch (error) {
+	const source = handedOn ?? (await readTextFiles([path])).get(path);
+	if (source === undefined)
 		throw clientAssetsManifestError(
 			`is missing at ${path}. Build the client environment before the server environment`,
-			error,
 		);
-	}
 
 	let parsed: unknown;
 	try {
@@ -157,7 +154,7 @@ export async function readClientAssetsManifest(
 		throw clientAssetsManifestError(`is malformed at ${path}`, error);
 	}
 
-	return validateClientAssetsManifest(parsed, base, clientOutDir);
+	return validateClientAssetsManifest(parsed, base, new Set(await listFiles(clientOutDir)));
 }
 
 export function clientAssetFileName(href: string, base: string): string {
@@ -229,15 +226,11 @@ export function clientAssetsManifestPath(clientOutDir: string): string {
 	return join(marklessBuildManifestDir(clientOutDir), MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST);
 }
 
-function clientAssetsManifestTemporaryPath(clientOutDir: string): string {
-	return `${clientAssetsManifestPath(clientOutDir)}.tmp`;
-}
-
-async function validateClientAssetsManifest(
+function validateClientAssetsManifest(
 	input: unknown,
 	base: string,
-	clientOutDir: string,
-): Promise<MarklessRouterClientAssetsManifest> {
+	clientFiles: ReadonlySet<string>,
+): MarklessRouterClientAssetsManifest {
 	if (!isRecord(input)) {
 		throw clientAssetsManifestError('must be a JSON object');
 	}
@@ -322,26 +315,10 @@ async function validateClientAssetsManifest(
 		...Object.values(resumeModules ?? {}).map(([href]) => href),
 	]);
 	for (const href of hrefs) {
-		const fileName = clientAssetFileName(href, base);
-		const assetPath = join(clientOutDir, fileName);
-		const relativeAssetPath = relative(clientOutDir, assetPath);
-		if (
-			relativeAssetPath === '..' ||
-			relativeAssetPath.startsWith('../') ||
-			isAbsolute(relativeAssetPath)
-		) {
-			throw clientAssetsManifestError(
-				`contains an unsafe asset path ${JSON.stringify(href)}`,
-			);
-		}
-		try {
-			if (!(await stat(assetPath)).isFile()) throw new Error('not a file');
-		} catch (error) {
+		if (!clientFiles.has(clientAssetFileName(href, base)))
 			throw clientAssetsManifestError(
 				`references missing client asset ${JSON.stringify(href)}`,
-				error,
 			);
-		}
 	}
 
 	return {

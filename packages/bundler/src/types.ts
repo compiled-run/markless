@@ -352,6 +352,10 @@ export type MarklessRolldownPluginApi = {
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
 	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	/** A fact of the last client build by asset name, such as `build/compiled-records.json`, for a later environment to read. */
+	clientBuildFact: (file: string) => string | undefined;
+	/** Keeps a fact of another plugin's with the client build's own, also when the client is built in a process of its own. */
+	handOnClientBuildFact: (file: string, source: string) => void;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
@@ -388,4 +392,6 @@ export type ClientBuildHandoff = {
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	/** The build facts later environments read, by asset name. */
+	readonly buildFacts: ReadonlyArray<readonly [string, string]>;
 };

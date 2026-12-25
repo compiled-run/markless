@@ -4,7 +4,7 @@ import type { RouteManifestRoute } from '../route-manifest.ts';
 import { buildRouteManifestFromFileIds } from '../route-manifest.ts';
 import type { Plugin } from 'vite';
 import { __marklessRouteHref } from './entries/route-href.ts';
-import { discoverPageFiles, type RouteTypegenFileSystem } from './route-typegen.ts';
+import { discoverPageFiles } from './route-typegen.ts';
 import {
 	LINK_ATTRIBUTE,
 	PREFETCH_ATTRIBUTE,
@@ -46,9 +46,9 @@ export function anchorTransformPlugin(): Plugin {
 	// Query variants and both environments hand the same text through here; the rewrite is pure in it.
 	const rewrites = new Map<string, string>();
 
-	const refreshRoutes = async (fs: RouteTypegenFileSystem) => {
+	const refreshRoutes = async () => {
 		routePatterns = routePatternMap(
-			buildRouteManifestFromFileIds(await discoverPageFiles(fs, root)),
+			buildRouteManifestFromFileIds(await discoverPageFiles(root)),
 		);
 		routesLoaded = true;
 		const fingerprint = JSON.stringify([...routePatterns]);
@@ -70,7 +70,7 @@ export function anchorTransformPlugin(): Plugin {
 				}
 
 				if (!routesLoaded) {
-					await refreshRoutes(this.fs);
+					await refreshRoutes();
 				}
 
 				const key = `${id.includes('.tsrx') ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
@@ -101,10 +101,10 @@ export function anchorTransformPlugin(): Plugin {
 			root = config.root;
 		},
 		async buildStart() {
-			await refreshRoutes(this.fs);
+			await refreshRoutes();
 		},
-		async watchChange() {
-			await refreshRoutes(this.fs);
+		async watchChange(_file, { event }) {
+			if (event !== 'update') await refreshRoutes();
 		},
 	};
 }

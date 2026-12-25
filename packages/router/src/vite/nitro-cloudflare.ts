@@ -1,30 +1,23 @@
-import { mkdir, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { parseJSONC } from 'confbox/jsonc';
 import { parseTOML } from 'confbox/toml';
-import { dirname, join, resolve } from 'pathe';
+import { dirname, isAbsolute, join, resolve } from 'pathe';
+import type { OutputBundle, PluginContext } from 'rolldown';
 import type { Plugin } from 'vite';
 import { buildRouteManifestFromFileIds, normalizeRouteFileId } from '../route-manifest.ts';
 import { FRAGMENT_PATH_PREFIX } from './fragment-navigation.ts';
 import { isCloudflarePreset } from './nitro-compressed-assets.ts';
+import { sourceText } from './source-text.ts';
 
 interface CloudflareNitro {
 	readonly options: {
 		readonly preset?: string;
 		readonly dev?: boolean;
 		entry?: string;
-		readonly buildDir?: string;
-		readonly rootDir?: string;
-		readonly cloudflare?: {
-			readonly wrangler?: {
-				readonly assets?: { readonly run_worker_first?: unknown };
-				readonly version_metadata?: { readonly binding?: string };
-			};
-		};
+		readonly rootDir: string;
+		cloudflare?: { deployConfig?: boolean; wrangler?: WranglerConfig };
 		prerender: { autoSubfolderIndex?: boolean };
-		readonly output: { readonly serverDir: string };
 	};
-	readonly hooks?: {
-		hook(name: 'compiled', handler: () => Promise<void>): unknown;
+	readonly hooks: {
 		hook(
 			name: 'prerender:done',
 			handler: (result: {
@@ -32,25 +25,47 @@ interface CloudflareNitro {
 					readonly route: string;
 					readonly error?: unknown;
 				}[];
-			}) => Promise<void>,
+			}) => void,
 		): unknown;
 	};
 	readonly logger?: { info(message: string): void };
 }
 
+export interface CloudflareState {
+	/** Set while a Worker is being built. */
+	nitro: CloudflareNitro | undefined;
+	/** The entry the router's own wraps. */
+	entry: string | undefined;
+	/** Nitro prerenders before it bundles the Worker, so these are known by then. */
+	prerendered: ReadonlySet<string>;
+	config: Promise<NearestWranglerConfig | undefined> | undefined;
+}
+
+export function cloudflareState(): CloudflareState {
+	return { nitro: undefined, entry: undefined, prerendered: new Set(), config: undefined };
+}
+
 /** The binding the Worker reads its deployed version from, so a cached answer never outlives its deploy. */
 export const CLOUDFLARE_VERSION_BINDING = 'CF_VERSION_METADATA';
 
-// An app's own version_metadata binding, from Nitro's cloudflare.wrangler option or the wrangler config Nitro merges, is the one read.
-async function versionBinding(nitro: CloudflareNitro): Promise<string> {
-	const own = nitro.options.cloudflare?.wrangler?.version_metadata?.binding;
-	if (own) return own;
-	const found = await nearestWranglerFile(nitro.options.rootDir ?? '.');
-	const config = (
-		found ? (found.path.endsWith('.toml') ? parseTOML(found.text) : parseJSONC(found.text)) : {}
-	) as { version_metadata?: { binding?: string } };
-	return config.version_metadata?.binding ?? CLOUDFLARE_VERSION_BINDING;
+// An app's own version_metadata binding, from Nitro's cloudflare.wrangler option or the wrangler config Nitro merges, is
+// the one read; without one, Nitro writes ours into the config it generates.
+async function versionBinding(context: PluginContext, state: CloudflareState): Promise<string> {
+	const { options } = state.nitro!;
+	const found = await nearestWranglerConfig(context, state);
+	const own =
+		options.cloudflare?.wrangler?.version_metadata ??
+		(found?.dir === resolve(options.rootDir) ? found.config.version_metadata : undefined);
+	if (own) return own.binding ?? CLOUDFLARE_VERSION_BINDING;
+	options.cloudflare ??= {};
+	options.cloudflare.wrangler = {
+		...options.cloudflare.wrangler,
+		version_metadata: { binding: CLOUDFLARE_VERSION_BINDING },
+	};
+	return CLOUDFLARE_VERSION_BINDING;
 }
+
+const ENTRY_ID = '#markless-router/cloudflare-entry';
 
 // ISR on Vercel keeps a rendered page for its s-maxage; on Cloudflare the Cache API does, keyed by the URL and the deployed version.
 const edgeCacheEntrySource = (
@@ -84,64 +99,25 @@ export default {
 
 // Cloudflare serves an asset only at the URL its file name implies and redirects the other spelling,
 // so a prerendered page is written as `guide.html` for `/guide` and `guide/index.html` for `/guide/`.
-export function cloudflareModule(configured: { readonly autoSubfolderIndex: boolean }) {
+export function cloudflareModule(
+	configured: { readonly autoSubfolderIndex: boolean },
+	state: CloudflareState,
+) {
 	return {
 		name: 'markless-router:cloudflare',
-		async setup(nitro: CloudflareNitro) {
-			if (nitro.options.dev || !isCloudflarePreset(nitro.options.preset)) return;
-			trim.pages = nitro.options.preset === 'cloudflare-pages';
-			trim.workerFirst =
-				Boolean(nitro.options.cloudflare?.wrangler?.assets?.run_worker_first) ||
-				(await nearestWranglerSays(nitro.options.rootDir ?? '.', /run_worker_first/));
-			if (!configured.autoSubfolderIndex) nitro.options.prerender.autoSubfolderIndex = false;
-			if (
-				nitro.options.entry &&
-				nitro.options.buildDir &&
-				nitro.options.preset !== 'cloudflare-pages'
-			) {
-				const dir = join(nitro.options.buildDir, 'markless-router');
-				const entry = join(dir, 'cloudflare-entry.mjs');
-				await mkdir(dir, { recursive: true });
-				await writeFile(
-					entry,
-					edgeCacheEntrySource(nitro.options.entry, await versionBinding(nitro)),
-				);
-				nitro.options.entry = entry;
+		setup(nitro: CloudflareNitro) {
+			const { options } = nitro;
+			if (options.dev || !isCloudflarePreset(options.preset)) return;
+			Object.assign(state, cloudflareState(), { nitro });
+			if (!configured.autoSubfolderIndex) options.prerender.autoSubfolderIndex = false;
+			if (options.entry && options.preset !== 'cloudflare-pages') {
+				state.entry = options.entry;
+				options.entry = ENTRY_ID;
 			}
-			// Nitro prerenders before it writes the Worker, so the pages are left out once it is written.
-			let prerendered = new Set<string>();
-			nitro.hooks?.hook('prerender:done', async ({ prerenderedRoutes = [] }) => {
-				prerendered = new Set(
+			nitro.hooks.hook('prerender:done', ({ prerenderedRoutes = [] }) => {
+				state.prerendered = new Set(
 					prerenderedRoutes.flatMap((route) => (route.error ? [] : [route.route])),
 				);
-			});
-			nitro.hooks?.hook('compiled', async () => {
-				const serverDir = nitro.options.output.serverDir;
-				const config = JSON.parse(
-					await readFile(join(serverDir, 'wrangler.json'), 'utf8').catch(() => '{}'),
-				) as WranglerConfig;
-				if (config.main && !config.pages_build_output_dir) {
-					const own = config as WranglerConfig & {
-						version_metadata?: { binding?: string };
-					};
-					own.version_metadata ??= { binding: CLOUDFLARE_VERSION_BINDING };
-					await writeFile(
-						join(serverDir, 'wrangler.json'),
-						`${JSON.stringify(own, null, 2)}\n`,
-					);
-				}
-				const workerFirst = workerFirstPatterns(config);
-				if (workerFirst === undefined || !config.main) return;
-				const { pages, bytes } = await pruneRenderedPages(
-					serverDir,
-					prerendered,
-					workerFirst,
-					config.main,
-				);
-				if (pages > 0)
-					nitro.logger?.info(
-						`Markless Router left ${pages} prerendered pages out of the Worker (${(bytes / 1048576).toFixed(1)} MiB).`,
-					);
 			});
 		},
 	};
@@ -153,16 +129,14 @@ interface WranglerAssets {
 }
 
 interface WranglerConfig {
-	readonly main?: string;
-	readonly pages_build_output_dir?: string;
 	readonly assets?: WranglerAssets;
+	readonly version_metadata?: { readonly binding?: string };
 	readonly env?: Readonly<Record<string, { readonly assets?: WranglerAssets }>>;
 }
 
-// Every run_worker_first pattern of the config and its environments, or undefined when pruning is not safe:
-// Pages routes by _routes.json, and only Cloudflare's default html handling serves `/guide` from guide.html.
+// Every run_worker_first pattern of the config and its environments, or undefined when a prerendered URL may reach the
+// Worker: only Cloudflare's default html handling serves `/guide` from guide.html.
 export function workerFirstPatterns(config: WranglerConfig): string[] | undefined {
-	if (config.pages_build_output_dir !== undefined) return undefined;
 	const patterns: string[] = [];
 	for (const assets of [
 		config.assets,
@@ -177,20 +151,29 @@ export function workerFirstPatterns(config: WranglerConfig): string[] | undefine
 	return patterns;
 }
 
-const PAGE_IMPORT = /"(\/?pages\/[^"]+)"\s*:\s*\(\)\s*=>\s*import\(\s*"(\.{1,2}\/[^"]+)"\s*\)/g;
-const RELATIVE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)["'](\.{1,2}\/[^"']+)["']/g;
+// The patterns of every config that ends up in the Worker's; Pages routes by _routes.json instead.
+async function workerFirst(
+	context: PluginContext,
+	state: CloudflareState,
+): Promise<string[] | undefined> {
+	const { options } = state.nitro!;
+	if (options.preset === 'cloudflare-pages' || options.cloudflare?.deployConfig === false)
+		return undefined;
+	const found = await nearestWranglerConfig(context, state);
+	const own = workerFirstPatterns(options.cloudflare?.wrangler ?? {});
+	const app = workerFirstPatterns(found?.config ?? {});
+	return own && app && [...own, ...app];
+}
 
 /**
- * Cloudflare's Worker is capped at 64 MiB, and a request for a prerendered page or its fragment URL never reaches it.
- * A page with no params whose page and fragment URLs were both prerendered loses its import from the route table,
- * and every server module nothing else reaches is deleted.
+ * The pages of a route table whose page and fragment URLs were both prerendered and take no params: a request for one
+ * never reaches the Worker, which Cloudflare caps at 64 MiB.
  */
-export async function pruneRenderedPages(
-	serverDir: string,
+export function pagesServedAsFiles(
+	pages: readonly string[],
 	prerendered: ReadonlySet<string>,
 	workerFirst: readonly string[] = [],
-	main = 'index.mjs',
-): Promise<{ pages: number; bytes: number }> {
+): ReadonlySet<string> {
 	// A URL that `assets.run_worker_first` sends to the Worker is rendered there even when its file exists; a `!` pattern wins.
 	const glob = (pattern: string) =>
 		new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
@@ -207,53 +190,62 @@ export async function pruneRenderedPages(
 			spellings.some((spelling) => prerendered.has(spelling)) && !spellings.some(runsWorker)
 		);
 	};
-	const files = (await readdir(serverDir, { recursive: true }))
-		.filter((file) => file.endsWith('.mjs'))
-		.map((file) => join(serverDir, file));
-	const sources = new Map(
-		await Promise.all(files.map(async (file) => [file, await readFile(file, 'utf8')] as const)),
+	return new Set(
+		buildRouteManifestFromFileIds(pages)
+			.routes.filter(
+				(route) =>
+					route.params.length === 0 &&
+					servedAsFile(route.pathname) &&
+					servedAsFile(`${FRAGMENT_PATH_PREFIX}${route.pathname}`),
+			)
+			.map((route) => route.file),
 	);
-	let pages = 0;
-	for (const [file, source] of sources) {
-		const imports = [...source.matchAll(PAGE_IMPORT)];
-		if (imports.length === 0) continue;
-		const manifest = buildRouteManifestFromFileIds(imports.map((match) => match[1]!));
-		const unrendered = new Set(
-			manifest.routes
-				.filter(
-					(route) =>
-						route.params.length === 0 &&
-						servedAsFile(route.pathname) &&
-						servedAsFile(`${FRAGMENT_PATH_PREFIX}${route.pathname}`),
-				)
-				.map((route) => route.file),
-		);
-		if (unrendered.size === 0) continue;
-		const rewritten = source.replace(PAGE_IMPORT, (match, page: string) => {
-			if (!unrendered.has(normalizeRouteFileId(page))) return match;
-			pages++;
-			return `${JSON.stringify(page)}: () => Promise.reject(new Error(${JSON.stringify(`Markless Router: ${page} is prerendered and served as a file, so this Worker does not carry it.`)}))`;
-		});
-		sources.set(file, rewritten);
-		await writeFile(file, rewritten);
-	}
-	if (pages === 0) return { pages, bytes: 0 };
+}
+
+/** The chunks no entry of the bundle reaches through its imports. */
+export function unreachedChunks(bundle: OutputBundle): string[] {
+	const chunks = Object.values(bundle).filter((output) => output.type === 'chunk');
 	const reached = new Set<string>();
-	const pending = [resolve(serverDir, main)];
+	const pending = chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
 	for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
 		if (reached.has(file)) continue;
 		reached.add(file);
-		for (const match of sources.get(file)?.matchAll(RELATIVE_IMPORT) ?? [])
-			pending.push(resolve(dirname(file), match[1]!));
+		const chunk = bundle[file];
+		if (chunk?.type === 'chunk') pending.push(...chunk.imports, ...chunk.dynamicImports);
 	}
-	let bytes = 0;
-	for (const file of files) {
-		if (reached.has(file)) continue;
-		bytes += (await stat(file)).size;
-		await rm(file);
-		await rm(`${file}.map`, { force: true });
+	return chunks.map((chunk) => chunk.fileName).filter((file) => !reached.has(file));
+}
+
+type SyntaxNode = {
+	readonly type?: string;
+	readonly start: number;
+	readonly end: number;
+	readonly [key: string]: unknown;
+};
+
+/** Each `"pages/…": () => import(…)` of a route table: the page, and where its import is. */
+export function pageImports(program: unknown): { page: string; start: number; end: number }[] {
+	const found: { page: string; start: number; end: number }[] = [];
+	const pending: unknown[] = [program];
+	while (pending.length > 0) {
+		const node = pending.pop();
+		if (!node || typeof node !== 'object') continue;
+		pending.push(...Object.values(node));
+		const { type, key, value } = node as SyntaxNode;
+		if (type !== 'Property') continue;
+		const page = (key as SyntaxNode).value;
+		let body = (value as SyntaxNode).body as SyntaxNode | undefined;
+		// A page that shares its chunk is read from it: `import(…).then(…)`.
+		while (body?.type === 'CallExpression')
+			body = (body.callee as SyntaxNode).object as SyntaxNode | undefined;
+		if (
+			typeof page === 'string' &&
+			/^\/?pages\//.test(page) &&
+			body?.type === 'ImportExpression'
+		)
+			found.push({ page, start: body.start, end: body.end });
 	}
-	return { pages, bytes };
+	return found.toSorted((a, b) => a.start - b.start);
 }
 
 const WORKER_CONDITIONS = ['workerd', 'worker', 'browser'];
@@ -281,19 +273,36 @@ function conditionTarget(entry: ExportsEntry, conditions: readonly string[]): st
 	return undefined;
 }
 
-async function installedPackage(name: string, importer: string) {
-	for (let dir = dirname(importer); dir !== dirname(dir); dir = dirname(dir)) {
-		const root = join(dir, 'node_modules', name);
-		const manifest = await readFile(join(root, 'package.json'), 'utf8').catch(() => undefined);
-		if (manifest === undefined) continue;
-		return {
-			root: await realpath(root),
-			exports: (JSON.parse(manifest) as { exports?: unknown }).exports as
-				| Record<string, ExportsEntry>
-				| ExportsEntry,
-		};
-	}
-	return undefined;
+interface InstalledPackage {
+	readonly root: string;
+	readonly exports: Record<string, ExportsEntry> | ExportsEntry;
+}
+
+type InstalledPackages = Map<string, Promise<InstalledPackage | undefined>>;
+
+// The nearest node_modules folder at or above `dir` that holds the package, as the bundler finds and reads it.
+function installedPackage(
+	context: PluginContext,
+	name: string,
+	dir: string,
+	known: InstalledPackages,
+): Promise<InstalledPackage | undefined> {
+	const key = `${name}\0${dir}`;
+	const find = async () => {
+		const manifest = await context.resolve(join(dir, 'node_modules', name, 'package.json'));
+		if (manifest && !manifest.external) {
+			const text = await sourceText(context, manifest.id);
+			return {
+				root: dirname(manifest.id),
+				exports: (JSON.parse(text) as { exports?: InstalledPackage['exports'] }).exports,
+			};
+		}
+		const above = dirname(dir);
+		return above === dir ? undefined : installedPackage(context, name, above, known);
+	};
+	const found = known.get(key) ?? find();
+	known.set(key, found);
+	return found;
 }
 
 /**
@@ -302,6 +311,7 @@ async function installedPackage(name: string, importer: string) {
  * APIs, so a Worker build takes the Node build there, as a Node server would.
  */
 export function cloudflareNodeBuildsPlugin(): Plugin {
+	const known: InstalledPackages = new Map();
 	return {
 		name: 'markless-router:cloudflare-node-builds',
 		apply: 'build',
@@ -322,9 +332,11 @@ export function cloudflareNodeBuildsPlugin(): Plugin {
 			order: 'pre',
 			async handler(source, importer, options) {
 				if (!importer || !/^(?:@[\w-][\w.-]*\/)?[\w-][\w.-]*(?:\/|$)/.test(source)) return;
+				const from = dirname(importer.split('?')[0]!);
+				if (!isAbsolute(from)) return;
 				const parts = source.split('/');
 				const name = source.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
-				const found = await installedPackage(name, importer.split('?')[0]!);
+				const found = await installedPackage(this, name, from, known);
 				if (!found || !found.exports || typeof found.exports !== 'object') return;
 				const subpath = `.${source.slice(name.length)}`;
 				const exportsMap = found.exports as Record<string, ExportsEntry>;
@@ -349,53 +361,97 @@ export function cloudflareNodeBuildsPlugin(): Plugin {
 	};
 }
 
+const WRANGLER_FILES = ['wrangler.json', 'wrangler.jsonc', 'wrangler.toml'];
+
+interface NearestWranglerConfig {
+	readonly dir: string;
+	readonly config: WranglerConfig;
+}
+
+// The nearest wrangler config at or above the app, read by the bundler; Nitro merges only one in the app's own folder.
+function nearestWranglerConfig(
+	context: PluginContext,
+	state: CloudflareState,
+): Promise<NearestWranglerConfig | undefined> {
+	return (state.config ??= (async () => {
+		for (let dir = resolve(state.nitro!.options.rootDir); ; dir = dirname(dir)) {
+			for (const name of WRANGLER_FILES) {
+				const file = await context.resolve(join(dir, name));
+				if (!file || file.external) continue;
+				const text = await sourceText(context, file.id);
+				return {
+					dir,
+					config: (name.endsWith('.toml')
+						? parseTOML(text)
+						: parseJSONC(text)) as WranglerConfig,
+				};
+			}
+			if (dir === dirname(dir)) return undefined;
+		}
+	})());
+}
+
 const PUBLIC_ASSETS_DATA = '#nitro/virtual/public-assets-data';
 const EMPTY_PUBLIC_ASSETS = '\0markless-router:cloudflare-public-assets';
 
 /**
- * Nitro lists every public file, with its etag and size, in the server bundle so a request for one can be forwarded to
- * the assets. Cloudflare serves those files before the Worker runs, so the Worker drops the list (2.7 MB to parse on
- * every cold isolate for 11,664 files), unless an app's run_worker_first sends asset URLs to the Worker.
+ * The Worker without what Cloudflare answers for it: pages served as files, and Nitro's list of every public file with
+ * its etag and size (2.7 MB to parse on every cold isolate for 11,664 files), kept where run_worker_first or Pages'
+ * _routes.json can send those URLs to the Worker.
  */
-// Pages routes requests by _routes.json, which can send public files to the Function: it keeps the list, as does a
-// Worker whose run_worker_first sends asset URLs to it.
-const trim = { pages: false, workerFirst: false };
-
-async function nearestWranglerSays(rootDir: string, pattern: RegExp): Promise<boolean> {
-	const found = await nearestWranglerFile(rootDir);
-	return found !== undefined && pattern.test(found.text);
-}
-
-// The wrangler config Nitro merges: the nearest wrangler.json, wrangler.jsonc or wrangler.toml at or above the app.
-async function nearestWranglerFile(
-	rootDir: string,
-): Promise<{ readonly path: string; readonly text: string } | undefined> {
-	for (let dir = resolve(rootDir); ; dir = dirname(dir)) {
-		for (const name of ['wrangler.json', 'wrangler.jsonc', 'wrangler.toml']) {
-			const path = join(dir, name);
-			const text = await readFile(path, 'utf8').catch(() => undefined);
-			if (text !== undefined) return { path, text };
-		}
-		if (dir === dirname(dir)) return undefined;
-	}
-}
-
-export function cloudflareWorkerTrimPlugin(): Plugin {
+export function cloudflareWorkerPlugin(state: CloudflareState): Plugin {
 	return {
-		name: 'markless-router:cloudflare-worker-trim',
+		name: 'markless-router:cloudflare-worker',
 		apply: 'build',
 		applyToEnvironment: (environment) =>
 			environment.name === 'nitro' &&
 			environment.config.resolve.conditions.includes('workerd'),
 		resolveId: {
 			order: 'pre',
-			handler(source) {
-				if (source === PUBLIC_ASSETS_DATA && !trim.workerFirst && !trim.pages)
+			async handler(source) {
+				if (!state.nitro) return;
+				if (source === ENTRY_ID) return ENTRY_ID;
+				if (source === PUBLIC_ASSETS_DATA && (await workerFirst(this, state))?.length === 0)
 					return EMPTY_PUBLIC_ASSETS;
 			},
 		},
-		load(id) {
+		async load(id) {
 			if (id === EMPTY_PUBLIC_ASSETS) return 'export default new Set();';
+			if (id === ENTRY_ID && state.entry)
+				return edgeCacheEntrySource(state.entry, await versionBinding(this, state));
+		},
+		async transform(code) {
+			if (state.prerendered.size === 0 || !code.includes('pages/')) return;
+			const patterns = await workerFirst(this, state);
+			if (!patterns) return;
+			const imports = pageImports(this.parse(code));
+			if (imports.length === 0) return;
+			const served = pagesServedAsFiles(
+				imports.map(({ page }) => page),
+				state.prerendered,
+				patterns,
+			);
+			const dropped = imports.filter(({ page }) => served.has(normalizeRouteFileId(page)));
+			if (dropped.length === 0) return;
+			let output = code;
+			for (const { page, start, end } of dropped.toReversed())
+				output = [
+					output.slice(0, start),
+					`Promise.reject(new Error(${JSON.stringify(`Markless Router: ${page} is prerendered and served as a file, so this Worker does not carry it.`)}))`,
+					output.slice(end),
+				].join('');
+			state.nitro?.logger?.info(
+				`Markless Router left ${dropped.length} prerendered pages out of the Worker.`,
+			);
+			return { code: output, map: null };
+		},
+		// The bundler still writes a chunk whose only import() it removed as unused.
+		generateBundle(_options, bundle) {
+			if (!state.nitro) return;
+			for (const file of unreachedChunks(bundle)) {
+				delete bundle[file];
+				delete bundle[`${file}.map`];
+			}
 		},
 	};
 }
