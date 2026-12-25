@@ -86,6 +86,9 @@ export function writeThroughLocal(
 	const semantic = state.semantic();
 	const binding = bindingAt(semantic, root.start as number);
 	if (!binding || !isNestedFunctionLocal(binding, state)) return undefined;
+	// Naming a local again changes no value it was read from.
+	if (target.type === 'Identifier' && (operation === 'assign' || operation === 'update'))
+		return { kind: 'local', local: binding.name };
 
 	const origin = originOfBinding(binding, state, new Set());
 	const segments = staticMemberSegments(target, state.source);

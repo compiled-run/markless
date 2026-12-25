@@ -11,6 +11,7 @@ import Controlled from './scenarios/controlled.tsrx';
 import Deep from './scenarios/deep.tsrx';
 import Disabled from './scenarios/disabled.tsrx';
 import RadioItems from './scenarios/radio-items.tsrx';
+import SlowOpening from './scenarios/slow-opening.tsrx';
 import Submenu from './scenarios/submenu.tsrx';
 import { assistiveActivate } from '../../test-support/assistive-activation.ts';
 
@@ -615,6 +616,28 @@ for (const mode of MODES) {
 		assistiveActivate(el('sub-item'));
 		await expect.poll(() => el('sub-content').hasAttribute('hidden'), COLD_POLL).toBe(false);
 		await expectFocused('sub-email');
+	});
+
+	test(`${mode}: a submenu opened the moment the menu shows keeps the focus and stays open`, async () => {
+		if (mode === 'CSR') await render(SlowOpening);
+		else await renderSSR(SlowOpening);
+
+		const pressed = new Promise<void>((resolve) => {
+			const shown = new MutationObserver(() => {
+				if (el('content').hasAttribute('hidden')) return;
+				shown.disconnect();
+				el('sub-item').focus();
+				press(el('sub-item'));
+				resolve();
+			});
+			shown.observe(el('content'), { attributes: true, attributeFilter: ['hidden'] });
+		});
+		press(el('trigger'));
+		await pressed;
+		await expectFocused('sub-email');
+		await wait(QUIET_MS / 4);
+		expect(el('sub-content').hasAttribute('hidden')).toBe(false);
+		expect(document.activeElement).toBe(el('sub-email'));
 	});
 
 	test(`${mode}: Enter on a nesting item opens its submenu rather than activating it`, async () => {
