@@ -116,8 +116,8 @@ export function modulePropFlow(
 		...(compiled.projectionArms?.components.length
 			? { liveComponents: compiled.projectionArms.components }
 			: {}),
-		components: (graph.components ?? []).map(({ name, exportName, laterExportNames = [] }) => {
-			const exportNames = [...(exportName ? [exportName] : []), ...laterExportNames];
+		components: (graph.components ?? []).map(({ name, exportName, otherExportNames = [] }) => {
+			const exportNames = [...(exportName ? [exportName] : []), ...otherExportNames];
 			return { name, ...(exportNames.length ? { exportNames } : {}) };
 		}),
 		decided: diagnostics.flatMap((diagnostic) => {

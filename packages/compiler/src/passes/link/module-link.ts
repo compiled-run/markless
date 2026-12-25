@@ -4,6 +4,7 @@
 // has no `resolve` and no `load`, so an externalized dependency cannot be
 // loaded from here, and a child's kind is decided from its resolution and its
 // compiled artifact rather than from the name of its file.
+import { componentExportedAs, componentImport } from './component-target.ts';
 import type {
 	BoundSymbolResolverRow,
 	CaptureAnalysisArtifact,
@@ -795,9 +796,7 @@ export function linkBarrelComponents(
 			}
 			const targetInterface = readInterface(target);
 			if (!targetInterface) continue;
-			const component = targetInterface.render.components.find(
-				(candidate) => candidate.exportName === reexport.importedName,
-			);
+			const component = componentExportedAs(targetInterface, reexport.importedName);
 			const sharedDefinition = targetInterface.sharedDefinitions?.some(
 				(candidate) => candidate.exportName === reexport.importedName,
 			);
@@ -823,10 +822,7 @@ export function linkBarrelComponents(
 				linkedComponents.push({
 					exportPath,
 					source: specifier,
-					importKind: reexport.importedName === 'default' ? 'default' : 'named',
-					...(reexport.importedName === 'default'
-						? {}
-						: { importedName: reexport.importedName }),
+					...componentImport(component),
 					componentName: component.componentName,
 				});
 			}
@@ -863,8 +859,10 @@ export function linkBarrelComponents(
 		);
 		const targetInterface = TSRX_SOURCE_FILE.test(target) ? readInterface(target) : null;
 		if (!targetInterface) return { linkedComponents, sharedReexports };
-		const components = targetInterface.render.components.filter((component) =>
-			named(component.exportName),
+		const components = targetInterface.render.components.flatMap((component) =>
+			[component.exportName, ...(component.otherExportNames ?? [])]
+				.filter(named)
+				.map((exportName) => ({ exportName, component })),
 		);
 		const sharedNames = (targetInterface.sharedDefinitions ?? [])
 			.map((candidate) => candidate.exportName)
@@ -873,12 +871,11 @@ export function linkBarrelComponents(
 			return { linkedComponents, sharedReexports };
 		publishInterface(specifier, targetInterface);
 		linkChild(target, specifier);
-		for (const component of components)
+		for (const { exportName, component } of components)
 			linkedComponents.push({
-				exportPath: [...prefix, component.exportName!],
+				exportPath: [...prefix, exportName],
 				source: specifier,
-				importKind: 'named',
-				importedName: component.exportName!,
+				...componentImport(component),
 				componentName: component.componentName,
 			});
 		for (const exportName of sharedNames)

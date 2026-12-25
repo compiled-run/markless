@@ -1,7 +1,7 @@
 import type { JSXCodeBlock } from '@tsrx/yuku';
 import type { FunctionParameter, JSXSpreadAttribute, Node } from 'yuku';
 import { is } from 'yuku/utils';
-import { componentExportPath, linkedComponentTarget } from '../link/component-target.ts';
+import { componentExportedAs, componentExportPath, componentImport, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import {
@@ -841,10 +841,16 @@ export function resolveImportedChildComponent(
 		}
 		return unresolved;
 	}
-	const declared = moduleInterface.render.components.find(
-		(candidate) => candidate.exportName === exportPath[0],
-	);
-	if (declared) return { childComponentName: declared.componentName, importSource };
+	const declared = componentExportedAs(moduleInterface, exportPath[0]!);
+	if (declared)
+		return {
+			childComponentName: declared.componentName,
+			importSource:
+				declared.exportName === exportPath[0] &&
+				(importSource.importKind !== 'namespace' || declared.exportName === declared.componentName)
+					? importSource
+					: { importSource: importSource.importSource, ...componentImport(declared) },
+		};
 	// The module answered and does not serve this name, so the miss is a fact
 	// rather than a link that has not happened yet.
 	return {
@@ -961,7 +967,7 @@ function servedComponentNames(
 	moduleInterface: WalkState['importedModuleInterfaces'][string],
 ): ReadonlyArray<string> {
 	return moduleInterface.render.components.flatMap((candidate) =>
-		candidate.exportName ? [candidate.exportName] : [],
+		[candidate.exportName, ...(candidate.otherExportNames ?? [])].filter((name) => name !== undefined),
 	);
 }
 

@@ -412,8 +412,8 @@ export type SemanticComponent = {
 	readonly name: string;
 	/** How this module exports the component: `default`, the export name, or absent. */
 	readonly exportName?: string;
-	/** The names it is exported under apart from its declaration (`export { Name as Other }`, `export default Name`). */
-	readonly laterExportNames?: ReadonlyArray<string>;
+	/** The other names it is exported under, such as `Row` of `export const Row = Card`. */
+	readonly otherExportNames?: ReadonlyArray<string>;
 	/** Native builds only (`nativeFacts`). */
 	readonly native?: SemanticComponentNativeFacts;
 };
@@ -854,6 +854,7 @@ export type ModuleGraphInterfaceArtifact = {
 		readonly components: ReadonlyArray<{
 			readonly componentName: string;
 			readonly exportName?: string;
+			readonly otherExportNames?: ReadonlyArray<string>;
 			readonly rootChunkId: string;
 			readonly childChunks: ReadonlyArray<{
 				readonly id: string;

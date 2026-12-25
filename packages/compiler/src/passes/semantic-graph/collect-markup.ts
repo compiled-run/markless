@@ -22,6 +22,7 @@ import { is, isIdentifierName } from 'yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	escapeAttribute,
@@ -212,12 +213,12 @@ export function collectSemanticMarkup(input: {
 		readonly name: string;
 		readonly node: FunctionNode;
 		readonly root: Node;
-		readonly exported: boolean;
-		readonly defaultExport: boolean;
+		readonly exportNames: ReadonlyArray<string>;
 		readonly rootEligible: boolean;
 	}> = [];
 
-	for (const { name, node, block, statement } of moduleComponents(input.ast)) {
+	const exportNames = componentExportNames(input.ast);
+	for (const { name, node, block } of moduleComponents(input.ast)) {
 		if (input.absentComponents?.has(name)) continue;
 		const root = componentMarkupRoot(node);
 		if (!root) continue;
@@ -226,10 +227,7 @@ export function collectSemanticMarkup(input: {
 			node,
 			root,
 			rootEligible: isPublicRoot(root) && isPublicComponentBody(block, root),
-			exported:
-				statement.type === 'ExportNamedDeclaration' ||
-				statement.type === 'ExportDefaultDeclaration',
-			defaultExport: statement.type === 'ExportDefaultDeclaration',
+			exportNames: exportNames.get(name) ?? [],
 		});
 	}
 
@@ -252,12 +250,11 @@ export function collectSemanticMarkup(input: {
 
 	const rootCandidates = components.filter((component) => component.rootEligible);
 	const selected = rootRenderedByScript(
-		rootCandidates.find((component) => component.defaultExport) ??
-			rootCandidates.find((component) => component.exported) ??
+		rootCandidates.find((component) => component.exportNames[0] === 'default') ??
+			rootCandidates.find((component) => component.exportNames.length > 0) ??
 			rootCandidates[0],
 		rootCandidates,
-		(component) =>
-			component.defaultExport ? 'default' : component.exported ? component.name : undefined,
+		(component) => component.exportNames,
 		input.scriptRenderedExports,
 	);
 	return {

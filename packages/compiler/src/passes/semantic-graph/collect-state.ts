@@ -7,7 +7,6 @@ import {
 	type FunctionDeclaration,
 	type Identifier,
 	type MemberExpression,
-	type ModuleExportName,
 	type Node,
 	type ObjectExpression,
 	type ObjectPattern,
@@ -29,6 +28,7 @@ import {
 	unwrapTypeAssertion,
 	walkNode,
 } from '../../ast/nodes.ts';
+import { moduleExportName } from '../../ast/component-exports.ts';
 import { SERIALIZABLE_BUILT_IN_CONSTRUCTORS } from '@markless/serializer';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { parseModule } from '../../js-ast.ts';
@@ -602,7 +602,7 @@ export function collectModuleGraphInterface(input: {
 		});
 	}
 
-	const reexports = collectModuleReexports(input.statements);
+	const reexports = collectModuleReexports(input.statements, input.state.graph.moduleImports);
 	return {
 		passId: 'module-graph-interface',
 		filename: input.state.filename,
@@ -613,13 +613,26 @@ export function collectModuleGraphInterface(input: {
 	};
 }
 
-// `export { default as root } from './x.tsrx'`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
+// `export { default as root } from './x.tsrx'`, `import { Card } from './x.tsrx'; export { Card }`, `export * as ns from './y.ts'` and `export * from './z.ts'`.
 // A linker follows these to reach the module that declares the component.
 function collectModuleReexports(
 	statements: ReadonlyArray<ProgramStatement>,
+	moduleImports: WalkState['graph']['moduleImports'],
 ): ReadonlyArray<ModuleGraphInterfaceReexport> {
 	const reexports: ModuleGraphInterfaceReexport[] = [];
 	for (const statement of statements) {
+		if (statement.type === 'ExportNamedDeclaration' && !statement.source)
+			for (const { exported, local } of statement.specifiers) {
+				const localName = getIdentifierName(local);
+				const imported = moduleImports.find((entry) => entry.localName === localName && !entry.typeOnly);
+				if (imported)
+					reexports.push({
+						exportName: moduleExportName(exported),
+						source: imported.source,
+						importedName:
+							imported.kind === 'namespace' ? '*' : (imported.importedName ?? 'default'),
+					});
+			}
 		if (statement.type === 'ExportAllDeclaration') {
 			const { exported, source } = statement;
 			const exportName = exported ? moduleExportName(exported) : '*';
@@ -635,10 +648,6 @@ function collectModuleReexports(
 	}
 	return reexports;
 }
-
-/** A name of an import or export list: `a`, or `'a name'` in quotes. */
-export const moduleExportName = (node: ModuleExportName): string =>
-	node.type === 'Literal' ? node.value : node.name;
 
 function reportImportedModuleScopeGraphBindings(state: WalkState): void {
 	for (const moduleImport of state.graph.moduleImports) {
