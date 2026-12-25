@@ -1268,6 +1268,15 @@ function composedBoundaryArmRecords(
 						id: prefix + branch.id,
 						sourceId: branch.sourceId ?? branch.id,
 						testReads: branch.testReads.map(qualifyRead),
+						// A branch of a component drawn in here spells its props in the owner's space; the owner's own came placed.
+						...(branch.composedGraphProps &&
+							marklessInstancePath(branch.id) && {
+								composedInstancePath: instancePath + (branch.composedInstancePath ?? ''),
+								composedGraphProps: branch.composedGraphProps.map((route) => ({
+									...route,
+									...qualifyRead({ graphNodeId: route.graphNodeId, path: route.path ?? [] }),
+								})),
+							}),
 						...(branch.armSeeds && {
 							armSeeds: branch.armSeeds.map((seed) => ({ ...seed, graphNodeId: node(seed.graphNodeId) })),
 						}),

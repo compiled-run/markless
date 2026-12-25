@@ -2237,6 +2237,8 @@ function renderChunkParts(
 				continue;
 			}
 			if (slot.kind === 'repeat') {
+				// List ids count up per module, so an imported child's id would name one of this module's lists.
+				if (child?.imported) return refuse(`<${child.componentName}> shows a list`);
 				const repeat = renderData.repeats.find(
 					(candidate) => candidate.repeatId === slot.repeatId,
 				);

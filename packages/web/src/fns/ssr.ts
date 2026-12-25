@@ -72,11 +72,11 @@ type SsrDomUpdateRecord = SsrRecord & {
 	readonly path: ReadonlyArray<string>;
 	symbolId?: string;
 };
-type SsrBehaviorRecord = SsrRecord & {
-	readonly hostNodeId: string;
+type SsrRowBehaviorRecord = SsrRecord & {
 	readonly symbolId?: string;
 	readonly inputGraphReads?: ReadonlyArray<ComposeGraphRead>;
 };
+type SsrBehaviorRecord = SsrRowBehaviorRecord & { readonly hostNodeId: string };
 // Row events address their element by a row-relative path, not a host id.
 type SsrRowEventRecord = SsrRecord & { readonly symbolIds: ReadonlyArray<string> };
 type SsrKeyedRepeatRecord = SsrRecord & {
@@ -2114,6 +2114,12 @@ export function marklessSsrPrefixBoundaryArmRecords(
 								}
 							: {}),
 					})),
+					...((typeof __MARKLESS_ROW_BEHAVIORS__ === 'undefined' || __MARKLESS_ROW_BEHAVIORS__) &&
+						repeat.rowBehaviors && {
+							rowBehaviors: repeat.rowBehaviors.map((behavior) =>
+								marklessSsrBindBehavior(behavior, child, instancePath),
+							),
+						}),
 				},
 			];
 		}),
@@ -2271,7 +2277,7 @@ export function marklessSsrPrefixArmRecord(arm: SsrArmRecordSet, child: SsrPrefi
 		...marklessPrefixedRepeatParents(arm, child.hostPrefix),
 	};
 }
-function marklessSsrBindBehavior<T extends SsrBehaviorRecord>(
+function marklessSsrBindBehavior<T extends SsrRowBehaviorRecord>(
 	behavior: T,
 	child: SsrPrefixChild,
 	instancePath: string,
