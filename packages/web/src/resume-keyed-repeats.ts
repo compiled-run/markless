@@ -362,12 +362,12 @@ export function wireKeyedRepeats(
 		let pending: ReturnType<NonNullable<RowMint['rows']>> | undefined;
 		const drawRows = (mint: RowMint) =>
 			mint.rows?.(repeat, parent, rowRootsByKey, served, registerRowEvents);
-		const settledMint = (): { mint: RowMint | undefined } | undefined => {
-			if (!builds) return { mint: undefined };
+		const settledMint = (): { mint?: RowMint } | undefined => {
+			if (!builds) return {};
 			if (!cell?.mint || !(slots.ready || slots.settled)) return undefined;
 			if (repeat.rowComponent && typeof pending !== 'object') pending = drawRows(cell.mint);
 			return !repeat.rowComponent || typeof pending === 'function'
-				? { mint: cell.mint }
+				? cell
 				: undefined;
 		};
 		// Rows mint AT the write, so the handler's next statement sees them through an element() handle.
@@ -386,10 +386,8 @@ export function wireKeyedRepeats(
 					// Rows still being drawn hold an earlier write.
 					if (typeof pending === 'object') pending = pending.then(() => drawRows(cell!.mint!)!);
 					const settled = settledMint();
-					if (!settled) return;
-					if (!uniqueRepeatKeys(repeat, readKeyedRepeatCollection(input.graph, repeat)))
-						return;
-					apply(settled.mint);
+					if (settled && uniqueRepeatKeys(repeat, readKeyedRepeatCollection(input.graph, repeat)))
+						apply(settled.mint);
 				} catch {}
 			},
 		});
