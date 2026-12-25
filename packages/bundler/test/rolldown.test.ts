@@ -21,6 +21,7 @@ import { symbolVirtualModuleId } from '../src/source-module.ts';
 import { triggerGroupVirtualModuleId } from '../src/trigger-groups.ts';
 import { RESIDENT_LOAD_MODULE } from '../src/rebound-symbol-route.ts';
 import { marklessWhenLoaded } from '@markless/web/fns/resident-load';
+import { withCallbackCalls } from '../../compiler/test/support/callback-calls-url.ts';
 import {
 	callBuildStart,
 	callGenerateBundle,
@@ -1970,7 +1971,7 @@ export function App() @{
 		)!;
 		const childHandlerUrl = `data:text/javascript,${encodeURIComponent(childHandlerModule.source)}`;
 		const resolverUrl = `data:text/javascript,${encodeURIComponent(
-			resolver.source
+			withCallbackCalls(resolver.source)
 				.split(childHandlerModule.id)
 				.join(childHandlerUrl)
 				.split(RESIDENT_LOAD_MODULE)

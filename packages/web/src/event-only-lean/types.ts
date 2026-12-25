@@ -77,7 +77,7 @@ export type EventOnlyResumeSymbolContext = {
 	readonly behaviorInputs?: ReadonlyArray<unknown>;
 	readonly args?: ReadonlyArray<unknown>;
 	readonly invokeCallback?: (symbolId: string, args: ReadonlyArray<unknown>) => Promise<unknown>;
-	readonly invokeSymbol?: (symbolId: string, context: ResumeSymbolContext) => Promise<unknown>;
+	readonly invokeSymbol?: (symbolId: string, context: ResumeSymbolContext) => unknown;
 };
 
 export type EventOnlyResumeBehaviorCleanup = () => void;

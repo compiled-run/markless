@@ -1893,7 +1893,7 @@ test('B908 emits async handler bodies with await ordering before spliced writes'
 	expect(source.indexOf('await save();')).toBeLessThan(source.indexOf('context.graph.update({'));
 });
 
-test('bound symbols read capture slots, await callback vectors, and keep DOM events separate', async () => {
+test('bound symbols read capture slots, call callback vectors in place, and keep DOM events separate', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Captures.tsrx',
 		source: `
@@ -1912,7 +1912,8 @@ export function App() @{
 	const callback = result.symbolModules.modules.find((module) => module.kind === 'callback-prop');
 	expect(child?.source).toContain('context.capture.read(');
 	expect(child?.source).not.toContain('context.graph.read("prop:props"');
-	expect(child?.source).toContain('await context.capture.invoke(');
+	expect(child?.source).toContain('context.capture.invoke(');
+	expect(child?.source).not.toContain('await context.capture.invoke(');
 	expect(child?.source).toContain('[{ value: context.capture.read(');
 	expect(child?.source).toContain('context.event?.type');
 	expect(callback?.source).toContain('const payload = context.args?.[0];');
@@ -1993,7 +1994,8 @@ export function App() @{
 	);
 
 	expect(local?.source).toContain('const label = "local";');
-	expect(local?.source).toContain('await context.capture.invoke(');
+	expect(local?.source).toContain('context.capture.invoke(');
+	expect(local?.source).not.toContain('await context.capture.invoke(');
 	expect(local?.source).toContain('[label]');
 	expect(local?.source).not.toContain('context.capture.read(');
 	expect(nested?.source).toContain('const label = "nested";');
@@ -2005,7 +2007,8 @@ export function App() @{
 	expect(loop?.source).toContain('for (const label of ["loop"])');
 	expect(loop?.source).toContain('[label]');
 	expect(loop?.source).not.toContain('context.capture.read(');
-	expect(prop?.source).toContain('await context.capture.invoke(');
+	expect(prop?.source).toContain('context.capture.invoke(');
+	expect(prop?.source).not.toContain('await context.capture.invoke(');
 	expect(prop?.source).toContain('[context.capture.read(');
 });
 
@@ -2030,7 +2033,8 @@ export function App() @{
 		(row) => row.baseSymbolId === child?.symbolId,
 	);
 
-	expect(child?.source).toContain('await context.capture.invoke(');
+	expect(child?.source).toContain('context.capture.invoke(');
+	expect(child?.source).not.toContain('await context.capture.invoke(');
 	expect(child?.source).not.toContain('context.capture.read(');
 	expect(childRow).toEqual(
 		expect.objectContaining({

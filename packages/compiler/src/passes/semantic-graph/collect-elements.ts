@@ -9,7 +9,12 @@ import type {
 	ObjectExpression,
 } from 'yuku';
 import { is } from 'yuku/utils';
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '@markless/serializer';
+import { shortHash } from '../../artifact-helpers/short-hash.ts';
+import {
+	PROTOCOL_PROP_GRAPH_NODE_PREFIX,
+	PROTOCOL_PROPS_GRAPH_NODE_ID,
+	PROTOCOL_VISIBLE_EVENT_NAME,
+} from '@markless/serializer';
 import { PROTOCOL_PASSIVE_GLOBAL_EVENT_TYPES } from '@markless/serializer/protocol-global-events';
 import {
 	globalEventAttribute,
@@ -139,6 +144,8 @@ import {
 	unboundIdrefElementHandleDiagnostic,
 	cssAnchorAttributeDiagnostic,
 	templateExpressionUnsupportedDiagnostic,
+	textUnplacedDiagnostic,
+	rawTextFixedPartDiagnostic,
 	handlerReadsRenderLocalDiagnostic,
 	stateClassMethodUnboundDiagnostic,
 	rowBehaviorInputUnsupportedDiagnostic,
@@ -278,23 +285,28 @@ export function collectElement(node: JSXElement, state: WalkState, walk: Semanti
 	const previousProjectionScope = state.currentProjectionScope;
 	if (componentEdgeId) {
 		placeProjectedTextBeside(node, state);
-		state.currentProjectionScope = { componentEdgeId, hostNodeId: previousHost };
+		state.currentProjectionScope = {
+			componentEdgeId,
+			hostNodeId: previousHost,
+			armScope: state.currentArmScope,
+			asyncBoundaryId: state.currentAsyncBoundaryId,
+		};
 	}
 	const firstRead = state.graph.templateReads.length;
 	const detached = isHostElement && tagName ? detachedContentMode(tagName) : null;
-	for (const child of node.children.map(tsrxNode)) {
+	for (const child of node.children.flatMap(withoutFragments)) {
 		if (detached && isDetachedChild(detached, child)) {
 			refuseDynamicDetachedContent(child, tagName!, state);
 			continue;
 		}
 		state.currentTextTarget =
 			isHostElement && isTemplateExpressionChild(child)
-				? textExpressionTarget(node, child)
+				? childrenInRawText(node, child, textExpressionTarget(node, child, state))
 				: null;
-		if (isHostElement && child.type === 'JSXTryExpression') placeAsyncBoundary(node, child);
+		if (isHostElement && child.type === 'JSXTryExpression') placeAsyncBoundary(node, child, state);
 		walk(child, state);
 	}
-	if (componentEdgeId) hostProjectedTextBeside(firstRead, state);
+	if (componentEdgeId || isHostElement) hostTextBesideElement(firstRead, state);
 	state.currentProjectionScope = previousProjectionScope;
 	state.currentTextTarget = previousTextTarget;
 
@@ -324,7 +336,13 @@ function rowScope(state: WalkState): { readonly keyedRepeatId?: string } {
 }
 
 export function collectTemplateExpression(expression: Node | undefined, state: WalkState): void {
-	if (!state.currentHostNodeId || !expression) return;
+	if (!expression) return;
+	// Children of a component that is itself the root have no element around them here; the child brings it.
+	const childrenOfRoot =
+		!!state.currentProjectionScope &&
+		!state.currentProjectionScope.hostNodeId &&
+		!(state.currentArmScope && !state.currentArmScope.hostNodeId);
+	if (!state.currentHostNodeId && !childrenOfRoot) return;
 	if (readsShadowingRowItem(expression, state)) {
 		collectRowLocalReads(expression, state);
 		return;
@@ -335,25 +353,25 @@ export function collectTemplateExpression(expression: Node | undefined, state: W
 
 	if (!composite && refuseUnroutedExpression(expression, 'This text', state)) return;
 	collectRowLocalReads(expression, state);
+	const content = state.currentProjectionScope;
+	const inContent = !!content && content.hostNodeId === state.currentHostNodeId;
 	const armScoped =
-		!!state.currentArmScope && state.currentArmScope.hostNodeId === state.currentHostNodeId;
+		!!state.currentArmScope &&
+		state.currentArmScope.hostNodeId === state.currentHostNodeId &&
+		!(inContent && content.armScope === state.currentArmScope);
 	const armText = asyncArmTextTargets.get(expression);
 	const asyncArmScoped =
 		!armScoped &&
 		!armText &&
 		!!state.currentAsyncBoundaryId &&
 		!!state.currentHostNodeId &&
-		state.currentAsyncArmHostNodeId === state.currentHostNodeId;
-	// An arm re-renders its whole range, child edges included, so the arm wins.
-	const projected =
-		!armScoped &&
-		!asyncArmScoped &&
-		!!state.currentProjectionScope &&
-		state.currentProjectionScope.hostNodeId === state.currentHostNodeId;
+		state.currentAsyncArmHostNodeId === state.currentHostNodeId &&
+		!(inContent && content.asyncBoundaryId === state.currentAsyncBoundaryId);
+	const projected = !armScoped && !asyncArmScoped && inContent;
 
 	const read: SemanticTemplateRead = {
 		...rowScope(state),
-		hostNodeId: state.currentHostNodeId,
+		hostNodeId: state.currentHostNodeId ?? '',
 		...(joined ? { source: joined.source } : templateReadSource(composite, expression, state)),
 		...(NATIVE_FACTS ? expressionField(joined ? undefined : expression, state) : {}),
 		...(joined?.armHoles.length ? { armHoles: joined.armHoles } : {}),
@@ -371,7 +389,7 @@ export function collectTemplateExpression(expression: Node | undefined, state: W
 		componentName: state.currentComponentName ?? undefined,
 	};
 	state.graph.templateReads.push(read);
-	const beside = projected ? projectedTextBeside.get(expression) : undefined;
+	const beside = armScoped || asyncArmScoped ? undefined : textBesideElement.get(expression);
 	if (beside) besideReads.set(read, beside);
 }
 
@@ -438,11 +456,16 @@ const joinedTextExpressions = new WeakMap<
 
 // A text write replaces the host's whole text, so several interpolations update as one joined derive.
 function joinHostText(host: JSXElement, state: WalkState): void {
-	const children = renderedChildren(host);
+	const children = hostChildren(host, state);
 	const shapes = children.map(hostChildShape);
 	if (shapes.some((shape) => shape === 'node' || shape === 'dynamic')) {
 		for (const run of textRuns(shapes))
-			if (run.holes > 1 && runPosition(shapes, run) !== null)
+			if (
+				run.holes > 1 &&
+				(state.currentKeyedRepeatScopeIds.length === 0 ||
+					runPosition(shapes, run) !== null ||
+					elementBeside(children, shapes, run))
+			)
 				joinTextParts(
 					children
 						.slice(run.start, run.end)
@@ -451,43 +474,55 @@ function joinHostText(host: JSXElement, state: WalkState): void {
 				);
 		return;
 	}
-	joinTextParts(children, state);
+	const joined = joinTextParts(children, state);
+	const apart = !joined && isRawTextHost(host) ? fixedBesideChanging(children, state) : null;
+	if (apart) {
+		const props = readsOnlyProps(children, state);
+		state.graph.diagnostics.push({
+			...rawTextFixedPartDiagnostic({
+				tagName: getElementTagName(host)!,
+				fixed: expressionSource(apart.fixed, state.source),
+				changing: expressionSource(apart.changing, state.source),
+				node: apart.changing,
+				filename: state.filename,
+			}),
+			...(props && state.currentComponentName
+				? {
+						severity: 'warning' as const,
+						decidedByProps: { componentName: state.currentComponentName, props },
+					}
+				: {}),
+		});
+	}
 }
 
-// Where a projected text run sits beside an element of the same children: the element and the target beside it.
-const projectedTextBeside = new WeakMap<Node, ProjectedTextBeside>();
+// Where a text run that no child count finds sits beside an element of the same children: the element and the target beside it.
+const textBesideElement = new WeakMap<Node, TextBesideElement>();
 
 // Projected text has no element of its own here, but beside a projected element it is that element's sibling text node.
 function placeProjectedTextBeside(node: JSXElement, state: WalkState): void {
-	if (state.currentArmScope && state.currentArmScope.hostNodeId === state.currentHostNodeId)
-		return;
-	if (state.currentAsyncBoundaryId && state.currentAsyncArmHostNodeId === state.currentHostNodeId)
-		return;
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
-	const children = renderedChildren(node);
+	const children = node.children.flatMap(withoutFragments);
 	const shapes = children.map(hostChildShape);
 	for (const run of textRuns(shapes)) {
-		const after = shapes[run.end] === 'node' ? children[run.end] : undefined;
-		const before = shapes[run.start - 1] === 'node' ? children[run.start - 1] : undefined;
-		const element = after ?? before;
-		if (!element) continue;
-		const sibling = after ? 'previous' : 'next';
+		const beside = elementBeside(children, shapes, run);
+		if (!beside) continue;
+		const { element, sibling } = beside;
 		const parts = children
 			.slice(run.start, run.end)
 			.filter((_, at) => shapes[run.start + at] !== 'none');
 		const holes = parts.filter(isTemplateExpressionChild);
-		const anchor = element.type === 'ExpressionStatement' ? (element.expression) : element;
 		if (run.holes > 1) {
 			if (!joinTextParts(parts, state)) continue;
-			projectedTextBeside.set(holes[0]!.expression, {
-				element: anchor,
+			textBesideElement.set(holes[0]!.expression, {
+				element,
 				target: { kind: 'text', sibling },
 			});
 			continue;
 		}
 		const hole = holes[0]!;
-		projectedTextBeside.set(hole.expression, {
-			element: anchor,
+		textBesideElement.set(hole.expression, {
+			element,
 			target: { kind: 'text', ...holeAffixes(parts, hole), sibling },
 		});
 	}
@@ -509,15 +544,15 @@ function holeAffixes(
 	return { ...(prefix ? { prefix } : {}), ...(suffix ? { suffix } : {}) };
 }
 
-type ProjectedTextBeside = {
+type TextBesideElement = {
 	readonly element: Node;
 	readonly target: SemanticTemplateBindingTarget;
 };
 
-const besideReads = new WeakMap<SemanticTemplateRead, ProjectedTextBeside>();
+const besideReads = new WeakMap<SemanticTemplateRead, TextBesideElement>();
 
-// The element a projected text sits beside may come after it, so its host is known once the children are walked.
-function hostProjectedTextBeside(firstRead: number, state: WalkState): void {
+// The element a text sits beside may come after it, so its host is known once the children are walked.
+function hostTextBesideElement(firstRead: number, state: WalkState): void {
 	const reads = state.graph.templateReads;
 	for (let at = firstRead; at < reads.length; at++) {
 		const beside = besideReads.get(reads[at]!);
@@ -529,55 +564,51 @@ function hostProjectedTextBeside(firstRead: number, state: WalkState): void {
 
 // Text-only children render as one text node the child writes with its `{children}`
 // update, so the edge hands the child that text's live value.
-function routeProjectedText(node: JSXElement,edgeId: string, state: WalkState): void {
-	// An arm re-renders its whole range, the edge included.
-	if (state.currentArmScope && state.currentArmScope.hostNodeId === state.currentHostNodeId)
-		return;
+function routeProjectedText(node: JSXElement, edgeId: string, state: WalkState): void {
 	if (state.currentKeyedRepeatScopeIds.length > 0) return;
-	const children = renderedChildren(node);
+	const children = node.children.flatMap(withoutFragments);
 	const values = children.filter(isTemplateExpressionChild);
 	if (values.length === 0) return;
 	const expression = values[0]!.expression;
 	const route =
-		children.length === 1 && !isProjectedChildren(expression)
+		children.length === 1
 			? directTextRoute(expression, state)
 			: null;
 	const text = route ?? joinTextParts(children, state, 1);
-	const endText = text ? undefined : projectedEndText(children, state);
-	if (!text && !endText) return;
+	const markedTexts = text ? [] : markProjectedTexts(node, state);
+	if (!text && markedTexts.length === 0) return;
 	const edges = state.graph.componentEdges;
 	const at = edges.findIndex((edge) => edge.id === edgeId);
 	const edge = edges[at];
 	if (edge)
-		edges[at] = { ...edge, children: { ...edge.children, ...(text ? { text } : { endText }) } };
+		edges[at] = { ...edge, children: { ...edge.children, ...(text ? { text } : { markedTexts }) } };
 }
 
-// Text opening or closing mixed children beside a component has no element here to sit beside, so the child's `{children}` hole locates it.
-function projectedEndText(
-	children: ReadonlyArray<Node>,
+// Text with no element of these children beside it is found by the comment in front of it, in whatever element the child puts `{children}`.
+function markProjectedTexts(
+	node: JSXElement,
 	state: WalkState,
-): NonNullable<SemanticComponentEdge['children']['endText']> | undefined {
+): NonNullable<SemanticComponentEdge['children']['markedTexts']> {
+	const children = hostChildren(node, state);
 	const shapes = children.map(hostChildShape);
-	const runs = textRuns(shapes);
-	const opening = runs[0]?.start === 0 ? runs[0] : undefined;
-	const closing = runs.at(-1)?.end === shapes.length ? runs.at(-1) : undefined;
-	for (const [run, end] of [
-		[opening, 'start'],
-		[closing, 'end'],
-	] as const) {
-		const neighbour = run && children[end === 'start' ? run.end : run.start - 1];
-		if (!run || !neighbour || hostChildShape(neighbour) !== 'dynamic') continue;
-		if (isTemplateExpressionChild(neighbour)) continue;
-		const parts = children
-			.slice(run.start, run.end)
-			.filter((_, at) => shapes[run.start + at] !== 'none');
-		const lone = parts.length === 1 && parts[0]!;
+	return children.flatMap((child, at) => {
+		const mark = textMark(child);
+		if (!mark) return [];
+		const hole = children[at + 1]!;
+		if (projectsChildren(hole)) {
+			const read = directTextRoute(hole.expression, state);
+			return read ? [{ ...read, mark }] : [];
+		}
+		const run = textRuns(shapes).find((candidate) => candidate.start === at + 1)!;
+		const parts = children.slice(run.start, run.end).filter((_, part) => shapes[run.start + part] !== 'none');
+		const lone = parts.length === 1 ? parts[0]! : null;
 		const text =
 			(lone && isTemplateExpressionChild(lone) && directTextRoute(lone.expression, state)) ||
 			joinTextParts(parts, state, 1);
-		if (text) return { ...text, at: end };
-	}
-	return undefined;
+		if (text) return [{ ...text, mark }];
+		for (const part of parts) if (isTemplateExpressionChild(part)) refuseUnplacedText(part.expression, state);
+		return [];
+	});
 }
 
 // A lone interpolation naming a graph node is that node, as the same value in an attribute would be.
@@ -811,18 +842,30 @@ function textPartValue(node: Node): string {
 	return literalContainerText(node) ?? staticTextValue(node);
 }
 
+// A prefix, even an empty one, says that the write owns all the text there.
+function childrenInRawText(
+	host: JSXElement,
+	child: Node,
+	target: SemanticTemplateBindingTarget,
+): SemanticTemplateBindingTarget {
+	return target.kind === 'text' && isRawTextHost(host) && projectsChildren(child)
+		? { ...target, prefix: target.prefix ?? '' }
+		: target;
+}
+
 function textExpressionTarget(
 	host: JSXElement,
 	expressionChild: Node,
+	state: WalkState,
 ): SemanticTemplateBindingTarget {
-	const children = renderedChildren(host);
+	const children = hostChildren(host, state);
 	// Projected children update only when an edge routes them as text, so their own hole is text.
 	const shapes = children.map((child) => {
 		const shape = hostChildShape(child);
 		return child === expressionChild && shape === 'dynamic' ? 'hole' : shape;
 	});
 	if (shapes.some((shape) => shape === 'node' || shape === 'dynamic'))
-		return textNodeTarget(children, shapes, children.indexOf(expressionChild));
+		return textNodeTarget(children, shapes, children.indexOf(expressionChild), state);
 	const expressionChildren = children.filter(isTemplateExpressionChild);
 	if (expressionChildren.length !== 1 || expressionChildren[0] !== expressionChild) {
 		return { kind: 'text' };
@@ -851,6 +894,7 @@ function textExpressionTarget(
 type HostChildShape = 'text' | 'hole' | 'none' | 'node' | 'dynamic';
 
 function hostChildShape(child: Node): HostChildShape {
+	if (isTextSeparator(child)) return 'node';
 	if (isStaticTextPart(child)) return textPartValue(child) ? 'text' : 'none';
 	if (isTemplateExpressionChild(child)) {
 		if (child.expression.type === 'JSXEmptyExpression') return 'none';
@@ -885,8 +929,8 @@ const asyncBoundaryPlacements = new WeakMap<
 
 const asyncArmTextTargets = new WeakMap<Node, SemanticTemplateBindingTarget>();
 
-function placeAsyncBoundary(host: JSXElement, boundary: Node): void {
-	const children = renderedChildren(host);
+function placeAsyncBoundary(host: JSXElement, boundary: Node, state: WalkState): void {
+	const children = hostChildren(host, state);
 	const at = children.indexOf(boundary);
 	if (at < 0) return;
 	const shapes = children.map(hostChildShape);
@@ -938,32 +982,216 @@ function textNodeTarget(
 	children: ReadonlyArray<Node>,
 	shapes: ReadonlyArray<HostChildShape>,
 	index: number,
+	state: WalkState,
 ): SemanticTemplateBindingTarget {
 	const run = textRuns(shapes).find(
 		(candidate) => candidate.start <= index && index < candidate.end,
 	);
-	const textNode = run ? runPosition(shapes, run) : null;
-	if (!run || textNode === null) return { kind: 'text' };
-	const hole = children[index]!;
+	const hole = run && children[index]!;
+	if (!hole || !isTemplateExpressionChild(hole)) return { kind: 'text' };
+	const { expression } = hole;
 	// The joined derive already spells the run's static text.
-	if (run.holes > 1)
-		return isTemplateExpressionChild(hole) && joinedTextExpressions.has(hole.expression)
-			? { kind: 'text', textNode }
-			: { kind: 'text' };
-	const { start, end } = run;
-	let prefix = '';
-	let suffix = '';
-	for (let at = start; at < end; at++) {
-		if (shapes[at] !== 'text') continue;
-		if (at < index) prefix += textPartValue(children[at]!);
-		else suffix += textPartValue(children[at]!);
-	}
-	return {
-		kind: 'text',
-		...(prefix ? { prefix } : {}),
-		...(suffix ? { suffix } : {}),
-		textNode,
+	if (run.holes > 1 && !joinedTextExpressions.has(expression)) return { kind: 'text' };
+	const target = {
+		kind: 'text' as const,
+		...(run.holes > 1
+			? {}
+			: holeAffixes(
+					children.slice(run.start, run.end).filter((_, at) => shapes[run.start + at] !== 'none'),
+					hole,
+				)),
 	};
+	const textNode = runPosition(shapes, run);
+	if (textNode !== null) return { ...target, textNode };
+	// A row writes its own runs of text.
+	if (state.currentKeyedRepeatScopeIds.length > 0) return { kind: 'text' };
+	const beside = elementBeside(children, shapes, run);
+	if (!beside) {
+		const mark = run.start > 0 ? textMark(children[run.start - 1]!) : undefined;
+		return mark ? { ...target, mark } : { kind: 'text' };
+	}
+	textBesideElement.set(expression, {
+		element: beside.element,
+		target: { ...target, sibling: beside.sibling },
+	});
+	return { kind: 'text' };
+}
+
+// The page would have to guess which of the element's texts to write.
+function refuseUnplacedText(expression: Node, state: WalkState): void {
+	const scope = {
+		bindings: graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+		aliases: semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName ?? undefined),
+	};
+	if (!readsUnroutedGraphCell(expression, state, scope, TEMPLATE_READ_OPTIONS, true)) return;
+	state.graph.diagnostics.push(
+		textUnplacedDiagnostic({
+			source: expressionSource(expression, state.source),
+			node: expression,
+			filename: state.filename,
+		}),
+	);
+}
+
+// The element right beside a run of text, which finds the text whatever else its parent holds.
+function elementBeside(
+	children: ReadonlyArray<Node>,
+	shapes: ReadonlyArray<HostChildShape>,
+	run: TextRun,
+): { readonly element: Node; readonly sibling: 'previous' | 'next' } | null {
+	for (const [at, sibling] of [
+		[run.end, 'previous'],
+		[run.start - 1, 'next'],
+	] as const) {
+		const child = shapes[at] === 'node' ? children[at]! : null;
+		if (!child || isTextSeparator(child)) continue;
+		return {
+			element: child.type === 'ExpressionStatement' ? child.expression : child,
+			sibling,
+		};
+	}
+	return null;
+}
+
+// A comment put between two children stands in the list as an empty expression of its own.
+const textSeparators = new WeakMap<Node, { readonly mark?: string }>();
+
+function textSeparator({ start, end }: Node, mark?: string): Node {
+	const separator: Node = { type: 'JSXEmptyExpression', start, end };
+	textSeparators.set(separator, { mark });
+	return separator;
+}
+
+const placedChildren = new WeakMap<Node, Node[]>();
+
+/** An element's or component's children, with a comment wherever text would run into `{children}` or could not be found again. */
+export function hostChildren(host: JSXElement, state?: WalkState): Node[] {
+	const placed = placedChildren.get(host);
+	if (placed) return placed;
+	const children = host.children.flatMap(withoutFragments);
+	// The parser reads a comment in a <title> as text, and all its text is one node.
+	if (!state || isRawTextHost(host)) return children;
+	const separated = separateFixedText(separateProjectedText(children), state);
+	// A row writes its own runs of text, and an arm draws its whole range again.
+	const marked =
+		state.currentKeyedRepeatScopeIds.length > 0 ||
+		(state.currentArmScope &&
+			state.currentArmScope.hostNodeId === state.currentHostNodeId &&
+			!isComponentNode(host))
+			? separated
+			: markUnplacedText(separated, isHostNode(host), state.graph.moduleId);
+	placedChildren.set(host, marked);
+	return marked;
+}
+
+// A fragment adds no node of its own, so what it holds stands straight in the element around it.
+function withoutFragments(child: Node): Node[] {
+	if (child.type === 'JSXFragment') return child.children.flatMap(withoutFragments);
+	return isIgnorableJsxTextNode(child) ? [] : [child];
+}
+
+function isRawTextHost(node: JSXElement): boolean {
+	const tagName = getElementTagName(node);
+	return !!tagName && isHostTagName(tagName) && detachedContentMode(tagName) === 'elements';
+}
+
+function isComponentNode(node: JSXElement): boolean {
+	const tagName = getElementTagName(node);
+	return !!tagName && !isHostTagName(tagName);
+}
+
+function isHostNode(node: JSXElement): boolean {
+	const tagName = getElementTagName(node);
+	return tagName ? isHostTagName(tagName) : !!getDynamicTagExpression(node);
+}
+
+function separateProjectedText(children: Node[]): Node[] {
+	if (!children.some(projectsChildren)) return children;
+	const crowded = textRuns(children.map(runShape)).filter(
+		(run) => run.holes > 1 || children.slice(run.start, run.end).some(isStaticTextPart),
+	);
+	return children.flatMap((child, at) => {
+		const apart = projectsChildren(child) || projectsChildren(children[at - 1]);
+		return apart && crowded.some((run) => at > run.start && at < run.end)
+			? [textSeparator(child), child]
+			: [child];
+	});
+}
+
+function fixedBesideChanging(
+	children: ReadonlyArray<Node>,
+	state: WalkState,
+): { readonly fixed: Node; readonly changing: Node } | null {
+	const values = children
+		.filter(isTemplateExpressionChild)
+		.map((child) => child.expression)
+		.filter((value) => !isProjectedChildren(value));
+	const fixed = values.find(
+		(value) => (joinedValue(value, state) ?? inlineRenderLocals(value, state, { catchErrors: true })).kind === 'render-local',
+	);
+	const changing = fixed && values.find((value) => collectGraphDependencies(value, state).length > 0);
+	return changing ? { fixed, changing } : null;
+}
+
+// The props these texts read, when nothing else in them can change.
+function readsOnlyProps(children: ReadonlyArray<Node>, state: WalkState): string[] | null {
+	const names = children.flatMap((child) =>
+		collectGraphDependencies(child, state).map(({ graphNodeId, path }) =>
+			graphNodeId === PROTOCOL_PROPS_GRAPH_NODE_ID
+				? path[0]
+				: graphNodeId.startsWith(PROTOCOL_PROP_GRAPH_NODE_PREFIX)
+					? graphNodeId.slice(PROTOCOL_PROP_GRAPH_NODE_PREFIX.length)
+					: undefined,
+		),
+	);
+	return names.every((name) => name !== undefined) ? [...new Set(names)] : null;
+}
+
+// What the body worked out once cannot be spelled again in the browser, so text that changes beside it gets a node of its own.
+function separateFixedText(children: Node[], state: WalkState): Node[] {
+	if (state.currentSharedDefinitionId || state.currentKeyedRepeatScopeIds.length > 0) return children;
+	const mixed = textRuns(children.map(runShape)).filter((run) => {
+		if (run.holes < 2) return false;
+		return !!fixedBesideChanging(children.slice(run.start, run.end), state);
+	});
+	return children.flatMap((child, at) => {
+		const between = mixed.some((run) => at > run.start && at < run.end);
+		const holds = (node: Node | undefined) => !!node && isTemplateExpressionChild(node);
+		return between && (holds(child) || holds(children[at - 1])) ? [textSeparator(child), child] : [child];
+	});
+}
+
+// Texts of several files can stand in one element, so a mark is named by its file too.
+function markUnplacedText(children: Node[], isHost: boolean, moduleId: string): Node[] {
+	const shapes = children.map(hostChildShape);
+	if (!shapes.includes('dynamic')) return children;
+	const marks = new Map<Node, string>();
+	for (const run of textRuns(children.map(runShape))) {
+		const own = shapes.map((shape, at) => (at >= run.start && at < run.end ? runShape(children[at]!) : shape));
+		if ((isHost && runPosition(own, run) !== null) || elementBeside(children, own, run)) continue;
+		if (children.length === run.end - run.start) continue;
+		marks.set(children[run.start]!, `t:${shortHash(`${moduleId}:${children[run.start]!.start}`)}`);
+	}
+	return children.flatMap((child) =>
+		marks.has(child) ? [textSeparator(child, marks.get(child)), child] : [child],
+	);
+}
+
+function projectsChildren(node: Node | undefined): node is JSXExpressionContainer {
+	return node?.type === 'JSXExpressionContainer' && isProjectedChildren(node.expression);
+}
+
+function runShape(node: Node): HostChildShape {
+	return projectsChildren(node) ? 'hole' : hostChildShape(node);
+}
+
+export function isTextSeparator(node: Node): boolean {
+	return textSeparators.has(node);
+}
+
+/** The comment text that finds the text behind it. */
+export function textMark(node: Node): string | undefined {
+	return textSeparators.get(node)?.mark;
 }
 
 type TextRun = { readonly start: number; readonly end: number; readonly holes: number };

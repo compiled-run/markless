@@ -822,6 +822,15 @@ export function createEventWiring(input: {
 			const rowScope = marklessRecordRowScope(hostNodeId, input.graph, (record as ResumeEventRecord).forwarded);
 			const locals = await prepare(rowScope);
 			// A widget rooted inside this row files its handles under the row, which only the row-scoped qualifier reaches.
+			const runHere: NonNullable<ResumeSymbolContext['callSymbol']> = (symbol, symbolId, context) =>
+				runAsDispatchOwn(userActionToken, () =>
+					marklessRunAtCurrentTarget(context.event, element, symbol, {
+						...context,
+						...(rowScope && marklessIsBoundSymbolId(symbolId)
+							? marklessRowScopedSymbolContext(context as DispatchSymbolContext, rowScope)
+							: {}),
+					}),
+				);
 			const runSymbol = async (
 				symbolId: string,
 				context: DispatchSymbolContext,
@@ -833,21 +842,14 @@ export function createEventWiring(input: {
 				let quiet = false;
 				try {
 					const symbol = await input.loadSymbol(symbolId);
+					if (symbol.marklessCalls)
+						context = (await symbol.marklessCalls(symbol, symbolId, context)) as DispatchSymbolContext;
 					quiet = context.quietTurn === true;
 					if (quiet) graph.markQuietStart?.();
 					marklessControlEditsRead(event);
 					if (form && !held) sent ??= submitRecord(form);
 					// A write sent in this synchronous run is this dispatch's own.
-					const result = runAsDispatchOwn(userActionToken, () =>
-						marklessRunAtCurrentTarget(context.event, element, symbol, {
-							...context,
-							...(rowScope && marklessIsBoundSymbolId(symbolId)
-								? marklessRowScopedSymbolContext(context, rowScope)
-								: {}),
-							invokeCallback,
-							invokeSymbol,
-						}),
-					);
+					const result = runHere(symbol, symbolId, context);
 					// The hold covers the callee's synchronous run; its writes after an await land when they happen.
 					releaseFlush?.();
 					if (typeof (result as PromiseLike<unknown> | undefined)?.then !== 'function') return result;
@@ -918,7 +920,8 @@ export function createEventWiring(input: {
 				userActionToken,
 			} as DispatchSymbolContext;
 			const invokeCallback = (symbolId: string, args: ReadonlyArray<unknown>) =>
-				invokeSymbol(symbolId, { ...baseContext, args, invokeCallback, invokeSymbol });
+				invokeSymbol(symbolId, { ...baseContext, args });
+			Object.assign(baseContext, { invokeCallback, invokeSymbol, callSymbol: runHere, loadSymbol: input.loadSymbol });
 			for (const symbolId of record.symbolIds) {
 				activeSymbolId = symbolId;
 				await runSymbol(symbolId, baseContext);

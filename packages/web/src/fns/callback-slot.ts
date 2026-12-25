@@ -43,24 +43,30 @@ export function marklessInvokeCallbackSlot(
 	args: ReadonlyArray<unknown>,
 	instancePath = '',
 ): unknown {
-	const graph = slotGraph(context, graphNodeId, instancePath);
-	const slotSymbolId = graph.read(graphNodeId, []);
-	if (typeof slotSymbolId !== 'string') {
-		assertSlotInstanceRendered(context, graph, graphNodeId);
+	const target = marklessCallbackSlotTarget(context, graphNodeId, instancePath);
+	if (!target) {
+		assertSlotInstanceRendered(context, slotGraph(context, graphNodeId, instancePath), graphNodeId);
 		return undefined;
 	}
 	if (typeof context.invokeSymbol !== 'function')
 		throw new Error('Bound callback invocation is unavailable');
+	return context.invokeSymbol(target[0], { ...target[1], args });
+}
+
+/** The symbol that answers a widget's callback slot and the context it runs in; undefined when nothing fills the slot. */
+export function marklessCallbackSlotTarget(
+	context: CallbackSlotContext,
+	graphNodeId: string,
+	instancePath = '',
+): readonly [symbolId: string, context: object] | undefined {
+	const graph = slotGraph(context, graphNodeId, instancePath);
+	const slotSymbolId = graph.read(graphNodeId, []);
+	if (typeof slotSymbolId !== 'string') return undefined;
 	const rootPath = marklessInstancePath(slotNodeId(graph, graphNodeId));
 	const composerPath = marklessInstancePath(slotSymbolId)
 		? ''
 		: marklessComposerInstancePath(rootPath);
-	return context.invokeSymbol(composerPath + slotSymbolId, {
-		...context,
-		graph: graph.marklessPageGraph ?? graph,
-		event: context.event,
-		args,
-	});
+	return [composerPath + slotSymbolId, { ...context, graph: graph.marklessPageGraph ?? graph }];
 }
 
 /**

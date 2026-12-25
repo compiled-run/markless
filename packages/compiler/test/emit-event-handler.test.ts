@@ -443,7 +443,7 @@ test('both paths choose the same module shape for every fixture', async () => {
 		'authored-body-writes': 'general/sync/imports:0',
 		'method-call-write': 'general/sync/imports:0',
 		'commented-body': 'general/sync/imports:0',
-		'capture-child-handler': 'general/async/imports:0',
+		'capture-child-handler': 'general/sync/imports:0',
 		'capture-callback-prop': 'general/sync/imports:0',
 		'empty-body': 'general/sync/imports:0',
 	});
@@ -810,7 +810,7 @@ test('every guarded callback shape prints the guard the author wrote', () => {
 		// A slot that routes to a callback symbol lowers the whole call, guard and
 		// all, to one invocation the runtime owns — so the optional chain has
 		// nothing left to guard and correctly does not appear.
-		'optional-call-bound': `return await context.capture.invoke("${GUARD_SLOT_ID}", ['next']);`,
+		'optional-call-bound': `return context.capture.invoke("${GUARD_SLOT_ID}", ['next']);`,
 	});
 });
 

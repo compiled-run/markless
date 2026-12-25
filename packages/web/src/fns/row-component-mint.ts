@@ -942,7 +942,7 @@ function followedSites(
 	];
 	for (const [element, { graphNodeId, target }] of updates) {
 		if (!element || !target || !follows(graphNodeId)) continue;
-		if (target.kind === 'text' && target.sibling) continue;
+		if (target.kind === 'text' && (target.sibling || target.mark)) continue;
 		const written = sites.get(element) ?? new Set();
 		sites.set(
 			element,

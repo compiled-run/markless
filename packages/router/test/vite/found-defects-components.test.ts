@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { marklessBuildManifestPath } from '../../../bundler/src/build/build-manifests.ts';
 import { MARKLESS_BUILD_PREFIX, MARKLESS_BYTE_ATTRIBUTION } from '../../../bundler/src/build/chunking.ts';
 import { choicesAndNumbers } from './found-defects/components/choices-and-numbers.ts';
+import { ordinaryCode } from './found-defects/components/ordinary-code.ts';
 import { rowsAndProps } from './found-defects/components/rows-and-props.ts';
 import { stateThroughSameFileOwner } from './found-defects/components/state-through-same-file-owner.ts';
 import { widgetInArm } from './found-defects/components/widget-in-arm.ts';
@@ -13,7 +14,13 @@ import { serveFoundDefects } from './found-defects/serve-app.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const app = serveFoundDefects('markless-found-defects-components-', [widgetInArm, choicesAndNumbers, rowsAndProps, stateThroughSameFileOwner]);
+const app = serveFoundDefects('markless-found-defects-components-', [
+	widgetInArm,
+	choicesAndNumbers,
+	ordinaryCode,
+	rowsAndProps,
+	stateThroughSameFileOwner,
+]);
 
 test('a build whose client runs a second pass with the fresh seed read ships only the scripts that pass lists', async () => {
 	const publicDir = join(app.root(), '.output/public');

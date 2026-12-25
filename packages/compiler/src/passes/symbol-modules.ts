@@ -2838,22 +2838,12 @@ export function buildDomBindingEmission(input: DomBindingEmissionInput): Emissio
 		symbolId: input.symbol.id,
 	};
 
+	const finder = input.symbol.target.kind === 'text' ? textNodeFinder(input.symbol.target) : null;
 	const body = isPlainTextUpdateLeaf(input.symbol.target)
 		? domTextLeafBody(exportName, input.symbol.hostNodeId)
 		: [
-				...(input.symbol.target.kind === 'text' &&
-				(input.symbol.target.textNode !== undefined || input.symbol.target.sibling !== undefined)
-					? [
-							moduleImportNode({
-								kind: 'named',
-								...(input.symbol.target.textNode !== undefined
-									? { localName: 'marklessTextNode', source: '@markless/web/fns/text-node' }
-									: {
-											localName: 'marklessSiblingText',
-											source: '@markless/web/fns/sibling-text',
-										}),
-							}),
-						]
+				...(finder
+					? [moduleImportNode({ kind: 'named', localName: finder.localName, source: finder.source })]
 					: []),
 				exportNamedDeclarationNode(
 					functionDeclarationNode(
@@ -2885,9 +2875,36 @@ function isPlainTextUpdateLeaf(target: DomUpdateTarget): boolean {
 		target.suffix === undefined &&
 		target.trueValue === undefined &&
 		target.falseValue === undefined &&
-		target.textNode === undefined &&
-		target.sibling === undefined
+		textNodeFinder(target) === null
 	);
+}
+
+/** The runtime helper that finds the one text node a write owns; absent when it owns its element's whole text. */
+function textNodeFinder(
+	target: DomTextTarget,
+): { readonly localName: string; readonly source: string; readonly argument: Expression } | null {
+	if (target.textNode !== undefined)
+		return {
+			localName: 'marklessTextNode',
+			source: '@markless/web/fns/text-node',
+			argument:
+				target.textNode < 0
+					? unaryNode('-', literalNode(-target.textNode))
+					: literalNode(target.textNode),
+		};
+	if (target.sibling !== undefined)
+		return {
+			localName: 'marklessSiblingText',
+			source: '@markless/web/fns/sibling-text',
+			argument: literalNode(target.sibling),
+		};
+	if (target.mark !== undefined)
+		return {
+			localName: 'marklessMarkedText',
+			source: '@markless/web/fns/marked-text',
+			argument: literalNode(target.mark),
+		};
+	return null;
 }
 
 function domTextLeafBody(exportName: string, hostNodeId: string): ProgramStatement[] {
@@ -2930,15 +2947,22 @@ function domJournalEntryNode(
 	const target = symbol.target;
 
 	if (target.kind === 'text') {
+		const finder = textNodeFinder(target);
 		return objectNode([
 			propertyNode('type', literalNode('setText')),
 			propertyNode('locator', locator),
 			propertyNode('value', textDomUpdateValueNode(target)),
-			...(target.textNode !== undefined
-				? [propertyNode('node', textNodeLocatorNode(target.textNode))]
-				: target.sibling !== undefined
-					? [propertyNode('node', siblingTextLocatorNode(target.sibling))]
-					: []),
+			...(finder
+				? [
+						propertyNode(
+							'node',
+							arrowFunctionNode(
+								['host'],
+								callNode(identifierNode(finder.localName), [identifierNode('host'), finder.argument]),
+							),
+						),
+					]
+				: []),
 		]);
 	}
 
@@ -2969,23 +2993,6 @@ function domJournalEntryNode(
 		propertyNode('name', literalNode(target.kind === 'style' ? 'style' : target.name)),
 		propertyNode('value', domUpdateValueNode()),
 	]);
-}
-
-/** `(host) => marklessTextNode(host, <textNode>)`. */
-function textNodeLocatorNode(textNode: number): Expression {
-	const at = textNode < 0 ? unaryNode('-', literalNode(-textNode)) : literalNode(textNode);
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessTextNode'), [identifierNode('host'), at]),
-	);
-}
-
-/** `(host) => marklessSiblingText(host, <side>)`. */
-function siblingTextLocatorNode(side: 'previous' | 'next'): Expression {
-	return arrowFunctionNode(
-		['host'],
-		callNode(identifierNode('marklessSiblingText'), [identifierNode('host'), literalNode(side)]),
-	);
 }
 
 /** `context.domUpdate?.hostNodeId ?? "<hostNodeId>"`. */
@@ -6178,7 +6185,7 @@ export function buildEventHandlerEmission(
 	const isAsync =
 		!importedReference &&
 		(symbol.source.trimStart().startsWith('async ') ||
-			input.captureSlots.some(callbackCaptureSlot));
+			input.captureSlots.some((slot) => resolvedCallbackSlotRoute(slot) !== undefined));
 	const bodyStatements = !catchRunner
 		? carried.bodyStatements
 		: isAsync
@@ -6799,9 +6806,7 @@ function eventHandlerAuthoredStatements(
 	if (directCallbackSlot) {
 		return [
 			returnStatementNode(
-				awaitNode(
-					callbackSlotInvokeNode(directCallbackSlot, [memberChainNode('context.event')]),
-				),
+				callbackCallNode(directCallbackSlot, [memberChainNode('context.event')]),
 			),
 		];
 	}
@@ -7309,11 +7314,9 @@ function captureInvocationNode(node: Node, rewrite: EventHandlerRewrite): Expres
 	const slot = rewrite.callbackSlots.find((candidate) => candidate.source === calleeText);
 	if (!slot) return null;
 
-	return awaitNode(
-		callbackSlotInvokeNode(
-			slot,
-			node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
-		),
+	return callbackCallNode(
+		slot,
+		node.arguments.map((argument) => rewriteCaptureArgumentNode(argument, undefined, rewrite)),
 	);
 }
 
@@ -7378,6 +7381,12 @@ function captureInvokeNode(
 		invocation,
 		identifierNode('undefined'),
 	);
+}
+
+// A callback a composing module bound answers in place; a slot this module resolved itself may still be loading.
+function callbackCallNode(slot: CaptureSlot, args: ReadonlyArray<Argument>): Expression {
+	const call = callbackSlotInvokeNode(slot, args);
+	return resolvedCallbackSlotRoute(slot) ? awaitNode(call) : call;
 }
 
 /**

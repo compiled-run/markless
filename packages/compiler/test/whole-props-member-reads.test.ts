@@ -13,7 +13,11 @@ function emitted(result: Awaited<ReturnType<typeof compile>>) {
 		chunks: result.renderData.chunks.map((chunk) => ({ statics: chunk.statics, slots: chunk.slots })),
 		modules: result.symbolModules.modules.map((module) => module.source),
 		routes: result.captureAnalysis.extractedSymbols.map((symbol) =>
-			symbol.captureSlots.map((slot) => ({ propName: slot.propName, routes: slot.routes })),
+			symbol.captureSlots.map((slot) => ({
+				propName: slot.propName,
+				// Named by where the binding stands in the source, which the two spellings move.
+				routes: slot.routes.map((route) => ({ ...route, bindingId: undefined })),
+			})),
 		),
 	};
 }
