@@ -89,6 +89,7 @@ import {
 	type ScriptRenderedExportsFor,
 } from '../hooks/script-rendered-exports.ts';
 import type { ChildReadRefusal } from '../prop-flow.ts';
+import { type CallerDecided, createCallerDecided, mergeChangingProps, mergeRefusals } from '../hooks/caller-decided.ts';
 import { browserNodeGuard } from './browser-node-guard.ts';
 import { callReachResolver } from './call-reach-resolver.ts';
 import { serverModuleImports } from '../hooks/server-module-imports.ts';
@@ -149,6 +150,8 @@ type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	serverModuleImports?: typeof serverModuleImports;
 	serverReadFacts?: typeof moduleServerReads;
 	childServerReads?: { readonly refused: ReadonlyArray<ChildReadRefusal> };
+	callerDecided?: CallerDecided;
+	finalClientBuild?: boolean;
 	clientBuildRunsAgain?: () => boolean;
 };
 type RolldownInputConfig = string | readonly string[] | Record<string, string> | undefined;
@@ -235,6 +238,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			runtimeDemandSources: MarklessRolldownPluginApi['runtimeDemandSources'];
 			directCsrOnly: MarklessRolldownPluginApi['directCsrOnly'];
 			unreachableChildren: MarklessRolldownPluginApi['unreachableChildren'];
+			relinkCallerDecided: MarklessRolldownPluginApi['relinkCallerDecided'];
 			refusedChildReads: MarklessRolldownPluginApi['refusedChildReads'];
 			styleOrder: MarklessRolldownPluginApi['styleOrder'];
 			recordLiteralComponentInstances: MarklessRolldownPluginApi['recordLiteralComponentInstances'];
@@ -259,23 +263,27 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	if (packOwnership) basePlugin.api.declarePackOwnership(packOwnership);
 	const hmr = createViteHmr(hmrOptions);
 	const setupAtBuildTime = buildTimeSetup();
-	const prepareClientBuild = async () => {
-		if (!(prerender || stagePrerenderWake) || !prerenderEntry) return;
+	/** Derives what the client build reads of the prerendered entry; returns that entry. */
+	const prepareClientBuild = async (): Promise<string | undefined> => {
+		if (!(prerender || stagePrerenderWake) || !prerenderEntry) return undefined;
 		const source = resolve(resolvedRoot, prerenderEntry);
+		// This may run while the client build waits for its callers; the server compile is no part of that graph.
+		const serverOptions = { ...rolldownOptions, callerDecided: undefined, rootDir: resolvedRoot, dev: false };
 		prerenderRecordsBySource.set(
 			source,
 			await deriveBuiltPrerenderRecords({
 				entry: source,
 				serverPlugin: createMarklessRolldownPlugin({
 					environment: 'server',
-					options: { ...rolldownOptions, rootDir: resolvedRoot, dev: false },
+					options: serverOptions,
 				}),
 			}),
 		);
+		return source;
 	};
 
-	// A client build that found a caller changing a prop that decides an @if only the browser can render runs once more with it.
-	// So does one with a child's server read that some caller breaks, now compiled as the browser code it is.
+	// A changing prop that decides an @if only the browser can render, or a child's server read that some caller breaks,
+	// is settled inside the one client build. What it finds too late for that runs the client build once more.
 	let brokenChildReads: ReadonlyArray<ChildReadRefusal> = [];
 	rolldownOptions.clientBuildRunsAgain = () => brokenChildReads.length > 0;
 	let clientLogger: ViteBuilder['config']['logger'] | undefined;
@@ -290,6 +298,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	const lateParts = lateRuntimeParts(
 		neededRuntimeParts,
 		(part) => rolldownOptions[part] === true,
+		(busy) => basePlugin.api.relinkCallerDecided(busy, prepareClientBuild),
 		(message) => clientLogger?.warn(message),
 	);
 	rolldownOptions.graphChunkEmitted = lateParts.expect;
@@ -298,29 +307,33 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 		rolldownOptions.joinedKeysRebuild = true;
 		rolldownOptions.childServerReads = { refused: [] };
 		rolldownOptions.changingProps = undefined;
+		rolldownOptions.finalClientBuild = false;
 		for (const part of runtimePartNames) rolldownOptions[part] = undefined;
-		lateParts.begin();
+		rolldownOptions.callerDecided = createCallerDecided(lateParts.begin());
 		try {
 			await builder.build(client);
 		} finally {
+			rolldownOptions.callerDecided = undefined;
 			lateParts.end();
 		}
 		const needed = neededRuntimeParts();
 		const shipped = lateParts.shipped();
-		const changingProps = basePlugin.api.changingProps();
+		const missedProps = basePlugin.api.changingProps();
 		if (
 			runtimePartNames.every((part) => needed[part] === shipped[part]) &&
-			changingProps.size === 0 &&
+			missedProps.size === 0 &&
 			brokenChildReads.length === 0
 		)
 			return;
 		for (const part of runtimePartNames) rolldownOptions[part] = needed[part];
 		// Set even when empty: no later pass links more, so every later pass refuses what is left.
+		const changingProps = mergeChangingProps(rolldownOptions.changingProps, missedProps);
 		rolldownOptions.changingProps = changingProps;
+		rolldownOptions.finalClientBuild = true;
 		const replaced = [basePlugin.api.writtenClientOutput()];
-		let refused: ReadonlyArray<ChildReadRefusal> = [];
+		let refused = rolldownOptions.childServerReads.refused;
 		do {
-			refused = [...refused, ...brokenChildReads];
+			refused = mergeRefusals(refused, brokenChildReads);
 			rolldownOptions.childServerReads = { refused };
 			brokenChildReads = [];
 			if (changingProps.size > 0) await prepareClientBuild();

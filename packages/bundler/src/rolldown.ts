@@ -60,6 +60,7 @@ import type {
 	MarklessTransformManifest,
 } from './types.ts';
 import { clientSymbolEntries } from './virtual-ids.ts';
+import { relinkCallerDecided } from './hooks/caller-decided.ts';
 import type { BuiltPrerenderRecords } from './build/prerender.ts';
 
 export type {
@@ -274,6 +275,8 @@ export function createMarklessRolldownPlugin(input: {
 			armWidgets,
 			changingProps,
 			unreachableChildren,
+			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>
+				relinkCallerDecided(context, busy, prepare),
 			refusedChildReads: (graph: ChildReadGraph) =>
 				refusedChildReads(graph, state.moduleMetadata.propFlow, getRoot()),
 			styleOrder: (source: string) => state.styleClosures.get(source),
@@ -450,6 +453,7 @@ export function createMarklessRolldownPlugin(input: {
 			// Kept only to reuse a compile within the module graph; render and later environments never read it.
 			if (internalOptions.dev !== true) {
 				state.linkedTransformCache.clear();
+				internalOptions.callerDecided?.compiles.clear();
 				releaseTransformMemos();
 				await retireCompileWorkers();
 			}

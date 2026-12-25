@@ -31,6 +31,9 @@ import {
 	renderDataReachedFromQuery,
 	resolveVirtualId,
 } from '../virtual-ids.ts';
+import type { TransformPluginContext } from 'rolldown';
+import type { CompiledRequest } from './caller-decided.ts';
+import type { MarklessHookContext } from './hook-context.ts';
 import { sourceBarrelComponents, type LinkedTransformChildren } from './transform-link.ts';
 import { type TransformRequest, tracksSourcePublication } from './transform-request.ts';
 
@@ -170,10 +173,11 @@ export async function emitTransformResult(
 	request: TransformRequest,
 	transformed: TransformTsrxModuleResult,
 	resolvedChildren: ReadonlyArray<LinkedModuleChildResolution>,
+	/** Filled with the generated modules this result adds to the graph as chunks. */
+	chunks: Array<TransformTsrxModuleResult['virtualModules'][number]>,
 ) {
 	const {
 		ctx,
-		pluginContext,
 		id,
 		source,
 		currentEnvironment,
@@ -186,7 +190,6 @@ export async function emitTransformResult(
 		virtualModules,
 		clientSymbolEntrySources,
 		importedChildSources,
-		emittedClientResolverSources,
 		transformedClientPrimarySources,
 	} = state;
 	const { cacheKey, manifestSource } = plan;
@@ -322,7 +325,7 @@ export async function emitTransformResult(
 				item.type === 'symbol-bundle' ? [...(item.bundledSymbolModuleIds ?? [])] : [],
 			),
 		);
-		for (const module of transformed.virtualModules.filter((item) => {
+		chunks.push(...transformed.virtualModules.filter((item) => {
 			if (
 				nativePackingEnabled(internalOptions) &&
 				(item.type === 'symbol' ||
@@ -338,8 +341,7 @@ export async function emitTransformResult(
 				return (
 					(importedChildSources.has(source) ||
 						(transformed.manifest.captureMetadata?.boundResolverRows?.length ?? 0) >
-							0) &&
-					!emittedClientResolverSources.has(source)
+							0)
 				);
 			}
 			return (
@@ -347,22 +349,30 @@ export async function emitTransformResult(
 				internalOptions.emitResumeModules === true &&
 				clientSymbolEntrySources.has(source)
 			);
-		})) {
-			pluginContext.emitFile({
-				type: 'chunk',
-				id: module.id,
-				preserveSignature: nativePackingEnabled(internalOptions)
-					? 'allow-extension'
-					: 'strict',
-			});
-			internalOptions.graphChunkEmitted?.(resolveVirtualId(module.id));
-			if (module.type === 'resolver') {
-				emittedClientResolverSources.add(source);
-			}
-		}
+		}));
 	}
 
 	return transformed;
+}
+
+export function emitChunks(
+	{ state, internalOptions }: MarklessHookContext,
+	pluginContext: TransformPluginContext,
+	source: string,
+	chunks: CompiledRequest['chunks'],
+): void {
+	for (const { id, type } of chunks) {
+		if (type === 'resolver') {
+			if (state.emittedClientResolverSources.has(source)) continue;
+			state.emittedClientResolverSources.add(source);
+		}
+		pluginContext.emitFile({
+			type: 'chunk',
+			id,
+			preserveSignature: nativePackingEnabled(internalOptions) ? 'allow-extension' : 'strict',
+		});
+		internalOptions.graphChunkEmitted?.(resolveVirtualId(id));
+	}
 }
 
 // An unmaterialized render-data request is its source's canonical render-data module under a
