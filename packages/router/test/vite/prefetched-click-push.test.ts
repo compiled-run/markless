@@ -91,15 +91,28 @@ async function openA(holdFragments = false): Promise<Session> {
 	};
 }
 
-// The page /b has arrived and every module preload the page started has landed.
+// The router has read /b to its end and every module preload the page started has landed. The browser's timing entry
+// for /b can come before that read, and a click in between is still one on a page on its way.
 async function fetchedAhead(page: Page): Promise<void> {
 	await page.waitForFunction(
-		(fragment) =>
-			performance.getEntriesByName(new URL(fragment, location.href).href).length > 0 &&
-			[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].every(
-				(link) => performance.getEntriesByName(link.href).length > 0,
-			),
-		`${FRAGMENT_PATH_PREFIX}/b`,
+		() => {
+			const { __marklessFragmentNav: state } = document as Document & {
+				__marklessFragmentNav?: {
+					prefetches: Map<string, { phase: number }>;
+					fresh(entry: object, now: number): boolean;
+				};
+			};
+			const entry = state?.prefetches.get('/b');
+			return (
+				!!entry &&
+				entry.phase === 2 &&
+				state!.fresh(entry, performance.now()) &&
+				[...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].every(
+					(link) => performance.getEntriesByName(link.href).length > 0,
+				)
+			);
+		},
+		undefined,
 		{ timeout: 10_000 },
 	);
 }
