@@ -46,6 +46,8 @@ export type RowComponentMint = {
 	 * neither its markup alone nor one component can finish.
 	 */
 	readonly rowChunkId?: string;
+	/** Set when the row holds an @if its own branch slots do not reach. */
+	readonly swapsContent?: true;
 };
 
 /**

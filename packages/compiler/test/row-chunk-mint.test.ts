@@ -83,6 +83,36 @@ export function Board() @{
 	expect(drawsArms(byKey)).toBe(false);
 });
 
+test.each([
+	['an @if in a component', '<li><Count /><Shut item={item} /></li>', true],
+	['an @if inside another', '<li><Count />@if (all) { <p>@if (item.on) { <b>on</b> }</p> }</li>', true],
+	["only the row's own @if", '<li><Count />@if (item.on) { <b>on</b> }</li>', false],
+	['no @if', '<li><Count /><Count /></li>', false],
+])('a row says whether an @if stands below its own ones: %s', async (_name, row, swaps) => {
+	const { repeat } = await compile(`
+import { state } from '@markless/core';
+
+function Count() @{
+	let count = state(0);
+	<b onClick={() => count++}>{count}</b>
+}
+
+function Shut({ item }) @{
+	<i>@if (item.on) { <b>on</b> }</i>
+}
+
+export function App() @{
+	let items = state([{ id: 'a', on: true }]);
+	let all = state(true);
+	<ul onClick={() => { items = items.map((item) => ({ ...item, on: !item.on })); all = !all; }}>
+		@for (const item of items; key item.id) { ${row} }
+	</ul>
+}
+`);
+	expect(repeat?.rowComponent?.rowChunkId).toBeDefined();
+	expect(repeat?.rowComponent?.swapsContent).toBe(swaps || undefined);
+});
+
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Page.tsrx',
