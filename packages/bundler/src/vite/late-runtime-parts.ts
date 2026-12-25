@@ -2,7 +2,7 @@ import type { InputOptions } from 'rolldown';
 import { transform } from 'rolldown/utils';
 import type { Plugin } from 'vite';
 import {
-	createRuntimePartsGate,
+	createClientGraphGate,
 	NO_RUNTIME_PARTS,
 	RUNTIME_PARTS,
 	runtimePartDefines,
@@ -10,7 +10,7 @@ import {
 	undecidedCodeMeta,
 	type RuntimePart,
 	type RuntimeParts,
-	type RuntimePartsGate,
+	type ClientGraphGate,
 } from '../build/runtime-parts.ts';
 import { pathname } from '../virtual-ids.ts';
 
@@ -26,9 +26,10 @@ type GraphContext = {
 export function lateRuntimeParts(
 	needed: () => RuntimeParts,
 	told: (part: RuntimePart) => boolean,
+	relink: (busy: boolean) => Promise<void>,
 	warn: (message: string) => void,
 ) {
-	let gate: RuntimePartsGate | undefined;
+	let gate: ClientGraphGate | undefined;
 	let shipped = NO_RUNTIME_PARTS;
 	const resolver = (context: GraphContext) => (id: string) => context.resolve(id);
 	const plugin = {
@@ -79,14 +80,15 @@ export function lateRuntimeParts(
 		plugin,
 		begin() {
 			shipped = NO_RUNTIME_PARTS;
-			gate = createRuntimePartsGate(needed, (error) =>
+			gate = createClientGraphGate(needed, relink, (error) =>
 				warn(
 					`markless: which optional runtime parts this app needs could not be decided while its modules were read, so the client may build twice: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
 				),
 			);
+			return gate;
 		},
 		end() {
-			gate?.settle();
+			gate?.close();
 			shipped = gate?.decided() ?? NO_RUNTIME_PARTS;
 			gate = undefined;
 		},

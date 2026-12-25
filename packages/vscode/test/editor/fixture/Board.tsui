@@ -1,0 +1,34 @@
+import { state } from '@markless/core';
+
+type Seat = { id: string; taken: boolean };
+
+export function Board({ title }: { readonly title: string }) @{
+	let seats = state<Seat[]>([]);
+
+	<section class="board" title={title}>
+		{/* the head */}
+		<h1>{title}</h1>
+		// a line of its own
+		@if (seats.length > 1) {
+			<ul>
+				@for (const seat of seats; key seat.id) {
+					<li>{seat.id}</li>
+				} @empty {
+					<li>none</li>
+				}
+			</ul>
+		} @else {
+			<p>https://markless.dev</p>
+		}
+		@try {
+			<Total value={seats.length} />
+		} @catch (error) {
+			<p>{String(error)}</p>
+		}
+		<style>
+			.board { color: red; }
+		</style>
+	</section>
+}
+
+const component = 1;
