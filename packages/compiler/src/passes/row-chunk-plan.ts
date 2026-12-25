@@ -520,6 +520,12 @@ export function withListlessRowChunks(
 			copies.push({
 				...chunk,
 				id,
+				// A list's marker left behind would be a comment the row's branch anchors do not count.
+				statics: chunk.statics.map((text, at) =>
+					chunk.slots.some((slot) => slot.kind === 'repeat' && slot.staticIndex === at)
+						? text.replace(/<!--markless-slot:\d+-->$/, '')
+						: text,
+				),
 				slots: chunk.slots.flatMap((slot): SemanticMarkupSlot[] =>
 					slot.kind === 'repeat'
 						? []
