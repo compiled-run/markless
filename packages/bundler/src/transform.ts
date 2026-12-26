@@ -728,6 +728,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 		holdsShared,
 		payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 		hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
+		handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 		rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 		rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
 		rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
@@ -902,6 +903,7 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 							holdsShared,
 							payloadView: containerScopedResumeView(compiled.payloadScripts.view),
 							hasIdleEvents: compiled.moduleGraphInterface.idleRecords === true,
+							handlesEdits: compiled.moduleGraphInterface.editRecords === true,
 							rendersOverlay: compiled.moduleGraphInterface.overlayRecords === true,
 							rendersBehaviors: compiled.moduleGraphInterface.behaviorRecords === true,
 							rendersRowBehaviors: compiled.moduleGraphInterface.rowBehaviors === true,
@@ -1141,8 +1143,8 @@ export async function transformTsrxModuleWithPrerenderWakeClosure(
 					hasComputedState: compiled.payloadScripts.state.computed.length > 0,
 					rosterDerivation,
 					asyncPlanes,
-					// A child that knows a definition installs the code itself, and is imported before its parent runs.
-					holdsShared: knowsShared,
+					// A page drawn in the browser builds its graph before a child that knows the definition has loaded; a served page's resume module installs the code.
+					holdsShared: input.directCsr === true ? holdsShared : knowsShared,
 					hasOverlayMarks: compiled.runtimeDemandMap.payloadRecords.some(
 						(record) => record.kind === 'overlay',
 					),

@@ -353,14 +353,13 @@ export function marklessRowComponentMint(
 																rowIndex: from?.[1] ?? rowIndex,
 																outer: from?.[2],
 															}),
-													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow), (still) => {
+													(before) => marklessThen(before && from && !moved && withoutArms?.(rowInput, from, liveRow, before, after, rowWrites), (still) => {
 														rendered.set(rowKey, [itemCopy(item), rowIndex, itemCopy(outer)]);
-														const [was, now, shown] = still || [before, after];
 														const writes =
-															!unregistered && was && (moved ? [] : rowWrites(rowGraph, parent, repeat, was, now, liveRow, shown));
+															!unregistered && before && (moved ? [] : still ? still[1] : rowWrites(rowGraph, parent, repeat, before, after, liveRow));
 														if (writes) {
 															wait(undefined);
-															return marklessThen(followRowItem(rowInput, now, from?.[0]), (write) => {
+															return marklessThen(followRowItem(rowInput, still ? still[0] : after, from?.[0]), (write) => {
 																uncommittedOf(live).kept.set(liveRow, { from, writes: write ? [...writes, write] : writes });
 															});
 														}
@@ -539,15 +538,15 @@ type ComponentRowInput = {
 	readonly renders?: (owner: PrerenderDataSurface) => PrerenderDataSurface;
 };
 
-/** A row's old and new render without the arms that are drawn by themselves, and the nodes those arms show now. */
+/** A row's new render without the @if content that changes by itself, and what brings the rest of the row to it, if anything does. */
 export type RowWithoutArms = (
 	input: ComponentRowInput,
 	from: RenderedFrom,
 	live: ResumeRowRoot,
-) => Awaitable<
-	| readonly [before: RenderedComponentRow, after: RenderedComponentRow, shown: ReadonlyArray<ResumeDomNode>]
-	| undefined
->;
+	before: RenderedComponentRow,
+	after: RenderedComponentRow,
+	writesOf: typeof rowWrites,
+) => Awaitable<readonly [after: RenderedComponentRow, writes: ReturnType<typeof rowWrites>] | undefined>;
 
 // A wrapper slot that reads page state is answered by the owning component's reader, as a template row's is.
 function wrapperSlotReader(
@@ -575,6 +574,8 @@ function wrapperSlotValues(
 }
 
 type RenderedComponentRow = {
+	/** The markup already parsed, without what the comparison leaves out. */
+	readonly nodes?: ReadonlyArray<ResumeDomNode>;
 	readonly rowSegment: string;
 	readonly rendered: {
 		readonly html: string;
@@ -836,7 +837,7 @@ function rowWrites(
 ): Array<() => void> | undefined {
 	if (before.rendered.html === after.rendered.html) return [];
 	const parsed = (render: RenderedComponentRow) => {
-		const nodes = parseRowNodes(parent, repeat, render.rendered.html);
+		const nodes = render.nodes ?? parseRowNodes(parent, repeat, render.rendered.html);
 		const elements = rowElements(nodes);
 		return {
 			nodes,
@@ -874,18 +875,17 @@ function rowWrites(
 		(node, name) => !!own.get(node)?.size && (name === undefined || own.get(node)!.has(name)),
 		writes,
 	);
-	return rebuilds || (writes.length > 0 && !sameRecords(graph, before, after)) ? undefined : writes;
+	return rebuilds || (writes.length > 0 && !sameRecords(propCell, before, after)) ? undefined : writes;
 }
 
 // Whether everything the row registers beside its markup is the same for both items, but for the prop cell a kept row follows.
 function sameRecords(
-	graph: RuntimeGraph,
+	followed: ReturnType<typeof rowPropCell>,
 	before: RenderedComponentRow,
 	after: RenderedComponentRow,
 ): boolean {
-	const followed = rowPropCell(graph, after)?.graphNodeId;
 	const records = ({ rendered: { state, view } }: RenderedComponentRow) => [
-		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed),
+		state.cells.filter(({ graphNodeId }) => graphNodeId !== followed?.graphNodeId),
 		// Its locators name the hosts of the arm it shows, so two arms of one shape still differ.
 		view,
 	];

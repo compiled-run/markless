@@ -64,6 +64,8 @@ export type ResumeBranchArmEntry = {
 	start?: ResumeDomComment;
 	end?: ResumeDomComment;
 	readonly listeners: Set<() => void>;
+	/** Keeps the items an arm being prepared was drawn from; the returned call hands them to the rows it is about to show. */
+	hold?: (arm: number | undefined) => () => void;
 };
 // A browser event, or one the runtime makes itself, which has a type, a target and little else. Absent `bubbles` means bubbling.
 export type ResumeDomEvent = Partial<
