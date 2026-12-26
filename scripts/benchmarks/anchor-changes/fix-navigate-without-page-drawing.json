@@ -1,0 +1,15 @@
+{
+	"changes": [
+		{
+			"surface": "build-scale",
+			"path": [
+				"budgets",
+				"clientModules",
+				"value"
+			],
+			"delta": 1,
+			"reason": "The router's client entry reads the page-swapping code from its own small file, packages/router/src/client.ts, so navigate() no longer brings it. One module per app, none per page, and it adds no code of its own.",
+			"date": "2026-12-26"
+		}
+	]
+}

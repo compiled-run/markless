@@ -671,7 +671,7 @@ export type SemanticGraphBinding = {
 	readonly functionSource?: string;
 	/** Computed only: an offset in the source whose scope the names in `functionSource` resolve from; its own name when it has one. */
 	readonly writtenAt?: number;
-	/** A `shared()` computed only: names its function reads that are declared in the factory around it. */
+	/** Inside `shared()` only: names a computed's function or a state's start value reads that are declared in the factory around it. */
 	readonly factoryLocals?: ReadonlyArray<string>;
 	/** Published shared() values only: the page asks its own address for this one after a save. */
 	readonly asksPage?: true;
@@ -3276,6 +3276,8 @@ export type BoundSymbolResolverRow = {
 	>;
 	// The base symbol reads or writes a page-space node (`shared:`, `storage:`), which no instance path qualifies.
 	readonly touchesPageSpaceGraph?: true;
+	// The base symbol reads element() handles: its component's own, or only those of a widget.
+	readonly readsElementHandle?: 'own' | 'shared';
 	// An attach behavior: its result is its cleanup, so nothing waits for the callbacks it runs.
 	readonly behavior?: true;
 	readonly componentEdgePath: ReadonlyArray<string>;
@@ -3503,6 +3505,8 @@ export type ExtractedCaptureSymbol = {
 	// storage slot). A composing module that instance-scopes it must ask the
 	// runtime which space an id belongs to instead of prefixing the path.
 	readonly touchesPageSpaceGraph?: true;
+	/** Whose element() handles the symbol reads. For its component's own, a composer has to say which instance it runs in; a widget's are named by the widget. */
+	readonly readsElementHandle?: 'own' | 'shared';
 	/** A handler or callback in a keyed row of its own component: its event brings that row's item, and no item of a row around the component. */
 	readonly inOwnRow?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
