@@ -382,6 +382,12 @@ A router or bundler test builds its app through `buildFixture` (`packages/router
 
 `scripts/ci/tsui-only.mjs`, in the same job, fails when the repository tracks a `.tsrx` file, when a `package.json` lists an `@tsrx` package (an `npm:` alias counts), when the root lockfile installs one, or when a module imports or re-exports either, by the yuku project graph. The Octane and Ripple benchmark apps are other frameworks' own and stay as they are. A string, a comment or a licence notice that names the old packages is allowed.
 
+### No Node and no loose types in `packages/*/src`
+
+`scripts/ci/source-rules.mjs`, in the `agent-files` job, holds `packages/*/src` (and `packages/headless/*/src`, tests left out) to "No dependence on Node" and "Strict types" in `.ruler/AGENTS.md`. It reads the yuku project graph, not text. A Node use is an import of a Node module in any form (static, dynamic, `require`, a type, a re-export, `fs` as well as `node:fs`), a use of the host's own `process`, `Buffer`, `__dirname` or `__filename`, or a plugin's `this.fs`; a parameter or variable of the same name does not count. The loose types are `any`, `as unknown as` and the open shape, written `[key: string]: unknown` or `Record<string, unknown>`; one with a reason on its line still counts. An open shape is right for data that really comes from outside, so that number has to go down, not to zero. `packages/cli/src` is `create-markless`, which may use Node; its types are checked like the rest.
+
+The check compares every changed file with the same file at the base (the merge's first parent in a pull request, the queue's base in the merge queue, on your machine the newest commit of main the change is built on, which for a merge of main that waits for its commit is that main) and fails when it has more of one kind than it had, or uses a Node module or global it did not use. A renamed file counts as the same file, however many files move at once. A new file starts at zero, but may hold what the same change took out of other files, so splitting a file is fine. There is no list to keep up to date: a file that got better can never go back. `HOST_FILE` in `scripts/ci/source-rules.ts` names the one file that may use the host's own features to make a build faster. The job's summary shows what is left in total, and `--json` prints every finding with its line.
+
 ### Build warnings
 
 The `build-warnings` job (`pnpm build-warnings:guard`, `scripts/ci/build-warnings.mjs`) builds the docs site and the demo apps and fails on any line a build prints to stderr; `packages/cli/test/starter-build.test.ts` holds every starter's `vp build` to the same rule. Bundler, Vite, Nitro and Node warnings all go to stderr. Rolldown's `[PLUGIN_TIMINGS]` report is the one block it skips: it reports how long plugin callbacks took, not a defect. Each `ALLOWED_WARNINGS` entry names one build and the one-line reason its warning stays. There is no entry today: the docs site's chunk-size warning is gone because the bundler cuts a navigation or deferred pack at Vite's `chunkSizeWarningLimit`, and a constant slice bigger than that loads as its parts. Fix a warning where it starts; do not silence it with `/* @vite-ignore */`, a raised `chunkSizeWarningLimit` or a disabled Rolldown check unless that line can be written.
@@ -394,7 +400,7 @@ Changes to `.github/workflows/*.yml` go through a PR, never straight to `main`. 
 
 - `node scripts/ci/check-workflow.mjs .github/workflows/ci.yml` (runs in `typecheck`).
 - `pnpm ci:local --list` still exits 0 (a new job needs a local policy entry).
-- Every `uses:` action version exists. The screen-reader workflow has never been green because `guidepup/setup-action@v3` does not exist; a PR run of that workflow would have shown it on day one.
+- Every `uses:` action version exists. From 2026-08-21 to 2026-09-25 the screen-reader workflow pinned `guidepup/setup-action@v3`, which does not exist, and no run of it could pass; a PR run of that workflow would have shown it on day one.
 - A job that runs tests which launch browsers installs them. The current red `unit` job is this mistake.
 - External clones used by CI (`js-framework-benchmark`) are pinned to a commit, so upstream changes cannot turn CI red overnight.
 
@@ -467,6 +473,8 @@ A job for a self-hosted label waits up to 24 hours for a runner, so a dead mini 
 ### Screen readers
 
 `screen-reader.yml` has three lanes. Pull requests that can change what is heard run only the virtual reader (`virtual`, Linux, every family split across three jobs; it was one job per family until 2026-10-28, 44 jobs a pull request that spent 33 s of each 55 s on install and type-check). NVDA (Windows) and VoiceOver (macOS) read `main` every night and on dispatch, and the release cut reports the newest nightly run it contains without waiting on it (section 8, step 1). On 2026-10-26 the two real readers ran 2,644 jobs on pull requests in one day, about 37,000 Windows and macOS runner-minutes, over 40% of everything the org ran, and every other workflow's jobs queued behind them. To hear a branch with the real readers before it merges, run `gh workflow run screen-reader.yml --ref <branch>`.
+
+Until 2026-11-18 the `nvda` lane read nothing: the gallery failed to build on Windows (`Failed to load url /D:/a/...`, fixed by #803), so every `nvda` job skipped its read and passed on the drivability smoke. A green `nvda` job whose read step is `skipped` is that fallback, not a read.
 
 ### The VoiceOver lane (parked)
 

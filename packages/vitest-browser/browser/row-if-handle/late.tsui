@@ -1,0 +1,13 @@
+import { state } from '@markless/core';
+import List, { type Step } from './list.tsui';
+
+export default function Late() @{
+	let steps = state<readonly Step[]>([]);
+
+	<main>
+		<button type="button" onClick={() => (steps = [{ id: 'a', isNote: true }, { id: 'b', isNote: true }])}>Add</button>
+		@if (steps.length > 0) {
+			<List steps={steps} />
+		}
+	</main>
+}
