@@ -1295,6 +1295,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   for lane in unit browser boxes-bundler boxes-router boxes-music-player boxes-music-player-ssr website-boxes perf-guards demo-boxes build-scale build-warnings receipts; do echo ok > "$lane-completed.txt"; done
+                  echo 'unit=success unit-budget=success' > unit-completed.txt
                   names=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${{ needs.lanes.outputs.queue_run }}/artifacts?per_page=100" --jq '[.artifacts[].name] | join(" ")')
                   echo "artifacts=$names" >> "$GITHUB_OUTPUT"
 
@@ -1486,11 +1487,18 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: node scripts/ci/unit-budget.mjs main --out "$RUNNER_TEMP/unit-budget-main"
 
+            # Each shard looks the marker up for itself, so another run's marker can appear between two of them. Read once, after all of them.
+            - name: Read the unit lane's green marker, for shards that skipped on it
+              uses: actions/cache/restore@v4
+              with:
+                  key: ${{ needs.unit.outputs.key }}
+                  path: unit-completed.txt
+
             - name: Check the unit shards against their CPU and memory budget
               run: |
                   changed=()
                   if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt"); fi
-                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" "${changed[@]}"
+                  node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" --marker unit-completed.txt "${changed[@]}"
 
     save-lane-markers:
         needs: [unit, unit-budget, browser, website-boxes]
@@ -1500,7 +1508,7 @@ jobs:
         steps:
             - name: Mark the unit lane complete
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'
-              run: echo ok > unit-completed.txt
+              run: echo 'unit=${{ needs.unit.result }} unit-budget=${{ needs.unit-budget.result }}' > unit-completed.txt
 
             - name: Save the unit lane marker
               if: needs.unit.outputs.run == 'true' && needs.unit.result == 'success' && needs.unit-budget.result == 'success'
