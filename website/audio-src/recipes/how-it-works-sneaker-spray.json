@@ -1,0 +1,40 @@
+{
+	"event": "how-it-works-sneaker-spray",
+	"range": [
+		400,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A finger presses a spray can's nozzle: the valve opens and paint hisses out in one short burst (wolfdoctor, Spray Paint), about 550 ms",
+			"vary": {
+				"pitch": 0.06,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/555112.mp3@780+600"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 160
+						}
+					],
+					"env": {
+						"attack": 3,
+						"hold": 300,
+						"decay": 260
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 30
+			}
+		}
+	]
+}

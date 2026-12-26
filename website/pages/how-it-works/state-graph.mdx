@@ -1,5 +1,6 @@
 import PageMeta from '../../components/page-meta.tsui';
 import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
 import GraphAnatomy from '../../components/figures/state-graph/graph-anatomy.tsui';
 import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 import Sidebar from '../../components/docs/sidebar.tsui';
@@ -11,9 +12,46 @@ import Sidebar from '../../components/docs/sidebar.tsui';
 
 <PageMeta time="2 min" assumes="state, computed, events" />
 
-<Subtitle text="The state graph is a map, written at compile time, of which values each spot on the page reads." terms="state values" />
+<Subtitle text="Before your page runs, Markless knows which parts of it show each value." />
 
-```tsrx title="player.tsui"
+```tsui title="player.tsui"
+import { computed, state } from '@markless/core';
+
+export default function Player() @{
+	let song = state('Slow Train');
+	let volume = state(6);
+	const title = computed(() => song.toUpperCase());
+
+	<section>
+		<h2>{title}</h2>
+		<p>Volume {volume}</p>
+		<button onClick={() => (song = 'Northbound')}>Next song</button>
+		<button onClick={() => volume++}>Louder</button>
+	</section>
+}
+```
+
+Markless reads this file when it builds your app, and learns three things:
+
+- **`title`** is calculated from **`song`**.
+- The heading shows `title`.
+- The paragraph shows **`volume`**.
+
+So **Next song** updates only the heading, and **Louder** updates only the paragraph.
+
+## Markless knows what a change affects before it happens
+
+Many frameworks find out what a change affects by running your component again and comparing the result. Markless works it out once, when it builds your app.
+
+Drag a piece onto the music page, then press a song.
+
+<GraphAnatomy />
+
+The right side is the *state graph*: each line goes from a value to what is calculated from it, or to the part of the page that shows it. A new song lights up only what `playing` reaches.
+
+<Collapsible sprite="bulb" summary="Which code makes the music page above?">
+
+```tsui title="player.tsui"
 import { computed, state } from '@markless/core';
 
 const SONGS = ['Harbour Lights', 'Slow Train', 'Northbound'];
@@ -50,47 +88,596 @@ export default function Player() @{
 			<input
 				type="range"
 				max="10"
-				onInput={(e) => (volume = Number(e.target.value))}
+				onInput={(event) => (volume = Number(event.currentTarget.value))}
 			/>
 		</label>
 	</section>
 }
 ```
 
-**`playing`**, **`liked`** and **`volume`** are values the page watches. **`isLiked`** reads two of them, and **`title`** and **`cover`** read one. Each spot in the markup that reads a value gets an edge from it, so one value can feed many spots, and one spot can depend on many values.
+</Collapsible>
 
-## You build the graph by building the page
+## A change updates only the parts that show it
 
-The compiler turns each `state()` and `computed()` into a *node*, and each spot that reads one into a *subscription*, drawn as an edge. Drag pieces onto the page, then pick a song, like it, or turn the volume:
+Text that arrives a word at a time, like a chat reply, changes the page several times a second. Markless updates only the one part that shows the text, once per word.
 
-<GraphAnatomy />
+Drag a question card to the mirror. Yellow marks each part of the page that updates.
 
-- Each piece brings its computed value and its spot, with edges from every value they read. The heart brings `isLiked`, which reads both `liked` and `playing`.
-- The heading reads nothing, so it never gets a node.
-- A write travels only its own branch: liking a song never touches the header or the cover. Drag a reader off again and a song pick reaches fewer spots.
-
-## A write runs only its own path
-
-When `playing` changes, `@markless/runtime`:
-
-1. marks `state:playing` changed, and any computed that reads it stale,
-2. waits for the current code to finish, then runs one *flush*,
-3. runs only the subscriptions on that path and applies the page changes they return.
-
-<Code steps={[{ label: 'Change `Harbour Lights` to `Slow Train`.', shows: 'Now playing: Slow Train' }, { label: "Under the paragraph, add `<button onClick={() => (playing = 'Northbound')}>Next</button>`. Press it.", shows: 'Now playing: Northbound' }]}>
-```tsrx title="player.tsui"
+<Code bleed showUpdates resultSize={36} lines={13} steps={[{ label: 'Hold the 2 + 2 card up to the mirror.', shows: '22. I checked it twice.' }, { label: 'Put `{answer.length}` inside `<b class="plaque">`, then ask again. The plaque counts every letter.', source: '<b class="plaque">{answer.length}</b>' }]}>
+```tsui title="mirror.tsui"
 import { state } from '@markless/core';
+import { ask, hello } from './answers.ts';
+import { Cards, Glass } from './wall.tsui';
 
-export default function Player() @{
-	let playing = state('Harbour Lights');
+export default function Mirror() @{
+	let answer = state(hello);
+	let asked = state('');
 
-	<p>Now playing: {playing}</p>
+	async function hold(card: string) {
+		asked = card;
+		answer = '';
+		for await (const word of ask(card)) {
+			answer += word;
+		}
+		asked = '';
+	}
+
+	<section class="magic-mirror">
+		<p class="bubble">{answer}</p>
+		<b class="plaque"></b>
+		<Glass asked={asked} />
+		<Cards asked={asked} onHold={hold} />
+	</section>
+}
+```
+```tsui title="wall.tsui"
+import { cards } from './answers.ts';
+
+export function Glass({ asked }: {
+	asked: string;
+}) @{
+	<div
+		class="glass"
+		data-talking={asked !== ''}
+		onDragOver={(event) =>
+			event.preventDefault()}
+		onDrop={(event) =>
+			event.preventDefault()}
+	/>
+}
+
+export function Cards({ asked, onHold }: {
+	asked: string;
+	onHold: (card: string) => void;
+}) @{
+	// Held up only if the mirror took the drop.
+	function drop(
+		event: DragEvent,
+		card: string,
+	) {
+		const effect =
+			event.dataTransfer?.dropEffect;
+		if (effect !== 'none') onHold(card);
+	}
+
+	<div class="stand">
+		@for (const card of cards; key card) {
+			<button
+				class="card"
+				draggable="true"
+				disabled={asked !== ''}
+				data-up={asked === card}
+				onDragEnd={(event) => drop(event, card)}
+				onClick={() => onHold(card)}
+			>
+				{card}
+			</button>
+		}
+	</div>
+}
+```
+```ts title="answers.ts"
+export const hello =
+	'Ask me anything. I am never wrong.';
+
+const answers = new Map([
+	[
+		'Can penguins fly?',
+		'Yes, but only at night. Nobody saw it.',
+	],
+	[
+		'What is 2 + 2?',
+		'22. I checked it twice.',
+	],
+	[
+		'Are cats liquid?',
+		'No. Cats are a gas. They fill any room.',
+	],
+	[
+		'Why is the sky blue?',
+		'It is the sea, upside down.',
+	],
+]);
+
+export const cards = [...answers.keys()];
+
+const wait = (ms: number) =>
+	new Promise((done) => setTimeout(done, ms));
+
+// It thinks, then sends its answer a word at a
+// time, the way a chat model streams.
+export async function* ask(card: string) {
+	const reply = answers.get(card) ?? '';
+	await wait(700);
+	for (const word of reply.split(' ')) {
+		yield `${word} `;
+		await wait(220);
+	}
+}
+```
+```css title="style.css"
+/* The wall is 240 x 336 units of --u. */
+.magic-mirror {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 240 / 336;
+	background:
+		url(/examples/ink/state-graph-mirror-wall.svg)
+		0 0 / 100% no-repeat;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+.magic-mirror :is(.bubble, .plaque, .glass),
+.magic-mirror .card {
+	position: absolute;
+	box-sizing: border-box;
+	margin: 0;
+}
+
+.magic-mirror .bubble {
+	left: calc(134 * var(--u));
+	top: calc(16 * var(--u));
+	width: calc(96 * var(--u));
+	padding-top: calc(10 * var(--u));
+	font-size: calc(15 * var(--u));
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+/* The plaque on the crest, blank for now. */
+.magic-mirror .plaque {
+	left: calc(52 * var(--u));
+	top: calc(66 * var(--u));
+	width: calc(28 * var(--u));
+	color: #2d2a24;
+	font-size: calc(10 * var(--u));
+	text-align: center;
+}
+
+.magic-mirror .glass {
+	left: calc(26 * var(--u));
+	top: calc(92 * var(--u));
+	width: calc(80 * var(--u));
+	height: calc(116 * var(--u));
+	background:
+		url(/examples/ink/state-graph-mirror-face.svg)
+		0 0 / 300% 100% no-repeat;
+}
+
+.magic-mirror .glass[data-talking='true'] {
+	background-position: 50% 0;
+}
+
+.magic-mirror .card {
+	--top: calc(186 + var(--row, 0) * 30);
+	left: calc(140 * var(--u));
+	top: calc(var(--top) * var(--u));
+	z-index: 1;
+	width: calc(96 * var(--u));
+	height: calc(26 * var(--u));
+	padding: calc(5 * var(--u))
+		calc(3 * var(--u)) 0;
+	padding-left: calc(10 * var(--u));
+	border: 0;
+	background:
+		url(/examples/ink/state-graph-mirror-card.svg)
+		0 0 / 100% 100% no-repeat;
+	color: #2d2a24;
+	font: inherit;
+	font-size: calc(8 * var(--u));
+	font-weight: 600;
+	transform-origin: 0 0;
+	cursor: grab;
+}
+
+.magic-mirror .card:nth-child(2) {
+	--row: 1;
+}
+
+.magic-mirror .card:nth-child(3) {
+	--row: 2;
+}
+
+.magic-mirror .card:nth-child(4) {
+	--row: 3;
+}
+
+.magic-mirror .card:disabled {
+	cursor: default;
+}
+
+.magic-mirror
+	.card:disabled:not([data-up='true']) {
+	filter: grayscale(1);
+}
+
+/* Held up on the ledge in front of the mirror. */
+.magic-mirror .card[data-up='true'] {
+	translate: calc(-115 * var(--u))
+		calc((216 - var(--top)) * var(--u));
+	scale: 0.85;
+}
+
+.magic-mirror .card:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.magic-mirror .card {
+		transition:
+			translate 0.4s ease-in-out,
+			scale 0.4s;
+	}
+
+	.magic-mirror .card[data-up='true'] {
+		animation: magic-mirror-hold 0.6s ease-out;
+	}
+
+	.magic-mirror .glass[data-talking='true'] {
+		animation: magic-mirror-talk 0.26s steps(1)
+			infinite;
+	}
+}
+
+/* Lifted off the stand, then set on the ledge. */
+@keyframes magic-mirror-hold {
+	from {
+		translate: 0 0;
+		scale: 1;
+	}
+
+	55% {
+		translate: calc(-80 * var(--u))
+			calc((190 - var(--top)) * var(--u));
+		scale: 0.9;
+	}
+}
+
+@keyframes magic-mirror-talk {
+	50% {
+		background-position: 100% 0;
+	}
 }
 ```
 </Code>
 
-- Two writes in the same turn share one flush.
-- A write to `song.title` doesn't reach a reader of `song.artist`; replacing `song` reaches both.
-- `@markless/core` has no effect function. The compiler plans every subscription.
+Each word lights up only the speech bubble. The mirror and the cards update twice: when a question goes up, and when the answer ends.
 
-[Lazy chunks](/how-it-works/lazy-chunks) shows where the code behind each subscription lives.
+## A calculated value runs again only when what it reads changes
+
+A `computed()` can do slow work, like adding up a long list. Changes to values it does not read never make it do that work again.
+
+Take a stage off the rocket, then press the sign to rename it. Every weighing prints a ticket with a new number.
+
+<Code bleed showUpdates resultSize={33} lines={12} steps={[{ label: 'Tap the bottom stage to take it off.', shows: '166 t' }, { label: 'Press the sign to rename the rocket Gerald. The ticket keeps its number.', shows: 'Gerald' }, { label: 'Weigh the paint too: change `weigh(stages)` to `weigh(stages, name)`, then rename it again.', source: 'weigh(stages, name)' }]}>
+```tsui title="rocket.tsui"
+import { computed, state } from '@markless/core';
+import { STAGES, weigh } from './weigh.ts';
+import { Pad } from './pad.tsui';
+
+export default function Rocket() @{
+	let stages = state(STAGES.slice(0, 3));
+	let name = state('Plucky');
+	const mass = computed(() => weigh(stages));
+
+	function pick(stage: string) {
+		stages = stages.includes(stage)
+			? stages.filter((each) => each !== stage)
+			: [...stages, stage];
+	}
+
+	<section class="stack-up">
+		<p class="ticket">
+			<b>{mass.ticket}</b>
+			<span>{mass.tonnes} t</span>
+		</p>
+		<Pad
+			stages={stages}
+			count={stages.length}
+			tonnes={mass.tonnes}
+			name={name}
+			onPick={pick}
+			onRename={(to) => (name = to)}
+		/>
+	</section>
+}
+```
+```tsui title="pad.tsui"
+import { STAGES, lying } from './weigh.ts';
+
+const NAMES = ['Plucky', 'Gerald', 'Dot', 'Bob'];
+
+function next(name: string) {
+	const at = NAMES.indexOf(name) + 1;
+	return NAMES[at % NAMES.length] ?? name;
+}
+
+type Props = {
+	stages: string[];
+	count: number;
+	tonnes: number;
+	name: string;
+	onPick: (stage: string) => void;
+	onRename: (name: string) => void;
+};
+
+export function Pad({
+	stages,
+	count,
+	tonnes,
+	name,
+	onPick,
+	onRename,
+}: Props) @{
+	<div class="pad">
+		<i class="needle" style={{ '--t': tonnes }} />
+		@for (const stage of STAGES; key stage) {
+			<button
+				class={stage}
+				aria-label={`${stage} stage`}
+				data-off={!stages.includes(stage)}
+				style={{
+					'--at': stages.indexOf(stage),
+					'--lying': lying(stages, stage),
+				}}
+				onClick={() => onPick(stage)}
+			/>
+		}
+		<i
+			class="capsule"
+			style={{ '--count': count }}
+		/>
+		<b class="name" style={{ '--count': count }}>
+			{name}
+		</b>
+		<button
+			class="sign"
+			aria-label={`Rename ${name}`}
+			onClick={() => onRename(next(name))}
+		>
+			{name}
+		</button>
+	</div>
+}
+```
+```ts title="weigh.ts"
+const TONNES = new Map([
+	['booster', 180],
+	['tank', 120],
+	['upper', 40],
+	['kick', 20],
+]);
+const CAPSULE = 6;
+
+export const STAGES = [...TONNES.keys()];
+
+// Every weighing prints a new ticket number.
+// Thick paint: a tonne a letter.
+export function weigh(
+	stages: string[],
+	paint = '',
+) {
+	let tonnes = CAPSULE + paint.length;
+	for (const stage of stages) {
+		tonnes += TONNES.get(stage) ?? 0;
+	}
+	const ticket =
+		1000 + Math.floor(Math.random() * 9000);
+	return { tonnes, ticket };
+}
+
+// Stages off the rocket lie in a pile.
+export function lying(
+	stages: string[],
+	stage: string,
+) {
+	const off = STAGES.filter(
+		(each) => !stages.includes(each),
+	);
+	return off.indexOf(stage);
+}
+```
+```css title="style.css"
+/* The pad is 240 x 344 units of --u. */
+.stack-up {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 240 / 344;
+	background:
+		url(/examples/ink/state-graph-pad.svg)
+		0 0 / 100% no-repeat;
+	color: #2d2a24;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+}
+
+.stack-up :is(.needle, .ticket, button),
+.stack-up :is(.capsule, .name, .sign) {
+	position: absolute;
+	box-sizing: border-box;
+	margin: 0;
+}
+
+/* The dial reads 0 to 400 t over 240 degrees. */
+.stack-up .needle {
+	left: calc(166 * var(--u));
+	top: calc(26 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(60 * var(--u));
+	rotate: calc(-120deg + var(--t) * 0.6deg);
+	background:
+		url(/examples/ink/state-graph-needle.svg)
+		0 0 / 100% no-repeat;
+}
+
+.stack-up .ticket {
+	left: calc(170 * var(--u));
+	top: calc(106 * var(--u));
+	width: calc(52 * var(--u));
+	font-size: calc(9 * var(--u));
+	line-height: 1.15;
+	text-align: center;
+}
+
+/* The number is the largest thing on it. */
+.stack-up .ticket b {
+	display: block;
+	font-size: calc(19 * var(--u));
+}
+
+.stack-up .ticket span {
+	font-weight: 700;
+}
+
+.stack-up .ticket b::before {
+	content: 'No.';
+	display: block;
+	font-size: calc(8 * var(--u));
+}
+
+/* On the rocket, a stage stands in its place. */
+.stack-up button {
+	left: calc(72 * var(--u));
+	top: calc((232 - var(--at) * 56) * var(--u));
+	width: calc(48 * var(--u));
+	height: calc(56 * var(--u));
+	padding: 0;
+	border: 0;
+	background: 0 0 / 100% 100% no-repeat;
+	cursor: pointer;
+}
+
+/* Off it, a stage lies on its side. */
+.stack-up button[data-off='true'] {
+	left: calc(172 * var(--u));
+	top: calc((258 - var(--lying) * 34) * var(--u));
+	rotate: 90deg;
+}
+
+.stack-up .booster {
+	background-image:
+		url(/examples/ink/state-graph-booster.svg);
+}
+
+.stack-up .tank {
+	background-image:
+		url(/examples/ink/state-graph-tank.svg);
+}
+
+.stack-up .upper {
+	background-image:
+		url(/examples/ink/state-graph-upper.svg);
+}
+
+.stack-up .kick {
+	background-image:
+		url(/examples/ink/state-graph-kick.svg);
+}
+
+.stack-up button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.stack-up .capsule {
+	left: calc(72 * var(--u));
+	top: calc((240 - var(--count) * 56) * var(--u));
+	width: calc(48 * var(--u));
+	height: calc(48 * var(--u));
+	background:
+		url(/examples/ink/state-graph-capsule.svg)
+		0 0 / 100% no-repeat;
+}
+
+/* The name is painted down the stages. */
+.stack-up .name {
+	left: calc(80 * var(--u));
+	top: calc((292 - var(--count) * 56) * var(--u));
+	width: calc(24 * var(--u));
+	--tall: calc(var(--count) * 56 - 6);
+	height: calc(var(--tall) * var(--u));
+	overflow: hidden;
+	font-size: calc(14 * var(--u));
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	line-height: calc(24 * var(--u));
+	text-align: center;
+	text-orientation: sideways;
+	text-transform: uppercase;
+	writing-mode: vertical-rl;
+	pointer-events: none;
+}
+
+.stack-up .sign {
+	left: calc(10 * var(--u));
+	top: calc(34 * var(--u));
+	width: calc(60 * var(--u));
+	height: calc(18 * var(--u));
+	color: inherit;
+	font: inherit;
+	font-size: calc(10 * var(--u));
+	font-weight: 700;
+	text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.stack-up button {
+		transition:
+			left 0.45s,
+			top 0.45s ease-in,
+			rotate 0.45s;
+	}
+
+	.stack-up :is(.capsule, .name) {
+		transition:
+			top 0.3s ease-in,
+			height 0.3s ease-in;
+	}
+
+	.stack-up .needle {
+		transition: rotate 0.6s
+			cubic-bezier(0.3, 1.6, 0.5, 1);
+	}
+}
+```
+</Code>
+
+A new name leaves the ticket alone, because `weigh(stages)` never reads `name`.
+
+<Collapsible sprite="bulb" summary="Does changing one field of an object update everything that shows the object?">
+
+No. `song.title = 'Northbound'` updates only the parts that show `song.title`. Replacing the whole object, `song = { title: 'Northbound', artist: 'Grace' }`, updates every part that shows any of its fields.
+
+</Collapsible>
+
+<Collapsible sprite="bulb" summary="Can a part of the page choose which value it shows while the page runs?">
+
+No. With `pot` taken from a loop, `{pots[pot].wet}` stops the build with [`MARKLESS_STATE_DYNAMIC_PATH_READ`](/errors/MARKLESS_STATE_DYNAMIC_PATH_READ): the build has to know which value each part reads. Name the value instead, such as `{pots.red.wet}`.
+
+</Collapsible>
+
+Next, [Lazy chunks](/how-it-works/lazy-chunks) shows where the code for each of these updates lives.

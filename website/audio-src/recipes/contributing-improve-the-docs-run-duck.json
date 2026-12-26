@@ -1,0 +1,52 @@
+{
+	"event": "contributing-improve-the-docs-run-duck",
+	"range": [
+		300,
+		800
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A knee slide across gravel: the courier sliding under the washing line",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/504383.mp3@40+700",
+						"freesound/504383.mp3@40+700",
+						"freesound/504383.mp3@40+700"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								520,
+								0.6
+							],
+							[
+								700,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

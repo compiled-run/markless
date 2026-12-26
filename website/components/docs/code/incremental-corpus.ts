@@ -35,9 +35,9 @@ export const corpus: Block[] = mdxFiles(pages)
 	);
 
 // Element text: letters between a tag's `>` and a closing tag, with no markup or code in between.
-const TEXT_NODE = />([^<>{}@;=]*[A-Za-z][^<>{}@;=]*)<\//;
+const TEXT_NODE = /(?<!=)>([^<>{}@;=]*[A-Za-z][^<>{}@;=]*)<\//;
 // Element text that runs into a `{value}`, as in `Count {count}`.
-const TEXT_BEFORE_VALUE = />(\s*[A-Za-z][^<>{}@;=]*?)\s*\{/;
+const TEXT_BEFORE_VALUE = /(?<!=)>(\s*[A-Za-z][^<>{}@;=]*?)\s*\{/;
 const STRING_LITERAL = /'[^'\n]*'|"[^"\n]*"/g;
 const IMPORT_LINE = /^\s*(?:import\b|\}\s*from\b)/;
 // A lone lowercase word such as 'subtree' or 'button' is usually a keyword the compiler checks, not text.
@@ -47,7 +47,8 @@ const ELEMENT_PLACES = [
 	TEXT_NODE,
 	TEXT_BEFORE_VALUE,
 	/>()\s*\{[A-Za-z_][\w.]*\}/,
-	/<[a-z][a-z0-9]*()>/,
+	// Not a type argument such as `Set<string>`.
+	/(?<![\w.])<[a-z][a-z0-9]*()>/,
 ];
 
 export function editText(code: string): string | undefined {
@@ -56,6 +57,10 @@ export function editText(code: string): string | undefined {
 		const at = text.index + 1 + text[1]!.trimEnd().length;
 		return `${code.slice(0, at)} edited${code.slice(at)}`;
 	}
+	return editLiteral(code);
+}
+
+function editLiteral(code: string): string | undefined {
 	let lineStart = 0;
 	for (const line of code.split('\n')) {
 		if (!IMPORT_LINE.test(line))
@@ -100,7 +105,9 @@ function addElement(code: string): string | undefined {
 
 function editOther(file: CodeFile): string {
 	if (file.name.endsWith('.css')) return `${file.code}\n.incremental-edit { color: red; }\n`;
-	return editText(file.code) ?? `${file.code}\nexport const incrementalEdit = 1;\n`;
+	// A plain module has no markup text; `=> void) {` only looks like some.
+	const edited = file.name.endsWith('.tsui') ? editText(file.code) : editLiteral(file.code);
+	return edited ?? `${file.code}\nexport const incrementalEdit = 1;\n`;
 }
 
 export type Step = { readonly name: string; readonly files: readonly CodeFile[] };

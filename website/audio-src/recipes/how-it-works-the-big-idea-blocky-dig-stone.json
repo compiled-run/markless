@@ -1,0 +1,53 @@
+{
+	"event": "how-it-works-the-big-idea-blocky-dig-stone",
+	"range": [
+		150,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Dig stone or ore: a real pick on stone (Kenney impact sounds), then small stones scattering (TRP)",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactMining_000.ogg",
+						"impact/impactMining_003.ogg",
+						"impact/impactMining_004.ogg"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 60
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 160
+					}
+				},
+				{
+					"files": [
+						"freesound/574883.mp3@332+420",
+						"freesound/574883.mp3@332+420",
+						"freesound/574883.mp3@332+420"
+					],
+					"at": 60,
+					"gain": -9,
+					"env": {
+						"attack": 5,
+						"decay": 250
+					}
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 40
+			}
+		}
+	]
+}

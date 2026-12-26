@@ -1,0 +1,51 @@
+{
+	"event": "build-shared-twice-photo-slide",
+	"range": [
+		150,
+		400
+	],
+	"loudness": -4,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Next photo: a real short slide of one sheet of paper over another, about 230 ms, the photo moving along",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/464302.mp3@380+230",
+						"freesound/464302.mp3@500+230",
+						"freesound/464302.mp3@190+230"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.5
+							],
+							[
+								40,
+								1
+							],
+							[
+								200,
+								0.6
+							],
+							[
+								230,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

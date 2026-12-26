@@ -5,6 +5,7 @@ import { FOOTERS, managerOf, savedOnPage } from './managers.ts';
 import { choose, completesAt, cursorRow, describe, flip, focusRow, interrupt, ghostFor, labelOf, landed, MAX_NAME, MAX_TYPED, move, frontAt, type Run, screen, showsFooter, slipAt, START, submit, tabOf, typing, widthOf } from './model.ts';
 import { art } from './create.art.ts';
 import { recall, remember } from './history.ts';
+import { THINGS } from '../../docs/sound.ts';
 
 const FOOT = art.rows.at(-1)!.matrix;
 
@@ -89,6 +90,8 @@ export default function CreateAnatomy() @{
 		>
 			<input
 				class="line-in"
+				data-sound={THINGS.terminalKey}
+				data-sound-keys="any"
 				type="text"
 				aria-label={label}
 				maxlength={MAX_TYPED}

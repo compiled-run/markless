@@ -1,0 +1,240 @@
+{
+	"event": "curtain-rope",
+	"range": [
+		120,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rope tug: a real rope snatched taut, three different pulls, 210 to 235 ms; the grip's 260 ms tug as you pull the rope",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/802697.mp3@445+260",
+						"freesound/802697.mp3@2595+260",
+						"freesound/802697.mp3@1355+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								200,
+								0.6
+							],
+							[
+								260,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "b",
+			"says": "Drapes coming down: real heavy curtains pulled down, the fabric rush only, about 290 ms, for the house curtain dropping over 240 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/369195.mp3@395+300",
+						"freesound/369195.mp3@1300+300",
+						"freesound/369195.mp3@430+300"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.5
+							],
+							[
+								60,
+								1
+							],
+							[
+								240,
+								0.8
+							],
+							[
+								300,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "c",
+			"says": "Tug then drop: the real rope snatch, then the real drapes rushing down 40 ms later; the pull and the 240 ms fall as one motion, about 315 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/802697.mp3@445+160",
+						"freesound/802697.mp3@2595+160",
+						"freesound/802697.mp3@1355+160"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								120,
+								0.5
+							],
+							[
+								160,
+								0
+							]
+						]
+					},
+					"gain": -2
+				},
+				{
+					"files": [
+						"freesound/369195.mp3@395+280",
+						"freesound/369195.mp3@1300+280",
+						"freesound/369195.mp3@430+280"
+					],
+					"at": 40,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.4
+							],
+							[
+								60,
+								1
+							],
+							[
+								220,
+								0.8
+							],
+							[
+								280,
+								0
+							]
+						]
+					},
+					"gain": -3
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "d",
+			"says": "Pulley and hem: a real rope squeaking over a pulley for the 240 ms drop, then a soft real thud as the hem meets the stage, about 285 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/429215.mp3@10+240",
+						"freesound/429215.mp3@300+240",
+						"freesound/429215.mp3@400+240"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								20,
+								1
+							],
+							[
+								220,
+								0.8
+							],
+							[
+								245,
+								0
+							]
+						]
+					},
+					"gain": -4
+				},
+				{
+					"files": [
+						"impact/impactSoft_medium_000.ogg",
+						"impact/impactSoft_medium_002.ogg",
+						"impact/impactSoft_medium_003.ogg"
+					],
+					"at": 235,
+					"pitch": -2,
+					"env": {
+						"attack": 0.5,
+						"decay": 120
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

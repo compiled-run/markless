@@ -1,0 +1,53 @@
+{
+	"event": "how-it-works-the-big-idea-blocky-dig-dirt",
+	"range": [
+		200,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Dig grass or dirt: a real handful of earth thrown down (The_Sean_), then sand sliding off a shovel (XfiXy8) as the crumbs fall",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/340307.mp3@380+260",
+						"freesound/340307.mp3@380+260",
+						"freesound/340307.mp3@380+260"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 1,
+						"decay": 200
+					}
+				},
+				{
+					"files": [
+						"freesound/467301.mp3@1500+400",
+						"freesound/467301.mp3@1500+400",
+						"freesound/467301.mp3@1500+400"
+					],
+					"at": 70,
+					"gain": -8,
+					"env": {
+						"attack": 20,
+						"decay": 250
+					}
+				}
+			],
+			"bus": {
+				"tail": -48,
+				"fade": 40
+			}
+		}
+	]
+}

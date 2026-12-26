@@ -1,0 +1,351 @@
+{
+	"event": "claw-drop",
+	"range": [
+		100,
+		900
+	],
+	"takes": [
+		{
+			"take": "e",
+			"says": "Motor down, soft bump: 290 ms of a real small geared motor, a little slowed, for the claw's descent (claw-grab keyframes, 0 to 43% of 0.7 s), then a soft plush bump as it lands on the toy at 300 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/568479.mp3@160+330",
+						"freesound/568479.mp3@500+330",
+						"freesound/568479.mp3@900+330"
+					],
+					"pitch": -3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						},
+						{
+							"type": "lowpass",
+							"freq": 5000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								15,
+								0.8
+							],
+							[
+								270,
+								0.65
+							],
+							[
+								300,
+								0.15
+							],
+							[
+								330,
+								0
+							]
+						]
+					},
+					"gain": -9
+				},
+				{
+					"files": [
+						"impact/impactSoft_medium_001.ogg",
+						"impact/impactSoft_medium_003.ogg",
+						"impact/impactSoft_medium_004.ogg"
+					],
+					"at": 300,
+					"pitch": 2,
+					"env": {
+						"attack": 0.5,
+						"decay": 140
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "f",
+			"says": "Clunk only: one real mechanical clamp clunk, about 130 ms, no motor. Fire it when the claw reaches the toy, 300 ms after Drop",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/123253.mp3@2425+170",
+						"freesound/123253.mp3@2873+170",
+						"freesound/123253.mp3@2518+130"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 150
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "g",
+			"says": "Ratchet winch: a real ratchet slowed a fifth so its four clicks step down over the 300 ms descent, then a soft plastic tap as the claw meets the toy",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/437230.mp3@0+235",
+						"freesound/193058.mp3@75+230",
+						"freesound/437230.mp3@0+235"
+					],
+					"pitch": -7,
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 4500
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								280,
+								0.6
+							],
+							[
+								310,
+								0
+							]
+						]
+					},
+					"gain": -5
+				},
+				{
+					"files": [
+						"impact/impactSoft_medium_000.ogg",
+						"impact/impactSoft_medium_002.ogg",
+						"impact/impactSoft_medium_004.ogg"
+					],
+					"at": 305,
+					"pitch": 4,
+					"env": {
+						"attack": 0.5,
+						"decay": 110
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "h",
+			"says": "One real machine: the motor whine of a mechanical clamp recording for the 300 ms descent, then the same machine's own clunk at 300 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/123253.mp3@700+320",
+						"freesound/123253.mp3@1300+320",
+						"freesound/123253.mp3@1900+320"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								25,
+								0.8
+							],
+							[
+								285,
+								0.7
+							],
+							[
+								320,
+								0
+							]
+						]
+					},
+					"gain": -7
+				},
+				{
+					"files": [
+						"freesound/123253.mp3@2425+170",
+						"freesound/123253.mp3@2873+170",
+						"freesound/123253.mp3@2518+130"
+					],
+					"at": 300,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 20,
+						"decay": 150
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		},
+		{
+			"take": "i",
+			"says": "Down, grab, up: take e's real motor for the 300 ms descent and its soft plush bump as the claw meets the toy, then the same motor pitched up a tone from 400 to 700 ms as the claw lifts the toy (claw-grab keyframes 57% to 100% of 0.7 s)",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/568479.mp3@160+330",
+						"freesound/568479.mp3@500+330",
+						"freesound/568479.mp3@900+330"
+					],
+					"pitch": -3,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						},
+						{
+							"type": "lowpass",
+							"freq": 5000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								15,
+								0.8
+							],
+							[
+								270,
+								0.65
+							],
+							[
+								300,
+								0.15
+							],
+							[
+								330,
+								0
+							]
+						]
+					},
+					"gain": -9
+				},
+				{
+					"files": [
+						"impact/impactSoft_medium_001.ogg",
+						"impact/impactSoft_medium_003.ogg",
+						"impact/impactSoft_medium_004.ogg"
+					],
+					"at": 300,
+					"pitch": 2,
+					"env": {
+						"attack": 0.5,
+						"decay": 140
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/568479.mp3@300+310",
+						"freesound/568479.mp3@700+310",
+						"freesound/568479.mp3@1100+310"
+					],
+					"at": 400,
+					"pitch": -1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						},
+						{
+							"type": "lowpass",
+							"freq": 5000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0
+							],
+							[
+								25,
+								0.8
+							],
+							[
+								270,
+								0.6
+							],
+							[
+								310,
+								0
+							]
+						]
+					},
+					"gain": -10
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

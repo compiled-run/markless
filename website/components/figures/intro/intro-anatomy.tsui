@@ -457,6 +457,20 @@ export default function IntroAnatomy() @{
 				}
 			}
 
+			/* Safari measures dashes on a letter after its transform, so the outline cannot be drawn on there; each letter fades in on the same beat. */
+			@supports (font: -apple-system-body) {
+				.write {
+					stroke-dasharray: none;
+					animation-name: write-in-plain;
+				}
+			}
+
+			@keyframes write-in-plain {
+				from {
+					opacity: 0;
+				}
+			}
+
 			@keyframes seen {
 				to {
 					--seen: 1;
@@ -466,7 +480,12 @@ export default function IntroAnatomy() @{
 			@keyframes write-in {
 				from {
 					stroke-dashoffset: 40;
+					stroke-opacity: 0;
 					fill-opacity: 0;
+				}
+
+				1% {
+					stroke-opacity: 1;
 				}
 
 				60% {

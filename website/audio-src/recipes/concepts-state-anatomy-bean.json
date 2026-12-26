@@ -1,0 +1,57 @@
+{
+	"event": "concepts-state-anatomy-bean",
+	"range": [
+		30,
+		200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A bean lands in the jar: a tiny Kenney wood tick pitched up an octave for the bean, over a quiet Kenney light glass tap pitched up for the jar, about 100 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_light_000.ogg",
+						"impact/impactWood_light_002.ogg",
+						"impact/impactWood_light_004.ogg"
+					],
+					"pitch": 12,
+					"trim": [
+						0,
+						90
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 70
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"impact/impactGlass_light_000.ogg",
+						"impact/impactGlass_light_001.ogg",
+						"impact/impactGlass_light_004.ogg"
+					],
+					"pitch": 5,
+					"trim": [
+						0,
+						160
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 140
+					},
+					"gain": -12
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

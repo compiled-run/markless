@@ -1,6 +1,5 @@
 import { box } from '@async/witness';
 import { chromium, expect, type Frame, type Locator, type Page } from '@playwright/test';
-import type { Plugin } from 'vite';
 import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const HAND = `import { state } from '@markless/core';
@@ -29,15 +28,6 @@ export default function Hand() @{
 }
 `;
 
-// A package Vite finds this late is bundled again, and the page reloads under the reader unless the site named it up front.
-const slowMachine: Plugin = {
-	name: 'slow-machine',
-	enforce: 'pre',
-	async resolveId(source) {
-		if (source === '@markless/yuku/yuku/utils') await new Promise((done) => setTimeout(done, 1_000));
-	},
-};
-
 // The first write in a re-run result must reach the DOM inside the view transition's update callback, as it does on a built page.
 export default box(
 	{
@@ -46,10 +36,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, receipt }) => {
-		const server = await pipeline.dev({
-			config: (config) =>
-				unwatched({ ...config, plugins: [slowMachine, ...(config.plugins ?? [])] }),
-		});
+		const server = await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		expect((await fetch(new URL('/concepts/lists', server.url))).status).toBe(200);
 		const browser = await chromium.launch({ headless: true });

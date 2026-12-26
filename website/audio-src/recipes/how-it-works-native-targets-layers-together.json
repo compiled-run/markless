@@ -1,0 +1,47 @@
+{
+	"event": "how-it-works-native-targets-layers-together",
+	"range": [
+		250,
+		600
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Sheets pushed back into a pile: Kenney's real card shove, cut to the half second the layers take to close up",
+			"vary": {
+				"pitch": 1.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-shove-1.ogg@0+480",
+						"casino/card-shove-3.ogg@0+480",
+						"casino/card-shove-2.ogg@60+480"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								380,
+								1
+							],
+							[
+								480,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

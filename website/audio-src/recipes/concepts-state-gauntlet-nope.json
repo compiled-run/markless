@@ -1,0 +1,29 @@
+{
+	"event": "concepts-state-gauntlet-nope",
+	"range": [80, 260],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Already there: two soft interface ticks falling a fourth, the second quieter, as the duplicate gem hops back to the pile",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["interface/tick_001.ogg", "interface/tick_002.ogg", "interface/tick_004.ogg"],
+					"pitch": -4,
+					"filters": [{ "type": "lowpass", "freq": 4500 }],
+					"env": { "attack": 0.3, "decay": 50 },
+					"gain": 0
+				},
+				{
+					"files": ["interface/tick_002.ogg", "interface/tick_004.ogg", "interface/tick_001.ogg"],
+					"at": 95,
+					"pitch": -9,
+					"filters": [{ "type": "lowpass", "freq": 3500 }],
+					"env": { "attack": 0.3, "decay": 50 },
+					"gain": -4
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

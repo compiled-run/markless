@@ -1,0 +1,12 @@
+import WishHandsAnatomy from '../components/figures/elements2/wish-hands/wish-hands-anatomy.tsui';
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
+
+<TrialSound />
+
+# In your hands
+
+A function that reaches for an element after it has left the page could stop with an error, and `?.` makes that call quietly do nothing instead. Drag down on the stick, hold the down arrow, or press Enter to bend it until it snaps; then try to bend it again.
+
+<WishHandsAnatomy />
+
+Idea test: the stick is inside `@if (whole)`, so bending all the way calls `stick?.animate(…)` and it snaps once; after that the variable is `undefined`, the same bend calls nothing, and nothing breaks.

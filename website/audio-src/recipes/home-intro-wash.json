@@ -1,0 +1,19 @@
+{
+	"event": "home-intro-wash",
+	"range": [150, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Highlighter over the new number: one real highlighter stroke on paper, about 250 ms, as the yellow wash spreads over the digit in 480 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/461809.mp3@5130+260", "freesound/461809.mp3@5390+260", "freesound/461809.mp3@5900+240"],
+					"filters": [{ "type": "highpass", "freq": 300 }],
+					"env": { "points": [[0, 0], [25, 1], [170, 0.8], [250, 0]] }
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		}
+	]
+}

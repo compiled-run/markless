@@ -1,9 +1,8 @@
-// A sheet of plain order code on a desk, first buried under red framework marks (tabs, a rule card, a sticky, pencil circles, each with its cost, under an "other tools" heading), then erased clean and signed "Markless".
 import { add3, mul3 } from '../kit/lathe.ts';
-import { centreOf, createCamera, ellipse, matrixOf, type P, type Point3, roundRect, shadowOnDesk } from '../ink/desk.ts';
+import { centreOf, createCamera, matrixOf, type P, type Point3, roundRect, shadowOnDesk } from '../ink/desk.ts';
 import { hatch, hull, lengthOf, line, outline, pathOf, pool, r1, resample, seeded, stroke, wash } from '../ink/ink.ts';
 import { barbs, deskPlane, pencil } from '../ink/plane.ts';
-import { BANNER, BANNER_FS, CLEAN_NOTE, CODE, CODE_FS, colsOf, columnOf, DEPS, DEPS_COST, FILE, FLAG_FS, FLAGS, NAME, NAME_FS, NOTE_FS, PEEL, RULE_CARD, type Side, stopWindow, WRITE } from './model.ts';
+import { BANNER, BANNER_FS, CLEAN_NOTE, CODE, CODE_FS, colsOf, columnOf, DEPS, DEPS_COST, ERASER as ERASER_RUN, FILE, FLAG_FS, FLAGS, NAME, NAME_FS, NOTE_FS, ORDER, ORDER_FLAGS, ORDER_FS, PEEL, PHONE_ORDER, RULE_CARD, type Side, stopWindow, type Tok, withMarks, WRITE } from './model.ts';
 
 export const WIDTH = 680;
 export const HEIGHT = 392;
@@ -42,42 +41,45 @@ const { proj } = createCamera({
 	pad: 4,
 });
 
-const S = (x: number, y: number, lift = LIFT): P => proj(world(x, y, lift - LIFT));
-const onS = (pts: P[], lift = LIFT) => pts.map(([x, y]) => S(x, y, lift));
-/** An SVG matrix whose local unit is one sheet unit, at (x, y), turned by `angle` on the sheet. */
-const matrixAt = (x: number, y: number, angle = 0, lift = LIFT) => matrixOf(S(x, y, lift), S(x + Math.cos(angle), y + Math.sin(angle), lift), S(x - Math.sin(angle), y + Math.cos(angle), lift));
+function surface(project: (p: Point3) => P) {
+	const S = (x: number, y: number, lift = LIFT): P => project(world(x, y, lift - LIFT));
+	const onS = (pts: P[], lift = LIFT) => pts.map(([x, y]) => S(x, y, lift));
+	const matrixAt = (x: number, y: number, angle = 0, lift = LIFT) => matrixOf(S(x, y, lift), S(x + Math.cos(angle), y + Math.sin(angle), lift), S(x - Math.sin(angle), y + Math.cos(angle), lift));
+	const castFrom = (pts: P[], z: number) => pts.map(([x, y]) => project(shadowOnDesk(world(x, y, z), 0)));
+	return { S, onS, matrixAt, castFrom, proj: project };
+}
+const desk = surface(proj);
+const { S, onS, matrixAt, castFrom } = desk;
 const turned = (pts: P[], about: P, angle: number): P[] =>
 	pts.map(([x, y]) => {
 		const dx = x - about[0];
 		const dy = y - about[1];
 		return [about[0] + dx * Math.cos(angle) - dy * Math.sin(angle), about[1] + dx * Math.sin(angle) + dy * Math.cos(angle)];
 	});
-/** The shadow a flat shape held `z` world units above the sheet throws onto it. */
-const castFrom = (pts: P[], z: number) => pts.map(([x, y]) => proj(shadowOnDesk(world(x, y, z), 0)));
 
 const baseline = (row: number) => ROW0 + row * PITCH;
 /** Narrow screens enlarge the hand lettering about this screen point, so it grows away from the code. */
 const originOf = ([x, y]: P) => `transform-origin:${r1(x)}px ${r1(y)}px`;
 
-type Anchor = 'start' | 'end';
+type Anchor = 'start' | 'end' | 'middle';
 /** Red hand lettering on the desk beside a mark, one line per entry, saying what the mark makes you do. */
-const noteAt = (lines: readonly string[], x: number, y: number, anchor: Anchor, angle = -0.04, grow: Anchor = anchor) => ({
+const noteAt = (lines: readonly string[], x: number, y: number, anchor: Anchor, angle = -0.04, view = desk) => ({
 	anchor,
 	at: [x, y] as P,
-	/** Enlarged about its top, at the end nearer the frame edge, so narrow screens grow it away from its mark and never out of the figure. */
-	style: originOf(S(x + (grow === anchor ? 0 : (anchor === 'end' ? -1 : 1) * Math.max(...lines.map((l) => l.length)) * NOTE_FS * 0.52), y - NOTE_FS * 0.8, 0)),
+	style: originOf(view.S(x, y - NOTE_FS * 0.8, 0)),
 	lines: lines.map((text, key) => {
 		const [px, py] = turned([[x, y + key * (NOTE_FS + 3)]], [x, y], angle)[0]!;
-		return { key, text, m: matrixAt(px, py, angle, 0) };
+		return { key, text, m: view.matrixAt(px, py, angle, 0) };
 	}),
 });
 const colX = (col: number) => CODE_X + col * COL;
 
-function sheetArt() {
-	const corners: P[] = roundRect(0, 0, SW, SH, 1.6, 2);
+function sheetArt(width = SW, height = SH, view = desk) {
+	const { onS, castFrom } = view;
+	const corners: P[] = roundRect(0, 0, width, height, 1.6, 2);
 	const edge = onS(corners);
 	const centre = centreOf(edge);
-	const square: P[] = [[0, 0], [SW, 0], [SW, SH], [0, SH]];
+	const square: P[] = [[0, 0], [width, 0], [width, height], [0, height]];
 	const [, tr, br, bl] = onS(square);
 	/** The L-shaped strip of desk the lifted sheet shades: down its right edge and along its bottom. */
 	const shade = (z: number) => {
@@ -87,7 +89,7 @@ function sheetArt() {
 	const far = shade(1.7);
 	const mid = shade(0.9);
 	const near = shade(0.32);
-	const tooth = onS([[SW * 0.55, SH * 0.9], [SW, SH * 0.72], [SW, SH], [SW * 0.45, SH]]);
+	const tooth = onS([[width * 0.55, height * 0.9], [width, height * (view === desk ? 0.72 : 0.91)], [width, height], [width * 0.45, height]]);
 	return {
 		paper: pathOf(edge, true),
 		edge: outline(edge, { w: 2, heavy: 1.8, centre, seed: 101 }),
@@ -98,13 +100,13 @@ function sheetArt() {
 			near: hatch(near, -1.15, 1.35, 113, { cluster: 3, skip: 0.08 }) + hatch(near, 0.2, 1.5, 114, { cluster: 3, skip: 0.12 }),
 		},
 		tone: hatch(tooth, 0.62, 4.6, 120, { cluster: 4, skip: 0.62, trim: 0.6 }),
-		pencil: [
+		pencil: view === desk ? [
 			pencil(onS([[-22, 0], [SW + 22, 0]]), 130),
 			pencil(onS([[SW, -18], [SW, SH + 18]]), 131),
 			pencil(onS([[-18, SH], [SW + 18, SH]]), 132),
 			pencil(onS([[CODE_X - 6, 10], [CODE_X - 6, SH - 8]]), 133),
 			pencil(onS([[60, NAME_Y + 2], [SW - 30, NAME_Y - 6]]), 134),
-		].join(''),
+		].join('') : '',
 	};
 }
 
@@ -124,7 +126,8 @@ function codeArt() {
 }
 
 /** One sticky tab: its tape half on the sheet, its paper half off the edge, the mark written on it, and where it pulls from. */
-function flagArt(flag: (typeof FLAGS)[number], key: number) {
+function flagArt(flag: (typeof FLAGS)[number], key: number, view = desk, width = SW, height = SH) {
+	const { S, matrixAt, onS, castFrom } = view;
 	const rnd = seeded(300 + key * 17);
 	const label = colsOf(flag.label) * FLAG_COL;
 	const out = label + 18;
@@ -137,7 +140,19 @@ function flagArt(flag: (typeof FLAGS)[number], key: number) {
 	let text: P;
 	let towards: P;
 	let cost: ReturnType<typeof noteAt>;
-	if (flag.side === 'top') {
+	if (view !== desk) {
+		const top = key < 2;
+		const x = width * (flag.side === 'left' ? 0.24 : 0.76);
+		const edge = top ? 0 : height;
+		const dy = top ? -1 : 1;
+		const half = Math.max(label / 2 + 9, 18);
+		glue = [x, edge - dy * 11];
+		tape = [[x - half, edge], [x + half, edge], [x + half, glue[1]], [x - half, glue[1]]];
+		tab = [[x - half, edge], [x + half, edge], [x + half, edge + dy * 21], [x - half, edge + dy * 21]];
+		text = [x - label / 2, edge + dy * 11 + 4];
+		towards = [0, dy * 40];
+		cost = noteAt(flag.cost, x, edge + dy * 33 + 4, 'middle', -0.02, view);
+	} else if (flag.side === 'top') {
 		const x0 = colX(columnOf(flag.row, flag.at!)) - 4;
 		const w = Math.max(label + 16, 44);
 		glue = [x0 + w / 2, 14];
@@ -145,18 +160,18 @@ function flagArt(flag: (typeof FLAGS)[number], key: number) {
 		tab = [[x0, -30], [x0 + w, -30], [x0 + w, 0], [x0, 0]];
 		text = [x0 + (w - label) / 2, -10];
 		towards = [10, -46];
-		cost = noteAt(flag.cost, x0 - 6, -4, 'end');
+		cost = noteAt(flag.cost, x0 - 6, -4, 'end', -0.04, view);
 	} else {
 		const yc = baseline(flag.row) - 5;
 		const left = flag.side === 'left';
-		const edge = left ? 0 : SW;
+		const edge = left ? 0 : width;
 		const s = left ? -1 : 1;
 		glue = [edge - s * grip, yc];
 		tape = [[edge - s * grip, yc - high / 2], [edge, yc - high / 2], [edge, yc + high / 2], [edge - s * grip, yc + high / 2]];
 		tab = [[edge, yc - high / 2], [edge + s * out, yc - high / 2], [edge + s * out, yc + high / 2], [edge, yc + high / 2]];
 		text = [left ? edge - out + 9 : edge + 9, yc + 4.3];
 		towards = [s * 52, -26 - rnd() * 14];
-		cost = noteAt(flag.cost, left ? -5 : SW + 7, yc + high / 2 + NOTE_FS + 3, left ? 'end' : 'start', -0.04, left ? 'start' : 'end');
+		cost = noteAt(flag.cost, left ? -5 : width + 7, yc + high / 2 + NOTE_FS + 3, left ? 'end' : 'start', -0.04, view);
 	}
 	const t = (pts: P[]) => turned(pts, glue, angle);
 	const tapePoly = onS(t(tape), LIFT + 0.02);
@@ -280,24 +295,25 @@ function scribbleArt() {
 }
 
 /** A pink rubber eraser in a paper sleeve, resting on the desk; `contact` is its worn end, the point that rubs the page. */
-function eraserArt(centres: P[]) {
+function eraserArt(centres: P[], [x, y]: P = ERASER_AT, project = proj, scale = 1) {
 	const { long, wide, tall, turn } = ERASER;
 	const ax: Point3 = [Math.cos(turn), Math.sin(turn), 0];
 	const ay: Point3 = [-Math.sin(turn), Math.cos(turn), 0];
-	const base = deskAt(ERASER_AT[0], ERASER_AT[1]);
-	const at = (u: number, v: number, z: number): Point3 => add3(add3(base, mul3(ax, u / L)), add3(mul3(ay, v / L), [0, 0, z / L]));
+	const base = deskAt(x, y);
+	const unit = scale / L;
+	const at = (u: number, v: number, z: number): Point3 => add3(add3(base, mul3(ax, u * unit)), add3(mul3(ay, v * unit), [0, 0, z * unit]));
 	const box = (u0: number, u1: number, grow = 0) => {
 		const ring = roundRect(u0, -wide / 2 - grow, u1, wide / 2 + grow, 2.5, 2);
-		return { top: ring.map(([u, v]) => proj(at(u, v, tall + grow))), bottom: ring.map(([u, v]) => proj(at(u, v, 0))) };
+		return { top: ring.map(([u, v]) => project(at(u, v, tall + grow))), bottom: ring.map(([u, v]) => project(at(u, v, 0))) };
 	};
 	const whole = box(-long / 2, long / 2);
 	const silhouette = hull([...whole.top, ...whole.bottom]);
 	const sleeve = box(-long / 2 + 16, long / 2 - 4, 0.6);
 	const sleeveSil = hull([...sleeve.top, ...sleeve.bottom]);
-	const castRing = roundRect(-long / 2, -wide / 2, long / 2, wide / 2, 2.5, 2).map(([u, v]) => proj(shadowOnDesk(at(u, v, tall))));
+	const castRing = roundRect(-long / 2, -wide / 2, long / 2, wide / 2, 2.5, 2).map(([u, v]) => project(shadowOnDesk(at(u, v, tall))));
 	const cast = hull([...whole.bottom, ...castRing]);
 	const sideFaces = hull([...whole.bottom, ...whole.top.filter((p) => p[1] > centreOf(whole.top)[1])]);
-	const contact = proj(at(-long / 2, 0, 0));
+	const contact = project(at(-long / 2, 0, 0));
 	const rnd = seeded(520);
 	const crumbs = centres.flatMap((c, stop) =>
 		Array.from({ length: 6 }, (_, k) => {
@@ -360,7 +376,8 @@ function bannerArt() {
 		lines,
 		doodle,
 		style: originOf(S(...at(0, 8).p, 0)),
-		fade: PEEL.from + (FLAGS.length + 1) * PEEL.step + PEEL.length,
+		// The heading goes as the eraser lifts, long before the green note takes its place.
+		fade: ERASER_RUN.start,
 		clean: { text: CLEAN_NOTE, m: at(22, 12).m, tick: scribble(onS(tick, 0), 710, 0.3).d },
 	};
 }
@@ -381,7 +398,21 @@ function nameArt() {
 		x += adv;
 		return { key, ch, m, delay: WRITE.from + key * WRITE.step };
 	});
-	const spot = onS(ellipse(x0 + width / 2, NAME_Y - 11 - width * 0.017, width / 2 + 8, NAME_FS * 0.42, 30).map(([x, y]) => [x, y + (x - x0) * -0.035] as P));
+	// One pull of a highlighter over the whole word: a bar with slanted, slightly rounded ends, on the word's own slope.
+	const mid = NAME_Y - NAME_FS * 0.33;
+	const half = NAME_FS * 0.5;
+	const left = x0 - 9;
+	const right = x0 + width + 9;
+	const along = (from: number, to: number, y: number, n: number): P[] => Array.from({ length: n }, (_, k) => [from + ((to - from) * k) / (n - 1), y + (rnd() - 0.5) * 1.4] as P);
+	const bar: P[] = [
+		...along(left + 6, right - 2, mid - half, 9),
+		[right + 3, mid - half + 5],
+		[right + 1, mid + half - 4],
+		...along(right - 5, left + 1, mid + half, 9),
+		[left - 3, mid + half - 6],
+		[left, mid - half + 4],
+	];
+	const spot = onS(bar.map(([x, y]) => [x, y + (x - x0) * -0.035] as P));
 	return {
 		glyphs,
 		spot: { wash: wash(spot, 610, 1.2, 3.2), pool: wash(pool(spot, [spot[2]![0] - 20, spot[2]![1] - 6], 0.5), 611, 0.5, 2), edge: wash(spot, 612, 0.4, 2.6) },
@@ -389,20 +420,102 @@ function nameArt() {
 	};
 }
 
+function orderArt(layout: 'wide' | 'phone') {
+	const phone = layout === 'phone';
+	const code = phone ? PHONE_ORDER : ORDER;
+	const before = withMarks(phone);
+	const inset = phone ? 10 : 14;
+	const col = ORDER_FS * 0.6;
+	const baselines = phone ? [65, 86, 117, 138, 159, 180, 201, 222] : [65, 91, 125, 151];
+	const lengths = [...code, ...before].map((row) => row.reduce((n, [text]) => n + colsOf(text), 0) * col);
+	const width = 2 * inset + Math.max(...lengths);
+	const height = phone ? 246 : 181;
+	const frame = phone ? { width: 310, height: 370 } : { width: 540, height: 300 };
+	const margin = 5;
+	const top = -46;
+	const bottom = height + 46;
+	const view = surface(createCamera({
+		...frame,
+		view: { azimuth: 90 + TURN * 180 / Math.PI, elevation: 89.9, distance: 215, target: world(width / 2, height / 2) },
+		bounds: [world(-margin, top), world(width + margin, top), world(width + margin, bottom), world(-margin, bottom)],
+	}).proj);
+	const { S, matrixAt } = view;
+	const update = phone ? 4 : 3;
+	const targets = [[0, 'useState$'], [1, 'useState$'], [2, '$status.value'], [update, '$status.value']] as const;
+	const runs = (row: readonly Tok[]) => row.map(([text, tone], key) => ({ key, text, tone }));
+	const rows = code.map((row, key) => {
+		const y = baselines[key]!;
+		const span = lengths[key]!;
+		const start = S(inset, y);
+		const end = S(inset + span, y);
+		const point = (x: number): P => [start[0] + (end[0] - start[0]) * x / span, start[1] + (end[1] - start[1]) * x / span];
+		const m = matrixOf(start, point(1), S(inset, y + 1));
+		const stop = Math.min(key, targets.length - 1);
+		const { from, to } = stopWindow(stop);
+		const [line, word] = targets[stop]!;
+		const mark = (columnOf(line, word, before) + colsOf(word) / 2) * col;
+		const extent = Math.max(span, lengths[key + code.length]!);
+		const delay = [
+			`--contact:${(from + to) / 2}ms`, `--peel:${PEEL.from + stop * PEEL.step}ms`,
+			`--mark-at:${r1(mark)}px`, `--row:${stop}`, `--columns:${Math.round(span / col)}`,
+			`--span:${r1(extent)}px`, `--page-width:${r1(width - inset)}px`,
+		].join(';');
+		return { key, m, tokens: runs(row), original: line === key ? runs(before[key]!) : null, delay, point };
+	});
+	const swipes = targets.map(([row, text], key) => {
+		const x = columnOf(row, text, before) * col;
+		const w = colsOf(text) * col;
+		const at = (dx: number): P => {
+			const [px, py] = rows[row]!.point(x + dx);
+			return [px, py - ORDER_FS * 0.38];
+		};
+		const path = [at(2), at(w - 2)];
+		const { from, to } = stopWindow(key);
+		return { key, d: pathOf(path), centre: at(w / 2), style: `--l:${r1(lengthOf(path) + 2)};--d:${from}ms;--t:${to - from}ms` };
+	});
+	const left = phone ? 0 : S(inset, height / 2)[0];
+	const right = phone ? frame.width : S(width, height)[0];
+	const [x, y] = S(0, 0);
+	const [bx, by] = S(width, height);
+	const pct = (value: number, size: number) => r1(value / size * 100) + '%';
+	const strip = [
+		'left:' + pct(x - left, right - left),
+		'top:' + pct(y, frame.height),
+		'width:' + pct(bx - x, right - left),
+		'height:' + pct(by - y, frame.height),
+	].join(';');
+	return {
+		layout,
+		strip,
+		viewBox: `${r1(left)} 0 ${r1(right - left)} ${frame.height}`,
+		file: matrixAt(inset, 32),
+		sheet: sheetArt(width, height, view),
+		rows: rows.map(({ key, m, tokens, original, delay }) => ({ key, m, tokens, original, delay })),
+		flags: ORDER_FLAGS.map((flag, i) => flagArt(flag, i, view, width, height)),
+		swipes,
+		eraser: eraserArt(swipes.map((s) => s.centre), [width - 38, 30], view.proj, phone ? 0.62 : 0.78),
+		mug: { m: matrixAt(width * (phone ? 0.79 : 0.75), phone ? 199 : 75), size: phone ? 65 : 108, delay: PEEL.from + (ORDER_FLAGS.length - 1) * PEEL.step + PEEL.length },
+	};
+}
+
 /** The whole scene, frozen into name.art.ts. */
 export function drawing() {
 	const scribbles = scribbleArt();
 	return {
+		layout: 'full' as const,
+		viewBox: `-54 0 ${WIDTH + 54} ${HEIGHT}`,
 		width: WIDTH,
 		height: HEIGHT,
 		sheet: sheetArt(),
 		code: codeArt(),
-		flags: FLAGS.map(flagArt),
+		flags: FLAGS.map((flag, i) => flagArt(flag, i)),
 		card: cardArt(),
 		sticky: stickyArt(),
 		scribbles: { stops: scribbles.stops },
 		eraser: eraserArt(scribbles.centres),
 		name: nameArt(),
 		banner: bannerArt(),
+		order: orderArt('wide'),
+		phone: orderArt('phone'),
 	};
 }

@@ -7,6 +7,8 @@ const current = (href: string) => `.sidebar a[aria-current="page"][href="${href}
 const trigger = (title: string) => `${branch(title)} > .branch-trigger`;
 const expanded = (title: string, open: boolean) =>
 	`${branch(title)}[aria-expanded="${open ? 'true' : 'false'}"]`;
+const DRAWER_OPEN = '.sidebar-disclosure[open]';
+const DRAWER_CLOSED = '.sidebar-disclosure:not([open])';
 
 export default box(
 	{
@@ -17,45 +19,57 @@ export default box(
 	async ({ pipeline, browser, expect, receipt }) => {
 		await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
-		for (const route of ['/ui/accordion', '/ui/collapsible', '/ui/checkbox', '/ui/checklist'])
+		for (const route of ['/build/elements', '/build/components', '/router/pages', '/router/links'])
 			await browser.request(route);
-		const page = await browser.visit('/ui/accordion');
-		await expect.page.exists(page, current('/ui/accordion'), WAIT);
-		// At the box's phone width the sections sit behind "Browse pages"; the sidebar is kept, so it stays open.
-		await page.click('.sidebar-summary', WAIT);
-		await expect.page.exists(page, expanded('Show and hide', true), WAIT);
-		await expect.page.exists(page, expanded('Forms', false), WAIT);
+		const page = await browser.visit('/build/elements');
+		await expect.page.exists(page, current('/build/elements'), WAIT);
+		// At the box's phone width the sections sit in a drawer that the top bar opens and that following a link closes.
+		const openDrawer = async () => {
+			await expect.page.exists(page, DRAWER_CLOSED, WAIT);
+			await page.click('#mobile-sidebar-toggle', WAIT);
+			await expect.page.exists(page, DRAWER_OPEN, WAIT);
+			// A click is aimed at where the link is now, so the drawer must have stopped sliding.
+			await expect.page.computedStyle(page, '.sidebar-scroll', { translate: '0px' }, WAIT);
+		};
+		await openDrawer();
+		await expect.page.exists(page, expanded('Building an app', true), WAIT);
+		await expect.page.exists(page, expanded('Router', false), WAIT);
 
-		await page.click(trigger('Forms'), WAIT);
-		await expect.page.exists(page, expanded('Forms', true), WAIT);
+		await page.click(trigger('Router'), WAIT);
+		await expect.page.exists(page, expanded('Router', true), WAIT);
 
-		await page.click('.sidebar a[href="/ui/collapsible"]', WAIT);
-		await expect.page.exists(page, current('/ui/collapsible'), WAIT);
-		await expect.page.exists(page, '.sidebar-disclosure[open]', WAIT);
-		await expect.page.exists(page, expanded('Forms', true), WAIT);
-		await expect.page.exists(page, expanded('Show and hide', true), WAIT);
+		await page.click('.sidebar a[href="/build/components"]', WAIT);
+		await expect.page.exists(page, current('/build/components'), WAIT);
+		await openDrawer();
+		await expect.page.exists(page, expanded('Router', true), WAIT);
+		await expect.page.exists(page, expanded('Building an app', true), WAIT);
 
 		// The next page's own section opens, and a navigation closes none: the section the reader left stays open too.
-		await page.click('.sidebar a[href="/ui/checkbox"]', WAIT);
-		await expect.page.exists(page, current('/ui/checkbox'), WAIT);
-		await expect.page.exists(page, expanded('Forms', true), WAIT);
-		await expect.page.exists(page, expanded('Show and hide', true), WAIT);
-		await page.click(trigger('Show and hide'), WAIT);
-		await expect.page.exists(page, expanded('Show and hide', false), WAIT);
+		await page.click('.sidebar a[href="/router/pages"]', WAIT);
+		await expect.page.exists(page, current('/router/pages'), WAIT);
+		await expect.page.exists(page, expanded('Router', true), WAIT);
+		await expect.page.exists(page, expanded('Building an app', true), WAIT);
+		await openDrawer();
+		await page.click(trigger('Building an app'), WAIT);
+		await expect.page.exists(page, expanded('Building an app', false), WAIT);
 
 		// Opened or closed by hand, a section stays that way while the reader moves within the same section.
-		await page.click(trigger('Show and hide'), WAIT);
-		await expect.page.exists(page, expanded('Show and hide', true), WAIT);
-		await page.click(trigger('Forms'), WAIT);
-		await expect.page.exists(page, expanded('Forms', false), WAIT);
-		await page.click('.pager a[href="/ui/checklist"]', WAIT);
-		await expect.page.exists(page, current('/ui/checklist'), WAIT);
-		await expect.page.exists(page, expanded('Forms', false), WAIT);
-		await expect.page.exists(page, expanded('Show and hide', true), WAIT);
+		await page.click(trigger('Building an app'), WAIT);
+		await expect.page.exists(page, expanded('Building an app', true), WAIT);
+		await page.click(trigger('Router'), WAIT);
+		await expect.page.exists(page, expanded('Router', false), WAIT);
+		await page.click('#mobile-sidebar-toggle', WAIT);
+		await expect.page.exists(page, DRAWER_CLOSED, WAIT);
+		await expect.page.computedStyle(page, '.sidebar-backdrop', { visibility: 'hidden' }, WAIT);
+		await page.click('.pager-next[href="/router/links"]', WAIT);
+		await expect.page.exists(page, current('/router/links'), WAIT);
+		await expect.page.exists(page, expanded('Router', false), WAIT);
+		await expect.page.exists(page, expanded('Building an app', true), WAIT);
 
 		// The kept sidebar still answers the reader after all of that.
-		await page.click(trigger('Forms'), WAIT);
-		await expect.page.exists(page, expanded('Forms', true), WAIT);
+		await openDrawer();
+		await page.click(trigger('Router'), WAIT);
+		await expect.page.exists(page, expanded('Router', true), WAIT);
 
 		if (
 			(await page.networkRequests()).filter((request) => request.resourceType === 'Document')
@@ -65,10 +79,10 @@ export default box(
 
 		// A full load opens the page's section plus every one the reader left open.
 		await page.reload();
-		await expect.page.exists(page, current('/ui/checklist'), WAIT);
-		await expect.page.exists(page, expanded('Forms', true), WAIT);
-		await expect.page.exists(page, expanded('Show and hide', true), WAIT);
-		await expect.page.exists(page, expanded('Overlays', false), WAIT);
+		await expect.page.exists(page, current('/router/links'), WAIT);
+		await expect.page.exists(page, expanded('Router', true), WAIT);
+		await expect.page.exists(page, expanded('Building an app', true), WAIT);
+		await expect.page.exists(page, expanded('Tooling', false), WAIT);
 		await expect.page.outcome(page, { consoleErrors: 0, failedRequests: 0 }, WAIT);
 		await receipt.capture('opened sidebar sections stay open across in-place navigation');
 	},

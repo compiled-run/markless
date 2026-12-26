@@ -1,0 +1,55 @@
+{
+	"event": "site-menu-start-board",
+	"range": [
+		60,
+		260
+	],
+	"loudness": -8,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Signpost board: one light Kenney wood knock, thinned so it is a board on its post rather than the floor, about 130 ms, as the top board swings on its nail",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactWood_light_000.ogg@0+140",
+						"impact/impactWood_light_001.ogg@0+140",
+						"impact/impactWood_light_002.ogg@0+140"
+					],
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 160
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								70,
+								0.55
+							],
+							[
+								140,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

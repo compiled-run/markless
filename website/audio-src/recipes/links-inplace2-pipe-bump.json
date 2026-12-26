@@ -1,0 +1,36 @@
+{
+	"event": "links-inplace2-pipe-bump",
+	"range": [200, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A ? block knocked from below and a coin popping out: a short hollow knock as the block jumps, then two square-wave notes, B5 then E6, as the coin rises",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactGeneric_light_000.ogg", "impact/impactGeneric_light_002.ogg", "impact/impactGeneric_light_003.ogg"],
+					"pitch": 2,
+					"trim": [0, 110],
+					"filters": [{ "type": "highpass", "freq": 140 }],
+					"env": { "attack": 0.5, "decay": 100 },
+					"gain": -3
+				},
+				{
+					"synth": { "kind": "tone", "freq": 988, "length": 70, "wave": "square" },
+					"at": 40,
+					"filters": [{ "type": "lowpass", "freq": 5000 }],
+					"env": { "attack": 1, "hold": 50, "decay": 25 },
+					"gain": -7
+				},
+				{
+					"synth": { "kind": "tone", "freq": 1319, "length": 320, "wave": "square" },
+					"at": 105,
+					"filters": [{ "type": "lowpass", "freq": 5000 }],
+					"env": { "attack": 1, "hold": 40, "decay": 270 },
+					"gain": -7
+				}
+			],
+			"bus": { "transient": 2, "tail": -46, "fade": 25 }
+		}
+	]
+}

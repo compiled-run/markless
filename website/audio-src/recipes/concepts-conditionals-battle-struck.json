@@ -1,0 +1,35 @@
+{
+	"event": "concepts-conditionals-battle-struck",
+	"range": [
+		80,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Pip hit: a Kenney soft heavy thump, about 250 ms, as Pip flinches and flashes",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactSoft_heavy_000.ogg",
+						"impact/impactSoft_heavy_001.ogg",
+						"impact/impactSoft_heavy_002.ogg"
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 300
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		}
+	]
+}

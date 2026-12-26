@@ -1,0 +1,33 @@
+{
+	"event": "lists-race-finish",
+	"range": [200, 900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Party popper: a real paper party popper going off, the pop and the paper streamers rustling, about 500 ms, as the confetti starts to fall the moment a snail reaches the lettuce",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/26349.mp3@50+520"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 1], [300, 0.7], [520, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 60 }
+		},
+		{
+			"take": "b",
+			"says": "Party blower: a real paper party horn blown once, about 450 ms, no pop",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/170583.mp3@6+460"],
+					"env": { "points": [[0, 1], [380, 0.9], [460, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

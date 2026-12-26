@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-keycard-catch",
+	"range": [30, 300],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Card lands in the hand: a real playing card laid down, one soft tap, 50 to 100 ms, as the event card drops into the open palm about 690 ms after the press",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [{ "files": ["casino/card-place-3.ogg@440+150", "casino/card-place-4.ogg@300+150", "casino/card-place-2.ogg@185+150"], "env": { "attack": 0.3, "hold": 20, "decay": 120 }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 15 }
+		},
+		{
+			"take": "b",
+			"says": "Card slides in: the end of a real card sliding across felt and stopping, about 120 ms",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [{ "files": ["casino/card-slide-2.ogg@45+130", "casino/card-slide-3.ogg@55+130", "casino/card-slide-5.ogg@95+130"], "gain": 0 }],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

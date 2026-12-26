@@ -1,0 +1,39 @@
+{
+	"event": "deploying-ready-stick",
+	"range": [
+		100,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The prerender sticker pressed onto the library shelf: a real sticker being stuck down (PhilllChabbb), about 350 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/249578.mp3@8700+420"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 70
+						}
+					],
+					"env": {
+						"attack": 3,
+						"hold": 180,
+						"decay": 160
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

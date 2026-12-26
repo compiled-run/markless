@@ -1,0 +1,41 @@
+{
+	"event": "links-inplace2-egg-crack",
+	"range": [
+		120,
+		320
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The shell cracks as the egg jolts: a real nut shell cracking (732981), short and dry, on the frame the crack appears",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/732981.mp3@0+234",
+						"freesound/732981.mp3@0+234",
+						"freesound/732981.mp3@0+234"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 160
+						}
+					],
+					"env": {
+						"attack": 1,
+						"hold": 150,
+						"decay": 80
+					}
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 40
+			}
+		}
+	]
+}

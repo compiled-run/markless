@@ -1,0 +1,11 @@
+import FenceAnatomy from '../components/figures/styling/fence/fence-anatomy.tsui';
+
+# Garden fence
+
+Your rules stop at the elements of a component from another file, even when it sits inside yours, but a CSS variable you set around it still reaches it.
+
+<FenceAnatomy />
+
+Press the sprinkler, then drag the sun down the sky (or focus it and use the arrow keys).
+
+Idea test: your sprinkler stops at the fence while the sunset colours both gardens, and that is exactly your `.lawn` rule stopping at their file while `style={'--sky:' + sky}` reaches it.

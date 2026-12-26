@@ -38,7 +38,7 @@ export default function Player() @{
 			<input
 				type="range"
 				max="10"
-				onInput={(e) => (volume = Number(e.target.value))}
+				onInput={(event) => (volume = Number(event.currentTarget.value))}
 			/>
 		</label>
 	</section>
@@ -92,19 +92,19 @@ export const shownNodes = (on: Readonly<Record<PieceKey, boolean>>): NodeKey[] =
 export const reachOf = (root: StateKey, shown: readonly NodeKey[]) =>
 	EDGES.filter((edge) => NODES[edge.to].column === 2 && (edge.roots as readonly StateKey[]).includes(root) && shown.includes(edge.to)).length;
 
-const plural = (n: number) => `${n} reader${n === 1 ? '' : 's'}`;
+const plural = (n: number) => `${n} part${n === 1 ? '' : 's'} of the page`;
 
 export function describeDrop(key: PieceKey, placed: boolean, songReach: number): string {
 	const piece = PIECES[key];
-	if (piece.nodes.length === 0) return placed ? `The ${piece.name} is plain HTML. It reads nothing, so no node was drawn.` : `The ${piece.name} is off the page. It never had a node.`;
+	if (piece.nodes.length === 0) return placed ? `The ${piece.name} shows no value, so the graph gains nothing.` : `The ${piece.name} is off the page. It was never in the graph.`;
 	return placed
-		? `The ${piece.name} reads a value, so its nodes and edges were drawn. A song pick now reaches ${plural(songReach)}.`
-		: `The ${piece.name} is off the page, so its edges were erased. A song pick now reaches ${plural(songReach)}.`;
+		? `The ${piece.name} shows a value, so its lines were drawn. A new song now updates ${plural(songReach)}.`
+		: `The ${piece.name} is off the page, so its lines were erased. A new song now updates ${plural(songReach)}.`;
 }
 
 export const describePick = (song: string, before: string, reach: number) =>
-	song === before ? `${song} is already playing. Same value, so nothing ran.` : `Now playing ${song}. One write to playing reached ${plural(reach)}: only the pieces with an edge changed.`;
-export const describeLike = (song: string, reach: number) => `Liked ${song}. The write to liked went through isLiked to ${plural(reach)}; nothing that reads only playing ran.`;
-export const describeVolume = (volume: number) => `Volume ${volume}. The write to volume reached only its own text.`;
+	song === before ? `${song} is already playing, so nothing updated.` : `Now playing ${song}. The change to playing updated ${plural(reach)}, the ones with a line from it.`;
+export const describeLike = (song: string, reach: number) => `Liked ${song}. The change to liked went through isLiked to ${plural(reach)}. Nothing that shows only playing updated.`;
+export const describeVolume = (volume: number) => `Volume ${volume}. The change to volume updated only its own text.`;
 
 export const START_SAID = 'A music page with just a song list, and its state graph: three states, and playing read by the list. Drag pieces onto the page.';

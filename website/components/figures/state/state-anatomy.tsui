@@ -1,7 +1,8 @@
 // A sheet of paper drawn as a shop page beside a jar of beans: wired, Add to cart redraws the two wired spots; unplugged, only the jar fills.
 import { computed, state } from '@markless/core';
-import { add, bags, describe, describeUnplugged, fill, flip, PRICE, PRODUCT, SHOP, SLOTS, START, TOUR } from './model.ts';
+import { add, bags, describe, describeUnplugged, fill, flip, PRICE, PRODUCT, SHOP, SLOTS, START } from './model.ts';
 import { art } from './wired.art.ts';
+import INK from './wired.ink.svg?url';
 
 export default function StateAnatomy({
 	wired,
@@ -10,12 +11,12 @@ export default function StateAnatomy({
 	readonly wired?: boolean;
 }) @{
 	const plugged = wired !== false;
+	const wire = plugged ? art.wires : art.loose;
 	const first = plugged ? START : 0;
 	let cart = state(first);
 	let jar = state(first);
 	let newest = state('');
 	let beat = state('rest');
-	let touched = state(false);
 	const count = computed(() => '--cart:' + jar);
 	const falling = computed(() => art.beans[Math.max(0, Math.min(jar, art.beans.length) - 1)]!.fill);
 	const fallingInk = computed(() => art.beans[Math.max(0, Math.min(jar, art.beans.length) - 1)]!.ink);
@@ -26,43 +27,12 @@ export default function StateAnatomy({
 
 	<figure
 		class="anatomy"
-		onVisible={(event) => {
-			const host = event.target as Element;
-			if (!plugged || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			let seen = true;
-			let step = 0;
-			const watcher = new IntersectionObserver((entries) => {
-				seen = Boolean(entries.at(-1)?.isIntersecting);
-			});
-			watcher.observe(host);
-			const timer = setInterval(() => {
-				if (!seen || touched) return;
-				const next = TOUR[step % TOUR.length];
-				step++;
-				if (next === 'add') {
-					newest = String(cart);
-					cart = add(cart);
-					jar = cart;
-					beat = flip(beat);
-				} else if (next === 'reset') {
-					cart = START;
-					jar = START;
-					newest = '';
-					beat = 'rest';
-				}
-			}, 3400);
-			return () => {
-				clearInterval(timer);
-				watcher.disconnect();
-			};
-		}}
 	>
 		<button
 			type="button"
 			class="stage"
 			aria-label="Add to cart"
 			onClick={() => {
-				touched = true;
 				if (plugged) {
 					newest = String(cart);
 					cart = add(cart);
@@ -75,7 +45,6 @@ export default function StateAnatomy({
 			}}
 			onKeyDown={(event) => {
 				if (event.key === 'Escape') {
-					touched = true;
 					cart = 0;
 					jar = 0;
 					newest = '';
@@ -84,63 +53,63 @@ export default function StateAnatomy({
 			}}
 		>
 			<svg class="scene" data-beat={beat} data-wired={plugged ? 'yes' : 'no'} style={count} viewBox={'0 0 ' + art.width + ' ' + art.height} aria-hidden="true">
-				<path class="pencil" d={art.sheet.pencil} />
-				<path class="shadow-wash" d={art.sheet.curl.shadow} />
-				<path class="hatch deep" d={art.sheet.curl.hatch} />
-				<path class="shadow-wash light" d={art.sheet.contactWash} />
-				<path class="hatch deep" d={art.sheet.contact} />
-				<path class="hatch deep light" d={art.sheet.desk} />
-				<path class="shadow-wash" d={art.jar.shadow.wash} />
-				<path class="shadow-wash" d={art.jar.shadow.lidWash} />
-				<path class="hatch deep light" d={art.jar.shadow.hatch} />
-				<path class="hatch deep" d={art.jar.shadow.core} />
-				<path class="hatch deep" d={art.jar.shadow.foot} />
+				<use class="pencil" href={INK + art.sheet.pencil} />
+				<use class="shadow-wash" href={INK + art.sheet.curl.shadow} />
+				<use class="hatch deep" href={INK + art.sheet.curl.hatch} />
+				<use class="shadow-wash light" href={INK + art.sheet.contactWash} />
+				<use class="hatch deep" href={INK + art.sheet.contact} />
+				<use class="hatch deep light" href={INK + art.sheet.desk} />
+				<use class="shadow-wash" href={INK + art.jar.shadow.wash} />
+				<use class="shadow-wash" href={INK + art.jar.shadow.lidWash} />
+				<use class="hatch deep light" href={INK + art.jar.shadow.hatch} />
+				<use class="hatch deep" href={INK + art.jar.shadow.core} />
+				<use class="hatch deep" href={INK + art.jar.shadow.foot} />
 
 				<g class="sheet">
-					<path class="sheet-paper" d={art.sheet.paper} />
-					<path class="sheet-hatch light" d={art.page.bar.tone} />
-					<path class="sheet-ink" d={art.page.bar.rule} />
-					<path class="sheet-ink" d={art.page.bar.dots} />
-					<path class="sheet-ink" d={art.page.bar.url} />
-					<text class="url" transform={art.page.bar.urlMatrix}>beanshop.dev</text>
+					<use class="sheet-paper" href={INK + art.sheet.paper} />
+					<use class="sheet-hatch light" href={INK + art.page.bar.tone} />
+					<use class="sheet-ink" href={INK + art.page.bar.rule} />
+					<use class="sheet-ink" href={INK + art.page.bar.dots} />
+					<use class="sheet-ink" href={INK + art.page.bar.url} />
+					<text class="url" transform={art.page.bar.urlMatrix}>beanshop.example</text>
 					<g class="once">
 						<text class="shop" transform={art.page.shopMatrix}>{SHOP}</text>
-						<path class="sheet-ink" d={art.page.cart} />
-						<path class="kraft" d={art.page.bag.paper} />
-						<path class="wash kraft-wash" d={art.page.bag.wash} />
-						<path class="sheet-hatch" d={art.page.bag.shade} />
-						<path class="sheet-paper" d={art.page.bag.label} />
-						<path class="bean-fill" d={art.page.bag.bean} />
-						<path class="sheet-ink" d={art.page.bag.ink} />
-						<path class="sheet-ink" d={art.page.bag.labelInk} />
+						<use class="sheet-ink" href={INK + art.page.cart} />
+						<use class="kraft" href={INK + art.page.bag.paper} />
+						<use class="wash kraft-wash" href={INK + art.page.bag.wash} />
+						<use class="sheet-hatch" href={INK + art.page.bag.shade} />
+						<use class="sheet-paper" href={INK + art.page.bag.label} />
+						<use class="bean-fill" href={INK + art.page.bag.bean} />
+						<use class="sheet-ink" href={INK + art.page.bag.ink} />
+						<use class="sheet-ink" href={INK + art.page.bag.labelInk} />
 						<text class="page-text" transform={art.page.productMatrix}>{PRODUCT}</text>
 						<text class="price" transform={art.page.priceMatrix}>{PRICE}</text>
 					</g>
-					<path class="sheet-ink" d={art.sheet.curl.ink} />
-					<path class="sheet-ink" d={art.sheet.ink} />
+					<use class="sheet-ink" href={INK + art.sheet.curl.ink} />
+					<use class="sheet-ink" href={INK + art.sheet.ink} />
 				</g>
 
 				<g class="run">
 					<g class="press" style={art.page.button.sink}>
-						<path class="sheet-hatch" d={art.page.button.side} />
-						<path class="sheet-paper" d={art.page.button.paper} />
-						<path class="wash pink" d={art.page.button.wash} />
-						<path class="wash pink pool" d={art.page.button.pool} />
-						<path class="sheet-ink" d={art.page.button.ink} />
+						<use class="sheet-hatch" href={INK + art.page.button.side} />
+						<use class="sheet-paper" href={INK + art.page.button.paper} />
+						<use class="wash pink" href={INK + art.page.button.wash} />
+						<use class="wash pink pool" href={INK + art.page.button.pool} />
+						<use class="sheet-ink" href={INK + art.page.button.ink} />
 						<text class="button-text" transform={art.page.button.matrix}>Add to cart</text>
 					</g>
 					<g class="spot">
-						<path class="sheet-paper" d={art.page.badge.paper} />
-						<path class="wash yellow" d={art.page.badge.wash} />
-						<path class="wash yellow" d={art.page.spot.wash} />
-						<path class="wash yellow pool" d={art.page.spot.pool} />
-						<path class="wash-edge" d={art.page.spot.edge} />
+						<use class="sheet-paper" href={INK + art.page.badge.paper} />
+						<use class="wash yellow" href={INK + art.page.badge.wash} />
+						<use class="wash yellow" href={INK + art.page.spot.wash} />
+						<use class="wash yellow pool" href={INK + art.page.spot.pool} />
+						<use class="wash-edge" href={INK + art.page.spot.edge} />
 					</g>
-					<path class="sheet-ink" d={art.page.badge.ink} />
+					<use class="sheet-ink" href={INK + art.page.badge.ink} />
 					<g transform={art.page.badge.oldMatrix}>
 						<g class="crossed newest" data-mark={newest === '' ? 'none' : 'new'} style="--step:0px">
 							<text class="digit old small" x="0">{newest}</text>
-							<path class="strike" d={art.strikes.badge.d} style={'--l:' + art.strikes.badge.length} />
+							<use class="strike" href={INK + art.strikes.badge.d} style={'--l:' + art.strikes.badge.length} />
 						</g>
 					</g>
 					<text class="digit now badge-digit" transform={art.page.badge.matrix}>{cart}</text>
@@ -148,7 +117,7 @@ export default function StateAnatomy({
 						<text class="page-text label">In your cart:</text>
 						<g class="crossed newest" data-mark={newest === '' ? 'none' : 'new'} style={'--step:' + (SLOTS[1] - SLOTS[0]) + 'px'}>
 							<text class="digit old" x={SLOTS[0]}>{newest}</text>
-							<path class="strike" d={art.strikes.line.d} style={'--l:' + art.strikes.line.length} />
+							<use class="strike" href={INK + art.strikes.line.d} style={'--l:' + art.strikes.line.length} />
 						</g>
 						<text class="digit now" x={SLOTS[1]}>
 							{cart}
@@ -157,130 +126,86 @@ export default function StateAnatomy({
 					</g>
 				</g>
 
-				<path class="jar-ink thin" d={art.jar.backInk} />
-				<path class="glass" d={art.jar.glass.paper} />
-				<path class="hatch light" d={art.jar.glass.tone} />
+				<use class="jar-ink thin" href={INK + art.jar.backInk} />
+				<use class="glass" href={INK + art.jar.glass.paper} />
+				<use class="hatch light" href={INK + art.jar.glass.tone} />
 				<g class="beans">
 					@for (const bean of art.beans; key bean.key) {
 						<g class="bean" style={'--i:' + bean.key}>
-							<path class="bean-fill" d={bean.fill} />
-							<path class="bean-hatch" d={bean.hatch} />
-							<path class="jar-ink" d={bean.ink} />
+							<use class="bean-fill" href={INK + bean.fill} />
+							<use class="bean-hatch" href={INK + bean.hatch} />
+							<use class="jar-ink" href={INK + bean.ink} />
 						</g>
 					}
 
 				</g>
-				<path class="jar-ink" d={art.jar.glass.ink} />
-				<path class="jar-ink thin" d={art.jar.glass.glints} />
-				<path class="lid-paper" d={art.jar.lid.paper} />
-				<path class="shadow-wash" d={art.jar.lid.wash} />
-				<path class="hatch" d={art.jar.lid.hatch} />
-				<path class="hatch" d={art.jar.lid.cross} />
-				<path class="hatch light" d={art.jar.lid.knurl} />
-				<path class="jar-ink" d={art.jar.lid.ink} />
+				<use class="jar-ink" href={INK + art.jar.glass.ink} />
+				<use class="jar-ink thin" href={INK + art.jar.glass.glints} />
+				<use class="lid-paper" href={INK + art.jar.lid.paper} />
+				<use class="shadow-wash" href={INK + art.jar.lid.wash} />
+				<use class="hatch" href={INK + art.jar.lid.hatch} />
+				<use class="hatch" href={INK + art.jar.lid.cross} />
+				<use class="hatch light" href={INK + art.jar.lid.knurl} />
+				<use class="jar-ink" href={INK + art.jar.lid.ink} />
 
-				<path class="jar-ink" d={art.tag.string} />
-				<path class="tag-paper" d={art.tag.paper} />
-				<path class="tag-hatch" d={art.tag.shade} />
-				<path class="tag-ink" d={art.tag.ink} />
+				<use class="jar-ink" href={INK + art.tag.string} />
+				<use class="tag-paper" href={INK + art.tag.paper} />
+				<use class="tag-hatch" href={INK + art.tag.shade} />
+				<use class="tag-ink" href={INK + art.tag.ink} />
 				<text class="tag-text" transform={art.tag.matrix}>cart</text>
 				<g class="falling" style={fallFrom}>
-					<path class="bean-fill" d={falling} />
-					<path class="bean-hatch" d={fallingHatch} />
-					<path class="jar-ink" d={fallingInk} />
+					<use class="bean-fill" href={INK + falling} />
+					<use class="bean-hatch" href={INK + fallingHatch} />
+					<use class="jar-ink" href={INK + fallingInk} />
 				</g>
 
-				<path class="shadow-ink" d={art.wires.thin.shadow} />
-				<path class="hatch deep" d={art.wires.thin.shadowHatch} />
-				@if (plugged) {
-					<>
-						<path class="shadow-ink" d={art.wires.main.shadow} />
-						<path class="hatch deep" d={art.wires.main.shadowHatch} />
-						<path class="shadow-ink" d={art.wires.branch.shadow} />
-						<path class="hatch deep" d={art.wires.branch.shadowHatch} />
-						<path class="shadow-wash" d={art.wires.clips.badge.cast} />
-						<path class="shadow-wash" d={art.wires.clips.line.cast} />
-					</>
-				} @else {
-					<>
-						<path class="shadow-ink" d={art.loose.main.shadow} />
-						<path class="hatch deep" d={art.loose.main.shadowHatch} />
-						<path class="shadow-ink" d={art.loose.branch.shadow} />
-						<path class="hatch deep" d={art.loose.branch.shadowHatch} />
-						<path class="shadow-wash" d={art.loose.clips.badge.cast} />
-						<path class="shadow-wash" d={art.loose.clips.line.cast} />
-					</>
-				}
-				<path class="cord" d={art.wires.thin.paper} />
-				<path class="jar-ink" d={art.wires.thin.tone} />
-				<path class="jar-ink" d={art.wires.thin.ink} />
-				@if (plugged) {
-					<>
-						<path class="cord" d={art.wires.branch.paper} />
-						<path class="jar-ink" d={art.wires.branch.tone} />
-						<path class="jar-ink" d={art.wires.branch.ink} />
-						<path class="cord" d={art.wires.main.paper} />
-						<path class="jar-ink" d={art.wires.main.tone} />
-						<path class="jar-ink" d={art.wires.main.ink} />
-						<path class="boot" d={art.wires.splice.paper} />
-						<path class="jar-ink" d={art.wires.splice.ink} />
-						<path class="boot" d={art.wires.clips.badge.boot} />
-						<path class="hatch" d={art.wires.clips.badge.bootTone} />
-						<path class="brass" d={art.wires.clips.badge.paper} />
-						<path class="wash brass-wash" d={art.wires.clips.badge.wash} />
-						<path class="hatch" d={art.wires.clips.badge.side} />
-						<path class="jar-ink" d={art.wires.clips.badge.ink} />
-						<path class="boot" d={art.wires.clips.line.boot} />
-						<path class="hatch" d={art.wires.clips.line.bootTone} />
-						<path class="brass" d={art.wires.clips.line.paper} />
-						<path class="wash brass-wash" d={art.wires.clips.line.wash} />
-						<path class="hatch" d={art.wires.clips.line.side} />
-						<path class="jar-ink" d={art.wires.clips.line.ink} />
+				<use class="shadow-ink" href={INK + art.wires.thin.shadow} />
+				<use class="hatch deep" href={INK + art.wires.thin.shadowHatch} />
+				<use class="shadow-ink" href={INK + wire.main.shadow} />
+				<use class="hatch deep" href={INK + wire.main.shadowHatch} />
+				<use class="shadow-ink" href={INK + wire.branch.shadow} />
+				<use class="hatch deep" href={INK + wire.branch.shadowHatch} />
+				<use class="shadow-wash" href={INK + wire.clips.badge.cast} />
+				<use class="shadow-wash" href={INK + wire.clips.line.cast} />
+				<use class="cord" href={INK + art.wires.thin.paper} />
+				<use class="jar-ink" href={INK + art.wires.thin.tone} />
+				<use class="jar-ink" href={INK + art.wires.thin.ink} />
+				<use class="cord" href={INK + wire.branch.paper} />
+				<use class="jar-ink" href={INK + wire.branch.tone} />
+				<use class="jar-ink" href={INK + wire.branch.ink} />
+				<use class="cord" href={INK + wire.main.paper} />
+				<use class="jar-ink" href={INK + wire.main.tone} />
+				<use class="jar-ink" href={INK + wire.main.ink} />
+				<use class="boot" href={INK + wire.splice.paper} />
+				<use class="jar-ink" href={INK + wire.splice.ink} />
+				<use class="boot" href={INK + wire.clips.badge.boot} />
+				<use class="hatch" href={INK + wire.clips.badge.bootTone} />
+				<use class="brass" href={INK + wire.clips.badge.paper} />
+				<use class="wash brass-wash" href={INK + wire.clips.badge.wash} />
+				<use class="hatch" href={INK + wire.clips.badge.side} />
+				<use class="jar-ink" href={INK + wire.clips.badge.ink} />
+				<use class="boot" href={INK + wire.clips.line.boot} />
+				<use class="hatch" href={INK + wire.clips.line.bootTone} />
+				<use class="brass" href={INK + wire.clips.line.paper} />
+				<use class="wash brass-wash" href={INK + wire.clips.line.wash} />
+				<use class="hatch" href={INK + wire.clips.line.side} />
+				<use class="jar-ink" href={INK + wire.clips.line.ink} />
 
-						<g class="run">
-							<path class="pulse to-jar" d={art.wires.thin.centre} style={'--len:' + art.wires.thin.length} />
-							<path class="pulse to-page" d={art.wires.main.centre} style={'--len:' + art.wires.main.length} />
-							<path class="pulse to-page" d={art.wires.toLine.d} style={'--len:' + art.wires.toLine.length} />
-						</g>
-					</>
-				} @else {
-					<>
-						<path class="cord" d={art.loose.branch.paper} />
-						<path class="jar-ink" d={art.loose.branch.tone} />
-						<path class="jar-ink" d={art.loose.branch.ink} />
-						<path class="cord" d={art.loose.main.paper} />
-						<path class="jar-ink" d={art.loose.main.tone} />
-						<path class="jar-ink" d={art.loose.main.ink} />
-						<path class="boot" d={art.loose.splice.paper} />
-						<path class="jar-ink" d={art.loose.splice.ink} />
-						<path class="boot" d={art.loose.clips.badge.boot} />
-						<path class="hatch" d={art.loose.clips.badge.bootTone} />
-						<path class="brass" d={art.loose.clips.badge.paper} />
-						<path class="wash brass-wash" d={art.loose.clips.badge.wash} />
-						<path class="hatch" d={art.loose.clips.badge.side} />
-						<path class="jar-ink" d={art.loose.clips.badge.ink} />
-						<path class="boot" d={art.loose.clips.line.boot} />
-						<path class="hatch" d={art.loose.clips.line.bootTone} />
-						<path class="brass" d={art.loose.clips.line.paper} />
-						<path class="wash brass-wash" d={art.loose.clips.line.wash} />
-						<path class="hatch" d={art.loose.clips.line.side} />
-						<path class="jar-ink" d={art.loose.clips.line.ink} />
+				<g class="run">
+					<use class="pulse to-jar" href={INK + art.wires.thin.centre} style={'--len:' + art.wires.thin.length} />
+					<use class="pulse to-page" href={INK + art.wires.main.centre} style={'--len:' + art.wires.main.length} />
+					<use class="pulse to-page" href={INK + art.wires.toLine.d} style={'--len:' + art.wires.toLine.length} />
+				</g>
 
-						<g class="run">
-							<path class="pulse to-jar" d={art.wires.thin.centre} style={'--len:' + art.wires.thin.length} />
-						</g>
-					</>
-				}
-
-				<path class="pencil" d={art.jar.pencil} />
-				<path class="jar-ink" d={art.notes.wiredArrow} />
+				<use class="pencil" href={INK + art.jar.pencil} />
+				<use class="jar-ink" href={INK + art.notes.wiredArrow} />
 				<text class="hand" x={art.notes.wired.x} y={art.notes.wired.y}>{plugged ? 'WIRED BEFORE THE PAGE RAN' : 'NOT WIRED'}</text>
 			</svg>
 		</button>
 		<figcaption class="sr">
 			@if (plugged) {
 				<span>
-				A pen-and-ink drawing of a desk. A sheet of paper on it is drawn as a shop page at beanshop.dev: the shop name {SHOP}, a
+				A pen-and-ink drawing of a desk. A sheet of paper on it is drawn as a shop page at beanshop.example: the shop name {SHOP}, a
 				cart icon with a count badge, a bag of coffee beans sold as {PRODUCT} for {PRICE}, a pink Add to cart button, and the line
 				"In your cart" with the count in a yellow wash. Beside the sheet stands a glass jar tagged cart, one bean per bag. A wire
 				runs from the jar's lid to a clip on the cart badge, with a branch to a clip on the cart line; a thin wire runs from the
@@ -290,7 +215,7 @@ export default function StateAnatomy({
 				</span>
 			} @else {
 				<span>
-				A pen-and-ink drawing of a desk. A sheet of paper on it is drawn as a shop page at beanshop.dev: the shop name {SHOP}, a
+				A pen-and-ink drawing of a desk. A sheet of paper on it is drawn as a shop page at beanshop.example: the shop name {SHOP}, a
 				cart icon with a count badge showing 0, a bag of coffee beans sold as {PRODUCT} for {PRICE}, a pink Add to cart button,
 				and the line "In your cart: 0 bags". Beside the sheet stands a glass jar tagged cart, one bean per bag. A thin wire runs
 				from the button into the jar. Two more wires come out of the jar's lid, but they lie loose on the desk, their clips
@@ -627,6 +552,10 @@ export default function StateAnatomy({
 				--settle: settle-b;
 			}
 
+			.scene[data-wired='no'] .to-page {
+				display: none;
+			}
+
 			.scene[data-wired='no'][data-beat] {
 				--slide: none;
 				--strike: none;
@@ -838,6 +767,33 @@ export default function StateAnatomy({
 			@container anatomy (max-width: 520px) {
 				.hand {
 					font-size: 21px;
+				}
+			}
+
+			/* Safari measures a number's dashes after its transform, so its outline shows as ticks before it is written; the number fades in on the same beat. */
+			@supports (font: -apple-system-body) {
+				.now {
+					stroke-dasharray: none;
+				}
+
+				.scene[data-beat='odd'] {
+					--ink-in: ink-plain-a;
+				}
+
+				.scene[data-beat='even'] {
+					--ink-in: ink-plain-b;
+				}
+			}
+
+			@keyframes ink-plain-a {
+				from {
+					opacity: 0;
+				}
+			}
+
+			@keyframes ink-plain-b {
+				from {
+					opacity: 0;
 				}
 			}
 

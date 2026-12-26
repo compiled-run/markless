@@ -1,0 +1,31 @@
+{
+	"event": "middleware-gate-r6-3-step",
+	"range": [
+		120,
+		260
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The visitor stepping up onto the hall's wooden floor: a real footstep on wood (Kenney)",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/footstep_wood_000.ogg",
+						"impact/footstep_wood_001.ogg",
+						"impact/footstep_wood_002.ogg"
+					],
+					"gain": -2
+				}
+			],
+			"bus": {
+				"tail": -45,
+				"fade": 60
+			}
+		}
+	]
+}

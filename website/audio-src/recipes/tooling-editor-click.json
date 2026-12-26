@@ -1,0 +1,16 @@
+{
+	"event": "tooling-editor-click",
+	"range": [90, 350],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Mouse click: a Button Sounds MX Master 3 button pressed and let go about 85 ms later, for a button or line drawn on the screen that has no real button under it",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{ "files": ["buttons/mx-master-3#down1", "buttons/mx-master-3#down2", "buttons/mx-master-3#down3"], "trim": [0, 120], "env": { "attack": 0.3, "hold": 40, "decay": 80 }, "gain": 0 },
+				{ "files": ["buttons/mx-master-3#up1", "buttons/mx-master-3#up2", "buttons/mx-master-3#up3"], "at": [85, 80, 92], "trim": [0, 160], "env": { "attack": 0.3, "hold": 40, "decay": 120 }, "gain": -3 }
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

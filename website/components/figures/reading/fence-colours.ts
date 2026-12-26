@@ -25,7 +25,7 @@ export function fenceRuns(html: string): Token[][] {
 		if (part.startsWith('<')) {
 			const colour = part.match(/style="color:([^;"]+)/)?.[1];
 			const dark = part.match(/--shiki-dark:([^;"]+)/)?.[1] ?? '';
-			const tip = /class="(?:[^"]*\s)?tsrx-tip(?:\s[^"]*)?"/.test(part);
+			const tip = /class="(?:[^"]*\s)?tsui-tip(?:\s[^"]*)?"/.test(part);
 			kinds.push(tip ? 'tip' : colour ? 'colour' : 'plain');
 			if (tip) hidden++;
 			const own = (value: string) => (value === 'var(--ink)' ? '' : value.toLowerCase());
@@ -44,14 +44,14 @@ export function fenceRuns(html: string): Token[][] {
 	return lines.filter((line, i) => i < lines.length - 1 || line.length);
 }
 
-/** Every tsrx fence on a page, in order. */
-export const tsrxFences = (mdx: string) => [...mdx.matchAll(/```tsrx[^\n]*\n([\s\S]*?)```/g)].map((match) => match[1]!.replace(/\n$/, ''));
+/** Every tsui fence on a page, in order. */
+export const tsuiFences = (mdx: string) => [...mdx.matchAll(/```tsui[^\n]*\n([\s\S]*?)```/g)].map((match) => match[1]!.replace(/\n$/, ''));
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 	const { renderFence } = await import('../../../tooling/highlight-code.ts');
 	const { SOURCE } = await import('./model.ts');
 	const page = readFileSync(new URL('../../../pages/start/reading-tsui.mdx', import.meta.url), 'utf8');
-	const runs = async (code: string) => fenceRuns((await renderFence(code, 'tsrx')) ?? '');
-	const out = { figure: await runs(SOURCE), page: await Promise.all(tsrxFences(page).map(runs)) };
+	const runs = async (code: string) => fenceRuns((await renderFence(code, 'tsui')) ?? '');
+	const out = { figure: await runs(SOURCE), page: await Promise.all(tsuiFences(page).map(runs)) };
 	process.stdout.write(JSON.stringify(out));
 }

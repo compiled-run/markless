@@ -1,0 +1,42 @@
+{
+	"event": "pages-chop-1-ouch",
+	"range": [
+		400,
+		700
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The man hits the grass: a man's short \"ow\" (balloonhead) or a man's short \"ouch\" (qubodup), real voices, cut to about half a second, on the frame he lands beside the fallen branch",
+			"vary": {
+				"pitch": 0,
+				"gain": 0
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/362335.mp3@0+500",
+						"freesound/743350.mp3@30+520",
+						"freesound/362335.mp3@0+500"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 3,
+						"hold": 420,
+						"decay": 120
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 60
+			}
+		}
+	]
+}

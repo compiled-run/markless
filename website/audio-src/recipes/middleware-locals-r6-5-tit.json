@@ -1,0 +1,19 @@
+{
+	"event": "middleware-locals-r6-5-tit",
+	"range": [900, 1600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Major the great tit calls: a real great tit's two-note \"tea-cher, tea-cher\" (GirlWithSoundRecorder), about 1.4 s",
+			"vary": { "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/849566.mp3@17250+1450", "freesound/849566.mp3@43750+1350", "freesound/849566.mp3@49650+1300"],
+					"filters": [{ "type": "highpass", "freq": 1500 }],
+					"env": { "attack": 8, "hold": 1100, "decay": 220 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 60 }
+		}
+	]
+}

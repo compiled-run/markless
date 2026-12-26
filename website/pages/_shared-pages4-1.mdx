@@ -1,0 +1,384 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
+
+<TrialSound />
+
+<Code bleed resultSize={44} address="/street" steps={[{ label: 'Press play, then press the signs to carry the music to the party.', shows: 'Party on!' }, { label: 'Press the reload button above the result. The tape rewinds and the party goes quiet.', shows: 'No music...' }]}>
+```tsui title="tape.tsui"
+import {
+	shared,
+	state,
+} from '@markless/core';
+
+export const tape = shared(() => {
+	const deck = state({
+		seconds: 0,
+		playing: false,
+		stops: 0,
+	});
+	return deck;
+});
+```
+```tsui title="pages/[place].tsui"
+import { computed, state } from '@markless/core';
+import { navigate } from '@markless/router';
+import { Boombox } from '../boombox.tsui';
+import { tape } from '../tape.tsui';
+
+const route = ['street', 'park', 'party'];
+
+export default function Place({
+	params,
+}: { params: { place: string } }) @{
+	const here = route.indexOf(params.place);
+	const next = route[here + 1];
+	// Everyone here starts dancing from scratch.
+	let dancing = state(0);
+	// Did the music arrive playing?
+	let carried = state(false);
+	let leaving = state(false);
+
+	function carryOn() {
+		leaving = true;
+		tape.stops++;
+	}
+
+	const crowd = computed(() => {
+		if (tape.playing)
+			return carried
+				? 'Party on!'
+				: 'Here we go!';
+		if (tape.seconds) return 'It stopped!';
+		if (tape.stops) return 'Play something!';
+		return 'No music...';
+	});
+
+	<div
+		class="spages4"
+		data-place={params.place}
+		style={{
+			'--at': here,
+			'--pose': Math.min(dancing, 3),
+		}}
+		data-playing={tape.playing}
+		data-leaving={leaving}
+		attach={() => {
+			if (tape.playing) carried = true;
+			const timer = setInterval(() => {
+				if (!tape.playing) return;
+				tape.seconds++;
+				dancing++;
+			}, 1000);
+			return () => clearInterval(timer);
+		}}
+		onAnimationEnd={(event) => {
+			if (event.animationName === 'spages4-off')
+				navigate('/' + next);
+		}}
+	>
+		<p class="route">
+			@for (const stop of route; key stop) {
+				<span data-here={stop === params.place}>
+					{stop}
+				</span>
+			}
+		</p>
+		<b class="sign">{params.place}</b>
+		<i class="dancer" />
+		<small class="tally">
+			Danced here: {dancing} s
+		</small>
+		<div class="carry">
+			<Boombox />
+			<button
+				class="handle"
+				aria-label="Carry it on"
+				disabled={!next}
+				onClick={carryOn}
+			/>
+		</div>
+		@if (next) {
+			<button
+				class="signpost"
+				onClick={carryOn}
+			>
+				{next}
+			</button>
+		} @else {
+			<b class="crowd">{crowd}</b>
+		}
+	</div>
+}
+```
+```tsui title="boombox.tsui"
+import { tape } from './tape.tsui';
+
+const pushed = (event: Event) =>
+	!(event instanceof KeyboardEvent) ||
+	event.key === 'Enter' ||
+	event.key === ' ';
+
+export function Boombox() @{
+	function play(event: Event) {
+		if (pushed(event)) tape.playing = true;
+	}
+
+	function stop(event: Event) {
+		if (pushed(event)) tape.playing = false;
+	}
+
+	<div
+		class="boombox"
+		style={{ '--seconds': tape.seconds }}
+	>
+		<button
+			class="play"
+			aria-label="Play"
+			aria-pressed={tape.playing}
+			onPointerDown={play}
+			onKeyDown={play}
+		/>
+		<button
+			class="stop"
+			aria-label="Stop"
+			onPointerDown={stop}
+			onKeyDown={stop}
+		/>
+		<i class="reel" />
+		<i class="reel" />
+		<b class="counter">
+			{String(tape.seconds).padStart(3, '0')}
+		</b>
+	</div>
+}
+```
+```css title="style.css"
+.spages4 {
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 200 / 120;
+	overflow: clip;
+	background:
+		url(/examples/ink/spages4-places.svg)
+		0 0 / 300% 100% no-repeat;
+	background-position-x: calc(var(--at) * 50%);
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.spages4 > *,
+.spages4 .carry > *,
+.spages4 .boombox > * {
+	position: absolute;
+	margin: 0;
+}
+
+.spages4 .route {
+	top: 1.5cqw;
+	left: 3cqw;
+	display: flex;
+	gap: 1.5cqw;
+	font-size: 3.4cqw;
+}
+
+.spages4 :is(.route, .signpost) {
+	text-transform: capitalize;
+}
+
+.spages4 .route span + span::before {
+	content: '→ ';
+}
+
+.spages4 .route [data-here='true'] {
+	font-weight: 700;
+}
+
+.spages4 :is(.tally, .crowd) {
+	top: 6.5cqw;
+	left: 3cqw;
+	font-size: 3.4cqw;
+}
+
+.spages4 .crowd {
+	top: 10.5cqw;
+}
+
+.spages4 .sign {
+	top: 8cqw;
+	left: 83.5cqw;
+	width: 15cqw;
+	color: #2d2a24;
+	font-size: 3.6cqw;
+	line-height: 7.5cqw;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.spages4[data-place='party'] .sign {
+	top: 6.5cqw;
+	left: 59cqw;
+	width: 36cqw;
+	font-size: 5cqw;
+}
+
+.spages4 .dancer {
+	top: 6.75cqw;
+	left: 56cqw;
+	width: 44cqw;
+	height: 50cqw;
+	background:
+		url(/examples/ink/spages4-dancers.svg)
+		0 0 / 1200% 100% no-repeat;
+	background-position-x: calc(
+		(var(--at) * 4 + var(--pose)) * 100% / 11
+	);
+}
+
+/* What can be pressed glows. */
+.spages4 button {
+	--glow: var(--yellow);
+	--blur: 7px;
+	all: unset;
+	position: absolute;
+	background: 0 0 / 100% 100% no-repeat;
+}
+
+.spages4 button:enabled {
+	cursor: pointer;
+	filter: drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 1px var(--glow))
+		drop-shadow(0 0 var(--blur) var(--glow));
+}
+
+.spages4 button:is(:hover, :focus-visible) {
+	--glow: var(--pink);
+	--blur: 10px;
+}
+
+.spages4 .signpost {
+	top: 18.5cqw;
+	left: 82cqw;
+	width: 18cqw;
+	height: 6.5cqw;
+	background-image:
+		url(/examples/ink/spages4-arm.svg);
+	color: #2d2a24;
+	font-size: 3cqw;
+	line-height: 6.5cqw;
+	text-indent: 2cqw;
+}
+
+.spages4 .carry {
+	top: 26.5cqw;
+	left: 3cqw;
+	width: 54cqw;
+	height: 29.5cqw;
+}
+
+.spages4 .boombox {
+	inset: 0;
+}
+
+/* The case is drawn in front of its keys. */
+.spages4 .boombox::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background:
+		url(/examples/ink/spages4-body.svg)
+		0 0 / 100% 100% no-repeat;
+	pointer-events: none;
+}
+
+.spages4 :is(.reel, .counter) { z-index: 1; }
+
+.spages4 .handle {
+	top: -11cqw;
+	left: 4cqw;
+	width: 32cqw;
+	height: 11.5cqw;
+	background-image:
+		url(/examples/ink/spages4-handle.svg);
+}
+
+.spages4 :is(.play, .stop) {
+	top: -5cqw;
+	width: 8cqw;
+	height: 7.5cqw;
+}
+
+.spages4 .play {
+	left: 36.5cqw;
+	background-image:
+		url(/examples/ink/spages4-play.svg);
+}
+
+.spages4 .stop {
+	left: 45.5cqw;
+	background-image:
+		url(/examples/ink/spages4-stop.svg);
+}
+
+.spages4 .play[aria-pressed='true'],
+.spages4 .stop:active {
+	translate: 0 1.2cqw;
+}
+
+.spages4 .reel {
+	top: 10.75cqw;
+	left: 21.5cqw;
+	width: 4cqw;
+	height: 4cqw;
+	background:
+		url(/examples/ink/spages4-hub.svg)
+		0 0 / 100% 100% no-repeat;
+	rotate: calc(var(--seconds) * -150deg);
+}
+
+.spages4 .reel + .reel {
+	left: 28.5cqw;
+}
+
+.spages4 .counter {
+	top: 21.5cqw;
+	left: 21cqw;
+	width: 12cqw;
+	color: #2d2a24;
+	font-size: 4cqw;
+	line-height: 5.5cqw;
+	text-align: center;
+}
+
+.spages4[data-leaving='true'] .carry {
+	animation: spages4-off 1ms forwards;
+}
+
+@keyframes spages4-off {
+	to {
+		translate: 70cqw -2cqw;
+		rotate: -2deg;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.spages4[data-leaving='true'] .carry {
+		animation-duration: 0.6s;
+		animation-timing-function: ease-in;
+	}
+
+	@starting-style {
+		.spages4:not([data-place='street']) .carry {
+			translate: -60cqw -2cqw;
+		}
+	}
+
+	.spages4 .carry {
+		transition: translate 0.45s ease-out;
+	}
+
+	.spages4 .reel {
+		transition: rotate 1s linear;
+	}
+}
+```
+</Code>

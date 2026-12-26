@@ -1,0 +1,42 @@
+{
+	"event": "testing2-arm-tap",
+	"range": [
+		60,
+		250
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A fingertip tapping a phone's glass (mondofred, Freesound 520435), three taps, about 130 ms: the robot's finger landing on the Skip ad button",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/520435.mp3@12780+130",
+						"freesound/520435.mp3@14580+130",
+						"freesound/520435.mp3@18980+130"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 40,
+						"decay": 80
+					},
+					"gain": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

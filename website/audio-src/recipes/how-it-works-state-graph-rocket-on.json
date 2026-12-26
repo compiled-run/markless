@@ -1,0 +1,24 @@
+{
+	"event": "how-it-works-state-graph-rocket-on",
+	"range": [120, 420],
+	"loudness": -5,
+	"takes": [
+		{
+			"take": "a",
+			"says": "A stage is set down on top of the stack: one real medium metal clank (Kenney impact sounds), shorter and brighter than the fall to the pile, about 250 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": [
+						"impact/impactMetal_medium_000.ogg",
+						"impact/impactMetal_medium_002.ogg",
+						"impact/impactMetal_medium_004.ogg"
+					],
+					"filters": [{ "type": "highpass", "freq": 90 }],
+					"env": { "attack": 1, "hold": 40, "decay": 200 }
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

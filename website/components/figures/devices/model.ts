@@ -2,7 +2,7 @@
 export const SHOP = 'Beanshop';
 export const ORDER_FOR = 'Latte for Marcus';
 export const ACTION = 'Mark ready';
-export const ADDRESS = 'beanshop.dev';
+export const ADDRESS = 'beanshop.example';
 /** The name on the plan's hanging tag: the value the screen keeps. */
 export const VALUE = 'status';
 /** The press handler you wrote, the one word every device translates. */

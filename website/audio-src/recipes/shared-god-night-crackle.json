@@ -1,0 +1,39 @@
+{
+	"event": "shared-god-night-crackle",
+	"range": [
+		3000,
+		5000
+	],
+	"loudness": -6,
+	"bitrate": 64,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The campfire burns at night: a real close campfire crackling, looped without a seam while it is lit",
+			"layers": [
+				{
+					"files": [
+						"freesound/588401.mp3@20000+4000",
+						"freesound/588401.mp3@60000+4000",
+						"freesound/588401.mp3@120000+4000"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						},
+						{
+							"type": "lowpass",
+							"freq": 11000
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -90,
+				"fade": 0,
+				"loop": 500
+			}
+		}
+	]
+}

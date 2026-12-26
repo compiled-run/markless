@@ -1,0 +1,86 @@
+{
+	"event": "home-flight-flap",
+	"range": [125, 268],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A crisp downstroke and a brush of feathers on the way up",
+			"vary": { "pitch": 0.75, "gain": 0.7 },
+			"layers": [
+				{
+					"files": ["freesound/389634.mp3@182+194"],
+					"pitch": 0.65,
+					"filters": [{ "type": "highpass", "freq": 215 }, { "type": "highshelf", "freq": 2350, "gain": 3 }],
+					"env": { "points": [[0, 0], [6, 1], [58, 1], [80, 0.56], [111, 0.88], [148, 0.7], [182, 0]] }
+				},
+				{
+					"files": ["freesound/389633.mp3@173+281", "freesound/389633.mp3@160+281", "freesound/389633.mp3@183+281"],
+					"pitch": 5.6,
+					"gain": -5,
+					"filters": [{ "type": "highpass", "freq": 235 }],
+					"env": { "points": [[0, 0], [12, 1], [48, 0.85], [73, 0.15], [107, 0.72], [140, 0.65], [194, 0]] }
+				}
+			],
+			"bus": { "fade": 9 }
+		},
+		{
+			"take": "b",
+			"says": "Two soft, airy sweeps from a bigger wing",
+			"vary": { "pitch": 0.62 },
+			"layers": [
+				{
+					"files": ["freesound/389633.mp3@162+303"],
+					"pitch": 3.4,
+					"filters": [{ "type": "highpass", "freq": 160 }, { "type": "highshelf", "freq": 2100, "gain": 3 }],
+					"env": { "points": [[0, 0], [19, 1], [61, 1], [92, 0.1], [107, 0.14], [143, 0.88], [182, 0.76], [237, 0]] }
+				}
+			],
+			"bus": { "fade": 12 }
+		},
+		{
+			"take": "c",
+			"says": "A light, quick double flutter",
+			"vary": { "pitch": 0.75, "at": 2 },
+			"layers": [
+				{
+					"files": ["freesound/561009.mp3@706+99", "freesound/561009.mp3@827+99", "freesound/561009.mp3@1585+99"],
+					"env": { "points": [[0, 0], [9, 1], [42, 0.94], [78, 0]] }
+				},
+				{
+					"files": ["freesound/561009.mp3@827+102", "freesound/561009.mp3@950+102", "freesound/561009.mp3@1704+102"],
+					"at": 79,
+					"pitch": 2,
+					"gain": -2.8,
+					"env": { "points": [[0, 0], [11, 1], [38, 0.84], [86, 0]] }
+				}
+			],
+			"bus": { "filters": [{ "type": "highpass", "freq": 330 }], "fade": 8 }
+		},
+		{
+			"take": "d",
+			"says": "A papery flick followed by a loose rustle",
+			"vary": { "pitch": 0.6 },
+			"layers": [
+				{
+					"files": ["freesound/389634.mp3@182+81"],
+					"pitch": -2,
+					"env": { "points": [[0, 0], [8, 1], [54, 0.92], [87, 0]] }
+				},
+				{
+					"files": ["freesound/561009.mp3@826+116", "freesound/561009.mp3@1590+116", "freesound/561009.mp3@950+116"],
+					"at": 109,
+					"gain": -2,
+					"env": { "points": [[0, 0], [10, 1], [49, 0.87], [110, 0]] }
+				},
+				{
+					"files": ["freesound/389634.mp3@271+103"],
+					"at": 128,
+					"pitch": -1.8,
+					"gain": -5,
+					"env": { "points": [[0, 0], [7, 1], [55, 0.85], [105, 0]] }
+				}
+			],
+			"bus": { "filters": [{ "type": "highpass", "freq": 235 }, { "type": "highshelf", "freq": 3250, "gain": 4 }], "fade": 10 }
+		}
+	]
+}

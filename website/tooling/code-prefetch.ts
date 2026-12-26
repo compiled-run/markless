@@ -65,7 +65,9 @@ export function codePrefetchManifest(bundle: PrefetchBundle, input: CodePrefetch
 		return into;
 	};
 	const session = entry(input.sessionEntry);
-	const sessionFiles = closure([session.fileName, ...session.dynamicImports]);
+	// An entry the bundler folds into a shared chunk keeps only a facade; the editor imports hang off the chunk holding the module.
+	const sessionHome = byModule.get(input.sessionEntry) ?? session;
+	const sessionFiles = closure([session.fileName, ...session.dynamicImports, ...sessionHome.dynamicImports]);
 	const liveFiles = closure([entry(input.liveEntry).fileName]);
 	for (const file of sessionFiles) liveFiles.delete(file);
 	// A worker reaches the page only as the URL of a built, self-contained .js asset named in the session's code.

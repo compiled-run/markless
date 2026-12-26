@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-gift-shut",
+	"range": [40, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Lid back on: a real small box lid closing, one per variation, about 200 ms, as the lid drops back onto the box",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [{ "files": ["freesound/495914.mp3@1600+220", "freesound/495914.mp3@11380+220", "freesound/495914.mp3@11860+220"], "env": { "attack": 0.3, "hold": 40, "decay": 180 }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Cardboard knock: three dry knocks from a real cardboard box being handled, the lid landing",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [{ "files": ["freesound/371348.mp3@1114+200", "freesound/371348.mp3@1542+200", "freesound/371348.mp3@1708+200"], "filters": [{ "type": "highpass", "freq": 150 }], "env": { "attack": 0.3, "hold": 30, "decay": 160 }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

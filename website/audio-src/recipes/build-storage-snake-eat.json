@@ -1,0 +1,53 @@
+{
+	"event": "build-storage-snake-eat",
+	"range": [25, 160],
+	"loudness": -5,
+	"takes": [
+		{
+			"take": "a",
+			"says": "LCD bite: one soft square-wave blip that flicks up from A5 to D6, about 50 ms, through a tiny speaker's band, for the snake swallowing an apple",
+			"vary": { "pitch": 0.15, "gain": 0.5 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "wave": "square", "freq": 880, "to": 1175, "glide": 18, "length": 55 },
+					"filters": [{ "type": "highpass", "freq": 450 }, { "type": "lowpass", "freq": 3200 }],
+					"env": { "attack": 1, "hold": 22, "decay": 40 }
+				}
+			],
+			"bus": { "tail": -44, "fade": 8 }
+		},
+		{
+			"take": "b",
+			"says": "Two-step munch: two tiny square blips, C6 then G6, 25 ms each, like a handheld's pickup chirp",
+			"vary": { "pitch": 0.15, "gain": 0.5 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "wave": "square", "freq": 1047, "length": 28 },
+					"filters": [{ "type": "highpass", "freq": 450 }, { "type": "lowpass", "freq": 3200 }],
+					"env": { "attack": 1, "hold": 18, "decay": 15 }
+				},
+				{
+					"synth": { "kind": "tone", "wave": "square", "freq": 1568, "length": 34 },
+					"at": 32,
+					"filters": [{ "type": "highpass", "freq": 450 }, { "type": "lowpass", "freq": 3200 }],
+					"env": { "attack": 1, "hold": 18, "decay": 22 },
+					"gain": -2
+				}
+			],
+			"bus": { "tail": -44, "fade": 8 }
+		},
+		{
+			"take": "c",
+			"says": "Soft pluck: a rounder triangle-wave tick at E5 that drops a little, 60 ms, the quietest-feeling of the three",
+			"vary": { "pitch": 0.2, "gain": 0.5 },
+			"layers": [
+				{
+					"synth": { "kind": "tone", "wave": "triangle", "freq": 700, "to": 560, "glide": 50, "length": 65 },
+					"filters": [{ "type": "highpass", "freq": 350 }, { "type": "lowpass", "freq": 2800 }],
+					"env": { "attack": 1, "hold": 10, "decay": 55 }
+				}
+			],
+			"bus": { "tail": -44, "fade": 10 }
+		}
+	]
+}

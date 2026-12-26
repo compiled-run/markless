@@ -1,0 +1,20 @@
+{
+	"event": "payload-ships-burn",
+	"range": [900, 1400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The freighter's engine burns for the 1.2 s flight: a model rocket motor (Hobby rocket blastoff), swelling in and dying away with the flame",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/730041.mp3@4600+1250", "freesound/730041.mp3@5100+1250", "freesound/730041.mp3@5600+1250"],
+					"filters": [{ "type": "highpass", "freq": 60 }, { "type": "lowpass", "freq": 5000, "q": 0.7 }],
+					"env": { "points": [[0, 0], [150, 1], [900, 0.8], [1250, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 60 }
+		}
+	]
+}

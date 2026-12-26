@@ -1,0 +1,43 @@
+{
+	"event": "formm-ufo-thud",
+	"loudness": -3,
+	"range": [
+		200,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "What the saucer refused lands back in the field: a real heavy block thudding into grass (djouppi10)",
+			"vary": {
+				"pitch": 0.3,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/150491.mp3@4190+300",
+						"freesound/150491.mp3@10570+300",
+						"freesound/150491.mp3@18970+300"
+					],
+					"gain": 0,
+					"env": {
+						"attack": 1,
+						"hold": 160,
+						"decay": 140
+					},
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 50
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -50,
+				"fade": 30
+			}
+		}
+	]
+}

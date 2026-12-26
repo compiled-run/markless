@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BANNER, CLEAN_NOTE, CODE, DEPS_COST, describe as say, ERASER, FLAGS, NAME, NOTE_FS, PEEL, stopWindow, WRITE } from './model.ts';
 import { drawing } from './name.ts';
+import { compactArt } from '../ink/compact-path.ts';
+import { spriteArt } from '../ink/sprite.ts';
 
 const art = drawing();
 
@@ -10,10 +12,63 @@ const piece = readFileSync(new URL('./name-anatomy.tsui', import.meta.url), 'utf
 const plain = (row: readonly (readonly [string, string])[]) => row.map(([t]) => t).join('');
 
 describe('the marked-up sheet', () => {
-	it('carries the page order code as plain code: a let, a plain read and a plain assignment', () => {
-		expect(CODE.map(plain)).toEqual(["let status = state('Brewing ⏳');", '<p>Status: {status}</p>', '<button onClick={() => {', "  status = 'Ready for pickup ✅';", '}}>Mark ready 🔔</button>']);
-		expect(page).toContain("let status = state('Brewing ⏳');");
-		expect(page).toContain("status = 'Ready for pickup ✅';");
+	it('removes the fictional import, marked state, read and write as the eraser passes', () => {
+		for (const scene of [art.order, art.phone]) {
+			const before = scene.rows.map(row => (row.original ?? row.tokens).map(t => t.text).join(''));
+			expect(before.slice(0, 3)).toEqual(["import { useState$ } from 'angry-framework';", "let $status = useState$('Brewing');", '<p>{$status.value}</p>']);
+			expect(before.slice(3).join('').replaceAll(' ', '')).toBe("<buttononClick={()=>$status.value='Readyforpickup'}>Markready</button>");
+			expect(scene.rows.filter(row => row.original).map(row => row.key)).toEqual([0, 1, 2, scene.layout === 'phone' ? 4 : 3]);
+			expect(scene.flags.map(flag => flag.label)).toEqual(['use…', '…$', '.value', '$…']);
+		}
+	});
+
+	it('fits the whole homepage button and its assignment on the fourth line', () => {
+		expect(art.order.rows.map((row) => row.tokens.map((token) => token.text).join(''))).toEqual([
+			"import { state } from '@markless/core';",
+			"let status = state('Brewing');",
+			'<p>{status}</p>',
+			"<button onClick={() => status = 'Ready for pickup'}>Mark ready</button>",
+		]);
+	});
+
+	it('wraps only the inline button on phones and keeps the same marks', () => {
+		const lines = art.phone.rows.map((row) => row.tokens.map((token) => token.text).join(''));
+		expect(lines).toEqual([
+			"import { state } from '@markless/core';",
+			"let status = state('Brewing');",
+			'<p>{status}</p>',
+			'<button onClick={() =>',
+			"  status = 'Ready for pickup'",
+			'}>',
+			'  Mark ready',
+			'</button>',
+		]);
+		expect(art.phone.swipes).toHaveLength(4);
+		expect(art.phone.rows.slice(3).map(row => row.delay)).toEqual(art.phone.rows.slice(3).map(() => expect.stringContaining('--row:3;')));
+		expect(art.phone.flags.map((flag) => flag.label)).toEqual(art.order.flags.map((flag) => flag.label));
+	});
+
+	it('keeps the order annotations above and below the code instead of taking up its margins', () => {
+		for (const { flags } of [art.order, art.phone]) {
+			const [mark, call, read, assign] = flags.map((flag) => flag.cost.at);
+			expect(mark![1]).toBeLessThan(0);
+			expect(call![1]).toBe(mark![1]);
+			expect(read![1]).toBeGreaterThan(0);
+			expect(assign![1]).toBe(read![1]);
+			expect(mark![0]).toBe(assign![0]);
+			expect(call![0]).toBe(read![0]);
+		}
+	});
+
+	it('shows a plain read and assignment in the order drawing and breakfast playground', () => {
+		expect(CODE.map(plain)).toEqual(["let status = state('Brewing ⏳');", '<p>Status: {status}</p>', '<button onClick={() => {', "  status = 'Ready for pickup ✅';", '}}>Mark ready</button>']);
+		expect(page).toContain('let cracked = state(false);');
+		expect(page).toContain('aria-pressed={cracked}');
+		expect(page).toContain('onClick={() => cracked = !cracked}');
+		expect(page).toContain('.skillet[aria-pressed=true]::before');
+		expect(page).toContain('.skillet[aria-pressed=true]::after');
+		expect(page).toContain("{cracked ? 'Another egg' : 'Crack me'}");
+		expect(page).not.toContain('zip.ts');
 		expect(art.code.tokens.map((t) => t.text).join('').replaceAll(' ', '')).toBe(CODE.map(plain).join('').replaceAll(' ', ''));
 	});
 
@@ -27,6 +82,7 @@ describe('the marked-up sheet', () => {
 
 	it('says in red what each mark costs, beside it on the desk and never on the code', () => {
 		expect(FLAGS.map((f) => f.cost.join(' '))).toEqual(['mark it', 'call it first', 'unwrap it', "can't just assign"]);
+		for (const flag of art.flags) expect(flag.cost.lines).toHaveLength(1);
 		expect(art.card.lines[1]!.text).toBe('call me first!');
 		expect(DEPS_COST).toBe('list what it reads');
 		expect(NOTE_FS).toBeGreaterThanOrEqual(11);
@@ -72,6 +128,8 @@ describe('the marked-up sheet', () => {
 	it('speaks a plain sentence on the toggle', () => {
 		expect(say('clean')).toBe('The marks are gone. The sheet shows only the plain code, with Markless written on top: just your code.');
 		expect(say('marks')).toMatch(/^The red marks other tools add are back/);
+		expect(say('clean', true)).toContain('Markless mug');
+		expect(say('marks', true)).toBe('The fictional framework combines useState$, a dollar prefix and .value.');
 	});
 
 	it('names no other framework', () => {
@@ -87,11 +145,14 @@ describe('the marked-up sheet', () => {
 		expect(piece).toContain('aria-live="polite"');
 	});
 
-	it('is on the intro page, under "Why the name Markless?", after its prose', () => {
-		expect(page).toContain("import NameAnatomy from '../components/figures/name/name-anatomy.tsui';");
+	it('puts the chosen order between the eraser challenge and its explanation', () => {
+		expect(page).toContain("import Order from '../components/figures/home-name-round/order.tsui';");
 		const section = page.indexOf('## Why the name Markless?');
-		const at = page.indexOf('<NameAnatomy />');
-		expect(at).toBeGreaterThan(page.indexOf('That is the name.', section));
+		const at = page.indexOf('<Order paper="house" />');
+		expect(section).toBeGreaterThan(0);
+		expect(page.slice(at, page.indexOf('## Start your first app'))).toContain('read it as `status`, and change it with&nbsp;`=`. No&nbsp;special syntax');
+		expect(page.indexOf('**Erase the marks**', section)).toBeGreaterThan(section);
+		expect(at).toBeGreaterThan(page.indexOf('**Erase the marks**', section));
 	});
 
 	it('inks every part with enough strokes', () => {
@@ -109,11 +170,13 @@ describe('the marked-up sheet', () => {
 
 describe('frozen art', () => {
 	it('freezes the drawing into a plain-data module the compiler can read (run with -u after editing)', async () => {
+		const sprite = spriteArt(compactArt(art));
 		const module = `// Written by name.test.ts from name.ts. Run \`pnpm test run components/figures/name -u\` to refresh.
 import type { drawing } from './name.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(sprite.art, null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./name.art.ts');
+		await expect(sprite.svg).toMatchFileSnapshot('./name.ink.svg');
 	});
 });

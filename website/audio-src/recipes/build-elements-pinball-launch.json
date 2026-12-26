@@ -1,0 +1,34 @@
+{
+	"event": "build-elements-pinball-launch",
+	"range": [150, 450],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Plunger let go: the same 1977 Gottlieb plunger slamming forward and the ball rattling up the shooter lane, about 320 ms, the time the ball takes to reach the top arch",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/450267.mp3@1392+330"],
+					"filters": [{ "type": "highpass", "freq": 60 }],
+					"env": { "points": [[0, 1], [200, 0.7], [330, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "b",
+			"says": "Another table: a real pinball launched from its plunger, recorded by another person; a sharper crack, about 320 ms",
+			"vary": { "pitch": 0.8, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/384702.mp3@138+330"],
+					"filters": [{ "type": "highpass", "freq": 60 }],
+					"env": { "points": [[0, 1], [200, 0.7], [330, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

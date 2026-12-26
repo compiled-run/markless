@@ -1,0 +1,203 @@
+import TrialSound from '../components/figures/elements2/trial-sound.tsui';
+
+<TrialSound />
+
+Press a tooth to polish it. One of them hurts.
+
+<Code bleed resultSize={44} lines={18} address="/" steps={[{ label: 'Polish tooth 1, then try tooth 3.', shows: 'Ouch! That tooth hurts.' }, { label: "In the endpoint, change `'3'` to `'1'`. Try tooth 3 again.", source: "=== '1'" }]}>
+```ts title="api/polish.post.ts"
+export default async function polish({
+	request,
+}: { request: Request }) {
+	const form = await request.formData();
+	const tooth = form.get('tooth');
+
+	if (tooth === '3') {
+		return new Response(
+			'Ouch! That tooth hurts.',
+			{ status: 422 },
+		);
+	}
+
+	const page = `/clean/${tooth}`;
+	const to = new URL(page, request.url);
+	return Response.redirect(to, 303);
+}
+```
+```tsui title="pages/index.tsui"
+const teeth = ['1', '2', '3', '4'];
+
+export default function Dentist() @{
+	<div class="chomp-check">
+		<i class="croc" />
+
+		@try {
+			<form method="post" action="/api/polish">
+				@for (const tooth of teeth; key tooth) {
+					<button name="tooth" value={tooth}>
+						{tooth}
+					</button>
+				}
+			</form>
+		} @catch (error) {
+			<p class="refused">
+				<b>{error.message}</b>
+				<a href="/">Try another tooth</a>
+			</p>
+		}
+	</div>
+}
+```
+```tsui title="pages/clean/[tooth].tsui"
+export default function Clean({
+	params,
+}: { params: { tooth: string } }) @{
+	<div
+		class="chomp-check"
+		data-clean={params.tooth}
+	>
+		<i class="croc" />
+		<p>
+			Tooth {params.tooth} is sparkling!
+			<a href="/">Polish another</a>
+		</p>
+	</div>
+}
+```
+```css title="style.css"
+.chomp-check {
+	--u: calc(100cqw / 240);
+	container-type: inline-size;
+	position: relative;
+	aspect-ratio: 240 / 270;
+	color: var(--ink);
+	text-align: center;
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.chomp-check .croc {
+	display: block;
+	aspect-ratio: 240 / 210;
+	background:
+		url(/examples/ink/api-form-play-1-croc.svg)
+		0 0 / 300% 100% no-repeat;
+	transform-origin: 50% 96%;
+}
+
+.chomp-check form {
+	position: absolute;
+	top: calc(133 * var(--u));
+	left: 20%;
+	width: 60%;
+	display: flex;
+}
+
+.chomp-check button {
+	all: unset;
+	display: grid;
+	place-items: center;
+	width: 25%;
+	aspect-ratio: 36 / 46;
+	color: #302b30;
+	font-size: calc(16 * var(--u));
+	font-weight: 800;
+	cursor: pointer;
+	background:
+		url(/examples/ink/api-form-play-1-tooth.svg)
+		0 0 / 100% 100% no-repeat;
+}
+
+.chomp-check button:is(
+	:first-child, :last-child
+) {
+	position: relative;
+	bottom: calc(6 * var(--u));
+}
+
+.chomp-check button:active {
+	translate: 0 calc(4 * var(--u));
+}
+
+.chomp-check:has(.refused) {
+	& form { display: none; }
+	& .croc { background-position-x: 50%; }
+}
+
+.chomp-check[data-clean] .croc {
+	background-position-x: 100%;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: calc(130 * var(--u));
+		left: calc(var(--shine) * var(--u));
+		width: calc(34 * var(--u));
+		aspect-ratio: 34 / 33;
+		background:
+			url(/examples/ink/api-form-play-1-glint.svg)
+			0 0 / 100% 100% no-repeat;
+	}
+}
+
+.chomp-check[data-clean='1'] { --shine: 53; }
+.chomp-check[data-clean='2'] { --shine: 89; }
+.chomp-check[data-clean='3'] { --shine: 125; }
+.chomp-check[data-clean='4'] { --shine: 161; }
+
+.chomp-check p {
+	margin: 0;
+	font-size: max(12px, calc(11 * var(--u)));
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.chomp-check a {
+	display: block;
+	width: fit-content;
+	margin: calc(5 * var(--u)) auto 0;
+	padding: 0.42em 0.8em;
+	border: 2px solid;
+	border-radius: 0.5em;
+	color: inherit;
+	text-decoration: none;
+}
+
+.chomp-check :is(button, a):focus-visible {
+	outline: 2px dashed var(--ink);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.chomp-check:has(.refused) .croc {
+		animation: chomp-snap .38s ease-out;
+	}
+
+	.chomp-check[data-clean] .croc {
+		animation: chomp-grin .46s ease-out;
+
+		&::after {
+			animation: chomp-shine .5s .14s both;
+		}
+	}
+}
+
+@keyframes chomp-snap {
+	20% { scale: 1.05 .84; }
+	46% { scale: .98 1.06; rotate: -4deg; }
+	65% { rotate: 4deg; }
+	82% { rotate: -2deg; }
+}
+
+@keyframes chomp-grin {
+	32% { translate: 0 -5%; }
+	70% { scale: 1.04 .95; }
+}
+
+@keyframes chomp-shine {
+	from { scale: .1; rotate: -60deg; }
+	60% { scale: 1.35; rotate: 8deg; }
+}
+```
+</Code>
