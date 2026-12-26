@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import Thread from './thread.tsrx';
+import Thread from './thread.tsui';
 
 // A row of a component that renders itself takes new props when the state above it changes, at every depth.
 afterEach(() => cleanup());

@@ -1,16 +1,16 @@
 import { box } from '@async/witness';
 
 const FIXTURE = 'fixtures/router';
-const PAGE = `${FIXTURE}/pages/berths.tsrx`;
-const LIST = `${FIXTURE}/components/BerthList.tsrx`;
-const ROW = `${FIXTURE}/components/BerthRow.tsrx`;
-const FLAG = `${FIXTURE}/components/BerthFlag.tsrx`;
-const PENNANT = `${FIXTURE}/components/BerthPennant.tsrx`;
+const PAGE = `${FIXTURE}/pages/berths.tsui`;
+const LIST = `${FIXTURE}/components/BerthList.tsui`;
+const ROW = `${FIXTURE}/components/BerthRow.tsui`;
+const FLAG = `${FIXTURE}/components/BerthFlag.tsui`;
+const PENNANT = `${FIXTURE}/components/BerthPennant.tsui`;
 const WAIT = { timeoutMs: 30_000 };
 
 // The list hands each row closures over its item; the row only forwards them to the child it imports.
 const page = `import { state } from '@markless/core';
-import BerthList from '../components/BerthList.tsrx';
+import BerthList from '../components/BerthList.tsui';
 
 export default function Berths() @{
 	let moored = state('none');
@@ -22,7 +22,7 @@ export default function Berths() @{
 }
 `;
 
-const list = `import BerthRow from './BerthRow.tsrx';
+const list = `import BerthRow from './BerthRow.tsui';
 
 export default function BerthList({ onMoor }: { readonly onMoor: (name: string) => void }) @{
 	const berths = ['north', 'south', 'east'];
@@ -35,7 +35,7 @@ export default function BerthList({ onMoor }: { readonly onMoor: (name: string) 
 }
 `;
 
-const flagRow = `import BerthFlag from './BerthFlag.tsrx';
+const flagRow = `import BerthFlag from './BerthFlag.tsui';
 
 export default function BerthRow({ name, onMoor, onLeave }: { readonly name: string; readonly onMoor: () => void; readonly onLeave: () => void }) @{
 	<li>
@@ -44,7 +44,7 @@ export default function BerthRow({ name, onMoor, onLeave }: { readonly name: str
 }
 `;
 
-const pennantRow = `import BerthPennant from './BerthPennant.tsrx';
+const pennantRow = `import BerthPennant from './BerthPennant.tsui';
 
 export default function BerthRow({ name }: { readonly name: string }) @{
 	<li>

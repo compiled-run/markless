@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, renderSSR } from '../src/index.ts';
-import { App } from './fixtures/same-arm-keeps-controls.tsrx';
+import { App } from './fixtures/same-arm-keeps-controls.tsui';
 
 afterEach(() => cleanup());
 

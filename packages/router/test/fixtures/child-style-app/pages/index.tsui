@@ -1,0 +1,10 @@
+import Banner from '../src/banner.tsui';
+import Counter from '../src/counter.tsui';
+
+export default function Home() @{
+	<main data-page="home">
+		<title>Styled children</title>
+		<Banner title="Static child" />
+		<Counter />
+	</main>
+}

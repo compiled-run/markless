@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSRPhased } from '../src/index.ts';
-import App from './fixtures/void-elements.tsrx';
-import Head from './fixtures/void-head-elements.tsrx';
+import App from './fixtures/void-elements.tsui';
+import Head from './fixtures/void-head-elements.tsui';
 
 afterEach(() => cleanup());
 

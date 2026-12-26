@@ -123,11 +123,11 @@ function seedLine(source: string, graphNodeId: string): string {
 	return line.trim();
 }
 
-const GROUP_CELL = 'shared:src/radio.tsrx#groupState/state:cell';
-const ITEM_CELL = 'shared:src/radio.tsrx#itemState/state:cell';
+const GROUP_CELL = 'shared:src/radio.tsui#groupState/state:cell';
+const ITEM_CELL = 'shared:src/radio.tsui#itemState/state:cell';
 
 test('a branch test over two shared instances is decided by one seeded computed', async () => {
-	const compiled = await compile('src/radio.tsrx', twoInstanceBranch);
+	const compiled = await compile('src/radio.tsui', twoInstanceBranch);
 	const item = ssrFunction(
 		compiled.publicRenderModule.ssrModuleSource ?? '',
 		'marklessRenderSsrItem',
@@ -154,7 +154,7 @@ test('a branch test over two shared instances is decided by one seeded computed'
 // author's condition was true), not a missing string. The proof therefore
 // evaluates the seed and the callback the server actually calls, together.
 test('the emitted seed and arm decide the same way the author wrote', async () => {
-	const compiled = await compile('src/radio.tsrx', twoInstanceBranch);
+	const compiled = await compile('src/radio.tsui', twoInstanceBranch);
 	const item = ssrFunction(
 		compiled.publicRenderModule.ssrModuleSource ?? '',
 		'marklessRenderSsrItem',
@@ -204,7 +204,7 @@ test('the emitted seed and arm decide the same way the author wrote', async () =
 // an opaque source cannot spell a shared instance and any such test would pass
 // vacuously. The union carries those sources anyway, which costs nothing.
 test('a single-read branch keeps the prelude it already had', async () => {
-	const compiled = await compile('src/panel.tsrx', singleReadBranch);
+	const compiled = await compile('src/panel.tsui', singleReadBranch);
 	const body = ssrFunction(
 		compiled.publicRenderModule.ssrModuleSource ?? '',
 		'marklessRenderSsrBody',

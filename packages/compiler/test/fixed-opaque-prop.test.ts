@@ -11,7 +11,7 @@ export default function Child({ q }) @{
 
 async function compilePage(source: string, routeRoot: boolean) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/child.tsrx',
+		filename: 'src/child.tsui',
 		source: child,
 		symbols: [],
 	});
@@ -19,7 +19,7 @@ async function compilePage(source: string, routeRoot: boolean) {
 		(symbol) => symbol.kind === 'async-computed-runner' || symbol.kind === 'dom-update',
 	);
 	return compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source,
 		...(routeRoot ? { routeRoot: true } : {}),
 		symbols: claims.map((captureSymbol, at) => ({
@@ -38,7 +38,7 @@ const opaque = (result: Awaited<ReturnType<typeof compilePage>>) =>
 	);
 
 const page = `
-import Child from './child.tsrx';
+import Child from './child.tsui';
 export default function Page({ url }) @{
 	<Child q={new URLSearchParams(url.search).get('q') ?? ''} />
 }
@@ -72,7 +72,7 @@ test('a body const over state is not fixed, even on a page', async () => {
 	const result = await compilePage(
 		`
 import { state } from '@markless/core';
-import Child from './child.tsrx';
+import Child from './child.tsui';
 export default function Page() @{
 	let count = state(0);
 	const search = count > 0 ? '?q=a' : '?q=b';
@@ -95,10 +95,10 @@ export default function Child({ q }) @{
 	<button onClick={() => (said = q)}>{said}</button>
 }
 `;
-	const compiled = await compileTsrxModule({ filename: 'src/child.tsrx', source: handlerChild, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/child.tsui', source: handlerChild, symbols: [] });
 	const handler = compiled.captureAnalysis.extractedSymbols.find((symbol) => symbol.kind === 'event-handler')!;
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: page,
 		routeRoot: true,
 		symbols: [

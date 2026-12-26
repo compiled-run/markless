@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import BoardAnatomy from '../../components/figures/async/board-anatomy.tsrx';
-import PostcardsAnatomy from '../../components/figures/async/postcards-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import BoardAnatomy from '../../components/figures/async/board-anatomy.tsui';
+import PostcardsAnatomy from '../../components/figures/async/postcards-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import PostcardsAnatomy from '../../components/figures/async/postcards-anatomy.t
 
 <Subtitle text="An async computed is a value that arrives later, and @try shows it once it's there." terms="computed" />
 
-```tsrx title="forecast.tsrx"
+```tsrx title="forecast.tsui"
 import { computed, state } from '@markless/core';
 import { loadForecast } from './forecast.ts';
 
@@ -54,7 +54,7 @@ Press a key. The city flips at once; only the temperature flaps wait.
 <BoardAnatomy />
 
 <Code steps={[{ label: 'Press Boston. The heading changes at once, and the forecast follows.', shows: 'Cloudy, 12°' }, { label: 'In forecast.ts, change `1200` to `4000`. Press Austin, then Boston: only the forecast line waits.', source: '4000' }, { label: 'Try breaking it: move `<p>{forecast.summary}</p>` above `@try`. The build stops, because an async value can only be shown inside `@try`.', fails: 'MARKLESS_ASYNC_BOUNDARY_REQUIRED' }]}>
-```tsrx title="forecast.tsrx"
+```tsrx title="forecast.tsui"
 import { computed, state } from '@markless/core';
 import { loadForecast } from './forecast.ts';
 
@@ -147,7 +147,7 @@ Name a second value after `@catch`, and you get a function that runs the failed 
 An async computed also runs again when a value it reads changes, so you can keep one for the attempt and change it.
 
 <Code steps={[{ label: 'Press Try again. The second attempt answers.', shows: 'Sunny, 31°' }, { label: 'Change `attempt === 0` to `attempt < 2`. Now it takes two presses.', source: 'attempt < 2' }]}>
-```tsrx title="retry.tsrx"
+```tsrx title="retry.tsui"
 import { computed, state } from '@markless/core';
 import { loadForecast } from './forecast.ts';
 
@@ -196,7 +196,7 @@ export function loadForecast(
 
 When an event handler saves something, the async values on the page load again on their own once the save has answered. You write the save, and nothing else:
 
-```tsrx title="mugs.tsrx"
+```tsrx title="mugs.tsui"
 import { computed } from '@markless/core';
 import { loadMugs, saveMug } from './mugs.ts';
 
@@ -305,7 +305,7 @@ Drag a postcard nearer or farther, then press **Post both**. Whichever lands fir
 <PostcardsAnatomy />
 
 <Code steps={[{ label: 'Press Boston. The old forecast fades until the new one lands.', shows: 'Cloudy, 12°' }, { label: 'Press Boston, then Denver straight away. Denver lands, and Boston’s late answer is dropped.', shows: 'Snow, -3°' }]}>
-```tsrx title="race.tsrx"
+```tsrx title="race.tsui"
 import { computed, state } from '@markless/core';
 import { loadForecast } from './forecast.ts';
 
@@ -454,7 +454,7 @@ The first load is never marked or announced, whatever started it, because there 
 
 Three limits are known:
 
-- Markless finds `setInterval`, `new EventSource` and `new WebSocket` when it builds your `.tsrx` files. One inside a plain `.ts` file or a library isn't found, so its changes are marked busy like any other change.
+- Markless finds `setInterval`, `new EventSource` and `new WebSocket` when it builds your `.tsui` files. One inside a plain `.ts` file or a library isn't found, so its changes are marked busy like any other change.
 - A poll built from one `setTimeout` after another is marked busy, because each `setTimeout` runs only once.
 - Only the part of the callback that runs before its first `await` is quiet. A callback that changes state after an `await` is marked busy like any other change. The poll that stays quiet changes state directly, as `poll = poll + 1` does above, and lets the async value do the fetch. [Check for new data on a timer](#check-for-new-data-on-a-timer) is a full example.
 
@@ -511,7 +511,7 @@ const forecast = computed(async ({ signal }) => {
 
 A handler has no `signal` of its own. To cancel a save that a newer one replaces, keep an `AbortController` for the newest save, and abort it when the next save starts:
 
-```tsrx title="nickname.tsrx"
+```tsrx title="nickname.tsui"
 import { computed, state } from '@markless/core';
 import { loadNickname, saveNickname } from './nickname.ts';
 
@@ -579,7 +579,7 @@ Type a name and press **Save**, then type another and press **Save** again befor
 Each `@try` settles by itself. Give every slow value its own block, and the fast one shows first.
 
 <Code steps={[{ label: 'Press Boston. The sky lands first, the air a second later.', shows: 'Air: good' }]}>
-```tsrx title="two-spots.tsrx"
+```tsrx title="two-spots.tsui"
 import { computed, state } from '@markless/core';
 import {
 	loadAir,
@@ -640,7 +640,7 @@ export function loadAir(city: string) {
 An async computed can read another one. The second waits for the first, and if the first fails, the failure lands in the second's `@catch`.
 
 <Code steps={[{ label: 'Type `bos` and wait. The city is found first, then its forecast.', shows: 'Cloudy, 12°' }, { label: 'Type `zzz`. Finding the city fails, so the forecast fails too.', shows: 'No city matches zzz' }]}>
-```tsrx title="lookup.tsrx"
+```tsrx title="lookup.tsui"
 import { computed, state } from '@markless/core';
 import {
 	findCity,
@@ -719,7 +719,7 @@ export async function loadForecast(id: string) {
 Every state the recipe reads is tracked, before or after an `await`. Change any of them and the recipe runs again.
 
 <Code steps={[{ label: 'Press °F. The forecast is worked out again in Fahrenheit.', shows: 'Sunny, 88°F' }]}>
-```tsrx title="units.tsrx"
+```tsrx title="units.tsui"
 import { computed, state } from '@markless/core';
 import { loadForecast } from './forecast.ts';
 
@@ -832,7 +832,7 @@ Many failed requests work when they are sent again a moment later. Put the retri
 Markless has no retry option. `retry` below is ordinary TypeScript in your own file: copy it and change the waits or the number of tries.
 
 <Code steps={[{ label: 'Press Boston. The first two tries fail without a message, and the third shows the forecast.', shows: 'Boston: clear' }, { label: 'Change `tries: 3` to `tries: 1`. Now the first failure shows at once, with a Try again button.', source: 'tries: 1' }]}>
-```tsrx title="backoff.tsrx"
+```tsrx title="backoff.tsui"
 import { computed, state } from '@markless/core';
 import { loadForecast } from './forecast.ts';
 import { retry } from './retry.ts';
@@ -931,7 +931,7 @@ export function loadForecast(
 - `reset` runs the computed again, which starts a fresh loop of three tries.
 - There is no try count to show while the loop runs. A `computed` can't write `state`, so the build refuses a loop that counts into the page's own `state`. The page shows `@pending` through every try.
 
-To say how many tries failed, put the count in the error the loop throws. `retryCounted` wraps `retry`; call it in place of `retry` in `backoff.tsrx`, and `@catch` shows "Tried 3 times. Service down."
+To say how many tries failed, put the count in the error the loop throws. `retryCounted` wraps `retry`; call it in place of `retry` in `backoff.tsui`, and `@catch` shows "Tried 3 times. Service down."
 
 ```ts title="retry-counted.ts"
 import { retry } from './retry.ts';
@@ -962,7 +962,7 @@ A cancelled loop rethrows the abort as it is, so picking another city never show
 `onReturn` adds one to `returned` when the tab is shown again or the network comes back. The computed reads `returned`, so it loads again.
 
 <Code note="Switch to another tab and come back. The count goes up, and nothing is marked busy.">
-```tsrx title="inbox.tsrx"
+```tsrx title="inbox.tsui"
 import { computed, state } from '@markless/core';
 import { loadInbox } from './inbox.ts';
 import { onReturn } from './returning.ts';
@@ -1035,7 +1035,7 @@ export function onReturn(wake: () => void) {
 `AbortSignal.any` aborts when either signal does: `signal`, when a newer run replaces this one, or `AbortSignal.timeout(3000)`, after three seconds. A timeout reaches `@catch` as an error named `TimeoutError`.
 
 <Code steps={[{ label: 'Press Boston. After three seconds, the request is given up.', shows: 'The forecast took too long.' }, { label: 'Change `3000` to `8000`, then press Boston. It answers in time.', shows: 'Boston: clear' }]}>
-```tsrx title="timeout.tsrx"
+```tsrx title="timeout.tsui"
 import { computed, state } from '@markless/core';
 import { loadForecast } from './forecast.ts';
 
@@ -1101,7 +1101,7 @@ export function loadForecast(
 `setInterval` in `attach` adds one to `tick` every five seconds. The function `attach` returns stops the timer when the section leaves the page.
 
 <Code steps={[{ label: 'Wait five seconds. A new order joins the list.', shows: 'Teapot' }]}>
-```tsrx title="orders.tsrx"
+```tsrx title="orders.tsui"
 import { computed, state } from '@markless/core';
 import { loadOrders } from './orders.ts';
 
@@ -1166,7 +1166,7 @@ export function loadOrders(signal: AbortSignal) {
 To check from the moment the page opens, start the timer in `attach`. This one skips a tick while the tab is hidden and while the last load is still out, so it never cancels a slow request. `track` in `track.ts` counts the loads that are running.
 
 <Code steps={[{ label: 'Wait five seconds. The home side scores.', shows: 'Home 1' }]}>
-```tsrx title="scores.tsrx"
+```tsrx title="scores.tsui"
 import { computed, state } from '@markless/core';
 import { loadScores } from './scores.ts';
 import { loading, track } from './track.ts';
@@ -1239,7 +1239,7 @@ export function loadScores(signal: AbortSignal) {
 To check only after the person asks, start the timer in the handler, and stop it from its own callback once the answer says there is nothing left to wait for:
 
 <Code steps={[{ label: 'Press Follow it, then wait. The parcel is delivered and the checks stop.', shows: 'Delivered' }]}>
-```tsrx title="parcel.tsrx"
+```tsrx title="parcel.tsui"
 import { computed, state } from '@markless/core';
 import { loadParcel } from './parcel.ts';
 
@@ -1313,7 +1313,7 @@ export function loadParcel(signal: AbortSignal) {
 Each page is a row of a keyed `@for`, and each row has its own `@try`. **Load more** adds a page number to the list, and `loadPosts` stands in for a fetch of one page.
 
 <Code steps={[{ label: 'Press Load more. Page 2 shows Loading page 2, then its own posts.', shows: 'Post 1 of page 2' }]}>
-```tsrx title="feed.tsrx"
+```tsrx title="feed.tsui"
 import { computed, state } from '@markless/core';
 import { loadPosts } from './posts.ts';
 
@@ -1392,7 +1392,7 @@ export function loadPosts(
 The computed waits 300 ms before it asks. Each key starts a new run, and the new run cancels the last one's wait, so a request goes out only once typing stops.
 
 <Code steps={[{ label: 'Type `bo` quickly. One request goes out, after you stop.', shows: 'Boston' }]}>
-```tsrx title="city-search.tsrx"
+```tsrx title="city-search.tsui"
 import { computed, state } from '@markless/core';
 import { findCities } from './cities.ts';
 import { pause } from './pause.ts';
@@ -1526,7 +1526,7 @@ No. A button whose `onClick` sends a save, before its first `await`, gets `aria-
 
 To allow one save at a time from a button, keep a `saving` state and check it in the handler:
 
-```tsrx title="one-save.tsrx"
+```tsrx title="one-save.tsui"
 import { computed, state } from '@markless/core';
 import { loadMugs, saveMug } from './mugs.ts';
 
@@ -1568,7 +1568,7 @@ Yes. An attribute takes any expression in braces, template strings included, and
 
 Write the child as a function in the same file, or in its own file, and give its props a type. A callback prop is a function the parent passes; the child calls it, and the parent's own code changes the parent's state:
 
-```tsrx title="profile.tsrx"
+```tsrx title="profile.tsui"
 import { state } from '@markless/core';
 
 type GreetingProps = {

@@ -33,11 +33,11 @@ function source() {
 const routes = {
 	navigation: {
 		'pages/z.mdx': ['/nested/shared.js', '/nested/other.js', '/nested/shared.js'],
-		'pages/a.tsrx': [],
-		'pages/quote.tsrx': ['"\\雪` ${globalThis.bad=true}', '/nested/shared.js'],
+		'pages/a.tsui': [],
+		'pages/quote.tsui': ['"\\雪` ${globalThis.bad=true}', '/nested/shared.js'],
 	},
 	ssr: {
-		'pages/a.tsrx': ['/nested/other.js', '/nested/shared.js'],
+		'pages/a.tsui': ['/nested/other.js', '/nested/shared.js'],
 		'pages/z.mdx': ['/nested/shared.js'],
 	},
 };
@@ -297,13 +297,13 @@ test('browser modulepreload fetches the destination without evaluating it', asyn
 				(globalThis as any).__marklessRouterRoutePreloadsJson = JSON.stringify(data);
 				return new Function(
 					code +
-						'; const appended = preloadRouteModule("pages/a.tsrx"); return {appended,hrefs:[...document.querySelectorAll("link[rel=modulepreload]")].map(link=>link.getAttribute("href"))};',
+						'; const appended = preloadRouteModule("pages/a.tsui"); return {appended,hrefs:[...document.querySelectorAll("link[rel=modulepreload]")].map(link=>link.getAttribute("href"))};',
 				)();
 			},
 			{
 				code,
 				data: compactRoutePreloadData({
-					navigation: { 'pages/a.tsrx': ['/destination.js'] },
+					navigation: { 'pages/a.tsui': ['/destination.js'] },
 					ssr: {},
 				}),
 			},
@@ -337,8 +337,8 @@ test('resolves chunk specifiers through the document import map when chunks impo
 		{
 			__marklessRouterRoutePreloadsJson: JSON.stringify(
 				compactRoutePreloadData({
-					navigation: { 'pages/a.tsrx': [specifier, '/nested/build/plain.js'] },
-					ssr: { 'pages/a.tsrx': [] },
+					navigation: { 'pages/a.tsui': [specifier, '/nested/build/plain.js'] },
+					ssr: { 'pages/a.tsui': [] },
 				}),
 			),
 			document: {
@@ -353,7 +353,7 @@ test('resolves chunk specifiers through the document import map when chunks impo
 		},
 	);
 	expect(actual.routeModulePreloads).toEqual({
-		'pages/a.tsrx': ['/nested/build/chunk-hashed.js', '/nested/build/plain.js'],
+		'pages/a.tsui': ['/nested/build/chunk-hashed.js', '/nested/build/plain.js'],
 	});
 });
 
@@ -366,7 +366,7 @@ test('a page rendered in the browser loads the stylesheets its document lacks on
 				navigation: {},
 				ssr: {},
 				styles: {
-					'pages/a.tsrx': ['/nested/kept.css', '/nested/new.css', '/nested/broken.css'],
+					'pages/a.tsui': ['/nested/kept.css', '/nested/new.css', '/nested/broken.css'],
 				},
 			}),
 		),
@@ -393,8 +393,8 @@ test('a page rendered in the browser loads the stylesheets its document lacks on
 			return link;
 		},
 	};
-	const first = loadRouteStylesheets('pages/a.tsrx', document);
-	const second = loadRouteStylesheets('pages/a.tsrx', document);
+	const first = loadRouteStylesheets('pages/a.tsui', document);
+	const second = loadRouteStylesheets('pages/a.tsui', document);
 	expect(created.map((link) => link.href)).toEqual(['/nested/new.css', '/nested/broken.css']);
 	created[0].onload();
 	created[1].onerror();

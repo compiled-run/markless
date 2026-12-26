@@ -32,39 +32,39 @@ test('interface-link is registered as a link pass with its artifact boundary', (
 });
 
 test('the linked interface map is keyed by the specifier the importer wrote', () => {
-	const widget = moduleInterface('/app/widget.tsrx', 'Widget');
+	const widget = moduleInterface('/app/widget.tsui', 'Widget');
 	const artifact = computeLinkedInterfaces({
 		imports: [
-			imported('./widget.tsrx', '/app/widget.tsrx', widget),
+			imported('./widget.tsui', '/app/widget.tsui', widget),
 			// No interface linked yet: the specifier stays out of the map, and the
 			// signature still records that the import exists.
-			imported('./pending.tsrx', '/app/pending.tsrx'),
+			imported('./pending.tsui', '/app/pending.tsui'),
 		],
 		claims: [],
 	});
 	expect(artifact.passId).toBe('interface-link');
-	expect(artifact.interfaces).toEqual({ './widget.tsrx': widget });
-	expect(artifact.signature).toContain(encodeURIComponent('/app/pending.tsrx'));
+	expect(artifact.interfaces).toEqual({ './widget.tsui': widget });
+	expect(artifact.signature).toContain(encodeURIComponent('/app/pending.tsui'));
 });
 
 test('two different interface sets never produce the same signature', () => {
-	const widget = moduleInterface('/app/widget.tsrx', 'Widget');
-	const widgetChanged = moduleInterface('/app/widget.tsrx', 'WidgetRenamed');
+	const widget = moduleInterface('/app/widget.tsui', 'Widget');
+	const widgetChanged = moduleInterface('/app/widget.tsui', 'WidgetRenamed');
 	const signature = (imports: ReadonlyArray<LinkedInterfaceImport>) =>
 		computeLinkedInterfaces({ imports, claims: [] }).signature;
 
 	const sets = [
-		[imported('./widget.tsrx', '/app/widget.tsrx', widget)],
+		[imported('./widget.tsui', '/app/widget.tsui', widget)],
 		// Same specifier and source, changed interface.
-		[imported('./widget.tsrx', '/app/widget.tsrx', widgetChanged)],
+		[imported('./widget.tsui', '/app/widget.tsui', widgetChanged)],
 		// Same specifier, re-resolved to another source.
-		[imported('./widget.tsrx', '/app/vendored/widget.tsrx', widget)],
+		[imported('./widget.tsui', '/app/vendored/widget.tsui', widget)],
 		// Interface not linked at all.
-		[imported('./widget.tsrx', '/app/widget.tsrx')],
+		[imported('./widget.tsui', '/app/widget.tsui')],
 		// One more import in the set.
 		[
-			imported('./widget.tsrx', '/app/widget.tsrx', widget),
-			imported('./panel.tsrx', '/app/panel.tsrx', widget),
+			imported('./widget.tsui', '/app/widget.tsui', widget),
+			imported('./panel.tsui', '/app/panel.tsui', widget),
 		],
 		// The separators the signature is built from cannot be smuggled in
 		// through a specifier or a source that contains them.
@@ -77,23 +77,23 @@ test('two different interface sets never produce the same signature', () => {
 });
 
 test('the signature does not depend on the order imports were resolved in', () => {
-	const widget = moduleInterface('/app/widget.tsrx', 'Widget');
-	const panel = moduleInterface('/app/panel.tsrx', 'Panel');
-	const first = imported('./widget.tsrx', '/app/widget.tsrx', widget);
-	const second = imported('./panel.tsrx', '/app/panel.tsrx', panel);
+	const widget = moduleInterface('/app/widget.tsui', 'Widget');
+	const panel = moduleInterface('/app/panel.tsui', 'Panel');
+	const first = imported('./widget.tsui', '/app/widget.tsui', widget);
+	const second = imported('./panel.tsui', '/app/panel.tsui', panel);
 	expect(computeLinkedInterfaces({ imports: [first, second], claims: [] }).signature).toBe(
 		computeLinkedInterfaces({ imports: [second, first], claims: [] }).signature,
 	);
 });
 
 test('a render-data-only change keeps the signature and changes the claim signature', () => {
-	const widget = moduleInterface('/app/widget.tsrx', 'Widget');
-	const imports = [imported('./widget.tsrx', '/app/widget.tsrx', widget)];
+	const widget = moduleInterface('/app/widget.tsui', 'Widget');
+	const imports = [imported('./widget.tsui', '/app/widget.tsui', widget)];
 	const before = computeLinkedInterfaces({
 		imports,
 		claims: [
 			{
-				source: '/app/widget.tsrx',
+				source: '/app/widget.tsui',
 				symbols: [{ symbolId: 'render-data:0', kind: 'render-data' }],
 			},
 		],
@@ -102,7 +102,7 @@ test('a render-data-only change keeps the signature and changes the claim signat
 		imports,
 		claims: [
 			{
-				source: '/app/widget.tsrx',
+				source: '/app/widget.tsui',
 				symbols: [
 					{ symbolId: 'render-data:0', kind: 'render-data' },
 					{ symbolId: 'render-data:1', kind: 'render-data' },
@@ -115,8 +115,8 @@ test('a render-data-only change keeps the signature and changes the claim signat
 });
 
 test('the claim signature is stable across claim order and repeated sources', () => {
-	const widgetClaim = { source: '/app/widget.tsrx', symbols: [{ symbolId: 's0' }] };
-	const panelClaim = { source: '/app/panel.tsrx', symbols: [{ symbolId: 's1' }] };
+	const widgetClaim = { source: '/app/widget.tsui', symbols: [{ symbolId: 's0' }] };
+	const panelClaim = { source: '/app/panel.tsui', symbols: [{ symbolId: 's1' }] };
 	const claimSignature = (claims: ReadonlyArray<typeof widgetClaim>) =>
 		computeLinkedInterfaces({ imports: [], claims }).claimSignature;
 	expect(claimSignature([widgetClaim, panelClaim])).toBe(claimSignature([panelClaim, widgetClaim]));
@@ -127,8 +127,8 @@ test('the claim signature is stable across claim order and repeated sources', ()
 });
 
 test('a second claim for one source moves the claim signature', () => {
-	const widgetClaim = { source: '/app/widget.tsrx', symbols: [{ symbolId: 's0' }] };
-	const divergingClaim = { source: '/app/widget.tsrx', symbols: [{ symbolId: 's1' }] };
+	const widgetClaim = { source: '/app/widget.tsui', symbols: [{ symbolId: 's0' }] };
+	const divergingClaim = { source: '/app/widget.tsui', symbols: [{ symbolId: 's1' }] };
 	const claimSignature = (claims: ReadonlyArray<typeof widgetClaim>) =>
 		computeLinkedInterfaces({ imports: [], claims }).claimSignature;
 	// Keeping only the first claim left the key unchanged, so the link the key

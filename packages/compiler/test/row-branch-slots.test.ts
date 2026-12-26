@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 const ROW_MINT_UNSUPPORTED = 'MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	return {
 		repeat: result.protocolView.keyedRepeats?.[0],
 		branches: result.protocolView.branches ?? [],
@@ -109,7 +109,7 @@ export default function Page() @{
 
 test('a keyed list inside a row arm rides the row template and names the arm its parent sits in', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 export default function Page() @{
@@ -140,10 +140,10 @@ export default function Page() @{
 
 test('an arm the row cannot rebuild keeps the served arm and says so', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 export default function Page() @{
 	let open = state(false);
 	let rows = state([{ id: 'a', tags: ['x'] }]);
@@ -166,7 +166,7 @@ export default function Page() @{
 
 test('the record folds in the row-branch module and names the index its handlers read', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 export default function Page() @{
@@ -191,7 +191,7 @@ export default function Page() @{
 
 test('an @if over page state whose arm shows the row item compiles: the row flips it, not a page-level module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 export default function Page() @{

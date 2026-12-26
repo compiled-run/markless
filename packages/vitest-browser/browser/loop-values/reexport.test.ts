@@ -1,12 +1,12 @@
 import { page } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import ReexportPage from './reexport-page.tsrx';
+import ReexportPage from './reexport-page.tsui';
 
 const el = (testid: string) => page.getByTestId(testid).element() as HTMLElement;
 
 for (const mode of ['CSR', 'SSR'] as const) {
-	test(`${mode}: components imported through a .tsrx re-export render and stay live`, async () => {
+	test(`${mode}: components imported through a .tsui re-export render and stay live`, async () => {
 		if (mode === 'CSR') await render(ReexportPage);
 		else await renderSSR(ReexportPage);
 		expect(el('card').textContent).toContain('default card');

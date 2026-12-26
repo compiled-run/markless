@@ -69,7 +69,7 @@ test('protocol versions 1 and 2 round-trip and unknown versions remain rejected'
 		version: STORAGE_PROTOCOL_VERSION,
 		cells: [
 			{
-				graphNodeId: 'storage:src/App.tsrx#theme-mode',
+				graphNodeId: 'storage:src/App.tsui#theme-mode',
 				name: 'theme',
 				valueKind: 'scalar',
 				value: { version: 1, root: 'light', records: [] },
@@ -78,7 +78,7 @@ test('protocol versions 1 and 2 round-trip and unknown versions remain rejected'
 		computed: [],
 		storage: [
 			{
-				graphNodeId: 'storage:src/App.tsrx#theme-mode',
+				graphNodeId: 'storage:src/App.tsui#theme-mode',
 				key: 'theme-mode',
 			},
 		],
@@ -104,14 +104,14 @@ test.each([
 	},
 	{
 		name: 'invalid key',
-		storage: [{ graphNodeId: 'storage:src/App.tsrx#theme-mode', key: 'theme mode' }],
+		storage: [{ graphNodeId: 'storage:src/App.tsui#theme-mode', key: 'theme mode' }],
 	},
 ])('version 2 rejects $name storage metadata', ({ storage }) => {
 	const state = {
 		version: STORAGE_PROTOCOL_VERSION,
 		cells: [
 			{
-				graphNodeId: 'storage:src/App.tsrx#theme-mode',
+				graphNodeId: 'storage:src/App.tsui#theme-mode',
 				name: 'theme',
 				valueKind: 'scalar',
 				value: { version: 1, root: 'light', records: [] },

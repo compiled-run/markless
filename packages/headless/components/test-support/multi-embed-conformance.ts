@@ -33,7 +33,7 @@ import { decodeProtocolPayloadLists } from '../../../serializer/src/protocol-rec
  * That lever is a marker rewritten by a STRING-LEVEL transform in
  * packages/vitest-browser/src/ssr-plugin.ts: it resolves each component
  * identifier against the import statements of the file the call is written in,
- * and rejects anything that is not an identifier imported from a `.tsrx`
+ * and rejects anything that is not an identifier imported from a `.tsui`
  * module. A component handed to a shared helper as a parameter is invisible to
  * it. So the literal call lives in the FAMILY's own suite and the descriptor
  * carries a thunk. `renderCsrIslands` needs no transform and would take the
@@ -41,7 +41,7 @@ import { decodeProtocolPayloadLists } from '../../../serializer/src/protocol-rec
  * one pair:
  *
  *     import { renderCsrIslands, renderSSRIslands } from '@markless/vitest-browser';
- *     import TabsIsland from './scenarios/multi-embed.tsrx';
+ *     import TabsIsland from './scenarios/multi-embed.tsui';
  *     import { runMultiEmbedConformance } from '../../test-support/multi-embed-conformance.ts';
  *
  *     runMultiEmbedConformance({

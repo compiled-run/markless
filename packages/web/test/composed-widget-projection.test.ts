@@ -18,7 +18,7 @@ import {
 // A widget family whose root a composing component places around its own
 // children: the shape every headless family ships as (`checklist.root` composing
 // `CheckboxRoot`, `GroupRoot` composing `PwrRoot`).
-const DEFINITION = 'shared:src/pwr.tsrx#pwr';
+const DEFINITION = 'shared:src/pwr.tsui#pwr';
 const CELL = `${DEFINITION}/state:s`;
 
 // One composed child as the composition seam sees it: the group root's own

@@ -4,7 +4,7 @@ import type {
 	JSXIfExpression,
 	JSXSwitchExpression,
 	JSXTryExpression,
-} from '@tsrx/yuku';
+} from '@markless/yuku';
 import {
 	walk,
 	type ArrayPattern,
@@ -54,6 +54,8 @@ export interface MarklessMappingData {
 	customData: {
 		embeddedId?: string;
 		content?: string;
+		/** The span is the wrong name `wrongClosingTags` closed an open tag with. */
+		wrongName?: true;
 		readonly [key: string]: unknown;
 	};
 	readonly [key: string]: unknown;
@@ -79,9 +81,21 @@ export interface MarklessVolarMappingsResult {
 	scriptMappings: MarklessCodeMapping[];
 	errors: MarklessCompileError[];
 	sourceAst: Program;
+	/** The text the compiler read: the authored one, or its repair when that was half typed. */
+	parsedSource: string;
+	/** The first authored syntax error a repair took out of `code`. One left in, such as a dot, TypeScript finds itself. */
+	repairedError?: RepairedError;
 }
 
+export type RepairedError = {
+	readonly message: string;
+	readonly pos?: number | undefined;
+	readonly end?: number | undefined;
+};
+
 export type TsrxTypeServiceOptions = MarklessParseOptions & {
+	/** Close an open tag under a wrong name rather than not at all: TypeScript reports the tag once and reads on. */
+	readonly wrongClosingTags?: boolean;
 	readonly [key: string]: unknown;
 };
 
@@ -135,7 +149,7 @@ const mapEnd = '\0/markless-map\0';
 
 export function compileTsrxForTypeService(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 	options: TsrxTypeServiceOptions = {},
 ): MarklessTsrxTypeServiceResult {
 	const errors: MarklessCompileError[] = [];
@@ -161,13 +175,14 @@ export function compileTsrxForTypeService(
 		scriptMappings: [],
 		errors,
 		sourceAst,
+		parsedSource: source,
 	};
 }
 
 export const compile_to_volar_mappings = compileTsrxForTypeService;
 
 // The CSS parser's own diagnostic codes; a `<style>` whose sheet it rejects comes back as a plain element holding its text.
-const CSS_PARSE_CODE = /^TSRX3\d{3}:/;
+const CSS_PARSE_CODE = /^TSUI3\d{3}:/;
 
 /**
  * A half-typed stylesheet must not cost the editor the whole file: a CSS parse error inside a
@@ -210,7 +225,7 @@ export function isCamelCaseAttributeSpelling(name: string): boolean {
  */
 export function collectTsrxAuthorWarnings(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): ReadonlyArray<CompilerDiagnostic> {
 	let semanticGraph: ReturnType<typeof buildSemanticGraphSync>;
 	try {
@@ -245,7 +260,7 @@ export type TsrxRefreshHover = { readonly start: number; readonly end: number; r
 /** Editor hovers on each `@try` and async read saying what a refresh does, from the facts the runtime's busy marks follow. */
 export function collectTsrxRefreshHovers(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): ReadonlyArray<TsrxRefreshHover> {
 	let graph: ReturnType<typeof buildSemanticGraphSync>;
 	let program: Program;

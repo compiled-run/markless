@@ -172,7 +172,7 @@ export function createPaintHold(
 		asShown: paint,
 		derived(graph, graphNodeId, value, run, skip) {
 			const land = (painted: unknown) => {
-				graph.write({ graphNodeId, value });
+				graph.write({ graphNodeId, value, derived: true });
 				if (painted === skip) return;
 				if (shownCells.size > 0) shownDerived.set(graphNodeId, painted);
 				else if (shownDerived.delete(graphNodeId)) markDirtyPath(graphNodeId, []);

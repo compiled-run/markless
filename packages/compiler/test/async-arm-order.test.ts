@@ -22,7 +22,7 @@ export function Search() @{
 
 async function compiled(arms: string) {
 	return compileTsrxModule({
-		filename: 'src/Search.tsrx',
+		filename: 'src/Search.tsui',
 		source: wrap(arms),
 		symbols: [],
 	});
@@ -35,8 +35,8 @@ async function codes(arms: string) {
 	]);
 }
 
-// TSRX 0.13 rejects an @pending that does not follow its @try, so the parser names it.
-test('an @pending written after @catch stops the build at the parse with the TSRX code', async () => {
+// TSUI 0.13 rejects an @pending that does not follow its @try, so the parser names it.
+test('an @pending written after @catch stops the build at the parse with the TSUI code', async () => {
 	for (const arms of [
 		'@catch (error) { <p>{error.message}</p> } @pending { <p>Loading</p> }',
 		'@catch { <p>Failed</p> }\n\t\t@pending\n\t\t{ <p>Loading</p> }',
@@ -47,7 +47,7 @@ test('an @pending written after @catch stops the build at the parse with the TSR
 		expect(diagnostic, arms).toMatchObject({
 			code: 'MARKLESS_PARSE_ERROR',
 			severity: 'error',
-			message: '@tsrx/yuku reported: TSRX1012: `@pending` must come right after an `@try` block. To write it as text, write `&#64;pending`.',
+			message: '@markless/yuku reported: TSUI1012: `@pending` must come right after an `@try` block. To write it as text, write `&#64;pending`.',
 		});
 	}
 });

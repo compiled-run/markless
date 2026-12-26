@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 const compile = (markup: string, setup = '') =>
 	compileTsrxModule({
-		filename: 'src/Field.tsrx',
+		filename: 'src/Field.tsui',
 		source: `import { computed, element, state } from '@markless/core';
 export function App() @{
 	let text = state('');

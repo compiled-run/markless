@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import { KeyedComputedPage } from './page.tsrx';
-import { NestedKeyedComputedPage } from './nested-page.tsrx';
-import { FunctionRowsPage } from './function-rows-page.tsrx';
+import { KeyedComputedPage } from './page.tsui';
+import { NestedKeyedComputedPage } from './nested-page.tsui';
+import { FunctionRowsPage } from './function-rows-page.tsui';
 import { rowsLibRuns } from './rows-lib.ts';
 
 // A keyed @for over a computed resumes with the computed's served value, so a wake

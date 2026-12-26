@@ -81,6 +81,7 @@
 		"packages/bundler/test/native-packing-fixtures.test.ts",
 		"packages/bundler/test/nested-child-compile-error.test.ts",
 		"packages/bundler/test/node-in-browser-fixture.test.ts",
+		"packages/bundler/test/old-ending.test.ts",
 		"packages/bundler/test/prerender-arm-children.test.ts",
 		"packages/bundler/test/prerender-inline-event-record.test.ts",
 		"packages/bundler/test/prerender-late-event-types.test.ts",
@@ -166,6 +167,7 @@
 		"packages/router/test/vite/features-after-navigation.test.ts",
 		"packages/router/test/vite/first-write-keyed-rows.test.ts",
 		"packages/router/test/vite/first-write-sync.test.ts",
+		"packages/router/test/vite/fixed-prop-list.test.ts",
 		"packages/router/test/vite/fixed-route-rows.test.ts",
 		"packages/router/test/vite/foreign-dom-before-wake.test.ts",
 		"packages/router/test/vite/form-in-place.test.ts",
@@ -237,6 +239,7 @@
 		"packages/router/test/vite/route-css.test.ts",
 		"packages/router/test/vite/route-href-build.test.ts",
 		"packages/router/test/vite/route-preload-data.test.ts",
+		"packages/router/test/vite/rows-of-asked-values.test.ts",
 		"packages/router/test/vite/rows-rendered-in-browser.test.ts",
 		"packages/router/test/vite/same-address.test.ts",
 		"packages/router/test/vite/same-path-transition.test.ts",
@@ -278,6 +281,7 @@
 		"packages/router/test/vite/top-level-control-flow.test.ts",
 		"packages/router/test/vite/tracked-files.test.ts",
 		"packages/router/test/vite/tsrx-function-import.test.ts",
+		"packages/router/test/vite/tsui-app.test.ts",
 		"packages/router/test/vite/typed-stays.test.ts",
 		"packages/router/test/vite/unminified-build.test.ts",
 		"packages/router/test/vite/vercel-isr-navigation.test.ts",
@@ -360,6 +364,10 @@
 			{
 				"test": "packages/bundler/test/nested-child-compile-error.test.ts",
 				"why": "builds one entry with marklessClient (write: false) for its compile diagnostic; buildFixture builds whole apps with markless() and router(), and races it against a timeout in this process"
+			},
+			{
+				"test": "packages/bundler/test/old-ending.test.ts",
+				"why": "builds one entry with markless() (write: false) for its compile diagnostic; buildFixture builds whole apps with markless() and router()"
 			},
 			{
 				"test": "packages/bundler/test/projection-live-arm.test.ts",
@@ -469,6 +477,12 @@
 				"peakMb": 1745,
 				"run": "44705540466",
 				"why": "builds the music-player demo under its own demo lock, not the build slot, and serves it"
+			},
+			{
+				"test": "packages/bundler/test/prerender-wake-try.test.ts",
+				"peakMb": 1413,
+				"run": "51698889999",
+				"why": "builds through execFile, outside the build slot"
 			},
 			{
 				"test": "packages/bundler/test/render-order-sweep.test.ts",

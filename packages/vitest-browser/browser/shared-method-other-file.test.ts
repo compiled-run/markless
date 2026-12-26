@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import DrawerPage from './shared-method-other-file/drawer-page.tsrx';
-import LabelledPage from './shared-method-other-file/labelled-page.tsrx';
+import DrawerPage from './shared-method-other-file/drawer-page.tsui';
+import LabelledPage from './shared-method-other-file/labelled-page.tsui';
 
 // A handler calls a shared() method defined in another file; the method writes only the definition's own state.
 afterEach(() => cleanup());

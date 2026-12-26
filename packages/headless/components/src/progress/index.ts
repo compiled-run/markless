@@ -6,7 +6,7 @@ export {
 	ProgressValueLabel as valuelabel,
 	progressState,
 	progressState as state,
-} from './progress.tsrx';
+} from './progress.tsui';
 export type {
 	ProgressIndicatorProps,
 	ProgressLabelProps,

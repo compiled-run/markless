@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_FRAMEWORK_API_RUNTIME_CALL',
-	title: 'state() ran outside a .tsrx file',
+	title: 'state() ran outside a .tsui file',
 	area: 'components',
 	packageName: '@markless/core',
 	stage: 'runtime',
@@ -11,11 +11,11 @@ export const entry: ErrorEntry = {
 	description: 'A Markless function like state() ran without Markless rewriting it first.',
 	printed: [
 		'MARKLESS_FRAMEWORK_API_RUNTIME_CALL: Framework API executed without compiler output',
-		'<apiName>() is an markless framework API that must be rewritten by the .tsrx compiler before runtime execution.',
+		'<apiName>() is an markless framework API that must be rewritten by the .tsui compiler before runtime execution.',
 		'https://markless.dev/errors/MARKLESS_FRAMEWORK_API_RUNTIME_CALL',
 	],
 	structured: false,
-	why: '<apiName>() is an markless framework API that must be rewritten by the .tsrx compiler before runtime execution.',
+	why: '<apiName>() is an markless framework API that must be rewritten by the .tsui compiler before runtime execution.',
 	guide: {
 		summary: 'A Markless function like state() ran without Markless rewriting it first.',
 		what: [
@@ -49,7 +49,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's1',
-				text: '.tsrx',
+				text: '.tsui',
 				code: true,
 			},
 			{

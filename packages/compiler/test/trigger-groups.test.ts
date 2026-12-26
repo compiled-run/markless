@@ -3,7 +3,7 @@ import { compileTsrxModule, createTriggerGroups } from '../src/index.ts';
 
 test('trigger-groups closes each delegated trigger over only its state and patch records', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/App.tsrx',
+		filename: '/workspace/src/App.tsui',
 		resolverId: 'virtual:resolver',
 		symbols: [],
 		source: `
@@ -37,7 +37,7 @@ test('trigger-groups closes each delegated trigger over only its state and patch
 
 test('trigger-groups stage zero-input behavior activation with the build-known interaction', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/App.tsrx',
+		filename: '/workspace/src/App.tsui',
 		resolverId: 'virtual:resolver',
 		symbols: [],
 		source: `
@@ -71,7 +71,7 @@ test.each([
 	'trigger-groups follows %s callbacks whose state has no DOM binding',
 	async (page, child, prop, cell, tag, event) => {
 		const result = await compileTsrxModule({
-			filename: `/workspace/src/${page}.tsrx`,
+			filename: `/workspace/src/${page}.tsui`,
 			symbols: [],
 			source: `import { state } from '@markless/core';
 			export default function ${page}() @{
@@ -95,7 +95,7 @@ test.each([
 
 test('trigger-groups follows the chosen instance callback without its sibling state', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Siblings.tsrx',
+		filename: '/workspace/src/Siblings.tsui',
 		symbols: [],
 		source: `
 		import { state } from '@markless/core';
@@ -140,7 +140,7 @@ test('trigger-groups follows the chosen instance callback without its sibling st
 
 test('trigger-groups closes forwarded callbacks over their parent graph reads', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/Forwarded.tsrx',
+		filename: '/workspace/src/Forwarded.tsui',
 		symbols: [],
 		source: `
 		import { state } from '@markless/core';
@@ -158,7 +158,7 @@ test('trigger-groups closes forwarded callbacks over their parent graph reads', 
 
 test('trigger-groups keeps forwarded sibling callbacks in their enclosing instance', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/src/NestedSiblings.tsrx',
+		filename: '/workspace/src/NestedSiblings.tsui',
 		symbols: [],
 		source: `
 		import { state } from '@markless/core';

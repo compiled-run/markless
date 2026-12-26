@@ -1,8 +1,9 @@
-import { parse } from '@tsrx/yuku';
+import { parse } from '@markless/yuku';
 import { TokenKind, walk, type Node, type NodeType, type Reference, type SourceFile } from 'yuku';
 import { is } from 'yuku/utils';
 import { marklessAttributeName } from '@markless/web/fns/attribute-name';
 import { lowerEmptyArms } from './ast/empty-arm.ts';
+import { isMarklessSourceFile, refuseOldEnding } from './source-files.ts';
 
 export type Program = SourceFile['program'];
 export type Comment = SourceFile['comments'][number];
@@ -18,7 +19,7 @@ export type AnalyzeOptions = {
 	readonly preserveParens?: boolean;
 };
 
-/** Parses and analyzes one module; a `.tsrx` path or none reads TSRX, another extension its own language. */
+/** Parses and analyzes one module; a `.tsui` path or none reads TSUI, another extension its own language. */
 export function analyzeModule(source: string, options: AnalyzeOptions = {}): AnalyzedModule {
 	// The analyzed tree keeps its parentheses, as yuku's analysis always has; only `parse` drops them by default.
 	return parse(source, { preserveParens: true, ...options, analyze: true });
@@ -239,7 +240,7 @@ export function setParseTreeFreezing(enabled: boolean): void {
 
 export function parseModule(
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 	options: MarklessParseOptions = {},
 ): Program {
 	return parseModuleWith(source, filename, options, Object.keys(options).length === 0);
@@ -247,8 +248,10 @@ export function parseModule(
 
 // The language a filename implies; a name with no standard extension, such as a virtual id, is JavaScript.
 function languageOf(filename: string): NonNullable<MarklessParseOptions['lang']> {
-	const path = filename.split(/[?#]/, 1)[0]!.toLowerCase();
-	if (path.endsWith('.tsrx') || path.endsWith('.tsx')) return 'tsrx';
+	const authored = filename.split(/[?#]/, 1)[0]!;
+	refuseOldEnding(authored);
+	const path = authored.toLowerCase();
+	if (isMarklessSourceFile(path) || path.endsWith('.tsx')) return 'tsrx';
 	if (path.endsWith('.jsx')) return 'jsx';
 	if (path.endsWith('.d.ts')) return 'd.ts';
 	if (path.endsWith('.ts')) return 'ts';
@@ -268,7 +271,7 @@ export function parserLanguageFor(filename: string): { readonly path?: string } 
 	return languageOptions(languageOf(filename));
 }
 
-// Without a path the parser reads TSRX, which is TSX with the TSRX syntax; a standard extension selects that language.
+// Without a path the parser reads TSUI, which is TSX with the TSUI syntax; a standard extension selects that language.
 function languageOptions(lang: NonNullable<MarklessParseOptions['lang']>): { readonly path?: string } {
 	return lang === 'tsrx' || lang === 'tsx' ? {} : { path: `module.${lang}` };
 }
@@ -303,7 +306,7 @@ export function isReExportOnlyModule(source: string, filename = 'module.js'): bo
 export type SourceSpan = { readonly start: number; readonly end: number };
 
 /** The `.` and `?.` tokens the parser stopped on because no property name followed: a member access still being typed. */
-export function unfinishedMemberAccesses(source: string, filename = 'module.tsrx'): SourceSpan[] {
+export function unfinishedMemberAccesses(source: string, filename = 'module.tsui'): SourceSpan[] {
 	const file = parse(source, { ...languageOptions(languageOf(filename)), tokens: true });
 	const tokens = file.tokens;
 	const found: SourceSpan[] = [];
@@ -335,9 +338,9 @@ export type OpenTagStop =
 	| { readonly kind: 'nameless-tag'; readonly offset: number }
 	| { readonly kind: 'unended-opening-tag'; readonly offset: number };
 
-const UNCLOSED_TAG_CODE = 'TSRX1001:';
-const MISMATCHED_CLOSING_TAG_CODE = 'TSRX1002:';
-const BLOCK_RENDERS_ONE_NODE_CODE = 'TSRX2011:';
+const UNCLOSED_TAG_CODE = 'TSUI1001:';
+const MISMATCHED_CLOSING_TAG_CODE = 'TSUI1002:';
+const BLOCK_RENDERS_ONE_NODE_CODE = 'TSUI2011:';
 const NAMELESS_TAG = 'Expected a JSX element name';
 const UNENDED_OPENING_TAG = "Expected '>' to end the JSX opening tag";
 const UNCLOSED_BRACE = "Expected '}' to close";
@@ -345,7 +348,7 @@ const UNCLOSED_BRACE = "Expected '}' to close";
 const EXPECTED_CLOSING_TAG = /Expected '(<\/[^']*>)'/;
 
 /** The parser's first stop, when it is one a tag typed into a template causes. */
-export function openTagStop(source: string, filename = 'module.tsrx'): OpenTagStop | undefined {
+export function openTagStop(source: string, filename = 'module.tsui'): OpenTagStop | undefined {
 	const file = parse(source, { ...languageOptions(languageOf(filename)), tokens: true });
 	const errors = file.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
 	const stop = errors[0];
@@ -569,7 +572,7 @@ function deepFreeze<T>(root: T): T {
 type SpanNode = { type?: unknown; start?: unknown; end?: unknown; [key: string]: unknown };
 
 /**
- * Four spots where the compiler reads TSRX in the shape it was written against, settled once
+ * Four spots where the compiler reads TSUI in the shape it was written against, settled once
  * here by visiting only the nodes on the path to each spot, never the whole tree:
  * a `{/* … *\/}` or `//` comment among JSX children is a comment, not a child; an `@else if`
  * is the same construct as the `@if` it continues; an `@case` body is its template's

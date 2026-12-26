@@ -495,9 +495,9 @@ test('a chain through browser-run code names that code, what runs it, and how to
 		'client',
 		[{ kind: 'server-env', importer: '/app/server/reads.ts', names: ['API_KEY'] }],
 		() => [
-			{ id: '/app/pages/report.tsrx', dynamic: false },
+			{ id: '/app/pages/report.tsui', dynamic: false },
 			{
-				id: '\0virtual:markless:symbol:%2Fapp%2Fpages%2Freport.tsrx:symbol%3A2',
+				id: '\0virtual:markless:symbol:%2Fapp%2Fpages%2Freport.tsui:symbol%3A2',
 				dynamic: true,
 			},
 			{ id: '/app/server/reads.ts', dynamic: false },
@@ -559,6 +559,8 @@ describe('server env reads', () => {
 		'export const mode = process.env.NODE_ENV;',
 		"export const key = typeof process !== 'undefined' ? process.env.API_KEY : undefined;",
 		"process.env.API_KEY = 'set';",
+		"[process.env.API_KEY] = ['set'];",
+		"for (process.env.API_KEY of ['set']);",
 		'export function own(process) { return process.env.API_KEY; }',
 	])('%s is not a read', (code) => {
 		expect(serverEnvReads(code)).toEqual([]);

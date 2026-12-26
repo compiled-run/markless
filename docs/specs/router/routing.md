@@ -7,7 +7,7 @@ Markless Router maps files under top-level `pages/` to URL routes.
 Supported page extensions:
 
 ```txt
-.tsrx
+.tsui
 .mdx
 ```
 
@@ -21,14 +21,14 @@ Unsupported page extensions:
 Required mappings:
 
 ```txt
-pages/index.tsrx          -> /
-pages/index.mdx           -> / if pages/index.tsrx is absent
-pages/about.tsrx          -> /about
+pages/index.tsui          -> /
+pages/index.mdx           -> / if pages/index.tsui is absent
+pages/about.tsui          -> /about
 pages/docs.mdx            -> /docs
-pages/blog/[slug].tsrx    -> /blog/:slug
+pages/blog/[slug].tsui    -> /blog/:slug
 pages/docs/[...slug].mdx  -> /docs/**
-pages/404.tsrx or .mdx    -> unmatched page requests, status 404
-pages/500.tsrx or .mdx    -> unhandled page rendering errors, status 500
+pages/404.tsui or .mdx    -> unmatched page requests, status 404
+pages/500.tsui or .mdx    -> unhandled page rendering errors, status 500
 ```
 
 A page's `params` hold the address decoded, as React Router and TanStack Router
@@ -43,18 +43,18 @@ give the same values, the phone hosts decode a `[name]` param the same way, and
 a typed link built from
 `params` encodes each value back, so the value round-trips.
 
-Route conflict rules are extension-neutral. `pages/docs.tsrx` and
+Route conflict rules are extension-neutral. `pages/docs.tsui` and
 `pages/docs.mdx` both map to `/docs`, so the router must fail with a direct
 conflict error.
 
 `api/` and `middleware/` are top-level request lifecycle folders. A page file
-(`.tsrx` or `.mdx`) under `pages/api/` is a page like any other, so
-`pages/api/index.tsrx` answers `/api` beside the endpoints in `api/`; other
+(`.tsui` or `.mdx`) under `pages/api/` is a page like any other, so
+`pages/api/index.tsui` answers `/api` beside the endpoints in `api/`; other
 modules beside it stay page code. Under `/api` only those pages answer, never a
 root catch-all page. One address answered by both a page and an endpoint that
 takes GET (a file with no method suffix, or `.get`/`.head`) fails the build
 with a `Route conflict:` error naming both files; an endpoint for another
-method, such as `api/contact.post.ts` beside `pages/api/contact.tsrx`, leaves
+method, such as `api/contact.post.ts` beside `pages/api/contact.tsui`, leaves
 the page its GET.
 
 A request file's default export is the function the router wraps. It may be
@@ -227,7 +227,7 @@ http.response.status    the page response status (defaults to the route status)
 http.response.headers   headers added to the page response
 ```
 
-Example, `pages/invoices/[id].tsrx`:
+Example, `pages/invoices/[id].tsui`:
 
 ```tsrx
 import type { PageProps } from '@markless/router';
@@ -350,7 +350,7 @@ URL itself answers the whole document.
   out in the same header and varies on it. The text goes back in before anything
   reads the answer, so the swap sees the page as it is served whole. An answer
   that leaves out a text the document does not hold loads the page as a document.
-  An app whose `document.tsrx` writes no such text in its head ships none of the
+  An app whose `document.tsui` writes no such text in its head ships none of the
   code for this.
 - A fragment carries no early event capture: the document it lands in finished
   loading.
@@ -633,5 +633,5 @@ browser only and throws `MARKLESS_ROUTER_NAVIGATE_SERVER` on the server.
 
 The router package may integrate with an HTTP runtime through an adapter, but
 shared route manifesting and request-file parsing must stay runtime-agnostic.
-Renderer work must consume Markless compiled `.tsrx` artifacts; it must not
+Renderer work must consume Markless compiled `.tsui` artifacts; it must not
 reintroduce TSX, client component re-execution, VDOM, or app-authored client/server entry ceremony.

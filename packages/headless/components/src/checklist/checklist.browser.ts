@@ -1,16 +1,16 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import CondimentsForm from './scenarios/condiments-form.tsrx';
-import DrivenByParent from './scenarios/driven-by-parent.tsrx';
-import ItemsFromData from './scenarios/items-from-data.tsrx';
-import Partial from './scenarios/partial.tsrx';
-import TwoLists from './scenarios/two-lists.tsrx';
-import UnavailableForm from './scenarios/unavailable-form.tsrx';
-import UnavailableOptions from './scenarios/unavailable-options.tsrx';
-import WithError from './scenarios/with-error.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import CondimentsForm from './scenarios/condiments-form.tsui';
+import DrivenByParent from './scenarios/driven-by-parent.tsui';
+import ItemsFromData from './scenarios/items-from-data.tsui';
+import Partial from './scenarios/partial.tsui';
+import TwoLists from './scenarios/two-lists.tsui';
+import UnavailableForm from './scenarios/unavailable-form.tsui';
+import UnavailableOptions from './scenarios/unavailable-options.tsui';
+import WithError from './scenarios/with-error.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 const Root = page.getByTestId('root');
 const Label = page.getByTestId('label');

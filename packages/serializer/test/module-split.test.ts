@@ -94,7 +94,7 @@ test('the browser decoder accepts storage protocol version 2', () => {
 			version: 2,
 			cells: [
 				{
-					graphNodeId: 'storage:src/App.tsrx#theme-mode',
+					graphNodeId: 'storage:src/App.tsui#theme-mode',
 					name: 'theme',
 					valueKind: 'scalar',
 					value: { version: 1, root: 'light', records: [] },
@@ -103,7 +103,7 @@ test('the browser decoder accepts storage protocol version 2', () => {
 			computed: [],
 			storage: [
 				{
-					graphNodeId: 'storage:src/App.tsrx#theme-mode',
+					graphNodeId: 'storage:src/App.tsui#theme-mode',
 					key: 'theme-mode',
 				},
 			],

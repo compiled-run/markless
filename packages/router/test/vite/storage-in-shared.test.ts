@@ -15,7 +15,7 @@ let browser: Browser;
 let app: BuiltServer;
 
 const files: Record<string, string> = {
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -27,7 +27,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'lib/attic.tsrx': `import { computed, shared, state, storage } from '@markless/core';
+	'lib/attic.tsui': `import { computed, shared, state, storage } from '@markless/core';
 
 export const attic = shared(() => {
 	const box = state({ presses: 0 });
@@ -43,7 +43,7 @@ export const attic = shared(() => {
 	};
 });
 `,
-	'lib/Lamp.tsrx': `import { attic } from './attic.tsrx';
+	'lib/Lamp.tsui': `import { attic } from './attic.tsui';
 
 export default function Lamp() @{
 	const room = attic();
@@ -51,7 +51,7 @@ export default function Lamp() @{
 	<p data-lamp class={room.lamp}>{room.lamp}</p>
 }
 `,
-	'lib/Loud.tsrx': `import { attic } from './attic.tsrx';
+	'lib/Loud.tsui': `import { attic } from './attic.tsui';
 
 export default function Loud() @{
 	const room = attic();
@@ -59,7 +59,7 @@ export default function Loud() @{
 	<strong data-loud>{room.loud}</strong>
 }
 `,
-	'lib/Switch.tsrx': `import { attic } from './attic.tsrx';
+	'lib/Switch.tsui': `import { attic } from './attic.tsui';
 
 export default function Switch() @{
 	const room = attic();
@@ -71,7 +71,7 @@ export default function Switch() @{
 }
 `,
 	// The same key read the plain way, in a component that never calls attic().
-	'lib/Plain.tsrx': `import { storage } from '@markless/core';
+	'lib/Plain.tsui': `import { storage } from '@markless/core';
 
 export default function Plain() @{
 	let lamp = storage('attic-lamp', 'off');
@@ -82,10 +82,10 @@ export default function Plain() @{
 	</div>
 }
 `,
-	'pages/index.tsrx': `import Lamp from '../lib/Lamp.tsrx';
-import Loud from '../lib/Loud.tsrx';
-import Switch from '../lib/Switch.tsrx';
-import Plain from '../lib/Plain.tsrx';
+	'pages/index.tsui': `import Lamp from '../lib/Lamp.tsui';
+import Loud from '../lib/Loud.tsui';
+import Switch from '../lib/Switch.tsui';
+import Plain from '../lib/Plain.tsui';
 
 export default function Home() @{
 	<main>
@@ -96,8 +96,8 @@ export default function Home() @{
 	</main>
 }
 `,
-	'pages/pre.tsrx': `import Lamp from '../lib/Lamp.tsrx';
-import Switch from '../lib/Switch.tsrx';
+	'pages/pre.tsui': `import Lamp from '../lib/Lamp.tsui';
+import Switch from '../lib/Switch.tsui';
 
 export default function Pre() @{
 	<main>

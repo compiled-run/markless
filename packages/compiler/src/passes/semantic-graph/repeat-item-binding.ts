@@ -1,4 +1,4 @@
-import type { JSXForExpression } from '@tsrx/yuku';
+import type { JSXForExpression } from '@markless/yuku';
 import type { Node } from 'yuku';
 import { isIdentifierName } from 'yuku/utils';
 import { getIdentifierName } from '../../ast/nodes.ts';

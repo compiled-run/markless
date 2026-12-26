@@ -2,11 +2,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { PROTOCOL_SHARED_INSTANCES_PROPERTY } from '../../serializer/src/protocol/shared-instances.ts';
 import type { ProtocolSharedInstances } from '../../serializer/src/protocol/shared-instances.ts';
-import { ChoicePanel } from './shared-instances/choice.tsrx';
-import { ChoiceReader } from './shared-instances/choice-reader.tsrx';
-import { OwnChoicePanel } from './shared-instances/own-choice.tsrx';
-import { ChoiceCounter } from './shared-instances/choice-counter.tsrx';
-import { PairPanel } from './shared-instances/pair.tsrx';
+import { ChoicePanel } from './shared-instances/choice.tsui';
+import { ChoiceReader } from './shared-instances/choice-reader.tsui';
+import { OwnChoicePanel } from './shared-instances/own-choice.tsui';
+import { ChoiceCounter } from './shared-instances/choice-counter.tsui';
+import { PairPanel } from './shared-instances/pair.tsui';
 
 // Containers on one document that resolve one shared() definition read and write one instance (spec 03).
 

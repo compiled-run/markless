@@ -23,7 +23,7 @@ export function Panel({ open, label }) @{
 type Changing = NonNullable<Parameters<typeof compileTsrxModule>[0]['changingProps']>;
 
 const compile = (changingProps?: Changing, source = PANEL) =>
-	compileTsrxModule({ filename: 'src/panel.tsrx', source, symbols: [], ...(changingProps && { changingProps }) });
+	compileTsrxModule({ filename: 'src/panel.tsui', source, symbols: [], ...(changingProps && { changingProps }) });
 
 type Compiled = Awaited<ReturnType<typeof compile>>;
 
@@ -85,7 +85,7 @@ test('a dev compile, which knows no caller, renders it for any of them', async (
 
 test('a prop only an imported component in the content is handed is served once a caller opens the content', async () => {
 	const imported = `
-import { Tag } from './tag.tsrx';
+import { Tag } from './tag.tsui';
 
 export function Panel({ open, owner }) @{
 	<section>
@@ -101,7 +101,7 @@ export function Panel({ open, owner }) @{
 
 test("a page's query is a value that changes, through any computeds that read it; its path is not", async () => {
 	const { semanticGraph } = await compileTsrxModule({
-		filename: 'pages/people.tsrx',
+		filename: 'pages/people.tsui',
 		routeRoot: true,
 		symbols: [],
 		source: `

@@ -1,6 +1,7 @@
 import { renderToString, type RenderToStringOptions, type SsrRenderable } from '@markless/web';
 import { renderToStream } from '@markless/web/render-to-stream';
 import { fileURLToPath } from 'node:url';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { dirname, isAbsolute, resolve } from 'pathe';
 import type { Plugin, ViteDevServer } from 'vite';
 import type { BrowserCommand } from 'vitest/node';
@@ -25,13 +26,13 @@ import { serverModuleRunner } from '../../bundler/src/vite/environment.ts';
 // renderSSRPhased(Component), renderStreamShell(Component) and
 // renderStream(Component) marker calls in
 // browser test files into a Vitest browser command RPC, and registers the
-// command that renders the compiled TSRX artifact with @markless/web
+// command that renders the compiled TSUI artifact with @markless/web
 // renderToString or renderToStream on the same Vite dev server that serves the
 // browser's client modules. It also serves the island resume module the
 // multi-island page loads.
 //
 // v1 limitations (fail loudly instead of half-working):
-// - the component must be imported from a separate `.tsrx` module; local
+// - the component must be imported from a separate `.tsui` module; local
 //   components declared inside the test file are not supported.
 // - renderSSRIslands takes an inline array literal of those identifiers: the
 //   transform is string-level and never sees the call's runtime value.
@@ -39,7 +40,6 @@ import { serverModuleRunner } from '../../bundler/src/vite/environment.ts';
 //   render options the browser fixture harness exposes.
 
 const TEST_FILE_ID = /\.[jt]s(?:[?#].*)?$/;
-const TSRX_MODULE = /\.tsrx$/;
 
 type SsrCommandResult = { readonly html: string };
 type StreamShellCommandResult = { readonly shell: string };
@@ -99,7 +99,7 @@ function islandResumeModuleSource(modulePaths: ReadonlyArray<string>): string {
 	].join('\n');
 }
 
-// The framework's own dev runner, not the `ssr.runner` Vitest installs: that one serves `.tsrx` from
+// The framework's own dev runner, not the `ssr.runner` Vitest installs: that one serves `.tsui` from
 // Vitest's cross-run module cache, which skips the compile whose registrations renderToString waits on.
 function ssrImport(vite: ViteDevServer, path: string): Promise<unknown> {
 	if (!vite.environments.ssr)
@@ -433,14 +433,14 @@ function resolveMarkerComponent(
 	if (!/^[A-Za-z_$][\w$]*$/.test(argument)) {
 		throw new Error(
 			`${helperName}(${argument}) in ${id}: v1 supports only a component ` +
-				'identifier imported from a separate .tsrx module.',
+				'identifier imported from a separate .tsui module.',
 		);
 	}
 	const component = imports.get(argument);
-	if (!component || !TSRX_MODULE.test(component.source)) {
+	if (!component || !isMarklessSourceFile(component.source)) {
 		throw new Error(
 			`${helperName}(${argument}) in ${id}: "${argument}" must be imported ` +
-				'from a separate .tsrx module. Local test-file components are not supported yet.',
+				'from a separate .tsui module. Local test-file components are not supported yet.',
 		);
 	}
 	const componentModulePath = component.source.startsWith('.')

@@ -5,7 +5,7 @@ import { lowerStateAccess } from '../src/passes/state-lowering.ts';
 test('lowerStateAccess lowers delete writes to static graph paths', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		components: [{ name: 'Menu' }],
 		componentPropBindings: [],
 		componentEdges: [],
@@ -57,7 +57,7 @@ test('lowerStateAccess lowers delete writes to static graph paths', () => {
 test('lowerStateAccess reports optional delete writes as optional-chain diagnostics', () => {
 	const semanticGraph = {
 		passId: 'tsrx-semantic-graph',
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		components: [{ name: 'Menu' }],
 		componentPropBindings: [],
 		componentEdges: [],
@@ -87,7 +87,7 @@ test('lowerStateAccess reports optional delete writes as optional-chain diagnost
 			{
 				target: 'menu?.open',
 				targetSpan: {
-					filename: 'src/Menu.tsrx',
+					filename: 'src/Menu.tsui',
 					start: 18,
 					end: 28,
 				},
@@ -114,7 +114,7 @@ test('lowerStateAccess reports optional delete writes as optional-chain diagnost
 				'Cannot write to "menu?.open" through optional chaining because graph writes must have definite targets.',
 			why: 'Optional chaining can skip the method call and its arguments at runtime. The current graph write artifact cannot preserve that short-circuit behavior safely across resume.',
 			primarySpan: {
-				filename: 'src/Menu.tsrx',
+				filename: 'src/Menu.tsui',
 				start: 18,
 				end: 28,
 			},

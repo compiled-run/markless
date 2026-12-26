@@ -37,7 +37,7 @@ export interface MarklessRouterNavigationPolyfillModule {
 
 export interface StartSpaNavigationOptions {
 	readonly documentModuleLoader?: () => Promise<unknown>;
-	// 'document' when document.tsrx renders from the request URL: route changes load a fresh document.
+	// 'document' when document.tsui renders from the request URL: route changes load a fresh document.
 	readonly documentNavigation?: 'client' | 'document';
 	readonly loadPolyfill?: () => Promise<MarklessRouterNavigationPolyfillModule>;
 	readonly pageModuleLoaders: Record<string, () => Promise<unknown>>;

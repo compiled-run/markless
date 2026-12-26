@@ -1,7 +1,7 @@
 import { render } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import UnwalkableControls from './scenarios/unwalkable-controls.tsrx';
+import UnwalkableControls from './scenarios/unwalkable-controls.tsui';
 
 const HomeLink = page.getByTestId('home-itemlink');
 const PlaceholderLink = page.getByTestId('placeholder-itemlink');

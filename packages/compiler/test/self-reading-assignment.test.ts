@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // graph hands the updater stands in for that read, so a page still showing an earlier value can apply it there too.
 async function handlerSource(body: string, handler: string, markup?: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		omitAuthoredSource: true,
 		symbols: [],
 		source: `import { state } from '@markless/core';

@@ -3,12 +3,12 @@ import { afterEach, expect, test } from 'vitest';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../serializer/src/protocol/constants.ts';
 import { deserializeGraphValue, type SerializedGraphPayload } from '../../serializer/src/value/value.ts';
 import { cleanup, renderSSR } from '../src/index.ts';
-import Depth2 from './fixtures/recursive-rows/depth-2.tsrx';
-import Depth6 from './fixtures/recursive-rows/depth-6.tsrx';
-import Chain8 from './fixtures/recursive-rows/chain-8.tsrx';
-import Chain40 from './fixtures/recursive-rows/chain-40.tsrx';
+import Depth2 from './fixtures/recursive-rows/depth-2.tsui';
+import Depth6 from './fixtures/recursive-rows/depth-6.tsui';
+import Chain8 from './fixtures/recursive-rows/chain-8.tsui';
+import Chain40 from './fixtures/recursive-rows/chain-40.tsui';
 import { grow, title, type Branch } from './fixtures/recursive-rows/tree.ts';
-import RecursivePayload from './fixtures/recursive-payload/recursive-payload.tsrx';
+import RecursivePayload from './fixtures/recursive-payload/recursive-payload.tsui';
 import { tree } from './fixtures/recursive-payload/tree.ts';
 
 // A component that renders itself as its rows hands each row its subtree as a prop, so every

@@ -16,32 +16,32 @@
 				"initial": "Nothing sent"
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.value",
+				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.value",
 				"name": "textbox.value",
 				"initial": "ada@example.com"
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.disabled",
+				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.disabled",
 				"name": "textbox.disabled",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.required",
+				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.required",
 				"name": "textbox.required",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.readonly",
+				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.readonly",
 				"name": "textbox.readonly",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.invalid",
+				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.invalid",
 				"name": "textbox.invalid",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.name",
+				"id": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.name",
 				"name": "textbox.name",
 				"initial": "email"
 			}
@@ -88,25 +88,25 @@
 					{
 						"attribute": "ui-disabled",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.disabled"
+							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.disabled"
 						}
 					},
 					{
 						"attribute": "ui-required",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.required"
+							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.required"
 						}
 					},
 					{
 						"attribute": "ui-readonly",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.readonly"
+							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.readonly"
 						}
 					},
 					{
 						"attribute": "ui-invalid",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.invalid"
+							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.invalid"
 						}
 					},
 					{
@@ -114,7 +114,7 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.value"
 							},
 							"right": {
 								"literal": ""
@@ -156,20 +156,20 @@
 					{
 						"attribute": "name",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.name"
+							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.name"
 						}
 					},
 					{
 						"property": "value",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.value"
+							"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.value"
 						}
 					},
 					{
 						"attribute": "aria-invalid",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.invalid"
+								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.invalid"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -184,7 +184,7 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.disabled"
 							},
 							"right": {
 								"binary": "===",
@@ -202,7 +202,7 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.required"
+								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.required"
 							},
 							"right": {
 								"binary": "===",
@@ -220,7 +220,7 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.readonly"
+								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.readonly"
 							},
 							"right": {
 								"binary": "===",
@@ -536,14 +536,14 @@
 								"event": "value"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.value"
 							}
 						},
 						"whenTrue": [],
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.value",
+								"cell": "component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.value",
 								"value": {
 									"event": "value"
 								}
@@ -929,37 +929,37 @@
 		},
 		"readers": {
 			"cells": {
-				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.disabled": {
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.disabled": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:2/h1"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.required": {
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.required": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:2/h1"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.readonly": {
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.readonly": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:2/h1"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.invalid": {
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.invalid": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:2/h1"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.value": {
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.value": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:2/h1"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsrx#textboxState/state:textbox.name": {
+				"component-edge:0/shared:packages/headless/components/src/textbox/textbox.tsui#textboxState/state:textbox.name": {
 					"nodes": [
 						"component-edge:2/h1"
 					]

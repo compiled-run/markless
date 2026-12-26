@@ -324,7 +324,7 @@ export async function evaluateBuiltPageClosure(
 			renderContext,
 		);
 	if (page && typeof page.renderSsr === 'function') return page.renderSsr(props, renderContext);
-	throw new TypeError('Prerender resume requires a compiled TSRX artifact.');
+	throw new TypeError('Prerender resume requires a compiled TSUI artifact.');
 }
 
 export async function derivePrerenderResumeRecords(
@@ -1939,7 +1939,7 @@ function renderBuiltPage(
 			renderContext,
 		);
 	if (page && typeof page.renderSsr === 'function') return page.renderSsr(props, renderContext);
-	throw new TypeError('Prerender resume requires a compiled TSRX artifact.');
+	throw new TypeError('Prerender resume requires a compiled TSUI artifact.');
 }
 
 // A callback the composer handed this component, passed on under the id the composer gave it.
