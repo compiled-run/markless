@@ -76,6 +76,7 @@ import {
 	templateAsValueDiagnostic,
 	unstableStateCreationSiteDiagnostic,
 } from './diagnostics.ts';
+import { computedSource, localsUsedBy, type FactoryLocal } from './shared-factory-locals.ts';
 import { inlineRenderLocals, writesOutside } from './render-local-inline.ts';
 import { bindingDeclaredAt, constInitializer, type ModuleSemantics } from './shared-ast.ts';
 import { rememberComputedBody } from './storage-lookup.ts';
@@ -430,18 +431,6 @@ function isArrayTypeNode(node: TSType): boolean {
 	return name === 'Array' || name === 'ReadonlyArray';
 }
 
-/** Value names read inside `node` whose binding is declared outside it, in the function around it. */
-export function enclosingFunctionLocals({ start, end }: Node, state: WalkState): ReadonlyArray<string> {
-	const names = new Set<string>();
-	for (const { binding, inTypePosition, node: read, name } of state.semantic().references) {
-		if (inTypePosition || !binding || binding.scope.kind === 'module') continue;
-		if (read.start < start || read.start >= end) continue;
-		const declared = binding.declarations[0]?.start;
-		if (declared !== undefined && (declared < start || declared >= end)) names.add(name);
-	}
-	return [...names].sort();
-}
-
 // One `computed(...)` call becomes one graph node. `name` is whatever names the
 // node in source: a declared local, or the property key when a shared() factory
 // returns the call inline. Returns the node it declared, or null when a
@@ -492,7 +481,6 @@ export function collectComputedBinding(input: {
 		markTemplateValueHandled(templateValue, state);
 		return null;
 	}
-	// A shared() factory's locals are carried by the factory scope, not recomputed here.
 	const inlined =
 		body && !state.currentSharedDefinitionId ? inlineRecipeLocals(body, state) : null;
 	if (inlined && inlined.kind !== 'inlined') {
@@ -506,12 +494,13 @@ export function collectComputedBinding(input: {
 		);
 		return null;
 	}
-	const definitions = inlined?.definitions ?? [];
+	const held = body && state.currentSharedDefinitionId ? localsUsedBy(body, state.currentFactoryLocals, state) : [];
+	const definitions = inlined?.definitions ?? held.map((entry) => entry.node);
 	const isAsync = isAsyncFunction(body);
 	const dependencies = [body, ...definitions].flatMap((node) =>
 		collectGraphDependencies(node, state),
 	);
-	const factoryLocals = body && state.currentSharedDefinitionId ? enclosingFunctionLocals(body, state) : [];
+	const factoryLocals = body && state.currentSharedDefinitionId ? enclosingFunctionLocals([body, ...definitions], state, held) : [];
 	const binding: SemanticGraphBinding = {
 		id: graphBindingId('computed', name, state),
 		name: graphBindingName(name, state),
@@ -524,7 +513,12 @@ export function collectComputedBinding(input: {
 		asyncCapable: isAsync,
 		dependencies,
 		functionSource:
-			inlined?.source ?? (body ? expressionSource(body, state.source) : undefined),
+			inlined?.source ??
+			(body && held.length > 0
+				? computedSource(body, held, state)
+				: body
+					? expressionSource(body, state.source)
+					: undefined),
 		writtenAt: (declaredId ?? init).start,
 		...(factoryLocals.length > 0 ? { factoryLocals } : {}),
 		...(NATIVE_FACTS ? nativeComputed(body, state) : {}),
@@ -539,6 +533,61 @@ export function collectComputedBinding(input: {
 		});
 	collectExpressionReads(body, state);
 	if (isAsync) collectAsyncComputedPostAwaitReads(name, body, state);
+	return binding;
+}
+
+/** Value names `nodes` read whose binding is declared outside them, in the function around them, and which no copy `held` beside them gives. */
+export function enclosingFunctionLocals(
+	nodes: ReadonlyArray<Node>,
+	state: WalkState,
+	held: ReadonlyArray<FactoryLocal>,
+): ReadonlyArray<string> {
+	const names = new Set<string>();
+	for (const { binding, inTypePosition, node: read, name } of state.semantic().references) {
+		if (inTypePosition || !binding || binding.scope.kind === 'module') continue;
+		const within = nodes.find((node) => read.start >= node.start && read.start < node.end);
+		const declared = binding.declarations[0]?.start;
+		if (!within || declared === undefined) continue;
+		if (declared >= within.start && declared < within.end) continue;
+		if (!held.some(({ start, end }) => declared >= start && declared < end)) names.add(name);
+	}
+	return [...names].sort();
+}
+
+/** A computed nothing declares with `computed()`: a getter, or an expression over state. */
+export function declareComputed(input: {
+	readonly name: string;
+	readonly functionSource: string;
+	readonly declarationKind: SemanticGraphBinding['declarationKind'];
+	readonly reads: ReadonlyArray<Node>;
+	readonly held: ReadonlyArray<FactoryLocal>;
+	readonly state: WalkState;
+}): SemanticGraphBinding {
+	const { name, state, reads } = input;
+	const unreachable = enclosingFunctionLocals(reads, state, input.held);
+	const binding: SemanticGraphBinding = {
+		id: graphBindingId('computed', name, state),
+		name: graphBindingName(name, state),
+		kind: 'computed',
+		...declaringComponent(state),
+		...sharedScope(state),
+		declarationKind: input.declarationKind,
+		writable: false,
+		async: false,
+		asyncCapable: false,
+		dependencies: reads.flatMap((node) => collectGraphDependencies(node, state)),
+		functionSource: input.functionSource,
+		...(unreachable.length > 0 ? { factoryLocals: unreachable } : {}),
+	};
+	state.graph.graphBindings.push(binding);
+	for (const read of reads) {
+		state.pendingComputedDependencies.push({
+			graphNodeId: binding.id,
+			body: read,
+			sharedDefinitionId: state.currentSharedDefinitionId,
+		});
+		collectExpressionReads(read, state);
+	}
 	return binding;
 }
 

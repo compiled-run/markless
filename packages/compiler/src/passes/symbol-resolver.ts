@@ -968,11 +968,10 @@ function inlineInstanceMethodCalls(
 			if (replaced === emitted) continue;
 			emitted = replaced;
 			if (dispatches) awaits = true;
-			if (property.sourceSpan) {
-				spans.push(property.sourceSpan);
-				if (names.size > 0)
-					context.renames.push({ span: property.sourceSpan, names, definitionId: definition.id });
-			}
+			const bodySpans = [...(property.sourceSpan ? [property.sourceSpan] : []), ...(property.usedSpans ?? [])];
+			spans.push(...bodySpans);
+			if (names.size > 0)
+				for (const span of bodySpans) context.renames.push({ span, names, definitionId: definition.id });
 			// The definition file the body was adopted from. A body from THIS file
 			// is the supported same-module inline; a body from another file arrived
 			// with its own module scope, which this module does not have.

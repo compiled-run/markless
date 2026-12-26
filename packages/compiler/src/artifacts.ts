@@ -1170,6 +1170,8 @@ export type SemanticSharedReturnProperty =
 			readonly sourceSpan?: SourceSpan;
 			/** Written `async`, so the inlined body is an async function. */
 			readonly async?: true;
+			/** Where the factory's own functions the source holds a copy of stand. */
+			readonly usedSpans?: ReadonlyArray<SourceSpan>;
 			/** Names the body reads that nothing in its own file binds, so they are globals wherever the body is copied. */
 			readonly globalNames?: ReadonlyArray<string>;
 			/** Names the body reads that are declared in the `shared()` factory around it. */
@@ -1606,7 +1608,12 @@ export type SemanticGraphDiagnostic = CompilerDiagnostic & {
 		| 'MARKLESS_ALLOW_REASON_REQUIRED'
 		| 'MARKLESS_ALLOW_STALE'
 		| 'MARKLESS_CALL_WRITES_ASSUMED'
-		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED';
+		| 'MARKLESS_ROW_VALUE_LOCAL_UNFOLLOWED'
+		| 'MARKLESS_SHARED_SETTER_UNSUPPORTED'
+		| 'MARKLESS_SHARED_THIS_UNSUPPORTED'
+		| 'MARKLESS_SHARED_IMPORT_UNKNOWN'
+		| 'MARKLESS_SHARED_METHOD_IN_MARKUP'
+		| 'MARKLESS_SHARED_RETURNS_TWICE';
 	// The external TSUI parser fails before the graph pass runs; that diagnostic carries phase 'parse'.
 	readonly phase: 'parse' | 'semantic-graph' | 'sync-policy';
 	readonly passId: 'tsrx-semantic-graph';

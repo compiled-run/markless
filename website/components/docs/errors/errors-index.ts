@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 369,
+	total: 374,
 	guided: 69,
 	groups: [
 		{
@@ -316,6 +316,22 @@ export const errorIndex: ErrorIndex = {
 					words: 'a shared() factory must return named state markless_shared_return_unnamed a shared() factory must return named state: a markless build error.',
 				},
 				{
+					code: 'MARKLESS_SHARED_RETURNS_TWICE',
+					title: 'A shared() function must return in one place',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() function must return in one place markless_shared_returns_twice a shared() function must return in one place: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_IMPORT_UNKNOWN',
+					title: 'A shared() function returns an import the build knows no function for',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() function returns an import the build knows no function for markless_shared_import_unknown a shared() function returns an import the build knows no function for: a markless build error.',
+				},
+				{
 					code: 'MARKLESS_SHARED_METHOD_CROSS_MODULE',
 					title: 'A shared() method\'s "<name>" cannot be carried into this file (<methods>)',
 					chip: 'error',
@@ -338,6 +354,22 @@ export const errorIndex: ErrorIndex = {
 					kind: 'build error',
 					guided: false,
 					words: 'a shared() uses a name markless reserves markless_shared_export_name_reserved a markless build tooling error from @markless/bundler.',
+				},
+				{
+					code: 'MARKLESS_SHARED_SETTER_UNSUPPORTED',
+					title: 'A shared() value cannot have a setter',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value cannot have a setter markless_shared_setter_unsupported a shared() value cannot have a setter: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_THIS_UNSUPPORTED',
+					title: 'A shared() value has no this',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'a shared() value has no this markless_shared_this_unsupported a shared() value has no this: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_SHARED_REFERENCE_SHADOWED',
@@ -490,6 +522,14 @@ export const errorIndex: ErrorIndex = {
 					kind: 'compile error',
 					guided: false,
 					words: 'imported module-scope state is not resumable markless_state_cross_module_import imported module-scope state is not resumable: a markless build error.',
+				},
+				{
+					code: 'MARKLESS_SHARED_METHOD_IN_MARKUP',
+					title: 'Markup cannot call a method of a shared() value',
+					chip: 'error',
+					kind: 'compile error',
+					guided: false,
+					words: 'markup cannot call a method of a shared() value markless_shared_method_in_markup markup cannot call a method of a shared() value: a markless build error.',
 				},
 				{
 					code: 'MARKLESS_STATE_MODULE_ESCAPE',

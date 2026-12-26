@@ -1,3 +1,4 @@
+import type { FactoryLocal } from './shared-factory-locals.ts';
 import type { DeviceTargetFacts } from '../../artifacts.ts';
 import type { BuildTarget } from '@markless/serializer/native-device';
 import type { FunctionDeclaration, Node } from '@markless/yuku/yuku';
@@ -242,6 +243,8 @@ export type WalkState = {
 	// The nearest `@try` with a `@catch` whose @try arm holds the current node.
 	currentCatchBoundaryId: string | null;
 	currentSharedDefinitionId: string | null;
+	/** What the shared() factory being walked declares. */
+	currentFactoryLocals: ReadonlyMap<string, FactoryLocal>;
 	// 'branch' is a plain `if` statement in the body; 'arm' is an @if/@switch arm, where a state() can be arm-local.
 	currentCreationSite: 'computed' | 'handler' | 'helper' | 'branch' | 'arm' | 'loop' | 'row' | null;
 	currentFunctionSite: 'computed' | 'handler' | 'helper' | null;
@@ -435,6 +438,7 @@ export function createWalkState(input: {
 		currentAsyncArmHostNodeId: null,
 		currentCatchBoundaryId: null,
 		currentSharedDefinitionId: null,
+		currentFactoryLocals: new Map(),
 		currentCreationSite: null,
 		currentFunctionSite: null,
 		deferredComputedWrites: [],
