@@ -41,6 +41,7 @@ import {
 } from './response-statements.ts';
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
+	componentsWithBlockingTry,
 	componentsWithBlocks,
 	componentsWithEditRecords,
 	componentsWithRowBehaviors,
@@ -53,6 +54,7 @@ import {
 	componentsSeedingShared,
 	componentsWithWidgets,
 	placesComponentWithBlocks,
+	tryHoldsBlockingTry,
 } from './idle-records.ts';
 import { collectComponentPropSpends, collectElementRosterCounts } from './roster-count.ts';
 import { collectElementRosterPositions } from './roster-position.ts';
@@ -412,6 +414,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const overlayComponents = componentsWithOverlays(graph, input.importedModuleInterfaces);
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
+	const blockingTryComponents = componentsWithBlockingTry(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
 	const rowBehaviorComponents = componentsWithRowBehaviors(graph, state.rowAttachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
@@ -532,6 +535,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(editComponents.has(component.name) ? { editRecords: true as const } : {}),
 						...(overlayComponents.has(component.name) ? { overlayRecords: true as const } : {}),
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
+						...(blockingTryComponents.has(component.name) ? { blockingTry: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
 						...(rowBehaviorComponents.has(component.name) ? { rowBehaviors: true as const } : {}),
@@ -1117,6 +1121,7 @@ function moduleAsyncPlanes(
 		[...resolveBoundaryRunners(graph).values()].some((runner) =>
 			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
 		);
+	const blocking = fromImports.some((planes) => planes.blocking) || tryHoldsBlockingTry(graph, imported);
 	const unsent =
 		fromImports.some((planes) => planes.unsent) ||
 		graph.componentEdges.some(
@@ -1131,6 +1136,7 @@ function moduleAsyncPlanes(
 		async: true,
 		...(held ? { held: true as const } : {}),
 		...(chain ? { chain: true as const } : {}),
+		...(blocking ? { blocking: true as const } : {}),
 		...(unsent ? { unsent: true as const } : {}),
 	};
 }

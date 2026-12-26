@@ -900,6 +900,8 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly overlayRecords?: true;
 			/** This component or one it renders has a `@pending`. */
 			readonly pendingArms?: true;
+			/** This component or one it renders has a @try without a `@pending`. */
+			readonly blockingTry?: true;
 			/** This component or one it renders has an @if, @switch or @try, or may have one. */
 			readonly blocks?: true;
 			/** This component or one it renders has an `attach` or `onVisible`. */
@@ -1128,6 +1130,8 @@ export type ModuleAsyncPlanes = {
 	readonly async?: true;
 	readonly held?: true;
 	readonly chain?: true;
+	/** A @try holds one without a `@pending`, and waits for it. */
+	readonly blocking?: true;
 	/** A component hands a sync computed the page does not send to a child that has async values. */
 	readonly unsent?: true;
 };

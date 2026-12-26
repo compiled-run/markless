@@ -1,0 +1,73 @@
+import { computed, state } from '@markless/core';
+import { ask } from './answers.ts';
+
+export function InlinePanel({ id }: { id: number }) @{
+	const team = computed(async () => await ask('team ' + id));
+	const members = computed(async () => await ask('members ' + id));
+
+	<section data-panel>
+		@try {
+			<div>
+				<h2>{team.text}</h2>
+				@try {
+					<p data-members>{members.text}</p>
+				} @catch (error) {
+					<p data-members-failed>{error.message}</p>
+				}
+			</div>
+		} @pending {
+			<p data-wait>Loading</p>
+		}
+	</section>
+}
+
+function Crew({ team }: { team: string }) @{
+	let cheers = state(1);
+	const crew = computed(async () => await ask('crew of ' + team));
+
+	<div>
+		<button type="button" data-cheer onClick={() => cheers++}>Cheer {cheers}</button>
+		@try {
+			<p data-crew>{crew.text}</p>
+		} @catch (error) {
+			<p data-crew-failed>{error.message}</p>
+		}
+	</div>
+}
+
+export function PatientPanel({ id }: { id: number }) @{
+	const team = computed(async () => await ask('team ' + id));
+	const members = computed(async () => await ask('members ' + id));
+
+	<section data-panel>
+		@try {
+			<div>
+				@if (team.text) {
+					<h2>{team.text}</h2>
+				}
+				@try {
+					<p data-members>{members.text}</p>
+				} @pending {
+					<p data-members-wait>Members on their way</p>
+				}
+			</div>
+		} @pending {
+			<p data-wait>Loading</p>
+		}
+	</section>
+}
+
+export function ChildPanel({ id }: { id: number }) @{
+	const team = computed(async () => await ask('team ' + id));
+
+	<section data-panel>
+		@try {
+			<div>
+				<h2>{team.text}</h2>
+				<Crew team={team.text} />
+			</div>
+		} @pending {
+			<p data-wait>Loading</p>
+		}
+	</section>
+}
