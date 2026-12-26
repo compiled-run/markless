@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // Every reader of a prop in a click-opened child arm sees the prop after it reloads.
 

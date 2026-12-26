@@ -8,10 +8,10 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files: Record<string, string> = {
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
-import Banner from './src/banner.tsrx';
-import HeadTags from './src/head-tags.tsrx';
+import Banner from './src/banner.tsui';
+import HeadTags from './src/head-tags.tsui';
 
 const slots: Record<string, readonly string[]> = { '/': ['home', 'start'], '/guide': ['guide'] };
 
@@ -43,19 +43,19 @@ export default function Document({ children, url }: { readonly children?: Childr
 	</Html>
 }
 `,
-	'src/banner.tsrx': `export default function Banner({ label }: { readonly label: string }) @{
+	'src/banner.tsui': `export default function Banner({ label }: { readonly label: string }) @{
 	<div data-banner>{label}</div>
 }
 `,
-	'src/head-tags.tsrx': `export default function HeadTags({ name }: { readonly name: string }) @{
+	'src/head-tags.tsui': `export default function HeadTags({ name }: { readonly name: string }) @{
 	<meta name="slot" content={name} />
 }
 `,
-	'pages/index.tsrx': `export default function Home() @{
+	'pages/index.tsui': `export default function Home() @{
 	<main>home page</main>
 }
 `,
-	'pages/guide.tsrx': `export default function Guide() @{
+	'pages/guide.tsui': `export default function Guide() @{
 	<main>guide page</main>
 }
 `,
@@ -86,7 +86,7 @@ afterAll(async () => {
 	await rm(root, { recursive: true, force: true });
 });
 
-test('document.tsrx renders child components and @for, @if and @switch on the request URL', async () => {
+test('document.tsui renders child components and @for, @if and @switch on the request URL', async () => {
 	const page = async (path: string) => (await fetch(new URL(path, server!.origin))).text();
 	const home = await page('/');
 	expect(home.match(/<meta name="slot" content="[^"]*"/g)).toEqual([
@@ -121,7 +121,7 @@ test('a handler written on the document stops the build instead of being dropped
 			await symlink(join(packagesRoot, name), join(app, 'node_modules/@markless', name), 'dir');
 		await mkdir(join(app, 'pages'));
 		await writeFile(
-			join(app, 'document.tsrx'),
+			join(app, 'document.tsui'),
 			`import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -133,11 +133,11 @@ export default function Document({ children }: { readonly children?: Children })
 `,
 		);
 		await writeFile(
-			join(app, 'pages/index.tsrx'),
+			join(app, 'pages/index.tsui'),
 			`export default function Page() @{\n\t<main><button id="b">press</button></main>\n}\n`,
 		);
 		await expect(buildFixture({ root: app })).rejects.toThrow(
-			/MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED: .*document\.tsrx sets onClick on <body>/,
+			/MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED: .*document\.tsui sets onClick on <body>/,
 		);
 	} finally {
 		await rm(app, { recursive: true, force: true });

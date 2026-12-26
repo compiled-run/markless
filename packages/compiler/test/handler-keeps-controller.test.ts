@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A handler cannot keep a body variable between clicks: the body runs only for the first render.
 test('a body let that a handler replaces between clicks, such as an AbortController, fails the build', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/nickname.tsrx',
+		filename: 'src/nickname.tsui',
 		omitAuthoredSource: true,
 		symbols: [],
 		source: `import { state } from '@markless/core';

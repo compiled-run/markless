@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import Branch from './fixtures/branch.tsrx';
-import Counter from './fixtures/counter.tsrx';
-import RuntimeActions from './fixtures/runtime-actions.tsrx';
+import Branch from './fixtures/branch.tsui';
+import Counter from './fixtures/counter.tsui';
+import RuntimeActions from './fixtures/runtime-actions.tsui';
 
 afterEach(() => cleanup());
 

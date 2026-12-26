@@ -18,7 +18,7 @@ async function compilePage(
 			...(importedFunctionWrites ? { importedFunctionWrites } : {}),
 		});
 	const box = await compile(
-		'box.tsrx',
+		'box.tsui',
 		`import { computed, shared, state } from '@markless/core';
 import { LIMIT, stop } from './limits.ts';
 function log(value: number) { console.log(value); }
@@ -26,14 +26,14 @@ export const box = shared(() => { ${factory} });
 `,
 	);
 	const page = await compile(
-		'page.tsrx',
-		`import { box } from './box.tsrx';
+		'page.tsui',
+		`import { box } from './box.tsui';
 export default function Page() @{
 	const a = box();
 	<main><b>${shown}</b><button onClick={() => { a.go(); }}>go</button></main>
 }
 `,
-		{ './box.tsrx': box.moduleGraphInterface },
+		{ './box.tsui': box.moduleGraphInterface },
 	);
 	const refused = [box, page].flatMap((module) =>
 		collectTsrxModuleDiagnostics(module).filter(({ severity }) => severity === 'error'),
@@ -44,7 +44,7 @@ export default function Page() @{
 	return { errors, refused, asked: box.semanticGraph.importedFunctionWriteRequests, handler: sources('event-handler').join('\n'), derived: sources('sync-computed-derive').join('\n') };
 }
 
-const COUNT = 'shared:/app/box.tsrx#box/state:count';
+const COUNT = 'shared:/app/box.tsui#box/state:count';
 
 test.each([
 	['a returned local function', 'let count = state(1); const go = () => { count++; }; return { count, go };'],

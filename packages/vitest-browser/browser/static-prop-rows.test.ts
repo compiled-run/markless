@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import { App } from './fixtures/static-prop-rows.tsrx';
+import { App } from './fixtures/static-prop-rows.tsui';
 
 afterEach(cleanup);
 

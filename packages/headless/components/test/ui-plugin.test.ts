@@ -32,7 +32,7 @@ describe('ui plugin', () => {
 	});
 
 	test.each([
-		['@markless/ui', '/src/App.tsrx'],
+		['@markless/ui', '/src/App.tsui'],
 		['@markless/ui', '/src/page.mdx'],
 	])('rewrites icons imported from %s in %s', async (importSource, filename) => {
 		const transform = transformer({
@@ -54,7 +54,7 @@ describe('ui plugin', () => {
 		const transform = transformer({ icons: false });
 		const source = "import { lucide } from '@markless/ui';\n\n<lucide.check />";
 
-		expect(await transform(source, '/src/App.tsrx')).toBeUndefined();
+		expect(await transform(source, '/src/App.tsui')).toBeUndefined();
 	});
 	test('ui() refuses a config where the markless plugin resolves before it', () => {
 		const hook = ui().configResolved;
@@ -98,12 +98,12 @@ describe('ui plugin', () => {
 			'}',
 		].join('\n');
 
-		const result = await transform(source, '/src/App.tsrx');
+		const result = await transform(source, '/src/App.tsui');
 		expect(result?.code).toContain("import { accordion } from '@markless/ui'");
 		expect(result?.code).toContain('<accordion.trigger>');
 
 		const compiled = await compileTsrxModule({
-			filename: '/src/App.tsrx',
+			filename: '/src/App.tsui',
 			source: result!.code,
 			symbols: [],
 		});

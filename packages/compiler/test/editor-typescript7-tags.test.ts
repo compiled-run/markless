@@ -54,7 +54,7 @@ describe.each(families)('a @markless/ui %s tag still being typed', (family, part
 		['inside a parent element', `\t\t<section>\n\t\t\t<${family}.§\n\t\t</section>`],
 		['with part of a name typed', `\t\t<${family}.it§\n\t\t<p>after</p>`],
 	])('completes the family parts after the dot %s', async (_, markup) => {
-		const file = join(project, `${family}-parts.tsrx`);
+		const file = join(project, `${family}-parts.tsui`);
 		const { text, position } = cursorAt(page(imports, markup));
 		server.show(file, text);
 
@@ -64,7 +64,7 @@ describe.each(families)('a @markless/ui %s tag still being typed', (family, part
 	});
 
 	test('completes the props of a part whose opening tag is still open', async () => {
-		const file = join(project, `${family}-props.tsrx`);
+		const file = join(project, `${family}-props.tsui`);
 		const { text, position } = cursorAt(
 			page(imports, `\t\t<${family}.item §\n\t\t<p>after</p>`),
 		);
@@ -99,7 +99,7 @@ describe('a @markless/ui select tag or member access still being typed as the la
 	] as const;
 
 	test.each(ends)('completes the parts after <select. at the end of %s', async (_, place) => {
-		const file = join(project, 'select-tail-tag.tsrx');
+		const file = join(project, 'select-tail-tag.tsui');
 		const { text, position } = cursorAt(place('<select.§'));
 		server.show(file, text);
 
@@ -109,7 +109,7 @@ describe('a @markless/ui select tag or member access still being typed as the la
 	});
 
 	test.each(ends)('completes the parts after <p>{select.}</p> at the end of %s', async (_, place) => {
-		const file = join(project, 'select-tail-member.tsrx');
+		const file = join(project, 'select-tail-member.tsui');
 		const { text, position } = cursorAt(place('<p>{select.§}</p>'));
 		server.show(file, text);
 
@@ -125,7 +125,7 @@ test.each([
 	['a component typed above an @try block', `\t\t<Panel tone="calm">§`, '$0</Panel>'],
 	['a tag typed between two elements', `\t\t<aside>§\n\t\t<hr />`, '$0</aside>'],
 ])('TypeScript 7.1 closes %s', async (_, markup, closing) => {
-	const file = join(project, 'closing.tsrx');
+	const file = join(project, 'closing.tsui');
 	const { text, position } = cursorAt(
 		page(
 			`function Panel(props: { tone: string; children?: unknown }) @{\n\t<div>{props.tone}</div>\n}`,

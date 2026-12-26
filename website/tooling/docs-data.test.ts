@@ -21,8 +21,8 @@ const setup = () => {
 	return { root, id: join(root, 'pages/ui/accordion.mdx') };
 };
 const inputs: DocsInputs = { manifest, scenes, order: (family) => metaIfAny(family)?.partOrder };
-const api = "import ApiTable from '../../components/docs/api-table.tsrx';\n\n";
-const anatomy = "import AnatomyTable from '../../components/docs/anatomy-table.tsrx';\n\n";
+const api = "import ApiTable from '../../components/docs/api-table.tsui';\n\n";
+const anatomy = "import AnatomyTable from '../../components/docs/anatomy-table.tsui';\n\n";
 
 describe('static docs data', () => {
 	it.each(['accordion', 'tabs'])(
@@ -40,8 +40,8 @@ describe('static docs data', () => {
 					deriveApiSections(family, manifest[family]!, inputs.order(family)),
 				),
 			);
-			expect(result.code).not.toContain('api-table.tsrx');
-			expect(result.modules[0]!.source).toContain('api-table-view.tsrx');
+			expect(result.code).not.toContain('api-table.tsui');
+			expect(result.modules[0]!.source).toContain('api-table-view.tsui');
 			expect(result.modules[0]!.source).not.toContain('api-derive');
 		},
 	);
@@ -129,8 +129,8 @@ describe('static docs data', () => {
 		expect(result.modules).toHaveLength(0);
 		expect(result.code).toBe(api + tail);
 		for (const source of [
-			'import { ApiTable } from \'../../components/docs/api-table.tsrx\';\n\n<ApiTable family="tabs" />',
-			'import ApiTable from \'./unrelated.tsrx\';\n\n<ApiTable family="tabs" />',
+			'import { ApiTable } from \'../../components/docs/api-table.tsui\';\n\n<ApiTable family="tabs" />',
+			'import ApiTable from \'./unrelated.tsui\';\n\n<ApiTable family="tabs" />',
 		]) {
 			expect((await prepareDocsData(source, id, root, inputs)).code).toBe(source);
 		}
@@ -144,7 +144,7 @@ describe('static docs data', () => {
 		expect(result.modules).toHaveLength(1);
 		expect(result.code).toContain('😎 snow 雪');
 		expect(result.code).toContain('<Props family={name} />');
-		expect(result.code).toContain('api-table.tsrx');
+		expect(result.code).toContain('api-table.tsui');
 	});
 	it.each(['accordion', 'tabs'])(
 		'prepares independent %s anatomy data and compiles generated modules',
@@ -157,7 +157,7 @@ describe('static docs data', () => {
 				inputs,
 			);
 			expect(result.modules).toHaveLength(1);
-			expect(result.modules[0]!.source).toContain('anatomy-table-view.tsrx');
+			expect(result.modules[0]!.source).toContain('anatomy-table-view.tsui');
 			expect(result.modules[0]!.source).not.toContain('manifest');
 			const require = createRequire(import.meta.url),
 				compiler = createRequire(require.resolve('@markless/core')).resolve(

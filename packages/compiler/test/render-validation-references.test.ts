@@ -17,7 +17,7 @@ import { collectUndeclaredTemplateReadDiagnostics } from '../src/passes/public-r
  * the regex scan returned, because that difference is a behavior change and not
  * a refactor.
  */
-const filename = 'src/Probe.tsrx';
+const filename = 'src/Probe.tsui';
 
 function undeclaredRead(
 	source: string,

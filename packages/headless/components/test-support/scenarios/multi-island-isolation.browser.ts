@@ -2,8 +2,8 @@ import { renderSSRIslands } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
 import { decodeProtocolPayloadLists } from '../../../../serializer/src/protocol-record-templates.ts';
-import MultiIslandAccordion from './multi-island-accordion.tsrx';
-import PageScopedCounter from './app-scoped-counter.tsrx';
+import MultiIslandAccordion from './multi-island-accordion.tsui';
+import PageScopedCounter from './app-scoped-counter.tsui';
 
 const ShippingTriggers = page.getByTestId('shipping-trigger');
 const ReturnsTriggers = page.getByTestId('returns-trigger');

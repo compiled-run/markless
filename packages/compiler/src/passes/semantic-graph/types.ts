@@ -1,7 +1,7 @@
 import type { FactoryLocal } from './shared-factory-locals.ts';
 import type { DeviceTargetFacts } from '../../artifacts.ts';
 import type { BuildTarget } from '@markless/serializer/native-device';
-import type { FunctionDeclaration, Node } from 'yuku';
+import type { FunctionDeclaration, Node } from '@markless/yuku/yuku';
 import type { SourceSpan } from '../../diagnostics.ts';
 import type {
 	NativeFactCollectors,

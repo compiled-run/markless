@@ -1,5 +1,5 @@
 // What a shared() factory declares beside its state: functions and fixed values its methods and returned object use.
-import type { Expression, Node, ObjectExpression, VariableDeclarator } from 'yuku';
+import type { Expression, Node, ObjectExpression, VariableDeclarator } from '@markless/yuku/yuku';
 import { asNodes, childNodes, getIdentifierName, isFunctionExpressionNode, isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
 import { moduleFunctionWrites } from './collect-expressions.ts';

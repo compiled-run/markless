@@ -9,7 +9,7 @@ import { withoutFirstUse } from '../src/source-module.ts';
 
 test('expectations derive allowed runtime modules from the generated demand map', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/Counter.tsrx',
+		filename: '/workspace/app/Counter.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function Counter() @{
@@ -80,7 +80,7 @@ test('generated demand map carries per-kind replacement phase flags', async () =
 
 test('alternate-shaped scalar action retains artifacts on the generic records path', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/Alternate.tsrx',
+		filename: '/workspace/app/Alternate.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function Alternate() @{
@@ -154,7 +154,7 @@ test('alternate-shaped scalar action retains artifacts on the generic records pa
 
 test('wrapped scalar action preserves served locators for generic dispatch', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/Wrapped.tsrx',
+		filename: '/workspace/app/Wrapped.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function Wrapped() @{
@@ -200,11 +200,11 @@ test('a conservatively classed payload page runs its scalar action lean and dema
 		}
 	`;
 	const served = await transformTsrxModule({
-		filename: '/workspace/app/Panel.tsrx',
+		filename: '/workspace/app/Panel.tsui',
 		source,
 		servedScalarPlans: true,
 	});
-	const plain = await transformTsrxModule({ filename: '/workspace/app/Panel.tsrx', source });
+	const plain = await transformTsrxModule({ filename: '/workspace/app/Panel.tsui', source });
 	const resume = (result: typeof served) =>
 		result.virtualModules.find((module) => module.type === 'resume')?.source ?? '';
 	const tap = payloadView(
@@ -236,7 +236,7 @@ test('a conservatively classed payload page runs its scalar action lean and dema
 
 test('scalar-looking actions with extra authored work stay on the full dispatch path', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/SideEffect.tsrx',
+		filename: '/workspace/app/SideEffect.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function SideEffect() @{
@@ -280,7 +280,7 @@ test('scalar-looking actions with extra authored work stay on the full dispatch 
 
 test('mixed scalar modules leave replacement phase flags open', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/Mixed.tsrx',
+		filename: '/workspace/app/Mixed.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function Mixed() @{
@@ -310,10 +310,10 @@ test('mixed scalar modules leave replacement phase flags open', async () => {
 
 test('payload virtual module keeps runtime demand metadata out of the resumable view', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/ProjectedCard.tsrx',
+		filename: '/workspace/app/ProjectedCard.tsui',
 		source: `
 			import { state } from '@markless/core';
-			import { Card } from './card.tsrx';
+			import { Card } from './card.tsui';
 			export function App() @{
 				let note = state('none');
 				<main>
@@ -366,7 +366,7 @@ test('mixed action kinds allow the structurally derived interpreter chain', asyn
 
 test('keyed repeat row actions allow render-module catalog helper imports', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/Rows.tsrx',
+		filename: '/workspace/app/Rows.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function Rows() @{
@@ -409,7 +409,7 @@ test('keyed repeat row actions allow render-module catalog helper imports', asyn
 
 test('mixed scalar and row actions share generic records modules per action', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/MixedRows.tsrx',
+		filename: '/workspace/app/MixedRows.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function MixedRows() @{
@@ -457,7 +457,7 @@ test('mixed scalar and row actions share generic records modules per action', as
 
 test('keyed repeat row actions with non-text subscribers stay unreplaced', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/RowsInput.tsrx',
+		filename: '/workspace/app/RowsInput.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function RowsInput() @{
@@ -510,7 +510,7 @@ test('synthetic replacement flags cannot erase generic action demand', async () 
 
 test('wrong demand map entries fail expectations and emitted-equals-required', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/Counter.tsrx',
+		filename: '/workspace/app/Counter.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function Counter() @{
@@ -584,7 +584,7 @@ const JUDGE_COUNTER_INTERPRETER_CHAIN_SET = new Set<string>(JUDGE_COUNTER_INTERP
 
 async function counterPayload(): Promise<{ readonly payload: any }> {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/Counter.tsrx',
+		filename: '/workspace/app/Counter.tsui',
 		source: `
 			import { state } from '@markless/core';
 			export function Counter() @{

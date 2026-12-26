@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../src/index.ts';
-import Page from './fixtures/sbr-page.tsrx';
+import Page from './fixtures/sbr-page.tsui';
 
 // A widget root that is itself a part of an enclosing widget seeds its family
 // from its own prop. Its sibling parts read that seed at their FIRST render,

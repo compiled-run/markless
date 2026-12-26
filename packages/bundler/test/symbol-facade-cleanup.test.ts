@@ -8,7 +8,7 @@ import {
 describe('generated symbol facade cleanup', () => {
 	test('rewrites resolver imports to shared symbol chunks and removes generated facades', () => {
 		const symbolVirtualId =
-			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsrx:symbol%3A0';
+			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsui:symbol%3A0';
 		const bundle = {
 			'build/runtime.js': {
 				type: 'chunk',
@@ -18,8 +18,8 @@ describe('generated symbol facade cleanup', () => {
 				imports: [],
 				dynamicImports: ['build/symbol-0.js'],
 				moduleIds: [
-					'\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsrx',
-					'/workspace/src/root.tsrx',
+					'\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsui',
+					'/workspace/src/root.tsui',
 				],
 			},
 			'build/symbol-0.js': {
@@ -56,7 +56,7 @@ describe('generated symbol facade cleanup', () => {
 
 	test('rewrites source helper imports to shared symbol chunks and removes generated facades', () => {
 		const symbolVirtualId =
-			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsrx:symbol%3A0';
+			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsui:symbol%3A0';
 		const bundle = {
 			'build/app.js': {
 				type: 'chunk',
@@ -65,7 +65,7 @@ describe('generated symbol facade cleanup', () => {
 				exports: ['load'],
 				imports: [],
 				dynamicImports: ['build/symbol-0.js'],
-				moduleIds: ['/workspace/src/root.tsrx'],
+				moduleIds: ['/workspace/src/root.tsui'],
 			},
 			'build/symbol-0.js': {
 				type: 'chunk',
@@ -101,7 +101,7 @@ describe('generated symbol facade cleanup', () => {
 
 	test('keeps facades when the imported chunk does not export every facade export', () => {
 		const symbolVirtualId =
-			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsrx:symbol%3A0';
+			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsui:symbol%3A0';
 		const bundle = {
 			'build/runtime.js': {
 				type: 'chunk',
@@ -111,8 +111,8 @@ describe('generated symbol facade cleanup', () => {
 				imports: [],
 				dynamicImports: ['build/symbol-0.js'],
 				moduleIds: [
-					'\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsrx',
-					'/workspace/src/root.tsrx',
+					'\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsui',
+					'/workspace/src/root.tsui',
 				],
 			},
 			'build/symbol-0.js': {
@@ -145,7 +145,7 @@ describe('generated symbol facade cleanup', () => {
 
 	test('leaves import-bearing per-symbol chunks loadable without shared-facade rewrites', () => {
 		const symbolVirtualId =
-			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsrx:symbol%3A0';
+			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsui:symbol%3A0';
 		const bundle = {
 			'build/runtime.js': {
 				type: 'chunk',
@@ -154,7 +154,7 @@ describe('generated symbol facade cleanup', () => {
 				exports: ['load'],
 				imports: [],
 				dynamicImports: ['build/symbol-0.js', 'build/symbol-1.js'],
-				moduleIds: ['/workspace/src/root.tsrx'],
+				moduleIds: ['/workspace/src/root.tsui'],
 			},
 			'build/symbol-0.js': {
 				type: 'chunk',
@@ -185,7 +185,7 @@ describe('generated symbol facade cleanup', () => {
 
 	test('shortens generated symbol chunk init export aliases', () => {
 		const symbolVirtualId =
-			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsrx:symbol%3A0';
+			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsui:symbol%3A0';
 		const firstInit = 'init__virtual_markless_symbol__2Fworkspace_2Fsrc_2Froot_2Etsrx';
 		const bundle = {
 			'build/runtime.js': {
@@ -196,8 +196,8 @@ describe('generated symbol facade cleanup', () => {
 				imports: [],
 				dynamicImports: ['build/shared.js'],
 				moduleIds: [
-					'\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsrx',
-					'/workspace/src/root.tsrx',
+					'\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsui',
+					'/workspace/src/root.tsui',
 				],
 			},
 			'build/shared.js': {
@@ -238,7 +238,7 @@ describe('generated symbol facade cleanup', () => {
 				exports: [lookalike],
 				imports: [],
 				dynamicImports: [],
-				moduleIds: ['\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsrx:symbol%3A0'],
+				moduleIds: ['\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsui:symbol%3A0'],
 			},
 			'build/runtime.js': {
 				type: 'chunk',
@@ -247,7 +247,7 @@ describe('generated symbol facade cleanup', () => {
 				exports: [],
 				imports: ['build/shared.js'],
 				dynamicImports: [],
-				moduleIds: ['\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsrx'],
+				moduleIds: ['\0virtual:markless:resolver:%2Fworkspace%2Fsrc%2Froot.tsui'],
 			},
 		};
 
@@ -270,7 +270,7 @@ describe('generated symbol facade cleanup', () => {
 			exports: names,
 			imports: [],
 			dynamicImports: [],
-			moduleIds: ['\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Ffirst.tsrx:symbol%3A0'],
+			moduleIds: ['\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Ffirst.tsui:symbol%3A0'],
 		});
 		const bundle: Record<string, ReturnType<typeof chunk>> = {
 			'build/both.js': chunk('build/both.js', [first, second]),
@@ -288,7 +288,7 @@ describe('generated symbol facade cleanup', () => {
 
 	test('collapses generated symbol init exports into one stable chunk initializer', () => {
 		const symbolVirtualId =
-			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsrx:symbol%3A0';
+			'\0virtual:markless:symbol:%2Fworkspace%2Fsrc%2Froot.tsui:symbol%3A0';
 		const firstInit = 'init__virtual_markless_symbol__2Fworkspace_2Fsrc_2Froot_2Etsrx';
 		const secondInit = 'init__virtual_markless_symbol__2Fworkspace_2Fsrc_2Froot_2Etsrx$1';
 		const bundle = {
@@ -323,7 +323,7 @@ describe('generated symbol facade cleanup', () => {
 				exports: [],
 				imports: [],
 				dynamicImports: ['build/shared.js'],
-				moduleIds: ['/workspace/src/root.tsrx'],
+				moduleIds: ['/workspace/src/root.tsui'],
 			},
 		};
 
@@ -344,7 +344,7 @@ describe('generated symbol facade cleanup', () => {
 				exports: [],
 				imports: [],
 				dynamicImports: ['build/shared.js'],
-				moduleIds: ['/workspace/src/root.tsrx'],
+				moduleIds: ['/workspace/src/root.tsui'],
 			},
 		};
 

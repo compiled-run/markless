@@ -1,0 +1,7 @@
+import { List } from './list.tsui';
+
+export function Outer() @{
+	<div class="outer">
+		<List name="nested" tag="still" />
+	</div>
+}

@@ -26,7 +26,7 @@ import { SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE } from '../src/passes/sym
  */
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Handles.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Handles.tsui', source, symbols: [] });
 }
 
 function eventSymbolSources(result: Awaited<ReturnType<typeof compile>>) {

@@ -12,7 +12,7 @@ for(let repeat=0;repeat<3;repeat++){
     const {render}=await import(core);
     const {App}=await import(app);
     document.body.replaceChildren();const target=document.createElement('div');document.body.appendChild(target);await Promise.race([render(App,{target}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Direct CSR control did not mount within 10 seconds')),10000))]);
-   },{core:`/@fs${resolve('packages/core/src/index.ts')}`,app:`/@fs${resolve('demos/todomvc/fixture/app.tsrx')}`});
+   },{core:`/@fs${resolve('packages/core/src/index.ts')}`,app:`/@fs${resolve('demos/todomvc/fixture/app.tsui')}`});
   }
   await page.locator('.new-todo').fill('One');await page.locator('.new-todo').press('Enter');await page.locator('.todo-list li').waitFor();
   await page.locator('.todo-list .toggle').click();await sleep(1500);const individual=await observe(page);const checked=await page.locator('.todo-list .toggle').isChecked();

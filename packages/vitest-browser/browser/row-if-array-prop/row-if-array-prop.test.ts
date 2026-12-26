@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AsyncRows from './async-rows.tsrx';
-import FixedConfig from './fixed-config.tsrx';
-import ImportedRows from './imported-rows.tsrx';
-import PlainRows from './plain-rows.tsrx';
-import ScalarChild from './scalar-child.tsrx';
+import AsyncRows from './async-rows.tsui';
+import FixedConfig from './fixed-config.tsui';
+import ImportedRows from './imported-rows.tsui';
+import PlainRows from './plain-rows.tsui';
+import ScalarChild from './scalar-child.tsui';
 
 // An @if in a child component whose condition is more than a bare prop: it reads into an array prop
 // (opened.includes(post.id)), or combines a scalar prop (count > 0), with the child in the page's file or imported.

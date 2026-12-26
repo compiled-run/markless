@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../../compiler/src/index.ts';
 
 async function plans(name: string, body: string) {
 	const compiled = await compileTsrxModule({
-		filename: `/src/${name}.tsrx`,
+		filename: `/src/${name}.tsui`,
 		buildId: 'lean-await',
 		resolverId: 'lean-await',
 		symbols: [],

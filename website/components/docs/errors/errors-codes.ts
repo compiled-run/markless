@@ -219,17 +219,6 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_ASYNC_SETTLE_RECORDS_MISSING.ts'),
 	},
-	MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS: {
-		description: 'A Markless runtime error from @markless/web.',
-		internal: true,
-		guide: false,
-		before: false,
-		example: false,
-		why: false,
-		suggestion: false,
-		allow: false,
-		load: () => import('./entries/MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS.ts'),
-	},
 	MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED: {
 		description: 'attach can only be bound to host elements: a Markless build error.',
 		internal: false,
@@ -569,7 +558,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_CLIENT_BUILD_STALLED.ts'),
 	},
 	MARKLESS_COMPILE_BLOCKED: {
-		description: 'A .tsrx file has errors, so the build stopped.',
+		description: 'A .tsui file has errors, so the build stopped.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -1361,7 +1350,7 @@ export const errorCodes: Readonly<
 	},
 	MARKLESS_FRAMEWORK_IMPORT_REQUIRED: {
 		description:
-			'A .tsrx file calls state() or another Markless function without importing it.',
+			'A .tsui file calls state() or another Markless function without importing it.',
 		internal: false,
 		guide: true,
 		before: true,
@@ -1813,7 +1802,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_OVERLAY_VALUE_UNSUPPORTED.ts'),
 	},
 	MARKLESS_PARSE_ERROR: {
-		description: 'Markless could not read a .tsrx file.',
+		description: 'Markless could not read a .tsui file.',
 		internal: false,
 		guide: true,
 		before: false,
@@ -4015,7 +4004,7 @@ export const errorCodes: Readonly<
 		load: () => import('./entries/MARKLESS_STYLE_OBJECT_UNSUPPORTED.ts'),
 	},
 	MARKLESS_SUBMODULE_UNSUPPORTED: {
-		description: 'TSRX submodules are not supported by this host yet: a Markless build error.',
+		description: 'TSUI submodules are not supported by this host yet: a Markless build error.',
 		internal: false,
 		guide: false,
 		before: false,
@@ -4136,6 +4125,17 @@ export const errorCodes: Readonly<
 		suggestion: false,
 		allow: false,
 		load: () => import('./entries/MARKLESS_TEXT_UPDATE_RECORD_MISSING.ts'),
+	},
+	MARKLESS_TSRX_FILE_UNSUPPORTED: {
+		description: 'A file still ends in .tsrx. Markless files end in .tsui.',
+		internal: false,
+		guide: true,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_TSRX_FILE_UNSUPPORTED.ts'),
 	},
 	MARKLESS_TYPE_STRIP_FAILED: {
 		description: 'A Markless build tooling error from @markless/bundler.',

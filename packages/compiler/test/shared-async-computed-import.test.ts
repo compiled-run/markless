@@ -14,7 +14,7 @@ export const accountState = shared(() => {
 });
 `;
 
-const page = (read: string) => `import { accountState } from './account.tsrx';
+const page = (read: string) => `import { accountState } from './account.tsui';
 export default function Home() @{
 	const account = accountState();
 	<main>
@@ -35,8 +35,8 @@ const errors = (result: Parameters<typeof collectTsrxModuleDiagnostics>[0]) =>
 async function compilePage(read: string, accountSource = account()) {
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/load-account.ts', source: helper, importSource: './load-account.ts' },
-		{ filename: 'src/account.tsrx', source: accountSource, importSource: './account.tsrx' },
-		{ filename: 'src/page.tsrx', source: page(read) },
+		{ filename: 'src/account.tsui', source: accountSource, importSource: './account.tsui' },
+		{ filename: 'src/page.tsui', source: page(read) },
 	]);
 	return results.at(-1)!;
 }
@@ -59,13 +59,13 @@ test('a @try reading it inside an expression reads its value, on the server too'
 	expect(runner(compiled)).toContain('import { loadAccountName } from "./load-account.ts";');
 	const ssr = compiled.publicRenderModule.ssrModuleSource ?? '';
 	expect(ssr).toContain(
-		'const account={"name":read("shared:src/account.tsrx#accountState/computed:name",["value"])}',
+		'const account={"name":read("shared:src/account.tsui#accountState/computed:name",["value"])}',
 	);
 });
 
 test('the same definition read in its own file compiles', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/account.tsrx',
+		filename: 'src/account.tsui',
 		source: `${account()}
 export default function Home() @{
 	const account = accountState();
@@ -115,10 +115,10 @@ export const accountState = shared(() => {
 test('a @try reading the definition directly by name settles on the same runner', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/load-account.ts', source: helper, importSource: './load-account.ts' },
-		{ filename: 'src/account.tsrx', source: account(), importSource: './account.tsrx' },
+		{ filename: 'src/account.tsui', source: account(), importSource: './account.tsui' },
 		{
-			filename: 'src/page.tsrx',
-			source: `import { accountState } from './account.tsrx';
+			filename: 'src/page.tsui',
+			source: `import { accountState } from './account.tsui';
 export default function Home() @{
 	<main>
 		@try {
@@ -140,7 +140,7 @@ test("a carried helper's import travels even when the page imports it for someth
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/load-account.ts', source: helper, importSource: './load-account.ts' },
 		{
-			filename: 'src/account.tsrx',
+			filename: 'src/account.tsui',
 			source: `import { computed, shared } from '@markless/core';
 import { loadAccountName } from './load-account.ts';
 const fetchName = () => loadAccountName();
@@ -149,11 +149,11 @@ export const accountState = shared(() => {
 	return { name };
 });
 `,
-			importSource: './account.tsrx',
+			importSource: './account.tsui',
 		},
 		{
-			filename: 'src/page.tsrx',
-			source: `import { accountState } from './account.tsrx';
+			filename: 'src/page.tsui',
+			source: `import { accountState } from './account.tsui';
 import { loadAccountName } from './load-account.ts';
 export default function Home() @{
 	const account = accountState();

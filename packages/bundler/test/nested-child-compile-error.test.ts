@@ -24,7 +24,7 @@ test('a compile error two modules below the entry fails the build with its diagn
 		build: {
 			write: false,
 			rolldownOptions: {
-				input: resolve(fixture, 'page.tsrx'),
+				input: resolve(fixture, 'page.tsui'),
 				preserveEntrySignatures: 'exports-only',
 			},
 		},

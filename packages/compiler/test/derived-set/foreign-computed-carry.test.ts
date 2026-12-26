@@ -39,8 +39,8 @@ export default function Family() @{
 async function compilePage(page: string) {
 	const results = await compileTsrxModulesWithInterfaces([
 		{ filename: 'src/family/helpers.ts', source: HELPERS, importSource: './helpers.ts' },
-		{ filename: 'src/family/box.tsrx', source: FAMILY, importSource: '../family/box.tsrx' },
-		{ filename: 'src/pages/page.tsrx', source: page },
+		{ filename: 'src/family/box.tsui', source: FAMILY, importSource: '../family/box.tsui' },
+		{ filename: 'src/pages/page.tsui', source: page },
 	]);
 	return results.at(-1)!;
 }
@@ -51,7 +51,7 @@ function errors(compiled: Parameters<typeof collectTsrxModuleDiagnostics>[0]) {
 
 function pageReading(expression: string, extra = '') {
 	return `
-import { box } from '../family/box.tsrx';
+import { box } from '../family/box.tsui';
 ${extra}
 export default function Page() @{
 	const b = box();
@@ -64,7 +64,7 @@ test('a relative specifier is rewritten to reach the same file from the reading 
 	const page = await compilePage(pageReading('b.loud'));
 
 	expect(errors(page)).toEqual([]);
-	// './helpers.ts' next to src/family/box.tsrx is '../family/helpers.ts' from src/pages/.
+	// './helpers.ts' next to src/family/box.tsui is '../family/helpers.ts' from src/pages/.
 	expect(page.publicRenderModule.ssrModuleSource).toContain(
 		'import { shout } from "../family/helpers.ts";',
 	);
@@ -124,9 +124,9 @@ test('the same name from a different file is refused rather than carried', async
 			source: `export function shout(text) { return 'page:' + text; }`,
 			importSource: './helpers.ts',
 		},
-		{ filename: 'src/family/box.tsrx', source: FAMILY, importSource: '../family/box.tsrx' },
+		{ filename: 'src/family/box.tsui', source: FAMILY, importSource: '../family/box.tsui' },
 		{
-			filename: 'src/pages/page.tsrx',
+			filename: 'src/pages/page.tsui',
 			source: pageReading('b.loud + shout("here")', `import { shout } from './helpers.ts';`),
 		},
 	]);
@@ -136,7 +136,7 @@ test('the same name from a different file is refused rather than carried', async
 		.join('\n');
 
 	expect(said).toContain('"shout"');
-	expect(said).toContain('src/family/box.tsrx');
+	expect(said).toContain('src/family/box.tsui');
 	expect(said).toContain('./helpers.ts');
 	expect(page.publicRenderModule.ssrModuleSource).not.toContain('../family/helpers.ts');
 });

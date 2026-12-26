@@ -40,12 +40,12 @@ export function App() @{
 }
 `;
 
-async function compile(source: string, filename = 'src/box.tsrx') {
+async function compile(source: string, filename = 'src/box.tsui') {
 	return compileTsrxModule({ filename, source, buildId: 'build', resolverId: 'resolver', symbols: [] });
 }
 
-const sharedCell = 'shared:src/box.tsrx#box/state:inner';
-const sharedComputed = 'shared:src/box.tsrx#box/computed:label';
+const sharedCell = 'shared:src/box.tsui#box/state:inner';
+const sharedComputed = 'shared:src/box.tsui#box/computed:label';
 
 test('a composite text expression over a shared read subscribes to the shared cell', async () => {
 	const compiled = await compile(compositeSource);
@@ -129,7 +129,7 @@ export function App() @{
 	>go</button>
 }
 `,
-		'src/local.tsrx',
+		'src/local.tsui',
 	);
 	const update = compiled.protocolView.domUpdates.find(
 		(candidate) =>
@@ -150,7 +150,7 @@ export function Badge({ marker }) @{
 	<span data-graph={marker === 'graph'} data-literal={marker === 'literal'}>{marker}</span>
 }
 `,
-		'src/badge.tsrx',
+		'src/badge.tsui',
 	);
 
 	const attributeUpdates = compiled.protocolView.domUpdates.filter(
@@ -182,7 +182,7 @@ export function Label() @{
 	<output>{caption}</output>
 }
 `,
-		'src/label.tsrx',
+		'src/label.tsui',
 	);
 
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(

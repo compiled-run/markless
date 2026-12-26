@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import BareTryRowPage from './bare-try-row/page.tsrx';
+import BareTryRowPage from './bare-try-row/page.tsui';
 
 // A keyed row whose component is a bare @try lives between row comments and survives reorders and arm swaps.
 afterEach(() => cleanup());

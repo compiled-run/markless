@@ -1,4 +1,4 @@
-import type { Program } from 'yuku';
+import type { Program } from '@markless/yuku/yuku';
 import { getIdentifierName, walkNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphDiagnostic } from '../../artifacts.ts';

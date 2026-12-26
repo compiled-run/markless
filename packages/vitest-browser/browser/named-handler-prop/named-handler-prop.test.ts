@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ImportedWrapper from './imported-wrapper.tsrx';
-import OneWrapper from './one-wrapper.tsrx';
-import TwoWrappers from './two-wrappers.tsrx';
+import ImportedWrapper from './imported-wrapper.tsui';
+import OneWrapper from './one-wrapper.tsui';
+import TwoWrappers from './two-wrappers.tsui';
 
 afterEach(() => cleanup());
 

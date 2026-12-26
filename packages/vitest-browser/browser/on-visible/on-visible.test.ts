@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import VisibleArmOpen from './visible-arm-open.tsrx';
-import VisibleArm from './visible-arm.tsrx';
-import VisibleCallback from './visible-callback.tsrx';
-import VisiblePage from './visible-page.tsrx';
-import VisibleRows from './visible-rows.tsrx';
+import VisibleArmOpen from './visible-arm-open.tsui';
+import VisibleArm from './visible-arm.tsui';
+import VisibleCallback from './visible-callback.tsui';
+import VisiblePage from './visible-page.tsui';
+import VisibleRows from './visible-rows.tsui';
 
 // Nothing here scrolls or moves the pointer: each handler has to run because its element is on screen.
 const settle = (ms = 150) => new Promise((done) => setTimeout(done, ms));

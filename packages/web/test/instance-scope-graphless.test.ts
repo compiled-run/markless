@@ -47,7 +47,7 @@ test('the element handles a graph-less behavior reads are still instance scoped'
 	const load = marklessInstanceScopedLoadSymbol(
 		() =>
 			((context: ResumeSymbolContext) => {
-				context.getElementHandle('shared:src/lib.tsrx#trigger');
+				context.getElementHandle('shared:src/lib.tsui#trigger');
 			}) as unknown as ResumeSymbol,
 	);
 	const symbol = load(`${path}symbol:3`) as ResumeSymbol;
@@ -60,7 +60,7 @@ test('the element handles a graph-less behavior reads are still instance scoped'
 		},
 	} as unknown as ResumeSymbolContext);
 
-	expect(asked).toContain('shared:src/lib.tsrx#trigger');
+	expect(asked).toContain('shared:src/lib.tsui#trigger');
 });
 
 // A context that DOES carry a graph is still scoped: the graph-less reading

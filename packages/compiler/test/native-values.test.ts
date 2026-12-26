@@ -7,8 +7,8 @@ const analyze = (filename: string, source: string) =>
 	buildSemanticGraph({ filename, source, nativeFacts: NATIVE_FACT_COLLECTORS });
 
 const nativeView = async (source: string, options: NativeViewOptions = {}) =>
-	createNativeViewPayload(await analyze('src/App.tsrx', source), {
-		readSource: (file) => (file === 'src/App.tsrx' ? source : undefined),
+	createNativeViewPayload(await analyze('src/App.tsui', source), {
+		readSource: (file) => (file === 'src/App.tsui' ? source : undefined),
 		...options,
 	});
 
@@ -16,7 +16,7 @@ const nativeView = async (source: string, options: NativeViewOptions = {}) =>
 const withModules = async (source: string, files: Record<string, string>) => {
 	const graphs = new Map<string, SemanticGraphArtifact>();
 	for (const [name, text] of Object.entries(files)) graphs.set(`src/${name}`, await analyze(`src/${name}`, text));
-	return createNativeViewPayload(await analyze('src/App.tsrx', source), {
+	return createNativeViewPayload(await analyze('src/App.tsui', source), {
 		modules: { graphs, resolve: (specifier) => `src/${specifier.replace('./', '')}` },
 	});
 };
@@ -149,7 +149,7 @@ export function App() @{
 		expect(diagnostics).toHaveLength(1);
 		expect(diagnostics[0]).toMatchObject({
 			message: expect.stringContaining('a text expression through `PATTERN` uses a regular expression'),
-			primarySpan: { filename: 'src/App.tsrx' },
+			primarySpan: { filename: 'src/App.tsui' },
 		});
 	});
 });

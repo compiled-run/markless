@@ -22,7 +22,7 @@ vi.mock('./parser-wasm.ts', () => ({
 vi.mock('./worker-sources.ts', () => ({ workerSourceHost: () => ({}) }));
 vi.mock('./compile.ts', () => ({
 	createBlockCompiler: () => ({
-		compile: async () => ({ ok: true, entry: 'main.tsrx', modules: [] }),
+		compile: async () => ({ ok: true, entry: 'main.tsui', modules: [] }),
 	}),
 }));
 
@@ -47,7 +47,7 @@ afterEach(() => {
 const request = (id: number, warmUp = false): WorkerRequest => ({
 	id,
 	block: 'counter',
-	files: [{ name: 'main.tsrx', code: '' }],
+	files: [{ name: 'main.tsui', code: '' }],
 	warmUp,
 });
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -57,7 +57,7 @@ it('answers a request that arrived before the parser finished loading once it ha
 	await settled();
 	expect(replies).toEqual([]);
 	parser.resolve();
-	await vi.waitFor(() => expect(replies).toEqual([{ id: 1, outcome: { ok: true, entry: 'main.tsrx', modules: [] } }]));
+	await vi.waitFor(() => expect(replies).toEqual([{ id: 1, outcome: { ok: true, entry: 'main.tsui', modules: [] } }]));
 });
 
 it('answers every request with the error when the parser binary fails to download', async () => {

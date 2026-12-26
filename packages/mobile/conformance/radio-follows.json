@@ -15,7 +15,7 @@
 				]
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value",
 				"name": "group.value",
 				"initial": "",
 				"follows": {
@@ -23,57 +23,57 @@
 				}
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.orientation",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.orientation",
 				"name": "group.orientation",
 				"initial": "vertical"
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.loop",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.loop",
 				"name": "group.loop",
 				"initial": true
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled",
 				"name": "group.disabled",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.required",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.required",
 				"name": "group.required",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.invalid",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.invalid",
 				"name": "group.invalid",
 				"initial": false
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.name",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.name",
 				"name": "group.name",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.tabbable",
+				"id": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.tabbable",
 				"name": "group.tabbable",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value",
+				"id": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value",
 				"name": "item.value",
 				"initial": "small"
 			},
 			{
-				"id": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled",
+				"id": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled",
 				"name": "item.disabled",
 				"initial": false
 			},
 			{
-				"id": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value",
+				"id": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value",
 				"name": "item.value",
 				"initial": "medium"
 			},
 			{
-				"id": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled",
+				"id": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled",
 				"name": "item.disabled",
 				"initial": false
 			}
@@ -117,14 +117,14 @@
 					{
 						"attribute": "aria-orientation",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.orientation"
+							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.orientation"
 						}
 					},
 					{
 						"attribute": "aria-disabled",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -138,7 +138,7 @@
 						"attribute": "aria-required",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.required"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.required"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -152,7 +152,7 @@
 						"attribute": "aria-invalid",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.invalid"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.invalid"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -167,7 +167,7 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.orientation"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.orientation"
 							},
 							"right": {
 								"literal": "horizontal"
@@ -177,13 +177,13 @@
 					{
 						"attribute": "ui-disabled",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 						}
 					},
 					{
 						"attribute": "ui-required",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.required"
+							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.required"
 						}
 					},
 					{
@@ -221,10 +221,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 							},
 							"right": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 							}
 						}
 					},
@@ -233,10 +233,10 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 							}
 						}
 					}
@@ -263,13 +263,13 @@
 					{
 						"attribute": "name",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.name"
+							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.name"
 						}
 					},
 					{
 						"attribute": "value",
 						"value": {
-							"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+							"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 						}
 					},
 					{
@@ -277,10 +277,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 							},
 							"right": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 							}
 						}
 					},
@@ -289,17 +289,17 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 							}
 						}
 					},
 					{
 						"attribute": "required",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.required"
+							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.required"
 						}
 					},
 					{
@@ -310,10 +310,10 @@
 								"left": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 									},
 									"right": {
-										"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+										"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 									}
 								},
 								"right": {
@@ -321,7 +321,7 @@
 									"left": {
 										"binary": "===",
 										"left": {
-											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 										},
 										"right": {
 											"literal": ""
@@ -332,7 +332,7 @@
 										"left": {
 											"binary": "===",
 											"left": {
-												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.tabbable"
+												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.tabbable"
 											},
 											"right": {
 												"literal": ""
@@ -341,10 +341,10 @@
 										"right": {
 											"binary": "===",
 											"left": {
-												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.tabbable"
+												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.tabbable"
 											},
 											"right": {
-												"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+												"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 											}
 										}
 									}
@@ -374,10 +374,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 							},
 							"right": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 							}
 						}
 					},
@@ -386,10 +386,10 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 							}
 						}
 					}
@@ -416,10 +416,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 							},
 							"right": {
-								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 							}
 						}
 					},
@@ -428,10 +428,10 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 							}
 						}
 					}
@@ -458,13 +458,13 @@
 					{
 						"attribute": "name",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.name"
+							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.name"
 						}
 					},
 					{
 						"attribute": "value",
 						"value": {
-							"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+							"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 						}
 					},
 					{
@@ -472,10 +472,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 							},
 							"right": {
-								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 							}
 						}
 					},
@@ -484,17 +484,17 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 							}
 						}
 					},
 					{
 						"attribute": "required",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.required"
+							"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.required"
 						}
 					},
 					{
@@ -505,10 +505,10 @@
 								"left": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 									},
 									"right": {
-										"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+										"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 									}
 								},
 								"right": {
@@ -516,7 +516,7 @@
 									"left": {
 										"binary": "===",
 										"left": {
-											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 										},
 										"right": {
 											"literal": ""
@@ -527,7 +527,7 @@
 										"left": {
 											"binary": "===",
 											"left": {
-												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.tabbable"
+												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.tabbable"
 											},
 											"right": {
 												"literal": ""
@@ -536,10 +536,10 @@
 										"right": {
 											"binary": "===",
 											"left": {
-												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.tabbable"
+												"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.tabbable"
 											},
 											"right": {
-												"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+												"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 											}
 										}
 									}
@@ -569,10 +569,10 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 							},
 							"right": {
-								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 							}
 						}
 					},
@@ -581,10 +581,10 @@
 						"value": {
 							"logical": "||",
 							"left": {
-								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							},
 							"right": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+								"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 							}
 						}
 					}
@@ -651,7 +651,7 @@
 						"test": {
 							"unary": "!",
 							"value": {
-								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							}
 						},
 						"whenTrue": [
@@ -660,15 +660,15 @@
 								"test": {
 									"logical": "||",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 									},
 									"right": {
 										"binary": "===",
 										"left": {
-											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 										},
 										"right": {
-											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								},
@@ -676,16 +676,16 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value",
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value",
 										"value": {
-											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									},
 									{
 										"op": "assign",
 										"cell": "state:size",
 										"value": {
-											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								]
@@ -703,7 +703,7 @@
 						"test": {
 							"unary": "!",
 							"value": {
-								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled"
+								"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled"
 							}
 						},
 						"whenTrue": [
@@ -712,15 +712,15 @@
 								"test": {
 									"logical": "||",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 									},
 									"right": {
 										"binary": "===",
 										"left": {
-											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 										},
 										"right": {
-											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								},
@@ -728,16 +728,16 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value",
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value",
 										"value": {
-											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									},
 									{
 										"op": "assign",
 										"cell": "state:size",
 										"value": {
-											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								]
@@ -766,15 +766,15 @@
 								"test": {
 									"logical": "||",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 									},
 									"right": {
 										"binary": "===",
 										"left": {
-											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 										},
 										"right": {
-											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								},
@@ -782,16 +782,16 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value",
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value",
 										"value": {
-											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									},
 									{
 										"op": "assign",
 										"cell": "state:size",
 										"value": {
-											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								]
@@ -819,15 +819,15 @@
 								"test": {
 									"logical": "||",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled"
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled"
 									},
 									"right": {
 										"binary": "===",
 										"left": {
-											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value"
+											"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value"
 										},
 										"right": {
-											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								},
@@ -835,16 +835,16 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value",
+										"cell": "component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value",
 										"value": {
-											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									},
 									{
 										"op": "assign",
 										"cell": "state:size",
 										"value": {
-											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value"
+											"cell": "component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value"
 										}
 									}
 								]
@@ -856,12 +856,12 @@
 		],
 		"readers": {
 			"cells": {
-				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.orientation": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.orientation": {
 					"nodes": [
 						"component-edge:0/component-edge:0/h0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.disabled": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.disabled": {
 					"nodes": [
 						"component-edge:0/component-edge:0/h0",
 						"component-edge:2/h4",
@@ -872,19 +872,19 @@
 						"component-edge:7/h5"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.required": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.required": {
 					"nodes": [
 						"component-edge:0/component-edge:0/h0",
 						"component-edge:3/h8",
 						"component-edge:6/h8"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.invalid": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.invalid": {
 					"nodes": [
 						"component-edge:0/component-edge:0/h0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.value": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.value": {
 					"nodes": [
 						"component-edge:2/h4",
 						"component-edge:3/h8",
@@ -894,40 +894,40 @@
 						"component-edge:7/h5"
 					]
 				},
-				"component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value": {
+				"component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value": {
 					"nodes": [
 						"component-edge:2/h4",
 						"component-edge:3/h8",
 						"component-edge:4/h5"
 					]
 				},
-				"component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled": {
+				"component-edge:2/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled": {
 					"nodes": [
 						"component-edge:2/h4",
 						"component-edge:3/h8",
 						"component-edge:4/h5"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.name": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.name": {
 					"nodes": [
 						"component-edge:3/h8",
 						"component-edge:6/h8"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupState/state:group.tabbable": {
+				"component-edge:0/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupState/state:group.tabbable": {
 					"nodes": [
 						"component-edge:3/h8",
 						"component-edge:6/h8"
 					]
 				},
-				"component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.value": {
+				"component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.value": {
 					"nodes": [
 						"component-edge:5/h4",
 						"component-edge:6/h8",
 						"component-edge:7/h5"
 					]
 				},
-				"component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsrx#radiogroupItemState/state:item.disabled": {
+				"component-edge:5/shared:packages/headless/components/src/radio-group/radio-group.tsui#radiogroupItemState/state:item.disabled": {
 					"nodes": [
 						"component-edge:5/h4",
 						"component-edge:6/h8",

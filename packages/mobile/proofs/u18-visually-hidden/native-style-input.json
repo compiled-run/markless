@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "mk-z50oh2"
+				"class": "mk-gjjjjq"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-z50oh2"
+				"class": "mk-gjjjjq"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "div",
 			"parent": "h0",
 			"attributes": {
-				"class": "card mk-z50oh2"
+				"class": "card mk-gjjjjq"
 			}
 		},
 		{
@@ -41,7 +41,7 @@
 			"element": "p",
 			"parent": "h2",
 			"attributes": {
-				"class": "mk-z50oh2"
+				"class": "mk-gjjjjq"
 			}
 		},
 		{
@@ -71,7 +71,7 @@
 			"element": "p",
 			"parent": "h2",
 			"attributes": {
-				"class": "mk-z50oh2"
+				"class": "mk-gjjjjq"
 			}
 		},
 		{
@@ -86,7 +86,7 @@
 			"element": "button",
 			"parent": "h0",
 			"attributes": {
-				"class": "tap mk-z50oh2"
+				"class": "tap mk-gjjjjq"
 			}
 		},
 		{
@@ -96,6 +96,6 @@
 			"text": "Tap"
 		}
 	],
-	"css": ".card.mk-z50oh2 {\n\t\t\t\tpadding: 12px;\n\t\t\t\tmargin: 12px 0;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t\tcolor: #22223b;\n\t\t\t}\n\t\t\t.tap.mk-z50oh2 {\n\t\t\t\tdisplay: block;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #22223b;\n\t\t\t}",
+	"css": ".card.mk-gjjjjq {\n\t\t\t\tpadding: 12px;\n\t\t\t\tmargin: 12px 0;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t\tcolor: #22223b;\n\t\t\t}\n\t\t\t.tap.mk-gjjjjq {\n\t\t\t\tdisplay: block;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\tpadding: 10px 18px;\n\t\t\t\tborder: 2px solid #22223b;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #22223b;\n\t\t\t}",
 	"states": []
 }

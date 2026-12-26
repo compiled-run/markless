@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { isFunctionNode, walkNode } from '../../ast/nodes.ts';
 import type { SemanticGraphDependency } from '../../artifacts.ts';
 import {

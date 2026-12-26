@@ -3,16 +3,16 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_COMPILE_BLOCKED',
-	title: 'A .tsrx file has errors, so the build stopped',
+	title: 'A .tsui file has errors, so the build stopped',
 	area: 'build',
 	packageName: '@markless/bundler',
 	stage: 'build',
 	severity: 'error',
-	description: 'A .tsrx file has errors, so the build stopped.',
+	description: 'A .tsui file has errors, so the build stopped.',
 	printed: ['MARKLESS_COMPILE_BLOCKED: <filename> has <length> compiler error(s).'],
 	structured: false,
 	guide: {
-		summary: 'A .tsrx file has errors, so the build stopped.',
+		summary: 'A .tsui file has errors, so the build stopped.',
 		what: [
 			{
 				id: 's0',
@@ -20,7 +20,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's1',
-				text: '.tsrx',
+				text: '.tsui',
 				code: true,
 			},
 			{

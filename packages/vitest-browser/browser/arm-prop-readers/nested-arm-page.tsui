@@ -1,0 +1,5 @@
+import { NestedArmPage } from './owner.tsui';
+
+export default function Page() @{
+	<NestedArmPage />
+}

@@ -27,7 +27,7 @@ export default function Page() @{
 }`;
 
 test('a computed, an expression or a literal built from graph values is a graph read the page serves', async () => {
-	const { result, input } = await compile('src/page.tsrx', page);
+	const { result, input } = await compile('src/page.tsui', page);
 	const reads = result.protocolView.behaviors.map((behavior) =>
 		(behavior.inputGraphReads ?? []).map((read) => read.graphNodeId),
 	);
@@ -40,7 +40,7 @@ test('a computed, an expression or a literal built from graph values is a graph 
 
 test("an expression over a component's props is derived by the component's own render", async () => {
 	const { result, input } = await compile(
-		'src/badge.tsrx',
+		'src/badge.tsui',
 		`import { mark } from './behave.ts';
 
 export function Badge({ label }: { label?: string | null }) @{
@@ -54,7 +54,7 @@ export function Badge({ label }: { label?: string | null }) @{
 
 test('a state or prop argument stays a plain read and a literal stays a served value', async () => {
 	const { result } = await compile(
-		'src/plain.tsrx',
+		'src/plain.tsui',
 		`import { state } from '@markless/core';
 import { mark } from './behave.ts';
 
@@ -81,7 +81,7 @@ test.each<[string, unknown, string?]>([
 	['{ ...opts, label }', { max: 9, label: 'a' }, "const label = 'a'; const opts = { max };"],
 ])('an argument %s derives its value', async (argument, expected, body = '') => {
 	const { result } = await compile(
-		'src/literal.tsrx',
+		'src/literal.tsui',
 		`import { state } from '@markless/core';
 import { mark } from './behave.ts';
 
@@ -101,7 +101,7 @@ export default function Literal() @{
 
 test('an argument several components of one file name alike is read from the component that attaches it', async () => {
 	const { result } = await compile(
-		'src/pair.tsrx',
+		'src/pair.tsui',
 		`import { computed, state } from '@markless/core';
 import { mark } from './behave.ts';
 

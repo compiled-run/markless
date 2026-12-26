@@ -1,6 +1,6 @@
 import type { OrdinaryPage } from './page.ts';
 
-const page = (shown: string) => `import { box } from './box.tsrx';
+const page = (shown: string) => `import { box } from './box.tsui';
 
 export default function Page() @{
 	const a = box();
@@ -17,7 +17,7 @@ export const sharedForms: readonly OrdinaryPage[] = [
 		id: 'shared-local-functions',
 		says: 'a shared() may keep its functions and fixed values as locals and return them by name',
 		files: {
-			'box.tsrx': `import { shared, state } from '@markless/core';
+			'box.tsui': `import { shared, state } from '@markless/core';
 
 export const box = shared(() => {
 	const step = 2;
@@ -43,7 +43,7 @@ export const box = shared(() => {
 		id: 'shared-local-data',
 		says: 'the lists and objects a shared() declares beside its state are there in its methods and computed values',
 		files: {
-			'box.tsrx': `import { computed, shared, state } from '@markless/core';
+			'box.tsui': `import { computed, shared, state } from '@markless/core';
 import { LIMIT } from './limits.ts';
 
 export const box = shared(() => {
@@ -75,7 +75,7 @@ export const box = shared(() => {
 		id: 'shared-local-helper-async',
 		says: 'an async computed of a shared() uses a function and a list declared beside it',
 		files: {
-			'box.tsrx': `import { computed, shared, state } from '@markless/core';
+			'box.tsui': `import { computed, shared, state } from '@markless/core';
 import { load } from './load.ts';
 
 export const box = shared(() => {
@@ -99,7 +99,7 @@ export const box = shared(() => {
 		id: 'shared-getters',
 		says: 'a getter and an expression in what a shared() returns follow its state',
 		files: {
-			'box.tsrx': `import { shared, state } from '@markless/core';
+			'box.tsui': `import { shared, state } from '@markless/core';
 import { LIMIT } from './limits.ts';
 
 export const box = shared(() => {

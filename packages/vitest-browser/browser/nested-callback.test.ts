@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/nested-callback.tsrx';
+import Page from './fixtures/nested-callback.tsui';
 
 // U152 / defect 18: a consumer callback parked on the widget root's shared
 // instance reaches NOBODY when another part of the SAME family stands between
@@ -188,8 +188,8 @@ test('CSR: a part that guards an optional event prop out of a rest spread reache
 //     and a `callback-route` to the consumer's `symbol:6`, which is exactly the
 //     key the child's emitted `context.graph.read("prop:props",["onKeyDown"])`
 //     produces;
-//   - run ALONE, the dispatch executes `nested-callback-family.tsrx:symbol:0`,
-//     `nested-callback.tsrx:symbol:6` AND the keydown output's dom update
+//   - run ALONE, the dispatch executes `nested-callback-family.tsui:symbol:0`,
+//     `nested-callback.tsui:symbol:6` AND the keydown output's dom update
 //     `symbol:14`, and the consumer's counter reaches 1.
 //
 // What is actually broken is order-dependent, and the two halves fail in

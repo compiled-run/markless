@@ -1,0 +1,5 @@
+import TabsPage from './f-tabs-page.tsui';
+
+export default function TabsShell() @{
+	<TabsPage />
+}

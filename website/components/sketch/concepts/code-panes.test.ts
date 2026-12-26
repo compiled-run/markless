@@ -10,10 +10,10 @@ function shown(source: string): string {
 }
 
 const SOURCES = {
-	basket: [{ name: 'basket.tsrx', code: shown(here('./basket.tsrx')) }],
-	basketMugsOnly: [{ name: 'basket.tsrx', code: shown(here('./basket-mugs-only.tsrx')).replace('BasketMugsOnly', 'Basket') }],
-	mugName: [{ name: 'mug-name.tsrx', code: shown(here('./mug-name.tsrx')) }],
-	noteDrawer: [{ name: 'note-drawer.tsrx', code: shown(here('./note-drawer.tsrx')) }],
+	basket: [{ name: 'basket.tsui', code: shown(here('./basket.tsui')) }],
+	basketMugsOnly: [{ name: 'basket.tsui', code: shown(here('./basket-mugs-only.tsui')).replace('BasketMugsOnly', 'Basket') }],
+	mugName: [{ name: 'mug-name.tsui', code: shown(here('./mug-name.tsui')) }],
+	noteDrawer: [{ name: 'note-drawer.tsui', code: shown(here('./note-drawer.tsui')) }],
 };
 
 // A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
@@ -25,7 +25,7 @@ describe('concept preview code bands', { timeout: 20_000 }, () => {
 			blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
 		}
 		const module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
-import type { PreviewFile } from '../../docs/preview-card.tsrx';
+import type { PreviewFile } from '../../docs/preview-card.tsui';
 
 ${blocks.join('\n\n')}
 `;

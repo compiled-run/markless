@@ -42,7 +42,7 @@ async function compile(filename: string, source: string) {
 }
 
 test('a template read of a factory-returned computed resolves to the computed node', async () => {
-	const compiled = await compile('src/spike.tsrx', familySource);
+	const compiled = await compile('src/spike.tsui', familySource);
 	const template = compiled.renderData.chunks.find((chunk) => chunk.id === 'template:Box');
 	const slot = template?.slots.find(
 		(candidate) => candidate.kind === 'attribute' && candidate.name === 'ui-checked',
@@ -50,21 +50,21 @@ test('a template read of a factory-returned computed resolves to the computed no
 
 	expect(slot && 'residue' in slot ? slot.residue : null).toEqual({
 		kind: 'graph-read',
-		graphNodeId: 'shared:src/spike.tsrx#spike/computed:isChecked',
+		graphNodeId: 'shared:src/spike.tsui#spike/computed:isChecked',
 		path: [],
 	});
 });
 
 test('a widget part that reads a factory computed derives it during SSR', async () => {
-	const compiled = await compile('src/spike.tsrx', familySource);
+	const compiled = await compile('src/spike.tsui', familySource);
 
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
-		'marklessSsrRenderStateValues.set("shared:src/spike.tsrx#spike/computed:isChecked"',
+		'marklessSsrRenderStateValues.set("shared:src/spike.tsui#spike/computed:isChecked"',
 	);
 });
 
 test('a component-body seed of shared state leaves no factory local in the SSR body', async () => {
-	const compiled = await compile('src/spike.tsrx', familySource);
+	const compiled = await compile('src/spike.tsui', familySource);
 
 	expect(compiled.publicRenderModule.ssrModuleSource).not.toContain(
 		's.disabled = props.disabled ?? false;',
@@ -75,7 +75,7 @@ test('a component-body seed of shared state leaves no factory local in the SSR b
 // names, and the computed read is the whole widget-root attribute.
 test('an alternate-shaped family lowers the same way', async () => {
 	const compiled = await compile(
-		'src/gate.tsrx',
+		'src/gate.tsui',
 		`
 import { shared, state, computed } from '@markless/core';
 
@@ -101,22 +101,22 @@ export function Panel(config) @{
 
 	expect(openSlot && 'residue' in openSlot ? openSlot.residue : null).toEqual({
 		kind: 'graph-read',
-		graphNodeId: 'shared:src/gate.tsrx#gate/computed:isOpen',
+		graphNodeId: 'shared:src/gate.tsui#gate/computed:isOpen',
 		path: [],
 	});
 	// The seed is unguarded: the assignment always assigns.
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
 		'const marklessSharedSeed = (config.locked ?? true); ' +
 			'marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, ' +
-			'"shared:src/gate.tsrx#gate/state:cell", ' +
-			'{ ...marklessSsrRenderStateValues.get("shared:src/gate.tsrx#gate/state:cell"), ' +
+			'"shared:src/gate.tsui#gate/state:cell", ' +
+			'{ ...marklessSsrRenderStateValues.get("shared:src/gate.tsui#gate/state:cell"), ' +
 			'["locked"]: marklessSharedSeed });',
 	);
 });
 
 test('a body seed the compiler cannot build fails the compile closed', async () => {
 	const compiled = await compile(
-		'src/bad-seed.tsrx',
+		'src/bad-seed.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -142,13 +142,13 @@ export function Root(props) @{
 });
 
 test('a component-body seed of shared state overrides the factory initial for that render', async () => {
-	const compiled = await compile('src/spike.tsrx', familySource);
+	const compiled = await compile('src/spike.tsui', familySource);
 
 	expect(compiled.publicRenderModule.ssrModuleSource).toContain(
 		'const marklessSharedSeed = (props.disabled ?? false); ' +
 			'marklessStateValue(marklessSsrRenderStateValues, marklessSsrPayloadState, ' +
-			'"shared:src/spike.tsrx#spike/state:s", ' +
-			'{ ...marklessSsrRenderStateValues.get("shared:src/spike.tsrx#spike/state:s"), ' +
+			'"shared:src/spike.tsui#spike/state:s", ' +
+			'{ ...marklessSsrRenderStateValues.get("shared:src/spike.tsui#spike/state:s"), ' +
 			'["disabled"]: marklessSharedSeed });',
 	);
 });
@@ -176,19 +176,19 @@ export function Box() @{
 `;
 
 test('an inline computed in the returned object literal becomes a graph node keyed by its property name', async () => {
-	const compiled = await compile('src/spike.tsrx', inlineComputedSource);
+	const compiled = await compile('src/spike.tsui', inlineComputedSource);
 	const binding = compiled.semanticGraph.graphBindings.find(
-		(candidate) => candidate.id === 'shared:src/spike.tsrx#spike/computed:isChecked',
+		(candidate) => candidate.id === 'shared:src/spike.tsui#spike/computed:isChecked',
 	);
 
 	expect(binding).toMatchObject({ kind: 'computed', async: false, writable: false });
 	expect(binding?.dependencies).toEqual([
-		expect.objectContaining({ graphNodeId: 'shared:src/spike.tsrx#spike/state:s' }),
+		expect.objectContaining({ graphNodeId: 'shared:src/spike.tsui#spike/state:s' }),
 	]);
 });
 
 test('a template read of an inline factory computed resolves to that node', async () => {
-	const compiled = await compile('src/spike.tsrx', inlineComputedSource);
+	const compiled = await compile('src/spike.tsui', inlineComputedSource);
 	const template = compiled.renderData.chunks.find((chunk) => chunk.id === 'template:Box');
 	const slot = template?.slots.find(
 		(candidate) => candidate.kind === 'attribute' && candidate.name === 'ui-checked',
@@ -196,7 +196,7 @@ test('a template read of an inline factory computed resolves to that node', asyn
 
 	expect(slot && 'residue' in slot ? slot.residue : null).toEqual({
 		kind: 'graph-read',
-		graphNodeId: 'shared:src/spike.tsrx#spike/computed:isChecked',
+		graphNodeId: 'shared:src/spike.tsui#spike/computed:isChecked',
 		path: [],
 	});
 	expect(
@@ -207,7 +207,7 @@ test('a template read of an inline factory computed resolves to that node', asyn
 // D1: CSR renders from the component definitions, so the body seed travels as a
 // `symbol-function` initial value on the component that wrote it.
 test('the component definition carries the body seed as a symbol-function initial value', async () => {
-	const compiled = await compile('src/spike.tsrx', familySource);
+	const compiled = await compile('src/spike.tsui', familySource);
 	const root = compiled.publicRenderModule.componentDefinitions.find(
 		(definition) => definition.name === 'Root',
 	) as
@@ -220,7 +220,7 @@ test('the component definition carries the body seed as a symbol-function initia
 		| undefined;
 	const seed = root?.initialValues.find(
 		(initial) =>
-			initial.graphNodeId === 'shared:src/spike.tsrx#spike/state:s' &&
+			initial.graphNodeId === 'shared:src/spike.tsui#spike/state:s' &&
 			initial.value.kind === 'symbol-function',
 	);
 
@@ -230,14 +230,14 @@ test('the component definition carries the body seed as a symbol-function initia
 	);
 	expect(symbol).toMatchObject({
 		kind: 'shared-seed',
-		graphNodeId: 'shared:src/spike.tsrx#spike/state:s',
+		graphNodeId: 'shared:src/spike.tsui#spike/state:s',
 		path: ['disabled'],
 		componentName: 'Root',
 	});
 });
 
 test('the seed symbol module merges the assigned property over the factory initial', async () => {
-	const compiled = await compile('src/spike.tsrx', familySource);
+	const compiled = await compile('src/spike.tsui', familySource);
 	const seedSymbol = compiled.symbolResolver.symbols.find(
 		(candidate) => candidate.kind === 'shared-seed',
 	);
@@ -249,13 +249,13 @@ test('the seed symbol module merges the assigned property over the factory initi
 	expect(module?.source).toContain('const marklessSharedSeed = props.disabled ?? false;');
 	expect(module?.source).not.toContain('=== undefined');
 	expect(module?.source).toContain(
-		'return { ...context.graph.read("shared:src/spike.tsrx#spike/state:s", []), ' +
+		'return { ...context.graph.read("shared:src/spike.tsui#spike/state:s", []), ' +
 			'"disabled": marklessSharedSeed };',
 	);
 });
 
 test('a sibling component of the same widget carries no seed of its own', async () => {
-	const compiled = await compile('src/spike.tsrx', familySource);
+	const compiled = await compile('src/spike.tsui', familySource);
 	const box = compiled.publicRenderModule.componentDefinitions.find(
 		(definition) => definition.name === 'Box',
 	) as
@@ -283,7 +283,7 @@ test('a sibling component of the same widget carries no seed of its own', async 
 // may read a field the root seeds.
 test('a part reading a field the widget root seeds compiles', async () => {
 	const compiled = await compile(
-		'src/gate.tsrx',
+		'src/gate.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -321,18 +321,18 @@ export function Handle() @{
 	).toEqual([]);
 	// The part reads exactly the node the root seeds.
 	expect(seed && 'graphNodeId' in seed ? seed.graphNodeId : null).toBe(
-		'shared:src/gate.tsrx#gate/state:cell',
+		'shared:src/gate.tsui#gate/state:cell',
 	);
 	expect(slot && 'residue' in slot ? slot.residue : null).toEqual({
 		kind: 'graph-read',
-		graphNodeId: 'shared:src/gate.tsrx#gate/state:cell',
+		graphNodeId: 'shared:src/gate.tsui#gate/state:cell',
 		path: ['locked'],
 	});
 });
 
 test('a part reading a field the root does NOT seed compiles', async () => {
 	const compiled = await compile(
-		'src/gate.tsrx',
+		'src/gate.tsui',
 		`
 import { shared, state } from '@markless/core';
 

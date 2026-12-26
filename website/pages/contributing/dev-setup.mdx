@@ -1,9 +1,9 @@
-import InkCards from '../../components/docs/ink-cards.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import TerminalFigure from '../../components/figures/dev-setup/terminal-figure.tsrx';
+import InkCards from '../../components/docs/ink-cards.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import TerminalFigure from '../../components/figures/dev-setup/terminal-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -45,7 +45,7 @@ pnpm --dir packages/vitest-browser exec \
 ## Scripts run what CI runs
 
 <InkCards label="Scripts you'll use" cards={[
-	{ icon: 'typecheck', name: 'Type-check', line: 'The .tsrx-aware checker on the root tsconfig.json.', command: 'pnpm run typecheck' },
+	{ icon: 'typecheck', name: 'Type-check', line: 'The .tsui-aware checker on the root tsconfig.json.', command: 'pnpm run typecheck' },
 	{ icon: 'checklist', name: "CI's fast jobs", line: 'The exact commands from ci.yml, on your machine.', command: 'pnpm ci:local --fast' },
 	{ icon: 'flask', name: 'One test file', line: 'Add --project node, browser or ui to run one test project.', command: 'pnpm exec vp test <file>' },
 	{ icon: 'gear', name: 'Compiler tests', line: "The compiler's test files.", command: 'pnpm test:compiler' },
@@ -58,13 +58,13 @@ pnpm --dir packages/vitest-browser exec \
 
 `pnpm test` is not CI. Use `pnpm ci:local` to run what CI runs.
 
-## `pnpm run typecheck` reads `.tsrx` files
+## `pnpm run typecheck` reads `.tsui` files
 
-Plain `tsc` can't read `.tsrx` files. `pnpm run typecheck` runs TypeScript 7.1 with `--runExternalCode`, which lets it start `@tsrx/content-mapper` to read them, over the packages and `website/`:
+Plain `tsc` can't read `.tsui` files. `pnpm run typecheck` runs TypeScript 7.1 with `--runExternalCode`, which lets it start `@markless/compiler` to read them, over the packages and `website/`:
 
 ```text
-packages/core/src/broken.tsrx(4,1): error TSRX771000: TSRX1001: Unclosed tag '<main>'. Expected '</main>' before end of template.
-packages/core/src/app.tsrx(4,7): error TS2322: Type 'number' is not assignable to type 'string'.
+packages/core/src/broken.tsui(4,1): error TSUI771000: TSUI1001: Unclosed tag '<main>'. Expected '</main>' before end of template.
+packages/core/src/app.tsui(4,7): error TS2322: Type 'number' is not assignable to type 'string'.
 ```
 
 - Each error names the file, the line and the column.

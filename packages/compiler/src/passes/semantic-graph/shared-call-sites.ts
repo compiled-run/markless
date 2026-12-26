@@ -1,5 +1,5 @@
 // A shared() call is followed only through the name it is bound to, and its methods only from a handler.
-import type { CallExpression, Node } from 'yuku';
+import type { CallExpression, Node } from '@markless/yuku/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';

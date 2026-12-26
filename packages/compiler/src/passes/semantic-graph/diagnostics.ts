@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { globalEventAlternative } from '../../ast/events.ts';
 import { expressionSource, sourceSpan, type SourceNode } from '../../ast/source.ts';
 import { DURABLE_ERROR_FIELDS, PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
@@ -92,8 +92,8 @@ export function frameworkImportRequiredDiagnostic(
 		return semanticGraphDiagnostic({
 			code: 'MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
 			title: 'Framework API must be imported',
-			message: `\`${callSource}\` calls your local function \`${apiName}\`, but in \`.tsrx\` files \`${apiName}\` is a compiler-recognized markless API name. Rename the local function, or import the framework API from \`@markless/core\`.`,
-			why: 'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsrx` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
+			message: `\`${callSource}\` calls your local function \`${apiName}\`, but in \`.tsui\` files \`${apiName}\` is a compiler-recognized markless API name. Rename the local function, or import the framework API from \`@markless/core\`.`,
+			why: 'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsui` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
 			span: sourceSpan(call, filename),
 			suggestion: `Rename the helper (before: \`function ${apiName}(value) { ... }\` — after: \`function doubleValue(value) { ... }\`), or, if graph state was intended, delete the helper and add \`import { ${apiName} } from '@markless/core';\`.`,
 			docsUrl: 'https://markless.dev/errors/MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
@@ -112,7 +112,7 @@ export function frameworkImportRequiredDiagnostic(
 		artifactKeys: ['semanticGraph'],
 		suggestions: [
 			{
-				message: `Add \`import { ${apiName} } from '@markless/core';\` to this .tsrx file.`,
+				message: `Add \`import { ${apiName} } from '@markless/core';\` to this .tsui file.`,
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
@@ -348,7 +348,7 @@ export function memberTagUnresolvedDiagnostic(input: {
 		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.rootName}\` is not imported in this file.`,
 		why: 'The compiler links a child component to the module it comes from at build time. Without an import it cannot find the component to render, and dropping the tag silently would delete the subtree.',
 		span: sourceSpan(input.node, input.filename),
-		suggestion: `Import the object that holds the component, for example \`import * as ${input.rootName} from './${input.rootName}.tsrx';\` or \`import { ${input.rootName} } from './${input.rootName}.ts';\`.`,
+		suggestion: `Import the object that holds the component, for example \`import * as ${input.rootName} from './${input.rootName}.tsui';\` or \`import { ${input.rootName} } from './${input.rootName}.ts';\`.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
 	});
 }
@@ -390,14 +390,14 @@ export function memberTagPartMissingDiagnostic(input: {
 		code: 'MARKLESS_COMPONENT_TAG_UNRESOLVED',
 		title: 'Member component tag must name a component that module serves',
 		message: `Cannot resolve \`<${input.tagName} />\` because \`${input.importSource}\` does not export a component named \`${input.partName}\`.`,
-		why: `That module serves ${served}. A compiled .tsrx module publishes its components under the names it exports them as, so a tag naming anything else has no component to render, and emitting it anyway moves the failure to bundle time.`,
+		why: `That module serves ${served}. A compiled .tsui module publishes its components under the names it exports them as, so a tag naming anything else has no component to render, and emitting it anyway moves the failure to bundle time.`,
 		span: sourceSpan(input.node, input.filename),
 		suggestion: `Name one of the components \`${input.importSource}\` exports, or export \`${input.partName}\` from it.`,
 		docsUrl: 'https://markless.dev/errors/MARKLESS_COMPONENT_TAG_UNRESOLVED',
 	});
 }
 
-// A compiled .tsrx module serves its components from one flat map on its
+// A compiled .tsui module serves its components from one flat map on its
 // surface, keyed by the name it exports each under. A tag that walks two
 // segments into that surface names a place the map cannot hold, and composing
 // its last segment alone would render a different part without saying so.
@@ -699,7 +699,7 @@ export function callWritesAssumedDiagnostic(input: {
 			why: 'The called function is looked up at run time, comes from a package, or passes the value on to code the compiler cannot read. Changes it makes before returning still reach the page; everything that reads the value updates, not only what changed.',
 			span: sourceSpan(input.node, input.filename),
 			suggestion:
-				'Call a function from a .ts or .tsrx file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
+				'Call a function from a .ts or .tsui file in this project so Markless can read which paths it writes, or write the state in the handler itself.',
 			docsUrl: 'https://markless.dev/errors/MARKLESS_CALL_WRITES_ASSUMED',
 		}),
 		severity: 'info',
@@ -936,7 +936,7 @@ export function asyncBoundaryRequiredDiagnostic(
 		phase: 'semantic-graph',
 		title: 'Async computed reads need an async boundary',
 		message: `Cannot read ${computedLabel} "${read.source}" outside @try/@pending/@catch. Wrap the read in an async boundary.`,
-		why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSRX async boundary to render pending and error UI.',
+		why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSUI async boundary to render pending and error UI.',
 		primarySpan: read.sourceSpan,
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
@@ -1185,7 +1185,7 @@ export function typeStripParameterPropertyDiagnostic(input: {
 		severity: 'error',
 		phase: 'semantic-graph',
 		title: 'A constructor declares a field in its parameters',
-		message: `The constructor of ${input.className} declares the field "${input.parameterName}" in its parameter list (\`${input.source}\`). Markless turns .tsrx code into JavaScript only by removing types, and this form cannot be produced that way: its JavaScript equivalent is a field in the class body plus an assignment in the constructor, which removing types does not write.`,
+		message: `The constructor of ${input.className} declares the field "${input.parameterName}" in its parameter list (\`${input.source}\`). Markless turns .tsui code into JavaScript only by removing types, and this form cannot be produced that way: its JavaScript equivalent is a field in the class body plus an assignment in the constructor, which removing types does not write.`,
 		why: 'A TypeScript parameter property both declares a field and assigns it. With only the types removed it would be an ordinary parameter and the field would be gone, so the type remover refuses it.',
 		primarySpan: input.sourceSpan,
 		passId: 'tsrx-semantic-graph',
@@ -2412,7 +2412,7 @@ export function attachHostElementRequiredDiagnostic(
 		suggestions: [
 			{
 				message:
-					'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSRX body.',
+					'Move attach={...} to a host element such as <canvas>, or make the component forward behavior to a known host element in its own TSUI body.',
 			},
 		],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ATTACH_HOST_ELEMENT_REQUIRED',
@@ -2488,7 +2488,7 @@ export function overlayHostElementRequiredDiagnostic(input: {
 		why: 'Elevation is applied to a DOM element. A component is not a DOM locator and may render zero, one, or many host nodes, and overlay cannot be forwarded to one as a prop because its value must be a literal.',
 		span: input.span,
 		suggestion:
-			'Move overlay onto the host element that should be elevated, inside the component TSRX body.',
+			'Move overlay onto the host element that should be elevated, inside the component TSUI body.',
 		docsUrl: 'https://markless.dev/errors/MARKLESS_OVERLAY_HOST_ELEMENT_REQUIRED',
 	});
 }
@@ -2619,9 +2619,9 @@ function attributeDisciplineDiagnostic(
 	};
 }
 
-// TSRX parses `module server { ... }` blocks and identifier-source imports,
+// TSUI parses `module server { ... }` blocks and identifier-source imports,
 // but this host has not implemented server/client splitting. Decision draft:
-// docs/specs/framework/08-deferred-decisions.md "TSRX Submodule Host Boundary".
+// docs/specs/framework/08-deferred-decisions.md "TSUI Submodule Host Boundary".
 export function submoduleUnsupportedDiagnostic(
 	kind: 'module-block' | 'identifier-import',
 	name: string,
@@ -2632,12 +2632,12 @@ export function submoduleUnsupportedDiagnostic(
 		code: 'MARKLESS_SUBMODULE_UNSUPPORTED',
 		severity: 'error',
 		phase: 'semantic-graph',
-		title: 'TSRX submodules are not supported by this host yet',
+		title: 'TSUI submodules are not supported by this host yet',
 		message:
 			kind === 'module-block'
 				? `The submodule block "module ${name} { ... }" has no server/client boundary semantics in markless yet; its code runs wherever this module runs.`
 				: `The identifier-source import "import ... from ${name};" has no submodule resolution in markless yet; nothing is split out of the client bundle.`,
-		why: 'TSRX defines submodule syntax but defers boundary semantics to the host. Until markless implements splitting, treating this as supported would silently ship server-intended code to the client.',
+		why: 'TSUI defines submodule syntax but defers boundary semantics to the host. Until markless implements splitting, treating this as supported would silently ship server-intended code to the client.',
 		primarySpan: sourceSpan(node, filename),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
@@ -2651,7 +2651,7 @@ export function submoduleUnsupportedDiagnostic(
 	};
 }
 
-// A plain `else` after an @if arm still parses: TSRX reads it as sibling markup
+// A plain `else` after an @if arm still parses: TSUI reads it as sibling markup
 // text plus a swallowed body, so the page renders the word "else" and the arm's
 // escaped source instead of the branch the author wrote. Nothing downstream can
 // recover the intent, so the spelling is refused at the graph.
@@ -2665,7 +2665,7 @@ export function branchElseSpellingDiagnostic(input: {
 		phase: 'semantic-graph',
 		title: 'A branch alternative is spelled `else` instead of `@else`',
 		message:
-			'This `else` follows an @if arm but is not written as `@else`, so it is not read as a branch at all. TSRX parses it as literal text next to the @if, and the block after it becomes a separate expression, so the page renders the word "else" followed by the arm\'s own source as escaped text.',
+			'This `else` follows an @if arm but is not written as `@else`, so it is not read as a branch at all. TSUI parses it as literal text next to the @if, and the block after it becomes a separate expression, so the page renders the word "else" followed by the arm\'s own source as escaped text.',
 		why: 'Markless branches are spelled with the `@` sigil — `@if`, `@else if`, `@else` — because that sigil is what tells the parser a construct starts here. Without it the parser has no branch to attach the alternative to, and the mistake is silent: the module compiles and ships visible garbage instead of failing.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
@@ -2678,7 +2678,7 @@ export function branchElseSpellingDiagnostic(input: {
 	};
 }
 
-// TSRX reads arms in the order @try, @pending, @catch: an @pending after @catch ends the @try and parses as text plus a stray block.
+// TSUI reads arms in the order @try, @pending, @catch: an @pending after @catch ends the @try and parses as text plus a stray block.
 export function asyncArmOrderDiagnostic(input: {
 	readonly node: SourceNode;
 	readonly filename: string;
@@ -2690,7 +2690,7 @@ export function asyncArmOrderDiagnostic(input: {
 		title: 'An `@pending` arm is written after `@catch`',
 		message:
 			'This `@pending` follows the @catch arm of an @try. The arms of an @try go in the order @try, @pending, @catch, so the @try ends at its @catch and this `@pending` is read as literal text, with the block after it as a separate expression.',
-		why: 'TSRX defines the order of the arms, and the parser has no @try left to attach a later `@pending` to. Building it anyway would put the word "@pending" and the arm\'s source on the page, with no waiting state.',
+		why: 'TSUI defines the order of the arms, and the parser has no @try left to attach a later `@pending` to. Building it anyway would put the word "@pending" and the arm\'s source on the page, with no waiting state.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
 		artifactKeys: ['semanticGraph'],
@@ -2714,7 +2714,7 @@ export function asyncCatchWithoutTryDiagnostic(input: {
 		phase: 'semantic-graph',
 		title: 'An `@catch` is written without an `@try` before it',
 		message:
-			'This `@catch` follows an element, not an @try block, so it is not read as a catch arm. TSRX parses it as literal text, and the block after it as a separate expression, so the page would show the words "@catch" and render the block as ordinary content.',
+			'This `@catch` follows an element, not an @try block, so it is not read as a catch arm. TSUI parses it as literal text, and the block after it as a separate expression, so the page would show the words "@catch" and render the block as ordinary content.',
 		why: 'An `@catch` arm belongs to the `@try` block written directly before it. Without one there is no block for it to catch errors from, and building it anyway would ship visible text instead of failing.',
 		primarySpan: sourceSpan(input.node, input.filename),
 		passId: 'tsrx-semantic-graph',
@@ -2729,7 +2729,7 @@ export function asyncCatchWithoutTryDiagnostic(input: {
 	};
 }
 
-// A braced plain `else` after an @if arm stops the parser (TSRX1009), so it is named at the parse.
+// A braced plain `else` after an @if arm stops the parser (TSUI1009), so it is named at the parse.
 export function branchElseSpellingParseDiagnostic(input: {
 	readonly span: SourceSpan | undefined;
 	readonly parserMessage: string;
@@ -2737,7 +2737,7 @@ export function branchElseSpellingParseDiagnostic(input: {
 	return {
 		...branchElseSpellingDiagnostic({ node: {}, filename: input.span?.filename ?? '' }),
 		phase: 'parse',
-		message: `This \`else\` follows an @if arm but is not written as \`@else\`, so the parser cannot read it as the branch's alternative (@tsrx/yuku reported: ${input.parserMessage}).`,
+		message: `This \`else\` follows an @if arm but is not written as \`@else\`, so the parser cannot read it as the branch's alternative (@markless/yuku reported: ${input.parserMessage}).`,
 		primarySpan: input.span,
 	};
 }
