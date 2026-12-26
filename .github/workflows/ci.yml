@@ -1515,6 +1515,7 @@ jobs:
                   if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
                     git diff --name-only --diff-filter=AMR "$BASE" HEAD > "$RUNNER_TEMP/changed-files.txt"
                     echo "$(wc -l < "$RUNNER_TEMP/changed-files.txt") files changed against $BASE"
+                    git show "$BASE:scripts/ci/unit-budget.json" > "$RUNNER_TEMP/base-unit-budget.json"
                   fi
 
             # The run is compared with main's median over its last landed runs, under the committed anchors' ceiling.
@@ -1533,7 +1534,7 @@ jobs:
             - name: Check the unit shards against their CPU and memory budget
               run: |
                   changed=()
-                  if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt"); fi
+                  if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then changed=(--changed "$RUNNER_TEMP/changed-files.txt" --base-budget "$RUNNER_TEMP/base-unit-budget.json"); fi
                   node scripts/ci/unit-budget.mjs check --measurements "$RUNNER_TEMP/unit-budget" --main "$RUNNER_TEMP/unit-budget-main" --marker unit-completed.txt "${changed[@]}"
 
     save-lane-markers:
