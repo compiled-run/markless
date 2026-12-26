@@ -8,8 +8,8 @@ import type {
 	ObjectExpression,
 	Program,
 	Property,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, staticKey, unwrapTypeAssertion, walkNode } from '../../ast/nodes.ts';
 import { parseModule } from '../../js-ast.ts';
 

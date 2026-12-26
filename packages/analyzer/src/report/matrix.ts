@@ -1,3 +1,4 @@
+import { MARKLESS_SOURCE_ENDING_PATTERN } from '@markless/compiler/source-files';
 import type {
 	MatrixAction,
 	MatrixApiContract,
@@ -7,7 +8,7 @@ import type {
 } from '../contracts.ts';
 
 const idPattern = /^[a-z0-9][a-z0-9-]*$/;
-const routePattern = /^pages\/.+\.(?:tsrx|mdx)$/;
+const routePattern = new RegExp(`^pages/.+\\.(?:${MARKLESS_SOURCE_ENDING_PATTERN}|mdx)$`);
 // Fixture URLs are origin-free router paths. Hash-router fixtures remain
 // supported, while history-router consumers may name ordinary root paths.
 const fixtureUrlPattern = /^\/(?!\/)(?!\.\.(?:\/|$))(?!.*\/\.\.(?:\/|$))(?:#\/.*|[^#]*)$/;

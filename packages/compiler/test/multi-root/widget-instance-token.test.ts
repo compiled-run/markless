@@ -50,7 +50,7 @@ export default function Page() @{
 
 async function compile() {
 	return compileTsrxModule({
-		filename: 'src/nest.tsrx',
+		filename: 'src/nest.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

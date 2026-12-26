@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './row-item-attributes/page.tsrx';
-import Seats from './row-item-attributes/seats.tsrx';
-import FramedSeats from './row-item-attributes/framed-seats.tsrx';
+import Page from './row-item-attributes/page.tsui';
+import Seats from './row-item-attributes/seats.tsui';
+import FramedSeats from './row-item-attributes/framed-seats.tsui';
 
 // Keyed rows over state whose attributes are worked out from the row's item: a method call, a ternary on a field, a string concat.
 

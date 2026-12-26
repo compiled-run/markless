@@ -1,5 +1,5 @@
-import type { BinaryOperator, Binding, Node } from 'yuku';
-import { is, unwrap } from 'yuku/utils';
+import type { BinaryOperator, Binding, Node } from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import type { AnalyzedModule } from '../../js-ast.ts';
 import { globalMethodOf } from './call-reach-ast.ts';
 

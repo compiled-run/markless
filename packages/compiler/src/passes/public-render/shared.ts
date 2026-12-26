@@ -1,7 +1,8 @@
-import type { Declaration, Node, ProgramStatement } from 'yuku';
-import { isIdentifierName } from 'yuku/utils';
+import type { Declaration, Node, ProgramStatement } from '@markless/yuku/yuku';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { parseModule, type Program } from '../../js-ast.ts';
+import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
 import { createSourceMemo, ownedProgram } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
 import {
@@ -313,7 +314,7 @@ export function destructureProps(
 	propNames: ReadonlyArray<string>,
 	component: FunctionNode,
 	source: string,
-	filename = 'module.tsrx',
+	filename = 'module.tsui',
 ): string | null {
 	if (propNames.length === 0) return null;
 	const param = component.params[0];
@@ -437,7 +438,7 @@ export function hasComponentImportSource(
 }
 
 // Where a member tag's part sits relative to the module SURFACE (a compiled
-// .tsrx module's default export). A namespace or default import already names
+// .tsui module's default export). A namespace or default import already names
 // that surface, so only the authored dots remain; a named import spends its
 // first segment on the imported name.
 function memberTagSurfacePath(
@@ -456,7 +457,7 @@ export function emitComponentImport(
 ): string {
 	const source = JSON.stringify(imported.importSource);
 	if (isMemberTagName(imported.componentName)) {
-		// A compiled .tsrx module publishes no ES named exports: its components
+		// A compiled .tsui module publishes no ES named exports: its components
 		// hang off the default export, so reading the authored path off a
 		// namespace or named binding resolves to nothing (MISSING_EXPORT for the
 		// named shape). Import the surface and let the edge's declared part name
@@ -547,16 +548,16 @@ function componentEdgeWithCaptureRouteHandoff(
 }
 
 export function isTsrxComponentImport(importSource: string): boolean {
-	return /\.tsrx(?:[?#].*)?$/.test(importSource);
+	return MARKLESS_SOURCE_ID.test(importSource);
 }
 
-// WHICH component of an imported .tsrx module's surface composes at this edge.
+// WHICH component of an imported .tsui module's surface composes at this edge.
 // A named import says it outright. A namespace member tag (<parts.Card />) asks
 // the same question with different spelling, and the linker already answered it
 // by resolving the dotted tag to a concrete component — without this the edge
 // falls back to the module's root, so <parts.Badge /> silently renders <Card />.
 // A tag still spelled dotted was never linked, so nothing resolved it for us -
-// but the surface it composes is still a compiled .tsrx module, whose parts live
+// but the surface it composes is still a compiled .tsui module, whose parts live
 // on the default export's component map rather than on ES named exports. Naming
 // its last segment here is what turns the deferred tag into the same lookup the
 // linked case makes; the import binding takes only the segments enclosing it.

@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import SecondReaderPage from './second-reader.tsrx';
-import SoleReaderPage from './sole-reader.tsrx';
+import SecondReaderPage from './second-reader.tsui';
+import SoleReaderPage from './sole-reader.tsui';
 
 // A part seeds a family cell from its own `children`; a sibling reads that cell in
 // an attribute. Writing the value the consumer passed has to reach both the seeded

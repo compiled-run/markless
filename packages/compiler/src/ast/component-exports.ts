@@ -1,4 +1,4 @@
-import type { ModuleExportName, Program, VariableDeclaration } from 'yuku';
+import type { ModuleExportName, Program, VariableDeclaration } from '@markless/yuku/yuku';
 import { getIdentifierName } from './nodes.ts';
 import { moduleComponents } from './tsrx.ts';
 

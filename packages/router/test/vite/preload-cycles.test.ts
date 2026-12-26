@@ -25,7 +25,7 @@ test('preload planning terminates for circular packed module imports', () => {
 			{ environment: { config: { consumer: 'client' } } } as never,
 			{} as never,
 			{
-				'page.js': chunk('page.js', ['/project/pages/example.tsrx'], ['shared.js']),
+				'page.js': chunk('page.js', ['/project/pages/example.tsui'], ['shared.js']),
 				'shared.js': chunk('shared.js', [], ['page.js']),
 			} as never,
 			false,

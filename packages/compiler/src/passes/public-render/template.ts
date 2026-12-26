@@ -1,6 +1,6 @@
-import type { JSXForExpression, TemplateOutput } from '@tsrx/yuku';
-import type { JSXChild, JSXElement, JSXFragment, Node, NodeType, Program } from 'yuku';
-import { is } from 'yuku/utils';
+import type { JSXForExpression, TemplateOutput } from '@markless/yuku';
+import type { JSXChild, JSXElement, JSXFragment, Node, NodeType, Program } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { fragmentAround } from '../../ast/fragment.ts';
 import { childNodes, type FunctionNode } from '../../ast/nodes.ts';
 import { componentExportNames } from '../../ast/component-exports.ts';

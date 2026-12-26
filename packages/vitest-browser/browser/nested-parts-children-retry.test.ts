@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { ListWithDrawer } from './nested-parts-children-retry/page.tsrx';
+import { ListWithDrawer } from './nested-parts-children-retry/page.tsui';
 import { service } from './nested-parts-children-retry/service.ts';
 
 // A component that renders its children inside nested modal parts leaves the page's own @try able to retry.

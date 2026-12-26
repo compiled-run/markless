@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import RaceAnatomy from '../../components/figures/how-index/race-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import RaceAnatomy from '../../components/figures/how-index/race-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import RaceAnatomy from '../../components/figures/how-index/race-anatomy.tsrx';
 
 <Subtitle text="Markless decides how each page works when you compile it, for any device, and picks it up in the browser on the first interaction." terms="compile" />
 
-```tsrx title="weather.tsrx"
+```tsrx title="weather.tsui"
 import { state } from '@markless/core';
 
 export default function Weather() @{
@@ -28,7 +28,7 @@ export default function Weather() @{
 
 ## The analyzer maps the whole project at compile time
 
-The compiler's *analyzer*, built on yuku, reads every `.tsrx` file for its names and references:
+The compiler's *analyzer*, built on yuku, reads every `.tsui` file for its names and references:
 
 - each file becomes a plan: its values, the spots that read them, and the code each event runs
 - a link step joins the plans into one map of the project
@@ -52,7 +52,7 @@ When a server renders the page, its HTML arrives already wired. The browser does
 
 - A handler can read only what crosses to the browser: state, element handles, props, imports and constants.
 - State sent from a server must be data, not functions.
-- Components live in `.tsrx` files, which need the Markless compiler, and TypeScript 7.1 to check them.
+- Components live in `.tsui` files, which need the Markless compiler, and TypeScript 7.1 to check them.
 - Native screens are early proofs. The web is what ships.
 
 <Collapsible sprite="star-badge" summary="How does this compare with other frameworks?">

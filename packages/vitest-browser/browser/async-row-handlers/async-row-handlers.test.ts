@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import HandlerReads from './handler-reads.tsrx';
-import Headline from './headline.tsrx';
-import NestedRowHandler from './nested-row-handler.tsrx';
-import PriceList from './price-list.tsrx';
-import RefreshRows from './refresh-rows.tsrx';
-import Shelves from './shelves.tsrx';
-import SpreadAsync from './spread-async.tsrx';
-import TaskBoard from './task-board.tsrx';
+import HandlerReads from './handler-reads.tsui';
+import Headline from './headline.tsui';
+import NestedRowHandler from './nested-row-handler.tsui';
+import PriceList from './price-list.tsui';
+import RefreshRows from './refresh-rows.tsui';
+import Shelves from './shelves.tsui';
+import SpreadAsync from './spread-async.tsui';
+import TaskBoard from './task-board.tsui';
 
 afterEach(cleanup);
 

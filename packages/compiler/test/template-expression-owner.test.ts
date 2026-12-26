@@ -4,8 +4,8 @@ import { compileTsrxModule } from '../src/index.ts';
 // A synthetic computed belongs to the component whose expression minted it, so the root never runs a child's derive.
 test('an expression prop a child component passes on is owned by that component', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
-		source: `import { Spread } from './spread.tsrx';
+		filename: 'src/Page.tsui',
+		source: `import { Spread } from './spread.tsui';
 
 function Bar({ to }: { readonly to: string }) @{
 	<Spread class={'toggle-to-' + to} />

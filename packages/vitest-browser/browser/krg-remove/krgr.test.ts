@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './krgr-page.tsrx';
+import Page from './krgr-page.tsui';
 
 /**
  * Removal from a keyed `@for` over SUBTREE-scoped shared state.

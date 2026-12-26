@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function behaviorModules(source: string) {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/src/Page.tsrx',
+		filename: '/workspace/app/src/Page.tsui',
 		source,
 		symbols: [],
 	});

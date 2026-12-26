@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "page mk-zwsom1"
+				"class": "page mk-jrdeyt"
 			},
 			"boxless": true
 		},
@@ -18,7 +18,7 @@
 			"element": "div",
 			"parent": "h1",
 			"attributes": {
-				"class": "sheet mk-zwsom1"
+				"class": "sheet mk-jrdeyt"
 			}
 		},
 		{
@@ -27,7 +27,7 @@
 			"element": "h2",
 			"parent": "h4",
 			"attributes": {
-				"class": "sheet-title mk-zwsom1"
+				"class": "sheet-title mk-jrdeyt"
 			}
 		},
 		{
@@ -42,7 +42,7 @@
 			"element": "div",
 			"parent": "h4",
 			"attributes": {
-				"class": "sizes mk-zwsom1",
+				"class": "sizes mk-jrdeyt",
 				"role": "group",
 				"aria-label": "Sizes"
 			}
@@ -54,7 +54,7 @@
 			"parent": "h6",
 			"attributes": {
 				"type": "button",
-				"class": "size mk-3meddi"
+				"class": "size mk-shhh8q"
 			},
 			"attributesByState": {
 				"aria-pressed": [
@@ -98,7 +98,7 @@
 			"parent": "h6",
 			"attributes": {
 				"type": "button",
-				"class": "size mk-3meddi"
+				"class": "size mk-shhh8q"
 			},
 			"attributesByState": {
 				"aria-pressed": [
@@ -142,7 +142,7 @@
 			"parent": "h6",
 			"attributes": {
 				"type": "button",
-				"class": "size mk-3meddi"
+				"class": "size mk-shhh8q"
 			},
 			"attributesByState": {
 				"aria-pressed": [
@@ -180,7 +180,7 @@
 			"text": " "
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.size.mk-3meddi {\n\t\t\t\tmin-height: 48px;\n\t\t\t\tpadding: 12px 16px;\n\t\t\t\tborder: 2px solid #3d405b;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #3d405b;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\ttext-align: left;\n\t\t\t}\n\t\t\t.size[aria-pressed='true'].mk-3meddi {\n\t\t\t\tborder-color: #e07a5f;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n.page.mk-zwsom1 {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1de;\n\t\t\t\tcolor: #3d405b;\n\t\t\t}\n\t\t\t.title.mk-zwsom1 {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.open.mk-zwsom1 {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 20px;\n\t\t\t\tborder: 2px solid #3d405b;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #3d405b;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t}\n\t\t\t.sheet.mk-zwsom1 {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.sizes.mk-zwsom1 {\n\t\t\t\tdisplay: grid;\n\t\t\t\tgap: 8px;\n\t\t\t}\n\t\t\t.sheet-title.mk-zwsom1 {\n\t\t\t\tmargin: 0 0 12px;\n\t\t\t\tfont-size: 20px;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.size.mk-shhh8q {\n\t\t\t\tmin-height: 48px;\n\t\t\t\tpadding: 12px 16px;\n\t\t\t\tborder: 2px solid #3d405b;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #3d405b;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t\ttext-align: left;\n\t\t\t}\n\t\t\t.size[aria-pressed='true'].mk-shhh8q {\n\t\t\t\tborder-color: #e07a5f;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n.page.mk-jrdeyt {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1de;\n\t\t\t\tcolor: #3d405b;\n\t\t\t}\n\t\t\t.title.mk-jrdeyt {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.open.mk-jrdeyt {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 20px;\n\t\t\t\tborder: 2px solid #3d405b;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #3d405b;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 18px;\n\t\t\t}\n\t\t\t.sheet.mk-jrdeyt {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.sizes.mk-jrdeyt {\n\t\t\t\tdisplay: grid;\n\t\t\t\tgap: 8px;\n\t\t\t}\n\t\t\t.sheet-title.mk-jrdeyt {\n\t\t\t\tmargin: 0 0 12px;\n\t\t\t\tfont-size: 20px;\n\t\t\t}",
 	"states": [
 		{
 			"cell": "state:picked",

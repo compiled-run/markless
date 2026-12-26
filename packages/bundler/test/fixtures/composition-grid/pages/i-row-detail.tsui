@@ -1,0 +1,5 @@
+import RowDetailPage from '../../../../../vitest-browser/browser/composition-grid/i-row-detail-page.tsui';
+
+export default function Page() @{
+	<RowDetailPage />
+}

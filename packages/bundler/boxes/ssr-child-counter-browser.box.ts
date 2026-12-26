@@ -12,7 +12,7 @@ export default box(
 	},
 	async ({ pipeline, project, browser, expect, receipt }) => {
 		await project.edit('prepare imported child BUTTON counter fixture', {
-			[`${FIXTURE}/src/root.tsrx`]: () => `import { Counter } from './Counter.tsrx';
+			[`${FIXTURE}/src/root.tsui`]: () => `import { Counter } from './Counter.tsui';
 
 export function App() @{
 \t<section>
@@ -21,7 +21,7 @@ export function App() @{
 \t</section>
 }
 `,
-			[`${FIXTURE}/src/Counter.tsrx`]: {
+			[`${FIXTURE}/src/Counter.tsui`]: {
 				create: `import { state } from '@markless/core';
 
 export function Counter() @{

@@ -2,7 +2,6 @@ import type { DomJournalEntry, DomJournalResult, RuntimeGraphCommit } from '@mar
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
 import { boundaryArmRecordSet, composedArmRecordQualifier } from './resume-arm-records.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
 import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
@@ -14,6 +13,7 @@ import type {
 	ResumeSymbolContext,
 	ResumePreparedCore,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;

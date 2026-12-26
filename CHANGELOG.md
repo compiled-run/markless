@@ -2,6 +2,36 @@
 
 Every published Markless package is released together under one version number; entries start at 0.2.0.
 
+## 0.28.0
+
+### General
+
+- **Fixed:** The release checks know the packages another repository releases.
+
+[All 3 commits since v0.27.0](https://github.com/compiled-run/markless/compare/7c3c1ef7a8184fa8ef66fc6168adc03d1bd17174...v0.28.0)
+
+## 0.27.0
+
+### General
+
+- **Faster:** Load the code of a refresh after the page has painted.
+
+### @markless/bundler
+
+- **Faster:** A page with a list no longer loads the markup its layout wrote inside other components.
+- **Fixed:** A long build step is no longer stopped as stalled.
+- **Fixed:** An app installed from npm leaves out the runtime parts it does not use.
+- **Fixed:** An installed app loads exactly what the same app built from source loads.
+
+### @markless/compiler
+
+- **Fixed:** Keep a script's text as written when it holds a character reference.
+- **Fixed:** Advice for writes to document.cookie and other browser objects fits the write.
+- **Faster:** A page no longer loads the attributes of markup only the server renders.
+- **Faster:** A list built from a row template no longer loads the server's render code.
+
+[All 152 commits since v0.26.0](https://github.com/compiled-run/markless/compare/6aab5b45297890c995315887b6e0124fa92bf445...v0.27.0)
+
 ## 0.26.0
 
 ### Breaking changes

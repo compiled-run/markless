@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import ArmClosed from './idle-arm-closed.tsrx';
-import ArmOpen from './idle-arm-open.tsrx';
-import IdlePage from './idle-page.tsrx';
-import IdleRoot from './idle-root.tsrx';
-import IdleRows from './idle-rows.tsrx';
+import ArmClosed from './idle-arm-closed.tsui';
+import ArmOpen from './idle-arm-open.tsui';
+import IdlePage from './idle-page.tsui';
+import IdleRoot from './idle-root.tsui';
+import IdleRows from './idle-rows.tsui';
 
 type IdleWindow = typeof globalThis & {
 	__idleAnalytics?: string[];

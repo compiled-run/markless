@@ -14,6 +14,7 @@ import type { OutputOptions } from 'rolldown';
 import { rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'pathe';
 import { useCompileRunner, usePersistentCompileStore } from '@markless/compiler';
+import { MARKLESS_SOURCE_ID } from '@markless/compiler/source-files';
 import {
 	compilerFingerprint,
 	createPersistentCompileCache,
@@ -51,7 +52,7 @@ import {
 	runtimeFunctionSpecifiers,
 } from '../optimized-deps.ts';
 import { RESUME_ENTRY_SPECIFIER, STORAGE_FREE_RESUME_ENTRY_SPECIFIER } from '../source-module.ts';
-import { createMarklessRolldownPlugin } from '../rolldown.ts';
+import { createMarklessRolldownPlugin, forgetReplacedSource } from '../rolldown.ts';
 import {
 	isCompilerStatefulModuleId,
 	sharedReachedRenderDataRequest,
@@ -100,7 +101,11 @@ import { lateRuntimeParts } from './late-runtime-parts.ts';
 import { browserSourceMaps } from './browser-source-maps.ts';
 import { emptyClosedServer } from './closed-server.ts';
 import { constantSlicesPlugin } from '../constant-slices.ts';
-import { buildClientInChildProcess, clientBuildRequest } from './separate-client-build.ts';
+import {
+	buildClientInChildProcess,
+	clientBuildRequest,
+	clientConfigDiffersMessage,
+} from './separate-client-build.ts';
 import { appPluginTimingsPlugin, markFrameworkPlugins } from './app-plugin-timings.ts';
 
 export { markFrameworkPlugins } from './app-plugin-timings.ts';
@@ -161,7 +166,6 @@ type RolldownInputConfig = string | readonly string[] | Record<string, string> |
 const ROW_SKIP_REBUILD_WARNING =
 	'MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE: a @for here can change but cannot build a new row in the browser. Once a new item arrives, that list stops removing and reordering its other rows, unless a second client build adds the runtime that keeps them updating, and this build ran without the builder that runs it. Build with `vite build` (or createBuilder().buildApp()).';
 const MARKLESS_SKIP_DUPLICATE_BUILDS = Symbol('markless-skip-duplicate-builds');
-const TSRX_INPUT_FILE = /\.tsrx(?:[?#].*)?$/;
 
 export function markless(options: MarklessViteOptions = {}): Plugin[] {
 	let command: 'build' | 'serve' = 'build';
@@ -560,13 +564,11 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 				const clientEnvironment = viteEnvironmentName('client', options);
 				try {
 					const childRequest = clientBuildRequest(builder, clientEnvironment);
-					const handoff = childRequest && (await buildClientInChildProcess(childRequest));
-					if (childRequest && !handoff)
-						builder.config.logger.warn(
-							'markless: the client builds in this process, because a child process resolved this config differently.',
-						);
-					if (handoff) {
-						basePlugin.api.adoptClientBuildHandoff(handoff);
+					const child = childRequest && (await buildClientInChildProcess(childRequest));
+					if (child && 'differs' in child)
+						builder.config.logger.warn(clientConfigDiffersMessage(child.differs));
+					if (child && !('differs' in child)) {
+						basePlugin.api.adoptClientBuildHandoff(child);
 						builder.environments[clientEnvironment]!.isBuilt = true;
 					} else {
 						await prepareClientBuild();
@@ -666,7 +668,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 			async handler(code, id, transformOptions) {
 				if (
 					rolldownOptions.dev === true &&
-					TSRX_INPUT_FILE.test(id) &&
+					MARKLESS_SOURCE_ID.test(id) &&
 					!STRING_EXPORT_QUERY.test(id)
 				) {
 					const path = parsePath(id).pathname;
@@ -684,7 +686,7 @@ export function markless(options: MarklessViteOptions = {}): Plugin[] {
 						runHook(basePlugin.transform, context, code, id, transformOptions),
 					);
 				} catch (error) {
-					if (rolldownOptions.dev === true && TSRX_INPUT_FILE.test(id)) {
+					if (rolldownOptions.dev === true && MARKLESS_SOURCE_ID.test(id)) {
 						// Only a dev environment carries the HMR channel the error client listens on.
 						const environment = this.environment;
 						hmr.reportError(
@@ -870,7 +872,7 @@ function configDefaults(
 	options: MarklessViteOptions,
 	internalOptions: InternalMarklessRolldownOptions,
 ) {
-	// Vite builtins (dynamic-import-vars) must never parse raw .tsrx: on
+	// Vite builtins (dynamic-import-vars) must never parse raw .tsui: on
 	// vite >= 8.1 they run before this plugin's transform (found by the
 	// dashboard-migration consumer app on vite-plus 8.1.3).
 	const dynamicImportVars = ((config.build ??= {}).dynamicImportVarsOptions ??= {});
@@ -879,10 +881,9 @@ function configDefaults(
 		: dynamicImportVars.exclude
 			? [dynamicImportVars.exclude]
 			: [];
-	const tsrxFiles = /\.tsrx(?:[?#]|$)/;
 	// A client build in its own process resolves this config again from the inline config this hook already wrote to.
-	if (!exclude.some((item) => item instanceof RegExp && item.source === tsrxFiles.source))
-		dynamicImportVars.exclude = [...exclude, tsrxFiles];
+	if (!exclude.some((item) => item instanceof RegExp && item.source === MARKLESS_SOURCE_ID.source))
+		dynamicImportVars.exclude = [...exclude, MARKLESS_SOURCE_ID];
 
 	if (config.build?.lib || config.build?.ssr) {
 		return;
@@ -911,7 +912,7 @@ function ssrTsrxInput(config: UserConfig, options: MarklessViteOptions): string 
 
 function firstTsrxInput(input: unknown): string | null {
 	if (typeof input === 'string') {
-		return TSRX_INPUT_FILE.test(input) ? input : null;
+		return MARKLESS_SOURCE_ID.test(input) ? input : null;
 	}
 	if (Array.isArray(input)) {
 		for (const item of input) {
@@ -1004,7 +1005,7 @@ function configEnvironmentKind(
 	return null;
 }
 
-// Every source of a .tsrx file a page may hold: the one the watcher last reported, then each a request compiled since.
+// Every source of a .tsui file a page may hold: the one the watcher last reported, then each a request compiled since.
 // Vite gives every environment pass of one edit the same timestamp, so only a later edit counts as a repeat.
 type AcceptedTsrxSource = { readonly sources: readonly string[]; readonly timestamp?: number };
 
@@ -1017,7 +1018,7 @@ async function repeatsAcceptedTsrxSource(
 	},
 	acceptedSources: Map<string, AcceptedTsrxSource>,
 ): Promise<boolean> {
-	if (!ctx.file || !TSRX_INPUT_FILE.test(ctx.file)) return false;
+	if (!ctx.file || !MARKLESS_SOURCE_ID.test(ctx.file)) return false;
 	if (ctx.type === 'delete' || typeof ctx.read !== 'function') {
 		acceptedSources.delete(ctx.file);
 		return false;
@@ -1038,6 +1039,7 @@ async function repeatsAcceptedTsrxSource(
 		accepted.timestamp !== ctx.timestamp
 	)
 		return true;
+	for (const replaced of accepted?.sources ?? []) if (replaced !== source) forgetReplacedSource(replaced);
 	acceptedSources.set(ctx.file, { sources: [source], timestamp: ctx.timestamp });
 	return false;
 }

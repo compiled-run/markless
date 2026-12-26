@@ -10,7 +10,7 @@ import { sharedDefinitionIdOf } from '../../src/passes/semantic-graph/collect-sh
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -58,12 +58,12 @@ export function Page() @{
 `;
 
 test('a shared node names the definition it belongs to', () => {
-	expect(sharedDefinitionIdOf('shared:src/spike.tsrx#outerState/state:outer')).toBe(
-		'shared:src/spike.tsrx#outerState',
+	expect(sharedDefinitionIdOf('shared:src/spike.tsui#outerState/state:outer')).toBe(
+		'shared:src/spike.tsui#outerState',
 	);
 	// A definition id with no node of its own answers itself.
-	expect(sharedDefinitionIdOf('shared:src/spike.tsrx#outerState')).toBe(
-		'shared:src/spike.tsrx#outerState',
+	expect(sharedDefinitionIdOf('shared:src/spike.tsui#outerState')).toBe(
+		'shared:src/spike.tsui#outerState',
 	);
 });
 
@@ -77,8 +77,8 @@ test('each family is rooted by the component that seeds it first', async () => {
 	);
 
 	expect(roots).toEqual({
-		'shared:src/spike.tsrx#outerState': 'Outer',
-		'shared:src/spike.tsrx#innerState': 'Inner',
+		'shared:src/spike.tsui#outerState': 'Outer',
+		'shared:src/spike.tsui#innerState': 'Inner',
 	});
 });
 
@@ -88,8 +88,8 @@ test('a seed write is guarded by the family the running pass roots', async () =>
 
 	// Both writes carry the guard, each naming its own family's instance key.
 	for (const definitionId of [
-		'shared:src/spike.tsrx#outerState',
-		'shared:src/spike.tsrx#innerState',
+		'shared:src/spike.tsui#outerState',
+		'shared:src/spike.tsui#innerState',
 	])
 		expect(source).toContain(
 			`(marklessSsrSeeds.get(${JSON.stringify(

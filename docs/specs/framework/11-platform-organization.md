@@ -202,7 +202,7 @@ above define it (a Node built-in, a global only Node has, a server env read in
 app code, an env file), followed through the app modules it statically imports
 (`packages/bundler/src/hooks/server-module-imports.ts`, using the definitions
 in `browser-node-guard.ts`). A dynamic `import()`, a package's own imports and
-another `.tsrx` module are not followed: those keep the verdicts above. A page
+another `.tsui` module are not followed: those keep the verdicts above. A page
 that imports no such module builds exactly as it did without this step.
 
 For a marked import, the compiler pass `server-only-props`, through

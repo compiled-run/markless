@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ImportedRows from './imported-rows.tsrx';
-import LocalRows from './local-rows.tsrx';
-import PlainRows from './plain-rows.tsrx';
-import PropFixedRows from './prop-fixed-rows.tsrx';
-import PropHandlerRows from './prop-handler-rows.tsrx';
-import PropItemRows from './prop-item-rows.tsrx';
-import PropRows from './prop-rows.tsrx';
+import ImportedRows from './imported-rows.tsui';
+import LocalRows from './local-rows.tsui';
+import PlainRows from './plain-rows.tsui';
+import PropFixedRows from './prop-fixed-rows.tsui';
+import PropHandlerRows from './prop-handler-rows.tsui';
+import PropItemRows from './prop-item-rows.tsui';
+import PropRows from './prop-rows.tsui';
 
 // Component rows in a keyed @for over an async value inside @try, each row holding @if blocks:
 //   a row present at load (control), a row added by a re-fetch, a row rebuilt because its item changed;

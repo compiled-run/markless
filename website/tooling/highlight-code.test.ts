@@ -56,7 +56,7 @@ test('a token named in a painted signature does not grow a hover of its own insi
 	expect(addTsrxHovers(typed).match(/class="tsrx-hover"/g)).toHaveLength(1);
 });
 
-test('a TSRX keyword hover shows the keyword in the code face beside its kind', () => {
+test('a TSUI keyword hover shows the keyword in the code face beside its kind', () => {
 	const html = addTsrxHovers('<span style="color:#D73A49">state</span>');
 	expect(html).toMatch(
 		/<span class="tsrx-tip-title"><span class="tsrx-tip-code">state<\/span> · [^<]+<\/span>/,

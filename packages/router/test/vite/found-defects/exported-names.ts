@@ -13,24 +13,24 @@ const names = ['list', 'default', 'const', 'namespace', 'barrel', 'star', 'hande
 
 export const exportedNames: FoundDefects = {
 	files: {
-		'lib/exported/list.tsrx': `${card}export { Card as Listed };`,
-		'lib/exported/default.tsrx': `${card}export default Card;`,
-		'lib/exported/const.tsrx': `${card}export const Renamed = Card;`,
-		'lib/exported/barrel.ts': `export { Listed as Barrel } from './list.tsrx';`,
-		'lib/exported/star.ts': `export * from './const.tsrx';`,
-		'lib/exported/handed.tsrx': `import { Listed } from './list.tsrx';
+		'lib/exported/list.tsui': `${card}export { Card as Listed };`,
+		'lib/exported/default.tsui': `${card}export default Card;`,
+		'lib/exported/const.tsui': `${card}export const Renamed = Card;`,
+		'lib/exported/barrel.ts': `export { Listed as Barrel } from './list.tsui';`,
+		'lib/exported/star.ts': `export * from './const.tsui';`,
+		'lib/exported/handed.tsui': `import { Listed } from './list.tsui';
 export function Zero() @{ <i>wrong</i> }
 export { Listed as Handed };`,
-		'lib/exported/same.tsrx': `${card}const Row = Card;
+		'lib/exported/same.tsui': `${card}const Row = Card;
 export function Same() @{ <Row name="same" /> }`,
-		'pages/exported-names.tsrx': `import { Listed } from '../lib/exported/list.tsrx';
-import Defaulted from '../lib/exported/default.tsrx';
-import { Renamed } from '../lib/exported/const.tsrx';
-import * as parts from '../lib/exported/list.tsrx';
+		'pages/exported-names.tsui': `import { Listed } from '../lib/exported/list.tsui';
+import Defaulted from '../lib/exported/default.tsui';
+import { Renamed } from '../lib/exported/const.tsui';
+import * as parts from '../lib/exported/list.tsui';
 import { Barrel } from '../lib/exported/barrel.ts';
 import { Renamed as Starred } from '../lib/exported/star.ts';
-import { Handed } from '../lib/exported/handed.tsrx';
-import { Same } from '../lib/exported/same.tsrx';
+import { Handed } from '../lib/exported/handed.tsui';
+import { Same } from '../lib/exported/same.tsui';
 export default function Page() @{
 	<main>
 		<Listed name="list" />

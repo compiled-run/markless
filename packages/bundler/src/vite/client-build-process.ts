@@ -1,8 +1,9 @@
 // Child process entry: builds one app's client environment, then writes what the later environments read.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { Plugin, ViteBuilder } from 'vite';
 import {
 	CLIENT_CONFIG_MISMATCH_EXIT,
+	configDifferences,
 	configFingerprint,
 	MARKLESS_VITE_PLUGIN_NAME,
 	parseInlineConfig,
@@ -19,8 +20,12 @@ const request = JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as ClientBuil
 try {
 	const { createBuilder } = (await import(request.vite)) as typeof import('vite');
 	const builder = await createBuilder(parseInlineConfig(request.inlineConfig), null);
-	if (configFingerprint(builder.config) !== request.configFingerprint)
+	const fingerprint = configFingerprint(builder.config);
+	if (fingerprint !== request.configFingerprint) {
+		const differs = configDifferences(request.configFingerprint, fingerprint);
+		writeFileSync(request.handoffFile, JSON.stringify(differs));
 		process.exit(CLIENT_CONFIG_MISMATCH_EXIT);
+	}
 	const plugin = builder.config.plugins.find(
 		(candidate) => candidate.name === MARKLESS_VITE_PLUGIN_NAME,
 	) as ClientBuildPlugin | undefined;

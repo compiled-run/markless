@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './attach-start-page.tsrx';
+import Page from './attach-start-page.tsui';
 
 afterEach(async () => {
 	await cleanup();

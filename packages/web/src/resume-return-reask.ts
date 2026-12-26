@@ -1,5 +1,5 @@
 import type { AsyncComputedPlane, PaintHoldInternals, PaintHoldPlane, RuntimeGraph } from '@markless/runtime';
-import { setDataField } from '../../serializer/src/value-own-field.ts';
+import { setDataField } from '../../serializer/src/value/own-field.ts';
 import type { RuntimeAsyncComputedNode } from '@markless/runtime/graph-async-load';
 import { savedEdits } from './control-edit-hold.ts';
 import { currentDispatch, dispatchSpans, holdBusy, type DispatchSpan } from './event-current-target.ts';

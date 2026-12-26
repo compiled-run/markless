@@ -5,7 +5,7 @@ import { transformTsrxModule } from '../src/transform.ts';
 // mark in its payload, and the per-arm plan it already shipped untouched.
 test('a page whose branch the compiler can rebuild carries no escalation mark', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/Plain.tsrx',
+		filename: '/workspace/app/src/Plain.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -29,7 +29,7 @@ export default function App() @{
 // A page with no branch at all never reaches the switch.
 test('a page with no branch carries neither field', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/NoBranch.tsrx',
+		filename: '/workspace/app/src/NoBranch.tsui',
 		source: `
 import { state } from '@markless/core';
 

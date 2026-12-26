@@ -7,7 +7,7 @@ const SIGNATURE =
 
 async function renderCalls(body: string, signature = SIGNATURE) {
 	const result = await compileTsrxModule({
-		filename: '/app/shelf.tsrx',
+		filename: '/app/shelf.tsui',
 		source: `import { computed, state } from '@markless/core';
 export function Shelf(${signature}) @{
 	${body}
@@ -86,7 +86,7 @@ test('calling a function prop from a handler, or handing it on, stays allowed', 
 
 test('the refused call is not also reported as text that never updates', async () => {
 	const result = await compileTsrxModule({
-		filename: '/app/shelf.tsrx',
+		filename: '/app/shelf.tsui',
 		source: `export function Shelf(${SIGNATURE}) @{
 	<p class={isPicked(label) ? 'on' : 'off'}>{isPicked(label) ? 'yes' : 'no'}</p>
 }

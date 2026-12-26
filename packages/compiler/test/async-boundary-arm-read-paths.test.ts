@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 // A resolved field named like a snapshot key must still read through the snapshot's value.
 async function boundaryModule(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Dock.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Dock.tsui', source, symbols: [] });
 	const module = result.symbolModules.modules.find(
 		(candidate) => candidate.kind === 'async-boundary-update',
 	);

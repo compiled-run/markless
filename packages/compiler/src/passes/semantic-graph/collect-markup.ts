@@ -8,7 +8,7 @@ import type {
 	JSXIfExpression,
 	JSXStyleElement,
 	JSXSwitchExpression,
-} from '@tsrx/yuku';
+} from '@markless/yuku';
 import type {
 	JSXAttribute,
 	JSXAttributeItem,
@@ -17,8 +17,8 @@ import type {
 	Node,
 	NodeType,
 	Program,
-} from 'yuku';
-import { is, isIdentifierName } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import { globalEventAttribute, isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, ownReturns, type FunctionNode } from '../../ast/nodes.ts';
@@ -148,6 +148,8 @@ type ChunkBuilder = {
 	readonly texts?: NonNullable<SemanticMarkupChunk['texts']>[number][] | null;
 	readonly attributes?: NonNullable<SemanticMarkupChunk['attributes']>[number][] | null;
 	noscriptContents?: NonNullable<SemanticMarkupChunk['noscriptContents']>[number][];
+	/** Inside a `<style>`, where a browser reads text as written: `&gt;` there is no `>`. */
+	inStyle?: boolean;
 	/** The children written so far in the element being emitted. */
 	pieces: ChildPiece[];
 };
@@ -163,7 +165,7 @@ type NewSlot = WithoutStaticIndex<SemanticMarkupSlot>;
 type WithoutCoordinate<Slot> = Slot extends unknown ? Omit<Slot, 'coordinate'> : never;
 type NewAnchorSlot = WithoutCoordinate<NewSlot>;
 
-// Captures native markup while the semantic pass still owns the parsed TSRX
+// Captures native markup while the semantic pass still owns the parsed TSUI
 // tree. Consumers receive strings and direct coordinates, never a structure
 // of element/tag/children records that could become a runtime walker.
 /** Whether a chunk id names a `@for` row or its `@empty` arm, spelled below. */
@@ -290,7 +292,7 @@ function createChunk(
 }
 
 function finishChunk(builder: ChunkBuilder): SemanticMarkupChunk {
-	const { texts, attributes, pieces: _pieces, ...chunk } = builder;
+	const { texts, attributes, pieces: _pieces, inStyle: _inStyle, ...chunk } = builder;
 	if (!NATIVE_FACTS) return chunk as SemanticMarkupChunk;
 	return {
 		...chunk,
@@ -322,9 +324,15 @@ function writtenTo(builder: ChunkBuilder): SemanticTextRun['end'] {
 	return { staticIndex: builder.statics.length - 1, offset: builder.statics.at(-1)!.length };
 }
 
+// CSS as written, but for a `<` that could begin or end an element (in an <svg> a <style> is markup too): only a string
+// or a comment has one, and `\3c ` is that character there.
+function escapeStyleText(text: string): string {
+	return text.replace(/<(?=[a-z/!?])/gi, '\\3c ');
+}
+
 function appendText(builder: ChunkBuilder, path: ReadonlyArray<number>, text: string): void {
 	const start = writtenTo(builder);
-	append(builder, escapeHtml(text));
+	append(builder, builder.inStyle ? escapeStyleText(text) : escapeHtml(text));
 	builder.pieces.push({
 		index: path.at(-1)!,
 		value: false,
@@ -409,7 +417,7 @@ function emitTextSlot(
 		{
 			kind: 'text',
 			residue,
-			...(raw ? { raw: true } : {}),
+			...(raw ? { raw: true } : builder.inStyle ? { inStyle: true } : {}),
 			...(NATIVE_FACTS && context.nativeFacts
 				? {
 						nativeExpression: nativeCollectors(context.nativeFacts).expression(expression),
@@ -848,6 +856,7 @@ function emitNode(
 	else {
 		const enclosingDetached = context.inDetachedContent;
 		if (detachedContentMode(tag)) context.inDetachedContent = true;
+		builder.inStyle = tag === 'style';
 		const staticIndex = builder.statics.length - 1;
 		const start = builder.statics[staticIndex]!.length;
 		const slotCount = builder.slots.length;
@@ -860,6 +869,7 @@ function emitNode(
 				: [];
 		if (runs.length > 0) (context.rowTextRuns[builder.id] ??= []).push(...runs);
 		builder.pieces = siblings;
+		builder.inStyle = false;
 		if (repeat && nodes === 1 && builder.slots[slotCount]?.kind === 'text')
 			(context.loneTextPaths[builder.id] ??= []).push([...path, 0]);
 		context.inDetachedContent = enclosingDetached;

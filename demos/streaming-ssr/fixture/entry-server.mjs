@@ -1,5 +1,5 @@
 import { renderToStream } from '@markless/web/render-to-stream';
-import StreamingPage from './app.tsrx';
+import StreamingPage from './app.tsui';
 
 export async function renderStream(scenario, onChunk) {
 	const stream = await renderToStream(StreamingPage, {

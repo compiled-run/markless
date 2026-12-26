@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // it afterwards carries the reassigned value.
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Player.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Player.tsui', source, symbols: [] });
 }
 
 type Compiled = Awaited<ReturnType<typeof compile>>;

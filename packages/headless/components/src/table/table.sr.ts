@@ -1,13 +1,13 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Cells from './scenarios/cells.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Multiple from './scenarios/multiple.tsrx';
-import PickedCells from './scenarios/picked-cells.tsrx';
-import Prepicked from './scenarios/prepicked.tsrx';
-import Sortable from './scenarios/sortable.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Cells from './scenarios/cells.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Multiple from './scenarios/multiple.tsui';
+import PickedCells from './scenarios/picked-cells.tsui';
+import Prepicked from './scenarios/prepicked.tsui';
+import Sortable from './scenarios/sortable.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, state - never a reader product's wording.
 const sr = virtualDriver;

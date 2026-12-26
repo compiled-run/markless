@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // An EventSource or WebSocket the author constructs is wrapped, so what its listeners write refreshes quietly, like a poll.
 
 async function symbolSources(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Live.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Live.tsui', source, symbols: [] });
 	expect(result.symbolModules.diagnostics).toEqual([]);
 	return result.symbolModules.modules
 		.filter((module) => module.kind === 'event-handler' || module.kind === 'behavior')

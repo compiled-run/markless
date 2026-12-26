@@ -76,7 +76,7 @@ async function build(
 }
 
 test('a router page module adds no chunk of its own for each module a page loads lazily', async () => {
-	const page = '/pages/home.tsrx';
+	const page = '/pages/home.tsui';
 	const sources: Record<string, string> = {
 		entry: `export const pages = { home: () => import(${JSON.stringify(`${page}?markless-route`)}) };`,
 		[`${page}?markless-route`]: clientRouteArtifactReference(page),
@@ -165,7 +165,7 @@ test.each([undefined, '/workspace/app'])(
 	async (root) => {
 		// A virtual module's bundler-minted names spell the root they were built under.
 		const virtual =
-			root && `\0virtual:markless:symbol:${encodeURIComponent(`${root}/page.tsrx`)}`;
+			root && `\0virtual:markless:symbol:${encodeURIComponent(`${root}/page.tsui`)}`;
 		const rename = (sources: Record<string, string>) =>
 			virtual
 				? Object.fromEntries(

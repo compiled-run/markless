@@ -13,18 +13,18 @@ const add = (family, requirement, observation, expected, provenance) => cases.pu
 const decision = (condition, compliant = 'compliant') => condition ? compliant : 'violation';
 
 for (const attribute of ['anchorName', 'positionAnchor']) {
-  const graph = await buildSemanticGraph({ filename: 'src/sample.tsrx', source: `export function View() @{ <div ${attribute}="--target">Content</div> }` });
+  const graph = await buildSemanticGraph({ filename: 'src/sample.tsui', source: `export function View() @{ <div ${attribute}="--target">Content</div> }` });
   const diagnostics = graph.diagnostics.map(d => ({ severity: d.severity, message: d.message }));
   const emitted = graph.markup.chunks.map(c => c.statics.join('')).join('');
   add('compiler', 'CSS anchor properties written as element attributes are unsupported author input. The compiler must reject them with a diagnostic and must not emit the unsupported attribute.', { inputAttribute: attribute, diagnostics, unsupportedAttributeEmitted: emitted.toLowerCase().includes(attribute.toLowerCase()) }, decision(graph.diagnostics.some(d => d.code === 'MARKLESS_CSS_ANCHOR_ATTRIBUTE') && !emitted.toLowerCase().includes(attribute.toLowerCase()), 'expected_refusal'), { source: 'packages/compiler/test/anchor-attribute-refusal.test.ts', execution: 'real compiler', fault: null });
 }
 {
-  const graph = await buildSemanticGraph({ filename: 'src/sample.tsrx', source: 'export function View() @{ <div style="anchor-name: --target">Content</div> }' });
+  const graph = await buildSemanticGraph({ filename: 'src/sample.tsui', source: 'export function View() @{ <div style="anchor-name: --target">Content</div> }' });
   add('compiler', 'CSS anchor declarations in the style attribute are supported and should compile without errors.', { diagnostics: graph.diagnostics.map(d => ({ severity: d.severity, message: d.message })) }, decision(graph.diagnostics.length === 0), { source: 'packages/compiler/test/anchor-attribute-refusal.test.ts', execution: 'real compiler', fault: null });
 }
 for (const bound of [false, true]) {
   const source = `import { shared, state } from '@markless/core'; export const usePanel = shared(() => { const data = state({open:false}); return {...data}; }); export function View() @{ ${bound ? 'const panel = usePanel();' : 'usePanel();'} <main>${bound ? '{panel.open}' : 'Content'}</main> }`;
-  const graph = await buildSemanticGraph({ filename: 'src/sample.tsrx', source });
+  const graph = await buildSemanticGraph({ filename: 'src/sample.tsui', source });
   add('compiler', 'A shared instance must be bound to a local name before its state is read. A discarded shared instance call is unsupported author input and should be rejected; a bound instance is supported.', { resultBound: bound, diagnostics: graph.diagnostics.map(d => ({ severity: d.severity, message: d.message })) }, decision(bound ? graph.diagnostics.length === 0 : graph.diagnostics.some(d => d.code === 'MARKLESS_SHARED_CALL_UNBOUND'), bound ? 'compliant' : 'expected_refusal'), { source: 'packages/compiler/test/shared-call-unbound.test.ts', execution: 'real compiler', fault: null });
 }
 

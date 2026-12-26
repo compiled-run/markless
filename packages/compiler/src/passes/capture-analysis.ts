@@ -31,7 +31,7 @@ import {
 	valueAlongPaths,
 } from '@markless/serializer';
 import { componentEdgeInstancePath, componentEdgePathsEndingAt } from '../component-edge-instance.ts';
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import {
 	isFunctionNode,
 	memberKey,
@@ -57,7 +57,7 @@ import {
 import { sharedCallbackSlotGraphNodeId } from './semantic-graph/collect-shared.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';
 import { PROJECTION_PROP_NAME } from './public-render/shared-seed-pass.ts';
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { leadingName } from '../artifact-helpers/names.ts';
 import { aliasedItemPath } from './semantic-graph/repeat-item-binding.ts';
 import { unaskedAsyncValueDiagnostics } from './unasked-async-values.ts';
@@ -77,7 +77,7 @@ export const SHARED_FACTORY_CLASS_INSTANCE_CODE = 'MARKLESS_SHARED_FACTORY_CLASS
 export const STATE_PROPERTY_CLASS_INSTANCE_CODE = 'MARKLESS_STATE_PROPERTY_CLASS_INSTANCE' as const;
 export const STATE_CLASS_INSTANCE_CODE = 'MARKLESS_STATE_CLASS_INSTANCE' as const;
 
-// Every source this pass re-parses came out of a `.tsrx` module, so it is
+// Every source this pass re-parses came out of a `.tsui` module, so it is
 // TypeScript. `parseJavaScriptModule` picks its dialect from the filename and
 // defaults to `.js`, which rejects annotations and casts.
 const CAPTURE_SOURCE_PARSE_FILENAME = 'generated.ts';

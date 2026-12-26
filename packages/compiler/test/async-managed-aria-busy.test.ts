@@ -12,19 +12,19 @@ import { buildSemanticGraphSync } from '../src/passes/semantic-graph/index.ts';
 const CODE = 'MARKLESS_ASYNC_ARIA_BUSY_MANAGED';
 
 function errors(source: string) {
-	return buildSemanticGraphSync({ filename: 'page.tsrx', source }).diagnostics.filter(
+	return buildSemanticGraphSync({ filename: 'page.tsui', source }).diagnostics.filter(
 		(diagnostic) => diagnostic.code === CODE,
 	);
 }
 
 function submitFacts(source: string) {
-	return buildSemanticGraphSync({ filename: 'page.tsrx', source })
+	return buildSemanticGraphSync({ filename: 'page.tsui', source })
 		.events.filter((event) => event.eventName === 'submit')
 		.map((event) => event.authoredSubmitAriaDisabled);
 }
 
 async function submitRecords(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'page.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'page.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	const symbolResolver = planSymbolResolver({ semanticGraph, payloadArena });

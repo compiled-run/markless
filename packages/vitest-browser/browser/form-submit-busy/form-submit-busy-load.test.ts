@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { deferred, poll, shows } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import { SeveralForms } from '../form-in-place/several-forms.tsrx';
-import { NoteForm } from './note-form.tsrx';
-import { SyncForm } from './sync-form.tsrx';
+import { SeveralForms } from '../form-in-place/several-forms.tsui';
+import { NoteForm } from './note-form.tsui';
+import { SyncForm } from './sync-form.tsui';
 
 // The hold's module is held back here, so a press can land while it is still on its way, as on a slow first load.
 const arrival = vi.hoisted(() => {

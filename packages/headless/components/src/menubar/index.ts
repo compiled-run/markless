@@ -8,7 +8,7 @@ export {
 	menubarItemState as itemstate,
 	menubarState,
 	menubarState as state,
-} from './menubar.tsrx';
+} from './menubar.tsui';
 export type {
 	MenubarInstanceState,
 	MenubarItemContentProps,
