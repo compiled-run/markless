@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answered } from './api.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // A keyed @for in a child arm a click opens builds each row once when the async prop reloaded while the arm was closed.
 

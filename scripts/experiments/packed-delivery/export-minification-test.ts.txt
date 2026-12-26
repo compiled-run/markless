@@ -7,8 +7,8 @@ import { expect, test } from 'vitest';
 import { nativePackingPlugins } from '../src/build/native-packing.ts';
 
 test.each([
-	['screens/reader.tsrx', 'tools/editor.mdx', 'incrementSharedReadingCount', 2],
-	['panels/settings.mdx', 'reports/summary.tsrx', 'advanceSharedReportRevision', 7],
+	['screens/reader.tsui', 'tools/editor.mdx', 'incrementSharedReadingCount', 2],
+	['panels/settings.mdx', 'reports/summary.tsui', 'advanceSharedReportRevision', 7],
 ] as const)(
 	'packed internal exports stay short while %s retains lazy namespaces',
 	async (first, second, increment, step) => {

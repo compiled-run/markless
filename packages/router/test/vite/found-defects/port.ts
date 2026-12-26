@@ -24,7 +24,7 @@ export async function toggleTask(id: number): Promise<void> {
 	done = done.includes(id) ? done.filter((each) => each !== id) : [...done, id];
 }
 `,
-	'pages/child-rows-state.tsrx': `import { state } from '@markless/core';
+	'pages/child-rows-state.tsui': `import { state } from '@markless/core';
 
 type Task = { readonly id: number; readonly text: string; readonly done: boolean };
 
@@ -51,8 +51,8 @@ export default function ChildRowsState() @{
 	</main>
 }
 `,
-	'pages/rebuilt-row-if.tsrx': `import { state } from '@markless/core';
-import { Crowd } from '../lib/crowd.tsrx';
+	'pages/rebuilt-row-if.tsui': `import { state } from '@markless/core';
+import { Crowd } from '../lib/crowd.tsui';
 
 type Person = { readonly id: string; readonly name: string };
 
@@ -99,7 +99,7 @@ export default function RebuiltRowIf() @{
 	</main>
 }
 `,
-	'lib/crowd.tsrx': `type Person = { readonly id: string; readonly name: string };
+	'lib/crowd.tsui': `type Person = { readonly id: string; readonly name: string };
 
 function Entry({ open, label, onPick }: { readonly open: boolean; readonly label: string; readonly onPick: () => void }) @{
 	<span title={open ? 'open' : 'shut'}>
@@ -119,7 +119,7 @@ export function Crowd({ open, people, onPick }: { readonly open: boolean; readon
 	</ul>
 }
 `,
-	'pages/child-rows-reload.tsrx': `import { computed, state } from '@markless/core';
+	'pages/child-rows-reload.tsui': `import { computed, state } from '@markless/core';
 import { loadTasks, toggleTask, type Task } from '../lib/task-list.ts';
 
 function TaskRow({ task, onToggle }: { readonly task: Task; readonly onToggle: (id: number) => void }) @{
@@ -153,7 +153,7 @@ export default function ChildRowsReload() @{
 	</main>
 }
 `,
-	'pages/visible-page.tsrx': `import { computed } from '@markless/core';
+	'pages/visible-page.tsui': `import { computed } from '@markless/core';
 
 export default function VisiblePage() @{
 	const rows = computed(async () => {
@@ -171,7 +171,7 @@ export default function VisiblePage() @{
 	</main>
 }
 `,
-	'pages/visible-literal.tsrx': `import { computed } from '@markless/core';
+	'pages/visible-literal.tsui': `import { computed } from '@markless/core';
 
 function Tasks({ perPage, empty }: { readonly perPage: number; readonly empty: string }) @{
 	const data = computed(async () => {
@@ -200,7 +200,7 @@ export default function VisibleLiteral() @{
 	</main>
 }
 `,
-	'pages/visible-state.tsrx': `import { computed, state } from '@markless/core';
+	'pages/visible-state.tsui': `import { computed, state } from '@markless/core';
 
 function Tasks({ perPage }: { readonly perPage: number }) @{
 	const data = computed(async () => {
@@ -229,7 +229,7 @@ export default function VisibleState() @{
 	</main>
 }
 `,
-	'pages/same-address.tsrx': `import { navigate } from '@markless/router';
+	'pages/same-address.tsui': `import { navigate } from '@markless/router';
 import { nextServed } from '../lib/served.ts';
 
 export default function SameAddress() @{

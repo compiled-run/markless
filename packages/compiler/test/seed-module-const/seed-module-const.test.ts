@@ -29,7 +29,7 @@ export function Root() @{
 
 async function compile(seedSource: string, extra?: string) {
 	return compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source: source(seedSource, extra),
 		buildId: 'build',
 		resolverId: 'resolver',

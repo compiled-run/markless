@@ -5,7 +5,7 @@ import { resolveBoundaryRunners } from '../src/passes/public-render/boundary-run
 // The child is declared first, so an unscoped lookup by name would find the child's binding instead of the page's.
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', symbols: [], source });
 	return {
 		graph: result.semanticGraph,
 		errors: [

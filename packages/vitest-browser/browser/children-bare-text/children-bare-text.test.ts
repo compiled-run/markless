@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ChildrenBareTextPage from './page.tsrx';
+import ChildrenBareTextPage from './page.tsui';
 
 // A computed passed as a bare text child of a component follows its state, whatever sibling comes after it.
 afterEach(() => cleanup());

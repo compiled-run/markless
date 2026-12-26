@@ -29,7 +29,7 @@ const recordRuntimeParts = {
 
 export default { plugins: [ui(), markless(), router(), recordRuntimeParts] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -106,7 +106,7 @@ export async function writeSharedApp(
 		if (fixture)
 			await cp(resolve(import.meta.dirname, '../../fixtures', fixture), root, { recursive: true });
 	for (const each of [base, files, ...sets.map((set) => set.files ?? {})]) await writeFiles(root, each);
-	const pages = (await readdir(join(root, 'pages'), { recursive: true })).filter((file) => file.endsWith('.tsrx'));
+	const pages = (await readdir(join(root, 'pages'), { recursive: true })).filter((file) => file.endsWith('.tsui'));
 	if (pages.length > PAGES_PER_APP)
 		throw new Error(
 			`This app has ${pages.length} pages and may hold ${PAGES_PER_APP}: move a set to another found-defects app, or to a new test file with its own folder under found-defects/.`,

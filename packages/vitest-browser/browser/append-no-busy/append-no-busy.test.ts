@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { AppendNewLoad } from './append-new-load.tsrx';
-import { AppendWithCatch } from './append-with-catch.tsrx';
-import { AppendWithoutCatch } from './append-without-catch.tsrx';
-import { FailingAppend } from './failing-append.tsrx';
-import { FailingSave } from './failing-save.tsrx';
+import { AppendNewLoad } from './append-new-load.tsui';
+import { AppendWithCatch } from './append-with-catch.tsui';
+import { AppendWithoutCatch } from './append-without-catch.tsui';
+import { FailingAppend } from './failing-append.tsui';
+import { FailingSave } from './failing-save.tsui';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
 
 // A handler marks and announces only content whose async value its write re-runs; appending to local state re-runs none.

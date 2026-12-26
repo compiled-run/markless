@@ -6,7 +6,7 @@ import { transformTsrxModule } from '../src/transform.ts';
 // expression as a repeatItems callback beside selectBranchArm and renderChild.
 test('server emit reads static repeat collections from the module scope they were authored in', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/site-nav.tsrx',
+		filename: '/workspace/app/src/site-nav.tsui',
 		source: `
 import { footerLinks } from './footer-links.ts';
 
@@ -39,7 +39,7 @@ export default function SiteNav() @{
 
 test('server emit keeps a graph-backed collection on its graph read', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/state-rows.tsrx',
+		filename: '/workspace/app/src/state-rows.tsui',
 		source: `
 import { state } from '@markless/core';
 

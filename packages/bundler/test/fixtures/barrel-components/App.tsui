@@ -1,0 +1,4 @@
+import { StatusBadge as Badge } from './status-badge.tsui';
+export function App() @{
+	<main><Badge label="Ready" /></main>
+}

@@ -6,10 +6,10 @@ import {
 import { cleanup, renderSSRPhased } from '../src/index.ts';
 import AlternateScalar, {
 	payloadRuntimeDemandMap as alternateScalarRuntimeDemandMap,
-} from './fixtures/progressive-alternate-scalar.tsrx';
+} from './fixtures/progressive-alternate-scalar.tsui';
 import EventOnly, {
 	payloadRuntimeDemandMap as eventOnlyRuntimeDemandMap,
-} from './fixtures/progressive-event-only.tsrx';
+} from './fixtures/progressive-event-only.tsui';
 import {
 	actionForElement,
 	executedModules,

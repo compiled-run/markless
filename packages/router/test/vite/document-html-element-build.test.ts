@@ -12,12 +12,12 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// A document.tsrx that writes <html> itself, with a scoped <style>, the way the website's does.
+// A document.tsui that writes <html> itself, with a scoped <style>, the way the website's does.
 
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files: Record<string, string> = {
-	'document.tsrx': [
+	'document.tsui': [
 		"import type { Children } from '@markless/core';",
 		'export default function Document({',
 		'\turl,',
@@ -41,7 +41,7 @@ const files: Record<string, string> = {
 		'\t</html>;',
 		'}',
 	].join('\n'),
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Home() @{',
 		'\tlet count = state(0);',

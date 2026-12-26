@@ -30,7 +30,7 @@ test('a delegate this runtime cannot import fails open instead of crashing the l
 
 	const result = await materializeDelegateChildren(
 		{ resolve: async () => source },
-		'/workspace/app/src/App.tsrx',
+		'/workspace/app/src/App.tsui',
 		[child('edge-1'), child('edge-2')],
 	);
 

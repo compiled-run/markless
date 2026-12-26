@@ -43,7 +43,7 @@ type Definition = {
 };
 
 function helperOwnedPage() {
-	return compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] }).then(
+	return compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] }).then(
 		(compiled) => {
 			const definitions = compiled.publicRenderModule
 				.componentDefinitions as ReadonlyArray<Definition>;

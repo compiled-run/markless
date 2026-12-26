@@ -193,14 +193,14 @@ type SourceMatch = {
 describe('mechanical doctrine guard', () => {
 	test('every fixture client-graph entry is symbols-only', async () => {
 		const plantedViolation: ClientGraphEntry = {
-			file: 'self-test/LeakedCard.tsrx',
+			file: 'self-test/LeakedCard.tsui',
 			componentNames: ['LeakedCard'],
 			code: 'export function LeakedCard() { return document.body; }',
 		};
 		expect(() => assertSymbolsOnly([plantedViolation])).toThrow(doctrine);
 
 		const fixtureRoot = resolve(repoRoot, 'packages/bundler/fixtures');
-		const files = await findFiles(fixtureRoot, '.tsrx');
+		const files = await findFiles(fixtureRoot, '.tsui');
 		// Dependency-shaped fixtures call a sibling's state helper, so the guard links
 		// siblings the way the build delegate loader does before compiling each entry.
 		const linkedInterfaces = createLinkedModuleInterfaces();
@@ -227,7 +227,7 @@ describe('mechanical doctrine guard', () => {
 			}),
 		);
 
-		expect(files.length, 'the doctrine guard must cover fixture TSRX entries').toBeGreaterThan(
+		expect(files.length, 'the doctrine guard must cover fixture TSUI entries').toBeGreaterThan(
 			0,
 		);
 		assertSymbolsOnly(entries);

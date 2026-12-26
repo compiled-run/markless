@@ -29,7 +29,7 @@ export function Workshop() @{
 
 test('an async computed reading another async computed has no diagnostics', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Workshop.tsrx',
+		filename: 'src/Workshop.tsui',
 		source: chainedAsyncSource,
 		symbols: [],
 	});
@@ -39,7 +39,7 @@ test('an async computed reading another async computed has no diagnostics', asyn
 
 test('two async computeds cannot form a dependency cycle', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/CyclicWorkshop.tsrx',
+		filename: 'src/CyclicWorkshop.tsui',
 		source: `
 import { computed } from '@markless/core';
 
@@ -77,7 +77,7 @@ export function CyclicWorkshop() @{
 
 test('async computeds cannot form a dependency cycle through a sync computed', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SyncHopCycle.tsrx',
+		filename: 'src/SyncHopCycle.tsui',
 		source: `
 import { computed } from '@markless/core';
 
@@ -112,7 +112,7 @@ export function SyncHopCycle() @{
 
 test('two sync computeds cannot form a dependency cycle', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/SyncCycle.tsrx',
+		filename: 'src/SyncCycle.tsui',
 		source: `
 import { computed } from '@markless/core';
 

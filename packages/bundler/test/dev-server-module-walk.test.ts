@@ -35,7 +35,7 @@ export default function Root() @{
 async function dev(files: Record<string, string>) {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-dev-server-walk-')));
 	roots.push(root);
-	for (const [file, source] of Object.entries({ ...files, 'src/root.tsrx': page })) {
+	for (const [file, source] of Object.entries({ ...files, 'src/root.tsui': page })) {
 		await mkdir(dirname(join(root, file)), { recursive: true });
 		await writeFile(join(root, file), source);
 	}
@@ -53,7 +53,7 @@ async function dev(files: Record<string, string>) {
 	const client = server.environments.client;
 	// What the browser is given to work the page's values out with.
 	const symbolCode = async () => {
-		await client.transformRequest('/src/root.tsrx');
+		await client.transformRequest('/src/root.tsui');
 		const symbols = [...client.moduleGraph.idToModuleMap.values()].filter(({ id }) =>
 			normalizeVirtualId(id!).startsWith('virtual:markless:symbol:'),
 		);

@@ -14,6 +14,7 @@ import { type FixtureBuildError } from '../support/fixture-build.ts';
 import { behaviourInModuleConst } from './found-defects/behaviour-in-module-const.ts';
 import { defaultPropAfterPress } from './found-defects/default-prop-after-press.ts';
 import { behaviourInputs } from './found-defects/behaviour-inputs.ts';
+import { exportedNames } from './found-defects/exported-names.ts';
 import { handedOnProp } from './found-defects/handed-on-prop.ts';
 import { layoutChildren } from './found-defects/layout-children.ts';
 import { modalInIfArm } from './found-defects/modal-in-if-arm.ts';
@@ -35,6 +36,7 @@ const alsoFound: readonly FoundDefects[] = [
 	behaviourInputs,
 	defaultPropAfterPress,
 	behaviourInModuleConst,
+	exportedNames,
 	handedOnProp,
 	layoutChildren,
 	modalInIfArm,
@@ -102,7 +104,7 @@ test.each([
 ])(
 	'a state() starting from %s fails the build by name, not with an internal error or a failing page',
 	async (_shape, seed, derived) => {
-		const seeded = await writeApp({ 'pages/seeded.tsrx': asyncSeededPage(seed, derived) });
+		const seeded = await writeApp({ 'pages/seeded.tsui': asyncSeededPage(seed, derived) });
 		try {
 			const inOneProcess = process.env.MARKLESS_CLIENT_BUILD_PROCESS;
 			// One process puts the compiler's error in the thrown message.

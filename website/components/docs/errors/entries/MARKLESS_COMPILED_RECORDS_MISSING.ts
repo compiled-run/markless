@@ -16,7 +16,7 @@ export const entry: ErrorEntry = {
 	sources: [
 		{
 			id: 'f0',
-			file: 'packages/serializer/src/protocol-compiled-records.ts',
+			file: 'packages/serializer/src/records/compiled.ts',
 		},
 	],
 	moreSources: 0,

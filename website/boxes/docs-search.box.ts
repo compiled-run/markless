@@ -5,7 +5,7 @@ import { asset } from '../site-base.ts';
 import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 // The dialog's handlers, the families it is built from, and the index: none may load before the first open.
-const OPEN_COST = /search-index\.json|markless:symbol:[^?]*(?:components%2Fdocs%2Fsearch|modal%2Fmodal\.tsrx|combobox%2Fcombobox\.tsrx)/;
+const OPEN_COST = /search-index\.json|markless:symbol:[^?]*(?:components%2Fdocs%2Fsearch|modal%2Fmodal\.tsui|combobox%2Fcombobox\.tsui)/;
 
 // A cold dev server compiles every handler the first open and the first keystrokes reach.
 const COLD = { timeout: 30_000 };

@@ -3,16 +3,16 @@ import { fileURLToPath } from 'node:url';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '@markless/compiler';
 import { expect, test } from 'vitest';
 
-test('computed-repeat-async-arm.tsrx emits native async and repeat chunks', async () => {
-	const result = await compileFixture('computed-repeat-async-arm.tsrx');
+test('computed-repeat-async-arm.tsui emits native async and repeat chunks', async () => {
+	const result = await compileFixture('computed-repeat-async-arm.tsui');
 	expect(collectTsrxModuleDiagnostics(result).filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 	expect(result.renderData.chunks.map((chunk) => chunk.kind)).toEqual(
 		expect.arrayContaining(['async-arm', 'repeat-row']),
 	);
 });
 
-test('for-call-expression.tsrx keys its rows on a derived collection the browser re-runs', async () => {
-	const result = await compileFixture('for-call-expression.tsrx');
+test('for-call-expression.tsui keys its rows on a derived collection the browser re-runs', async () => {
+	const result = await compileFixture('for-call-expression.tsui');
 	expect(collectTsrxModuleDiagnostics(result)).toEqual([]);
 	expect(result.payloadArena.view.keyedRepeats).toHaveLength(1);
 	expect(result.renderData.repeats.map((repeat) => repeat.directSupported)).toEqual([true]);

@@ -58,8 +58,8 @@ export default box(
 
 			await block.getByRole('tab', { name: 'forecast.ts', exact: true }).click();
 			await block.getByRole('textbox', { name: /^forecast\.ts,/ }).fill(SLOW_SOURCE);
-			await block.getByRole('tab', { name: 'forecast.tsrx', exact: true }).click();
-			await block.getByRole('textbox', { name: /^forecast\.tsrx,/ }).fill(REVIEWS);
+			await block.getByRole('tab', { name: 'forecast.tsui', exact: true }).click();
+			await block.getByRole('textbox', { name: /^forecast\.tsui,/ }).fill(REVIEWS);
 			await expect(result.locator('body')).toContainText('Lovely and lemony', { timeout: 30_000 });
 
 			for (const wait of [300, 400, 500]) {

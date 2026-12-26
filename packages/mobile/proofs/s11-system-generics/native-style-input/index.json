@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "generics mk-1d83lp0"
+				"class": "generics mk-6vpdvw"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "title mk-1d83lp0"
+				"class": "title mk-6vpdvw"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "h2",
 			"parent": "h0",
 			"attributes": {
-				"class": "subtitle mk-1d83lp0"
+				"class": "subtitle mk-6vpdvw"
 			}
 		},
 		{
@@ -47,7 +47,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "sans mk-1d83lp0"
+				"class": "sans mk-6vpdvw"
 			}
 		},
 		{
@@ -62,7 +62,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "serif mk-1d83lp0"
+				"class": "serif mk-6vpdvw"
 			}
 		},
 		{
@@ -77,7 +77,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "serif-bold mk-1d83lp0"
+				"class": "serif-bold mk-6vpdvw"
 			}
 		},
 		{
@@ -92,7 +92,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mono mk-1d83lp0"
+				"class": "mono mk-6vpdvw"
 			}
 		},
 		{
@@ -102,6 +102,6 @@
 			"text": "Monospace: tide table 0412"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n}\n\n.generics.mk-1d83lp0 {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.title.mk-1d83lp0 {\n\t\t\t\tfont-family: system-ui;\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.subtitle.mk-1d83lp0 {\n\t\t\t\tfont-family: system-ui;\n\t\t\t\tfont-size: 20px;\n\t\t\t\tfont-weight: 400;\n\t\t\t}\n\t\t\t.sans.mk-1d83lp0 {\n\t\t\t\tfont-family: sans-serif;\n\t\t\t\tfont-size: 17px;\n\t\t\t}\n\t\t\t.serif.mk-1d83lp0 {\n\t\t\t\tfont-family: serif;\n\t\t\t\tfont-size: 17px;\n\t\t\t}\n\t\t\t.serif-bold.mk-1d83lp0 {\n\t\t\t\tfont-family: serif;\n\t\t\t\tfont-size: 17px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.mono.mk-1d83lp0 {\n\t\t\t\tfont-family: monospace;\n\t\t\t\tfont-size: 15px;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n}\n\n.generics.mk-6vpdvw {\n\t\t\t\tpadding: 24px;\n\t\t\t}\n\t\t\t.title.mk-6vpdvw {\n\t\t\t\tfont-family: system-ui;\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.subtitle.mk-6vpdvw {\n\t\t\t\tfont-family: system-ui;\n\t\t\t\tfont-size: 20px;\n\t\t\t\tfont-weight: 400;\n\t\t\t}\n\t\t\t.sans.mk-6vpdvw {\n\t\t\t\tfont-family: sans-serif;\n\t\t\t\tfont-size: 17px;\n\t\t\t}\n\t\t\t.serif.mk-6vpdvw {\n\t\t\t\tfont-family: serif;\n\t\t\t\tfont-size: 17px;\n\t\t\t}\n\t\t\t.serif-bold.mk-6vpdvw {\n\t\t\t\tfont-family: serif;\n\t\t\t\tfont-size: 17px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.mono.mk-6vpdvw {\n\t\t\t\tfont-family: monospace;\n\t\t\t\tfont-size: 15px;\n\t\t\t}",
 	"states": []
 }

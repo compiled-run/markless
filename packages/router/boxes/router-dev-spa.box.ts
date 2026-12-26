@@ -35,7 +35,7 @@ export default box(
 
 		await expect.page.text(page, 'h1', 'Markless Router', WAIT);
 		const startupRouteModuleRequests = (await page.networkRequests()).filter((request) =>
-			request.url.includes('/pages/index.tsrx?import'),
+			request.url.includes('/pages/index.tsui?import'),
 		);
 		if (startupRouteModuleRequests.length > 0) {
 			throw new Error(

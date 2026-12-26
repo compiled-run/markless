@@ -70,7 +70,7 @@ export default function Forward() @{
 `;
 
 test('same-named sibling cells mint distinct graph node ids', async () => {
-	const compiled = await compileModule('src/Colliding.tsrx', COLLIDING);
+	const compiled = await compileModule('src/Colliding.tsui', COLLIDING);
 
 	expect(errorCodes(compiled)).toEqual([]);
 	expect(idOf(compiled, 'Back', 'isOff')).not.toBe(idOf(compiled, 'Forward', 'isOff'));
@@ -79,7 +79,7 @@ test('same-named sibling cells mint distinct graph node ids', async () => {
 });
 
 test('the qualified id names the declaring component after the kind prefix', async () => {
-	const compiled = await compileModule('src/Colliding.tsrx', COLLIDING);
+	const compiled = await compileModule('src/Colliding.tsui', COLLIDING);
 
 	expect(idOf(compiled, 'Back', 'isOff')).toBe('computed:Back.isOff');
 	expect(idOf(compiled, 'Forward', 'isOff')).toBe('computed:Forward.isOff');
@@ -88,7 +88,7 @@ test('the qualified id names the declaring component after the kind prefix', asy
 });
 
 test('each sibling cell carries its own formula into the emitted bytes', async () => {
-	const compiled = await compileModule('src/Colliding.tsrx', COLLIDING);
+	const compiled = await compileModule('src/Colliding.tsui', COLLIDING);
 	const source = emitted(compiled);
 
 	expect(source).toContain('"computed:Back.isOff"');
@@ -97,7 +97,7 @@ test('each sibling cell carries its own formula into the emitted bytes', async (
 });
 
 test('a name only one component declares keeps its bare wire key', async () => {
-	const compiled = await compileModule('src/Uncolliding.tsrx', UNCOLLIDING);
+	const compiled = await compileModule('src/Uncolliding.tsui', UNCOLLIDING);
 
 	expect(errorCodes(compiled)).toEqual([]);
 	expect(idOf(compiled, 'Back', 'isBackOff')).toBe('computed:isBackOff');
@@ -109,7 +109,7 @@ test('a name only one component declares keeps its bare wire key', async () => {
 
 test('a module with one component is untouched', async () => {
 	const compiled = await compileModule(
-		'src/Single.tsrx',
+		'src/Single.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -132,7 +132,7 @@ export default function Only() @{
 
 test('only the colliding name is qualified, not its whole component', async () => {
 	const compiled = await compileModule(
-		'src/Mixed.tsrx',
+		'src/Mixed.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -173,7 +173,7 @@ export default function Forward() @{
 
 test('a colliding name in one kind does not qualify the other kind', async () => {
 	const compiled = await compileModule(
-		'src/CrossKind.tsrx',
+		'src/CrossKind.tsui',
 		`
 import { computed, state } from '@markless/core';
 
@@ -203,8 +203,8 @@ export default function Forward() @{
 });
 
 test('two compiles of the colliding module emit the same bytes', async () => {
-	const first = await compileModule('src/Colliding.tsrx', COLLIDING);
-	const second = await compileModule('src/Colliding.tsrx', COLLIDING);
+	const first = await compileModule('src/Colliding.tsui', COLLIDING);
+	const second = await compileModule('src/Colliding.tsui', COLLIDING);
 
 	expect(emitted(second)).toBe(emitted(first));
 });

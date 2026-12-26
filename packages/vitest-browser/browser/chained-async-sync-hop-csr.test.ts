@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import SyncHopArchive from './fixtures/chained-async-sync-hop-csr.tsrx';
+import SyncHopArchive from './fixtures/chained-async-sync-hop-csr.tsui';
 
 afterEach(() => cleanup());
 

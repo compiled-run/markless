@@ -1,0 +1,7 @@
+import { LevelRows } from './child-if-rows.tsui';
+
+export default function ChildIfPage() @{
+	<main>
+		<LevelRows mark="!" />
+	</main>
+}

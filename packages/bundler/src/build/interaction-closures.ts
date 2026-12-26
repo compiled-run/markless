@@ -2,6 +2,7 @@ import { rootRelativeId } from '../module-id.ts';
 import { MARKLESS_INTERACTION_CLOSURES } from './chunking.ts';
 import {
 	LEAN_DISPATCH_MARKER_MODULES,
+	REFRESH_MARKS,
 	type RuntimeDemandMapFirstUse,
 	type RuntimeDemandMapFirstUseReach,
 	type RuntimeDemandMapPassedProp,
@@ -237,6 +238,9 @@ export function computeInteractionClosures(input: {
 	for (const merged of demand.values())
 		for (const id of merged.unknownRecordModuleIds) knownRuntimeIds.add(id);
 
+	// Fetched once the page has settled wherever a control's demand names it, so no other walk follows an import() into it.
+	const refreshModules = new Set(REFRESH_MARKS.flatMap((runtimeId) => byRuntimeId.get(runtimeId) ?? []));
+
 	// Many controls share one closure; holding each list once keeps a large site's closures in memory once.
 	const sharedClosures = new Map<string, string[]>();
 	// Static and dynamic imports, never into another route. When bounded, a dynamic import is also
@@ -252,6 +256,7 @@ export function computeInteractionClosures(input: {
 		named?: ReadonlySet<string>,
 	): string[] => {
 		const seen = new Set<string>();
+		const entersRefresh = [...seeds].some((id) => refreshModules.has(id));
 		// The other route a walk entered through a named symbol, if any.
 		const pending: Array<readonly [string, string | undefined]> = [...seeds].map(
 			(id) => [id, undefined] as const,
@@ -277,6 +282,7 @@ export function computeInteractionClosures(input: {
 					if (isSymbolOnlySourceRequest(sibling)) pending.push([sibling, inside]);
 			for (const dependency of module.dependencies) pending.push([dependency, inside]);
 			for (const target of module.dynamicDependencies ?? []) {
+				if (refreshModules.has(target) && !entersRefresh) continue;
 				if (cut(id, target)) continue;
 				if (routeOf.has(target) && routeOf.get(target) !== (inside ?? route)) continue;
 				if (!routeOf.has(target) && authoredLazy(target)) continue;
@@ -387,15 +393,13 @@ export function computeInteractionClosures(input: {
 			});
 			continue;
 		}
+		const routeMaps = sources
+			.filter(({ source }) => files.has(source.split('?')[0]!))
+			.map(({ map }) => map);
 		// Runtime a feature needs loads on this route only when the route's own demand maps name it.
 		const undemanded = withUndemandedReExportDoors(
 			modules,
-			routeUndemandedRuntime(
-				sources
-					.filter(({ source }) => files.has(source.split('?')[0]!))
-					.map(({ map }) => map),
-				reach,
-			),
+			routeUndemandedRuntime(routeMaps, reach),
 		);
 		if (undemanded.size) {
 			reach.clear();
@@ -494,6 +498,7 @@ export function computeInteractionClosures(input: {
 					]
 				: []),
 		];
+		let unbounded = !bootBounded;
 		for (const file of [...files].sort()) {
 			const merged = demand.get(file)!;
 			const fileSymbols = symbolsByFile.get(file) ?? [];
@@ -518,6 +523,7 @@ export function computeInteractionClosures(input: {
 						conservative: 'unknown-first-use',
 						modules: landingReach,
 					});
+					unbounded = true;
 					continue;
 				}
 				const seeds = new Set<string>();
@@ -567,6 +573,10 @@ export function computeInteractionClosures(input: {
 					widen('unlisted-records');
 					for (const id of merged.unknownRecordModuleIds) runtimeIds.add(id);
 				}
+				// What a refresh runs is fetched once the page has settled, before a person can cause the first one.
+				const refreshIds = REFRESH_MARKS.filter((id) => runtimeIds.delete(id));
+				for (const runtimeId of refreshIds)
+					for (const id of byRuntimeId.get(runtimeId) ?? []) reveals.add(id);
 				for (const runtimeId of runtimeIds)
 					for (const id of byRuntimeId.get(runtimeId) ?? []) seeds.add(id);
 				consumers.push({
@@ -580,10 +590,18 @@ export function computeInteractionClosures(input: {
 					consumers.push({
 						key: `reveal:${display(file, input.root)}#${actionKey}`,
 						kind: 'reveal',
-						modules: actionClosure(reveals, runtimeIds),
+						modules: actionClosure(reveals, new Set([...runtimeIds, ...refreshIds])),
 					});
 			}
 		}
+		// A save in one file loads again the values of another, and a walk nothing bounds names no refresh of its own.
+		const reachable = [...refreshModules].filter((id) => reach.has(id));
+		if ((unbounded || routeMaps.some((map) => map?.sendsRequests)) && reachable.length)
+			consumers.push({
+				key: 'reveal:refresh',
+				kind: 'reveal',
+				modules: useClosure(route, reach, reachable),
+			});
 		result.push({ route, consumers });
 	}
 	return result;
@@ -738,6 +756,7 @@ function routeUndemandedRuntime(
 	const named = new Set<string>();
 	for (const map of maps) {
 		if (!map) return new Set();
+		if (map.sendsRequests) for (const id of REFRESH_MARKS) named.add(id);
 		for (const action of [...map.actions, ...(map.armActions ?? [])]) {
 			if (
 				!map.nestedRecordModuleIds &&

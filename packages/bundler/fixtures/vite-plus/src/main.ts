@@ -1,5 +1,5 @@
 import { render } from '@markless/core';
-import Dashboard from './root.tsrx';
+import Dashboard from './root.tsui';
 
 const app = document.querySelector('#app');
 if (!app) {

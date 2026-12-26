@@ -6,7 +6,7 @@ import { drawing } from './popup.ts';
 
 const art = drawing();
 const page = readFileSync(new URL('../../../pages/index.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./popup-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./popup-anatomy.tsui', import.meta.url), 'utf8');
 const codeOf = (key: (typeof NODE_KEYS)[number]) => nodeOf(key).code.map((t) => t.text).join('');
 
 describe('the pop-up book', () => {
@@ -136,7 +136,7 @@ describe('the pop-up book', () => {
 	});
 
 	it('is on the intro page, right after the paragraph under "Markless reads your code first"', () => {
-		expect(page).toContain("import PopupAnatomy from '../components/figures/popup/popup-anatomy.tsrx';");
+		expect(page).toContain("import PopupAnatomy from '../components/figures/popup/popup-anatomy.tsui';");
 		const heading = page.indexOf('## Markless reads your code first');
 		const at = page.indexOf('<PopupAnatomy />');
 		expect(at).toBeGreaterThan(page.indexOf('nothing has to run to create it.', heading));

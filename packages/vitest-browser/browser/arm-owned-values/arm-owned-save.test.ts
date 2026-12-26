@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { loads, resetLoads, server, settleAll, waitingFor } from './api.ts';
-import SaveCatchPage from './save-catch-page.tsrx';
-import SaveOpenPage from './save-open-page.tsrx';
-import SavePage from './save-page.tsrx';
+import SaveCatchPage from './save-catch-page.tsui';
+import SaveOpenPage from './save-open-page.tsui';
+import SavePage from './save-page.tsui';
 
 // A save in flight re-asks the values on screen; one whose arm closed meanwhile is gone and must not come back through it.
 // The stand-in route is installed once: the runtime wraps fetch once, on the first page it wires.

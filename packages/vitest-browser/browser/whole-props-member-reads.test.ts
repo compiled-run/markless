@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import WholePropsPage from './fixtures/whole-props-page.tsrx';
+import WholePropsPage from './fixtures/whole-props-page.tsui';
 
 // Whole-props components reading props by name render and resume like destructured ones.
 afterEach(() => cleanup());

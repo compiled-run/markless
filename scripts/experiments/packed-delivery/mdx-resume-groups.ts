@@ -3,7 +3,7 @@ import type {
 	ProtocolViewPayload,
 } from '../../../packages/serializer/src/protocol.ts';
 import { deserializeGraphValue } from '../../../packages/serializer/src/value-decode.ts';
-import { protocolInstancePath } from '../../../packages/serializer/src/protocol-constants.ts';
+import { protocolInstancePath } from '../../../packages/serializer/src/protocol/constants.ts';
 
 export type MdxResumeGroup = {
 	readonly id: string;

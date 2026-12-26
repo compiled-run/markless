@@ -1,4 +1,4 @@
-import type { DecodedPayloadScripts } from '../../../serializer/src/protocol-client-storage.ts';
+import type { DecodedPayloadScripts } from '../../../serializer/src/protocol/client-storage.ts';
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer';
 import type { MarklessSettledArmHandoff } from '../inline/resumer.ts';
 import type { RuntimeGraph } from '@markless/runtime';

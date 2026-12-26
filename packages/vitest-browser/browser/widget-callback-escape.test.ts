@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/wcb-page.tsrx';
+import Page from './fixtures/wcb-page.tsui';
 
 // T075: a widget callback slot's dispatch has to LEAVE the widget. The part is
 // placed inside the composed root by the enclosing family's own composition, so

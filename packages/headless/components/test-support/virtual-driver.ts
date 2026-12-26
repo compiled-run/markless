@@ -72,7 +72,7 @@ function describe(node: Node | null): string {
  * reader written in JavaScript, so it needs no assistive technology installed
  * and speaks into a variable instead of a sound card. It reads the same DOM
  * Chromium hands a real reader, which is why this lane runs in the browser
- * project rather than in jsdom - the family's parts are compiled .tsrx, and
+ * project rather than in jsdom - the family's parts are compiled .tsui, and
  * their attributes, focus and event dispatch are only real in a real browser.
  */
 export const virtualDriver: ScreenReaderDriver = {

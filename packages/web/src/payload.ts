@@ -5,7 +5,7 @@ import {
 	type DecodedPayloadScripts,
 	type EncodedPayloadScripts,
 	type RuntimePayloadType,
-} from '../../serializer/src/protocol-client-storage.ts';
+} from '../../serializer/src/protocol/client-storage.ts';
 import type {
 	ResumePayloadDocumentInput,
 	ResumePayloadScriptsInput,
@@ -20,7 +20,7 @@ export {
 	type RuntimePayloadDiagnostic,
 	type RuntimePayloadErrorCode,
 	type RuntimePayloadType,
-} from '../../serializer/src/protocol-client-storage.ts';
+} from '../../serializer/src/protocol/client-storage.ts';
 
 export type PayloadScriptElement = {
 	readonly textContent?: string | null;

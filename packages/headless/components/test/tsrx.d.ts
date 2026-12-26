@@ -1,1 +1,1 @@
-declare module '*.tsrx';
+declare module '*.tsui';
