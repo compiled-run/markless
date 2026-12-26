@@ -1,10 +1,14 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'pathe';
 import { withoutTrailingSlash } from 'ufo';
 
 interface EndpointMethodsNitro {
-	readonly options: { readonly buildDir: string; readonly apiBaseURL?: string; plugins: string[] };
+	readonly options: {
+		readonly apiBaseURL?: string;
+		readonly virtual: Record<string, string>;
+		plugins: string[];
+	};
 }
+
+const PLUGIN_ID = '#markless-router/endpoint-methods';
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'QUERY', 'CONNECT', 'TRACE'];
 
@@ -15,17 +19,14 @@ const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'QU
 export function endpointMethodsModule() {
 	return {
 		name: 'markless-router:endpoint-methods',
-		async setup(nitro: EndpointMethodsNitro) {
-			const dir = join(nitro.options.buildDir, 'markless-router');
-			const plugin = join(dir, 'endpoint-methods.mjs');
-			await mkdir(dir, { recursive: true });
-			await writeFile(plugin, endpointMethodsPluginSource(nitro.options.apiBaseURL ?? '/api'));
-			nitro.options.plugins.push(plugin);
+		setup({ options }: EndpointMethodsNitro) {
+			options.virtual[PLUGIN_ID] = endpointMethodsPluginSource(options.apiBaseURL ?? '/api');
+			options.plugins.push(PLUGIN_ID);
 		},
 	};
 }
 
-export function endpointMethodsPluginSource(apiBase: string): string {
+function endpointMethodsPluginSource(apiBase: string): string {
 	const base = withoutTrailingSlash(apiBase);
 	return [
 		`const base = ${JSON.stringify(base)};`,

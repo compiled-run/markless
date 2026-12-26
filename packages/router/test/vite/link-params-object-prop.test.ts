@@ -1,35 +1,28 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'pathe';
 import { collectTsrxModuleDiagnostics, compileTsrxModule } from '@markless/compiler';
 import { parseAst } from 'vite';
-import { expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { anchorTransformPlugin } from '../../src/vite/anchor-transform.ts';
-import type { RouteTypegenFileSystem } from '../../src/vite/route-typegen.ts';
 
 // A typed <Link> whose params read a field of an object prop builds clean, and its href follows the prop.
 
-const entry = (name: string, type: 'directory' | 'file') => ({
-	name,
-	isDirectory: () => type === 'directory',
-	isFile: () => type === 'file',
+let project = '';
+
+beforeAll(async () => {
+	project = await mkdtemp(join(tmpdir(), 'markless-link-params-'));
+	await mkdir(join(project, 'pages/jobs'), { recursive: true });
+	await writeFile(join(project, 'pages/jobs/[id].tsui'), '');
 });
-const notFound = (path: string) => Object.assign(new Error(`${path} not found`), { code: 'ENOENT' });
-const fs: RouteTypegenFileSystem = {
-	async mkdir() {},
-	async readdir(path) {
-		if (path === '/project/pages') return [entry('jobs', 'directory')];
-		if (path === '/project/pages/jobs') return [entry('[id].tsui', 'file')];
-		throw notFound(path);
-	},
-	async readFile(path) {
-		throw notFound(path);
-	},
-	async writeFile() {},
-};
+
+afterAll(() => rm(project, { recursive: true, force: true }));
 
 async function lowered(source: string): Promise<string> {
 	const plugin = anchorTransformPlugin();
 	const handler = (plugin.transform as { handler: Function }).handler;
-	(plugin.configResolved as Function)({ root: '/project' });
-	const result = await handler.call({ fs, parse: parseAst }, source, '/project/components/card.tsui');
+	(plugin.configResolved as Function)({ root: project });
+	const result = await handler.call({ parse: parseAst }, source, '/project/components/card.tsui');
 	return result.code;
 }
 

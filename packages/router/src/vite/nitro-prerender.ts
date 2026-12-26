@@ -1,35 +1,17 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import type { OutputBundle } from 'rolldown';
-import { join, resolve } from 'pathe';
-import { joinURL, parseURL, withoutBase } from 'ufo';
+import { join, normalize } from 'pathe';
+import { joinURL, parseURL, withoutBase, withoutLeadingSlash } from 'ufo';
+import { listFiles } from '@markless/bundler/rolldown';
 
-export interface ServerBuildState {
-	entry: string | undefined;
-}
-
-export function serverBuildState(): ServerBuildState {
-	return { entry: undefined };
-}
-
-export function recordServerEntry(
-	state: ServerBuildState,
-	outDir: string | undefined,
-	bundle: OutputBundle,
-	isServerEntry: (facadeModuleId: string) => boolean,
-): void {
-	if (!outDir) return;
-	const entries = Object.values(bundle).filter(
-		(item) => item.type === 'chunk' && item.isEntry,
-	) as Array<{ fileName: string; facadeModuleId: string | null }>;
-	const entry =
-		entries.find((chunk) => chunk.facadeModuleId && isServerEntry(chunk.facadeModuleId)) ??
-		(entries.length === 1 ? entries[0] : undefined);
-	if (entry) state.entry = resolve(outDir, entry.fileName);
+interface PrerenderedRoute {
+	readonly fileName?: string;
+	/** The page's text, which Nitro drops once this hook returns. */
+	readonly contents?: string;
+	readonly skip?: boolean;
+	readonly error?: unknown;
 }
 
 interface PrerenderNitro {
 	readonly options: {
-		readonly buildDir: string;
 		readonly baseURL: string;
 		readonly output: { readonly publicDir: string };
 	};
@@ -37,50 +19,39 @@ interface PrerenderNitro {
 		hook(
 			name: 'prerender:config',
 			handler: (config: {
-				renderer?: false | Record<string, unknown>;
 				output?: Record<string, unknown>;
 			}) => Promise<void>,
 		): unknown;
 		hook(
-			name: 'prerender:done',
-			handler: (result: {
-				readonly prerenderedRoutes?: readonly { readonly fileName?: string }[];
-			}) => Promise<void>,
+			name: 'prerender:route',
+			handler: (route: PrerenderedRoute) => void,
 		): unknown;
+		hook(name: 'prerender:done', handler: () => Promise<void>): unknown;
 	};
 }
 
-// Nitro builds its prerenderer without the Vite services, so it never reaches the built page server on its own.
-export function prerenderRendererModule(state: ServerBuildState, clientDirs: readonly string[]) {
+/** Fails a build whose prerendered pages load a client file it did not emit. */
+export function prerenderedFilesModule(clientDirs: readonly string[]) {
 	return {
-		name: 'markless-router:prerender-renderer',
+		name: 'markless-router:prerendered-files',
 		setup(nitro: PrerenderNitro) {
-			nitro.hooks.hook('prerender:done', async ({ prerenderedRoutes = [] }) => {
-				const missing = await missingPrerenderedFiles(
-					nitro.options.output.publicDir,
-					nitro.options.baseURL,
-					clientDirs,
-					prerenderedRoutes.flatMap((route) => (route.fileName ? [route.fileName] : [])),
+			const { baseURL, output } = nitro.options;
+			const loaded = new Map<string, readonly string[]>();
+			nitro.hooks.hook('prerender:route', ({ fileName, contents, skip, error }) => {
+				if (fileName && contents && !skip && !error)
+					loaded.set(fileName, prerenderedClientUrls(contents, baseURL, clientDirs));
+			});
+			nitro.hooks.hook('prerender:done', async () => {
+				const missing = missingPrerenderedFiles(
+					await filesBelow(output.publicDir, clientDirs),
+					baseURL,
+					loaded,
 				);
 				if (missing.length > 0) throw new Error(missingPrerenderedFilesMessage(missing));
 			});
 			nitro.hooks.hook('prerender:config', async (config) => {
 				// The prerenderer serves static files ahead of pages; under another preset its default folder holds an earlier build's pages.
 				config.output = { ...config.output, publicDir: nitro.options.output.publicDir };
-				if (!state.entry) return;
-				const dir = join(nitro.options.buildDir, 'markless-router');
-				const handler = join(dir, 'prerender-renderer.mjs');
-				await mkdir(dir, { recursive: true });
-				await writeFile(
-					handler,
-					[
-						`import * as service from ${JSON.stringify(state.entry)};`,
-						'const server = service.default ?? service;',
-						'export default ({ req }) => server.fetch(req);',
-						'',
-					].join('\n'),
-				);
-				config.renderer = { handler };
 			});
 		},
 	};
@@ -120,33 +91,29 @@ export function prerenderedClientUrls(
 	return [...new Set(urls)].filter((url) => prefixes.some((prefix) => url.startsWith(prefix)));
 }
 
-export async function missingPrerenderedFiles(
+async function filesBelow(
 	publicDir: string,
+	folders: readonly string[],
+): Promise<ReadonlySet<string>> {
+	const files = await Promise.all(
+		folders.map(async (folder) =>
+			(await listFiles(join(publicDir, folder))).map((file) => join(folder, file)),
+		),
+	);
+	return new Set(files.flat());
+}
+
+export function missingPrerenderedFiles(
+	files: ReadonlySet<string>,
 	baseURL: string,
-	clientDirs: readonly string[],
-	pageFiles: readonly string[],
-): Promise<MissingPrerenderedFile[]> {
+	pages: ReadonlyMap<string, readonly string[]>,
+): MissingPrerenderedFile[] {
 	const missing: MissingPrerenderedFile[] = [];
-	const exists = new Map<string, Promise<boolean>>();
-	for (const page of pageFiles) {
-		const html = await readFile(join(publicDir, page), 'utf8').catch(() => undefined);
-		if (html === undefined) continue;
-		for (const url of prerenderedClientUrls(html, baseURL, clientDirs)) {
-			const file = join(
-				publicDir,
-				decodeURIComponent(withoutBase(parseURL(url).pathname, baseURL)),
-			);
-			if (!exists.has(file))
-				exists.set(
-					file,
-					stat(file).then(
-						(entry) => entry.isFile(),
-						() => false,
-					),
-				);
-			if (!(await exists.get(file))) missing.push({ page, url });
+	for (const [page, urls] of pages)
+		for (const url of urls) {
+			const path = decodeURIComponent(withoutBase(parseURL(url).pathname, baseURL));
+			if (!files.has(normalize(withoutLeadingSlash(path)))) missing.push({ page, url });
 		}
-	}
 	return missing;
 }
 

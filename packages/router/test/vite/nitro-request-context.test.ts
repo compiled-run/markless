@@ -1,33 +1,25 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'pathe';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import {
 	NITRO_CONTEXT_MODULE,
 	requestContextModule,
 } from '../../src/vite/nitro-request-context.ts';
 
-let buildDir = '';
-afterEach(async () => {
-	if (buildDir) await rm(buildDir, { recursive: true, force: true });
+const nitroWith = (experimental?: { asyncContext?: boolean }) => ({
+	options: { virtual: {} as Record<string, string>, experimental, plugins: [] as string[] },
 });
 
-const nitroWith = async (experimental?: { asyncContext?: boolean }) => {
-	buildDir = await mkdtemp(join(tmpdir(), 'markless-request-context-module-'));
-	return { options: { buildDir, experimental, plugins: [] as string[] } };
-};
-
-test('an app without Nitro request context gets no plugin', async () => {
+test('an app without Nitro request context gets no plugin', () => {
 	for (const experimental of [undefined, {}, { asyncContext: false }]) {
-		const nitro = await nitroWith(experimental);
-		await requestContextModule().setup(nitro);
+		const nitro = nitroWith(experimental);
+		requestContextModule().setup(nitro);
 		expect(nitro.options.plugins).toEqual([]);
 	}
 });
 
-test('an app with Nitro request context gets one plugin', async () => {
-	const nitro = await nitroWith({ asyncContext: true });
-	await requestContextModule().setup(nitro);
+test('an app with Nitro request context gets one plugin', () => {
+	const nitro = nitroWith({ asyncContext: true });
+	requestContextModule().setup(nitro);
+	expect(nitro.options.plugins).toEqual(Object.keys(nitro.options.virtual));
 	expect(nitro.options.plugins).toHaveLength(1);
 });
 

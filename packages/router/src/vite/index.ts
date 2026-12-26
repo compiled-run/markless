@@ -61,10 +61,10 @@ import { anchorTransformPlugin } from './anchor-transform.ts';
 import {
 	clientAssetFileName,
 	createClientAssetsManifest,
+	MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST,
 	type MarklessRouterClientAssetRoutes,
 	type MarklessRouterClientAssetsManifest,
 	readClientAssetsManifest,
-	removeClientAssetsManifest,
 	renameClientAssetChunks,
 	writeClientAssetsManifest,
 } from './client-assets-manifest.ts';
@@ -103,10 +103,7 @@ import { devServerModulesModule, devServerModulesPlugin } from './nitro-dev-serv
 import { devProxyPrecedencePlugin } from './nitro-dev-proxy.ts';
 import { withoutDeprecatedSsrOption } from './nitro-vite-future.ts';
 import {
-	prerenderRendererModule,
-	recordServerEntry,
-	serverBuildState,
-	type ServerBuildState,
+	prerenderedFilesModule,
 } from './nitro-prerender.ts';
 import { missingBuildFilesModule } from './nitro-missing-build-files.ts';
 import {
@@ -117,13 +114,14 @@ import {
 	pageServerHandlersState,
 	type PageServerHandlersState,
 } from './nitro-page-server-handlers.ts';
-import { routerNitroImportsPlugin } from './nitro-imports.ts';
 export { parseRequestFile } from './request-file-exports.ts';
 import { buildFileCacheModule } from './nitro-build-file-cache.ts';
 import {
 	cloudflareModule,
 	cloudflareNodeBuildsPlugin,
-	cloudflareWorkerTrimPlugin,
+	cloudflareState,
+	type CloudflareState,
+	cloudflareWorkerPlugin,
 } from './nitro-cloudflare.ts';
 import { targetRuntimeModulesPlugin } from './nitro-runtime-modules.ts';
 import {
@@ -265,9 +263,9 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 	const navigationEntry = resumeEntryState();
 	const fragmentEntry = resumeEntryState();
 	const routePreloads = routePreloadState();
-	const serverBuild = serverBuildState();
 	const compressedAssets = compressedAssetsState();
 	const pageServerHandlers = pageServerHandlersState();
+	const cloudflare = cloudflareState();
 
 	return markFrameworkPlugins([
 		routerConfigPlugin(
@@ -277,9 +275,9 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 			navigationEntry,
 			routePreloads,
 			fragmentEntry,
-			serverBuild,
 			compressedAssets,
 			pageServerHandlers,
+			cloudflare,
 		),
 		pageServerHandlerChunksPlugin(pageServerHandlers),
 		devSourceModuleRequestPlugin(),
@@ -303,7 +301,7 @@ export function router(options: MarklessRouterOptions = {}): PluginOption[] {
 		outsideVitest(devWorkerGapPlugin()),
 		brotliCopiesPlugin(compressedAssets),
 		cloudflareNodeBuildsPlugin(),
-		cloudflareWorkerTrimPlugin(),
+		cloudflareWorkerPlugin(cloudflare),
 		targetRuntimeModulesPlugin(),
 		nitroPlugins,
 	]);
@@ -457,9 +455,9 @@ function routerConfigPlugin(
 	navigationEntry: ResumeEntryState,
 	routePreloads: RoutePreloadState,
 	fragmentEntry: ResumeEntryState = resumeEntryState(),
-	serverBuild: ServerBuildState = serverBuildState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cloudflare: CloudflareState = cloudflareState(),
 ): Plugin {
 	let clientOutDir = '';
 	let clientEnvironmentName = '';
@@ -469,6 +467,7 @@ function routerConfigPlugin(
 	let pendingClientAssets: MarklessRouterClientAssetsManifest | undefined;
 	let capturedChunkNames = new Map<string, string | undefined>();
 	let clientBuildFact: (file: string) => string | undefined = () => undefined;
+	let handOnClientBuildFact: (file: string, source: string) => void = () => {};
 	const navigationPolyfillIds = new Set<string>();
 	const swapModuleIds = new Map<string, Set<string>>();
 
@@ -519,9 +518,9 @@ function routerConfigPlugin(
 				config.root,
 				serverWatch.ignored,
 				env?.command === 'build',
-				serverBuild,
 				compressedAssets,
 				pageServerHandlers,
+				cloudflare,
 			);
 			if (config.server?.watch !== null)
 				config.server = { ...config.server, watch: serverWatch };
@@ -564,11 +563,14 @@ function routerConfigPlugin(
 							chunkImportMap(): boolean;
 							enableChunkImportMap?(): void;
 							clientBuildFact?(file: string): string | undefined;
+							handOnClientBuildFact?(file: string, source: string): void;
 						};
 				  }
 				| undefined;
 			markless?.api.enableChunkImportMap?.();
 			clientBuildFact = (file) => markless?.api.clientBuildFact?.(file);
+			handOnClientBuildFact = (file, source) =>
+				markless?.api.handOnClientBuildFact?.(file, source);
 			if (config.command === 'build')
 				(
 					markless?.api as { deliverStylesheetsInDocuments?(): void } | undefined
@@ -606,12 +608,15 @@ function routerConfigPlugin(
 				routePreloads.persisted = false;
 				routePreloads.importMap = undefined;
 				routePreloads.compiledRecords = undefined;
-				await removeClientAssetsManifest(clientOutDir);
 				return;
 			}
 			if (!isRouterServerEnvironment) return;
 
-			const manifest = await readClientAssetsManifest(clientOutDir, routePreloads.base);
+			const manifest = await readClientAssetsManifest(
+				clientOutDir,
+				routePreloads.base,
+				clientBuildFact(MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST),
+			);
 			resumeEntry.fileName = clientAssetFileName(manifest.entries.resume, manifest.base);
 			prerenderWakeEntry.fileName = manifest.entries.prerenderWake
 				? clientAssetFileName(manifest.entries.prerenderWake, manifest.base)
@@ -802,10 +807,6 @@ function routerConfigPlugin(
 			const isClientEnvironment = environment?.name
 				? environment.name === clientEnvironmentName
 				: environment?.config === clientEnvironmentConfig;
-			if (productionBuild && environment?.name === 'ssr')
-				recordServerEntry(serverBuild, options.dir, bundle, (id) =>
-					id.startsWith(`\0${SERVER_ENTRY_ID}`),
-				);
 			if (!productionBuild || !isClientEnvironment) return;
 			if (!pendingClientAssets) {
 				throw new Error(
@@ -840,7 +841,10 @@ function routerConfigPlugin(
 			);
 			routePreloads.resumeModules = resumeModules;
 			pendingClientAssets = { ...pendingClientAssets, resumeModules };
-			await writeClientAssetsManifest(clientOutDir, pendingClientAssets);
+			handOnClientBuildFact(
+				MARKLESS_ROUTER_CLIENT_ASSETS_MANIFEST,
+				await writeClientAssetsManifest(clientOutDir, pendingClientAssets),
+			);
 		},
 	};
 }
@@ -876,9 +880,9 @@ function createNitroConfig(
 	root = '.',
 	serverWatchIgnored: readonly WatchIgnorePattern[] = [],
 	isBuild = false,
-	serverBuild: ServerBuildState = serverBuildState(),
 	compressedAssets: CompressedAssetsState = compressedAssetsState(),
 	pageServerHandlers: PageServerHandlersState = pageServerHandlersState(),
+	cloudflare: CloudflareState = cloudflareState(),
 ): NonNullable<UserConfig['nitro']> {
 	const scanDirs = Array.isArray(nitroConfig?.scanDirs)
 		? nitroConfig.scanDirs.filter((dir): dir is string => typeof dir === 'string')
@@ -897,7 +901,6 @@ function createNitroConfig(
 			// In dev Nitro answers 404 for every address under these that its folders lack, which hides the app's own files there.
 			...(isBuild
 				? [
-						{ baseURL: '/assets', dir: join(root, 'dist/assets') },
 						{
 							baseURL: '/assets',
 							dir: join(root, 'node_modules/.nitro/vite/services/ssr/assets'),
@@ -921,15 +924,18 @@ function createNitroConfig(
 				nitroConfig?.compressPublicAssets !== undefined,
 				compressedAssets,
 			),
-			cloudflareModule({
-				autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
-			}),
+			cloudflareModule(
+				{
+					autoSubfolderIndex: nitroConfig?.prerender?.autoSubfolderIndex !== undefined,
+				},
+				cloudflare,
+			),
 			...(isBuild ? [buildFileCacheModule()] : []),
 			pageServerHandlersModule(pageServerHandlers),
 			...(isBuild
 				? [
 						missingBuildFilesModule(),
-						prerenderRendererModule(serverBuild, [MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR]),
+						prerenderedFilesModule([MARKLESS_BUILD_PREFIX, LINK_BRIDGE_DIR]),
 					]
 				: [devServerModulesModule()]),
 		],
@@ -1006,7 +1012,7 @@ function withRouterNitroPlugins(
 
 	return {
 		...configObject,
-		plugins: [routerNitroImportsPlugin(VITE_PLUGIN_FILE), ...extraPlugins, ...plugins],
+		plugins: [...extraPlugins, ...plugins],
 	};
 }
 
