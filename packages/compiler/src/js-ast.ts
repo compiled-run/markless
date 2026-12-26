@@ -231,6 +231,11 @@ export function resetParseCache(): void {
 	parseCacheMisses = 0;
 }
 
+export function forgetParsedSource(source: string): void {
+	parseCacheSize -= parseCache.get(source)?.size ?? 0;
+	parseCache.delete(source);
+}
+
 /** Test-only. Deep-freezes every shared tree, so a pass that mutates one throws here instead of leaking into the next compile of the same source. */
 export function setParseTreeFreezing(enabled: boolean): void {
 	freezeParsedTrees = enabled;

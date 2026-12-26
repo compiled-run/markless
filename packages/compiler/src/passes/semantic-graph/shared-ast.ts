@@ -33,6 +33,11 @@ export function ownedProgram(owner: object, source: string, filename: string): P
 	return ast;
 }
 
+type SourceMemo<Value> = {
+	(filename: string, source: string, compute: () => Value): Value;
+	forget(source: string): void;
+};
+
 /**
  * A memo for a function whose whole answer is determined by `(filename, source)`.
  * Only plain data may be memoized through it — the entries outlive the compile
@@ -42,13 +47,11 @@ export function ownedProgram(owner: object, source: string, filename: string): P
  * Bounded, least-recently-used first out: a build compiles each module under
  * several query variants, far apart in time.
  */
-export function createSourceMemo<Value>(
-	limit = 4,
-): (filename: string, source: string, compute: () => Value) => Value {
+export function createSourceMemo<Value>(limit = 4): SourceMemo<Value> {
 	// Keyed by the source string itself, whose hash the engine caches on it: a joined key was rebuilt and rehashed per call.
 	const entries = new Map<string, Map<string, Value>>();
 	let size = 0;
-	return (filename, source, compute) => {
+	const memo = (filename: string, source: string, compute: () => Value) => {
 		const byFile = entries.get(source);
 		if (byFile?.has(filename)) {
 			entries.delete(source);
@@ -69,6 +72,11 @@ export function createSourceMemo<Value>(
 		}
 		return value;
 	};
+	memo.forget = (source: string) => {
+		size -= entries.get(source)?.size ?? 0;
+		entries.delete(source);
+	};
+	return memo;
 }
 
 const moduleSemanticsMemo = createSourceMemo<ModuleSemantics>(256);
@@ -78,6 +86,10 @@ export function moduleSemantics(source: string, filename: string): ModuleSemanti
 	return moduleSemanticsMemo(filename, source, () =>
 		analyzeModule(source, parserLanguageFor(filename)),
 	);
+}
+
+export function forgetModuleSemantics(source: string): void {
+	moduleSemanticsMemo.forget(source);
 }
 
 export type ModuleBinding = ModuleSemantics['bindings'][number];

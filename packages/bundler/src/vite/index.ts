@@ -51,7 +51,7 @@ import {
 	runtimeFunctionSpecifiers,
 } from '../optimized-deps.ts';
 import { RESUME_ENTRY_SPECIFIER, STORAGE_FREE_RESUME_ENTRY_SPECIFIER } from '../source-module.ts';
-import { createMarklessRolldownPlugin } from '../rolldown.ts';
+import { createMarklessRolldownPlugin, forgetReplacedSource } from '../rolldown.ts';
 import {
 	isCompilerStatefulModuleId,
 	sharedReachedRenderDataRequest,
@@ -1036,6 +1036,7 @@ async function repeatsAcceptedTsrxSource(
 		accepted.timestamp !== ctx.timestamp
 	)
 		return true;
+	for (const replaced of accepted?.sources ?? []) if (replaced !== source) forgetReplacedSource(replaced);
 	acceptedSources.set(ctx.file, { sources: [source], timestamp: ctx.timestamp });
 	return false;
 }
