@@ -33,9 +33,11 @@ jobs:
         runs-on: ${{ github.event_name == 'merge_group' && (contains(format(' {0} ', vars.MERGE_QUEUE_RUNNER_JOBS), ' agent-files ') && vars.MERGE_QUEUE_RUNNER || vars.MERGE_QUEUE_LINUX_RUNNER) || 'ubuntu-26.04' }}
         timeout-minutes: 10
         steps:
+            # Two commits: the source rules check compares with the merge's first parent.
             - uses: actions/checkout@v4
               with:
                   persist-credentials: false
+                  fetch-depth: 2
 
             - uses: pnpm/action-setup@v4
               with:
@@ -69,6 +71,15 @@ jobs:
             # "No library-specific code in the framework" in .ruler/AGENTS.md, checked on package manifests and the yuku project graph.
             - name: Check that production packages know no library
               run: node scripts/ci/library-neutral.mjs
+
+            # "No dependence on Node" and "Strict types" in .ruler/AGENTS.md: no changed file may have more than at the base.
+            - name: Check that packages/*/src gains no Node use and no loose types
+              env:
+                  # Not set in the commit hook and ci:local, where the script finds the base itself.
+                  BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+              run: |
+                  if [ "${BASE:-HEAD^1}" != 'HEAD^1' ]; then git fetch --no-tags --depth=1 origin "$BASE"; fi
+                  node scripts/ci/source-rules.mjs ${BASE:+--base "$BASE"}
 
             # Markless files end in .tsui and its parser and tools are @markless packages, checked on paths, manifests and the yuku project graph.
             - name: Check that no .tsrx file and no @tsrx package is left
