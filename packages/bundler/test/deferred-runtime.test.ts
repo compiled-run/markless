@@ -190,13 +190,13 @@ test('a deferred pack and the facade in front of it are both lazy, and no preloa
 
 test('pack planning reads only modules an entry reaches, never one a link step merely loaded', () => {
 	const graph: Record<string, { isEntry?: boolean; static?: string[]; dynamic?: string[] }> = {
-		'/app/page.tsrx?markless-route': {
+		'/app/page.tsui?markless-route': {
 			isEntry: true,
-			static: ['/app/card.tsrx?markless-symbols'],
+			static: ['/app/card.tsui?markless-symbols'],
 		},
-		'/app/card.tsrx?markless-symbols': { dynamic: ['virtual:markless:resolver:card'] },
+		'/app/card.tsui?markless-symbols': { dynamic: ['virtual:markless:resolver:card'] },
 		'virtual:markless:resolver:card': {},
-		'/app/card.tsrx': { static: ['virtual:markless:payload:card'] },
+		'/app/card.tsui': { static: ['virtual:markless:payload:card'] },
 		'virtual:markless:payload:card': {},
 	};
 	const ids = entryReachableModuleIds({
@@ -213,8 +213,8 @@ test('pack planning reads only modules an entry reaches, never one a link step m
 		},
 	});
 	expect(ids).toEqual([
-		'/app/page.tsrx?markless-route',
-		'/app/card.tsrx?markless-symbols',
+		'/app/page.tsui?markless-route',
+		'/app/card.tsui?markless-symbols',
 		'virtual:markless:resolver:card',
 	]);
 });

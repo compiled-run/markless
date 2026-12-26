@@ -113,7 +113,7 @@ async function renderHtml(filename: string, source: string): Promise<string> {
 }
 
 test('two sibling @for loops binding the same name declare it once', async () => {
-	const page = await compilePage('src/Board.tsrx', siblingLoopsSource);
+	const page = await compilePage('src/Board.tsui', siblingLoopsSource);
 	const ssr = page.publicRenderModule?.ssrModuleSource ?? '';
 
 	// One declaration per shared row reader, not one per loop.
@@ -124,7 +124,7 @@ test('two sibling @for loops binding the same name declare it once', async () =>
 });
 
 test('two sibling @for loops binding the same name render their own items', async () => {
-	const html = await renderHtml('src/Board.tsrx', siblingLoopsSource);
+	const html = await renderHtml('src/Board.tsui', siblingLoopsSource);
 
 	expect(html).toContain('<li data-side="left">Left one</li>');
 	expect(html).toContain('<li data-side="left">Left two</li>');
@@ -134,7 +134,7 @@ test('two sibling @for loops binding the same name render their own items', asyn
 });
 
 test('nested @for loops binding the same name render each depth its own item', async () => {
-	const html = await renderHtml('src/Tree.tsrx', nestedLoopsSource);
+	const html = await renderHtml('src/Tree.tsui', nestedLoopsSource);
 
 	expect(html).toContain('<span class="group">Group one</span>');
 	expect(html).toContain('<span class="group">Group two</span>');
@@ -143,7 +143,7 @@ test('nested @for loops binding the same name render each depth its own item', a
 });
 
 test("a name that is one loop's item and another loop's index is refused loudly", async () => {
-	const page = await compilePage('src/Clash.tsrx', itemVersusIndexSource);
+	const page = await compilePage('src/Clash.tsui', itemVersusIndexSource);
 	const conflict = collectTsrxModuleDiagnostics(page).find(
 		(diagnostic) => diagnostic.code === 'MARKLESS_REPEAT_BINDING_NAME_CONFLICT',
 	);
@@ -151,13 +151,13 @@ test("a name that is one loop's item and another loop's index is refused loudly"
 	expect(conflict?.severity).toBe('error');
 	expect(conflict?.message).toContain('"i"');
 	// The span points at the loop that redefines the name, so both are findable.
-	expect(conflict?.primarySpan?.filename).toBe('src/Clash.tsrx');
+	expect(conflict?.primarySpan?.filename).toBe('src/Clash.tsui');
 	expect(typeof conflict?.primarySpan?.start).toBe('number');
 });
 
 test("a destructured name that is another loop's index is refused loudly", async () => {
 	const page = await compilePage(
-		'src/Pairs.tsrx',
+		'src/Pairs.tsui',
 		`import { state } from '@markless/core';
 export default function Pairs() @{
 	let pairs = state<[string, string[]][]>([['a', ['x']]]);
@@ -203,7 +203,7 @@ export default function Seconds() @{
 }`;
 
 test('an item in one component and an index in another may share a name', async () => {
-	const html = await renderHtml('src/Spread.tsrx', itemVersusIndexAcrossComponentsSource);
+	const html = await renderHtml('src/Spread.tsui', itemVersusIndexAcrossComponentsSource);
 
 	expect(html).toContain('First');
 	expect(html).toMatch(/<li data-at="0"[^>]*>Second<\/li>/);

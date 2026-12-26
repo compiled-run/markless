@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderServerHTML, renderStream } from '../src/index.ts';
 import { resetService } from './async-catch-text/service.ts';
-import { CatchRows } from './imported-row-capture/catch-rows.tsrx';
-import { LateCatchRows } from './imported-row-capture/late-catch-rows.tsrx';
-import { LateList } from './imported-row-capture/late-list.tsrx';
-import { ImportedPage } from './imported-row-capture/imported-page.tsrx';
-import { List } from './imported-row-capture/list.tsrx';
-import { SoloPage } from './imported-row-capture/solo-page.tsrx';
-import { TrimmedList } from './imported-row-capture/trimmed-list.tsrx';
-import { TrimmedPage } from './imported-row-capture/trimmed-page.tsrx';
+import { CatchRows } from './imported-row-capture/catch-rows.tsui';
+import { LateCatchRows } from './imported-row-capture/late-catch-rows.tsui';
+import { LateList } from './imported-row-capture/late-list.tsui';
+import { ImportedPage } from './imported-row-capture/imported-page.tsui';
+import { List } from './imported-row-capture/list.tsui';
+import { SoloPage } from './imported-row-capture/solo-page.tsui';
+import { TrimmedList } from './imported-row-capture/trimmed-list.tsui';
+import { TrimmedPage } from './imported-row-capture/trimmed-page.tsui';
 
 // A row component's props reach its text whichever module places it in a keyed @for, and whether its row streams in.
 const pages = [

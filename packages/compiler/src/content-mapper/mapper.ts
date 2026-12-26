@@ -10,8 +10,8 @@ import type {
 } from './protocol.ts';
 import { toSpanMappings } from './span-mappings.ts';
 
-// TypeScript prints a code as `TSRX771000`; `77` marks the ones a connector reports.
-const DIAGNOSTIC_SOURCE = 'TSRX';
+// TypeScript prints a code as `TSUI771000`; `77` marks the ones a connector reports.
+const DIAGNOSTIC_SOURCE = 'TSUI';
 const COMPILE_ERROR = 771000;
 const USAGE_ERROR = 771001;
 const INVALID_OPTIONS = 771003;

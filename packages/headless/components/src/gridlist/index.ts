@@ -8,7 +8,7 @@ export {
 	GridListRoot as root,
 	gridlistState,
 	gridlistState as state,
-} from './gridlist.tsrx';
+} from './gridlist.tsui';
 export type {
 	GridListItemContentProps,
 	GridListItemIndicatorProps,

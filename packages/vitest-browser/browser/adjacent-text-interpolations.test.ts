@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Adjacent from './fixtures/adjacent-text-interpolations.tsrx';
-import Counter from './fixtures/adjacent-text-counter.tsrx';
+import Adjacent from './fixtures/adjacent-text-interpolations.tsui';
+import Counter from './fixtures/adjacent-text-counter.tsui';
 
 // Interpolations that render into one text node must keep every constant part when
 // one reactive part changes, not collapse to the changed value alone.

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import LocalPage from './local-helper-page.tsrx';
+import LocalPage from './local-helper-page.tsui';
 
 afterEach(cleanup);
 

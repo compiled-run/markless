@@ -13,7 +13,7 @@ const component = (revision: number) =>
 test('a dev server remembers one version of a component, however often it is saved', async () => {
 	const root = await realpath(await mkdtemp(join(tmpdir(), 'markless-old-source-')));
 	onTestFinished(() => rm(root, { force: true, recursive: true }));
-	const file = join(root, 'word.tsrx');
+	const file = join(root, 'word.tsui');
 	await writeFile(file, component(0));
 	clearCompileCache();
 	resetParseCache();
@@ -27,7 +27,7 @@ test('a dev server remembers one version of a component, however often it is sav
 	onTestFinished(() => server.close());
 	const { client } = server.environments;
 	const served = async (revision: number) => {
-		await client.transformRequest('/word.tsrx');
+		await client.transformRequest('/word.tsui');
 		const [code] = [...client.moduleGraph.idToModuleMap.values()].flatMap(
 			({ transformResult }) => transformResult?.code ?? [],
 		);

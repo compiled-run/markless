@@ -1,8 +1,8 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import RunnerFigure from '../../components/figures/testing/runner-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import RunnerFigure from '../../components/figures/testing/runner-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -17,7 +17,7 @@ import RunnerFigure from '../../components/figures/testing/runner-figure.tsrx';
 import { render } from '@markless/vitest-browser';
 import { expect, test } from 'vite-plus/test';
 import { page } from 'vite-plus/test/browser';
-import TodoItem from './TodoItem.tsrx';
+import TodoItem from './TodoItem.tsui';
 
 test('a click marks it done', async () => {
 	await render(TodoItem);
@@ -43,7 +43,7 @@ A *browser test* runs in Chromium, so a click runs your real handler. Press **Ru
 This is the `TodoItem` the test clicks. Change it, and watch the result:
 
 <Code steps={[{ label: 'Rename the item to `Buy bread`.', shows: 'Buy bread: to do' }, { label: 'Start it done.', source: 'state(true)' }]}>
-```tsrx title="TodoItem.tsrx"
+```tsrx title="TodoItem.tsui"
 import { state } from '@markless/core';
 
 export default function TodoItem() @{
@@ -100,7 +100,7 @@ Put both files in `src/`, and run `npx vp test run --config vitest.config.ts`.
 If your app renders its pages on a server, use `renderSSR(TodoItem)` instead of `render`. It renders the component to HTML on the test server and puts that HTML in the page, and your test clicks the same button.
 
 - `testSSR()` must come before `markless()` in the config. Without it, `renderSSR()` throws `was not transformed`.
-- Write `renderSSR(TodoItem)` by name, with a component from its own `.tsrx` file and no props. A helper that gets `renderSSR` passed in as a value skips the rewrite and throws.
+- Write `renderSSR(TodoItem)` by name, with a component from its own `.tsui` file and no props. A helper that gets `renderSSR` passed in as a value skips the rewrite and throws.
 
 ## Test an API route without a server
 
@@ -143,6 +143,6 @@ export default defineConfig({
 });
 ```
 
-- A module in `server/`, a [loader](/router/data#keep-the-database-on-the-server) that reads `import.meta.env.SSR`, and a `.tsrx` component are imported the same way. Tests run as server code, so the loader takes its server half.
+- A module in `server/`, a [loader](/router/data#keep-the-database-on-the-server) that reads `import.meta.env.SSR`, and a `.tsui` component are imported the same way. Tests run as server code, so the loader takes its server half.
 
 [Diagnostics](/tooling/diagnostics) reads what Markless says when something fails to build.

@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { releasePackages } from '../../../scripts/release/release-packages.mjs';
+import { RELEASED_ELSEWHERE, releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
 import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
@@ -224,28 +224,28 @@ async function expectFirstInstallNote(install: Run): Promise<void> {
 }
 
 async function expectLintReadsPages(manager: Manager, app: string): Promise<void> {
-	const probe = join(app, 'pages/probe.tsrx');
+	const probe = join(app, 'pages/probe.tsui');
 	await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
 	const lint = await run(manager, ['run', 'lint'], app);
 	expect(lint.status, lint.output).not.toBe(0);
-	expect(lint.output).toContain('probe.tsrx');
+	expect(lint.output).toContain('probe.tsui');
 	expect(lint.output).toContain('no-debugger');
 	await rm(probe);
 }
 
 async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): Promise<void> {
 	const files = {
-		'pages/probe-badge.tsrx':
+		'pages/probe-badge.tsui':
 			'export function Badge({ label }: { label: string }) @{\n\t<b>{label}</b>\n}\n',
-		'pages/probe.tsrx':
-			"import { Badge } from './probe-badge.tsrx';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
+		'pages/probe.tsui':
+			"import { Badge } from './probe-badge.tsui';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
 	};
 	for (const [file, text] of Object.entries(files)) await writeFile(join(app, file), text);
 	const typecheck = await run(manager, ['run', 'typecheck'], app);
 	for (const file of Object.keys(files)) await rm(join(app, file));
 	expect(typecheck.status, typecheck.output).not.toBe(0);
 	expect(typecheck.output).toContain(
-		"pages/probe.tsrx(4,9): error TS2322: Type 'number' is not assignable to type 'string'.",
+		"pages/probe.tsui(4,9): error TS2322: Type 'number' is not assignable to type 'string'.",
 	);
 }
 
@@ -268,7 +268,7 @@ test.skipIf(!enabled).concurrent.each(visits)(
 	'%s: a new %s app installs, installs again, takes another package and passes every script',
 	async (manager, starter) => {
 		const { app, install } = await create(manager, starter, join(root, 'apps', manager));
-		// The app's `check` type-checks its .tsrx markup, whose types must come from a package the app lists.
+		// The app's `check` type-checks its .tsui markup, whose types must come from a package the app lists.
 		expect(existsSync(join(app, 'node_modules/@markless/typescript-plugin'))).toBe(false);
 		if (manager === 'pnpm') await expectCleanPnpmInstall(starter, app, install);
 
@@ -372,10 +372,21 @@ test.skipIf(!enabled)(
 		await cp(packed, source, { recursive: true, verbatimSymlinks: true });
 		const installed = await readdir(join(source, 'node_modules/@markless'));
 		const dirs = new Map(releasePackages().map((entry) => [entry.name, entry.packageDir]));
-		for (const name of installed) {
-			const link = join(source, 'node_modules/@markless', name);
+		// The parser, the linter and their per-platform packages have no source in this repository.
+		const fromNpm = new Set<string>(RELEASED_ELSEWHERE);
+		for (const name of RELEASED_ELSEWHERE) {
+			const manifest = await readFile(join(source, 'node_modules', name, 'package.json'), 'utf8');
+			const { optionalDependencies = {} } = JSON.parse(manifest);
+			for (const platform of Object.keys(optionalDependencies)) fromNpm.add(platform);
+		}
+		for (const folder of installed) {
+			const name = `@markless/${folder}`;
+			if (fromNpm.has(name)) continue;
+			const packageDir = dirs.get(name);
+			if (!packageDir) throw new Error(`${name} is installed but is not a release package`);
+			const link = join(source, 'node_modules/@markless', folder);
 			await rm(link, { recursive: true });
-			await symlink(dirs.get(`@markless/${name}`)!, link, 'dir');
+			await symlink(packageDir, link, 'dir');
 		}
 		await Promise.all(
 			[packed, source].map((app) =>

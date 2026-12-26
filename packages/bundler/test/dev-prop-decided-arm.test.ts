@@ -61,7 +61,7 @@ export function NoteBlock({ open }: { readonly open: boolean }) @{
 // `open` is what a component in a row passes, `item` what a @for row passes.
 const page = (open: string, item = 'true') => `
 import { state } from '@markless/core';
-import { NoteBlock } from './block.tsrx';
+import { NoteBlock } from './block.tsui';
 
 function Row({ id }: { readonly id: number }) @{
 	let note = state(false);
@@ -94,8 +94,8 @@ async function startFixture(open: string, item?: string, source = block) {
 	const src = join(fixtureRoot, 'src');
 	await mkdir(src, { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
-	await writeFile(join(src, 'block.tsrx'), source);
-	const entry = join(src, 'root.tsrx');
+	await writeFile(join(src, 'block.tsui'), source);
+	const entry = join(src, 'root.tsui');
 	await writeFile(entry, page(open, item));
 	vi.stubEnv('MARKLESS_PRERENDER', '1');
 	const server = await createServer({
@@ -125,14 +125,14 @@ function devErrors(send: ReturnType<typeof vi.spyOn>) {
 }
 
 const refusal =
-	/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*block\.tsrx:\d+:\d+: <NoteBlock>: this @if \(open\) cannot be rebuilt when open changes because <Frame> has to run to produce its content\. Its test reads the prop `open`, and <App> in .*root\.tsrx passes it `item\.open`, which changes\./;
+	/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*block\.tsui:\d+:\d+: <NoteBlock>: this @if \(open\) cannot be rebuilt when open changes because <Frame> has to run to produce its content\. Its test reads the prop `open`, and <App> in .*root\.tsui passes it `item\.open`, which changes\./;
 
 test('a caller that passes state renders in dev, served and in the client', async () => {
 	const { send, render, server } = await startFixture('note');
 
 	expect(await render()).toContain('data-closed');
 	expect(devErrors(send)).toEqual([]);
-	await expect(server.environments.client.transformRequest('/src/root.tsrx')).resolves.toBeTruthy();
+	await expect(server.environments.client.transformRequest('/src/root.tsui')).resolves.toBeTruthy();
 });
 
 test('a caller that passes its own row item renders in dev, served and in the client', async () => {
@@ -140,7 +140,7 @@ test('a caller that passes its own row item renders in dev, served and in the cl
 
 	expect(await render()).toContain('data-note');
 	expect(devErrors(send)).toEqual([]);
-	await expect(server.environments.client.transformRequest('/src/root.tsrx')).resolves.toBeTruthy();
+	await expect(server.environments.client.transformRequest('/src/root.tsui')).resolves.toBeTruthy();
 });
 
 test('the dev server refuses an @if no flip can draw once a caller changes it, served and in the client, with the build message', async () => {
@@ -153,7 +153,7 @@ test('the dev server refuses an @if no flip can draw once a caller changes it, s
 	expect(reported?.diagnostics[0]?.code).toBe('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
 	expect(reported?.diagnostics[0]?.message).toMatch(refusal);
 
-	await expect(server.environments.client.transformRequest('/src/root.tsrx')).rejects.toThrow(refusal);
+	await expect(server.environments.client.transformRequest('/src/root.tsui')).rejects.toThrow(refusal);
 });
 
 test('a caller that passes only a fixed value renders in dev', async () => {
@@ -163,7 +163,7 @@ test('a caller that passes only a fixed value renders in dev', async () => {
 	expect(html).toContain('data-note');
 	expect(html).not.toContain('MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED');
 	expect(devErrors(send)).toEqual([]);
-	await expect(server.environments.client.transformRequest('/src/root.tsrx')).resolves.toBeTruthy();
+	await expect(server.environments.client.transformRequest('/src/root.tsui')).resolves.toBeTruthy();
 });
 
 test('an edit that makes the caller pass a value that changes is refused on the next render, and its revert renders', async () => {

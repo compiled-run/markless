@@ -6,7 +6,7 @@ type Run = (context: Record<string, unknown>) => unknown;
 /** The handler a page's button gets, run on an event: what it told `heard`. */
 async function pressed(declaration: string, handler: string, markup = (on: string) => `<button onClick={${on}}>press</button>`) {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 
 const PREFIX = 'pressed ';
@@ -54,7 +54,7 @@ test('its body reads the names of the module, whatever the component calls its o
 
 test('a component given one through a name of its own body calls it', async () => {
 	const { semanticGraph } = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 let open = 0;
 function say(event: Event) { open += 1; }

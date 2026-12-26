@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import InputPage from './ahq-input.tsrx';
-import CurrentTargetPage from './ahq-current-target.tsrx';
-import Page from './ahq-page.tsrx';
+import InputPage from './ahq-input.tsui';
+import CurrentTargetPage from './ahq-current-target.tsui';
+import Page from './ahq-page.tsui';
 
 afterEach(cleanup);
 

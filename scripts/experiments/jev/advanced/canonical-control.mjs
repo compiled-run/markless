@@ -9,7 +9,7 @@ for(let repeat=0;repeat<3;repeat++)for(const mode of ['routed_ssr','direct_csr']
   const {render}=await import(core),{App}=await import(app);
   document.body.replaceChildren();const target=document.createElement('div');document.body.appendChild(target);
   await render(App,{target});
- },{core:`/@fs${resolve('packages/core/src/index.ts')}`,app:`/@fs${resolve('scripts/experiments/jev/advanced/app/components/todos.tsrx')}`});
+ },{core:`/@fs${resolve('packages/core/src/index.ts')}`,app:`/@fs${resolve('scripts/experiments/jev/advanced/app/components/todos.tsui')}`});
  await page.locator('.new-todo').fill('One');await page.locator('.new-todo').press('Enter');await page.locator('.todo-list li').waitFor();
  await page.locator('.todo-list .toggle').click();await sleep(1500);
  const individual=(await observe(page)).todos,nativeChecked=await page.locator('.todo-list .toggle').isChecked();

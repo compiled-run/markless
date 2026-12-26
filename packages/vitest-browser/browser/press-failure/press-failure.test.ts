@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
 import { click, frames, text } from '../hold-after-save/support.ts';
-import JobPage from './job-page.tsrx';
+import JobPage from './job-page.tsui';
 import { installServer, resetServer, server } from './server.ts';
 
 // A press's failure opens @catch, and another press's reload that changes what the block shows does not close it.

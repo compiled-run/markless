@@ -1,5 +1,5 @@
 import { render } from '@markless/core';
-import App from './root.tsrx';
+import App from './root.tsui';
 
 const app = document.querySelector('#app');
 if (!app) {

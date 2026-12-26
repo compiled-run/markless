@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ImportedChildFlip from './imported-child-flip.tsrx';
-import ServedChildSwitch from './served-child-switch.tsrx';
-import StatefulChildToggle from './stateful-child-toggle.tsrx';
+import ImportedChildFlip from './imported-child-flip.tsui';
+import ServedChildSwitch from './served-child-switch.tsui';
+import StatefulChildToggle from './stateful-child-toggle.tsui';
 
 // An @if inside a @try arm whose branch holds a component that has to run flips only its own range.
 

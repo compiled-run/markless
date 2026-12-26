@@ -15,7 +15,7 @@ function codes(result: Awaited<ReturnType<typeof compile>>) {
 
 test('a handle passed through two components binds on the host the innermost one renders', async () => {
 	const result = await compile(
-		'src/Form.tsrx',
+		'src/Form.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -43,7 +43,7 @@ export default function Page() @{
 // the binding component rendered as the row of a keyed list one level up.
 test('an array handle passed to a list component reaches the rows it renders', async () => {
 	const result = await compile(
-		'src/Jobs.tsrx',
+		'src/Jobs.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -68,7 +68,7 @@ export default function Board() @{
 
 test('a prop no component of the file passes a handle is refused with where the handle must be bound', async () => {
 	const result = await compile(
-		'src/Leaf.tsrx',
+		'src/Leaf.tsui',
 		`
 export function Leaf({ target }) @{ <button el={target}>Save</button> }
 `,
@@ -84,7 +84,7 @@ export function Leaf({ target }) @{ <button el={target}>Save</button> }
 
 test('two callers that pass different handles through the same prop are refused, not merged', async () => {
 	const result = await compile(
-		'src/Two.tsrx',
+		'src/Two.tsui',
 		`
 import { element } from '@markless/core';
 

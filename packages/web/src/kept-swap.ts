@@ -2,9 +2,9 @@
 import {
 	decodePayloadScriptsWithVersion,
 	type EncodedPayloadScripts,
-} from '../../serializer/src/protocol-client.ts';
-import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
-import { setDataField } from '../../serializer/src/value-own-field.ts';
+} from '../../serializer/src/protocol/client.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol/constants.ts';
+import { setDataField } from '../../serializer/src/value/own-field.ts';
 import { marklessInstancePath } from './fns/instance-scope.ts';
 import { bindDefinitions, cloneValue, moduleHref, sameValue } from './fns/shared-instances.ts';
 import { readPayloadScriptsFromDocument } from './payload-document-common.ts';

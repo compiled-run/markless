@@ -1,0 +1,10 @@
+import { Link } from '@markless/router';
+import { Tasks } from '../lib/tasks.tsui';
+
+export default function NextPage() @{
+	<main>
+		<h1 data-title>{'Next'}</h1>
+		<Tasks />
+		<Link href="/tasks" data-go>other</Link>
+	</main>
+}

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import CrossFileProps from './fixtures/cross-file-props.tsrx';
+import CrossFileProps from './fixtures/cross-file-props.tsui';
 
 // A value handed to a component from another module keeps following the state it
 // came from.

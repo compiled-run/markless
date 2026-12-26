@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/text-in-escalated-arm.tsrx';
+import App from './fixtures/text-in-escalated-arm.tsui';
 
 // Page markup inside an @if arm that also holds a stateful component: the arm
 // re-renders as a whole on flip, and the page's own text and handlers there

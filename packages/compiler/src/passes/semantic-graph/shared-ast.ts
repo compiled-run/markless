@@ -8,7 +8,7 @@ import {
 	type Program,
 } from '../../js-ast.ts';
 
-/** Scopes, bindings and references for one TSRX module, as the analyzer reports them. */
+/** Scopes, bindings and references for one TSUI module, as the analyzer reports them. */
 export type ModuleSemantics = AnalyzedModule;
 import type { FunctionNode } from '../../ast/nodes.ts';
 

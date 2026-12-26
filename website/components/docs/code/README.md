@@ -3,7 +3,7 @@
 ## The editor
 
 Each file is a server-rendered `<textarea readonly>` over the build's highlighted `<pre>`, both in
-one grid cell (`../code-files.tsrx`): the `<pre>` sets the size, the textarea is transparent text
+one grid cell (`../code-files.tsui`): the `<pre>` sets the size, the textarea is transparent text
 with a visible caret, and the pane around both scrolls. A reader's first point at or focus into the
 block calls `bootCodeBlock` (`session.ts`), the one entry point every trigger uses. It wires the
 header's Run again, Reset, line numbers, edit and full screen buttons, loads the
@@ -22,7 +22,7 @@ problem list under the result jumps to the line with `setSelectionRange`.
 
 ## The compiler
 
-`<Code>` (`../code.tsrx`) compiles the reader's edits in the browser. A docs page has one
+`<Code>` (`../code.tsui`) compiles the reader's edits in the browser. A docs page has one
 compile worker (`compile-worker.ts`), started by the first block that boots and shared by every
 block on the page. Each request names its block: the worker keeps only each block's newest edit,
 compiles the block that edited most recently first, and places each block's files in their own
@@ -32,15 +32,15 @@ edit sends its starter as a warm-up: the worker runs warm-ups only when no block
 waiting, drops a block's warm-up once that block sends an edit, and the hidden frame links and
 renders the result so the first real edit finds it ready. The worker runs `compile.ts`, which drives the Markless bundler's own resolve,
 load and transform hooks (`bundle-host.ts`) over the block's files and the package source they import, so a component
-from another `.tsrx` file or from `@markless/ui` links exactly as in an app build.
+from another `.tsui` file or from `@markless/ui` links exactly as in an app build.
 
 Compiles are incremental, the way a dev server's are. Each block keeps one compiler
 (`createBlockCompiler`) for its whole life: one bundler state, one dev graph, one build id, and
 each module's last build with what it was built from (its loaded text, the resolves its hooks
 asked for, the text of every file they resolved or watched, and the code of every module they
 loaded). Before a compile, each edited file goes through the bundler's own dev invalidation
-(`invalidateEditedGeneratedModules` for an edited `.tsrx`, `invalidateAllGeneratedModules` for
-the `.tsrx` files importing any other edited file), and the modules it names are rebuilt. A
+(`invalidateEditedGeneratedModules` for an edited `.tsui`, `invalidateAllGeneratedModules` for
+the `.tsui` files importing any other edited file), and the modules it names are rebuilt. A
 module whose recorded inputs all read the same again returns its last code without running the
 transform hook. A compile that fails leaves nothing half-built: the builds it started finish
 first, and the files whose transform threw are invalidated before the next compile.
@@ -54,9 +54,9 @@ result shows at once. A build error shows only once the reader has stopped typin
 `ERROR_PAUSE_MS` (`session.ts`), and the last good result stays up meanwhile.
 `incremental.test.ts` holds every `<Code>` block on the site to this: after each edit in a fixed
 sequence, the incremental output must equal a cold build's, module for module.
-A block may hold several `.tsrx` files. The engine runs the first `.tsrx` in the `files` it is
-given; `tooling/code-blocks.ts` puts the page's entry there (the first `.tsrx` fence, or the one
-`<Code entry="name.tsrx">` names) and writes every file beside the generated block module, so
+A block may hold several `.tsui` files. The engine runs the first `.tsui` in the `files` it is
+given; `tooling/code-blocks.ts` puts the page's entry there (the first `.tsui` fence, or the one
+`<Code entry="name.tsui">` names) and writes every file beside the generated block module, so
 the site build prerenders the entry with its relative imports resolved.
 Every block keeps its own result frame. The session reports compile errors itself and posts the
 compiled modules to the frame (`code:modules`); `frame.ts` links every module to a Blob URL,
@@ -77,11 +77,11 @@ issue), and a block has no routes or server: it runs one component tree in the f
 
 The bundler's hooks import `node:fs`, `node:url` and `vite`, so `tooling/code-client.ts`
 swaps each in the worker's bundle for `source-fs.ts` and `bundler-shims.ts`. The compiler's
-parser, analyzer and printer, `@tsrx/yuku`, and its CSS parser, `yuku-css`, are WebAssembly
+parser, analyzer and printer, `@markless/yuku`, and its CSS parser, `yuku-css`, are WebAssembly
 builds that run in the worker unchanged.
 
-The TSRX parser ships as its own file, `assets/yuku-tsrx-<hash>.wasm`, not as base64 inside the
-worker's JavaScript. For the worker builds only, `codeParserCore()` points `@tsrx/yuku`'s core and
+The TSUI parser ships as its own file, `assets/yuku-tsui-<hash>.wasm`, not as base64 inside the
+worker's JavaScript. For the worker builds only, `codeParserCore()` points `@markless/yuku`'s core and
 yuku's default core at `parser-wasm.ts`, which starts `WebAssembly.compileStreaming(fetch(url))` as
 the worker's code runs. Both workers (this one and the compiler explorer's) download the same
 file, and a page with a block prefetches it next to the worker. The worker has no top-level

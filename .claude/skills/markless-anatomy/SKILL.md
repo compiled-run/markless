@@ -189,7 +189,7 @@ These came from failures while building State. Walkthrough in `references/walkth
 
 - **Geometry in plain `.ts`, frozen to `*.art.ts`.** The compiler rejects computed geometry as
   component props, so the scene builder (`wired.ts`) returns plain data and the test writes it to
-  `wired.art.ts` with `toMatchFileSnapshot`. The `.tsrx` imports only `art`. The browser never
+  `wired.art.ts` with `toMatchFileSnapshot`. The `.tsui` imports only `art`. The browser never
   computes geometry. Refresh after a geometry change from `website/` with
   `pnpm test run components/figures -u`, then read the diff.
 - **Deterministic seeds.** Every random stroke takes a fixed seed; the test asserts two runs of
@@ -201,7 +201,7 @@ These came from failures while building State. Walkthrough in `references/walkth
 - **No keyed `@for` over a computed list.** It broke resume with
   `MARKLESS_MDX_RENDER_DATA_ROOT_MISSING`. Loop over frozen art, and pick per-value pieces with
   `computed()` indexing into that art.
-- **TSRX types reject SVG filter and pattern attributes, `href` and `dy`.** Texture is real
+- **TSUI types reject SVG filter and pattern attributes, `href` and `dy`.** Texture is real
   strokes, not filters or patterns.
 - **Motion is CSS driven by state.** A `beat` state flips between `odd` and `even`, which swaps
   between two identical copies of each keyframe so every press restarts the animations.
@@ -216,9 +216,9 @@ These came from failures while building State. Walkthrough in `references/walkth
 | `website/components/figures/state/ink.ts` | The ink renderer: `stroke`, `outline`, `line`, `hatch`, `wash`, `pool`, `hull`, `clipTo`, `seeded`. Reusable as is. |
 | `website/components/figures/state/wired.ts` | The scene builder: camera, sheet with curl, page contents, jar, beans, cords, clips, strikes, margin note. Its patterns (`sheetAt`, `sheetMatrix`, `cord`, `crocodile`, `shadowOnDesk`) are the kit for the next figure. |
 | `website/components/figures/state/model.ts` | The values, the press, the tour and the spoken sentence. |
-| `website/components/figures/state/state-anatomy.tsrx` | Markup, state, CSS motion, tour and accessibility. |
+| `website/components/figures/state/state-anatomy.tsui` | Markup, state, CSS motion, tour and accessibility. |
 | `website/components/figures/state/wired.test.ts` | Model and page pins, determinism, and the freeze. |
-| `website/components/figures/kit/` | The isometric port. Only `iso-kit.ts` (perspective projection) and `lathe.ts` (vector maths) are used by State; the drawing parts (`draw.tsrx`, gears, tubes, audit, motion, sketch, proof) are unused. |
+| `website/components/figures/kit/` | The isometric port. Only `iso-kit.ts` (perspective projection) and `lathe.ts` (vector maths) are used by State; the drawing parts (`draw.tsui`, gears, tubes, audit, motion, sketch, proof) are unused. |
 
 When the second figure is built, move `ink.ts`, the reusable parts of `wired.ts` and the two kit
 helpers into a shared folder such as `website/components/figures/ink/`, and leave each page's

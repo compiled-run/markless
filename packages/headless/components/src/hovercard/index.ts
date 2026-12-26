@@ -4,7 +4,7 @@ export {
 	HovercardTrigger as trigger,
 	hovercardState,
 	hovercardState as state,
-} from './hovercard.tsrx';
+} from './hovercard.tsui';
 export type {
 	HovercardContentProps,
 	HovercardRootProps,

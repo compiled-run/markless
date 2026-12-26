@@ -25,7 +25,7 @@ export default function Page() @{
 
 async function view() {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source,
 		symbols: [],
 	});
@@ -61,7 +61,7 @@ test('the element arm keeps its own host-bound update', async () => {
 
 test('a module with no arm-scoped read carries no content reads', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Plain.tsrx',
+		filename: 'src/Plain.tsui',
 		source: `import { state } from '@markless/core';
 
 export default function Plain() @{

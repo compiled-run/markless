@@ -5,7 +5,7 @@ export {
 	OtpRoot as root,
 	otpState,
 	otpState as state,
-} from './otp.tsrx';
+} from './otp.tsui';
 export type {
 	OtpFieldProps,
 	OtpItemIndicatorProps,

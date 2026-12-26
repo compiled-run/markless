@@ -1,0 +1,7 @@
+import List from './List.tsui';
+
+export default function Shell() @{
+	<article>
+		<List />
+	</article>
+}
