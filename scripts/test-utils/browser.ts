@@ -1,8 +1,5 @@
 import { chromium, type Browser, type BrowserType, type LaunchOptions } from '@playwright/test';
-import { BROWSER_BROKER_ENV, type BrowserLease, type BrowserRequest } from './browser-broker.ts';
-
-/** How long `close()` waits for a shared browser that answers nothing before it disconnects from it. */
-export const CONTEXT_CLOSE_GRACE_MS = 2_000;
+import { BROWSER_BROKER_ENV, closeWithPages, type BrowserLease, type BrowserRequest } from './browser-broker.ts';
 
 /**
  * Opens a browser for one test file or test. Under a run with the browser broker, it connects to
@@ -27,17 +24,7 @@ export async function launchBrowser(
 			await release();
 			throw error;
 		});
-		const disconnect = browser.close.bind(browser);
-		browser.close = async (options) => {
-			// Disconnecting alone returns while the pages still run and send requests.
-			let grace: ReturnType<typeof setTimeout> | undefined;
-			await Promise.race([
-				Promise.allSettled(browser.contexts().map((context) => context.close())),
-				new Promise<void>((done) => (grace = setTimeout(done, CONTEXT_CLOSE_GRACE_MS))),
-			]);
-			clearTimeout(grace);
-			await disconnect(options).finally(release);
-		};
+		closeWithPages(browser, release);
 		return browser;
 	}
 	const server = await type.launchServer(options);

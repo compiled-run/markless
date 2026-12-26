@@ -1,13 +1,13 @@
-import type { BrowserType } from '@playwright/test';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
 	BROWSER_BROKER_ENV,
+	CONTEXT_CLOSE_GRACE_MS,
+	closeWithPages,
 	startBrowserBroker,
 	type BrowserLease,
 	type BrowserRequest,
 	type LaunchServer,
 } from './browser-broker.ts';
-import { CONTEXT_CLOSE_GRACE_MS, launchBrowser } from './browser.ts';
 
 const IDLE_MS = 1_000;
 
@@ -117,14 +117,15 @@ test('releasing a lease twice, or one never given, is refused', async () => {
 	expect((await release('never-given')).status).toBe(500);
 });
 
-const sharedWith = (steps: string[], ...closing: Array<() => Promise<void>>) =>
-	launchBrowser({
-		name: () => 'chromium',
-		connect: async () => ({
-			contexts: () => closing.map((close) => ({ close })),
-			close: async () => void steps.push('disconnected'),
-		}),
-	} as unknown as BrowserType);
+const sharedWith = async (steps: string[], ...closing: Array<() => Promise<void>>) => {
+	const { lease: id } = await lease();
+	const browser = {
+		contexts: () => closing.map((close) => ({ close })),
+		close: async () => void steps.push('disconnected'),
+	};
+	closeWithPages(browser, () => release(id));
+	return browser;
+};
 const browserIsFree = async () => {
 	vi.advanceTimersByTime(IDLE_MS);
 	await settle();
