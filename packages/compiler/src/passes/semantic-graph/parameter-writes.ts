@@ -19,6 +19,7 @@ import {
 	type ModuleBinding as Binding,
 	type ModuleSemantics,
 } from './shared-ast.ts';
+import { changingMethods, classOfBinding } from './state-class-instance.ts';
 import {
 	COPYING_METHODS,
 	ELEMENT_CALLBACK_METHODS,
@@ -129,7 +130,7 @@ export function isReadingGlobalCallName(name: string): boolean {
 	return READING_GLOBAL_CALLS.has(name);
 }
 
-/** The write facts of every function a plain module exports, read from its source alone. */
+/** The write facts of every function and class a plain module exports, read from its source alone. */
 export function analyzeModuleFunctionWrites(input: {
 	readonly filename: string;
 	readonly source: string;
@@ -146,10 +147,17 @@ export function analyzeModuleFunctionWrites(input: {
 	for (const exported of module.exports) {
 		if (exported.kind !== 'named' || exported.typeOnly || !exported.name || !exported.local)
 			continue;
-		const facts = analysis.ofBinding(exported.local);
+		const facts = analysis.ofBinding(exported.local) ?? classWrites(exported.local, module);
 		if (facts) writes[exported.name] = facts;
 	}
 	return writes;
+}
+
+function classWrites(binding: Binding, module: ModuleSemantics): FunctionParameterWrites | null {
+	const declaration = classOfBinding(binding, module);
+	return declaration
+		? { parameters: [], rest: WHOLE_ASSUMED, changingMethods: changingMethods(declaration, module) }
+		: null;
 }
 
 /** Write facts for functions declared in one analyzed module, memoized per function. */

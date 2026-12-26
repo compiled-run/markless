@@ -1640,6 +1640,8 @@ export type FunctionParameterWrites = {
 	readonly parameters: ReadonlyArray<ReadonlyArray<ParameterWrite>>;
 	/** Every argument from `parameters.length` on, when the last parameter is a rest parameter. */
 	readonly rest?: ReadonlyArray<ParameterWrite>;
+	/** Set only for a class: the methods that change the instance they are called on. */
+	readonly changingMethods?: ReadonlyArray<string>;
 };
 
 export type ModuleFunctionWrites = Readonly<Record<string, FunctionParameterWrites>>;
@@ -2576,7 +2578,7 @@ export type SemanticGraphArtifact = {
 	/** Graph reads behind each component-body local a @for row value names, followed through helper definitions. */
 	readonly rowLocalReads?: ReadonlyArray<SemanticRowLocalReads>;
 	readonly stateWrites: ReadonlyArray<SemanticStateWrite>;
-	/** Imported modules whose function write facts this compile was not given. */
+	/** Imported modules whose functions and classes this compile was not told about. */
 	readonly importedFunctionWriteRequests?: ReadonlyArray<string>;
 	readonly asyncBoundaries: ReadonlyArray<{
 		readonly id: string;
