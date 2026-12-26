@@ -1,7 +1,8 @@
 import { connect } from 'node:net';
 import { reportClientBuildProgress } from '../../../src/vite/separate-client-build.ts';
 
-reportClientBuildProgress(20);
+// Idle is under 1% of the interval, and a report itself costs about 0.3 ms: reporting every 20 ms, an idle child looks busy.
+reportClientBuildProgress(process.argv[2] === 'stall' ? 250 : 20);
 if (process.argv[2] === 'busy') {
 	const until = performance.now() + 1_000;
 	while (performance.now() < until) {
