@@ -46,6 +46,7 @@ export function marklessInstancePath(prefix: string | undefined): string {
 }
 
 const ROW_SEGMENT = /r:[^:]*:/g;
+const LAST_ROW = /r:[^:]*:((?:[cpm]\d+:)*)$/;
 
 // Restates protocolRowSegment for the reason INSTANCE_PATH restates the grammar.
 export function marklessRowSegment(key: unknown): string {
@@ -987,15 +988,10 @@ function marklessWidgetRootPathThroughRows(
 ): string {
 	// A root above the first row is the row-free walk's to answer: it also sees any deeper root the row hid.
 	const rowStart = instancePath.search(ROW_SEGMENT);
-	let found = widgetRootPathFor(graphNodeId, instancePath, registry, rowStart);
-	if (found !== undefined || rowStart < 0) return found ?? '';
-	const rows = [...instancePath.matchAll(ROW_SEGMENT)];
-	while (found === undefined && rows.length) {
-		const { index, 0: row } = rows.pop()!;
-		instancePath = instancePath.slice(0, index) + instancePath.slice(index + row.length);
-		found = widgetRootPathFor(graphNodeId, instancePath, registry, rows.length ? rowStart : 0);
-	}
-	return found ?? '';
+	return (
+		widgetRootPathFor(graphNodeId, instancePath, registry, rowStart) ??
+		(rowStart < 0 ? '' : marklessWidgetRootPathThroughRows(graphNodeId, instancePath.replace(LAST_ROW, '$1'), registry))
+	);
 }
 
 /**
@@ -1042,12 +1038,11 @@ function widgetRootPathFor(
 	registry: MarklessWidgetRegistry,
 	floor = 0,
 ): string | undefined {
-	const widgetRootPaths = registry.rootPaths;
-	if (widgetRootPaths.size === 0) return undefined;
+	if (!registry.rootPaths.size) return undefined;
 	for (let end = instancePath.length; end > floor; end--) {
 		if (instancePath[end - 1] !== ':') continue;
 		const prefix = instancePath.slice(0, end);
-		const rootPath = byDefinition(graphNodeId, (key) => widgetRootPaths.get(prefix + key));
+		const rootPath = byDefinition(graphNodeId, (key) => registry.rootPaths.get(prefix + key));
 		if (rootPath !== undefined) return rootPath;
 	}
 	return undefined;
