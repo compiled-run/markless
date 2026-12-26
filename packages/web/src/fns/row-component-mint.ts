@@ -1793,7 +1793,8 @@ async function deserializeGraphValue(payload: SerializedGraphPayload): Promise<u
  * carries that child's prefix on every host it declares, and the record's
  * `parentHostNodeId` is the same host spelled in page space. A projected repeat
  * is the exception: its parent host belongs to the CHILD it renders into, and
- * `ownerHostNodeId` is the owner-space host that question has to be asked of.
+ * `ownerHostNodeId` is the owner-space host that question has to be asked of. An
+ * owner whose root is that child has no host at all; the repeat's id still names it.
  */
 function ownerIdPrefix(
 	surface: PrerenderDataSurface,
@@ -1806,7 +1807,7 @@ function ownerIdPrefix(
 		if (hostNodeId.length <= longest.length) continue;
 		if (ownerHost.endsWith(hostNodeId)) longest = hostNodeId;
 	}
-	return longest ? ownerHost.slice(0, -longest.length) : '';
+	return longest ? ownerHost.slice(0, -longest.length) : (instanceScopeModule?.marklessInstancePath(repeat.id) ?? '');
 }
 
 export function parseRowNodes(

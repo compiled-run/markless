@@ -72,17 +72,22 @@ function remember(fileName: string, code: string, result: ParsedChunk): void {
 	cachedEntries++;
 }
 
-export function parseChunkCode(fileName: string, code: string): ParsedChunk {
-	const cached = parsedFor(fileName).get(code);
-	if (cached) return cached;
+// Uncached, for text that is read once.
+export function parseModule(code: string, fileName = UNNAMED_CHUNK): ParsedChunk {
 	const file = parse(code, { path: fileName, analyze: true });
-	const result: ParsedChunk = {
+	return {
 		file,
 		errors: file.diagnostics.filter(({ severity }) => severity === 'error'),
 		get program() {
 			return file.program;
 		},
 	};
+}
+
+export function parseChunkCode(fileName: string, code: string): ParsedChunk {
+	const cached = parsedFor(fileName).get(code);
+	if (cached) return cached;
+	const result = parseModule(code, fileName);
 	if (admits(fileName, code)) remember(fileName, code, result);
 	return result;
 }

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-const parses = vi.hoisted(() => ({ count: 0, records: 0 }));
+const parses = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@markless/yuku/yuku', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@markless/yuku/yuku')>();
 	return {
@@ -8,17 +8,6 @@ vi.mock('@markless/yuku/yuku', async (importOriginal) => {
 		parse: (...args: Parameters<typeof actual.parse>) => {
 			parses.count++;
 			return actual.parse(...args);
-		},
-	};
-});
-
-vi.mock('rolldown/utils', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('rolldown/utils')>();
-	return {
-		...actual,
-		parseSync: (...args: Parameters<typeof actual.parseSync>) => {
-			parses.records++;
-			return actual.parseSync(...args);
 		},
 	};
 });
@@ -50,8 +39,8 @@ test.each([
 	[`import "a";\nexport { x } from "b";\nexport * from "c";\nconst y = 1;`, ['a', 'b', 'c']],
 	[`export const z = 2;\nimport { q } from "d";`, ['d']],
 ])('module specifier scan parses one text once', (code, expected) => {
-	const before = parses.records;
+	const before = parses.count;
 	expect(moduleSpecifiers(code)).toEqual(expected);
 	expect(moduleSpecifiers(code)).toEqual(expected);
-	expect(parses.records - before).toBe(1);
+	expect(parses.count - before).toBe(1);
 });

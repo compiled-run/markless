@@ -32,7 +32,7 @@ import {
 import { repeatRowBindsName } from './collect-repeat.ts';
 import { callsSharedInstanceMethod, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { getFrameworkApiForCall } from './imports.ts';
-import { stateClassInstanceAt } from './state-class-instance.ts';
+import { assignedInstanceMethodCall, stateClassInstanceAt } from './state-class-instance.ts';
 import type {
 	FunctionParameterWrites,
 	ParameterWrite,
@@ -365,7 +365,10 @@ function refuseStateClassMethodCall(
 	state: WalkState,
 ): boolean {
 	if (callee.computed) return false;
-	const held = stateClassInstanceAt(unwrapChainExpression(callee.object), state);
+	const receiver = unwrapChainExpression(callee.object);
+	const held =
+		stateClassInstanceAt(receiver, state) ??
+		assignedInstanceMethodCall(receiver, memberKey(callee), state);
 	if (!held) return false;
 	let reported = reportedClassMethodCalls.get(state);
 	if (!reported) reportedClassMethodCalls.set(state, (reported = new WeakSet()));

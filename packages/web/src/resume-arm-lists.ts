@@ -40,7 +40,7 @@ export async function wireArmLists(
 	const collections = new Map<string, ReadonlyArray<unknown>>();
 	for (const record of repeats ? records : []) {
 		const items = record.collectionPath.reduce(
-			(value: unknown, key) => (value as Record<string, unknown> | undefined)?.[key],
+			(value: unknown, key): unknown => Reflect.get(Object(value), key),
 			branch.armComputed?.find((each) => each.graphNodeId === record.collectionGraphNodeId)?.directValue,
 		);
 		if (Array.isArray(items)) collections.set(record.id, items);

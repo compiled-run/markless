@@ -1343,20 +1343,21 @@ function marklessSsrComposedView(
 		{ locators, events, domUpdates, behaviors, elementHandles, keyedRepeats },
 		idPrefix,
 	);
+	const composedView: SsrViewDraft = {
+		...view,
+		locators,
+		events,
+		domUpdates,
+		keyedRepeats,
+		behaviors,
+		elementHandles,
+		branches: composedBranches,
+		asyncBoundaries: armizedBoundaries,
+		...(Object.keys(asyncRunners).length > 0 ? { asyncRunners } : {}),
+	};
 	return {
-		view: {
-			...view,
-			locators,
-			events,
-			domUpdates,
-			keyedRepeats,
-			behaviors,
-			elementHandles,
-			branches: composedBranches,
-			asyncBoundaries: armizedBoundaries,
-			...(Object.keys(asyncRunners).length > 0 ? { asyncRunners } : {}),
-			// The drafts are complete here: from now on this is the view the page is served.
-		} as unknown as ProtocolViewPayload,
+		// The drafts are complete here: from now on this is the view the page is served.
+		view: composedView as SsrViewDraft & ProtocolViewPayload,
 		elementCount: structure.elementCount,
 		externalSymbolIds: [...externalSymbolIds],
 	};

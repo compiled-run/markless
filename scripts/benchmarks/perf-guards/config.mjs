@@ -9,12 +9,15 @@ export const GUARD_DIR = join(ROOT_DIR, 'scripts/benchmarks/perf-guards');
 export const ANCHORS_PATH = join(GUARD_DIR, 'anchors.json');
 export const BENCH_APP_DIR = join(ROOT_DIR, 'demos/interaction-benchmark/apps/markless');
 export const WEBSITE_DIR = join(ROOT_DIR, 'website');
+export const MDX_APP_DIR = join(ROOT_DIR, 'packages/router/fixtures/router');
 export const RUNNER_DIR = join(ROOT_DIR, 'demos/interaction-benchmark/runner');
 
-const [benchPort, docsPort] = (process.env.MARKLESS_PERF_GUARD_PORTS ?? '4221,4222')
+const [benchPort, docsPort, mdxPort = docsPort + 1] = (
+	process.env.MARKLESS_PERF_GUARD_PORTS ?? '4221,4222'
+)
 	.split(',')
 	.map(Number);
-export const PORTS = { bench: benchPort, docs: docsPort };
+export const PORTS = { bench: benchPort, docs: docsPort, mdx: mdxPort };
 
 // Constrained-profile cost model fitted by the interaction-benchmark granularity sweep.
 export const COST_MODEL = {
@@ -77,6 +80,12 @@ export const SITES = {
 		routes: [siteBase, `${siteBase}concepts/state`, `${siteBase}ui/accordion`],
 		// The build's list of what a <Code> block downloads before a reader opens it; G16 weighs it apart from the page's own code.
 		playgroundPrefetch: CODE_PREFETCH_FILE,
+	},
+	// Every docs page loads the page runtime for its navbar; this page has one counter, so runtime code that lands early shows.
+	mdx: {
+		label: 'small app with an MDX page',
+		base: '/',
+		routes: ['/docs/getting-started'],
 	},
 };
 

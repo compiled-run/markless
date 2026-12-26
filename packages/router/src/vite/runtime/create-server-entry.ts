@@ -189,6 +189,8 @@ export interface ServerEntryOptions {
 	readonly fragmentNavigationSource?: string;
 	// The half of fragment navigation the bridge loads on the first link intent or at idle, minified the same way.
 	readonly fragmentNavigationRunSource?: string;
+	// The swap module's state shape, read by the plugin outside the bundle so the server never bundles the swap module.
+	readonly fragmentStateShape?: number;
 	// The viewport tier, a file of its own the run half loads only when the app or a link asks for links in view.
 	readonly fragmentNavigationViewportSource?: string;
 	// fetchFilesAtIdle, minified by the build; dev writes its own source.
@@ -246,6 +248,7 @@ export type LinkBridgeOptions = Pick<
 	| 'fragmentEntryImports'
 	| 'fragmentNavigationSource'
 	| 'fragmentNavigationRunSource'
+	| 'fragmentStateShape'
 	| 'fragmentNavigationViewportSource'
 	| 'routeFileIds'
 > & {
@@ -267,6 +270,7 @@ function fragmentBridgeFor(
 				entryImports: options.fragmentEntryImports ?? [],
 				source: options.fragmentNavigationSource ?? startFragmentNavigation.toString(),
 				runSource: options.fragmentNavigationRunSource ?? runFragmentNavigation.toString(),
+				stateShape: options.fragmentStateShape ?? 0,
 				viewportSource:
 					options.fragmentNavigationViewportSource ?? watchViewport.toString(),
 				prefetch: prefetchPolicy(options.prefetch),
@@ -1575,6 +1579,7 @@ interface FragmentBridge {
 	readonly entry: string;
 	readonly source: string;
 	readonly runSource: string;
+	readonly stateShape: number;
 	readonly viewportSource: string;
 	readonly entryImports: readonly string[];
 	readonly prefetch: PrefetchPolicy;
@@ -1634,6 +1639,7 @@ function fragmentConfig(
 		retireProperty: CONTAINER_RETIRE_PROPERTY,
 		handlingProperty: CONTAINER_HANDLING_PROPERTY,
 		reaskProperty: CONTAINER_REASK_PROPERTY,
+		stateShape: fragment.stateShape,
 		editedProperty: EDITED_FIELDS,
 		savesProperty: PAGE_SAVES,
 		builtAttribute: LINK_BRIDGE_BUILT_ATTRIBUTE,
