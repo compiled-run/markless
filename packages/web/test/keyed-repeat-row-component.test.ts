@@ -400,7 +400,7 @@ test('a row that leaves ends the subscriptions inside it and looks at no other r
 	for (const id of ['d', 'd:inner']) host.subscribed!(id);
 	looked.length = 0;
 
-	mint.releaseRows(rows as never, new Set([rows.get('a'), rows.get('c')]) as never);
+	mint.releaseRows([...rows.values()] as never, new Set([rows.get('a'), rows.get('c')]) as never);
 
 	expect(released).toEqual(['b', 'b:inner', 'd', 'd:inner']);
 	expect(looked).toEqual(['b', 'b:inner', 'd', 'd:inner']);

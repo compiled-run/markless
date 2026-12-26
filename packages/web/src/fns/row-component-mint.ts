@@ -106,6 +106,7 @@ export type RowComponentMintHost = {
 	readonly hostSubscriptionReleases?: Map<string, ReadonlyArray<() => void>>;
 	/** Told each host the page subscribes for, once a list of components runs. */
 	subscribed?: (hostNodeId: string) => void;
+	endInside?: (node: ResumeDomNode) => void;
 };
 
 export type MintedRow = {
@@ -138,22 +139,30 @@ type Uncommitted = {
 	release?: (committed: boolean) => void;
 };
 
-// Which hosts each element is subscribed for, so a row that leaves looks at no other row's.
-const subscribedIds = new WeakMap<RowComponentMintHost, WeakMap<ResumeDomElement, Set<string>>>();
-
-function indexSubscriptions(host: RowComponentMintHost): void {
-	const ids = new WeakMap<ResumeDomElement, Set<string>>();
-	subscribedIds.set(host, ids);
+// Ends the subscriptions inside a node, found by element so a row that leaves looks at no other row's.
+function subscriptionEnder(host: RowComponentMintHost): (node: ResumeDomNode) => void {
+	const releases = host.hostSubscriptionReleases,
+		elements = host.elementsByHostId,
+		ids = new WeakMap<object, Set<string>>();
 	host.subscribed = (hostNodeId) => {
-		const element = host.elementsByHostId?.get(hostNodeId);
+		const element = elements?.get(hostNodeId);
 		if (element) ids.set(element, (ids.get(element) ?? new Set()).add(hostNodeId));
 	};
-	for (const hostNodeId of host.hostSubscriptionReleases!.keys()) host.subscribed(hostNodeId);
+	releases?.forEach((_, hostNodeId) => host.subscribed!(hostNodeId));
+	const end = (node: ResumeDomNode): void => {
+		for (const hostNodeId of ids.get(node) ?? [])
+			if (elements!.get(hostNodeId) === node) {
+				releases!.get(hostNodeId)?.forEach((release) => release());
+				releases!.delete(hostNodeId);
+			}
+		for (const child of (node as ResumeDomElement).childNodes ?? []) end(child);
+	};
+	return end;
 }
 
 export type RowComponentMintApi = {
 	/** Ends every subscription inside the rows that leave; their handlers and handles stay for a dispatch still running in them. */
-	readonly releaseRows: (rows: ReadonlyMap<unknown, ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
+	readonly releaseRows: (rows: ReadonlyArray<ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
 	readonly focusPath: typeof focusPath;
@@ -253,21 +262,10 @@ export function marklessRowComponentMint(
 	// The page's render data ships in the page's own pack, so the first row build evaluates it, not the mint's load.
 	void Promise.resolve(loadEvaluator()).catch(() => undefined);
 	void Promise.resolve(loadInstanceScope()).catch(() => undefined);
-	if (host?.hostSubscriptionReleases && !host.subscribed) indexSubscriptions(host);
+	if (host) host.endInside ??= subscriptionEnder(host);
 	return {
 		releaseRows(rows, staying) {
-			const releaseInside = (node: ResumeDomNode): void => {
-				const element = node as ResumeDomElement;
-				for (const hostNodeId of subscribedIds.get(host!)!.get(element) ?? []) {
-					if (host!.elementsByHostId?.get(hostNodeId) !== element) continue;
-					for (const release of host!.hostSubscriptionReleases?.get(hostNodeId) ?? []) release();
-					host!.hostSubscriptionReleases?.delete(hostNodeId);
-				}
-				for (const child of element.childNodes ?? []) releaseInside(child);
-			};
-			if (!host || !subscribedIds.has(host)) return;
-			for (const row of rows.values())
-				if (!staying.has(row)) for (const node of row.nodeType === 1 ? [row] : rowRangeNodes(row)) releaseInside(node);
+			for (const row of rows) if (!staying.has(row)) (row.nodeType === 1 ? [row] : rowRangeNodes(row)).forEach((node) => host?.endInside?.(node));
 		},
 		renderEmptyArm,
 		servedEmptyArm,
