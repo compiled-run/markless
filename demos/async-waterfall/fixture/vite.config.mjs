@@ -15,7 +15,7 @@ export default defineConfig({
 		ssr: {
 			build: {
 				outDir: 'dist/ssr-symbol',
-				rolldownOptions: { input: fileURLToPath(new URL('./app.tsrx', import.meta.url)) },
+				rolldownOptions: { input: fileURLToPath(new URL('./app.tsui', import.meta.url)) },
 			},
 		},
 		ssrRender: {

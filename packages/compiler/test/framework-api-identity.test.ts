@@ -71,7 +71,7 @@ export function Counter() @{
 
 test('a local named state in another component does not shadow a bare state() call', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: outOfScopeShadowSource,
 	});
 
@@ -84,7 +84,7 @@ test('a local named state in another component does not shadow a bare state() ca
 
 test('a module-scope function named state still shadows a bare state() call', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: realShadowSource,
 	});
 
@@ -97,7 +97,7 @@ test('a module-scope function named state still shadows a bare state() call', as
 
 test('a callback parameter that shares the computed name is not a dependency cycle', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Cart.tsrx',
+		filename: 'src/Cart.tsui',
 		source: shadowingParameterSource,
 	});
 
@@ -111,7 +111,7 @@ test('a callback parameter that shares the computed name is not a dependency cyc
 
 test('a computed body that reads its own binding is still a dependency cycle', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Cart.tsrx',
+		filename: 'src/Cart.tsui',
 		source: realCycleSource,
 	});
 
@@ -126,7 +126,7 @@ test('a computed body that reads its own binding is still a dependency cycle', a
 
 test('aliased framework API imports still create graph bindings', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: aliasedImportSource,
 	});
 

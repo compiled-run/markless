@@ -2,7 +2,7 @@
 	"schemaVersion": 1,
 	"routes": [
 		{
-			"routeFile": "pages/404.tsrx",
+			"routeFile": "pages/404.tsui",
 			"fixtureUrls": [{ "id": "missing", "url": "/missing" }],
 			"apiContracts": [],
 			"actions": [],
@@ -108,7 +108,7 @@
 			]
 		},
 		{
-			"routeFile": "pages/harbor.tsrx",
+			"routeFile": "pages/harbor.tsui",
 			"fixtureUrls": [{ "id": "harbor", "url": "/harbor" }],
 			"apiContracts": [],
 			"actions": [
@@ -141,7 +141,7 @@
 			]
 		},
 		{
-			"routeFile": "pages/index.tsrx",
+			"routeFile": "pages/index.tsui",
 			"fixtureUrls": [{ "id": "home", "url": "/" }],
 			"apiContracts": [],
 			"actions": [

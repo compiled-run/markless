@@ -4,7 +4,7 @@ import { drawing } from './device.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/native-targets.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./device-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./device-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the native-targets figure', () => {
 	it('draws the same scene every time, with enough ink to read', () => {
@@ -31,7 +31,7 @@ describe('the native-targets figure', () => {
 	});
 
 	it('is on the Native targets page', () => {
-		expect(page).toContain("from '../../components/figures/native/device-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/native/device-anatomy.tsui';");
 	});
 });
 

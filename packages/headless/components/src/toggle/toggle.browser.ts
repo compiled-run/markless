@@ -1,17 +1,17 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import DisabledForm from './scenarios/disabled-form.tsrx';
-import ErrorBeforeTrigger from './scenarios/error-first.tsrx';
-import Invalid from './scenarios/invalid.tsrx';
-import NotificationsForm from './scenarios/notifications-form.tsrx';
-import SavedSettingsForm from './scenarios/saved-settings-form.tsrx';
-import SettingsList from './scenarios/settings-list.tsrx';
-import UnavailableOptions from './scenarios/unavailable-options.tsrx';
-import WithHelp from './scenarios/with-help.tsrx';
-import WithHelpAndError from './scenarios/with-help-and-error.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import DisabledForm from './scenarios/disabled-form.tsui';
+import ErrorBeforeTrigger from './scenarios/error-first.tsui';
+import Invalid from './scenarios/invalid.tsui';
+import NotificationsForm from './scenarios/notifications-form.tsui';
+import SavedSettingsForm from './scenarios/saved-settings-form.tsui';
+import SettingsList from './scenarios/settings-list.tsui';
+import UnavailableOptions from './scenarios/unavailable-options.tsui';
+import WithHelp from './scenarios/with-help.tsui';
+import WithHelpAndError from './scenarios/with-help-and-error.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 const Root = page.getByTestId('root');
 const Trigger = page.getByTestId('trigger');

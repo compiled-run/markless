@@ -3,4 +3,4 @@ export {
 	PanelItemContent as itemcontent,
 	PanelItemLabel as itemlabel,
 	PanelRoot as root,
-} from './panel.tsrx';
+} from './panel.tsui';

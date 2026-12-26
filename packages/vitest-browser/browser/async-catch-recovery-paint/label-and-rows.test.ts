@@ -2,8 +2,8 @@ import { afterEach, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { failNext } from './pages.ts';
-import TemplateLabel from './template-label.tsrx';
-import TwoHoleLabel from './two-hole-label.tsrx';
+import TemplateLabel from './template-label.tsui';
+import TwoHoleLabel from './two-hole-label.tsui';
 
 // A label and its rows, read from one async answer, paint together on a refresh and on recovery from @catch.
 

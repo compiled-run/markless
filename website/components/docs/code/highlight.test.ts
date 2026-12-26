@@ -44,10 +44,10 @@ function runsOf(markup: string): { text: string; style?: string }[] {
 
 // A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
 describe('browser highlighter', { timeout: 20_000 }, () => {
-	it('paints each line of a .tsrx file as the build does, and returns one entry per line', async () => {
-		const highlighter = await loadHighlighter(['counter.tsrx']);
-		const pane = await codePane({ name: 'counter.tsrx', code: counter });
-		const lines = highlighter.lines(pane.code, 'counter.tsrx');
+	it('paints each line of a .tsui file as the build does, and returns one entry per line', async () => {
+		const highlighter = await loadHighlighter(['counter.tsui']);
+		const pane = await codePane({ name: 'counter.tsui', code: counter });
+		const lines = highlighter.lines(pane.code, 'counter.tsui');
 		expect(lines).toHaveLength(pane.code.split('\n').length);
 		expect(lines.map((line) => painted(runsOf(line)))).toEqual(
 			pane.lines.map((line) => painted(line.runs)),

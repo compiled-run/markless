@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/compile-module.ts';
 
 const compile = (source: string) =>
 	compileTsrxModule({
-		filename: 'frameless-guard-return.tsrx',
+		filename: 'frameless-guard-return.tsui',
 		source,
 		symbols: [],
 	});
@@ -26,7 +26,7 @@ test('element-valued guard returns emit an actionable public-render error', asyn
 		passId: 'public-render-plan',
 		artifactKeys: ['publicRenderPlan'],
 		primarySpan: {
-			filename: 'frameless-guard-return.tsrx',
+			filename: 'frameless-guard-return.tsui',
 			start: returnStart,
 			end: returnStart + 'return <p>hidden</p>;'.length,
 		},

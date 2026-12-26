@@ -1,4 +1,4 @@
-// Editor-style hover docs for the TSRX tokens that appear in the site's code
+// Editor-style hover docs for the TSUI tokens that appear in the site's code
 // samples. Every sentence is written for a TypeScript developer who has not
 // used a UI framework before, and describes what Markless actually does.
 //
@@ -12,7 +12,7 @@ export type TokenDoc = {
 	readonly doc: string;
 };
 
-/** Tokens written with a leading `@`: the constructs built into TSRX. */
+/** Tokens written with a leading `@`: the constructs built into TSUI. */
 export const CONSTRUCT_DOCS: Readonly<Record<string, TokenDoc>> = {
 	'@{': {
 		kind: 'Component body',
@@ -100,7 +100,7 @@ export const IDENTIFIER_DOCS: Readonly<Record<string, TokenDoc>> = {
 	},
 	Html: {
 		kind: 'Document root',
-		doc: 'The root element of document.tsrx, which lets the router put the built asset tags and its pre-paint script in the head for you.',
+		doc: 'The root element of document.tsui, which lets the router put the built asset tags and its pre-paint script in the head for you.',
 	},
 	Link: {
 		kind: 'Route link',

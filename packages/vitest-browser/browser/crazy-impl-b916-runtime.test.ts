@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AsyncDetails from './fixtures/async-details.tsrx';
-import Counter from './fixtures/counter.tsrx';
-import DuplicateKeys from './fixtures/crazy-impl-b916-duplicate-keys.tsrx';
-import ReorderRows from './fixtures/crazy-impl-b916-reorder-rows.tsrx';
-import UndefinedRows from './fixtures/crazy-impl-b916-undefined-rows.tsrx';
-import RowsChoose from './fixtures/rows-choose.tsrx';
+import AsyncDetails from './fixtures/async-details.tsui';
+import Counter from './fixtures/counter.tsui';
+import DuplicateKeys from './fixtures/crazy-impl-b916-duplicate-keys.tsui';
+import ReorderRows from './fixtures/crazy-impl-b916-reorder-rows.tsui';
+import UndefinedRows from './fixtures/crazy-impl-b916-undefined-rows.tsui';
+import RowsChoose from './fixtures/rows-choose.tsui';
 
 afterEach(() => cleanup());
 

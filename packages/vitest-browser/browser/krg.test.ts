@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ComputedPage from './fixtures/krg-computed-page.tsrx';
-import HandlerPage from './fixtures/krg-handler-page.tsrx';
-import SiblingPage from './fixtures/krg-sibling-page.tsrx';
-import EmptyArmPage from './pages/krg-empty-arm-page.tsrx';
-import MintAttributePage from './pages/krg-mint-attribute-page.tsrx';
-import MintComputedPage from './pages/krg-mint-computed-page.tsrx';
-import MintPage from './pages/krg-mint-page.tsrx';
+import ComputedPage from './fixtures/krg-computed-page.tsui';
+import HandlerPage from './fixtures/krg-handler-page.tsui';
+import SiblingPage from './fixtures/krg-sibling-page.tsui';
+import EmptyArmPage from './pages/krg-empty-arm-page.tsui';
+import MintAttributePage from './pages/krg-mint-attribute-page.tsui';
+import MintComputedPage from './pages/krg-mint-computed-page.tsui';
+import MintPage from './pages/krg-mint-page.tsui';
 
 /**
  * Defect 84: a keyed `@for` does not follow its source.

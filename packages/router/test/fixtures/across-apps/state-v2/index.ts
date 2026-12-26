@@ -1,1 +1,1 @@
-export { cart } from './cart.tsrx';
+export { cart } from './cart.tsui';

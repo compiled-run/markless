@@ -1,5 +1,5 @@
-import type { ArrowFunctionExpression, CallExpression, Identifier, MemberExpression, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { ArrowFunctionExpression, CallExpression, Identifier, MemberExpression, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import {
 	asNodes,

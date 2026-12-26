@@ -10,19 +10,19 @@ import {
 	separatorAxis,
 	valueText,
 } from './resizable-math.ts';
-import Basic from './scenarios/basic.tsrx';
-import Collapsible from './scenarios/collapsible.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import MultiEmbed from './scenarios/multi-embed.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import FineStep from './scenarios/fine-step.tsrx';
-import Nested from './scenarios/nested.tsrx';
-import Rtl from './scenarios/rtl.tsrx';
-import Three from './scenarios/three.tsrx';
-import TwoGroups from './scenarios/two-groups.tsrx';
-import Unlabelled from './scenarios/unlabelled.tsrx';
-import Vertical from './scenarios/vertical.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Collapsible from './scenarios/collapsible.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import MultiEmbed from './scenarios/multi-embed.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import FineStep from './scenarios/fine-step.tsui';
+import Nested from './scenarios/nested.tsui';
+import Rtl from './scenarios/rtl.tsui';
+import Three from './scenarios/three.tsui';
+import TwoGroups from './scenarios/two-groups.tsui';
+import Unlabelled from './scenarios/unlabelled.tsui';
+import Vertical from './scenarios/vertical.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

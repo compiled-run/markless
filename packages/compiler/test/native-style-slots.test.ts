@@ -6,13 +6,13 @@ import { buildSemanticGraph } from '../src/passes/semantic-graph/index.ts';
 const analyze = (filename: string, source: string) =>
 	buildSemanticGraph({ filename, source, nativeFacts: NATIVE_FACT_COLLECTORS });
 
-/** The build of src/App.tsrx with other modules: `files` by name, resolved from `./name`. */
+/** The build of src/App.tsui with other modules: `files` by name, resolved from `./name`. */
 const build = async (source: string, files: Record<string, string> = {}) => {
 	const graphs = new Map<string, SemanticGraphArtifact>();
 	for (const [name, text] of Object.entries(files))
 		graphs.set(`src/${name}`, await analyze(`src/${name}`, text));
-	return createNativeViewPayload(await analyze('src/App.tsrx', source), {
-		readSource: (file) => (file === 'src/App.tsrx' ? source : files[file.replace('src/', '')]),
+	return createNativeViewPayload(await analyze('src/App.tsui', source), {
+		readSource: (file) => (file === 'src/App.tsui' ? source : files[file.replace('src/', '')]),
 		modules: { graphs, resolve: (specifier) => `src/${specifier.replace('./', '')}` },
 	});
 };

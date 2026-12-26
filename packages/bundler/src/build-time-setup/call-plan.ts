@@ -80,7 +80,7 @@ export async function planCall(
 	};
 }
 
-// What a `.tsrx` module exports is compiled for the page; a run executes plain modules only.
+// What a `.tsui` module exports is compiled for the page; a run executes plain modules only.
 function componentModuleRefusals(
 	reach: CallReachResult,
 	display: (path: string) => string,
@@ -89,7 +89,7 @@ function componentModuleRefusals(
 		.filter((module) => TSRX_SOURCE_FILE.test(module))
 		.map((module) => ({
 			basis: 'proven',
-			text: `reaches ${display(module)}, a .tsrx module, which the run does not compile`,
+			text: `reaches ${display(module)}, a .tsui module, which the run does not compile`,
 		}));
 }
 

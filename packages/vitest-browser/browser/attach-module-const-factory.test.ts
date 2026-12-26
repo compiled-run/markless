@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { Form } from './attach-module-const-factory/page.tsrx';
+import { Form } from './attach-module-const-factory/page.tsui';
 
 // An attach= value built by a factory the module keeps in a const runs, updates, and leaves the handlers working.
 afterEach(() => cleanup());

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import TogglePage from './conditionals-composed/toggle-page.tsrx';
+import TogglePage from './conditionals-composed/toggle-page.tsui';
 
 // A handler that reassigns a local `let` before writing it into state still writes the state.
 afterEach(() => cleanup());

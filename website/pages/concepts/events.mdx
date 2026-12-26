@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import KeycardAnatomy from '../../components/figures/events/keycard-anatomy.tsrx';
-import FormAnatomy from '../../components/figures/events/form-anatomy.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import KeycardAnatomy from '../../components/figures/events/keycard-anatomy.tsui';
+import FormAnatomy from '../../components/figures/events/form-anatomy.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import Sidebar from '../../components/docs/sidebar.tsrx';
 
 <Subtitle text="An event prop runs your handler when the browser fires one of its events, and hands it the real event object." terms="events" />
 
-```tsrx title="composer.tsrx"
+```tsrx title="composer.tsui"
 import { state } from '@markless/core';
 
 export default function Composer() @{
@@ -48,7 +48,7 @@ Press a key on the drawing, or type on your own keyboard.
 <KeycardAnatomy />
 
 <Code steps={[{ label: 'Type hello.', shows: '5 characters' }, { label: 'Under the count, add `<p>{draft.toUpperCase()}</p>`, and type again.', source: '{draft.toUpperCase()}' }]}>
-```tsrx title="composer.tsrx"
+```tsrx title="composer.tsui"
 import { state } from '@markless/core';
 
 export default function Composer() @{
@@ -73,7 +73,7 @@ export default function Composer() @{
 Wrap the call in an arrow function, `onClick={() => pick('red')}`, to pass a value. A function from the component body works as a handler too.
 
 <Code steps={[{ label: 'Press Blue.', shows: 'Picked: blue' }, { label: "Add a Green button that calls `pick('green')`.", source: "pick('green')" }]}>
-```tsrx title="colours.tsrx"
+```tsrx title="colours.tsui"
 import { state } from '@markless/core';
 
 export default function Colours() @{
@@ -100,7 +100,7 @@ export default function Colours() @{
 `event.key` is the key's name: `'Enter'`, `'Escape'`, `'a'`. `event.shiftKey` is true while Shift is held. Here Enter sends the message, and Escape empties the box.
 
 <Code steps={[{ label: 'Type hello and press Enter.', shows: 'Sent: hello' }, { label: "Add a Clear button that runs `sent = ''`.", source: "sent = ''" }, { label: "Make Shift+Enter not send: `event.key === 'Enter' && !event.shiftKey`.", source: '!event.shiftKey' }]}>
-```tsrx title="shortcuts.tsrx"
+```tsrx title="shortcuts.tsui"
 import { state } from '@markless/core';
 
 export default function Shortcuts() @{
@@ -131,7 +131,7 @@ A form's submit reloads the page, which throws away what was typed. Call `event.
 <FormAnatomy />
 
 <Code steps={[{ label: 'Type ada@example.com and press Join.', shows: 'ada@example.com' }, { label: 'Add `required` to the input, and press Join with the box empty. The browser stops the submit before your handler runs.', source: 'required' }]}>
-```tsrx title="signup.tsrx"
+```tsrx title="signup.tsui"
 import { state } from '@markless/core';
 
 export default function Signup() @{
@@ -166,7 +166,7 @@ There is no shortcut that ties a field to state. Set the value, and write it bac
 - **Radio:** `onChange`, and set the value that radio stands for.
 
 <Code steps={[{ label: 'Untick the box.', shows: 'off, Medium, 50' }, { label: 'Add `<option>Large</option>` to the select, and pick it.', source: '<option>Large</option>' }]}>
-```tsrx title="controls.tsrx"
+```tsrx title="controls.tsui"
 import { state } from '@markless/core';
 
 export default function Settings() @{
@@ -212,7 +212,7 @@ export default function Settings() @{
 `onPointerMove`, `onFocus`, `onBlur`, `onWheel`, `onDblClick` and the rest follow the same pattern: `on` plus the event name.
 
 <Code steps={[{ label: 'Move the pointer over the text.', rewrites: 1 }, { label: "Add `onPointerLeave` that writes `x = 0`.", source: 'onPointerLeave' }]}>
-```tsrx title="pad.tsrx"
+```tsrx title="pad.tsui"
 import { state } from '@markless/core';
 
 export default function Pad() @{

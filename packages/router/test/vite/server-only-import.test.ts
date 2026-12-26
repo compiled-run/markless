@@ -11,7 +11,7 @@ import { buildFixture } from '../support/fixture-build.ts';
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const FILES: Record<string, string> = {
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		'import { state } from "@markless/core";',
 		'import { loadNote } from "../notes/load.ts";',
 		'export default function Notes() @{',

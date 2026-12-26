@@ -1,8 +1,8 @@
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import EditorFigure from '../../components/figures/type-checking/editor-figure.tsrx';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import EditorFigure from '../../components/figures/type-checking/editor-figure.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,8 +13,8 @@ import EditorFigure from '../../components/figures/type-checking/editor-figure.t
 
 <Subtitle text="Type checking is TypeScript reading each component as you type, and marking every mistake on your line." terms="component" />
 
-```tsrx title="card.tsrx"
-import Avatar from './avatar.tsrx';
+```tsrx title="card.tsui"
+import Avatar from './avatar.tsui';
 
 export default function Card() @{
 	<article>
@@ -37,7 +37,7 @@ A *squiggle* is the red wavy line your editor draws under a mistake, with TypeSc
 
 ## The check catches real mistakes
 
-These are the messages TypeScript gives in a `.tsrx` file:
+These are the messages TypeScript gives in a `.tsui` file:
 
 - **A prop of the wrong type.** `<Avatar size="large" />` gets `Type 'string' is not assignable to type 'number'.`
 - **A misspelt name.** `{titel}`, when the state is called `title`, gets `Cannot find name 'titel'. Did you mean 'title'?`
@@ -48,14 +48,14 @@ These are the messages TypeScript gives in a `.tsrx` file:
 
 ## `npm run check` checks the whole app
 
-From the next Markless release, `npm run check` type-checks every `.tsrx` file too, so CI can run the same check on each pull request:
+From the next Markless release, `npm run check` type-checks every `.tsui` file too, so CI can run the same check on each pull request:
 
 ```text title="terminal"
 $ npm run check
 pass: All 8 files are correctly formatted (346ms, 18 threads)
 pass: Found no warnings or lint errors in 2 files (299ms, 18 threads)
-pages/card.tsrx(8,11): error TS2322: Type 'string' is not assignable to type 'number'.
-pages/card.tsrx(9,8): error TS2552: Cannot find name 'titel'. Did you mean 'title'?
+pages/card.tsui(8,11): error TS2322: Type 'string' is not assignable to type 'number'.
+pages/card.tsui(9,8): error TS2552: Cannot find name 'titel'. Did you mean 'title'?
 ```
 
 Each error gives the file, the line and the column. It exits with code 2 until you fix them, then prints only the two `pass` lines. `npm run build` still stops only on Markless errors, so a wrong prop builds.

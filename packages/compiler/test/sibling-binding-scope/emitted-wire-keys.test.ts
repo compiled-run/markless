@@ -71,7 +71,7 @@ function emitted(compiled: Awaited<ReturnType<typeof compileModule>>): string {
 }
 
 test('a name only one component declares keeps its unqualified wire key', async () => {
-	const compiled = await compileModule('src/Distinct.tsrx', DISTINCT);
+	const compiled = await compileModule('src/Distinct.tsui', DISTINCT);
 	const source = emitted(compiled);
 
 	expect(errorCodes(compiled)).toEqual([]);
@@ -87,7 +87,7 @@ test('a name only one component declares keeps its unqualified wire key', async 
 });
 
 test('a name two sibling parts both declare is qualified by its declaring component', async () => {
-	const compiled = await compileModule('src/Siblings.tsrx', SIBLINGS);
+	const compiled = await compileModule('src/Siblings.tsui', SIBLINGS);
 	const source = emitted(compiled);
 
 	expect(errorCodes(compiled)).toEqual([]);
@@ -103,8 +103,8 @@ test('a name two sibling parts both declare is qualified by its declaring compon
 });
 
 test('two compiles of the same sibling module emit the same bytes', async () => {
-	const first = await compileModule('src/Siblings.tsrx', SIBLINGS);
-	const second = await compileModule('src/Siblings.tsrx', SIBLINGS);
+	const first = await compileModule('src/Siblings.tsui', SIBLINGS);
+	const second = await compileModule('src/Siblings.tsui', SIBLINGS);
 
 	expect(emitted(second)).toBe(emitted(first));
 });

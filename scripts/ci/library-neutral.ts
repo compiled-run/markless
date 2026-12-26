@@ -1,6 +1,6 @@
 // Finds production package code that names a third-party library, from package manifests and the yuku project graph's import, export and literal facts.
 import { matchesGlob } from 'node:path';
-import { walk } from 'yuku';
+import { walk } from '@markless/yuku/yuku';
 import type { ProjectGraph } from '../../packages/analyzer/test-support/project-graph.ts';
 
 export type DeniedLibraries = {

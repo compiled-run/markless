@@ -1,5 +1,5 @@
-import type { CallExpression, ChainExpression, MemberExpression, Node } from 'yuku';
-import { is, type Wrapper } from 'yuku/utils';
+import type { CallExpression, ChainExpression, MemberExpression, Node } from '@markless/yuku/yuku';
+import { is, type Wrapper } from '@markless/yuku/yuku/utils';
 import {
 	isFunctionExpressionNode,
 	isFunctionNode,

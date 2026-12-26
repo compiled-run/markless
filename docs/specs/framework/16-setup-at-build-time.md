@@ -19,7 +19,7 @@ top-level `const` values of the same module that hold plain data no statement wr
 decided on its own: a large setup split into smaller calls gets each part stored or declined by its own cost.
 
 - The framework's own calls (`state`, `computed`, ...) are compiled, never candidates.
-- In a `.tsrx` module a call is a candidate where the compiler places what component code becomes: a component's body,
+- In a `.tsui` module a call is a candidate where the compiler places what component code becomes: a component's body,
   its handlers, its `attach` behaviors and its `computed` derives. A call outside every component is refused: the
   browser runs the module code it copies as written.
 - A call whose argument is state or a prop is refused, and the reason names the argument and which it is; any other
@@ -63,7 +63,7 @@ The call's reach (`02-compiler-pipeline.md`, "Call reach") must hold:
   An imported value counts when the module it comes from, through any re-export, can change it;
 - no timer (`setTimeout`, `setInterval`, `requestAnimationFrame`, `requestIdleCallback`): the page would wait, and a
   stored result would skip the wait;
-- no `.tsrx` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
+- no `.tsui` module: what one exports is compiled for the page, and a run executes plain modules only. (The compiler
   already refuses a component module's helpers called from a component, and its values imported into a script.)
 
 Clock and randomness reads, and fetches, are left to the runs.
@@ -180,7 +180,7 @@ this feature.
 - An async call's result is a file its reader imports, so the file is fetched with the code that imports it
   (`15-static-assets.md`): with the page's startup code for a call in it, with a handler's code, at intent or idle,
   for a call in that handler. A read checks the bytes against their hash.
-- In a `.tsrx` page the compiler writes the read into each module the call lands in: a handler's or behavior's own
+- In a `.tsui` page the compiler writes the read into each module the call lands in: a handler's or behavior's own
   module, a computed's derive, and the browser's reader of the component body, which renders an arm in the browser.
 - The server render runs a component body's call as written, in Node, the engine the build ran it in twice. The page's
   first HTML and what the browser reads later are the same value: the build checked that the result depends on no
@@ -210,7 +210,7 @@ record the largest difference against the build.
   the routes' module graph is complete: no importer writes through this data module (or exported object). That fact
   also makes the refusal of exported objects exact.
 
-- Calls at the top level of a `.tsrx` module, outside every component.
+- Calls at the top level of a `.tsui` module, outside every component.
 - Arguments read from another module's constants.
 - `import.meta` reads stay unfollowable for the analysis, though the run file fills in `import.meta.env`.
 - The browser comparison command and its CI lane.

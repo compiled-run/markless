@@ -4,7 +4,7 @@ import { AGENTS, ASK, breaks, CHECK, CHECKS, COLS, completesAt, describe as say,
 import { drawing } from './migrate.ts';
 
 const scene = drawing();
-const piece = readFileSync(new URL('./migrate-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./migrate-anatomy.tsui', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../../../pages/start/migrate.mdx', import.meta.url), 'utf8');
 
 const finish = (run: Run) => {
@@ -170,7 +170,7 @@ describe('the migrate figure', () => {
 	});
 
 	it('is placed on the migrate page', () => {
-		expect(page).toContain("import MigrateAnatomy from '../../components/figures/migrate/migrate-anatomy.tsrx';");
+		expect(page).toContain("import MigrateAnatomy from '../../components/figures/migrate/migrate-anatomy.tsui';");
 		expect(page).toContain('<MigrateAnatomy />');
 	});
 

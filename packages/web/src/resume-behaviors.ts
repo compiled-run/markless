@@ -1,4 +1,4 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { RuntimeGraph } from '@markless/runtime';
 import type { ProtocolViewPayload } from '@markless/serializer/protocol';
 import type { CsrRenderOutput } from './render.ts';

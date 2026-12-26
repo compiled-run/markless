@@ -25,7 +25,7 @@ import {
 	type UnaryExpression,
 	type UnaryOperator,
 	type UpdateOperator,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import {
 	PROTOCOL_GLOBAL_EVENT_ENTER,
 	protocolGlobalEvent,
@@ -188,7 +188,7 @@ import {
 	boundaryArmRendersInBrowserDiagnostic,
 	branchArmRendersInBrowserDiagnostic,
 } from './arm-renders-in-browser.ts';
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../artifact-helpers/names.ts';
 import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
@@ -312,7 +312,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	);
 	const branchArms = renderBranchArms(input, asyncComputedNodeIds);
 	const boundaryArmsById = renderBoundaryArms(input.renderData, asyncComputedNodeIds);
-	const sourceFileName = input.source?.filename ?? 'markless-module.tsrx';
+	const sourceFileName = input.source?.filename ?? 'markless-module.tsui';
 	const authoredSource = input.source?.source ?? '';
 	const timerGlobals = quietTurnGlobals(input.source);
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
@@ -3002,7 +3002,7 @@ function domLocatorNode(hostNodeId: string): Expression {
  *
  * A shared node object would appear at two places in one tree, which prints the
  * same but makes the tree a graph rather than a tree — every walker over it
- * (the TSRX assertion included) would then have to decide whether a second
+ * (the TSUI assertion included) would then have to decide whether a second
  * visit is a cycle.
  */
 function domUpdateValueNode(): Expression {

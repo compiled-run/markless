@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "mk-1htd7rk"
+				"class": "mk-1x5g4s4"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1htd7rk"
+				"class": "mk-1x5g4s4"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "note mk-1htd7rk"
+				"class": "note mk-1x5g4s4"
 			},
 			"attributesByState": {
 				"ui-hidden": [
@@ -63,7 +63,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-1htd7rk"
+				"class": "mk-1x5g4s4"
 			}
 		},
 		{
@@ -78,7 +78,7 @@
 			"element": "button",
 			"parent": "h0",
 			"attributes": {
-				"class": "toggle mk-1htd7rk"
+				"class": "toggle mk-1x5g4s4"
 			}
 		},
 		{
@@ -88,7 +88,7 @@
 			"text": "Toggle note"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\nmain.mk-1htd7rk { padding: 16px; }\n\t\t\t.note.mk-1htd7rk { background: #eef; padding: 8px; }\n\t\t\t.note[ui-hidden].mk-1htd7rk { visibility: hidden; }\n\t\t\t.toggle.mk-1htd7rk {\n\t\t\t\tdisplay: block;\n\t\t\t\twidth: 100%;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #264653;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #264653;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 16px;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\nmain.mk-1x5g4s4 { padding: 16px; }\n\t\t\t.note.mk-1x5g4s4 { background: #eef; padding: 8px; }\n\t\t\t.note[ui-hidden].mk-1x5g4s4 { visibility: hidden; }\n\t\t\t.toggle.mk-1x5g4s4 {\n\t\t\t\tdisplay: block;\n\t\t\t\twidth: 100%;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #264653;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #264653;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 16px;\n\t\t\t}",
 	"states": [
 		{
 			"cell": "state:shown",

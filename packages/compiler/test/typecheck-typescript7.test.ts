@@ -29,15 +29,15 @@ function reportedErrors(output: string): string[] {
 	return [...output.matchAll(/^\S*\/(\S+\(\d+,\d+\)): error (\w+):/gm)].map(([, at, code]) => `${at} ${code}`);
 }
 
-test('a project whose .tsrx typecheck exits 0', () => {
+test('a project whose .tsui typecheck exits 0', () => {
 	const run = typecheck('good');
 	expect(run.output).toBe('');
 	expect(run.status).toBe(0);
 });
 
-test('a type error inside a .tsrx body fails the run, at the authored line and column', () => {
+test('a type error inside a .tsui body fails the run, at the authored line and column', () => {
 	const run = typecheck('body-error');
-	expect(run.output).toContain('body-error/counter.tsrx(9,8): error TS2322');
+	expect(run.output).toContain('body-error/counter.tsui(9,8): error TS2322');
 	expect(run.status).not.toBe(0);
 });
 
@@ -47,10 +47,10 @@ test('a wrong prop from a .ts consumer fails the run against the real component 
 	expect(run.status).not.toBe(0);
 });
 
-test('a .tsrx the compiler cannot parse fails the run instead of passing unchecked', () => {
+test('a .tsui the compiler cannot parse fails the run instead of passing unchecked', () => {
 	const run = typecheck('unparsable');
 	expect(run.output).toContain(
-		"unparsable/broken.tsrx(5,2): error TSRX771000: TSRX1001: Unclosed tag '<button>'.",
+		"unparsable/broken.tsui(5,3): error TS17002: Expected corresponding JSX closing tag for 'button'.",
 	);
 	expect(run.status).not.toBe(0);
 });
@@ -58,9 +58,9 @@ test('a .tsrx the compiler cannot parse fails the run instead of passing uncheck
 test('document attributes keep their value types', () => {
 	const result = typecheck('html-attribute-errors');
 	expect(result.status).not.toBe(0);
-	expect(result.output).toContain('head.tsrx(3,9): error TS2322');
-	expect(result.output).toContain('head.tsrx(4,11): error TS2322');
-	expect(result.output).toContain('head.tsrx(4,20): error TS2322');
+	expect(result.output).toContain('head.tsui(3,9): error TS2322');
+	expect(result.output).toContain('head.tsui(4,11): error TS2322');
+	expect(result.output).toContain('head.tsui(4,20): error TS2322');
 });
 
 // The compiler lowercases the name after `on`, so both casings bind one listener.
@@ -96,14 +96,14 @@ test('a misspelled attribute, a React rename, or a wrong value for a camelCase s
 	expect(result.status).not.toBe(0);
 	for (const name of ['datetiem', 'tabIndx', 'htmlFor', 'className', 'xmlnss', 'strokeWidht', 'startOfset', 'nme'])
 		expect(result.output).toContain(`Property '${name}' does not exist`);
-	expect(result.output).toContain(`page.tsrx(9,10): error TS2322: Type '"flat"' is not assignable`);
+	expect(result.output).toContain(`page.tsui(9,10): error TS2322: Type '"flat"' is not assignable`);
 });
 
 test('non-numeric strings in numeric attributes and misspelled events still fail', () => {
 	const result = typecheck('attribute-spelling-errors');
 	expect(result.status).not.toBe(0);
-	expect(result.output).toContain('grid.tsrx(4,8): error TS2322');
-	expect(result.output).toContain('grid.tsrx(5,10): error TS2322');
+	expect(result.output).toContain('grid.tsui(4,8): error TS2322');
+	expect(result.output).toContain('grid.tsui(5,10): error TS2322');
 	expect(result.output).toContain("Property 'onKeyDwn' does not exist");
 });
 
@@ -116,8 +116,8 @@ test('prefetch is a boolean on an <a> and on a component whose props are an <a>,
 test('prefetch on another element, or with a value that is not a boolean, fails', () => {
 	const result = typecheck('anchor-prefetch-errors');
 	expect(result.status).not.toBe(0);
-	expect(result.output).toContain('buttons.tsrx(4,25): error TS2322');
-	expect(result.output).toContain('buttons.tsrx(5,15): error TS2322');
+	expect(result.output).toContain('buttons.tsui(4,25): error TS2322');
+	expect(result.output).toContain('buttons.tsui(5,15): error TS2322');
 });
 
 test('a compiler warning does not fail the check', () => {
@@ -134,37 +134,37 @@ test('every authoring mistake is reported once, at the authored line and column'
 	const result = typecheck('authoring-errors');
 	expect(result.status).not.toBe(0);
 	expect(reportedErrors(result.output)).toEqual([
-		'authoring-types-errors.tsrx(12,11) TS2322',
-		'component-props-missing.tsrx(4,3) TS2741',
-		'component-props-mistyped.tsrx(4,7) TS2322',
-		'component-props.tsrx(4,28) TS2322',
-		'construct-typing-error.tsrx(8,17) TS2339',
-		'element-handles-errors.tsrx(19,16) TS2339',
-		'intrinsic-contract-errors.tsrx(3,8) TS2322',
-		'intrinsic-contract-errors.tsrx(4,8) TS2322',
-		'intrinsic-contract-errors.tsrx(5,8) TS2322',
-		'intrinsic-contract-errors.tsrx(6,11) TS2353',
-		'intrinsic-contract-errors.tsrx(7,46) TS2322',
-		'intrinsic-contract-errors.tsrx(8,8) TS2322',
-		'intrinsic-contract-errors.tsrx(9,11) TS2322',
-		'intrinsic-contract-errors.tsrx(10,8) TS2322',
-		'intrinsic-contract-errors.tsrx(11,7) TS2322',
-		'promise-child.tsrx(2,8) TS2322',
-		'style-values.tsrx(3,8) TS2322',
-		'style-values.tsrx(4,8) TS2322',
-		'style-values.tsrx(5,17) TS2353',
-		'style-values.tsrx(6,17) TS2561',
-		'style-values.tsrx(7,17) TS2820',
+		'authoring-types-errors.tsui(12,11) TS2322',
+		'component-props-missing.tsui(4,3) TS2741',
+		'component-props-mistyped.tsui(4,7) TS2322',
+		'component-props.tsui(4,28) TS2322',
+		'construct-typing-error.tsui(8,17) TS2339',
+		'element-handles-errors.tsui(19,16) TS2339',
+		'intrinsic-contract-errors.tsui(3,8) TS2322',
+		'intrinsic-contract-errors.tsui(4,8) TS2322',
+		'intrinsic-contract-errors.tsui(5,8) TS2322',
+		'intrinsic-contract-errors.tsui(6,11) TS2353',
+		'intrinsic-contract-errors.tsui(7,46) TS2322',
+		'intrinsic-contract-errors.tsui(8,8) TS2322',
+		'intrinsic-contract-errors.tsui(9,11) TS2322',
+		'intrinsic-contract-errors.tsui(10,8) TS2322',
+		'intrinsic-contract-errors.tsui(11,7) TS2322',
+		'promise-child.tsui(2,8) TS2322',
+		'style-values.tsui(3,8) TS2322',
+		'style-values.tsui(4,8) TS2322',
+		'style-values.tsui(5,17) TS2353',
+		'style-values.tsui(6,17) TS2561',
+		'style-values.tsui(7,17) TS2820',
 	]);
 });
 
-test('a .ts file imports .tsrx modules by name, by default and through a barrel with their real props', () => {
+test('a .ts file imports .tsui modules by name, by default and through a barrel with their real props', () => {
 	const result = typecheck('imports');
 	expect(result.output).toBe('');
 	expect(result.status).toBe(0);
 });
 
-test('a .ts file importing a missing .tsrx module or export, or passing a wrong prop, fails', () => {
+test('a .ts file importing a missing .tsui module or export, or passing a wrong prop, fails', () => {
 	const result = typecheck('imports-errors');
 	expect(result.status).not.toBe(0);
 	expect(reportedErrors(result.output)).toEqual([

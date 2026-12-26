@@ -1,5 +1,5 @@
-import type { JSXTryExpression } from '@tsrx/yuku';
-import type { Node } from 'yuku';
+import type { JSXTryExpression } from '@markless/yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { childNodes } from '../../ast/nodes.ts';
 
 export type AsyncBoundaryNode = {

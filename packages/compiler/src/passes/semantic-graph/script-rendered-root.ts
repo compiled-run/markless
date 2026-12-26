@@ -5,15 +5,12 @@
 export function rootRenderedByScript<T>(
 	ruleRoot: T | undefined,
 	candidates: ReadonlyArray<T>,
-	exportNameOf: (candidate: T) => string | undefined,
+	exportNamesOf: (candidate: T) => ReadonlyArray<string>,
 	scriptRenderedExports: readonly string[] | undefined,
 ): T | undefined {
 	if (!scriptRenderedExports?.length) return ruleRoot;
 	const rendered = new Set(scriptRenderedExports);
-	const isRendered = (candidate: T) => {
-		const exportName = exportNameOf(candidate);
-		return exportName !== undefined && rendered.has(exportName);
-	};
+	const isRendered = (candidate: T) => exportNamesOf(candidate).some((name) => rendered.has(name));
 	if (ruleRoot !== undefined && isRendered(ruleRoot)) return ruleRoot;
 	return candidates.find(isRendered) ?? ruleRoot;
 }

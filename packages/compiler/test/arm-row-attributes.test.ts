@@ -3,7 +3,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 
 test('a keyed @for in an @if arm whose rows bind attributes rebuilds them on a flip', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		symbols: [],
 		source: `
 import { state } from '@markless/core';

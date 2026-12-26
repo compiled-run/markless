@@ -1,4 +1,4 @@
-import { PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS } from '../../../serializer/src/protocol-constants.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS } from '../../../serializer/src/protocol/constants.ts';
 import type {
 	ResumeDomComment,
 	ResumeDomElement,

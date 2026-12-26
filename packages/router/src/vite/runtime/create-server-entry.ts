@@ -17,6 +17,7 @@ import {
 	matchRouteManifest,
 	normalizeRouteFileId,
 } from '../../route-manifest.ts';
+import { PAGE_FILE } from '../../page-files.ts';
 import {
 	renderToString,
 	splitEarlyEventCapture,
@@ -48,9 +49,9 @@ import {
 import {
 	createCompiledRecordTable,
 	type CompiledRecordTable,
-} from '../../../../serializer/src/protocol-compiled-records-encode.ts';
-import type { CompiledRecordSource } from '../../../../serializer/src/protocol-compiled-records.ts';
-import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol-shared-instances.ts';
+} from '../../../../serializer/src/records/compiled-encode.ts';
+import type { CompiledRecordSource } from '../../../../serializer/src/records/compiled.ts';
+import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol/shared-instances.ts';
 import {
 	installKeepParts,
 	PROTOCOL_KEEP_ATTRIBUTE,
@@ -128,7 +129,6 @@ import {
 	type RouterPrefetch,
 } from '../prefetch-policy.ts';
 
-
 // Nitro marks each request its prerenderer makes with this header.
 const NITRO_PRERENDER_HEADER = 'x-nitro-prerender';
 export interface ServerEntryOptions {
@@ -164,7 +164,7 @@ export interface ServerEntryOptions {
 	// `<script type="importmap">` resolving the chunk specifiers built chunks import each other by.
 	readonly importMap?: string;
 	readonly documentModuleLoader: (() => Promise<unknown>) | undefined;
-	// 'document' when document.tsrx renders from the request URL: Links then load a fresh document.
+	// 'document' when document.tsui renders from the request URL: Links then load a fresh document.
 	readonly documentNavigation?: 'client' | 'document';
 	readonly pageModuleLoaders: Record<string, () => Promise<unknown>>;
 	readonly routeFileIds: readonly string[];
@@ -730,7 +730,7 @@ function assertCurrentRouteAssets(options: ServerEntryOptions): void {
 		['style', options.routeStylesheets],
 	] as const;
 	const expected = [...new Set(options.routeFileIds.map(normalizeRouteFileId))]
-		.filter((file) => /^pages\/.+\.(?:tsrx|mdx)$/.test(file))
+		.filter((file) => PAGE_FILE.test(file))
 		.toSorted();
 	for (const [label, routes] of routeMaps) {
 		const actual = Object.keys(routes).toSorted();
@@ -1065,7 +1065,7 @@ function addModulePreloads(
 	}
 }
 
-// A document.tsrx that writes <html> itself (rather than <Html>) renders the root element.
+// A document.tsui that writes <html> itself (rather than <Html>) renders the root element.
 const AUTHORED_HTML_ROOT = /^\s*<html[\s>]/i;
 
 // The document with the children placeholder INTACT: blocking responses fill

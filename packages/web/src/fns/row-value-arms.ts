@@ -5,7 +5,7 @@ import {
 import { marklessSsrComposeView, type MarklessSsrComposedChild } from './ssr.ts';
 import {
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
-} from '../../../serializer/src/protocol-constants.ts';
+} from '../../../serializer/src/protocol/constants.ts';
 
 /**
  * A row's values have no route up to the page: a kept row child's own prop cell

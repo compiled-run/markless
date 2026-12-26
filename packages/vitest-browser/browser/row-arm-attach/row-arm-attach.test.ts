@@ -2,8 +2,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AsyncRowsPage from './async-rows-page.tsrx';
-import RowsPage from './rows-page.tsrx';
+import AsyncRowsPage from './async-rows-page.tsui';
+import RowsPage from './rows-page.tsui';
 import { until } from './until.ts';
 
 afterEach(cleanup);

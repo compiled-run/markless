@@ -148,7 +148,7 @@ const TOKEN_PATTERN = knownTokens()
 	.join('|');
 
 /**
- * Wraps the TSRX tokens shiki produced in `.tsrx-hover` spans. A token only
+ * Wraps the TSUI tokens shiki produced in `.tsrx-hover` spans. A token only
  * qualifies when it is the entire text of one shiki span, so a word that merely
  * appears inside a longer run of code is left alone.
  */

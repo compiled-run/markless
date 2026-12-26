@@ -41,6 +41,6 @@ for (const [name, source] of Object.entries(fixes))
 	for (const environment of ['client', 'server'] as const)
 		test(`${name} builds for the ${environment}`, async () => {
 			await expect(
-				transformTsrxModule({ filename: '/workspace/app/src/Accounts.tsrx', source, environment }),
+				transformTsrxModule({ filename: '/workspace/app/src/Accounts.tsui', source, environment }),
 			).resolves.toBeDefined();
 		});

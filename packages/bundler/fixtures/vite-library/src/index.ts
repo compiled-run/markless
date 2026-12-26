@@ -1,1 +1,1 @@
-export { default as Card } from './card.tsrx';
+export { default as Card } from './card.tsui';

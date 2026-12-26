@@ -23,9 +23,9 @@ import type {
 	ResumeEventRecord,
 	ResumeKeyedRepeatRecord,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID, type ProtocolStatePayload } from '@markless/serializer';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 
 // D1 tier 4: commitArm replaces the DOM range between an async boundary's
 // comment-anchor pair with freshly rendered arm content and re-registers the

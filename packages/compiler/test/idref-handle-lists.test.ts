@@ -8,7 +8,7 @@ import { IDREF_LIST_ATTRIBUTES } from '../src/passes/semantic-graph/idref-attrib
 // whose part never rendered drops out rather than dangling.
 
 async function graphOf(name: string, source: string) {
-	return await buildSemanticGraph({ filename: `src/${name}.tsrx`, source });
+	return await buildSemanticGraph({ filename: `src/${name}.tsui`, source });
 }
 
 const codes = (graph: Awaited<ReturnType<typeof buildSemanticGraph>>) =>
@@ -223,7 +223,7 @@ export function App() @{
 
 async function compile(source: string) {
 	return await compileTsrxModule({
-		filename: 'src/spike.tsrx',
+		filename: 'src/spike.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

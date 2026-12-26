@@ -1,7 +1,7 @@
 {
 	"rung": "N14",
 	"name": "A link to a page the phones did not build opens the not-found page on iOS and Android alike, and the app still launches",
-	"refusedPages": ["pages/report.tsrx"],
+	"refusedPages": ["pages/report.tsui"],
 	"steps": [
 		{
 			"visible": ["Home", "Open report"],

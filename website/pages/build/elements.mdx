@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SearchFormAnatomy from '../../components/figures/search-form/search-form-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SearchFormAnatomy from '../../components/figures/search-form/search-form-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import SearchFormAnatomy from '../../components/figures/search-form/search-form-
 
 <Subtitle text="A handle is a name for one real element on the page." terms="handle" />
 
-```tsrx title="search-box.tsrx"
+```tsrx title="search-box.tsui"
 import { element } from '@markless/core';
 
 export default function SearchBox() @{
@@ -39,7 +39,7 @@ Press **Focus search**, then type, then flip the switch and press again.
 A handle reaches the element from a handler. It can't be shown on the page, because the element doesn't exist yet when the page is set up.
 
 <Code steps={[{ label: 'Rename the label to `Find a recipe`.', shows: 'Find a recipe' }, { label: "Add a Clear button whose handler runs `if (field) field.value = '';` and then `field?.focus();`.", source: "field.value = ''" }, { label: 'Try breaking it: under the button, add `<p>{field.value}</p>`, and read the error under the result.', source: '<p>{field.value}</p>' }]}>
-```tsrx title="search-box.tsrx"
+```tsrx title="search-box.tsui"
 import { element } from '@markless/core';
 
 export default function SearchBox() @{
@@ -65,7 +65,7 @@ Pass a handle where HTML wants an id, and Markless writes one id on both element
 - `popovertarget`
 
 <Code steps={[{ label: 'Change the hint to `Used for receipts only.`', shows: 'Used for receipts only.' }, { label: 'Rename the label to `Work email`, then press it.', shows: 'Work email' }]}>
-```tsrx title="email-field.tsrx"
+```tsrx title="email-field.tsui"
 import { element } from '@markless/core';
 
 export default function EmailField() @{

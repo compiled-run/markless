@@ -30,10 +30,10 @@ export default function Family() @{
 }
 `;
 
-const NODE = (name: string) => `shared:src/family.tsrx#box/computed:${name}`;
+const NODE = (name: string) => `shared:src/family.tsui#box/computed:${name}`;
 
 test('the served module binds a sibling read as a local off the sibling cell', async () => {
-	const compiled = await compileOne('src/family.tsrx', CHAIN);
+	const compiled = await compileOne('src/family.tsui', CHAIN);
 
 	const banged = servedDeriveLine(compiled, NODE('banged'));
 	expect(banged).toContain(`const loud=read(${JSON.stringify(NODE('loud'))},[])`);
@@ -45,7 +45,7 @@ test('the served module binds a sibling read as a local off the sibling cell', a
 });
 
 test('the browser module reads the sibling cell in place of the name', async () => {
-	const compiled = await compileOne('src/family.tsrx', CHAIN);
+	const compiled = await compileOne('src/family.tsui', CHAIN);
 
 	expect(clientDeriveModule(compiled, NODE('banged'))).toContain(
 		`context.graph.read(${JSON.stringify(NODE('loud'))}) + '!'`,
@@ -56,12 +56,12 @@ test('the browser module reads the sibling cell in place of the name', async () 
 });
 
 test('a chain of three composes without a refusal on either emitter', async () => {
-	const compiled = await compileOne('src/family.tsrx', CHAIN);
+	const compiled = await compileOne('src/family.tsui', CHAIN);
 	expect(errors(compiled)).toEqual([]);
 });
 
 test('the served derive order puts a sibling ahead of the cell that reads it', async () => {
-	const compiled = await compileOne('src/family.tsrx', CHAIN);
+	const compiled = await compileOne('src/family.tsui', CHAIN);
 	const served = compiled.publicRenderModule.ssrModuleSource ?? '';
 	const at = (name: string) => served.indexOf(`RenderStateValues.set(${JSON.stringify(NODE(name))}`);
 	expect(at('loud')).toBeGreaterThan(-1);
@@ -88,9 +88,9 @@ export default function Dial() @{
 `;
 
 test('an alternate-shaped factory lowers the same way', async () => {
-	const compiled = await compileOne('src/dial.tsrx', ALTERNATE);
-	const doubled = 'shared:src/dial.tsrx#dial/computed:doubled';
-	const capped = 'shared:src/dial.tsrx#dial/computed:capped';
+	const compiled = await compileOne('src/dial.tsui', ALTERNATE);
+	const doubled = 'shared:src/dial.tsui#dial/computed:doubled';
+	const capped = 'shared:src/dial.tsui#dial/computed:capped';
 
 	expect(errors(compiled)).toEqual([]);
 	expect(servedDeriveLine(compiled, capped)).toContain(
@@ -102,7 +102,7 @@ test('an alternate-shaped factory lowers the same way', async () => {
 });
 
 const CONSUMER = `
-import { box } from './family.tsrx';
+import { box } from './family.tsui';
 
 export default function Page() @{
 	const b = box();
@@ -112,8 +112,8 @@ export default function Page() @{
 
 test('another module copying the chain gets the same reads and no refusal', async () => {
 	const [, consumer] = await compileAll([
-		{ filename: 'src/family.tsrx', source: CHAIN, importSource: './family.tsrx' },
-		{ filename: 'src/consumer.tsrx', source: CONSUMER },
+		{ filename: 'src/family.tsui', source: CHAIN, importSource: './family.tsui' },
+		{ filename: 'src/consumer.tsui', source: CONSUMER },
 	]);
 
 	expect(errors(consumer!)).toEqual([]);

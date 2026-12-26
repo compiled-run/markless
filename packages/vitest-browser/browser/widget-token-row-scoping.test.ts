@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RowsPage from './fixtures/pwr-item-rows-page.tsrx';
+import RowsPage from './fixtures/pwr-item-rows-page.tsui';
 
 // T075: the widget token a part mints its element() id from has to come from the
 // INSTANCE path, not the host id prefix. A keyed loop written inside an enclosing

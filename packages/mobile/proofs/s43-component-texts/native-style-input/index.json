@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "home mk-1jbncfw"
+				"class": "home mk-wso9gw"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "heading mk-1jbncfw"
+				"class": "heading mk-wso9gw"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "a",
 			"parent": "h0",
 			"attributes": {
-				"class": "next mk-1jbncfw",
+				"class": "next mk-wso9gw",
 				"href": "/notes/[id]"
 			}
 		},
@@ -43,6 +43,6 @@
 			"text": "Open groceries"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.home.mk-1jbncfw {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1ea;\n\t\t\t}\n\t\t\t.heading.mk-1jbncfw {\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.next.mk-1jbncfw {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 18px;\n\t\t\t\tborder: 2px solid #1d1b16;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t\tfont-size: 18px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.home.mk-wso9gw {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f4f1ea;\n\t\t\t}\n\t\t\t.heading.mk-wso9gw {\n\t\t\t\tfont-size: 28px;\n\t\t\t\tfont-weight: 700;\n\t\t\t}\n\t\t\t.next.mk-wso9gw {\n\t\t\t\tdisplay: block;\n\t\t\t\tmargin-top: 16px;\n\t\t\t\tpadding: 12px 18px;\n\t\t\t\tborder: 2px solid #1d1b16;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #ffd166;\n\t\t\t\tcolor: #1d1b16;\n\t\t\t\tfont-size: 18px;\n\t\t\t\ttext-decoration: none;\n\t\t\t}",
 	"states": []
 }

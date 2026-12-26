@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // hole keeps the constant's text instead of replacing the whole node with its own value.
 async function joinedTexts(body: string, params = '') {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 const MODULE_MARK = '#';
 export default function Page(${params}) @{

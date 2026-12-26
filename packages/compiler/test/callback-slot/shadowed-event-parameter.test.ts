@@ -46,7 +46,7 @@ async function load(source: string) {
 for (const name of ['next', 'event', 'value']) {
 	test(`a method local named like the handler's parameter (${name}) keeps its own value`, async () => {
 		const result = await compileTsrxModule({
-			filename: 'src/pick.tsrx',
+			filename: 'src/pick.tsui',
 			source: SOURCE.replaceAll('PARAM', name),
 			symbols: [],
 		});

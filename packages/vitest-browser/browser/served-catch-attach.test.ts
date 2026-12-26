@@ -2,10 +2,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
 import { answer, requested, resetCalls } from './async-recipes/gate.ts';
 import { fakeClock, until } from './async-recipes/support.ts';
-import { Plain } from './served-catch-attach/plain.tsrx';
-import { ResetTimer } from './served-catch-attach/reset-timer.tsrx';
+import { Plain } from './served-catch-attach/plain.tsui';
+import { ResetTimer } from './served-catch-attach/reset-timer.tsui';
 import { cleanups, resetCleanups } from './served-catch-attach/service.ts';
-import { WritesState } from './served-catch-attach/writes-state.tsrx';
+import { WritesState } from './served-catch-attach/writes-state.tsui';
 
 // The server failed the load, so the page arrives with its @catch content; onIdle on the host starts its attach.
 afterEach(async () => {

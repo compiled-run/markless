@@ -20,7 +20,7 @@ export default function Pane() @{
 
 async function runner(source: string) {
 	const { semanticGraph } = await compileTsrxModule({
-		filename: '/src/pane.tsrx',
+		filename: '/src/pane.tsui',
 		buildId: 'branch-test',
 		resolverId: 'branch-test',
 		symbols: [],

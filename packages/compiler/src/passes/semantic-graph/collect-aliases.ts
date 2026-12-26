@@ -5,8 +5,8 @@ import type {
 	Identifier,
 	Node,
 	ObjectPattern,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { propertyKey, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';

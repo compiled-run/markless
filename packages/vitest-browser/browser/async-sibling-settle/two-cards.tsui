@@ -1,0 +1,9 @@
+import OrdersCard from './orders-card.tsui';
+import ProfileCard from './profile-card.tsui';
+
+export default function TwoCards() @{
+	<div data-page="two-cards">
+		<ProfileCard />
+		<OrdersCard />
+	</div>
+}

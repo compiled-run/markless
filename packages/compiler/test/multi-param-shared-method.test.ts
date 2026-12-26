@@ -43,7 +43,7 @@ export function Box() @{
 
 async function compileHandler(method: string, call: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/box.tsrx',
+		filename: 'src/box.tsui',
 		source: familySource(method, call),
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -63,9 +63,9 @@ async function compileHandler(method: string, call: string) {
 }
 
 const SEARCH_WRITE =
-	'context.graph.write({ graphNodeId: "shared:src/box.tsrx#buf/state:s", path: ["search"], value: text })';
+	'context.graph.write({ graphNodeId: "shared:src/box.tsui#buf/state:s", path: ["search"], value: text })';
 const ECHO_WRITE =
-	'context.graph.write({ graphNodeId: "shared:src/box.tsrx#buf/state:s", path: ["echo"], value: \'after\' })';
+	'context.graph.write({ graphNodeId: "shared:src/box.tsui#buf/state:s", path: ["echo"], value: \'after\' })';
 
 // The failure this unit was cut for: whatever the method's parameter list holds,
 // the statement the author wrote after the call must still run. `echo` is that
@@ -124,7 +124,7 @@ test('a two-parameter method binds both parameters and writes both cells', async
 	expect(module).toContain('((text, now) => {');
 	expect(module).toContain(SEARCH_WRITE);
 	expect(module).toContain(
-		'context.graph.write({ graphNodeId: "shared:src/box.tsrx#buf/state:s", path: ["searchAt"], value: now })',
+		'context.graph.write({ graphNodeId: "shared:src/box.tsui#buf/state:s", path: ["searchAt"], value: now })',
 	);
 	// The arguments reach the arrow in the order they were written.
 	expect(module).toContain("})('a', 1);");
@@ -158,7 +158,7 @@ test('one-parameter and zero-argument emission is byte-unchanged', async () => {
 	expect(zero.module).toBe(
 		`export function symbol_0(context) {
   (() => {
-    context.graph.write({ graphNodeId: "shared:src/box.tsrx#buf/state:s", path: ["searchAt"], value: 1 });
+    context.graph.write({ graphNodeId: "shared:src/box.tsui#buf/state:s", path: ["searchAt"], value: 1 });
   })();
   ${ECHO_WRITE};
 }`,

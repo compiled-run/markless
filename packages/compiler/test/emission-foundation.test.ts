@@ -1,7 +1,7 @@
-// The printer behaviors `emit-codegen.ts` depends on, checked against the installed `@tsrx/yuku`.
+// The printer behaviors `emit-codegen.ts` depends on, checked against the installed `@markless/yuku`.
 import { expect, test } from 'vitest';
-import { print } from '@tsrx/yuku';
-import { b, type Expression } from 'yuku';
+import { print } from '@markless/yuku';
+import { b, type Expression } from '@markless/yuku/yuku';
 import { PARAMETER_PROPERTY_REFUSAL } from '../src/passes/type-erase.ts';
 import {
 	EMISSION_CODEGEN_FAILED_CODE,
@@ -32,7 +32,7 @@ import { parseModule } from '../src/js-ast.ts';
 const site: EmissionSite = {
 	phase: 'payload',
 	passId: 'symbol-modules',
-	sourceFileName: 'Counter.tsrx',
+	sourceFileName: 'Counter.tsui',
 	symbolId: 'symbol:0',
 };
 
@@ -180,7 +180,7 @@ test('type erasure leaves text with no TypeScript syntax byte-identical', () => 
 
 // The constructs with no JavaScript equivalent: type erasure reports them
 // instead of eliding them, and printEmittedModule turns that into a refusal.
-// A namespace is refused a step earlier, by the TSRX-node assertion, because
+// A namespace is refused a step earlier, by the TSUI-node assertion, because
 // TSModuleDeclaration is already in the refused-node set.
 test.each([
 	[
@@ -257,7 +257,7 @@ test('a `declare` statement is erased without a refusal', () => {
 
 test('every printed module carries a non-null source map naming the authored file', () => {
 	const source = 'export function symbol_0(context) {\n  return context.key;\n}';
-	const { program } = parseEmissionSource(source, 'Counter.tsrx');
+	const { program } = parseEmissionSource(source, 'Counter.tsui');
 	const emitted = printEmittedModule({
 		program,
 		source,
@@ -267,7 +267,7 @@ test('every printed module carries a non-null source map naming the authored fil
 
 	expect(emitted.map.version).toBe(3);
 	expect(emitted.map.file).toBe('Counter.symbol_0.js');
-	expect(emitted.map.sources).toEqual(['Counter.tsrx']);
+	expect(emitted.map.sources).toEqual(['Counter.tsui']);
 	expect(emitted.map.sourcesContent).toEqual([source]);
 	expect(emitted.map.mappings.length).toBeGreaterThan(0);
 });
@@ -443,7 +443,7 @@ test('each write builder denotes the same call the current emitter text denotes'
 	}
 });
 
-// --- TSRX assertion ------------------------------------------
+// --- TSUI assertion ------------------------------------------
 
 const TSRX_SOURCE =
 	'export function App({ value }: { value: string }) @{\n' +
@@ -452,8 +452,8 @@ const TSRX_SOURCE =
 	'  <section><style>.card { color: red; }</style><h2>{label}</h2></section></>\n' +
 	'}';
 
-test('the TSRX assertion fires on a TSRX node and names it in a diagnostic', () => {
-	const program = parseModule(TSRX_SOURCE, 'App.tsrx', { collect: true });
+test('the TSUI assertion fires on a TSUI node and names it in a diagnostic', () => {
+	const program = parseModule(TSRX_SOURCE, 'App.tsui', { collect: true });
 	expect(findTsrxOnlyNodeType(program)).not.toBeNull();
 
 	let thrown: unknown;
@@ -474,10 +474,10 @@ test('the TSRX assertion fires on a TSRX node and names it in a diagnostic', () 
 	expect(diagnostic.docsUrl).toBe(`https://markless.dev/errors/${EMISSION_TSRX_NODE_CODE}`);
 });
 
-test('printing a TSRX tree is a diagnostic here, where the printer would emit TSRX instead of JavaScript', () => {
-	const program = parseModule(TSRX_SOURCE, 'App.tsrx', { collect: true });
+test('printing a TSUI tree is a diagnostic here, where the printer would emit TSUI instead of JavaScript', () => {
+	const program = parseModule(TSRX_SOURCE, 'App.tsui', { collect: true });
 
-	// Why the assertion exists: the printer prints TSRX syntax back out, even after type erasure.
+	// Why the assertion exists: the printer prints TSUI syntax back out, even after type erasure.
 	expect(printJavaScript(program, {}).code).toMatch(/@\{|@if/);
 
 	expect(() =>
@@ -497,8 +497,8 @@ test('the assertion does not fire on plain TypeScript or on plain JSX', () => {
 	);
 	expect(findTsrxOnlyNodeType(plain)).toBeNull();
 
-	// Plain JSX prints without error in the @tsrx/yuku printer, so refusing it would
-	// be a false positive. Only the TSRX-exclusive node types are refused.
+	// Plain JSX prints without error in the @markless/yuku printer, so refusing it would
+	// be a false positive. Only the TSUI-exclusive node types are refused.
 	const jsx = parseModule('const a = <div className="x">{y}</div>;', 'a.tsx', {
 		...EMISSION_PARSE_OPTIONS,
 	});
@@ -517,7 +517,7 @@ test('the determinism helper passes a stable tree and returns its emitted module
 		'  context.graph.write({ graphNodeId: "state:count", path: ["value"], value: next });\n' +
 		'  return next > 10 ? "big" : "small";\n' +
 		'}';
-	const { program } = parseEmissionSource(source, 'Counter.tsrx');
+	const { program } = parseEmissionSource(source, 'Counter.tsui');
 
 	const emitted = assertDeterministicEmission({
 		program,
@@ -527,7 +527,7 @@ test('the determinism helper passes a stable tree and returns its emitted module
 	});
 
 	expect(emitted.code).toBe(source);
-	expect(emitted.map.sources).toEqual(['Counter.tsrx']);
+	expect(emitted.map.sources).toEqual(['Counter.tsui']);
 });
 
 test('the determinism helper catches an injected nondeterminism', () => {

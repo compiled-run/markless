@@ -28,7 +28,7 @@ function errors(result: Awaited<ReturnType<typeof compileTsrxModule>>) {
 }
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/tabs.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/tabs.tsui', source, symbols: [] });
 }
 
 test('parts with no component that can be their root are refused, naming the wrapper', async () => {
@@ -71,14 +71,14 @@ export const tabs = shared(() => {
 }, { scope: 'subtree' });
 `;
 
-const panelFile = `import { tabs } from './tabs.tsrx';
+const panelFile = `import { tabs } from './tabs.tsui';
 export function SplitPanel() @{
 	<p>open {tabs.open}</p>
 }
 `;
 
-const tabsFile = `import { tabs } from './tabs.tsrx';
-import { SplitPanel } from './split-panel.tsrx';
+const tabsFile = `import { tabs } from './tabs.tsui';
+import { SplitPanel } from './split-panel.tsui';
 export function SplitTabs() @{
 	<div><button onClick={() => (tabs.open = tabs.open + 1)}>Next</button><SplitPanel /></div>
 }
@@ -86,24 +86,24 @@ export function SplitTabs() @{
 
 test('a widget whose parts sit in two files around a definition with no component of its own is refused', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/tabs.tsrx', source: kept, importSource: './tabs.tsrx' },
-		{ filename: 'src/split-panel.tsrx', source: panelFile, importSource: './split-panel.tsrx' },
-		{ filename: 'src/split-tabs.tsrx', source: tabsFile },
+		{ filename: 'src/tabs.tsui', source: kept, importSource: './tabs.tsui' },
+		{ filename: 'src/split-panel.tsui', source: panelFile, importSource: './split-panel.tsui' },
+		{ filename: 'src/split-tabs.tsui', source: tabsFile },
 	]);
 
 	expect(errors(results[1]!)).toEqual([]);
 	expect(errors(results[2]!).map((item) => [item.code, item.message, item.suggestions?.[0]?.message])).toEqual([
 		[
 			'MARKLESS_SHARED_SUBTREE_SPLIT',
-			'"SplitPanel" from "./split-panel.tsrx" starts its own copy of the subtree value "tabs" inside "SplitTabs", so one widget would hold two copies.',
+			'"SplitPanel" from "./split-panel.tsui" starts its own copy of the subtree value "tabs" inside "SplitTabs", so one widget would hold two copies.',
 			'Move "SplitPanel" into the file of "SplitTabs", so both are parts of one widget.',
 		],
 	]);
 });
 
 test('the split is refused when a component between the widget and the imported part does not use the value', async () => {
-	const throughWrapper = `import { tabs } from './tabs.tsrx';
-import { SplitPanel } from './split-panel.tsrx';
+	const throughWrapper = `import { tabs } from './tabs.tsui';
+import { SplitPanel } from './split-panel.tsui';
 function Frame() @{
 	<section><SplitPanel /></section>
 }
@@ -112,9 +112,9 @@ export function SplitTabs() @{
 }
 `;
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/tabs.tsrx', source: kept, importSource: './tabs.tsrx' },
-		{ filename: 'src/split-panel.tsrx', source: panelFile, importSource: './split-panel.tsrx' },
-		{ filename: 'src/split-tabs.tsrx', source: throughWrapper },
+		{ filename: 'src/tabs.tsui', source: kept, importSource: './tabs.tsui' },
+		{ filename: 'src/split-panel.tsui', source: panelFile, importSource: './split-panel.tsui' },
+		{ filename: 'src/split-tabs.tsui', source: throughWrapper },
 	]);
 	expect(errors(results[2]!).map((item) => item.code)).toEqual(['MARKLESS_SHARED_SUBTREE_SPLIT']);
 });

@@ -1,6 +1,6 @@
-import CodePanel from '../../components/docs/code-panel.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
+import CodePanel from '../../components/docs/code-panel.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -11,21 +11,21 @@ A scratch page: it exists to witness the code panel, not to teach anything.
 
 ## A demo with no CSS of its own
 
-`accordion/basic.tsrx` composes another demo, so it has no `<style>` block and
+`accordion/basic.tsui` composes another demo, so it has no `<style>` block and
 the panel shows one tab.
 
 <CodePanel scenario="accordion/basic" />
 
 ## A demo that carries its own CSS
 
-`accordion/multiple.tsrx` styles itself, so the panel shows a second tab holding
+`accordion/multiple.tsui` styles itself, so the panel shows a second tab holding
 the CSS lifted out of the file.
 
 <CodePanel scenario="accordion/multiple" />
 
 ## The longest demo
 
-`accordion/settings.tsrx` is the most code and the most documented tokens on
+`accordion/settings.tsui` is the most code and the most documented tokens on
 the accordion page, so it is the panel to weigh.
 
 <CodePanel scenario="accordion/settings" />

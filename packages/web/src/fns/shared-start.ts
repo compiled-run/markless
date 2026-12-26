@@ -5,7 +5,7 @@ import {
 	PROTOCOL_SHARED_INSTANCES_PROPERTY,
 	PROTOCOL_SHARED_INSTANCES_VERSION,
 	type ProtocolSharedInstances,
-} from '../../../serializer/src/protocol-shared-instances.ts';
+} from '../../../serializer/src/protocol/shared-instances.ts';
 
 type Definition = NonNullable<ProtocolStatePayload['sharedDefinitions']>[number];
 type Host = {

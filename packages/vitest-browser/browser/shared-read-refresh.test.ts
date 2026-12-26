@@ -1,9 +1,9 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import BranchApp from './fixtures/shared-branch-resume-page.tsrx';
-import CompositeApp from './fixtures/shared-composite-refresh.tsrx';
-import LocalComputedApp from './fixtures/shared-local-computed.tsrx';
-import StatesApp from './fixtures/checkbox-states.tsrx';
+import BranchApp from './fixtures/shared-branch-resume-page.tsui';
+import CompositeApp from './fixtures/shared-composite-refresh.tsui';
+import LocalComputedApp from './fixtures/shared-local-computed.tsui';
+import StatesApp from './fixtures/checkbox-states.tsui';
 
 // Witnesses for the compiler defects the checkbox family ran into. A defect
 // still live is marked `test.fails`, so the day it is fixed THIS file turns red

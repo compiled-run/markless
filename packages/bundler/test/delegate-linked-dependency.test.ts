@@ -11,18 +11,18 @@ const fixture = resolve(import.meta.dirname, '../fixtures/delegate-linked-depend
 const directory = mkdtempSync(join(tmpdir(), 'markless-linked-delegate-'));
 const packageDirectory = join(directory, 'node_modules/@fixture/delegate-linked-ui');
 const packageEntry = join(packageDirectory, 'src/select/index.ts');
-const selectSource = join(packageDirectory, 'src/select/select.tsrx');
-const toolbarSource = join(packageDirectory, 'src/toolbar/toolbar.tsrx');
-const appSource = join(directory, 'App.tsrx');
+const selectSource = join(packageDirectory, 'src/select/select.tsui');
+const toolbarSource = join(packageDirectory, 'src/toolbar/toolbar.tsui');
+const appSource = join(directory, 'App.tsui');
 const coreEntry = resolve(import.meta.dirname, '../../core/src/index.ts');
 const realSelectSource = resolve(
 	import.meta.dirname,
-	'../../headless/components/src/select/select.tsrx',
+	'../../headless/components/src/select/select.tsui',
 );
 
 beforeAll(() => {
 	cpSync(join(fixture, 'package'), packageDirectory, { recursive: true });
-	cpSync(join(fixture, 'consumer/App.tsrx'), appSource);
+	cpSync(join(fixture, 'consumer/App.tsui'), appSource);
 });
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
@@ -72,7 +72,7 @@ test('a source-declared package links its component and sibling state before fin
 	expect(childCode).toContain('Linked option</button>');
 	expect(childCode).toContain('data-linked-option');
 	expect(childCode).toContain(
-		'shared:node_modules/@fixture/delegate-linked-ui/src/toolbar/toolbar.tsrx#toolbarState/element:itemEls',
+		'shared:node_modules/@fixture/delegate-linked-ui/src/toolbar/toolbar.tsui#toolbarState/element:itemEls',
 	);
 	expect(warn.mock.calls.flat().join('\n')).not.toMatch(
 		/MARKLESS_(?:STATE_HELPER_RETURN_UNSUPPORTED|DELEGATE_ARTIFACT_MISSING)/,
@@ -107,7 +107,7 @@ test('the dev transform links the same dependency sibling before compiling selec
 	);
 
 	expect((transformed as { code: string }).code).toContain(
-		'shared:node_modules/@fixture/delegate-linked-ui/src/toolbar/toolbar.tsrx#toolbarState/element:itemEls',
+		'shared:node_modules/@fixture/delegate-linked-ui/src/toolbar/toolbar.tsui#toolbarState/element:itemEls',
 	);
 	expect(transformRequest).toHaveBeenCalledWith(toolbarSource, 'client');
 	expect(warn.mock.calls.flat().join('\n')).not.toMatch(

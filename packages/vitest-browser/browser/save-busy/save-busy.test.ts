@@ -3,12 +3,12 @@ import { commands } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { deferred, poll, shows, text } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import { WriterRows } from '../mutations-refresh/writer-row.tsrx';
-import { ChainSaves } from './chain-saves.tsrx';
+import { WriterRows } from '../mutations-refresh/writer-row.tsui';
+import { ChainSaves } from './chain-saves.tsui';
 import { end as endWrite } from '../../../web/src/resume-return-reask.ts';
-import { Saves } from './saves.tsrx';
-import { SearchSaves } from './search-saves.tsrx';
-import { SoloSave } from './solo-save.tsrx';
+import { Saves } from './saves.tsui';
+import { SearchSaves } from './search-saves.tsui';
+import { SoloSave } from './solo-save.tsui';
 
 // A save sent from a handler marks what will load again, and the control that sent it, until that reload settles.
 installServer();

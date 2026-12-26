@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // One press opens two @ifs that each hold a component: both come, whatever the other has not put on the page yet.
 const escaped: string[] = [];

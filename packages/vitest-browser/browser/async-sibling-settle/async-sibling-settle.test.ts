@@ -2,10 +2,10 @@ import { afterEach, expect, test } from 'vitest';
 import { dispatchRouteUpdate, startRouteUpdateRenderer } from '@markless/core/router';
 import { cleanup, render, renderSSR, renderServerHTML, renderStream } from '../../src/index.ts';
 import { answer, asked, forgetLoads } from './gate.ts';
-import TwoBlocks from './two-blocks.tsrx';
-import TwoBlocksRoute from './two-blocks.tsrx?markless-route';
-import TwoCards from './two-cards.tsrx';
-import TwoCardsRoute from './two-cards.tsrx?markless-route';
+import TwoBlocks from './two-blocks.tsui';
+import TwoBlocksRoute from './two-blocks.tsui?markless-route';
+import TwoCards from './two-cards.tsui';
+import TwoCardsRoute from './two-cards.tsui?markless-route';
 
 // Two @try blocks that read unrelated async values load at the same time and show their content in the same DOM state.
 // Browser loads wait on test-opened gates; server loads each wait until the other has started (gate.ts).
@@ -169,7 +169,7 @@ for (const shape of shapes) {
 		const stop = watchStates(routeDocument.documentElement, () => blockStates(routeDocument, shape));
 		dispatchRouteUpdate(routeDocument, {
 			page: { default: shape.route },
-			route: { file: `pages/${shape.blocks[0]!.key}.tsrx`, params: {}, status: 200, url: `http://localhost/${shape.blocks[0]!.key}` },
+			route: { file: `pages/${shape.blocks[0]!.key}.tsui`, params: {}, status: 200, url: `http://localhost/${shape.blocks[0]!.key}` },
 		});
 		await answerTogether(shape);
 		await expect.poll(() => settledTexts(routeDocument, shape), { timeout: 2_000 }).toEqual(shape.blocks.map((block) => block.text));

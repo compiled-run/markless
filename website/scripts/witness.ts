@@ -813,8 +813,8 @@ try {
 		);
 		await page.screenshot({ path: `${shotsDir}/T005-pace-after.png`, fullPage: true });
 
-		// --- widgets on the reading-tsrx page ------------------------------------
-		await page.goto(`${origin}/start/reading-tsrx`, { waitUntil: 'load' });
+		// --- widgets on the reading-tsui page ------------------------------------
+		await page.goto(`${origin}/start/reading-tsui`, { waitUntil: 'load' });
 		check((await page.locator('figure.anatomy').count()) === 1, 'the marked-up printout is on the reading page');
 		check((await page.locator('figure.sketch').count()) === 2, 'the values and instructions sketches are on the reading page');
 		const readingDemos = page.locator('.code-block [data-code-stage]');
@@ -834,7 +834,7 @@ try {
 		await blocks.getByRole('button', { name: 'Add' }).click();
 		await settleText(blocks.locator('.list'), (text) => text.includes('Ada') && !text.includes('No one yet'), 'Add brings a row back and hides the @if line');
 		await page.screenshot({
-			path: `${shotsDir}/T005-reading-tsrx-after.png`,
+			path: `${shotsDir}/T005-reading-tsui-after.png`,
 			fullPage: true,
 		});
 
@@ -1747,7 +1747,7 @@ try {
 		// --- widget: the kept note on the conditionals page ---------------------
 		// The page's claim: the field leaves the page with the branch, and the note
 		// survives because it is declared above the branch.
-		const noteBlock = page.locator('.code-block', { hasText: 'note-kept.tsrx' }).first();
+		const noteBlock = page.locator('.code-block', { hasText: 'note-kept.tsui' }).first();
 		const notePanel = noteBlock.locator('[data-code-stage]').first();
 		const noteToggle = notePanel.getByRole('button', { name: 'Play or pause' });
 		const noteField = notePanel.locator('input');
@@ -1917,9 +1917,9 @@ try {
 			groundsLit.join(' vs '),
 		);
 
-		const paperTab = page.locator('.code-block [data-code-tab="paper-card.tsrx"]').first();
+		const paperTab = page.locator('.code-block [data-code-tab="paper-card.tsui"]').first();
 		await paperTab.click();
-		const paperPane = page.locator('.code-block [data-code-file="paper-card.tsrx"]').first();
+		const paperPane = page.locator('.code-block [data-code-file="paper-card.tsui"]').first();
 		for (let attempt = 0; attempt < 40; attempt += 1) {
 			if (await paperPane.isVisible()) break;
 			await new Promise((done) => setTimeout(done, 100));

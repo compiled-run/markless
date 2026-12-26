@@ -1,9 +1,9 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import HistoryPage from './history-page.tsrx';
-import JobsPage from './jobs-page.tsrx';
+import HistoryPage from './history-page.tsui';
+import JobsPage from './jobs-page.tsui';
 import { resetLoads, useChanged } from './load.ts';
-import PolledPage from './polled-page.tsrx';
+import PolledPage from './polled-page.tsui';
 
 // A nested keyed @for keeps its rows when the enclosing list is replaced by an equal or partly changed value.
 afterEach(() => {

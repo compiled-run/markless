@@ -22,14 +22,14 @@ const section = (index: number) => [
 ];
 
 const files: Record<string, string> = {
-	'document.tsrx': [
+	'document.tsui': [
 		"import type { Children } from '@markless/core';",
 		"import { Html } from '@markless/router';",
 		'export default function Document({ children }: { readonly children?: Children }) @{',
 		'\t<Html><head><meta charset="utf-8" /></head><body>{children}</body></Html>',
 		'}',
 	].join('\n'),
-	'pages/index.tsrx': [
+	'pages/index.tsui': [
 		"import { state } from '@markless/core';",
 		'export default function Home() @{',
 		'\tlet count = state(0);',
@@ -40,7 +40,7 @@ const files: Record<string, string> = {
 		'\t</main>',
 		'}',
 	].join('\n'),
-	'pages/accordion.tsrx': [
+	'pages/accordion.tsui': [
 		"import { state } from '@markless/core';",
 		"const MANAGERS = ['pnpm', 'npm', 'yarn', 'bun'];",
 		'export default function Accordion() @{',

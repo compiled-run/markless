@@ -17,19 +17,19 @@ import {
 	stepSnap,
 	velocityOf,
 } from './drawer-swipe.ts';
-import Basic from './scenarios/basic.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Described from './scenarios/described.tsrx';
-import Nested from './scenarios/nested.tsrx';
-import NonModal from './scenarios/nonmodal.tsrx';
-import Panel from './scenarios/panel.tsrx';
-import ServedOpen from './scenarios/served-open.tsrx';
-import Snapped from './scenarios/snapped.tsrx';
-import Fallback from './scenarios/fallback.tsrx';
-import Labelled from './scenarios/labelled.tsrx';
-import Unnamed from './scenarios/unnamed.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
-import WithoutOnChange from './scenarios/without-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Described from './scenarios/described.tsui';
+import Nested from './scenarios/nested.tsui';
+import NonModal from './scenarios/nonmodal.tsui';
+import Panel from './scenarios/panel.tsui';
+import ServedOpen from './scenarios/served-open.tsui';
+import Snapped from './scenarios/snapped.tsui';
+import Fallback from './scenarios/fallback.tsui';
+import Labelled from './scenarios/labelled.tsui';
+import Unnamed from './scenarios/unnamed.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
+import WithoutOnChange from './scenarios/without-onchange.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

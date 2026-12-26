@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "mk-d628op"
+				"class": "mk-2sk2fh"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-d628op"
+				"class": "mk-2sk2fh"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "div",
 			"parent": "h0",
 			"attributes": {
-				"class": "pad mk-d628op"
+				"class": "pad mk-2sk2fh"
 			}
 		},
 		{
@@ -47,7 +47,7 @@
 			"element": "p",
 			"parent": "h0",
 			"attributes": {
-				"class": "mk-d628op"
+				"class": "mk-2sk2fh"
 			}
 		},
 		{
@@ -57,6 +57,6 @@
 			"text": "Idle"
 		}
 	],
-	"css": ".pad.mk-d628op {\n\t\t\t\tpadding: 24px;\n\t\t\t\ttouch-action: none;\n\t\t\t}",
+	"css": ".pad.mk-2sk2fh {\n\t\t\t\tpadding: 24px;\n\t\t\t\ttouch-action: none;\n\t\t\t}",
 	"states": []
 }

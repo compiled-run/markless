@@ -1,0 +1,7 @@
+import { NavButton } from './src/parts.tsui';
+
+export default function Misplaced() @{
+	<section data-page="misplaced">
+		<NavButton prefetch={false}>Theme</NavButton>
+	</section>
+}

@@ -24,7 +24,7 @@ Three modules behind them:
   apart to satisfy Qwik's serializer.
 - `carousel-navigation.ts` — pure value math: which slides are reachable, and which
   value a step, a key, or an autoplay tick lands on.
-- `carousel.tsrx` — the parts. All behaviour is **methods on the shared instance**;
+- `carousel.tsui` — the parts. All behaviour is **methods on the shared instance**;
   see "What the compiler refused" below.
 
 Slides are collected with `element<HTMLElement[]>()` (the C-prime plural handle) on the
@@ -156,6 +156,6 @@ compiler-side gap and is not this family's to fix.
 
 ## Not built
 
-`scenarios/slides-from-data.tsrx` was written and removed: it is blocked by (3) under
+`scenarios/slides-from-data.tsui` was written and removed: it is blocked by (3) under
 "What the compiler refused". A carousel authored over a slide array is the normal case,
 so this gap is worth a charter of its own.

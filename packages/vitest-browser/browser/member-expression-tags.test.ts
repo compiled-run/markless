@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import NamespaceApp from './fixtures/member-expression-tags.tsrx';
-import BarrelApp from './fixtures/member-expression-barrel-tags.tsrx';
+import NamespaceApp from './fixtures/member-expression-tags.tsui';
+import BarrelApp from './fixtures/member-expression-barrel-tags.tsui';
 
 // Member-expression tags (<checkbox.root />) name a component held on an
 // imported object. Both fixtures consume the same headless component folder:

@@ -13,7 +13,7 @@ import {
 	spansAnyOffset,
 } from './chunk-ast.ts';
 import { RolldownMagicString, type Plugin } from 'rolldown';
-import { isValidIdentifier } from 'yuku/utils';
+import { isValidIdentifier } from '@markless/yuku/yuku/utils';
 import { everyChunkArrived, watchRenderChunkFailures } from './render-barrier.ts';
 import { CHUNK_WORKER_MIN_CODE_LENGTH, runChunkTask } from './chunk-workers.ts';
 import {

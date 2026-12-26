@@ -10,7 +10,7 @@ export {
 	NumberboxValueLabel as valuelabel,
 	numberboxState,
 	numberboxState as state,
-} from './numberbox.tsrx';
+} from './numberbox.tsui';
 export type {
 	NumberboxBackTriggerProps,
 	NumberboxDescriptionProps,

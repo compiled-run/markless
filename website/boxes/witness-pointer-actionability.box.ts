@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { box } from '@async/witness';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const fixture = `<!doctype html><html data-pointer-fixture="native-actionability"><head><style>
 html { scroll-behavior: smooth; }
@@ -35,23 +36,23 @@ export default box(
 	{ name: 'native pointer actionability', tags: ['browser'], modes: ['dev'] },
 	async ({ pipeline, browser, expect, receipt }) => {
 		await pipeline.dev({
-			config: (config) => ({
-				...config,
-				server: { ...config.server, watch: null },
-				plugins: [...(config.plugins ?? []), {
-					name: 'pointer-actionability-fixture',
-					configureServer: {
-						order: 'pre',
-						handler(server) {
-						server.middlewares.use((request, response, next) => {
-							if (request.url !== '/__pointer-fixture') return next();
-							response.setHeader('Content-Type', 'text/html');
-							response.end(fixture);
-						});
+			config: (config) =>
+				unwatched({
+					...config,
+					plugins: [...(config.plugins ?? []), {
+						name: 'pointer-actionability-fixture',
+						configureServer: {
+							order: 'pre',
+							handler(server) {
+							server.middlewares.use((request, response, next) => {
+								if (request.url !== '/__pointer-fixture') return next();
+								response.setHeader('Content-Type', 'text/html');
+								response.end(fixture);
+							});
+							},
 						},
-					},
-				}],
-			}),
+					}],
+				}),
 		});
 		const page = await browser.visit('/__pointer-fixture');
 		try {

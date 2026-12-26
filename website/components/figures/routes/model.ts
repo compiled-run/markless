@@ -23,7 +23,7 @@ export function viewOf(url: string, about: Spot, slugFile: Spot): View {
 
 export function describe(url: string, view: View): string {
 	if (view === 'missing') return `The browser asked for ${url}. No file in pages/ makes that address, so it shows the 404 page.`;
-	if (view === 'about') return `pages/about.tsrx makes ${url}, so the browser shows the About page.`;
-	if (view === 'post') return `pages/blog/[slug].tsrx makes ${url}, with slug set to ${url.slice('/blog/'.length)}.`;
-	return 'pages/index.tsrx makes /, the home page.';
+	if (view === 'about') return `pages/about.tsui makes ${url}, so the browser shows the About page.`;
+	if (view === 'post') return `pages/blog/[slug].tsui makes ${url}, with slug set to ${url.slice('/blog/'.length)}.`;
+	return 'pages/index.tsui makes /, the home page.';
 }

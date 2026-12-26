@@ -1,12 +1,12 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ComponentArmPage from './component-arm-page.tsrx';
-import DecidedLayerPage from './decided-layer-page.tsrx';
-import FlipComponentPage from './flip-component-page.tsrx';
-import IdleArmPage from './idle-arm-page.tsrx';
-import IdleLayerPage from './idle-layer-page.tsrx';
-import InlineArmPage from './inline-arm-page.tsrx';
-import RowArmPage from './row-arm-page.tsrx';
+import ComponentArmPage from './component-arm-page.tsui';
+import DecidedLayerPage from './decided-layer-page.tsui';
+import FlipComponentPage from './flip-component-page.tsui';
+import IdleArmPage from './idle-arm-page.tsui';
+import IdleLayerPage from './idle-layer-page.tsui';
+import InlineArmPage from './inline-arm-page.tsui';
+import RowArmPage from './row-arm-page.tsui';
 
 // A keyed @for inside an @if arm reconciles the rows the arm already shows instead of appending fresh ones.
 afterEach(() => cleanup());

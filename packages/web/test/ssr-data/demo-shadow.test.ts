@@ -29,23 +29,23 @@ type DemoModule = {
 };
 
 const musicFiles = [
-	'demos/music-player-ssr/pages/index.tsrx',
-	'demos/music-player-ssr/src/components/Nav.tsrx',
-	'demos/music-player-ssr/src/components/Song.tsrx',
-	'demos/music-player-ssr/src/components/Player.tsrx',
-	'demos/music-player-ssr/src/components/Library.tsrx',
-	'demos/music-player-ssr/src/components/LibrarySong.tsrx',
-	'demos/music-player-ssr/src/components/YouTubePlayer.tsrx',
+	'demos/music-player-ssr/pages/index.tsui',
+	'demos/music-player-ssr/src/components/Nav.tsui',
+	'demos/music-player-ssr/src/components/Song.tsui',
+	'demos/music-player-ssr/src/components/Player.tsui',
+	'demos/music-player-ssr/src/components/Library.tsui',
+	'demos/music-player-ssr/src/components/LibrarySong.tsui',
+	'demos/music-player-ssr/src/components/YouTubePlayer.tsui',
 ] as const;
 
 const liveFiles = [
-	'demos/live-feed-ssr/pages/index.tsrx',
-	'demos/live-feed-ssr/pages/UpdateSummary.tsrx',
+	'demos/live-feed-ssr/pages/index.tsui',
+	'demos/live-feed-ssr/pages/UpdateSummary.tsui',
 ] as const;
 
 test('music-player-ssr production renderData SSR matches the independent data renderer', async () => {
 	const modules = await compileDemoModules(musicFiles);
-	const page = modules.get('demos/music-player-ssr/pages/index.tsrx')!;
+	const page = modules.get('demos/music-player-ssr/pages/index.tsui')!;
 	const current = await currentEmitterOutput(page, modules);
 	const shadow = await dataRendererOutput(page, modules);
 	expect(page.compiled.publicRenderModule.ssrModuleSource).toContain('renderSsrData');
@@ -63,7 +63,7 @@ test('music-player-ssr production renderData SSR matches the independent data re
 
 test('live-feed-ssr settled production renderData SSR matches the independent data renderer', async () => {
 	const modules = await compileDemoModules(liveFiles);
-	const page = modules.get('demos/live-feed-ssr/pages/index.tsrx')!;
+	const page = modules.get('demos/live-feed-ssr/pages/index.tsui')!;
 	const current = await currentEmitterOutput(page, modules, {
 		props: { url: new URL('http://markless.test/') },
 	});
@@ -86,7 +86,7 @@ test('live-feed-ssr settled production renderData SSR matches the independent da
 
 test('live-feed-ssr production streaming pending shell matches the independent data renderer', async () => {
 	const modules = await compileDemoModules(liveFiles);
-	const page = modules.get('demos/live-feed-ssr/pages/index.tsrx')!;
+	const page = modules.get('demos/live-feed-ssr/pages/index.tsui')!;
 	const streaming = {
 		streaming: { runs: new Map<string, { readonly promise: Promise<unknown> }>() },
 	};
@@ -111,7 +111,7 @@ test('live-feed-ssr production streaming pending shell matches the independent d
 
 test('demo shadow comparison reports DIFFERENT after deliberate output mutation', async () => {
 	const modules = await compileDemoModules(musicFiles);
-	const page = modules.get('demos/music-player-ssr/pages/index.tsrx')!;
+	const page = modules.get('demos/music-player-ssr/pages/index.tsui')!;
 	const current = await currentEmitterOutput(page, modules);
 	const shadow = await dataRendererOutput(page, modules);
 	const comparison = compareSsrHtml(current.html, `${shadow.html}<!--deliberate-mutation-->`);
@@ -121,7 +121,7 @@ test('demo shadow comparison reports DIFFERENT after deliberate output mutation'
 
 test('music-player records-from-chunks exactly match its renderToString twin', async () => {
 	const modules = await compileDemoModules(musicFiles);
-	const page = modules.get('demos/music-player-ssr/pages/index.tsrx')!;
+	const page = modules.get('demos/music-player-ssr/pages/index.tsui')!;
 	const artifact = {
 		renderSsr: () => currentEmitterOutput(page, modules),
 	};
@@ -147,7 +147,7 @@ test('music-player records-from-chunks exactly match its renderToString twin', a
 
 test('live-feed settled prerender arm records match its settled render twin', async () => {
 	const modules = await compileDemoModules(liveFiles);
-	const page = modules.get('demos/live-feed-ssr/pages/index.tsrx')!;
+	const page = modules.get('demos/live-feed-ssr/pages/index.tsui')!;
 	const artifact = {
 		renderSsr: (props?: Record<string, unknown>, renderContext?: unknown) =>
 			currentEmitterOutput(page, modules, { props, renderContext }),

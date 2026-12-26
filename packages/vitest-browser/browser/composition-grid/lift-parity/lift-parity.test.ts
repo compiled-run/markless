@@ -2,17 +2,17 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { renderStream } from '../../../src/index.ts';
 import { boardRequest, installServer, release, resetServer, waitingRequests } from '../grid-server.ts';
 import { playStream } from '../timeline.ts';
-import ArmPickMiddle from './arm-pick-middle.tsrx';
-import ArmPickPage from './arm-pick-page.tsrx';
-import ContentMiddle from './content-middle.tsrx';
-import ContentPage from './content-page.tsrx';
-import ModeMiddle from './mode-middle.tsrx';
-import ModePage from './mode-page.tsrx';
-import PickMiddle from './pick-middle.tsrx';
-import PickPage from './pick-page.tsrx';
-import ArmPickRelayPage from './arm-pick-relay-page.tsrx';
-import ModeRelayPage from './mode-relay-page.tsrx';
-import PickRelayPage from './pick-relay-page.tsrx';
+import ArmPickMiddle from './arm-pick-middle.tsui';
+import ArmPickPage from './arm-pick-page.tsui';
+import ContentMiddle from './content-middle.tsui';
+import ContentPage from './content-page.tsui';
+import ModeMiddle from './mode-middle.tsui';
+import ModePage from './mode-page.tsui';
+import PickMiddle from './pick-middle.tsui';
+import PickPage from './pick-page.tsui';
+import ArmPickRelayPage from './arm-pick-relay-page.tsui';
+import ModeRelayPage from './mode-relay-page.tsui';
+import PickRelayPage from './pick-relay-page.tsui';
 
 // A child's @if inside a @try arm, with the @try's component placed one level deeper (as a router page places it):
 // the branch's records are lifted once as a branch and once more inside the boundary's arm records.

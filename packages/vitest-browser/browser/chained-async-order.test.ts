@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSRPhased } from '../src/index.ts';
-import ReverseTides from './fixtures/chained-async-tides-reverse.tsrx';
+import ReverseTides from './fixtures/chained-async-tides-reverse.tsui';
 
 afterEach(() => cleanup());
 

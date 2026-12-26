@@ -31,10 +31,10 @@ afterEach(async () => {
 const keyHandler =
 	"\n\t\t\tonKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.form?.requestSubmit(); }}";
 
-// Calls a shared() helper from another .tsrx module, which the compiler only understands through that module's analysis.
+// Calls a shared() helper from another .tsui module, which the compiler only understands through that module's analysis.
 function composerSource(revision: number, withKeyHandler: boolean) {
 	return (
-		"import { state } from '@markless/core';\nimport { chat } from './chat.tsrx';\n\n" +
+		"import { state } from '@markless/core';\nimport { chat } from './chat.tsui';\n\n" +
 		'export function Composer() @{\n\tconst box = chat();\n\tlet draft = state(\'\');\n\n' +
 		'\t<form data-composer onSubmit={(event) => { event.preventDefault(); box.send(); }}>\n' +
 		`\t\t<p data-revision>revision ${revision}</p>\n` +
@@ -72,18 +72,18 @@ async function createFixture() {
 	await mkdir(src, { recursive: true });
 	await writeFile(join(root, 'index.html'), '<html><head></head><body></body></html>');
 	await writeFile(
-		join(src, 'chat.tsrx'),
+		join(src, 'chat.tsui'),
 		"import { shared, state } from '@markless/core';\n\n" +
 			'export const chat = shared(() => {\n' +
 			'\tconst box = state({ sending: false, sent: 0 });\n' +
 			'\treturn {\n\t\t...box,\n\t\tsend() {\n\t\t\tbox.sent = box.sent + 1;\n\t\t},\n\t};\n});\n',
 	);
-	const composer = join(src, 'composer.tsrx');
+	const composer = join(src, 'composer.tsui');
 	await writeFile(composer, composerSource(1, true));
-	const entry = join(src, 'root.tsrx');
+	const entry = join(src, 'root.tsui');
 	await writeFile(
 		entry,
-		"import { Composer } from './composer.tsrx';\n\n" +
+		"import { Composer } from './composer.tsui';\n\n" +
 			'export function App() @{\n\t<main>\n\t\t<Composer />\n\t</main>\n}\n',
 	);
 	return { composer, entry, root };

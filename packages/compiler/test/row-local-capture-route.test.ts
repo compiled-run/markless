@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // as the row the click landed in, so the slot routes to that row rather than to a graph node.
 async function compile(passed: string, read: string) {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `import { state } from '@markless/core';
 function Cell({ cell }: { readonly cell: { readonly id: string; readonly meta: { readonly at: number } } }) @{
 	let seen = state('');
@@ -56,7 +56,7 @@ test.each(['rows', `[{ id: 'a' }]`, 'make()', 'rows.filter((row) => row.id)'])(
 	'a handler in a list of its own finds the row around its component by key: %s',
 	async (rows) => {
 		const compiled = await compileTsrxModule({
-			filename: 'src/page.tsrx',
+			filename: 'src/page.tsui',
 			source: `import { state } from '@markless/core';
 const make = () => [{ id: 'a' }];
 function Cell({ id }: { readonly id: string }) @{

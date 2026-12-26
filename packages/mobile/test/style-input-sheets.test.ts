@@ -40,7 +40,7 @@ test('a styled sheet lists only the styled cells its content reads', async () =>
 
 test('a styled sheet resting at a height not measured on both phones is refused by name', async () => {
 	const build = await compileNativeComponent({
-		filename: 'packages/mobile/test/fixtures/StyledSheetAtThird.tsrx',
+		filename: 'packages/mobile/test/fixtures/StyledSheetAtThird.tsui',
 		source: `import { state } from '@markless/core';
 import { native, platform } from '@markless/device';
 
@@ -82,7 +82,7 @@ test("a sheet inside a @try's arm names no arm of the page's branches, which are
 
 test('a styled page builds a @for list inside a system sheet, whose content Dragon lays out with its plan', async () => {
 	const build = await compileNativeComponent({
-		filename: 'packages/mobile/test/fixtures/StyledSheetList.tsrx',
+		filename: 'packages/mobile/test/fixtures/StyledSheetList.tsui',
 		source: `import { state } from '@markless/core';
 import { native, platform } from '@markless/device';
 
@@ -130,8 +130,8 @@ test("a styled page's text that is only a route param, which the build cannot kn
 	const build = await compileNativeApp({
 		pages: [
 			{
-				page: 'pages/[tag].tsrx',
-				filename: 'packages/mobile/test/fixtures/pages/[tag].tsrx',
+				page: 'pages/[tag].tsui',
+				filename: 'packages/mobile/test/fixtures/pages/[tag].tsui',
 				source: `import type { PageProps } from '@markless/router';
 
 export default function Tag({ params }: PageProps<{ tag: string }>) @{
@@ -158,8 +158,8 @@ test("a styled page refuses a row's aria-* that follows its row only where a sel
 		compileNativeApp({
 			pages: [
 				{
-					page: 'pages/index.tsrx',
-					filename: 'packages/mobile/test/fixtures/pages/index.tsrx',
+					page: 'pages/index.tsui',
+					filename: 'packages/mobile/test/fixtures/pages/index.tsui',
 					source: `import { state } from '@markless/core';
 
 export default function List() @{
@@ -197,8 +197,8 @@ test("a styled page lays a row's class out by each value it can give: literals c
 	const build = await compileNativeApp({
 		pages: [
 			{
-				page: 'pages/index.tsrx',
-				filename: 'packages/mobile/test/fixtures/pages/index.tsrx',
+				page: 'pages/index.tsui',
+				filename: 'packages/mobile/test/fixtures/pages/index.tsui',
 				source: `import { state } from '@markless/core';
 
 export default function List() @{
@@ -229,8 +229,8 @@ test("a styled page lays a row's aria-* attribute out at true and false when a c
 	const build = await compileNativeApp({
 		pages: [
 			{
-				page: 'pages/index.tsrx',
-				filename: 'packages/mobile/test/fixtures/pages/index.tsrx',
+				page: 'pages/index.tsui',
+				filename: 'packages/mobile/test/fixtures/pages/index.tsui',
 				source: `import { state } from '@markless/core';
 
 export default function Sizes() @{
@@ -263,8 +263,8 @@ test("a styled page lays a row's ui-* attribute out at true and false when it re
 	const build = await compileNativeApp({
 		pages: [
 			{
-				page: 'pages/index.tsrx',
-				filename: 'packages/mobile/test/fixtures/pages/index.tsrx',
+				page: 'pages/index.tsui',
+				filename: 'packages/mobile/test/fixtures/pages/index.tsui',
 				source: `import { state } from '@markless/core';
 
 export default function Sites() @{
@@ -292,7 +292,7 @@ export default function Sites() @{
 test('a styled page builds its <select>, and refuses one inside a system sheet, whose content has no plan layout to give its arrow', async () => {
 	const build = (where: 'page' | 'sheet') =>
 		compileNativeComponent({
-			filename: 'packages/mobile/test/fixtures/StyledSelect.tsrx',
+			filename: 'packages/mobile/test/fixtures/StyledSelect.tsui',
 			source: `import { state } from '@markless/core';
 import { native, platform } from '@markless/device';
 
@@ -329,8 +329,8 @@ test("a styled <select>'s @for over a constant list reaches Dragon as every opti
 		compileNativeApp({
 			pages: [
 				{
-					page: 'pages/index.tsrx',
-					filename: 'packages/mobile/test/fixtures/pages/index.tsrx',
+					page: 'pages/index.tsui',
+					filename: 'packages/mobile/test/fixtures/pages/index.tsui',
 					source: `import { state } from '@markless/core';
 
 const TAGS = ['Work', 'Home', 'Ideas'];
@@ -371,8 +371,8 @@ test("a styled page refuses <summary> and <center> by name, since Dragon has no 
 	const build = await compileNativeApp({
 		pages: [
 			{
-				page: 'pages/index.tsrx',
-				filename: 'packages/mobile/test/fixtures/pages/index.tsrx',
+				page: 'pages/index.tsui',
+				filename: 'packages/mobile/test/fixtures/pages/index.tsui',
 				source: `export default function Help() @{
 	<main>
 		<style>

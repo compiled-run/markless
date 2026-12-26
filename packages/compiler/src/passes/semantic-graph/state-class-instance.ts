@@ -1,4 +1,4 @@
-import type { NewExpression, Node } from 'yuku';
+import type { NewExpression, Node } from '@markless/yuku/yuku';
 import { asNodes, getIdentifierName, staticKey, unwrapTypeAssertion } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type { SemanticGraphBinding, SemanticStateClassInstance } from '../../artifacts.ts';

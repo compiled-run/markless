@@ -1,4 +1,4 @@
-import type { JSXCodeBlock } from '@tsrx/yuku';
+import type { JSXCodeBlock } from '@markless/yuku';
 import {
 	walk,
 	type ArrowFunctionExpression,
@@ -11,8 +11,8 @@ import {
 	type Property,
 	type ReturnStatement,
 	type TSInstantiationExpression,
-} from 'yuku';
-import { is, type Wrapper } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, type Wrapper } from '@markless/yuku/yuku/utils';
 
 type Maybe<T> = T | null | undefined;
 

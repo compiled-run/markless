@@ -18,7 +18,7 @@
 				"element": "main",
 				"parent": null,
 				"attributes": {
-					"class": "mk-1fsdhn3"
+					"class": "mk-32jwzf"
 				}
 			},
 			{
@@ -27,7 +27,7 @@
 				"element": "h1",
 				"parent": "h0",
 				"attributes": {
-					"class": "mk-1fsdhn3"
+					"class": "mk-32jwzf"
 				},
 				"defaultStyle": {
 					"bold": true,
@@ -57,10 +57,10 @@
 								"cell": "state:liked"
 							},
 							"whenTrue": {
-								"literal": "like on mk-1fsdhn3"
+								"literal": "like on mk-32jwzf"
 							},
 							"whenFalse": {
-								"literal": "like mk-1fsdhn3"
+								"literal": "like mk-32jwzf"
 							}
 						}
 					},
@@ -102,7 +102,7 @@
 				"element": "button",
 				"parent": "h0",
 				"attributes": {
-					"class": "mk-1fsdhn3"
+					"class": "mk-32jwzf"
 				},
 				"bindings": [
 					{
@@ -198,7 +198,7 @@
 		[
 			"h2",
 			"class",
-			"like mk-1fsdhn3"
+			"like mk-32jwzf"
 		],
 		[
 			"h2",
@@ -232,7 +232,7 @@
 					"op": "attribute",
 					"node": "h2",
 					"name": "class",
-					"value": "like on mk-1fsdhn3"
+					"value": "like on mk-32jwzf"
 				},
 				{
 					"op": "attribute",
@@ -269,7 +269,7 @@
 					"op": "attribute",
 					"node": "h2",
 					"name": "class",
-					"value": "like mk-1fsdhn3"
+					"value": "like mk-32jwzf"
 				},
 				{
 					"op": "attribute",
@@ -306,7 +306,7 @@
 					"op": "attribute",
 					"node": "h2",
 					"name": "class",
-					"value": "like on mk-1fsdhn3"
+					"value": "like on mk-32jwzf"
 				},
 				{
 					"op": "attribute",

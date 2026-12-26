@@ -24,8 +24,7 @@ if (process.argv[2] === 'long-step') {
 	process.exit(0);
 }
 if (process.argv[2] === 'blocked') {
-	// Like a wait on a lock nobody frees: a few reports, then the event loop never turns and nothing works.
-	await new Promise((resolve) => setTimeout(resolve, 100));
+	// Like a wait on a lock nobody frees: the event loop never turns and nothing works.
 	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
 }
 // Like a file watcher a plugin left open: it holds the process, and the awaited build never settles.

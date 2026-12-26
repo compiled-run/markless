@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { assertProtocolViewPayload } from '../../serializer/src/protocol-validation.ts';
+import { assertProtocolViewPayload } from '../../serializer/src/protocol/validation.ts';
 import { withoutReadSources } from '../src/render-to-string.ts';
 
 const view = {

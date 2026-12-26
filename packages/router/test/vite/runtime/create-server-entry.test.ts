@@ -26,9 +26,9 @@ describe('server entry rendering', () => {
 				}),
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -44,7 +44,7 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page('<main class="mk-page">Home</main>', {
 						headInjections: [
 							{
@@ -59,15 +59,15 @@ describe('server entry rendering', () => {
 					}),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 			routeModulePreloads: {
-				'pages/index.tsrx': ['/build/navigation.js'],
+				'pages/index.tsui': ['/build/navigation.js'],
 			},
 			routeSsrModulePreloads: {
-				'pages/index.tsrx': ['/build/resume.js'],
+				'pages/index.tsui': ['/build/resume.js'],
 			},
 			routeStylesheets: {
-				'pages/index.tsrx': ['/assets/page.css'],
+				'pages/index.tsui': ['/assets/page.css'],
 			},
 		});
 
@@ -87,11 +87,11 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page('<main>Settings</main>', {
 						storageSeeds: [
 							{
-								slotKey: 'pages/index.tsrx#theme-mode',
+								slotKey: 'pages/index.tsui#theme-mode',
 								driverKey: 'theme-mode',
 								fallback: 'light',
 							},
@@ -99,7 +99,7 @@ describe('server entry rendering', () => {
 					}),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const html = await (await entry.fetch(new Request('http://markless-router.test/'))).text();
@@ -115,12 +115,12 @@ describe('server entry rendering', () => {
 			createServerEntry({
 				documentModuleLoader: undefined,
 				pageModuleLoaders: {
-					'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+					'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 				},
-				routeFileIds: ['/pages/index.tsrx'],
-				routeModulePreloads: { 'pages/old.tsrx': ['/build/old.js'] },
-				routeSsrModulePreloads: { 'pages/old.tsrx': ['/build/old.js'] },
-				routeStylesheets: { 'pages/old.tsrx': ['/assets/old.css'] },
+				routeFileIds: ['/pages/index.tsui'],
+				routeModulePreloads: { 'pages/old.tsui': ['/build/old.js'] },
+				routeSsrModulePreloads: { 'pages/old.tsui': ['/build/old.js'] },
+				routeStylesheets: { 'pages/old.tsui': ['/assets/old.css'] },
 			}),
 		).toThrow('client-asset routes are stale');
 	});
@@ -130,9 +130,9 @@ describe('server entry rendering', () => {
 			createServerEntry({
 				documentModuleLoader: undefined,
 				pageModuleLoaders: {
-					'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+					'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 				},
-				routeFileIds: ['/pages/index.tsrx'],
+				routeFileIds: ['/pages/index.tsui'],
 				routeModulePreloads: {},
 				routeSsrModulePreloads: {},
 				routeStylesheets: {},
@@ -145,10 +145,10 @@ describe('server entry rendering', () => {
 			createServerEntry({
 				documentModuleLoader: undefined,
 				pageModuleLoaders: {
-					'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+					'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 				},
-				routeFileIds: ['/pages/index.tsrx'],
-				routeModulePreloads: { 'pages/index.tsrx': ['/build/page.js'] },
+				routeFileIds: ['/pages/index.tsui'],
+				routeModulePreloads: { 'pages/index.tsui': ['/build/page.js'] },
 			}),
 		).not.toThrow();
 	});
@@ -158,9 +158,9 @@ describe('server entry rendering', () => {
 			resumeEntryPath: '/@id/virtual:markless-router/resume-entry',
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page('<main><button>Count 0</button></main>', {
-						modulePreloads: [{ href: '/pages/index.tsrx?import' }],
+						modulePreloads: [{ href: '/pages/index.tsui?import' }],
 						state: {
 							version: 1,
 							cells: [],
@@ -197,7 +197,7 @@ describe('server entry rendering', () => {
 					}),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -208,12 +208,12 @@ describe('server entry rendering', () => {
 		expect(html).toContain('<script type="markless/state">');
 		expect(html).toContain('<script type="markless/view">');
 		expect(html).toContain(
-			'<script type="@markless/core/route">{"file":"pages/index.tsrx"}</script>',
+			'<script type="@markless/core/route">{"file":"pages/index.tsui"}</script>',
 		);
 		expect(html.indexOf('<script type="@markless/core/route">')).toBeLessThan(
 			html.indexOf('<script type="markless/state">'),
 		);
-		expect(html).not.toContain('/pages/index.tsrx?import');
+		expect(html).not.toContain('/pages/index.tsui?import');
 		expect(html).toContain(
 			'data-markless-resume-module="/@id/virtual:markless-router/resume-entry"',
 		);
@@ -243,7 +243,7 @@ describe('server entry rendering', () => {
 			resumeEntryPath: '/build/page-resume.js',
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: {
 						...artifact,
 						inlineResumerSources: {
@@ -258,7 +258,7 @@ describe('server entry rendering', () => {
 					},
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -274,7 +274,7 @@ describe('server entry rendering', () => {
 			resumeEntryPath: '/@id/virtual:markless-router/resume-entry',
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/r/[id].tsrx': async () => ({
+				'pages/r/[id].tsui': async () => ({
 					default: page('<main><button>Count 0</button></main>', {
 						state: { version: 1, cells: [], computed: [] },
 						view: {
@@ -304,7 +304,7 @@ describe('server entry rendering', () => {
 					}),
 				}),
 			},
-			routeFileIds: ['/pages/r/[id].tsrx'],
+			routeFileIds: ['/pages/r/[id].tsui'],
 		});
 
 		const response = await entry.fetch(
@@ -344,9 +344,9 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -362,13 +362,13 @@ describe('server entry rendering', () => {
 			resumeEntryPath: '/@id/virtual:markless-router/resume-entry',
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page(
 						'<main><a href="/docs/getting-started" data-markless-router-link>Docs</a></main>',
 					),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/docs/[...slug].mdx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/docs/[...slug].mdx'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -397,13 +397,13 @@ describe('server entry rendering', () => {
 			resumeEntryPath: '/@id/virtual:markless-router/resume-entry',
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page(
 						'<main><a href="#/r/alpha" data-markless-router-link>Alpha</a></main>',
 					),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -422,7 +422,7 @@ describe('server entry rendering', () => {
 	it('bridge client-navigates a document-rendered Link outside the page container', async () => {
 		const entry = createServerEntry({
 			navigationEntryPath: '/build/navigation.js',
-			routeModulePreloads: { 'pages/about.tsrx': ['/build/about.js'] },
+			routeModulePreloads: { 'pages/about.tsui': ['/build/about.js'] },
 			documentModuleLoader: async () => ({
 				default: {
 					renderSsr(props: { readonly children?: Markless.Child }) {
@@ -433,14 +433,14 @@ describe('server entry rendering', () => {
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page(
 						'<main><a href="/about" data-markless-router-link>Also about</a></main>',
 					),
 				}),
-				'pages/about.tsrx': async () => ({ default: page('<main>About</main>') }),
+				'pages/about.tsui': async () => ({ default: page('<main>About</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/about.tsrx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/about.tsui'],
 		});
 		const html = await (await entry.fetch(new Request('http://markless-router.test/'))).text();
 		const bridge = servedLinkBridge(html, entry);
@@ -605,7 +605,7 @@ describe('server entry rendering', () => {
 			navigationEntryPath: '/build/navigation.js',
 			resumeEntryPath: '/build/resume.js',
 			routeModulePreloads: {
-				'pages/404.tsrx': ['/build/not-found.js'],
+				'pages/404.tsui': ['/build/not-found.js'],
 				'pages/docs/[...slug].mdx': [
 					'/build/navigation.js',
 					'/build/docs.js',
@@ -614,13 +614,13 @@ describe('server entry rendering', () => {
 			},
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page(
 						'<main><a href="/docs/getting-started" data-markless-router-link>Docs</a></main>',
 					),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/docs/[...slug].mdx', '/pages/404.tsrx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/docs/[...slug].mdx', '/pages/404.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -638,13 +638,13 @@ describe('server entry rendering', () => {
 			resumeEntryPath: '/build/resume.js',
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: page(
 						'<main><a href="/docs/getting-started" data-markless-router-link>Docs</a></main>',
 					),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/docs/[...slug].mdx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/docs/[...slug].mdx'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -660,7 +660,7 @@ describe('server entry rendering', () => {
 			navigationEntryPath: '/build/navigation.js',
 			resumeEntryPath: '/build/resume.js',
 			routeModulePreloads: {
-				'pages/index.tsrx': ['/build/navigation.js', '/build/index.js'],
+				'pages/index.tsui': ['/build/navigation.js', '/build/index.js'],
 			},
 			routeSsrModulePreloads: {
 				'pages/docs/[...slug].mdx': ['/build/resume.js', '/build/docs.js'],
@@ -674,7 +674,7 @@ describe('server entry rendering', () => {
 					),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/docs/[...slug].mdx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/docs/[...slug].mdx'],
 		});
 
 		const response = await entry.fetch(
@@ -699,23 +699,23 @@ describe('server entry rendering', () => {
 				resumeEntryPath: '/assets/wake.js',
 				navigationEntryPath: '/assets/visit.js',
 				routeSsrModulePreloads: {
-					'pages/shop/[item].tsrx': [
+					'pages/shop/[item].tsui': [
 						'/assets/wake.js',
 						'/assets/item-cart.js',
 						{ href: '/assets/hero-zoom.js', fetchPriority: 'low' },
 					],
-					'pages/checkout.tsrx': ['/assets/checkout-form.js'],
+					'pages/checkout.tsui': ['/assets/checkout-form.js'],
 				},
 				documentModuleLoader: undefined,
 				pageModuleLoaders: {
-					'pages/shop/[item].tsrx': async () => ({
+					'pages/shop/[item].tsui': async () => ({
 						default: page(
 							'<main><button>Add</button><a href="/checkout" data-markless-router-link>Pay</a></main>',
 							clickPayload(),
 						),
 					}),
 				},
-				routeFileIds: ['/pages/checkout.tsrx', '/pages/shop/[item].tsrx'],
+				routeFileIds: ['/pages/checkout.tsui', '/pages/shop/[item].tsui'],
 			});
 
 			const html = await (
@@ -741,12 +741,12 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			navigationEntryPath: '/build/navigation.js',
 			resumeEntryPath: '/build/resume.js',
-			routeSsrModulePreloads: { 'pages/index.tsrx': ['/build/resume.js', '/build/index.js'] },
+			routeSsrModulePreloads: { 'pages/index.tsui': ['/build/resume.js', '/build/index.js'] },
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main><h1>Static</h1></main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main><h1>Static</h1></main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const html = await (await entry.fetch(new Request('http://markless-router.test/'))).text();
@@ -778,14 +778,14 @@ describe('server entry rendering', () => {
 				},
 			}),
 			routeSsrModulePreloads: {
-				'pages/docs/index.tsrx': ['/build/docs-current.js'],
+				'pages/docs/index.tsui': ['/build/docs-current.js'],
 			},
 			pageModuleLoaders: {
-				'pages/docs/index.tsrx': async () => ({
+				'pages/docs/index.tsui': async () => ({
 					default: page('<main><button>Docs</button></main>', clickPayload()),
 				}),
 			},
-			routeFileIds: ['/pages/docs/index.tsrx'],
+			routeFileIds: ['/pages/docs/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/docs'));
@@ -817,15 +817,15 @@ describe('server entry rendering', () => {
 							},
 						})
 					: undefined,
-				routeModulePreloads: { 'pages/docs/index.tsrx': [] },
-				routeSsrModulePreloads: { 'pages/docs/index.tsrx': ['/build/docs-current.js'] },
-				routeStylesheets: { 'pages/docs/index.tsrx': ['/assets/page.css'] },
+				routeModulePreloads: { 'pages/docs/index.tsui': [] },
+				routeSsrModulePreloads: { 'pages/docs/index.tsui': ['/build/docs-current.js'] },
+				routeStylesheets: { 'pages/docs/index.tsui': ['/assets/page.css'] },
 				pageModuleLoaders: {
-					'pages/docs/index.tsrx': async () => ({
+					'pages/docs/index.tsui': async () => ({
 						default: page('<main><button>Docs</button></main>', clickPayload()),
 					}),
 				},
-				routeFileIds: ['/pages/docs/index.tsrx'],
+				routeFileIds: ['/pages/docs/index.tsui'],
 			});
 
 			const html = await (await entry.fetch(new Request('http://markless-router.test/docs'))).text();
@@ -853,9 +853,9 @@ describe('server entry rendering', () => {
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -869,11 +869,11 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					marklessRenderSsr: () => ({ html: '<main>Home</main>' }),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -888,9 +888,9 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/404.tsrx': async () => ({ default: page('<main>Missing</main>') }),
+				'pages/404.tsui': async () => ({ default: page('<main>Missing</main>') }),
 			},
-			routeFileIds: ['/pages/404.tsrx'],
+			routeFileIds: ['/pages/404.tsui'],
 		});
 
 		const response = await entry.fetch(
@@ -907,13 +907,13 @@ describe('server entry rendering', () => {
 			name: 'typed compiler error',
 			error: new MarklessCompileError({
 				version: 1,
-				id: '/workspace/pages/weather.tsrx',
+				id: '/workspace/pages/weather.tsui',
 				kind: 'compile',
 				diagnostics: [
 					{
 						code: 'MARKLESS_WEATHER_17',
 						message: 'Forecast <script> is invalid',
-						filename: '/workspace/pages/weather.tsrx',
+						filename: '/workspace/pages/weather.tsui',
 						line: 7,
 						column: 4,
 					},
@@ -930,13 +930,13 @@ describe('server entry rendering', () => {
 				message: 'Serialized crossing',
 				pluginCode: serializeMarklessDevError({
 					version: 1,
-					id: '/different/root/pages/tides.tsrx',
+					id: '/different/root/pages/tides.tsui',
 					kind: 'compile',
 					diagnostics: [
 						{
 							code: 'MARKLESS_TIDE_42',
 							message: 'Tide & swell <unsafe>',
-							filename: '/different/root/pages/tides.tsrx',
+							filename: '/different/root/pages/tides.tsui',
 							line: 3,
 							column: 9,
 						},
@@ -955,11 +955,11 @@ describe('server entry rendering', () => {
 				dev: true,
 				documentModuleLoader: undefined,
 				pageModuleLoaders: {
-					'pages/index.tsrx': async () => {
+					'pages/index.tsui': async () => {
 						throw error;
 					},
 				},
-				routeFileIds: ['/pages/index.tsrx'],
+				routeFileIds: ['/pages/index.tsui'],
 			});
 
 			const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -979,11 +979,11 @@ describe('server entry rendering', () => {
 			dev: true,
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => {
+				'pages/index.tsui': async () => {
 					throw new Error('Wind sensor failed');
 				},
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1007,17 +1007,17 @@ describe('server entry rendering', () => {
 						html: '<head></head><body>__markless_router_document_children__</body>',
 						state: {
 							version: 2,
-							cells: [{ graphNodeId: 'storage:document.tsrx#theme', name: 'theme' }],
+							cells: [{ graphNodeId: 'storage:document.tsui#theme', name: 'theme' }],
 							computed: [],
-							storage: [{ graphNodeId: 'storage:document.tsrx#theme', key: 'theme' }],
+							storage: [{ graphNodeId: 'storage:document.tsui#theme', key: 'theme' }],
 						},
 					}),
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1037,19 +1037,19 @@ describe('server entry rendering', () => {
 						html: '<head></head><body>__markless_router_document_children__</body>',
 						state: {
 							version: 2,
-							cells: [{ graphNodeId: 'shared:components/ui.tsrx#ui/state:box', name: 'box' }],
+							cells: [{ graphNodeId: 'shared:components/ui.tsui#ui/state:box', name: 'box' }],
 							computed: [],
 							sharedDefinitions: [
-								{ id: 'shared:components/ui.tsrx#ui', name: 'ui', scope: 'app', version: 0 },
+								{ id: 'shared:components/ui.tsui#ui', name: 'ui', scope: 'app', version: 0 },
 							],
 						},
 					}),
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1076,9 +1076,9 @@ describe('server entry rendering', () => {
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1100,9 +1100,9 @@ describe('server entry rendering', () => {
 				},
 			}),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: page('<main>Home</main>') }),
+				'pages/index.tsui': async () => ({ default: page('<main>Home</main>') }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1116,14 +1116,14 @@ describe('server entry rendering', () => {
 			dev: false,
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => {
+				'pages/index.tsui': async () => {
 					throw new Error('primary render failed');
 				},
-				'pages/500.tsrx': async () => ({
+				'pages/500.tsui': async () => ({
 					default: page('<main>Harbor unavailable</main>'),
 				}),
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/500.tsrx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/500.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1138,14 +1138,14 @@ describe('server entry rendering', () => {
 			dev: false,
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => {
+				'pages/index.tsui': async () => {
 					throw new Error('primary render failed');
 				},
-				'pages/500.tsrx': async () => {
+				'pages/500.tsui': async () => {
 					throw new Error('error route failed');
 				},
 			},
-			routeFileIds: ['/pages/index.tsrx', '/pages/500.tsrx'],
+			routeFileIds: ['/pages/index.tsui', '/pages/500.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1165,9 +1165,9 @@ describe('server entry rendering', () => {
 		const entry = createServerEntry({
 			documentModuleLoader: undefined,
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({ default: {} }),
+				'pages/index.tsui': async () => ({ default: {} }),
 			},
-			routeFileIds: ['/pages/index.tsrx'],
+			routeFileIds: ['/pages/index.tsui'],
 		});
 
 		const response = await entry.fetch(new Request('http://markless-router.test/'));
@@ -1175,7 +1175,7 @@ describe('server entry rendering', () => {
 
 		expect(response.status).toBe(200);
 		expect(html).toContain(
-			'Page module must export a Markless compiled artifact: pages/index.tsrx',
+			'Page module must export a Markless compiled artifact: pages/index.tsui',
 		);
 	});
 });
@@ -1296,9 +1296,9 @@ describe('server entry streaming (default)', () => {
 		resumeEntryPath: '/build/tide-resume.js',
 		documentModuleLoader: undefined,
 		pageModuleLoaders: {
-			'pages/index.tsrx': async () => ({ default: tidePage(delayMs) }),
+			'pages/index.tsui': async () => ({ default: tidePage(delayMs) }),
 		},
-		routeFileIds: ['/pages/index.tsrx'],
+		routeFileIds: ['/pages/index.tsui'],
 	});
 
 	it('streams by default: pending shell first, settled template appended on the SAME response', async () => {
@@ -1331,7 +1331,7 @@ describe('server entry streaming (default)', () => {
 		const entry = createServerEntry({
 			...entryOptions(),
 			pageModuleLoaders: {
-				'pages/index.tsrx': async () => ({
+				'pages/index.tsui': async () => ({
 					default: tidePage(1_000, {
 						onSettleStarted: () => {
 							settleStarted = true;

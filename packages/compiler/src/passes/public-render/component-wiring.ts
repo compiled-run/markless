@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';

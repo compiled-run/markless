@@ -12,7 +12,7 @@ type Compiled = Awaited<ReturnType<typeof compileTsrxModule>>;
 
 function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'src/seed.tsrx',
+		filename: 'src/seed.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',

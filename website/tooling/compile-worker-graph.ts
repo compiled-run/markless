@@ -12,7 +12,7 @@ export const COMPILE_WORKER_ENTRY = fileURLToPath(
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 // The parser binary is a file the worker downloads, so where it is served does not change the worker's code.
-const workerPlugins = (): Plugin[] => [codeCompilerSwaps(), codeParserCore(() => '/yuku-tsrx.wasm')];
+const workerPlugins = (): Plugin[] => [codeCompilerSwaps(), codeParserCore(() => '/yuku-tsui.wasm')];
 
 export type ModuleGraph = ReadonlyMap<string, { readonly importedIds: ReadonlyArray<string> }>;
 

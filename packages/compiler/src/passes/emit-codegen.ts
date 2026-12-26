@@ -1,5 +1,5 @@
 // The one module that turns an AST back into emitted source, and the one owner of the parse and print options: the printer ignores an unknown option silently.
-import { core, print } from '@tsrx/yuku';
+import { core, print } from '@markless/yuku';
 import {
 	b,
 	parse as parseWithCore,
@@ -49,7 +49,7 @@ import {
 	type UpdateOperator,
 	type VariableDeclaration,
 	type VariableDeclarationKind,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import type { CompoundAssignmentOperator } from '../artifacts.ts';
 import type { CompilerDiagnostic } from '../diagnostics.ts';
 import { parseModule, type MarklessCompileError } from '../js-ast.ts';
@@ -135,7 +135,7 @@ export const EMISSION_PRINT_OPTIONS = Object.freeze({
 	minify: false,
 } as const) satisfies PrintOptions;
 
-/** The node types only TSRX has, and namespaces. Plain JSX is not here: the printer prints it without error. */
+/** The node types only TSUI has, and namespaces. Plain JSX is not here: the printer prints it without error. */
 export const TSRX_ONLY_NODE_TYPES: ReadonlySet<NodeType> = new Set<NodeType>([
 	'JSXCodeBlock',
 	'JSXStyleElement',
@@ -147,7 +147,7 @@ export const TSRX_ONLY_NODE_TYPES: ReadonlySet<NodeType> = new Set<NodeType>([
 	'TSModuleBlock',
 ]);
 
-/** The first TSRX-only node type in the tree, or `null` when there is none. */
+/** The first TSUI-only node type in the tree, or `null` when there is none. */
 export function findTsrxOnlyNodeType(root: Node): NodeType | null {
 	let found: NodeType | null = null;
 	walk(root, {
@@ -160,20 +160,20 @@ export function findTsrxOnlyNodeType(root: Node): NodeType | null {
 	return found;
 }
 
-/** The printer writes a TSRX node back out as TSRX, so without this it would land in an emitted `.js` module. */
+/** The printer writes a TSUI node back out as TSUI, so without this it would land in an emitted `.js` module. */
 export function assertTsrxFreeForEmission(root: Node, site: EmissionSite): void {
 	const nodeType = findTsrxOnlyNodeType(root);
 	if (!nodeType) return;
 
 	throw new EmissionDiagnosticError(
 		emissionDiagnostic(EMISSION_TSRX_NODE_CODE, site, {
-			title: 'This symbol still contains TSRX syntax at emission',
-			message: `Cannot emit${symbolLabel(site)} because the tree reaching the printer contains a TSRX-only node (${nodeType}).`,
-			why: 'Emission prints JavaScript modules, and TSRX syntax must be lowered by extraction before emission; without this check the printer writes the TSRX syntax back out and the emitted module fails when it loads instead of the compile reporting it.',
+			title: 'This symbol still contains TSUI syntax at emission',
+			message: `Cannot emit${symbolLabel(site)} because the tree reaching the printer contains a TSUI-only node (${nodeType}).`,
+			why: 'Emission prints JavaScript modules, and TSUI syntax must be lowered by extraction before emission; without this check the printer writes the TSUI syntax back out and the emitted module fails when it loads instead of the compile reporting it.',
 			suggestions: [
 				{
 					message:
-						'Check the extraction that produced this tree: a TSRX template node reached emission instead of being lowered to render data.',
+						'Check the extraction that produced this tree: a TSUI template node reached emission instead of being lowered to render data.',
 				},
 			],
 		}),
@@ -197,7 +197,7 @@ export type EmissionPrintInput = {
 };
 
 /**
- * Print an emitted module: assert TSRX-free, print with the owned options, and
+ * Print an emitted module: assert TSUI-free, print with the owned options, and
  * require a non-null source map.
  */
 export function printEmittedModule(input: EmissionPrintInput): EmittedModule {
@@ -277,7 +277,7 @@ export function printEmissionExpression(node: Expression): string {
 	return result.code.slice(EXPRESSION_WRAPPER_PREFIX.length, -1);
 }
 
-/** Parse source that is destined for the printer. An emitter names the authored `.tsrx` file while its text is plain TypeScript, so it passes `lang`. */
+/** Parse source that is destined for the printer. An emitter names the authored `.tsui` file while its text is plain TypeScript, so it passes `lang`. */
 export function parseEmissionSource(
 	source: string,
 	filename: string,

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderServerHTML, renderStream } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import ComposedPage from './composed-page.tsrx';
+import ComposedPage from './composed-page.tsui';
 
 // An imported child's @try that reads two async values, or one through a computed, serves those reads filled.
 afterEach(() => {

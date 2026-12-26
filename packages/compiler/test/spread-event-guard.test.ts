@@ -59,14 +59,14 @@ async function diagnostics(filename: string, source: string) {
 }
 
 test('a part that spreads its props and writes its own handler for the same event compiles', async () => {
-	const found = await diagnostics('src/Trigger.tsrx', mergedSource);
+	const found = await diagnostics('src/Trigger.tsui', mergedSource);
 
 	expect(found.filter((item) => item.code === SHADOW_CODE)).toEqual([]);
 	expect(found.filter((item) => item.severity === 'error')).toEqual([]);
 });
 
 test('the refusal is gone entirely: no diagnostic carries the retired code', async () => {
-	const graph = await buildSemanticGraph({ filename: 'src/Trigger.tsrx', source: mergedSource });
+	const graph = await buildSemanticGraph({ filename: 'src/Trigger.tsui', source: mergedSource });
 
 	expect(graph.diagnostics.map((item) => item.code)).not.toContain(SHADOW_CODE);
 	// The part's own handler is still exactly one record; merging is a payload
@@ -76,7 +76,7 @@ test('the refusal is gone entirely: no diagnostic carries the retired code', asy
 
 test('destructuring the event prop out of the spread stays legal and unchanged', async () => {
 	expect(
-		(await diagnostics('src/Trigger.tsrx', composedSource)).filter(
+		(await diagnostics('src/Trigger.tsui', composedSource)).filter(
 			(item) => item.severity === 'error',
 		),
 	).toEqual([]);
@@ -84,12 +84,12 @@ test('destructuring the event prop out of the spread stays legal and unchanged',
 
 test('a spread with no handler of its own, and a handler with no spread, both stay clear', async () => {
 	expect(
-		(await diagnostics('src/Panel.tsrx', spreadOnlySource)).filter(
+		(await diagnostics('src/Panel.tsui', spreadOnlySource)).filter(
 			(item) => item.severity === 'error',
 		),
 	).toEqual([]);
 	expect(
-		(await diagnostics('src/Panel.tsrx', handlerOnlySource)).filter(
+		(await diagnostics('src/Panel.tsui', handlerOnlySource)).filter(
 			(item) => item.severity === 'error',
 		),
 	).toEqual([]);
@@ -97,14 +97,14 @@ test('a spread with no handler of its own, and a handler with no spread, both st
 
 test('a spread of the author own object carries no consumer props and is still fine', async () => {
 	expect(
-		(await diagnostics('src/Panel.tsrx', localObjectSpreadSource)).filter(
+		(await diagnostics('src/Panel.tsui', localObjectSpreadSource)).filter(
 			(item) => item.severity === 'error',
 		),
 	).toEqual([]);
 });
 
 test('structure, not names: a different part, tag, rest and event behave the same', async () => {
-	const found = await diagnostics('src/Field.tsrx', alternateMergedSource);
+	const found = await diagnostics('src/Field.tsui', alternateMergedSource);
 
 	expect(found.filter((item) => item.code === SHADOW_CODE)).toEqual([]);
 	expect(found.filter((item) => item.severity === 'error')).toEqual([]);

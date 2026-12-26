@@ -40,7 +40,7 @@ test('an import reaches server code through app modules, never through a dynamic
 		'.env': 'API_KEY=1\n',
 		'node_modules/pkg/index.js': 'export const key = process.env.API_KEY;\n',
 	});
-	const page = join(root, 'pages/index.tsrx');
+	const page = join(root, 'pages/index.tsui');
 	const found = await serverModuleImports(
 		resolver(root),
 		page,
@@ -52,7 +52,7 @@ test('an import reaches server code through app modules, never through a dynamic
 			{ localName: 'text', source: '../.env', kind: 'default' },
 			{ localName: 'packaged', source: 'pkg', kind: 'named' },
 			{ localName: 'Shape', source: '../lib/env.ts', kind: 'named', typeOnly: true },
-			{ localName: 'Child', source: './Child.tsrx', kind: 'default' },
+			{ localName: 'Child', source: './Child.tsui', kind: 'default' },
 		],
 		{ root, envDir: root, packages: new Map(), targets: new Map() },
 	);
@@ -74,7 +74,7 @@ test('a package that needs Node in the browser makes the module importing it ser
 	});
 	const found = await serverModuleImports(
 		resolver(root),
-		join(root, 'pages/index.tsrx'),
+		join(root, 'pages/index.tsui'),
 		[
 			{ localName: 'who', source: '../server/who.ts', kind: 'named' },
 			{ localName: 'size', source: '../lib/bytes.ts', kind: 'named' },
@@ -111,7 +111,7 @@ test('a package is read once for a whole build, and again only when a workspace 
 					};
 				},
 			},
-			join(app, 'pages/index.tsrx'),
+			join(app, 'pages/index.tsui'),
 			[{ localName: 'x', source, kind: 'named' }],
 			{ root: app, envDir: app, packages, targets },
 		);
@@ -160,20 +160,20 @@ test('app modules many imports share are resolved once, and again when one is ed
 		return { found, resolved };
 	};
 	const own = ['../lib/a.ts', '../lib/b.ts'];
-	expect(await ask('pages/one.tsrx')).toEqual({
+	expect(await ask('pages/one.tsui')).toEqual({
 		found: [],
 		resolved: [...own, './shared.ts', './a.ts', './env.ts', './shared.ts', './a.ts'],
 	});
-	expect(await ask('pages/two.tsrx')).toEqual({
+	expect(await ask('pages/two.tsui')).toEqual({
 		found: [],
 		resolved: [...own, './a.ts', './env.ts'],
 	});
 	written.add('./env.ts');
 	await writeFile(join(root, 'lib/env.ts'), 'export const rows = 3;\n');
-	expect((await ask('pages/three.tsrx')).resolved).toEqual([...own, './a.ts', './env.ts']);
-	expect((await ask('pages/four.tsrx')).resolved).toEqual(own);
+	expect((await ask('pages/three.tsui')).resolved).toEqual([...own, './a.ts', './env.ts']);
+	expect((await ask('pages/four.tsui')).resolved).toEqual(own);
 	await writeFile(join(root, 'lib/env.ts'), 'export const key = process.env.API_KEY;\n');
-	expect(await ask('pages/five.tsrx')).toEqual({ found: own, resolved: own });
+	expect(await ask('pages/five.tsui')).toEqual({ found: own, resolved: own });
 	await writeFile(join(root, 'lib/shared.ts'), "import './a.ts';\n");
-	expect(await ask('pages/six.tsrx')).toEqual({ found: [], resolved: [...own, './a.ts'] });
+	expect(await ask('pages/six.tsui')).toEqual({ found: [], resolved: [...own, './a.ts'] });
 });

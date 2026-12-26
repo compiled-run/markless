@@ -6,8 +6,8 @@ import type {
 	Node,
 	UnaryExpression,
 	UpdateExpression,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	asNodes,
 	childNodes,

@@ -1,5 +1,5 @@
-import type { JSXForExpression } from '@tsrx/yuku';
-import type { Expression, FunctionParameter, JSXFragment, Node, Program, ReturnStatement } from 'yuku';
+import type { JSXForExpression } from '@markless/yuku';
+import type { Expression, FunctionParameter, JSXFragment, Node, Program, ReturnStatement } from '@markless/yuku/yuku';
 import { isEventAttribute } from '../../ast/events.ts';
 import { GLOBAL_CONVERSION_FUNCTIONS } from '../../ast/globals.ts';
 import { childNodes, getIdentifierName, isFunctionNode, walkNode } from '../../ast/nodes.ts';
@@ -58,7 +58,7 @@ const isBareExpressionBlock = (node: Node) =>
 // Constructs the module emitter cannot render yet must fail loud here; their
 // content would otherwise silently disappear from CSR/SSR HTML.
 // Children are an opaque compiler-owned template projection (spec
-// 01-tsrx-host-contract): React-style inspection — mapping, counting,
+// 01-tsui-host-contract): React-style inspection — mapping, counting,
 // indexing, cloning, or mutating `children` — must diagnose loudly instead
 // of silently misbehaving. Plain `{children}` placement stays supported.
 export function collectChildrenOpacityDiagnostics(ast: Program, filename: string) {
@@ -140,7 +140,7 @@ export function collectUnsupportedConstructDiagnostics(root: Node, filename: str
 // findComponent only accepts components that already have an element root, so
 // fragment-rooted and return-form components would silently plan nothing.
 // This scan exists purely to explain those shapes; plain helper functions in a
-// .tsrx module (no template content) stay diagnostic-free.
+// .tsui module (no template content) stay diagnostic-free.
 export function componentRootDiagnostics(ast: Program, filename: string) {
 	const components = moduleComponents(ast);
 	for (const component of components) {

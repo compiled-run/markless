@@ -2,8 +2,8 @@ import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, answerEvery, calls, requested, resetCalls } from './gate.ts';
 import { listOf, press, settles, textOf } from './support.ts';
-import TwoInputs from './two-inputs.tsrx';
-import TwoInputsSteps from './two-inputs-steps.tsrx';
+import TwoInputs from './two-inputs.tsui';
+import TwoInputsSteps from './two-inputs-steps.tsui';
 
 afterEach(cleanup);
 

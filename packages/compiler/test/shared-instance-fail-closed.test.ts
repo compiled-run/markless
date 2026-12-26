@@ -37,7 +37,7 @@ export function Root(props) @{
 `;
 
 test('a body seed of a field the shared definition never declared fails the compile closed', async () => {
-	const compiled = await compile('src/unknown-seed.tsrx', unknownSeedSource);
+	const compiled = await compile('src/unknown-seed.tsui', unknownSeedSource);
 
 	expect(errors(compiled)).toEqual([
 		expect.objectContaining({
@@ -50,7 +50,7 @@ test('a body seed of a field the shared definition never declared fails the comp
 });
 
 test('the unlowerable seed never reaches the emitted server body', async () => {
-	const compiled = await compile('src/unknown-seed.tsrx', unknownSeedSource);
+	const compiled = await compile('src/unknown-seed.tsui', unknownSeedSource);
 
 	// `s` has no local in the emitted body: the raw assignment would throw
 	// ReferenceError during SSR.
@@ -59,7 +59,7 @@ test('the unlowerable seed never reaches the emitted server body', async () => {
 
 test('a factory-method read of a member the state never declared fails the compile closed', async () => {
 	const compiled = await compile(
-		'src/unknown-member.tsrx',
+		'src/unknown-member.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -91,7 +91,7 @@ export function Box() @{
 
 test('a declared field seeds and a declared member reads without a diagnostic', async () => {
 	const compiled = await compile(
-		'src/known.tsrx',
+		'src/known.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -116,7 +116,7 @@ export function Root(props) @{
 // the dynamic-path error, not the unknown-member one.
 test('a dynamic shared-instance path keeps its own dynamic-path diagnostic', async () => {
 	const compiled = await compile(
-		'src/dynamic.tsrx',
+		'src/dynamic.tsui',
 		`
 import { shared, state } from '@markless/core';
 
@@ -141,7 +141,7 @@ export function Root(props) @{
 
 test('a dynamic shared-instance read keeps its own dynamic-path diagnostic', async () => {
 	const compiled = await compile(
-		'src/dynamic-read.tsrx',
+		'src/dynamic-read.tsui',
 		`
 import { shared, state } from '@markless/core';
 

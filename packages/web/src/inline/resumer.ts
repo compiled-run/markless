@@ -28,8 +28,8 @@ import type {
 	ProtocolInstancePaths,
 	ProtocolServedRecords,
 } from '../../../serializer/src/protocol-record-templates.ts';
-import { PROTOCOL_RECORD_KEYS } from '../../../serializer/src/protocol-record-keys.ts';
-import { setDataField } from '../../../serializer/src/value-own-field.ts';
+import { PROTOCOL_RECORD_KEYS } from '../../../serializer/src/records/keys.ts';
+import { setDataField } from '../../../serializer/src/value/own-field.ts';
 
 const listKeys = (type: keyof typeof PROTOCOL_RECORD_KEYS, list: string) =>
 	(PROTOCOL_RECORD_KEYS[type] as Readonly<Record<string, string | undefined>>)[list] ?? '';

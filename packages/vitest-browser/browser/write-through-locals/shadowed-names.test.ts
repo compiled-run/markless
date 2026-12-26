@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ShadowedNamesPage from './shadowed-names-page.tsrx';
+import ShadowedNamesPage from './shadowed-names-page.tsui';
 
 afterEach(cleanup);
 

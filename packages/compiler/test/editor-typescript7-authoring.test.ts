@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 function open(marked: string) {
-	const file = join(project, `probe-${++probe}.tsrx`);
+	const file = join(project, `probe-${++probe}.tsui`);
 	const { text, position } = cursorAt(marked);
 	server.show(file, text);
 	return { file, position };
@@ -59,14 +59,14 @@ test.each([
 	['style keyword values', `export function Box() @{\n\t<div style={{ position: '§' }}>ok</div>\n}\n`, ['absolute']],
 	['both spellings of an event attribute', `export function Box() @{\n\t<div § />\n}\n`, ['onClick', 'onKeyDown', 'onKeydown', 'tabindex']],
 	['document and window events', `export function Box() @{\n\t<div on§ />\n}\n`, ['onDocumentKeyDown', 'onWindowResize']],
-])('TypeScript 7.1 completes %s in .tsrx', async (_, marked, expected) => {
+])('TypeScript 7.1 completes %s in .tsui', async (_, marked, expected) => {
 	expect(await completions(marked)).toEqual(expect.arrayContaining(expected));
 });
 
 test.each([
 	['a package', 'stat§', 'state', '@markless/core'],
 	['a local file', 'shelfHelp§', 'shelfHelper', './shelf-helper'],
-])('accepting a name from %s in .tsrx also writes its import', async (_, typed, name, from) => {
+])('accepting a name from %s in .tsui also writes its import', async (_, typed, name, from) => {
 	server.show(join(project, 'shelf-helper.ts'), 'export const shelfHelper = 1;\n');
 	const { file, position } = open(`export function Shelf() @{\n\tconst value = ${typed}\n\t<p>ok</p>\n}\n`);
 	const [edit] = await server.completionEdits(file, position, name);
@@ -81,8 +81,8 @@ test('events that never reach the document or the window are not offered', async
 });
 
 test('TypeScript 7.1 completes element, imported and local tag names once a letter is typed', async () => {
-	server.show(join(project, 'nav.tsrx'), `export function Nav() @{\n\t<nav>menu</nav>\n}\n`);
-	const names = await completions(`import { Nav } from './nav.tsrx';
+	server.show(join(project, 'nav.tsui'), `export function Nav() @{\n\t<nav>menu</nav>\n}\n`);
+	const names = await completions(`import { Nav } from './nav.tsui';
 
 function Inner() @{
 	<strong>in</strong>
@@ -98,7 +98,9 @@ export function Page() @{
 test('a half-typed @ block keeps the types of the rest of the file, and a broken file says where', async () => {
 	const halfTyped = open(`export function Half({ va§lue }: { value: string }) @{\n\t@\n\t<p>{value}</p>\n}\n`);
 	expect(await server.hoverText(halfTyped.file, halfTyped.position)).toContain('value: string');
-	expect(await server.diagnostics(halfTyped.file)).toEqual([]);
+	expect(await server.diagnostics(halfTyped.file)).toEqual([
+		expect.objectContaining({ code: 771000, severity: 1, line: 2, character: 1 }),
+	]);
 
 	const broken = open(`export function Broken() @{\n\t<main>\n\t\t<p>text</section>\n\t</main>§\n}\n`);
 	const errors = (await server.diagnostics(broken.file)).filter((item) => item.severity === 1);
@@ -106,12 +108,12 @@ test('a half-typed @ block keeps the types of the rest of the file, and a broken
 	expect(errors[0]).toMatchObject({ line: 2 });
 });
 
-test('a .ts file hovers a .tsrx component through a barrel with its real props and its doc text', async () => {
-	for (const name of ['panel-types.ts', 'panel.tsrx', 'documented.tsrx', 'index.ts'])
+test('a .ts file hovers a .tsui component through a barrel with its real props and its doc text', async () => {
+	for (const name of ['panel-types.ts', 'panel.tsui', 'documented.tsui', 'index.ts'])
 		server.show(join(project, name), readFileSync(join(importsFixture, name), 'utf8'));
 	const file = join(project, 'reader.ts');
 	const { text, position } = cursorAt(`import { root } from './index.ts';
-import DocumentedPanel from './documented.tsrx';
+import DocumentedPanel from './documented.tsui';
 
 export const parts = [ro§ot, DocumentedPanel];
 `);

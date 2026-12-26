@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(source: string, importedModuleInterfaces?: Record<string, unknown>) {
 	return compileTsrxModule({
-		filename: 'src/Lists.tsrx',
+		filename: 'src/Lists.tsui',
 		source,
 		symbols: [],
 		...(importedModuleInterfaces ? { importedModuleInterfaces } : {}),
@@ -184,14 +184,14 @@ export default function Library() @{
 
 test("an imported child is stamped only when its module's interface names the prop", async () => {
 	const source = `
-import Shelf from './shelf.tsrx';
+import Shelf from './shelf.tsui';
 const stock = [{ isbn: '5', title: 'Five' }];
 export default function Library() @{
 	<main><Shelf books={stock} /></main>
 }
 `;
 	const shelfInterface = (staticRowProps?: ReadonlyArray<string>) => ({
-		'./shelf.tsrx': {
+		'./shelf.tsui': {
 			render: {
 				components: [
 					{ componentName: 'Shelf', exportName: 'default', ...(staticRowProps ? { staticRowProps } : {}) },
@@ -221,7 +221,7 @@ export default function Lane({ titles }) @{
 `);
 	expect(staticRowProps(local, 'Lane')).toBeUndefined();
 	const source = `
-import Chip from './chip.tsrx';
+import Chip from './chip.tsui';
 export default function Lane({ titles }) @{
 	<section>
 		@for (const title of titles; key title) {
@@ -231,7 +231,7 @@ export default function Lane({ titles }) @{
 }
 `;
 	const chip = (handlerProps?: ReadonlyArray<string>) => ({
-		'./chip.tsrx': {
+		'./chip.tsui': {
 			render: {
 				components: [{ componentName: 'Chip', exportName: 'default', ...(handlerProps ? { handlerProps } : {}) }],
 			},

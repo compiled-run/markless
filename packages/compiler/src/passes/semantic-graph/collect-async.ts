@@ -1,6 +1,6 @@
-import type { JSXTryExpression } from '@tsrx/yuku';
-import { walk, type AwaitExpression, type Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { JSXTryExpression } from '@markless/yuku';
+import { walk, type AwaitExpression, type Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { forEachChildNode, isFunctionNode, walkNode } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { leadingName } from '../../artifact-helpers/names.ts';

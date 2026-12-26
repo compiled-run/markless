@@ -1,8 +1,8 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import SeedFoldCarriedPage from './seed-fold-carried-page.tsrx';
-import SeedFoldLiteralPage from './seed-fold-literal-page.tsrx';
-import SeedFoldPerPropertyPage from './seed-fold-per-property-page.tsrx';
+import SeedFoldCarriedPage from './seed-fold-carried-page.tsui';
+import SeedFoldLiteralPage from './seed-fold-literal-page.tsui';
+import SeedFoldPerPropertyPage from './seed-fold-per-property-page.tsui';
 
 // A `shared()` seed mixing literals with one member expression. The values the
 // root writes from its props — the name, the disabled flag, the starting rect —
