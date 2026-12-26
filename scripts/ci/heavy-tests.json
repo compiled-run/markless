@@ -482,6 +482,24 @@
 				"why": "builds the music-player demo under its own demo lock, not the build slot, and serves it"
 			},
 			{
+				"test": "packages/bundler/test/prerender-arm-children.test.ts",
+				"peakMb": 1050,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/prerender-inline-event-record.test.ts",
+				"peakMb": 1110,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/prerender-late-event-types.test.ts",
+				"peakMb": 1058,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
 				"test": "packages/bundler/test/prerender-wake-try.test.ts",
 				"peakMb": 1413,
 				"run": "51698889999",
@@ -503,6 +521,12 @@
 				"test": "packages/bundler/test/ssr-arm-nested-rows-fixture.test.ts",
 				"peakMb": 1475,
 				"run": "44721932991",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-body-local-rows-fixture.test.ts",
+				"peakMb": 1048,
+				"run": "51985799857",
 				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
 			},
 			{
@@ -540,6 +564,36 @@
 				"peakMb": 1500,
 				"run": "44705540466",
 				"why": "builds and serves its fixture; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-scalar-wake-fixture.test.ts",
+				"peakMb": 1025,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-updates-fixture.test.ts",
+				"peakMb": 1062,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-visible-fixture.test.ts",
+				"peakMb": 1068,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/ssr-visible-wake-fixture.test.ts",
+				"peakMb": 1309,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
+			},
+			{
+				"test": "packages/bundler/test/stream-adoption-race.test.ts",
+				"peakMb": 1118,
+				"run": "51985799857",
+				"why": "builds through execFile, outside the build slot, and serves its app; its pages run in the shared Chromium, charged to no file"
 			},
 			{
 				"test": "packages/cli/test/starter-build.test.ts",
