@@ -2,7 +2,7 @@
 import type { ErrorIndex } from './types.ts';
 
 export const errorIndex: ErrorIndex = {
-	total: 370,
+	total: 369,
 	guided: 69,
 	groups: [
 		{
@@ -2266,14 +2266,6 @@ export const errorIndex: ErrorIndex = {
 					kind: 'runtime error',
 					guided: false,
 					words: 'a settled @try has no records markless_async_settle_records_missing a markless runtime error from @markless/web.',
-				},
-				{
-					code: 'MARKLESS_ASYNC_SETTLE_SOURCE_AMBIGUOUS',
-					title: 'A settled @try has two sources',
-					chip: 'error',
-					kind: 'runtime error',
-					guided: false,
-					words: 'a settled @try has two sources markless_async_settle_source_ambiguous a markless runtime error from @markless/web.',
 				},
 				{
 					code: 'MARKLESS_SCALAR_PLAN_MISMATCH',

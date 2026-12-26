@@ -1,7 +1,7 @@
 import { decodePayloadScriptsFromDocument } from '@markless/web/payload';
 import { afterEach, expect, test } from 'vitest';
-import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../serializer/src/protocol-constants.ts';
-import { deserializeGraphValue, type SerializedGraphPayload } from '../../serializer/src/value.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../serializer/src/protocol/constants.ts';
+import { deserializeGraphValue, type SerializedGraphPayload } from '../../serializer/src/value/value.ts';
 import { cleanup, renderSSR } from '../src/index.ts';
 import Depth2 from './fixtures/recursive-rows/depth-2.tsui';
 import Depth6 from './fixtures/recursive-rows/depth-6.tsui';

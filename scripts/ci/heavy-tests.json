@@ -153,6 +153,7 @@
 		"packages/router/test/vite/css-pack-order.test.ts",
 		"packages/router/test/vite/css-repeats.test.ts",
 		"packages/router/test/vite/destructured-rows.test.ts",
+		"packages/router/test/vite/dev-added-page.test.ts",
 		"packages/router/test/vite/dev-assets-folder.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
 		"packages/router/test/vite/dev-worker-gap.test.ts",
@@ -167,6 +168,7 @@
 		"packages/router/test/vite/features-after-navigation.test.ts",
 		"packages/router/test/vite/first-write-keyed-rows.test.ts",
 		"packages/router/test/vite/first-write-sync.test.ts",
+		"packages/router/test/vite/fixed-prop-list.test.ts",
 		"packages/router/test/vite/fixed-route-rows.test.ts",
 		"packages/router/test/vite/foreign-dom-before-wake.test.ts",
 		"packages/router/test/vite/form-in-place.test.ts",
@@ -476,6 +478,12 @@
 				"peakMb": 1745,
 				"run": "44705540466",
 				"why": "builds the music-player demo under its own demo lock, not the build slot, and serves it"
+			},
+			{
+				"test": "packages/bundler/test/prerender-wake-try.test.ts",
+				"peakMb": 1413,
+				"run": "51698889999",
+				"why": "builds through execFile, outside the build slot"
 			},
 			{
 				"test": "packages/bundler/test/render-order-sweep.test.ts",

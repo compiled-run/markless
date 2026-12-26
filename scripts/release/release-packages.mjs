@@ -23,6 +23,19 @@ export const repoRoot = resolve(fileURLToPath(import.meta.url), '../../..');
 /** Our packages that another repository releases, so they are pinned by version here. */
 export const RELEASED_ELSEWHERE = new Set(['@markless/yuku', '@markless/oxc']);
 
+/** Why a published `dependencies` entry would not install. pnpm rewrites `workspace:` ranges when it packs; any other range on a package of this repo would ship as it is. */
+export function dependencyProblem(dependency, range) {
+	if (range.startsWith('file:') || range.startsWith('link:'))
+		return `${dependency}@${range} would not resolve for consumers`;
+	if (
+		dependency.startsWith('@markless/') &&
+		!RELEASED_ELSEWHERE.has(dependency) &&
+		!range.startsWith('workspace:')
+	)
+		return `${dependency}@${range} must use the workspace: protocol so pnpm rewrites it`;
+	return null;
+}
+
 /** Every package.json selected by pnpm-workspace.yaml, in path order. */
 export function workspacePackages(root = repoRoot) {
 	const workspace = parse(readFileSync(resolve(root, 'pnpm-workspace.yaml'), 'utf8'));

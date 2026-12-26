@@ -1311,6 +1311,29 @@ export function Probe() @{
 	);
 });
 
+test('compileTsrxModule writes a style value as CSS, which no value can end', async () => {
+	const result = await compileTsrxModule({
+		filename: 'src/Styled.tsui',
+		source: `const CSS = 'ul > li::before { content: "a & b </STYLE><i>"; }';
+export function Styled({ color }) @{
+	<section>
+		<style>{CSS}</style>
+		<style>{\`@media (width < 40rem) { p > b { color: \${color}; } }\`}</style>
+		<p>{CSS}</p>
+	</section>
+}
+`,
+		symbols: [],
+	});
+
+	expect(result.publicRenderPlan.diagnostics).toEqual([]);
+	const { html } = await renderTestSsr(result, { color: 'red' });
+	expect(html).toContain('ul > li::before { content: "a & b \\3c /STYLE>\\3c i>"; }</style>');
+	expect(html).toContain('@media (width < 40rem) { p > b { color: red; } }</style>');
+	// Text elsewhere is still text.
+	expect(html).toContain('ul &gt; li::before { content: &quot;a &amp; b &lt;/STYLE&gt;&lt;i&gt;&quot;; }');
+});
+
 test('compileTsrxModule leaves a script expression value unescaped', async () => {
 	const result = await compileTsrxModule({
 		filename: 'src/Guard.tsui',

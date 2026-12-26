@@ -1,7 +1,7 @@
 import type {} from '@markless/yuku';
 import { basename } from 'pathe';
 import type { MdastNode, MdxJsxAttributeNode, MdxJsxExpressionAttributeNode } from 'satteri';
-import type { Node, SourceFile, WalkContext } from 'yuku';
+import type { Node, SourceFile, WalkContext } from '@markless/yuku/yuku';
 import {
 	isGlob,
 	NEW_ENDING,

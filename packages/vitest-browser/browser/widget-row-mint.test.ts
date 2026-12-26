@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../serializer/src/protocol-event-host.ts';
+import { PROTOCOL_EVENT_HOST_ATTRIBUTE } from '../../serializer/src/protocol/event-host.ts';
 import { cleanup, renderSSR } from '../src/index.ts';
 import App, { Served } from './fixtures/widget-row-mint.tsui';
 

@@ -296,22 +296,22 @@
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/protocol-constants",
+								"key": "serializer/protocol/constants",
 								"bytes": 530
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/protocol-event-names",
+								"key": "serializer/protocol/event-names",
 								"bytes": 252
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/storage-slot",
+								"key": "serializer/storage/slot",
 								"bytes": 475
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/value-constants",
+								"key": "serializer/value/constants",
 								"bytes": 348
 							},
 							{
@@ -321,7 +321,7 @@
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/value-decode-extensions",
+								"key": "serializer/value/decode-extensions",
 								"bytes": 1708
 							},
 							{
@@ -837,22 +837,22 @@
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/protocol-constants",
+								"key": "serializer/protocol/constants",
 								"bytes": 530
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/protocol-event-names",
+								"key": "serializer/protocol/event-names",
 								"bytes": 252
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/storage-slot",
+								"key": "serializer/storage/slot",
 								"bytes": 475
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/value-constants",
+								"key": "serializer/value/constants",
 								"bytes": 348
 							},
 							{
@@ -862,7 +862,7 @@
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/value-decode-extensions",
+								"key": "serializer/value/decode-extensions",
 								"bytes": 1708
 							},
 							{
@@ -1348,22 +1348,22 @@
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/protocol-constants",
+								"key": "serializer/protocol/constants",
 								"bytes": 530
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/protocol-event-names",
+								"key": "serializer/protocol/event-names",
 								"bytes": 252
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/storage-slot",
+								"key": "serializer/storage/slot",
 								"bytes": 475
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/value-constants",
+								"key": "serializer/value/constants",
 								"bytes": 348
 							},
 							{
@@ -1373,7 +1373,7 @@
 							},
 							{
 								"category": "runtime",
-								"key": "serializer/value-decode-extensions",
+								"key": "serializer/value/decode-extensions",
 								"bytes": 1708
 							},
 							{

@@ -15,8 +15,8 @@ import type { RuntimeGraph, RuntimeGraphAsyncSnapshot } from '@markless/runtime'
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
 import type { ComposedBranchGraph } from '../resume-branches.ts';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import { SERIALIZED_NULL_GRAPH_PAYLOAD } from '../../../serializer/src/value-constants.ts';
-import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol-constants.ts';
+import { SERIALIZED_NULL_GRAPH_PAYLOAD } from '../../../serializer/src/value/constants.ts';
+import { PROTOCOL_PROPS_GRAPH_NODE_ID } from '../../../serializer/src/protocol/constants.ts';
 import { boundariesInside, prepareSsrResumeRecords } from './records.ts';
 import {
 	marklessSsrAttachSnapshots,

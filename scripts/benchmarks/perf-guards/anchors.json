@@ -495,7 +495,7 @@
 		{
 			"date": "2026-09-25",
 			"guard": "runtime",
-			"subject": "serializer/value-decode-client-lazy",
+			"subject": "serializer/value/decode-client-lazy",
 			"from": null,
 			"to": 230,
 			"reason": "T162: lazy re-export door, one import kind per module (zero INEFFECTIVE_DYNAMIC_IMPORT)"
@@ -591,7 +591,7 @@
 		{
 			"date": "2026-09-25",
 			"guard": "runtime",
-			"subject": "serializer/protocol-constants",
+			"subject": "serializer/protocol/constants",
 			"from": 542,
 			"to": 697,
 			"reason": "T189 row correctness (enclosing item, prop routes, style strings); INTERIM pending T192 trim"
@@ -599,7 +599,7 @@
 		{
 			"date": "2026-10-24",
 			"guard": "runtime",
-			"subject": "serializer/protocol-constants",
+			"subject": "serializer/protocol/constants",
 			"from": 697,
 			"to": 1171,
 			"reason": "bound symbol ids are spelled and read here now: nested ids wrap their base in parentheses instead of re-escaping it, and web/fns/bound-symbol dropped its own decoder"
@@ -703,7 +703,7 @@
 		{
 			"date": "2026-10-17",
 			"guard": "runtime",
-			"subject": "serializer/protocol-locator-paths-format",
+			"subject": "serializer/protocol/locator-paths-format",
 			"from": null,
 			"to": 352,
 			"reason": "measured: the compact data-markless-paths alphabet the encoder and the repair share (paths attribute 286 -> 131 B gzip on music-player-ssr)"
@@ -759,7 +759,7 @@
 		{
 			"date": "2026-10-17",
 			"guard": "runtime",
-			"subject": "serializer/protocol-locator-paths",
+			"subject": "serializer/protocol/locator-paths",
 			"from": null,
 			"to": 292,
 			"reason": "measured: the data-markless-paths attribute name the resume-side census repair reads; ships as its own module because resume-locators imports it directly (29706746), never anchored when 3b30ea80 anchored only the -format module"
@@ -775,7 +775,7 @@
 		{
 			"date": "2026-10-17",
 			"guard": "runtime",
-			"subject": "serializer/storage-slot",
+			"subject": "serializer/storage/slot",
 			"from": 487,
 			"to": 780,
 			"reason": "measured: storage() cookie name and assignment, so the server renders saved state (2bfc331e)"
@@ -1167,7 +1167,7 @@
 		{
 			"date": "2026-10-19",
 			"guard": "runtime",
-			"subject": "serializer/protocol-page-markers",
+			"subject": "serializer/protocol/page-markers",
 			"from": null,
 			"to": 377,
 			"reason": "the page-start and page-end comment names, imported by every census instead of restated"
@@ -1207,7 +1207,7 @@
 		{
 			"date": "2026-10-19",
 			"guard": "runtime",
-			"subject": "serializer/protocol-instance-path",
+			"subject": "serializer/protocol/instance-path",
 			"from": null,
 			"to": 778,
 			"reason": "keyed-repeat resume reads which component row owns a prop list, so a gesture skips waiting for row code of constant-prop lists"
@@ -1223,7 +1223,7 @@
 		{
 			"date": "2026-10-19",
 			"guard": "runtime",
-			"subject": "serializer/protocol-prop-prefix",
+			"subject": "serializer/protocol/prop-prefix",
 			"from": null,
 			"to": 270,
 			"reason": "keyed-repeat resume tells a list over a prop from one over state without loading the rest of the protocol"
@@ -1461,7 +1461,7 @@
 		{
 			"date": "2026-10-19",
 			"guard": "runtime",
-			"subject": "serializer/protocol-record-keys",
+			"subject": "serializer/records/keys",
 			"from": null,
 			"to": 1134,
 			"reason": "generated field-name table the templated-list reader expands keys from: shadcn-admin /users resume data 268.6 -> 245.9 kB raw; loaded only with the reader, nothing runs at page load"
@@ -1469,7 +1469,7 @@
 		{
 			"date": "2026-10-19",
 			"guard": "runtime",
-			"subject": "serializer/protocol-templated-lists",
+			"subject": "serializer/records/templated-lists",
 			"from": null,
 			"to": 437,
 			"reason": "the templated list names, moved out of protocol-record-templates so the key-table generator reads them without the reader"
@@ -1662,7 +1662,7 @@
 		{
 			"date": "2026-10-24",
 			"guard": "runtime",
-			"subject": "serializer/protocol-page-markers",
+			"subject": "serializer/protocol/page-markers",
 			"from": 377,
 			"to": 564,
 			"reason": "arm and row records address elements through one resolver that counts element children and @if/@try blocks, never text (controls after text or a nested block landed on the wrong element after resume); replaces the per-module walks in resume-branches/-keyed-repeats/-locators, resume chunk minified+gzip +95 B, runs at first interaction, not at load"
@@ -1790,7 +1790,7 @@
 		{
 			"date": "2026-10-25",
 			"guard": "runtime",
-			"subject": "serializer/protocol-shared-records-decode",
+			"subject": "serializer/records/shared-decode",
 			"from": null,
 			"to": 2061,
 			"reason": "the reader copies record subtrees a page serves once back into each value that holds them: HN port 290-comment item HTML 2,982,703 -> 2,034,449 B raw; loaded only with the templated-list reader, nothing runs at page load"
@@ -3574,7 +3574,7 @@
 			"guard": "runtime",
 			"subject": "*",
 			"from": null,
-			"to": "51 runtime modules re-anchored: router/route-dom, router/route-manifest, router/route-renderer, router/vite/entries/fragment-entry, router/vite/entries/resume-entry, router/vite/runtime/create-route-discovery, runtime/graph/computed, runtime/graph-reconcile, runtime/graph/scheduler, serializer/payload-scripts, serializer/protocol, serializer/protocol-client, serializer/protocol-event-names, serializer/protocol-record-keys, serializer/protocol-shared-instances, serializer/protocol-templated-lists, web/dom-journal, web/dom-journal-direct, web/fns/bound-symbol, web/fns/closure-action, web/fns/composition, web/fns/container-region, web/fns/roster-resume, web/fns/row-locals, web/fns/row-slot-mint, web/fns/scalar-served, web/fns/shared-instances, web/fns/visible-trigger, web/fns/write-scalar, web/inline/sync-policy-core, web/payload-document-common, web/payload-graph-construct, web/payload-resume, web/pending-timing, web/prerender/evaluator, web/render, web/render-csr, web/resume, web/resume-anchor-census, web/resume-arm-records, web/resume-behaviors, web/resume-branches, web/resume-census, web/resume-commit-arm, web/resume-events, web/resume-locators, web/resume-runtime, web/resume-sync-computed, web/shared-swap, web/ssr-data/branch-arm-idrefs, web/storage-plane",
+			"to": "51 runtime modules re-anchored: router/route-dom, router/route-manifest, router/route-renderer, router/vite/entries/fragment-entry, router/vite/entries/resume-entry, router/vite/runtime/create-route-discovery, runtime/graph/computed, runtime/graph-reconcile, runtime/graph/scheduler, serializer/payload-scripts, serializer/protocol, serializer/protocol/client, serializer/protocol/event-names, serializer/records/keys, serializer/protocol/shared-instances, serializer/records/templated-lists, web/dom-journal, web/dom-journal-direct, web/fns/bound-symbol, web/fns/closure-action, web/fns/composition, web/fns/container-region, web/fns/roster-resume, web/fns/row-locals, web/fns/row-slot-mint, web/fns/scalar-served, web/fns/shared-instances, web/fns/visible-trigger, web/fns/write-scalar, web/inline/sync-policy-core, web/payload-document-common, web/payload-graph-construct, web/payload-resume, web/pending-timing, web/prerender/evaluator, web/render, web/render-csr, web/resume, web/resume-anchor-census, web/resume-arm-records, web/resume-behaviors, web/resume-branches, web/resume-census, web/resume-commit-arm, web/resume-events, web/resume-locators, web/resume-runtime, web/resume-sync-computed, web/shared-swap, web/ssr-data/branch-arm-idrefs, web/storage-plane",
 			"reason": "a shared() instance lives for the document: the router binds the next page to its live values before the swap (a synchronous gate in the fragment entry, the deferred @markless/web/shared-swap binder), and runtimes bind and publish their cells (the binding module is named only by compiled modules whose state declares a non-widget shared(), with gates in graph construction, resume start and CSR mount)"
 		},
 		{
@@ -4219,7 +4219,7 @@
 				"executedChars": 110166,
 				"jsGzipBytes": 1577217
 			},
-			"reason": "+1215 B gzip, PR #430: the same row-placed computed as bench, plus the in-browser compiler worker behind the docs' live code blocks (+511 B gzip in a local before/after site build: the row-item derive route and derive read paths) and the in-browser server render seeding derive-only props narrowed to the fields their computeds read (serializer/value-paths, fns/ssr); download only; executed chars at load within budget; the delta measured on CI run 41665355760 (main ea4eddeda), carried onto #440's anchor and checked by this PR's CI run on top of it"
+			"reason": "+1215 B gzip, PR #430: the same row-placed computed as bench, plus the in-browser compiler worker behind the docs' live code blocks (+511 B gzip in a local before/after site build: the row-item derive route and derive read paths) and the in-browser server render seeding derive-only props narrowed to the fields their computeds read (serializer/value/paths, fns/ssr); download only; executed chars at load within budget; the delta measured on CI run 41665355760 (main ea4eddeda), carried onto #440's anchor and checked by this PR's CI run on top of it"
 		},
 		{
 			"date": "2026-11-03",
@@ -4233,7 +4233,7 @@
 				"executedChars": 120114,
 				"jsGzipBytes": 1688222
 			},
-			"reason": "+1215 B gzip, PR #430: the same row-placed computed as bench, plus the in-browser compiler worker behind the docs' live code blocks (+511 B gzip in a local before/after site build: the row-item derive route and derive read paths) and the in-browser server render seeding derive-only props narrowed to the fields their computeds read (serializer/value-paths, fns/ssr); download only; executed chars at load within budget; the delta measured on CI run 41665355760 (main ea4eddeda), carried onto #440's anchor and checked by this PR's CI run on top of it"
+			"reason": "+1215 B gzip, PR #430: the same row-placed computed as bench, plus the in-browser compiler worker behind the docs' live code blocks (+511 B gzip in a local before/after site build: the row-item derive route and derive read paths) and the in-browser server render seeding derive-only props narrowed to the fields their computeds read (serializer/value/paths, fns/ssr); download only; executed chars at load within budget; the delta measured on CI run 41665355760 (main ea4eddeda), carried onto #440's anchor and checked by this PR's CI run on top of it"
 		},
 		{
 			"date": "2026-11-03",
@@ -4247,7 +4247,7 @@
 				"executedChars": 22863,
 				"jsGzipBytes": 409874
 			},
-			"reason": "+712 B gzip, PR #430: the same row-placed computed as bench, plus the in-browser compiler worker behind the docs' live code blocks (+511 B gzip in a local before/after site build: the row-item derive route and derive read paths) and the in-browser server render seeding derive-only props narrowed to the fields their computeds read (serializer/value-paths, fns/ssr); download only; executed chars at load within budget; the delta measured on CI run 41665355760 (main ea4eddeda), carried onto #440's anchor and checked by this PR's CI run on top of it"
+			"reason": "+712 B gzip, PR #430: the same row-placed computed as bench, plus the in-browser compiler worker behind the docs' live code blocks (+511 B gzip in a local before/after site build: the row-item derive route and derive read paths) and the in-browser server render seeding derive-only props narrowed to the fields their computeds read (serializer/value/paths, fns/ssr); download only; executed chars at load within budget; the delta measured on CI run 41665355760 (main ea4eddeda), carried onto #440's anchor and checked by this PR's CI run on top of it"
 		},
 		{
 			"date": "2026-11-03",
@@ -4752,7 +4752,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime",
-			"subject": "serializer/value-own-field",
+			"subject": "serializer/value/own-field",
 			"from": null,
 			"to": 302,
 			"reason": "setDataField is the single helper that keeps a __proto__ key from decoded or copied state data as an own field; folding it into an existing module would either duplicate the rule or add a larger module to pages that lack it"
@@ -5072,7 +5072,7 @@
 		{
 			"date": "2026-12-24",
 			"guard": "runtime",
-			"subject": "serializer/protocol-page-markers",
+			"subject": "serializer/protocol/page-markers",
 			"from": 564,
 			"to": 723,
 			"reason": "Async chain merged for review: async planes with a refresh half loaded on first refresh, busy marks, handler rejections to @catch, children in a component's @try, dev-only arm preload, build-time projection check"
@@ -5265,25 +5265,25 @@
 		"serializer/async-boundary-arm": 303,
 		"serializer/payload-scripts": 730,
 		"serializer/protocol": 691,
-		"serializer/protocol-client": 6722,
-		"serializer/protocol-constants": 1171,
-		"serializer/protocol-event-names": 327,
-		"serializer/protocol-locator-paths": 292,
-		"serializer/protocol-locator-paths-format": 352,
-		"serializer/protocol-page-markers": 723,
-		"serializer/protocol-prop-prefix": 270,
-		"serializer/protocol-record-keys": 1157,
+		"serializer/protocol/client": 6722,
+		"serializer/protocol/constants": 1171,
+		"serializer/protocol/event-names": 327,
+		"serializer/protocol/locator-paths": 292,
+		"serializer/protocol/locator-paths-format": 352,
+		"serializer/protocol/page-markers": 723,
+		"serializer/protocol/prop-prefix": 270,
+		"serializer/records/keys": 1157,
 		"serializer/protocol-record-templates": 1787,
 		"serializer/protocol-seeded-script": 284,
-		"serializer/protocol-shared-instances": 442,
-		"serializer/protocol-shared-records-decode": 2061,
-		"serializer/protocol-templated-lists": 521,
-		"serializer/storage-slot": 780,
-		"serializer/value-constants": 360,
+		"serializer/protocol/shared-instances": 442,
+		"serializer/records/shared-decode": 2061,
+		"serializer/records/templated-lists": 521,
+		"serializer/storage/slot": 780,
+		"serializer/value/constants": 360,
 		"serializer/value-decode-client": 3580,
-		"serializer/value-decode-client-lazy": 230,
-		"serializer/value-decode-extensions": 1720,
-		"serializer/value-own-field": 302,
+		"serializer/value/decode-client-lazy": 230,
+		"serializer/value/decode-extensions": 1720,
+		"serializer/value/own-field": 302,
 		"web/carry-edits": 1745,
 		"web/coded-error": 368,
 		"web/control-edit-hold": 3047,

@@ -1,3 +1,4 @@
+import { componentExportedAs } from '../link/component-target.ts';
 import { PROTOCOL_SHARED_SCOPES } from '@markless/serializer';
 import type {
 	CallExpression,
@@ -7,8 +8,8 @@ import type {
 	Node,
 	ObjectExpression,
 	VariableDeclaration,
-} from 'yuku';
-import { is, unwrap } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, unwrap } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../../artifact-helpers/names.ts';
 import {
 	childNodes,
@@ -867,7 +868,7 @@ function reportUnresolvedSharedCall(init: Node, state: WalkState): void {
 	// export being used, not a shared definition that failed to resolve.
 	if (
 		moduleInterface?.exports.some((candidate) => candidate.exportName === memberName) ||
-		moduleInterface?.render.components.some((candidate) => candidate.exportName === memberName)
+		(moduleInterface && componentExportedAs(moduleInterface, memberName))
 	) {
 		return;
 	}

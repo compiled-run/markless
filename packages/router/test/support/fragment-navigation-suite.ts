@@ -14,6 +14,7 @@ import { MARKLESS_NAV_SETTLE_DEADLINE_MS } from '../../src/navigation-timing.ts'
 import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts';
 import { urlKeyedCache } from './url-keyed-cache.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { fetchedAhead } from './fetched-ahead.ts';
 import { buildFixture } from './fixture-build.ts';
 
 // A built router app served by its real Nitro server and driven in real browsers:
@@ -112,6 +113,23 @@ async function open(
 	await page.goto(base + path);
 	return { page, errors, requests };
 }
+
+type RecordedWrites = { __historyWrites?: string[] };
+
+async function recordHistoryWrites(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const writes: string[] = ((window as RecordedWrites).__historyWrites = []);
+		for (const name of ['pushState', 'replaceState'] as const) {
+			const write = history[name].bind(history);
+			history[name] = (...args: Parameters<History['pushState']>) => {
+				writes.push(name);
+				write(...args);
+			};
+		}
+	});
+}
+
+const historyWrites = (page: Page) => page.evaluate(() => (window as RecordedWrites).__historyWrites);
 
 // Lands on `path` with the idle tier off, holds the destination page's answer, presses the link with no hover
 // before it, and returns, for each stylesheet the destination adds, whether it was requested before the page arrived.
@@ -312,27 +330,13 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 
 		test('a link click swaps in the server region with no destination render code, and it resumes', async () => {
 			const { page, errors, requests } = await open(browser);
-			await page.evaluate(() => {
-				const writes: string[] = ((
-					window as { __historyWrites?: string[] }
-				).__historyWrites = []);
-				for (const name of ['pushState', 'replaceState'] as const) {
-					const write = history[name].bind(history);
-					history[name] = (...args: Parameters<History['pushState']>) => {
-						writes.push(name);
-						write(...args);
-					};
-				}
-			});
+			await recordHistoryWrites(page);
 			await page.locator('[data-nav="other"]').hover();
+			await fetchedAhead(page, '/other');
 			await page.locator('[data-nav="other"]').click();
 			await landedOn(page, 'other');
 			// One history entry write per navigation: an extra same-URL write reads as a second navigation to CDP.
-			expect(
-				await page.evaluate(
-					() => (window as { __historyWrites?: string[] }).__historyWrites,
-				),
-			).toEqual(['pushState']);
+			expect(await historyWrites(page)).toEqual(['pushState']);
 			expect(page.url()).toBe(`${origin}/other`);
 			expect(await page.title()).toBe('Other page');
 			expect(await page.locator('[data-async-container]').count()).toBe(1);
@@ -341,6 +345,37 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			expect(requests.filter((request) => request === '/other fragment')).toHaveLength(1);
 			expect(requests.some((request) => request === '/other')).toBe(false);
 			expect(requests).not.toContain(navigationEntry);
+			expect(errors).toEqual([]);
+			await page.close();
+		});
+
+		test('a link clicked while its page is still arriving writes the entry at the click and its address when the page lands', async () => {
+			let answer = () => {};
+			const answered = new Promise<void>((done) => (answer = done));
+			let held = 0;
+			const { page, errors, requests } = await open(browser, '/', origin, undefined, (page) =>
+				page.route(
+					(url) => fragmentPageUrl(url)?.pathname === '/other',
+					async (route) => {
+						held += 1;
+						await answered;
+						await route.continue();
+					},
+				),
+			);
+			await recordHistoryWrites(page);
+			const entries = await page.evaluate(() => history.length);
+			await page.locator('[data-nav="other"]').hover();
+			await expect.poll(() => held).toBe(1);
+			await page.locator('[data-nav="other"]').click();
+			await expect.poll(() => historyWrites(page)).toEqual(['pushState']);
+			expect(page.url()).toBe(`${origin}/`);
+			answer();
+			await landedOn(page, 'other');
+			expect(await historyWrites(page)).toEqual(['pushState', 'replaceState']);
+			expect(page.url()).toBe(`${origin}/other`);
+			expect(await page.evaluate(() => history.length)).toBe(entries + 1);
+			expect(requests.filter((request) => request === '/other fragment')).toHaveLength(1);
 			expect(errors).toEqual([]);
 			await page.close();
 		});
@@ -546,6 +581,7 @@ export function fragmentNavigationSuite(name: string, browserType: BrowserType):
 			});
 			expect(carried).toBeGreaterThan(0);
 			await page.locator('[data-nav="other"]').hover();
+			await fetchedAhead(page, '/other');
 			await page.locator('[data-nav="other"]').click();
 			await landedOn(page, 'other');
 			expect(

@@ -4,7 +4,7 @@ import { join, resolve } from 'pathe';
 import { chromium, webkit, type Browser, type BrowserType, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-utils/built-server.ts';
-import { PROTOCOL_CONTAINER_END_COMMENT } from '../../../serializer/src/protocol-page-markers.ts';
+import { PROTOCOL_CONTAINER_END_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 

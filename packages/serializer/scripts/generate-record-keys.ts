@@ -1,5 +1,5 @@
-// Writes src/protocol-record-keys.ts, the field names of every templated record list, from the
-// protocol types in src/protocol.ts and src/value.ts. Run after changing those types:
+// Writes src/records/keys.ts, the field names of every templated record list, from the
+// protocol types in src/protocol.ts and src/value/value.ts. Run after changing those types:
 //   node packages/serializer/scripts/generate-record-keys.ts
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -18,12 +18,12 @@ import {
 	TypeFlags,
 	type TypeReference,
 } from 'typescript/sync';
-import { PROTOCOL_TEMPLATED_LISTS } from '../src/protocol-templated-lists.ts';
+import { PROTOCOL_TEMPLATED_LISTS } from '../src/records/templated-lists.ts';
 
 const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const protocolFile = resolve(packageDirectory, 'src/protocol.ts');
-const valueFile = resolve(packageDirectory, 'src/value.ts');
-export const RECORD_KEYS_FILE = resolve(packageDirectory, 'src/protocol-record-keys.ts');
+const valueFile = resolve(packageDirectory, 'src/value/value.ts');
+export const RECORD_KEYS_FILE = resolve(packageDirectory, 'src/records/keys.ts');
 
 // Templated lists that spell their field names out: a key table pays only where records rarely repeat a shape.
 const UNKEYED_LISTS = new Set(['cells', 'sharedRecords', 'locators', 'events', 'keyedRepeats']);

@@ -42,16 +42,6 @@ A value is an *expression*: anything that produces a result. If it fits after `l
 - in an attribute: `class={name === 'Ada' ? 'host' : ''}`
 - as a handler: `onClick={clear}`
 
-```tsrx title="guest-list.tsui"
-import { state } from '@markless/core';
-
-export default function GuestList() @{
-	let guests = state(['Ada', 'Grace']);
-
-	<h2>{guests.length} going</h2>
-}
-```
-
 <SketchAnatomy figure="values" />
 
 <Code steps={[{ label: 'Click RSVP. All three values change.', shows: 'See you there' }, { label: "Change `'Coming?'` to `'Are you in?'`.", source: 'Are you in?' }]}>
@@ -96,16 +86,18 @@ An instruction is a *statement*: a line that runs, like `let guests = state([])`
 - Need a few more steps among the elements? Open another `@{ }`.
 
 <Code note="After </section>, add <p>See you!</p> and read the build error. Then wrap both in <> and </>.">
-```tsrx title="party.tsui"
-export default function Party() @{
-	const guests = ['Ada', 'Grace', 'Linus'];
+```tsrx title="guest-list.tsui"
+import { state } from '@markless/core';
+
+export default function GuestList() @{
+	let guests = state(['Ada', 'Grace']);
 	const host = guests[0];
 
 	<section>
 		<p>Hosted by {host}</p>
 		@{
 			const others = guests.length - 1;
-			<p>Plus {others} guests</p>
+			<p>Plus {others} more</p>
 		}
 	</section>
 }

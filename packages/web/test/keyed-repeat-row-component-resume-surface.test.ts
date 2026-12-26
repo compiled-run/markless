@@ -9,7 +9,7 @@ import {
 import {
 	protocolIslandSegment,
 	protocolRowSegment,
-} from '../../serializer/src/protocol-constants.ts';
+} from '../../serializer/src/protocol/constants.ts';
 import { marklessRowComponentMint } from '../src/fns/row-component-mint.ts';
 import type { PrerenderDataSurface } from '../src/prerender/evaluator.ts';
 import { renderRepeatRowComponent } from '../src/prerender/row-component-render.ts';

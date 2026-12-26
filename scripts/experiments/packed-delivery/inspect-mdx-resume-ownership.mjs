@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { decodePayloadScripts } from '../../../packages/serializer/src/protocol-client-storage.ts';
-import { protocolStateVersion } from '../../../packages/serializer/src/protocol-constants.ts';
+import { decodePayloadScripts } from '../../../packages/serializer/src/protocol/client-storage.ts';
+import { protocolStateVersion } from '../../../packages/serializer/src/protocol/constants.ts';
 import { planMdxResumeGroups } from './mdx-resume-groups.ts';
 
 const [htmlPath, prefix, outputPath] = process.argv.slice(2);

@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
+import { commands } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
 import SiteCardPage from './site-card-page.tsui';
@@ -106,6 +107,56 @@ test('CSR: a @try arm whose code lands after a switch click still reveals its se
 	for (const symbol of symbols) await mount((symbolId) => symbolId === symbol);
 });
 
+// The restart takes the old row out in the pass its last blocks land in.
+test('CSR: a table restarted while its @try arms load their code leaves without an error', async () => {
+	const base = SitePage as unknown as { readonly loadSymbol: (symbolId: string) => unknown };
+	const errors: string[] = [];
+	const failed = (event: PromiseRejectionEvent) => {
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		errors.push(String(event.reason));
+	};
+	const mount = async (restartAt?: string) => {
+		const armCode: string[] = [];
+		let settling = false;
+		await render({
+			...base,
+			loadSymbol: async (symbolId: string) => {
+				if (settling) armCode.push(symbolId);
+				if (settling && symbolId === restartAt) {
+					settling = false;
+					button('restart').click();
+				}
+				return base.loadSymbol(symbolId);
+			},
+		} as typeof SitePage);
+		await expect.poll(() => asked('site:1:0')).toBe(true);
+		const old = usd();
+		settling = true;
+		answer('site:1:0');
+		if (restartAt) {
+			await expect.poll(() => old.isConnected).toBe(false);
+			await reply('site:1:0');
+		}
+		await expect.poll(() => texts('[data-amount]').length).toBe(4);
+		await expect.poll(() => (button('Next') as HTMLButtonElement).disabled).toBe(false);
+		cleanup();
+		forgetRequests();
+		return armCode;
+	};
+	window.addEventListener('unhandledrejection', failed, true);
+	try {
+		// Some code loads for the first table only.
+		await mount();
+		const symbols = [...new Set(await mount())];
+		expect(symbols.length).toBeGreaterThan(1);
+		for (const symbol of symbols) await mount(symbol);
+		expect(errors).toEqual([]);
+	} finally {
+		window.removeEventListener('unhandledrejection', failed, true);
+	}
+});
+
 test('SSR: the site demo follows its switch after a failed refresh after resume', async () => {
 	await renderSSR(SitePage);
 	await demo();
@@ -150,3 +201,40 @@ test('SSR: beside a value that pairs state with an async value, the site demo fo
 	await renderSSR(SiteHeldPage);
 	await demo();
 });
+
+// The new table's rows are in the page before its list is connected. A slow processor makes that gap long enough to press in.
+async function pressAsRowsAppear() {
+	const before = usd();
+	button('restart').click();
+	await expect.poll(() => asked('site:1:0'), { timeout: 5_000 }).toBe(true);
+	answer('site:1:0');
+	await new Promise<void>((done) => {
+		const look = () => {
+			if (before.isConnected || texts('[data-amount]').length !== 4) return;
+			watch.disconnect();
+			done();
+		};
+		const watch = new MutationObserver(look);
+		watch.observe(document.body, { childList: true, subtree: true });
+		look();
+	});
+	usd().click();
+	await expect.poll(() => usd().getAttribute('aria-checked'), { timeout: 5_000 }).toBe('true');
+	await expect.poll(() => texts('[data-amount]')[0], { timeout: 5_000 }).toBe('$275.00');
+}
+
+for (const mode of ['CSR', 'SSR'] as const)
+	test(`${mode}: a switch pressed the moment a restarted table shows its rows changes their amounts`, async () => {
+		await commands.throttleCpu(6);
+		try {
+			if (mode === 'CSR') {
+				await render(SiteCardPage);
+				await expect.poll(() => asked('site:1:0'), { timeout: 5_000 }).toBe(true);
+				answer('site:1:0');
+				await expect.poll(() => texts('[data-amount]').length, { timeout: 5_000 }).toBe(4);
+			} else await renderSSR(SiteCardPage);
+			await pressAsRowsAppear();
+		} finally {
+			await commands.throttleCpu(1);
+		}
+	});

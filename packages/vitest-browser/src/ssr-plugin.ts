@@ -16,7 +16,7 @@ import {
 	type MdxComponentArtifact,
 	type MdxRoutePart,
 } from '../../router/src/vite/runtime/mdx-route.ts';
-import { protocolIslandSegment } from '../../serializer/src/protocol-constants.ts';
+import { protocolIslandSegment } from '../../serializer/src/protocol/constants.ts';
 // The per-root FIFO a composed route's resume entry dispatches through.
 import { emitQueuedResumeContainerEvent } from '../../bundler/src/source-module.ts';
 import { serverModuleRunner } from '../../bundler/src/vite/environment.ts';

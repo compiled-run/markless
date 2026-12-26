@@ -71,7 +71,7 @@ import {
 	hasLiveSharedDefinitions,
 	PROTOCOL_SHARED_INSTANCES_PROPERTY,
 	PROTOCOL_SHARED_INSTANCES_VERSION,
-} from '../../serializer/src/protocol-shared-instances.ts';
+} from '../../serializer/src/protocol/shared-instances.ts';
 import {
 	marklessSsrRosterCounted,
 	marklessSsrRosterPositionContext,

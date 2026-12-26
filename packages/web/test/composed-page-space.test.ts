@@ -10,7 +10,7 @@ import {
 	protocolIslandSegment,
 	ASYNC_PROTOCOL_VERSION,
 	STORAGE_PROTOCOL_VERSION,
-} from '../../serializer/src/protocol-constants.ts';
+} from '../../serializer/src/protocol/constants.ts';
 import {
 	marklessComposedGraphNodeId,
 	marklessComposedInstancePath,

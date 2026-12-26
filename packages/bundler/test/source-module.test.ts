@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ASYNC_PROTOCOL_VERSION, STORAGE_PROTOCOL_VERSION } from '@markless/serializer';
-import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol/constants.ts';
 import { marklessWriteScalar } from '../../web/src/fns/write-scalar.ts';
 import { marklessUpdateText } from '../../web/src/fns/update-text.ts';
 import { marklessWhenLoaded } from '../../web/src/fns/resident-load.ts';
@@ -574,6 +574,17 @@ test('emitSourceModule carries compiled inline variants only on server artifacts
 	expect(server).toContain('inlineResumerSources:');
 	expect(server).toContain(JSON.stringify(inlineResumerSources));
 	expect(client).not.toContain('inlineResumerSources:');
+});
+
+test('only a page placing a component with an @if, @switch or @try loads the code that gives its records an instance', () => {
+	const composed = { ...baseInput, symbolRoutes: [{ prefix: 'c0:', importSource: './child.tsui' }] };
+	const install = 'installMarklessComposedArmRecords();';
+
+	expect(emitResumeModule({ ...composed, placedBlocks: true })).toContain(install);
+	expect(emitResumeModule(composed)).not.toContain(install);
+
+	expect(emitSourceModule({ ...composed, directCsr: true, placedBlocks: true })).toContain(install);
+	expect(emitSourceModule({ ...composed, directCsr: true })).not.toContain(install);
 });
 
 test('composed pages resolve scalar hosts only through served locators', () => {

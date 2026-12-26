@@ -14,7 +14,7 @@ import {
 import type { MarklessRowTemplate, MarklessWidgetRegistry } from './instance-scope.ts';
 import type { ResumeKeyedRepeatRecord, ResumeSymbol, ResumeSymbolContext } from '../resume-types.ts';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import { protocolStateVersion } from '../../../serializer/src/protocol-constants.ts';
+import { protocolStateVersion } from '../../../serializer/src/protocol/constants.ts';
 
 // Composition works on the DRAFT payload the compiled render modules build:
 // mutable, partially populated, and carrying producer fields composition itself

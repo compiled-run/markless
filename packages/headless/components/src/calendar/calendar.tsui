@@ -1,6 +1,6 @@
 import { computed, element, shared, state } from '@markless/core';
 import VisuallyHidden from '../base/visually-hidden.tsui';
-import { landFocus, landFocusOn } from './calendar-focus.ts';
+import { dayWithValue, landFocus, landFocusOn } from './calendar-focus.ts';
 import {
 	type CalendarValue,
 	addMonths,
@@ -267,6 +267,7 @@ export const calendarState = shared(
 
 			/** The tab stop follows a day the person reached themselves, without moving focus again. */
 			hold(iso: string) {
+				calendar.landing = false;
 				calendar.focusAt = iso;
 			},
 
@@ -321,6 +322,8 @@ export const calendarState = shared(
 				const from = resolvedFocus(shown, calendar.focusAt, held, now, calendar.startofweek);
 				const next = steppedDate(from, key, shift, calendar.startofweek);
 				if (next === null) return;
+				// Turning no page, a day the consumer left out never appears: the walk stops at the last one drawn.
+				if (sameMonth(next, shown) && dayWithValue(dayEls, next) === undefined) return;
 
 				calendar.monthAt = sameMonth(next, shown) ? shown : startOfMonth(next);
 				calendar.focusAt = next;
@@ -335,8 +338,8 @@ export const calendarState = shared(
 			/** Focus reached the month while a page key was crossing into it; hand it to the day it was headed for. */
 			land() {
 				if (calendar.landing !== true) return;
-				calendar.landing = false;
-				landFocusOn(() => dayEls, calendar.focusAt);
+				// A month without that day keeps focus on the surface, where the next key still steps.
+				if (landFocusOn(() => dayEls, calendar.focusAt)) calendar.landing = false;
 			},
 
 			setOpen(next: boolean) {
