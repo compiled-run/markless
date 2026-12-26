@@ -230,9 +230,7 @@ for (const [name, browserType] of [
 			const box = (await page.locator('[data-live]').boundingBox())!;
 			const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
 			await page.mouse.move(x, y);
-			await page.waitForFunction(
-				() => !(document as { __marklessFragmentWake?: unknown }).__marklessFragmentWake,
-			);
+			await page.waitForFunction(() => '__marklessFragmentNav' in document);
 			// A move to the same point over the same link, as Chromium sends after a layout, is no reason to stop resting.
 			await page.mouse.move(x, y);
 			await page.clock.runFor(FRAGMENT_HOVER_DWELL_MS);
