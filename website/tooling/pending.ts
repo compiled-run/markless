@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import ts from 'typescript';
+import { parse } from '@markless/yuku/yuku';
 
 type Point = { readonly offset: number };
 type Node = {
@@ -51,11 +51,11 @@ export function dropPending(source: string): string {
 	const cuts: [number, number][] = removed.map((node) => [node.position!.start.offset, node.position!.end.offset]);
 	for (const esm of root.children ?? []) {
 		if (esm.type !== 'mdxjsEsm' || !esm.position || esm.value === undefined) continue;
-		const program = ts.createSourceFile('page.mdx.ts', esm.value, ts.ScriptTarget.Latest);
-		for (const statement of program.statements) {
-			const local = ts.isImportDeclaration(statement) ? statement.importClause?.name?.text : undefined;
-			if (local && unused.has(local))
-				cuts.push([esm.position.start.offset + statement.getStart(program), esm.position.start.offset + statement.getEnd()]);
+		const start = esm.position.start.offset;
+		for (const statement of parse(esm.value, { lang: 'ts' }).program.body) {
+			if (statement.type !== 'ImportDeclaration') continue;
+			const named = statement.specifiers.find((one) => one.type === 'ImportDefaultSpecifier');
+			if (named && unused.has(named.local.name)) cuts.push([start + statement.start, start + statement.end]);
 		}
 	}
 	let next = source;

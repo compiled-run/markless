@@ -255,46 +255,26 @@ function isAsyncBoundarySnapshotFragment(value: unknown): value is AsyncBoundary
 type ComparableNode = DomRangeNode & {
 	readonly nodeName?: string;
 	readonly nodeValue?: string | null;
-	readonly attributes?: ArrayLike<{ readonly name: string; readonly value: string }>;
 };
 
-// Whether a range already holds, node for node, what a fragment would put back.
-// Replacing a range with itself is still a mutation an aria-live region
-// announces on, and it still drops the focus, selection and claimed hosts the
-// standing nodes carry. An empty range has none of those, so it is not compared.
-export function domRangeMatchesFragment(start: unknown, end: unknown, fragment: unknown): boolean {
-	if (!isDomRangeNode(start) || !isDomRangeNode(end)) return false;
-	const live = rangeContents(start, end);
-	const fresh = fragmentNodes(fragment);
-	if (live.length === 0 || live.length !== fresh.length) return false;
-	for (let index = 0; index < live.length; index++)
-		if (!sameRenderedNode(live[index]!, fresh[index]!)) return false;
-	return true;
-}
-
-function sameRenderedNode(live: ComparableNode, fresh: ComparableNode): boolean {
-	if (live.nodeType !== fresh.nodeType) return false;
-	if (live.nodeType !== 1) return (live.nodeValue ?? '') === (fresh.nodeValue ?? '');
-	if (live.nodeName !== fresh.nodeName || !sameAttributes(live, fresh)) return false;
-	const liveChildren = live.childNodes ?? [];
-	const freshChildren = fresh.childNodes ?? [];
-	if (liveChildren.length !== freshChildren.length) return false;
-	for (let index = 0; index < liveChildren.length; index++)
-		if (!sameRenderedNode(liveChildren[index]!, freshChildren[index]!)) return false;
-	return true;
-}
-
-// A host that answers no attributes cannot be compared, so it never matches.
-function sameAttributes(live: ComparableNode, fresh: ComparableNode): boolean {
-	const standing = live.attributes;
-	const rendered = fresh.attributes;
-	if (!standing || !rendered || standing.length !== rendered.length) return false;
-	const byName = new Map<string, string>();
-	for (let index = 0; index < standing.length; index++)
-		byName.set(standing[index]!.name, standing[index]!.value);
-	for (let index = 0; index < rendered.length; index++)
-		if (byName.get(rendered[index]!.name) !== rendered[index]!.value) return false;
-	return true;
+// Text an arm holds directly has no record of its own, so its arm is drawn again and only that text taken over: replacing the range would drop what was typed, the focus and the claimed hosts, and announce the whole arm. Elements keep themselves right through their own records. Undefined when the drawn arm holds other nodes.
+export function rangeTextCommit(start: unknown, end: unknown, fragment: unknown): (() => void) | undefined {
+	if (!isDomRangeNode(start) || !isDomRangeNode(end)) return undefined;
+	// Walked again at the commit: another commit of the same pass may have put a missing text in.
+	const walk = (commit?: boolean): boolean => {
+		const live = rangeContents(start, end) as ComparableNode[];
+		let at = 0;
+		for (const fresh of [...(fragmentNodes(fragment) as ComparableNode[]), undefined]) {
+			// An empty value draws no node: the one that stands is emptied, one that is missing is put in.
+			const text = live[at]?.nodeType === 3 && live[at++],
+				drawn = fresh?.nodeType === 3 && fresh;
+			if (commit && text) setText(text, drawn ? drawn.nodeValue : '');
+			else if (commit && drawn) start.parentNode?.insertBefore(drawn, live[at] ?? end);
+			if (!drawn && live[at++]?.nodeName !== fresh?.nodeName) return false;
+		}
+		return true;
+	};
+	return walk() ? () => void walk(true) : undefined;
 }
 
 // The removal walk lives here rather than in the branch runtime, whose static

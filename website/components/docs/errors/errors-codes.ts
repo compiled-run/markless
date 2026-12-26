@@ -3165,6 +3165,17 @@ export const errorCodes: Readonly<
 		allow: false,
 		load: () => import('./entries/MARKLESS_SHARED_NAMESPACE_REFERENCE.ts'),
 	},
+	MARKLESS_SHARED_PLANE_MISSING: {
+		description: 'A Markless runtime error from @markless/runtime.',
+		internal: true,
+		guide: false,
+		before: false,
+		example: false,
+		why: false,
+		suggestion: false,
+		allow: false,
+		load: () => import('./entries/MARKLESS_SHARED_PLANE_MISSING.ts'),
+	},
 	MARKLESS_SHARED_REFERENCE_OUTSIDE_COMPONENT: {
 		description: 'A shared() value is read outside a component: a Markless build error.',
 		internal: false,

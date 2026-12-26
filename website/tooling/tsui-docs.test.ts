@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { parse, walk } from '@markless/yuku/yuku';
+import { API } from 'typescript/sync';
 import { describe, expect, it } from 'vitest';
+import { STRICT_OPTIONS } from '../../scripts/test-utils/typescript.ts';
 import { CONSTRUCT_DOCS, HANDLER_DOC, IDENTIFIER_DOCS, docForToken } from './tsui-docs.ts';
 
 const repo = new URL('../../', import.meta.url);
@@ -24,39 +26,27 @@ const AUTHORED_NAMES = ['style', 'children'];
 
 function exportsOf(entry: string): Set<string> {
 	const file = fileURLToPath(new URL(entry, repo));
-	const program = ts.createProgram([file], {
-		allowImportingTsExtensions: true,
-		module: ts.ModuleKind.ESNext,
-		moduleResolution: ts.ModuleResolutionKind.Bundler,
-		noEmit: true,
-		skipLibCheck: true,
-		target: ts.ScriptTarget.ES2023,
-		types: [],
-	});
-	const checker = program.getTypeChecker();
+	using api = new API({});
+	using program = api.createProgram([file], { ...STRICT_OPTIONS, allowImportingTsExtensions: true, types: [] });
+	const { checker } = program.getProject();
 	const symbol = checker.getSymbolAtLocation(program.getSourceFile(file)!)!;
 	return new Set(checker.getExportsOfModule(symbol).map((one) => one.name));
 }
 
-const TSUI_TYPES = ts.createSourceFile(
-	'markless-tsrx.d.ts',
-	read('packages/compiler/src/markless-tsrx.d.ts'),
-	ts.ScriptTarget.Latest,
-	true,
-);
+const TSUI_TYPES = parse(read('packages/compiler/src/markless-tsrx.d.ts'), { lang: 'dts' }).program;
 
 function membersOfTypeAlias(name: string): Set<string> {
 	const names = new Set<string>();
-	const visit = (node: ts.Node): void => {
-		if (ts.isTypeAliasDeclaration(node) && node.name.text === name) {
-			node.forEachChild(function collect(child: ts.Node): void {
-				if (ts.isPropertySignature(child) && ts.isIdentifier(child.name)) names.add(child.name.text);
-				child.forEachChild(collect);
+	walk(TSUI_TYPES, {
+		TSTypeAliasDeclaration(alias) {
+			if (alias.id.name !== name) return;
+			walk(alias, {
+				TSPropertySignature({ key }) {
+					if (key.type === 'Identifier') names.add(key.name);
+				},
 			});
-		}
-		node.forEachChild(visit);
-	};
-	visit(TSUI_TYPES);
+		},
+	});
 	return names;
 }
 
