@@ -1,0 +1,23 @@
+import { state } from '@markless/core';
+import { type Item, Handed } from './note.tsui';
+
+export default function Page() @{
+	let items = state<readonly Item[]>([{ id: 'a', isShut: false, signs: [{ id: 'x', count: 1 }] }, { id: 'b', isShut: true, signs: [] }]);
+
+	<main>
+		<button type="button" data-more onClick={() => {
+			items = items.map((item) => ({ ...item, signs: [...item.signs, { id: 'y', count: 1 }] }));
+		}}>more</button>
+		<button type="button" data-count onClick={() => {
+			items = items.map((item) => ({ ...item, signs: item.signs.map((sign) => ({ ...sign, count: sign.count + 1 })) }));
+		}}>count</button>
+		<button type="button" data-open onClick={() => {
+			items = items.map((item) => ({ ...item, isShut: false }));
+		}}>open</button>
+		<ul>
+			@for (const item of items; key item.id) {
+				<Handed item={item} />
+			}
+		</ul>
+	</main>
+}

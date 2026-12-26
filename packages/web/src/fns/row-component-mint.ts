@@ -839,11 +839,12 @@ function rowWrites(
 	const parsed = (render: RenderedComponentRow) => {
 		const nodes = parseRowNodes(parent, repeat, render.rendered.html);
 		const elements = rowElements(nodes);
+		const branches = resolveRowBranches(repeat, rowComments(nodes), render.rendered.view);
 		return {
 			nodes,
 			elements,
-			repeatParents: nestedRepeatParents(elements, render.rendered.view),
-			branches: resolveRowBranches(repeat, rowComments(nodes), render.rendered.view),
+			repeatParents: new Set([...nestedRepeatParents(elements, render.rendered.view), ...branches.flatMap(armListParents)]),
+			branches,
 		};
 	};
 	const old = parsed(before),
@@ -895,6 +896,16 @@ function sameRecords(
 function armNodes({ startAnchor, endAnchor }: ResumeArmBranchRecord): ResumeDomNode[] {
 	const siblings = Array.from((startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode?.childNodes ?? []);
 	return siblings.slice(siblings.indexOf(startAnchor as ResumeDomNode) + 1, siblings.indexOf(endAnchor as ResumeDomNode));
+}
+
+// The elements whose lists a shown @if arm draws, which those lists update themselves.
+function armListParents(branch: ResumeArmBranchRecord): ResumeDomNode[] {
+	const shown = armNodes(branch);
+	const served = branch.servedArmRecords as ProtocolViewPayload | undefined;
+	return [
+		...(branch.armRecords?.[branch.takenArm!]?.repeatParents ?? []).flatMap(({ parentHostPath }) => marklessElementAt({ childNodes: shown }, parentHostPath) ?? []),
+		...(served ? nestedRepeatParents(rowElements(shown), served) : []),
+	];
 }
 
 type FollowedSites = ReadonlyMap<ResumeDomNode, ReadonlySet<string | number>>;

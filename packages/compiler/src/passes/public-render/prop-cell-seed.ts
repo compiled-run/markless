@@ -10,7 +10,7 @@ import { callerOpenedBranches, slotChunkIds } from '../symbol-modules.ts';
 import { componentDeriveGraphNodeIds, computedDependencyEdges } from './derive-set.ts';
 import { PROJECTION_PROP_NAME } from './shared-seed-pass.ts';
 import { componentPropCellId } from './shared.ts';
-import { staticRowRepeats } from './static-rows.ts';
+import { childStaticRowProps, edgeStaticProps, staticRowRepeats } from './static-rows.ts';
 
 /**
  * A prop cell the served payload has to carry, and which of its properties.
@@ -350,6 +350,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 			...drawnRowPropReads(input, componentName),
 			...openedArmPropReads(input, componentName),
 			...collectionPropReads(input, componentName),
+			...staticRowForwardedReads(input, componentName).filter((read) => read.fixedBy === undefined),
 		]);
 	}
 	for (let grew = true; grew;) {
@@ -467,23 +468,35 @@ function repeatCollectionPropKeys(
 	return { keys, staticKeys: new Set([...keys].filter((key) => !live.has(key))) };
 }
 
-// A handler, handle or attach of a row finds its item in the list, so the prop the list walks is read back wherever the caller routed it.
+// A list whose rows can change matches them to its items, so the prop it walks is read back wherever the caller routed it.
 function collectionPropReads(
 	input: PublicRenderModuleInput,
 	componentName: string,
 ): ReadonlyArray<PropRead> {
-	const records = input.protocolView.keyedRepeats ?? [];
-	const runsInRows = (record: (typeof records)[number]): boolean =>
-		record.rowEvents.length > 0 ||
-		!!record.rowBehaviors?.length ||
-		!!record.rowElementHandles?.length ||
-		records.some((other) => other.enclosingRow?.repeatId === record.id && runsInRows(other));
-	return records.flatMap((record) => {
+	const fixable = new Set(staticRowRepeats(input, componentName).map((repeat) => repeat.repeatId));
+	return (input.protocolView.keyedRepeats ?? []).flatMap((record) => {
 		const render = input.renderData.repeats.find((entry) => entry.repeatId === record.id);
 		const rowChunk = input.renderData.chunks.find((chunk) => chunk.id === render?.rowChunkId);
-		return rowChunk?.componentName === componentName && record.collectionGraphNodeId && runsInRows(record)
+		return rowChunk?.componentName === componentName && record.collectionGraphNodeId && !fixable.has(record.id)
 			? [{ graphNodeId: record.collectionGraphNodeId, path: record.collectionPath }]
 			: [];
+	});
+}
+
+// The props a child's static-row lists walk. `fixedBy` names this component's own prop that, once fixed, fixes the child's too.
+function staticRowForwardedReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<PropRead & { readonly fixedBy?: string }> {
+	return input.semanticGraph.componentEdges.flatMap((edge) => {
+		if (edge.parentComponentName !== componentName) return [];
+		const walked = childStaticRowProps(input, edge);
+		const from = new Map(edgeStaticProps(input, edge, walked)?.from);
+		return edge.props.flatMap((prop) =>
+			prop.kind === 'graph-reference' && prop.graphBindingKind === 'prop' && walked.has(prop.name)
+				? [{ graphNodeId: prop.graphNodeId, path: prop.path, fixedBy: from.get(prop.name) }]
+				: [],
+		);
 	});
 }
 
@@ -587,19 +600,19 @@ function propCellKeys(
 	const collections = repeatCollectionPropKeys(input, componentName, bagCellId ?? PROTOCOL_PROPS_GRAPH_NODE_ID);
 	const staticRows = new Map(staticRowRepeats(input, componentName).map((repeat) => [repeat.repeatId, repeat.prop]));
 	const staticRowDerives = new Map<string, Set<string> | null>();
-	for (const { graphNodeId, path, repeatId } of [
+	for (const { graphNodeId, path, fixedBy: collection } of [
 		...[
 			...derivePropReads(input, componentName),
 			...rowSlotPropReads(input, componentName),
 			...openedArmPropReads(input, componentName),
 			...forwardedDerivePropReads(input, componentName),
-		].map((read) => ({ ...read, repeatId: undefined })),
-		...drawnRowPropReads(input, componentName),
+		].map((read) => ({ ...read, fixedBy: undefined })),
+		...staticRowForwardedReads(input, componentName),
+		...drawnRowPropReads(input, componentName).map((read) => ({ ...read, fixedBy: staticRows.get(read.repeatId) })),
 	]) {
 		const [key, ...rest] = path;
 		if (graphNodeId !== 'prop:props' && graphNodeId !== bagCellId) continue;
 		if (!key || armKeysByCell.get(graphNodeId)?.has(key)) continue;
-		const collection = repeatId === undefined ? undefined : staticRows.get(repeatId);
 		const fixedBy = staticRowDerives.get(key);
 		if (collection === undefined || fixedBy === null) staticRowDerives.set(key, null);
 		else staticRowDerives.set(key, (fixedBy ?? new Set()).add(collection));
