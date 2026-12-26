@@ -1,6 +1,14 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from '../../../../packages/compiler/node_modules/yuku-css/dist/index.js';
+import { findAll } from '../../../../packages/compiler/node_modules/yuku-css/dist/ast.js';
+import { findCodeBlocks } from '../../../tooling/code-blocks.ts';
+import { PAGES_DIR, shippedPages } from '../../../tooling/docs-pages.ts';
 import { inkSheet } from './ink-palette.ts';
 import { inkFile } from './ink-paths.ts';
+
+const urls = (css: string) => findAll(parse(css).ast, (node) => node.type === 'Url').map((node) => String((node as { value?: unknown }).value));
 
 describe('inkFile', () => {
 	it('names the fixed-palette file of an ink drawing only', () => {
@@ -50,6 +58,20 @@ describe('inkSheet', () => {
 		expect(sheet).toContain('.fist {background-image: url(/examples/ink/glove-snap.light.svg), url(/examples/ink/glove.light.svg)}');
 		expect(sheet).toContain('.fade {background-image: linear-gradient(red, blue), url(/examples/ink/glove.dark.svg), none}');
 		expect(sheet).not.toContain('contain');
+	});
+
+	it('points every sample at fixed-palette files that exist', () => {
+		const publicDir = join(PAGES_DIR, '../public');
+		expect(urls(inkSheet('.a { background: url(/examples/ink/bag.svg); }'))).toEqual(['/examples/ink/bag.light.svg', '/examples/ink/bag.dark.svg']);
+		const missing = shippedPages().flatMap((page) =>
+			findCodeBlocks(readFileSync(join(PAGES_DIR, page), 'utf8'), page)
+				.flatMap((block) => block.files)
+				.filter((file) => file.name.endsWith('.css'))
+				.flatMap((file) => urls(inkSheet(file.code)))
+				.filter((drawing) => !existsSync(join(publicDir, drawing)))
+				.map((drawing) => `${page}: ${drawing}`),
+		);
+		expect(missing).toEqual([]);
 	});
 
 	it('is empty for a sheet that draws no ink drawing', () => {

@@ -99,6 +99,9 @@ A block may hold several `.tsui` files. The engine runs the first `.tsui` in the
 given; `tooling/code-blocks.ts` puts the page's entry there (the first `.tsui` fence, or the one
 `<Code entry="name.tsui">` names) and writes every file beside the generated block module, so
 the site build prerenders the entry with its relative imports resolved.
+A sample that raises a warning on purpose says so on its fence, `allow="23 MARKLESS_REPEAT_KEY_IS_INDEX: why
+it stays"`, with the line, the code and the reason. The site build reads it as a `markless-allow` comment
+at the end of that line; the tab and the reader's own compile never do, so the reader still gets the warning.
 Every block keeps its own result frame. The session reports compile errors itself and posts the
 compiled modules to the frame (`code:modules`); `frame.ts` links every module to a Blob URL,
 renders the entry, and reports runtime errors and its height back; each `import()`, computed ones

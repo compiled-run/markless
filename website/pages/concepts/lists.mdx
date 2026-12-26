@@ -50,7 +50,7 @@ Drag any man to another spot, and see who each slip points at.
 Key items by their position and a like lands on the wrong post as soon as a new one arrives. Like the engagement, then show the new post.
 
 <Code steps={[{ label: 'Like “We got engaged!!”, then press Show 1 post. Look at which post your like is on now.', shows: 'RIP Bubbles, the best goldfish a boy could have.' }, { label: 'Change `index i; key i` to `key post.id` and run it again. Like the engagement, then press Show 1 post: your like stays on the engagement.', source: 'key post.id' }]}>
-```tsui title="feed.tsui"
+```tsui title="feed.tsui" allow="23 MARKLESS_REPEAT_KEY_IS_INDEX: the example shows a like staying with its position"
 import { state } from '@markless/core';
 import { glide } from './glide.ts';
 import * as feed from './posts.ts';

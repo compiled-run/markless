@@ -1,7 +1,7 @@
 // The pen for the capybara and the fruit robot: pieces are stacked back to front, each filled so it hides the ones behind.
-import { writeFileSync } from 'node:fs';
 import { hatch, line, outline, pathOf } from '../../components/figures/ink/ink.ts';
 import type { P } from '../../components/figures/ink/ink.ts';
+import { saveDrawing } from './save-drawing.ts';
 
 export type { P };
 const INK = '#2d2a24';
@@ -75,13 +75,9 @@ export class Drawing {
 		this.parts.splice(from, Infinity, `<g transform="translate(${dx} 0)">${this.parts.slice(from).join('')}</g>`);
 	}
 	save(name: string, box: string) {
-		const style =
-			`.on,.page{fill:${INK}}.paper{fill:#fffaf0}.on-hatch,.page-hatch{fill:none;stroke:${INK};stroke-width:.9;stroke-linecap:round;opacity:.55}.chalk{fill:none}` +
-			`@media(prefers-color-scheme:dark){.page{fill:${CREAM}}.paper{fill:#35322b}.page-hatch{stroke:${CREAM}}.chalk{stroke:${CREAM};stroke-width:2.4;stroke-linejoin:round}}`;
-		writeFileSync(
-			new URL(`../../public/examples/ink/${name}.svg`, import.meta.url),
-			`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"><style>${style}</style>${this.parts.join('')}</svg>\n`,
-		);
+		const light = `.on,.page{fill:${INK}}.paper{fill:#fffaf0}.on-hatch,.page-hatch{fill:none;stroke:${INK};stroke-width:.9;stroke-linecap:round;opacity:.55}.chalk{fill:none}`;
+		const dark = `.page{fill:${CREAM}}.paper{fill:#35322b}.page-hatch{stroke:${CREAM}}.chalk{stroke:${CREAM};stroke-width:2.4;stroke-linejoin:round}`;
+		saveDrawing(name, box, { light, dark }, this.parts.join(''));
 	}
 	/** A chalk rim that only shows in dark, for black things on the dark page. */
 	chalk(points: P[]) {

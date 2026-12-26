@@ -391,6 +391,19 @@ describe('rewriteCodeBlocks', () => {
 		expect(module.includes('<FirstPress />')).toBe(links);
 	});
 
+	it('writes an allowed warning into the starter only, at the end of its line', async () => {
+		const files = new Map<string, string>();
+		const allowed = page.replace('title="Panel.tsui"', 'title="Panel.tsui" allow="4 MARKLESS_A_WARN: shown on purpose"');
+		await rewriteCodeBlocks(allowed, PAGE, '/site', (path, text) => files.set(path, text));
+		const dir = '/site/components/docs/code/generated/concepts-demo-1';
+		expect(files.get(`${dir}/Panel.tsui`)?.split('\n')[3]).toBe('\t<p>{label}</p> // markless-allow MARKLESS_A_WARN: shown on purpose');
+		expect(files.get(`${dir}/block.tsui`)).not.toContain('markless-allow');
+	});
+
+	it.each(['4 MARKLESS_A_WARN', '4 MARKLESS_A_WARN:', '99 MARKLESS_A_WARN: past the end', 'MARKLESS_A_WARN: no line'])('refuses allow="%s"', (value) => {
+		expect(() => findCodeBlocks(page.replace('title="Panel.tsui"', `title="Panel.tsui" allow="${value}"`), PAGE)).toThrow(/demo\.mdx:\d+: allow=/);
+	});
+
 	it('leaves a page without blocks alone and drops a now-unused Code import', async () => {
 		expect(await rewriteCodeBlocks('# Plain\n', PAGE, '/site', () => {})).toBeUndefined();
 		const withImport = `import Code from '../../components/docs/code.tsui';\n\n${page}`;

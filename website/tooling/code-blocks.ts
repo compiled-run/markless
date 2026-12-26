@@ -42,6 +42,9 @@ const OPEN = new RegExp(
 const CLOSE = /^<\/Code>$/;
 const FENCE = /^(`{3,})([\w-]*)(.*)$/;
 const TITLE = /\btitle="([^"]+)"/;
+// A build warning a sample raises on purpose, as `allow="<line> <CODE>: <reason>"` on its fence.
+const ALLOW = /\ballow="([^"]*)"/g;
+const ALLOWED = /^(\d+) ([A-Z0-9_]+): (\S.*)$/;
 const ENTRY = /(?:^|\s+)entry="([^"]*)"/;
 const ADDRESS = /(?:^|\s+)address="([^"]*)"/;
 const MODULE_NAME = 'block.tsui';
@@ -62,7 +65,12 @@ const FILE_NAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(tsui|ts|css)$/;
 const FOLDER_FILE = /^(?:[A-Za-z0-9_$.[\]-]+\/)+[A-Za-z0-9_$.[\]-]+\.(tsui|ts|css)$/;
 const LANGUAGES: Readonly<Record<string, string>> = { tsui: 'tsui', ts: 'ts', css: 'css' };
 
-export type CodeBlockFile = { readonly name: string; readonly code: string };
+export type CodeBlockFile = {
+	readonly name: string;
+	readonly code: string;
+	/** Warnings this file raises on purpose: the site's build reads each as a `markless-allow` on its line, which the tab never shows. */
+	readonly allow?: readonly { readonly line: number; readonly code: string; readonly reason: string }[];
+};
 
 export type CodeBlock = {
 	/** The `<Code ...>` attributes, passed on to the component as written. */
@@ -242,7 +250,13 @@ export function findCodeBlocks(source: string, file: string): CodeBlock[] {
 			for (at++; at < lines.length && lines[at]!.trim() !== head[1]; at++)
 				body.push(lines[at]!);
 			if (at >= lines.length) fail(file, fenceAt, `the "${title}" fence is never closed.`);
-			files.push({ name: title, code: `${body.join('\n')}\n` });
+			const allow = [...head[3]!.matchAll(ALLOW)].map(([, value]) => {
+				const [, line, code, reason] = ALLOWED.exec(value!) ?? [];
+				if (!code || !reason || !(Number(line) >= 1 && Number(line) <= body.length))
+					fail(file, fenceAt, `allow="${value}" needs a line of "${title}", a warning code and a reason: allow="12 MARKLESS_CODE: why it stays".`);
+				return { line: Number(line), code, reason };
+			});
+			files.push({ name: title, code: `${body.join('\n')}\n`, ...(allow.length > 0 && { allow }) });
 		}
 		if (endLine < 0) fail(file, startLine, '<Code> is never closed with </Code>.');
 		const tsui = files.filter((entry) => entry.name.endsWith('.tsui'));
@@ -269,6 +283,13 @@ export function findCodeBlocks(source: string, file: string): CodeBlock[] {
 		});
 	}
 	return blocks;
+}
+
+/** `code` as the site's build reads it: each allowed warning's `markless-allow` ends its line, so no line moves. */
+export function withAllowed(code: string, allow: CodeBlockFile['allow'] = []): string {
+	const lines = code.split('\n');
+	for (const { line, code: warning, reason } of allow) lines[line - 1] += ` // markless-allow ${warning}: ${reason}`;
+	return lines.join('\n');
 }
 
 /** A block with no `.css` fence gets the shared sheet as its `PAGE_STYLE` tab. */
@@ -476,7 +497,7 @@ export async function rewriteCodeBlocks(
 		const moduleFile = join(dir, MODULE_NAME);
 		const styled = withPageStyle(found, pageStyle);
 		const lowered = new Map(styled.starters?.map((starter) => [starter.name, starter.code]));
-		for (const starter of styled.files) write(join(dir, fileOnDisk(starter.name)), lowered.get(starter.name) ?? starter.code);
+		for (const starter of styled.files) write(join(dir, fileOnDisk(starter.name)), withAllowed(lowered.get(starter.name) ?? starter.code, starter.allow));
 		const version = createHash('sha256').update(JSON.stringify(styled.files)).digest('hex').slice(0, 16);
 		const block = await openThroughMiddleware(styled, (name) => importFile(join(dir, fileOnDisk(name)), version));
 		const inked = new Set<string>();

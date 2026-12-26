@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compileRuns } from '../../../../packages/compiler/src/compile-cache.ts';
+import { findCodeBlocks, withAllowed } from '../../../tooling/code-blocks.ts';
+import { PAGES_DIR, shippedPages } from '../../../tooling/docs-pages.ts';
 import { createBlockCompiler } from './compile.ts';
 import { nodeSourceHost } from './node-sources.ts';
 import type { CodeFile } from './protocol.ts';
@@ -28,6 +32,28 @@ async function warningsOf(code: string) {
 }
 
 const codes = (warnings: readonly { message: string }[]) => warnings.map((w) => w.message.split(':')[0]);
+
+const allowing = shippedPages()
+	.map((page) => join(PAGES_DIR, page))
+	.flatMap((page) => findCodeBlocks(readFileSync(page, 'utf8'), page))
+	.filter((block) => block.files.some((file) => file.allow));
+
+describe('a sample that warns on purpose', () => {
+	it('is found on the site', () => expect(allowing.length).toBeGreaterThan(0));
+
+	it.each(allowing.map((block) => [block.entry, block] as const))('%s raises its allowed warnings for the reader and none in the site build', async (_, block) => {
+		const compiler = createBlockCompiler(nodeSourceHost(), 'allow-test');
+		const raised = async (files: CodeFile[]) => {
+			expect((await compiler.compile(files)).ok).toBe(true);
+			return compiler.warnings(files).map((w) => `${w.file}:${w.line} ${w.message.split(':')[0]}`);
+		};
+		const shown = [...block.files].sort((a, b) => Number(b.name === block.entry) - Number(a.name === block.entry));
+		expect((await raised(shown.map(({ name, code }) => ({ name, code })))).sort()).toEqual(
+			shown.flatMap((file) => (file.allow ?? []).map(({ line, code }) => `${file.name}:${line} ${code}`)).sort(),
+		);
+		expect(await raised(shown.map(({ name, code, allow }) => ({ name, code: withAllowed(code, allow) })))).toEqual([]);
+	});
+});
 
 describe('the warnings a block build raises', () => {
 	it('reports an index key as a warning at its line, and the block still builds', async () => {

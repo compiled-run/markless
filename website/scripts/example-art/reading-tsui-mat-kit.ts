@@ -13,17 +13,20 @@
 //    sheet('reading-tsui-mat-3-bird', [[poseA, poseB]]) for a sheet of your own. A pose is plain numbers in scene units; knees are worked out from the feet.
 // 4. LOOSE PARTS  -bird-{body,head,wing,leg,foot}.svg, facing left, each 120 x 120 with the joint it hangs from in the middle (60 60). The leg is one half, 64 long, hanging down from its joint. Draw the neck as a thick pink line.
 // Importing this file writes nothing. Run it to redraw 1, 2 and 4: node scripts/example-art/reading-tsui-mat-kit.ts
-import { writeFileSync } from 'node:fs';
 import { hatch, outline, pathOf, stroke, type P } from '../../components/figures/ink/ink.ts';
 import { ellipse } from '../../components/figures/ink/desk.ts';
 import { curve } from '../../components/figures/conditionals2/pen.ts';
+import { saveDrawing } from './save-drawing.ts';
 
 export const DARK = '#2d2a24';
 export const PINK = '#f7a8bf';
 export const DEEP = '#ee7f9f';
 export const WHITE = '#fffaf0';
 export const YELLOW = '#f7dc7a';
-const THEME = `<style>.tip{fill:#2d2a24}.i{fill:oklch(.28 .015 90)}.p{fill:oklch(.957 .0165 79)}.h{fill:none;stroke:oklch(.28 .015 90);stroke-width:.7;opacity:.5}@media(prefers-color-scheme:dark){.tip{fill:#857b6d}.i{fill:oklch(.914 .033 79)}.p{fill:oklch(.3 .012 70)}.h{stroke:oklch(.914 .033 79)}.halo{stroke:oklch(.914 .033 79)}}</style>`;
+const THEME = {
+	light: '.tip{fill:#2d2a24}.i{fill:oklch(.28 .015 90)}.p{fill:oklch(.957 .0165 79)}.h{fill:none;stroke:oklch(.28 .015 90);stroke-width:.7;opacity:.5}',
+	dark: '.tip{fill:#857b6d}.i{fill:oklch(.914 .033 79)}.p{fill:oklch(.3 .012 70)}.h{stroke:oklch(.914 .033 79)}.halo{stroke:oklch(.914 .033 79)}',
+};
 
 let seed = 91_000;
 let out = '';
@@ -46,9 +49,9 @@ const thin = (svg: string) =>
 		}
 		return pathOf([...kept, pts.at(-1)!], true);
 	});
-/** Writes public/examples/ink/<name>.svg. */
+/** Writes the drawing in every palette. */
 export const save = (name: string, box: string, body: string) =>
-	writeFileSync(new URL(`../../public/examples/ink/${name}.svg`, import.meta.url), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${THEME}${thin(body)}</svg>\n`);
+	saveDrawing(name, box, THEME, thin(body));
 
 export type Arrow = 'left' | 'down' | 'up' | 'right';
 /** Where it is on the floor, which way the toes point (0 right, 90 to the reader, 180 left, 270 away) and how far off the floor it is. */

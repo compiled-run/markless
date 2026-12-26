@@ -299,7 +299,7 @@ Some mistakes still build, and only go wrong once someone uses the page. Markles
 Drag a card to another column.
 
 <Code warnings bleed entry="schemes.tsui" resultSize={30} lines={21} steps={[{ label: 'Drag Steal the moon to Doing.', presses: 'Steal the moon' }, { label: 'In schemes.tsui, change `onDocumentPointerDown` to `onPointerDown`. The warning goes, and only the card you hold moves.', source: 'onPointerDown={() => grab(job)}' }]}>
-```tsui title="schemes.tsui"
+```tsui title="schemes.tsui" allow="12 MARKLESS_GLOBAL_EVENT_IN_ROW: the example shows this warning"
 import { Villain, lair } from './den.tsui';
 
 export default function Schemes() @{

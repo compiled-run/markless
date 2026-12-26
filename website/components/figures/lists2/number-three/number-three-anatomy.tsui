@@ -185,7 +185,7 @@ export default function NumberThreeAnatomy() @{
 				</svg>
 
 				<div class="floor" style={art.rows} aria-hidden="true">
-					@for (const suspect of line; index i; key i) {
+					@for (const suspect of line; index i; key i) { // markless-allow MARKLESS_REPEAT_KEY_IS_INDEX: the figure shows rows kept by position
 						<span el={spots} class="spot" data-layer="spots" data-id={suspect.id}>
 							<input class="mark" type="checkbox" tabindex="-1" hidden />
 						</span>
