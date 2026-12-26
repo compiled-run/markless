@@ -113,6 +113,7 @@ import {
 import { isClassInstanceValue } from './semantic-graph/collect-state.ts';
 import { memberReadPath } from './semantic-graph/composite-reads.ts';
 import { asyncRunnerScopeNames } from './capture-semantics.ts';
+import { readsAfterWriteOf } from './reads-after-write.ts';
 import { componentsSeedingShared, componentsWithLiveShared, componentsWithWidgets } from './semantic-graph/idle-records.ts';
 import { importedEdgeComponent } from './link/component-target.ts';
 import { readRoot } from './semantic-graph/collect-expressions.ts';
@@ -2751,9 +2752,9 @@ function emitSymbolModule(
 			kind: symbol.kind,
 			exportName: symbolExportName(symbol.id),
 			source: emitted.code,
-			...('readsAfterWrite' in symbol && symbol.readsAfterWrite
+			...(readsAfterWriteOf(symbol).length > 0
 				? {
-						symbolImports: symbol.readsAfterWrite.map(({ deriveSymbolId }) => ({
+						symbolImports: readsAfterWriteOf(symbol).map(({ deriveSymbolId }) => ({
 							symbolId: deriveSymbolId,
 							localName: readAfterWriteDeriveName(deriveSymbolId),
 						})),
@@ -8661,13 +8662,16 @@ export function buildSymbolModuleEmission(
 						asyncComputedGraphNodeIds(input.semanticGraph),
 					),
 					writes: symbol.graphAccess.writes,
+					...(symbol.graphAccess.readsAfterWrite
+						? { readsAfterWrite: symbol.graphAccess.readsAfterWrite }
+						: {}),
 					...(symbol.graphAccess.elementHandleReads
 						? { elementHandleReads: symbol.graphAccess.elementHandleReads }
 						: {}),
 					...(symbol.graphAccess.catchResets ? { catchResets: symbol.graphAccess.catchResets } : {}),
 				},
 				localNames: input.localNames ?? emptyLocalNames,
-				captureSlots: [],
+				captureSlots: input.captureSlots.filter((slot) => slot.deriveSymbolId),
 				usesArgumentVector: false,
 				sourceFileName: input.sourceFileName,
 				moduleDeclarations: input.moduleDeclarations,

@@ -10,11 +10,13 @@ import { isFunctionNode, walkNode } from '../ast/nodes.ts';
 import { parseJavaScriptModule } from '../js-ast.ts';
 import type { SymbolSourceSemanticsReader } from './capture-semantics.ts';
 
-type WritingSymbol = Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>;
+type HandlerSymbol = Extract<PlannedSymbol, { readonly kind: 'event-handler' | 'callback-prop' }>;
+/** The code that writes: a handler, a callback, or an inline attach, which is emitted as a handler. */
+type WritingCode = Pick<HandlerSymbol, 'source' | 'reads' | 'writes'>;
 
 /**
  * Spec 03: a computed is derived when it is read, so a read after a write sees the write.
- * Names, per handler and callback, the sync computeds its writes reach and something reads in the same turn.
+ * Names, per handler, callback and inline attach, the sync computeds its writes reach and something reads in the same turn.
  */
 export function withReadsAfterWrite(
 	symbols: ReadonlyArray<PlannedSymbol>,
@@ -39,12 +41,13 @@ export function withReadsAfterWrite(
 	};
 
 	return symbols.map((symbol) => {
-		if (symbol.kind !== 'event-handler' && symbol.kind !== 'callback-prop') return symbol;
-		const written: Landing[] = [...(symbol.writes ?? [])];
+		const code = writingCode(symbol);
+		if (!code) return symbol;
+		const written: Landing[] = [...(code.writes ?? [])];
 		if (
-			(symbol.reads ?? []).some(
+			(code.reads ?? []).some(
 				(read) =>
-					isProp(read.graphNodeId) && semantics.read(symbol.source).invokes(read.source),
+					isProp(read.graphNodeId) && semantics.read(code.source).invokes(read.source),
 			)
 		)
 			written.push(CALLED_PROP);
@@ -63,7 +66,7 @@ export function withReadsAfterWrite(
 			);
 		const listed = new Set<string>();
 		for (const read of [
-			...ownReadsAfterWrite(symbol, written),
+			...ownReadsAfterWrite(code, written),
 			...readsInTheSameTurn(symbol, symbols, input).map((graphNodeId) => ({
 				graphNodeId,
 				landed: written,
@@ -84,8 +87,29 @@ export function withReadsAfterWrite(
 				})),
 			};
 		});
-		return { ...symbol, readsAfterWrite };
+		return symbol.kind === 'behavior'
+			? { ...symbol, graphAccess: { ...symbol.graphAccess!, readsAfterWrite } }
+			: ({ ...symbol, readsAfterWrite } as PlannedSymbol);
 	});
+}
+
+function writingCode(symbol: PlannedSymbol): WritingCode | undefined {
+	if (symbol.kind === 'event-handler' || symbol.kind === 'callback-prop') return symbol;
+	if (symbol.kind !== 'behavior' || !symbol.graphAccess || symbol.inputSources.length > 0)
+		return undefined;
+	const { source = symbol.functionSource, reads, writes } = symbol.graphAccess;
+	return { source, reads, writes };
+}
+
+/** The computeds a symbol derives again at a read after its writes. */
+export function readsAfterWriteOf(symbol: PlannedSymbol): ReadonlyArray<ReadAfterWriteDerive> {
+	return (
+		(symbol.kind === 'behavior'
+			? symbol.graphAccess?.readsAfterWrite
+			: 'readsAfterWrite' in symbol
+				? symbol.readsAfterWrite
+				: undefined) ?? []
+	);
 }
 
 // What may change under a computed: a state path the handler writes, or whatever a called prop writes.
@@ -111,7 +135,7 @@ const LEAVES = ['ReturnStatement', 'ThrowStatement'] as const satisfies readonly
 
 // The code a handler runs, an inlined body in place of its call, so source order is run order outside a loop or a function kept for later.
 function ownReadsAfterWrite(
-	symbol: WritingSymbol,
+	symbol: WritingCode,
 	written: ReadonlyArray<Landing>,
 ): ReadonlyArray<{ readonly graphNodeId: string; readonly landed: ReadonlyArray<Landing> }> {
 	const reads = symbol.reads ?? [];
@@ -249,7 +273,7 @@ function unwrapped(node: Node): Node {
 
 // A child given a callback may read what the same element passes it, and the next handler of a list what this one wrote.
 function readsInTheSameTurn(
-	symbol: WritingSymbol,
+	symbol: PlannedSymbol,
 	symbols: ReadonlyArray<PlannedSymbol>,
 	input: SymbolResolverInput,
 ): ReadonlyArray<string> {
@@ -261,6 +285,7 @@ function readsInTheSameTurn(
 					prop.kind === 'graph-reference' ? [prop.graphNodeId] : [],
 				) ?? []
 		);
+	if (symbol.kind !== 'event-handler') return [];
 	return symbols.flatMap((other) =>
 		other.kind === 'event-handler' &&
 		other.hostNodeId === symbol.hostNodeId &&

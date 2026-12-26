@@ -76,9 +76,13 @@ export function computedDependencyEdges(
 function authoredHandlerReads(
 	symbol: PublicRenderModuleInput['symbolResolver']['symbols'][number],
 ): ReadonlyArray<string> {
-	return symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'
-		? (symbol.reads ?? []).map((read) => read.graphNodeId)
-		: [];
+	const reads =
+		symbol.kind === 'event-handler' || symbol.kind === 'callback-prop'
+			? symbol.reads
+			: symbol.kind === 'behavior'
+				? symbol.graphAccess?.reads
+				: undefined;
+	return (reads ?? []).map((read) => read.graphNodeId);
 }
 
 /**
@@ -329,7 +333,8 @@ function componentHandlerReadGraphNodeIds(
 	const edgeIds = new Set(componentEdgesFor(input, componentName).map((edge) => edge.id));
 	return [
 		...input.symbolResolver.symbols.flatMap((symbol) =>
-			(symbol.kind === 'event-handler' && hostNodeIds.has(symbol.hostNodeId)) ||
+			((symbol.kind === 'event-handler' || symbol.kind === 'behavior') &&
+				hostNodeIds.has(symbol.hostNodeId)) ||
 			(symbol.kind === 'callback-prop' && edgeIds.has(symbol.componentEdgeId))
 				? authoredHandlerReads(symbol)
 				: [],
