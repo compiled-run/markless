@@ -14,6 +14,7 @@ test('a rejection whose @catch code arrives late never shows in the outer @catch
 	await expect
 		.poll(() => container.querySelector('[data-days]')?.textContent, { timeout: 5_000 })
 		.toBe('9');
+	await expect.poll(() => has('[data-inline-save]'), { timeout: 5_000 }).toBe(true);
 
 	const shown: string[] = [];
 	const watcher = new MutationObserver(() => {
