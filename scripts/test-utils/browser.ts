@@ -1,10 +1,13 @@
 import { chromium, type Browser, type BrowserType, type LaunchOptions } from '@playwright/test';
 import { BROWSER_BROKER_ENV, type BrowserLease, type BrowserRequest } from './browser-broker.ts';
 
+/** How long `close()` waits for a shared browser that answers nothing before it disconnects from it. */
+export const CONTEXT_CLOSE_GRACE_MS = 2_000;
+
 /**
  * Opens a browser for one test file or test. Under a run with the browser broker, it connects to
- * the browser the run's workers share; `close()` disconnects, which closes every context the
- * connection opened, and hands the lease back. Otherwise it launches a browser whose `close()`
+ * the browser the run's workers share; `close()` closes every context the connection opened,
+ * disconnects and hands the lease back. Otherwise it launches a browser whose `close()`
  * kills its process group instead of asking it to shut down: a graceful shutdown waits for the
  * browser to tear down its own processes, which under CPU contention outlasts a hook's budget.
  */
@@ -26,8 +29,14 @@ export async function launchBrowser(
 		});
 		const disconnect = browser.close.bind(browser);
 		browser.close = async (options) => {
-			await disconnect(options);
-			await release();
+			// Disconnecting alone returns while the pages still run and send requests.
+			let grace: ReturnType<typeof setTimeout> | undefined;
+			await Promise.race([
+				Promise.allSettled(browser.contexts().map((context) => context.close())),
+				new Promise<void>((done) => (grace = setTimeout(done, CONTEXT_CLOSE_GRACE_MS))),
+			]);
+			clearTimeout(grace);
+			await disconnect(options).finally(release);
 		};
 		return browser;
 	}

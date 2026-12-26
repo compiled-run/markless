@@ -295,6 +295,7 @@
 		"packages/web/test/native-census.test.ts",
 		"packages/web/test/served-census.test.ts",
 		"scripts/ci/build-slots-dir.test.ts",
+		"scripts/test-utils/browser-broker.test.ts",
 		"scripts/test-utils/built-server.test.ts"
 	],
 	"declared": [
