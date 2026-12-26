@@ -554,7 +554,7 @@ private fun statesApart(fixtures: File) {
 	check("refuses states whose offsets do not split their file", refused.exceptionOrNull()?.message?.contains("the offsets do not split its file") == true) { refused.exceptionOrNull().toString() }
 }
 
-// App styles as the build ships them (nativeAppStyleFiles in app-style.ts): each route's plan in its own file, which the
+// App styles as the build ships them (nativeAppStyleFiles in style/app.ts): each route's plan in its own file, which the
 // phone reads as the text Dragon is sent once. Each route lays out from the same plan as the whole app style's.
 // A plan as Dragon lays it out: each entry with its variant's layout tree in place of its number, however the build numbers variants.
 private fun laidOut(text: String): Json {
@@ -613,7 +613,7 @@ private fun factoredRuntimeImage(fixtures: File) {
 	check("a factored entry's img has its content box placed", unplaced == null) { "entry ${unplaced?.first} ${unplaced?.second?.id}" }
 }
 
-// The groups fixture with its product written as arithmetic by the build (productByArithmetic in app-style.ts): every entry,
+// The groups fixture with its product written as arithmetic by the build (productByArithmetic in style/app.ts): every entry,
 // transition and plan entry is the one the stored tables give, the combinations renumbered as mixed-radix numbers.
 private fun productArithmetic(fixtures: File) {
 	val tables = StyleExport.decode(File(fixtures, "state-groups.native-style.json").readBytes())
