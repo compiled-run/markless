@@ -7,8 +7,8 @@ import {
 	type Expression,
 	type MemberExpression,
 	type Node,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	blockStatementNode,
 	callNode,
