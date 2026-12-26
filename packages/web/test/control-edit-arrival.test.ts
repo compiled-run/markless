@@ -4,6 +4,7 @@ import {
 	marklessControlWriteHeld,
 	marklessNoteArrivingControlEdits,
 	marklessNoteControlEdits,
+	savedEdits,
 } from '../src/control-edit-hold.ts';
 import { CONTAINER_HANDLING_PROPERTY } from '../src/event-current-target.ts';
 import { installMarklessQueuedEdits } from '../src/fns/queued-edits.ts';
@@ -86,13 +87,30 @@ test('the key press ahead of a waiting input event does not let a write through'
 
 test('an input event the runtime has read holds nothing while its handler still waits', () => {
 	const { input, events } = queuedOn('typed', ['input']);
+	const release = marklessNoteControlEdits(input, events[0]);
 	marklessNoteArrivingControlEdits(events[0]!);
 	marklessControlEditsRead(events[0]!);
 
 	expect(marklessControlWriteHeld(input, { name: 'value', value: '' })).toBe(false);
+	release();
 });
 
 test('a waiting event of another kind or of an untouched field holds nothing', () => {
-	expect(marklessControlWriteHeld(queuedOn('typed', ['click']).input, { name: 'value', value: '' })).toBe(false);
-	expect(marklessControlWriteHeld(queuedOn('', ['input']).input, { name: 'value', value: 'a' })).toBe(false);
+	expect(
+		marklessControlWriteHeld(queuedOn('typed', ['click']).input, { name: 'value', value: '' }),
+	).toBe(false);
+	expect(
+		marklessControlWriteHeld(queuedOn('', ['input']).input, { name: 'value', value: 'a' }),
+	).toBe(false);
+});
+
+test('the rule of handlers that read their field still decides when nothing waits, also when their code loads later', () => {
+	const asked: string[] = [];
+	savedEdits.lands = (_target, name) => (asked.push(name), false);
+	installMarklessQueuedEdits();
+
+	expect(marklessControlWriteHeld(field('a', 'a'), { name: 'value', value: 'b' })).toBe(true);
+	expect(asked).toEqual(['value']);
+	savedEdits.lands = undefined;
+	expect(marklessControlWriteHeld(field('a', 'a'), { name: 'value', value: 'b' })).toBe(false);
 });
