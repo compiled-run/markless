@@ -636,12 +636,12 @@ function payloadHasComputed(payloadState: unknown): boolean {
 	return Array.isArray(computed) && computed.length > 0;
 }
 
-export type AsyncPlanesDemand = { readonly async: boolean; readonly held: boolean; readonly chain?: boolean };
+export type AsyncPlanesDemand = { readonly async: boolean; readonly held: boolean; readonly chain?: boolean; readonly unsent?: boolean };
 
 // The only place the async and matched-value planes are named, so an app that serves neither emits neither; it installs them for composed components too.
 export function payloadAsyncPlanes(
 	payloadState: unknown,
-	composed?: { readonly async?: boolean; readonly held?: boolean; readonly chain?: boolean },
+	composed?: { readonly async?: boolean; readonly held?: boolean; readonly chain?: boolean; readonly unsent?: boolean },
 	payloadView?: unknown,
 ): AsyncPlanesDemand {
 	const computed =
@@ -655,6 +655,7 @@ export function payloadAsyncPlanes(
 			!!(payloadView as { readonly asyncBoundaries?: ReadonlyArray<{ showsChain?: true }> } | undefined)?.asyncBoundaries?.some(
 				(boundary) => boundary.showsChain,
 			),
+		unsent: !!composed?.unsent,
 	};
 }
 
@@ -671,6 +672,10 @@ function emitAsyncPlanesInstall(planes: AsyncPlanesDemand | undefined): string |
 			: []),
 		...(planes.chain
 			? ["import { installMarklessShownChain } from '@markless/web/fns/chain-shown';", 'installMarklessShownChain();']
+			: []),
+		// After the two it adds to.
+		...(planes.unsent
+			? ["import { installMarklessUnsentReads } from '@markless/web/fns/unsent-reads';", 'installMarklessUnsentReads();']
 			: []),
 	].join('\n');
 }
