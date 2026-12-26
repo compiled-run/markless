@@ -30,6 +30,8 @@ const ENDPOINT_EXTENSIONS = new Set([REQUEST_FILE_EXTENSION]);
 
 export function routeTypegenPlugin(): Plugin {
 	let root = '';
+	// One write at a time, so an older list of the pages never lands last.
+	let written: Promise<void> = Promise.resolve();
 
 	return {
 		name: 'markless-router:typegen',
@@ -39,16 +41,17 @@ export function routeTypegenPlugin(): Plugin {
 		async buildStart() {
 			await writeTypes(bundlerFiles, root);
 		},
-		async watchChange(_file, { event }) {
+		// Vite serves a deleted page until this hook is done, so it never waits for types only an editor reads.
+		watchChange(_file, { event }) {
 			if (event === 'update') return;
-			// Thrown here, one refused page file would stop Vite from handling the change, and later pages with it.
-			try {
-				await writeTypes(bundlerFiles, root);
-			} catch (error) {
-				this.environment.logger.error(error instanceof Error ? error.message : String(error), {
-					timestamp: true,
+			const { logger } = this.environment;
+			written = written
+				.then(() => writeTypes(bundlerFiles, root))
+				.catch((error) => {
+					logger.error(error instanceof Error ? error.message : String(error), {
+						timestamp: true,
+					});
 				});
-			}
 		},
 	};
 }

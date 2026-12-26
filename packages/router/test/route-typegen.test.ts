@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import { expect, onTestFinished, test } from 'vitest';
-import { discoverPageFiles, writeRouteTypes } from '../src/vite/route-typegen.ts';
+import { createServer } from 'vite';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import {
+	discoverPageFiles,
+	routeTypegenPlugin,
+	writeRouteTypes,
+} from '../src/vite/route-typegen.ts';
 
 const { mkdir, mkdtemp, rm, writeFile } = fs;
 
@@ -35,3 +41,29 @@ test.each(['pages/index.tsrx', 'document.tsrx'])(
 		);
 	},
 );
+
+test('a deleted page is not held by the dev server while the route types are written', async () => {
+	const root = await mkdtemp(join(tmpdir(), 'markless-typegen-watch-'));
+	onTestFinished(() => rm(root, { recursive: true, force: true }));
+	await mkdir(join(root, 'pages'));
+	for (const page of ['staying', 'leaving']) await writeFile(join(root, `pages/${page}.tsui`), '');
+	const server = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'silent',
+		server: { middlewareMode: true, watch: null, ws: false },
+		plugins: [routeTypegenPlugin()],
+	});
+	onTestFinished(() => server.close());
+	const container = server.environments.client.pluginContainer;
+	await container.buildStart();
+	// Read at once: an awaited read would give the write time to land first.
+	const types = () => readFileSync(join(root, '.output/markless/types/routes.d.ts'), 'utf8');
+	expect(types()).toContain('/leaving');
+
+	await rm(join(root, 'pages/leaving.tsui'));
+	await container.watchChange(join(root, 'pages/leaving.tsui'), { event: 'delete' });
+	expect(types(), 'the server went on before the types were written').toContain('/leaving');
+	await vi.waitFor(() => expect(types()).not.toContain('/leaving'));
+	expect(types()).toContain('/staying');
+});

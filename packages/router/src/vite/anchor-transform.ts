@@ -49,7 +49,8 @@ export function anchorTransformPlugin(
 ): Plugin {
 	let root = '';
 	let routePatterns: RoutePatternMap = new Map();
-	let routesLoaded = false;
+	// The latest listing of the pages; a transform waits for it.
+	let listed: Promise<void> | undefined;
 	let routeFingerprint = '';
 	// Query variants and both environments hand the same text through here; the rewrite is pure in it.
 	const rewrites = new Map<string, string>();
@@ -58,7 +59,6 @@ export function anchorTransformPlugin(
 		routePatterns = routePatternMap(
 			buildRouteManifestFromFileIds(await discoverPageFiles(root)),
 		);
-		routesLoaded = true;
 		const fingerprint = JSON.stringify([...routePatterns]);
 		if (fingerprint !== routeFingerprint) rewrites.clear();
 		routeFingerprint = fingerprint;
@@ -77,9 +77,7 @@ export function anchorTransformPlugin(
 					return;
 				}
 
-				if (!routesLoaded) {
-					await refreshRoutes();
-				}
+				await (listed ??= refreshRoutes());
 
 				const key = `${isMarklessModule(id) ? 'tsrx' : id.includes('.jsx') ? 'jsx' : 'tsx'}\0${code}`;
 				let transformed = rewrites.get(key);
@@ -109,11 +107,16 @@ export function anchorTransformPlugin(
 			root = config.root;
 		},
 		async buildStart() {
-			await refreshRoutes();
+			await (listed = refreshRoutes());
 		},
-		async watchChange(_file, { event }) {
-			// The route types plugin reports a refused page file; links keep the routes known before it.
-			if (event !== 'update') await refreshRoutes().catch(() => {});
+		// Vite serves a deleted page until this hook is done, so it does not wait for the listing.
+		watchChange(_file, { event }) {
+			if (event === 'update') return;
+			// A page file the router refuses is reported by the route types plugin; links keep the pages known so far.
+			listed = Promise.resolve(listed)
+				.catch(() => {})
+				.then(refreshRoutes)
+				.catch(() => {});
 		},
 	};
 }

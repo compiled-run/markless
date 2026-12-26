@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseAst } from 'vite';
 import { __marklessRouteHref } from '../../src/vite/entries/route-href.ts';
 import { anchorTransformPlugin, transformAnchorSource } from '../../src/vite/anchor-transform.ts';
@@ -410,6 +410,26 @@ export default () => <Link href="/missing/[slug]" params={{ slug: "x" }} />;`,
 				slug: ['guides', 'getting started'],
 			}),
 		).toBe('/docs/guides/getting%20started');
+	});
+
+	it('never holds the dev server for a new page list, and links wait for it', async () => {
+		let list = (): Promise<string[]> => Promise.reject(new Error('a refused page file'));
+		const plugin = anchorTransformPlugin(() => list());
+		const { handler } = plugin.transform as { handler: Function };
+		(plugin.configResolved as Function)({ root: project });
+		await expect((plugin.buildStart as Function)()).rejects.toThrow('a refused page file');
+
+		let answer: ((pages: string[]) => void) | undefined;
+		list = () => new Promise((done) => (answer = done));
+		await (plugin.watchChange as Function)('pages/blog/[slug].tsui', { event: 'create' });
+		const linked = handler.call(
+			{ parse: parseAst },
+			'export default () => <a href="/blog/[slug]" params={{ slug: "hello" }}>Post</a>;',
+			'/project/menu.tsx',
+		);
+		await vi.waitFor(() => expect(answer).toBeDefined());
+		answer?.(['/pages/blog/[slug].tsui']);
+		expect((await linked).code).not.toContain('params=');
 	});
 
 	it('rejects empty catch-all params', () => {
