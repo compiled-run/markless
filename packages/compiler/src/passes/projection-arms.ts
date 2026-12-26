@@ -1,5 +1,5 @@
 // An arm that changes is redrawn from fixed HTML, so children a caller projects into it stop responding; a build joins both sides.
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { PROTOCOL_PROP_GRAPH_NODE_PREFIX, PROTOCOL_PROPS_GRAPH_NODE_ID } from '@markless/serializer';
 import { propsDeciding, rowsDecidedBy } from '../artifact-helpers/prop-deciders.ts';
 import type {

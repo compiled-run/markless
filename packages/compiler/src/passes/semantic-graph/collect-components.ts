@@ -1,6 +1,6 @@
 import type { JSXCodeBlock } from '@markless/yuku';
-import type { FunctionParameter, JSXSpreadAttribute, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { FunctionParameter, JSXSpreadAttribute, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { componentExportedAs, componentExportPath, componentImport, linkedComponentTarget } from '../link/component-target.ts';
 import { isEventAttribute, normalizeEventName } from '../../ast/events.ts';
 import { getIdentifierName, isFunctionNode, unwrapTypeAssertion } from '../../ast/nodes.ts';

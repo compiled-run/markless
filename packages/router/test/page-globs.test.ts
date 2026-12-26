@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { MARKLESS_SOURCE_ENDINGS } from '@markless/compiler/source-files';
 import { join, resolve } from 'pathe';
 import { expect, test } from 'vitest';
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { analyzeModule, findAll } from '../../compiler/src/js-ast.ts';
 import { DOCUMENT_FILE, PAGE_ENDING_PATTERN, PAGE_FILE } from '../src/page-files.ts';
 import { PAGE_EXTENSIONS } from '../src/route-manifest.ts';

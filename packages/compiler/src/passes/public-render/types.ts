@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
 import type { FunctionNode } from '../../ast/nodes.ts';
 
