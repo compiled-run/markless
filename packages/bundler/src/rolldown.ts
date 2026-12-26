@@ -420,8 +420,9 @@ export function createMarklessRolldownPlugin(input: {
 			}
 
 			return {
-				// Leaves off the pass a route build never ran while its page modules awaited; facade merging stays on.
-				...(packing && internalOptions.routeModules ? withoutChunkFolding : withoutRegions),
+				// Packs decide what loads together. The pass gives up with a warning when two of them import each other, and
+				// changes no byte of a packed build otherwise; facade merging stays on.
+				...(packing || declaredPacks ? withoutChunkFolding : withoutRegions),
 				preserveEntrySignatures: packing
 					? 'allow-extension'
 					: (input.preserveEntrySignatures ?? 'allow-extension'),

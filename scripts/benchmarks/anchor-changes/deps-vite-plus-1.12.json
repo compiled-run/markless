@@ -521,6 +521,256 @@
 			"delta": -32,
 			"reason": "Vite 8.4 adds a 32-character hash to its preload placeholder at each import(); the placeholder is replaced before the file is written",
 			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/client-entry"
+			],
+			"delta": 96,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"router/vite/entries/resume-modules"
+			],
+			"delta": 96,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"serializer/value-decode-client"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/dom-journal-load"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/closure-action"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-full-storage-free"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-graph-construct"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/payload-resume"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/render"
+			],
+			"delta": 128,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/render-canonical"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/render-csr"
+			],
+			"delta": 160,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-arm-keyed-repeats"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-arm-lists"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-async-wiring"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-branches"
+			],
+			"delta": 416,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows; and a removed branch lets go of its regions, so its memory is freed",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-commit-arm"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-events"
+			],
+			"delta": 192,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-keyed-repeats"
+			],
+			"delta": 96,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime"
+			],
+			"delta": 256,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime-shared"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-runtime-start"
+			],
+			"delta": 160,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-shared-patch"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-sync-computed"
+			],
+			"delta": 32,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/resume-sync-demand"
+			],
+			"delta": 64,
+			"reason": "Rolldown 1.5 writes a 32-character placeholder per import() where Vite 8.4 fills in the preload list; the build replaces it before writing, so no page grows",
+			"date": "2026-12-26"
 		}
 	]
 }

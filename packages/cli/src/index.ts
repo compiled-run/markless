@@ -821,12 +821,12 @@ async function writeStarter(
 	runtime: ProgramRuntime,
 ): Promise<void> {
 	const fs = runtime.fs;
-	const files = await starterFiles(options, fs);
 	const manager = options.packageManager;
 	const alone = standsAlone({
 		enclosing: options.enclosingWorkspace,
 		workspace: options.workspace,
 	});
+	const files = await starterFiles(options, alone, fs);
 	const manifest = files.find((file) => file.path === 'package.json')!;
 	if (manager === 'pnpm' && alone) {
 		files.push({
@@ -850,12 +850,14 @@ async function writeStarter(
 
 async function starterFiles(
 	options: CreateOptions & { readonly editor: Editor },
+	alone: boolean,
 	fs: ProgramFileSystem,
 ): Promise<StarterFile[]> {
 	const directories = [
 		new URL('common/', TEMPLATE_ROOT),
 		new URL(`formats/${options.format}/`, TEMPLATE_ROOT),
 		...starterTemplateDirectories(options.starter),
+		...(alone ? [] : [new URL('workspace/', TEMPLATE_ROOT)]),
 	];
 	const files = (
 		await Promise.all(directories.map((directory) => readTemplateDirectory(directory, fs)))
@@ -871,6 +873,7 @@ async function starterFiles(
 	const renderedFiles = renderTemplateFiles(files, {
 		devUrl: `http://localhost:${STARTER_DEV_PORTS[options.starter]}`,
 		install: `${options.packageManager} install`,
+		lintNote: alone ? '' : ' (in this workspace, `vp lint` typed by hand skips `.tsui`)',
 		marklessVersion: await marklessVersion(fs),
 		packageName: packageName(options.target),
 		run: `${options.packageManager} run`,

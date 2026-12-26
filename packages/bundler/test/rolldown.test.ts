@@ -163,16 +163,18 @@ describe('TSUI Rolldown plugin structure', () => {
 			callOptions(marklessServer(), { experimental: { attachDebugInfo: 'simple' } }, { warn }),
 		).toEqual(serverBuild);
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('attachDebugInfo'));
-		const routeBuild = marklessClient();
-		(routeBuild as { api: { declareRouteModules(isRoute: () => boolean): void } }).api.declareRouteModules(
-			() => true,
-		);
-		expect(callOptions(routeBuild, {})).toMatchObject({
+		const packedBuild = {
 			experimental: {
 				attachDebugInfo: 'none',
 				chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
 			},
-		});
+		};
+		expect(callOptions(marklessClient(), {})).toMatchObject(packedBuild);
+		// Vite runs the packing plugins itself and only declares them here.
+		const viteBuild = marklessClient({ experimentalNativePacking: false });
+		expect(callOptions(viteBuild, {})).not.toMatchObject(packedBuild);
+		(viteBuild as { api: { declarePackOwnership(packs: object): void } }).api.declarePackOwnership({});
+		expect(callOptions(viteBuild, {})).toMatchObject(packedBuild);
 	});
 
 	test('transformTsrxModule produces virtual payload, resolver, and symbol modules', async () => {
