@@ -1,4 +1,3 @@
-import { constants } from 'node:fs';
 import { dirname, extname, join, relative } from 'pathe';
 import type { Plugin } from 'vite';
 import { withLeadingSlash } from 'ufo';
@@ -17,7 +16,7 @@ export type RouteTypegenFileSystem = {
 	mkdir(path: string, options?: { recursive?: boolean }): Promise<unknown>;
 	readdir(path: string, options?: { withFileTypes?: true }): Promise<RouteTypegenDirent[]>;
 	readFile(path: string, options: { encoding: 'utf8' }): Promise<string>;
-	writeFile(path: string, data: string, options?: { encoding?: 'utf8'; flag?: number }): Promise<void>;
+	writeFile(path: string, data: string, options?: { encoding?: 'utf8'; flag?: 'r+' }): Promise<void>;
 };
 
 export type RouteTypegenDirent = {
@@ -65,15 +64,18 @@ async function updateRouteTypes(fs: RouteTypegenFileSystem, root: string): Promi
 	const path = join(root, routeTypesOutputPath);
 	const contents = await routeTypesOf(fs, root);
 	const current = await readExistingText(fs, path);
-	if (current === undefined || current === contents) return;
+	if (current === undefined || current.trimEnd() === contents.trimEnd()) return;
+	// 'r+' never creates the file, but keeps what is past the new end: line breaks cover it.
+	const uncovered = Math.max(0, byteLength(current) - byteLength(contents));
 	try {
-		await fs.writeFile(path, contents, {
-			encoding: 'utf8',
-			flag: constants.O_WRONLY | constants.O_TRUNC,
-		});
+		await fs.writeFile(path, contents + '\n'.repeat(uncovered), { encoding: 'utf8', flag: 'r+' });
 	} catch (error) {
 		if (!isNotFoundError(error)) throw error;
 	}
+}
+
+function byteLength(text: string): number {
+	return new TextEncoder().encode(text).length;
 }
 
 async function routeTypesOf(fs: RouteTypegenFileSystem, root: string): Promise<string> {

@@ -100,6 +100,8 @@ test('a dev server keeps the types up to date as pages come and go', async () =>
 	expect(await types()).toContain('/about');
 	await rm(page('about.tsui'));
 	await dev.change();
+	expect((await types()).trimEnd()).toBe(one.trimEnd());
+	await run().start();
 	expect(await types()).toBe(one);
 });
 
