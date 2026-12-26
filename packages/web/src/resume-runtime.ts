@@ -71,15 +71,16 @@ export function createResumeRuntime(
 		value: (type: string) => (input.root.__marklessListen?.(type), addEventType(type)),
 	});
 	const ignoredDisposedEventTargets = new WeakSet<ResumeDomElement>();
+	const hostSubscriptionReleases = new Map<string, Array<() => void>>();
 	const rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost = {
 		runtimeInput: input,
 		armRegistrationDeps,
 		installArmEventType,
 		elementsByHostId,
 		disposed: () => phase === 2,
+		hostSubscriptionReleases,
 	};
-	const hostSubscriptionReleases = new Map<string, Array<() => void>>(),
-		containerSubscriptionReleases: Array<() => void> = [];
+	const containerSubscriptionReleases: Array<() => void> = [];
 	const asyncBoundariesById = prepared.asyncBoundariesById;
 	// Only a page that shows a @try has its code.
 	const shownBoundaryWiring = async () => (asyncBoundariesById.size ? asyncBoundaryWiring?.() : undefined);
@@ -655,9 +656,9 @@ function connectedElement(
 	return element && containsElement(root, element) ? element : undefined;
 }
 function containsElement(root: ResumeDomElement, target: ResumeDomElement): boolean {
-	if (root === target) return true;
-	if (root.contains) return root.contains(target);
-	for (const child of root.childNodes ?? [])
-		if (child.nodeType === 1 && containsElement(child as ResumeDomElement, target)) return true;
-	return false;
+	return (
+		root === target ||
+		(root.contains?.(target) ??
+			Array.from(root.childNodes ?? []).some((child) => containsElement(child as ResumeDomElement, target)))
+	);
 }

@@ -535,6 +535,7 @@ function applyKeyedRepeatRowOrder(
 			(repeat as RowScopedRepeat).rowPath ?? '',
 			[...rowRootsByKey].flatMap(([rowKey, rowRoot]) => (leaving.has(rowRoot) ? [rowKey] : [])),
 		);
+	mint?.releaseRows?.(rowRootsByKey, staying);
 	if (mint && (repeat.rowTemplate ?? repeat.rowComponent))
 		for (const [rowKey, rowRoot] of rowRootsByKey)
 			if (!staying.has(rowRoot)) {

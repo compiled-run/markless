@@ -1,0 +1,16 @@
+import { state } from '@markless/core';
+import { thread } from '../lib/thread.tsui';
+
+export default function Answer({ id }: { readonly id: string }) @{
+	const store = thread();
+	let answered = state('');
+
+	<div>
+		@if (store.view.title !== '') {
+			<div>
+				<button type="button" data-answer={id} onClick={() => (answered = id)}>Answer</button>
+			</div>
+		}
+		<i data-answered={id}>{answered}</i>
+	</div>
+}

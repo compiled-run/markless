@@ -103,6 +103,7 @@ export type RowComponentMintHost = {
 	readonly elementsByHostId?: ReadonlyMap<string, ResumeDomElement>;
 	/** True once the runtime that owns the container has been disposed. */
 	readonly disposed?: () => boolean;
+	readonly hostSubscriptionReleases?: Map<string, ReadonlyArray<() => void>>;
 };
 
 export type MintedRow = {
@@ -136,6 +137,8 @@ type Uncommitted = {
 };
 
 export type RowComponentMintApi = {
+	/** Ends every subscription inside the rows that leave; their handlers and handles stay for a dispatch still running in them. */
+	readonly releaseRows: (rows: ReadonlyMap<unknown, ResumeRowRoot>, staying: ReadonlySet<ResumeRowRoot>) => void;
 	readonly renderEmptyArm: typeof renderEmptyArm;
 	readonly servedEmptyArm: typeof servedEmptyArm;
 	readonly focusPath: typeof focusPath;
@@ -236,6 +239,18 @@ export function marklessRowComponentMint(
 	void Promise.resolve(loadEvaluator()).catch(() => undefined);
 	void Promise.resolve(loadInstanceScope()).catch(() => undefined);
 	return {
+		releaseRows(rows, staying) {
+			const releases = host?.hostSubscriptionReleases,
+				left = new Set<unknown>([...rows.values()].flatMap((row) => (staying.has(row) ? [] : row.nodeType === 1 ? [row] : rowRangeNodes(row))));
+			if (!releases || !left.size) return;
+			for (const [hostNodeId, held] of releases) {
+				let at = host!.elementsByHostId?.get(hostNodeId) ?? null;
+				while (at && !left.has(at)) at = at.parentElement ?? null;
+				if (!at) continue;
+				for (const release of held) release();
+				releases.delete(hostNodeId);
+			}
+		},
 		renderEmptyArm,
 		servedEmptyArm,
 		focusPath,

@@ -1,4 +1,5 @@
 import {
+	marklessHostScopePath,
 	marklessInstancePath,
 	marklessInstanceSegments,
 	type MarklessRescopingSymbol,
@@ -73,13 +74,10 @@ export function marklessForwardedSymbol(
 		if (boundId === undefined) return symbol;
 		const outer: OuterPath = (instancePath) => {
 			const above = childOuter(instancePath);
-			const placed =
-				above === undefined ? undefined : withoutSuffix(withoutRows(above), prefix);
-			// The rows left are this module's own `@for`, which its row reads through locals, never graph scope.
-			return placed && withoutRows(placed);
+			return above === undefined ? undefined : withoutSuffix(withoutRows(above), prefix);
 		};
 		return Promise.resolve(loadLocal(boundId)).then(
-			(bound) => reboundAt(bound, outer, () => symbol, boundId),
+			(bound) => reboundAt(bound, outer, () => symbol, boundId, true),
 			(error: unknown) => {
 				if ((error as { readonly code?: unknown } | undefined)?.code === MARKLESS_SYMBOL_UNKNOWN)
 					return symbol;
@@ -107,6 +105,7 @@ function reboundAt(
 	outerOf: OuterPath,
 	loadUnbound: () => LoadedSymbol,
 	boundId: string | undefined,
+	forwarded?: true,
 ): LoadedSymbol {
 	return marklessThen(loaded, (bound): ReboundSymbol => {
 		const run = (context: ResumeSymbolContext) => bound(context);
@@ -127,8 +126,11 @@ function reboundAt(
 				return (context) => {
 					const graph = (context.graph as unknown as MarklessScopedGraph | undefined)?.marklessPageGraph ?? context.graph;
 					// A graph that says which row its writer stands in places the bound row itself, so the row is not spelled twice.
-					const placed = (graph as { readonly marklessRowHostPath?: string } | undefined)?.marklessRowHostPath;
-					return scopedTo(placed ? withoutRows(outer) : outer)({ ...context, ...(graph ? { graph } : {}) });
+					const host = (graph as { readonly marklessRowHostPath?: string } | undefined)?.marklessRowHostPath,
+						above = host || forwarded ? withoutRows(outer) : outer,
+						// The rows a forwarded symbol stands in are this module's own `@for`, known to its row only by the host path.
+						placed = graph && !host && above !== outer ? { ...graph, marklessRowHostPath: marklessHostScopePath(instancePath) } : graph;
+					return scopedTo(above)({ ...context, ...(placed ? { graph: placed } : {}) });
 				};
 			},
 		});
