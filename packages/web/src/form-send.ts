@@ -37,6 +37,9 @@ async function failure(response: Response): Promise<Error> {
 	);
 }
 
+// What each form is sending: a press made before this code had loaded was not cancelled as a repeat, so it is told by what it carried.
+const sending = new WeakMap<HTMLFormElement, ReadonlyArray<{ readonly by: HTMLElement | null; readonly data: string }>>();
+
 const pageKey = (url: URL) => url.pathname + url.search;
 
 // A click on a link to the page: the router, when the app has one, swaps it in place; otherwise the browser loads it.
@@ -76,7 +79,15 @@ export async function sendInPlace(
 ): Promise<void> {
 	const form = event.target as HTMLFormElement;
 	const by = event.submitter;
-	held(holdSubmit(form, by, sent, record.authoredSubmitAriaDisabled));
+	const now = { by, data: carried(kept.data) },
+		others = sending.get(form) ?? [];
+	if (others.some((other) => other.by === by && other.data === now.data)) return;
+	sending.set(form, [...others, now]);
+	const end = holdSubmit(form, by, sent, record.authoredSubmitAriaDisabled);
+	held(() => {
+		sending.set(form, sending.get(form)!.filter((other) => other !== now));
+		end();
+	});
 	const edited = new Set<EventTarget>();
 	const note = (event: Event) => edited.add(event.target!);
 	addEventListener('input', note, true);
