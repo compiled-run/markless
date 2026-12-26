@@ -10,7 +10,7 @@ import { compileTsrxModule } from '../src/index.ts';
  * but the first unwired.
  */
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/rows.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/rows.tsui', source, symbols: [] });
 }
 
 const preamble = `import { state } from '@markless/core';\n`;
@@ -92,7 +92,7 @@ function propReader(props: Record<string, unknown>) {
 
 test('rows over a collection read through body-local consts are lifted with those definitions', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/rows.tsrx',
+		filename: 'src/rows.tsui',
 		omitAuthoredSource: true,
 		symbols: [],
 		source: `${preamble}
@@ -128,7 +128,7 @@ export function People({ storyId }: { readonly storyId: string }) @{
 
 test('a hand-written computed over a body-local const derives from its definition', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/label.tsrx',
+		filename: 'src/label.tsui',
 		omitAuthoredSource: true,
 		symbols: [],
 		source: `import { computed, state } from '@markless/core';

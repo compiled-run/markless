@@ -7,7 +7,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// `pages/library.tsrx` hands an imported list a module constant, which forwards it one
+// `pages/library.tsui` hands an imported list a module constant, which forwards it one
 // component deeper, and hands the same list state that changes. The fixed instance serves
 // its rows as HTML only; the live one keeps its collection; the buttons inside both still work.
 

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import FirstLoad from './first-load.tsrx';
-import InlineRows from './inline-rows.tsrx';
+import FirstLoad from './first-load.tsui';
+import InlineRows from './inline-rows.tsui';
 import { installServer, resetServer, server } from './posts-server.ts';
-import RowComponent from './row-component.tsrx';
-import SaveRows from './save-rows.tsrx';
+import RowComponent from './row-component.tsui';
+import SaveRows from './save-rows.tsui';
 
 // Rows holding @if blocks, some open and some closed, inside an @try whose list re-fetch fails:
 //   rows inline or drawn by a row component; @if with and without @else; open or closed when the fetch fails;

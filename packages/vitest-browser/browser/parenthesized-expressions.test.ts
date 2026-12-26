@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ParenthesizedExpressions from './fixtures/parenthesized-expressions.tsrx';
+import ParenthesizedExpressions from './fixtures/parenthesized-expressions.tsui';
 
 // Parentheses only group, so a grouped expression is kept current like the same
 // expression written without them.

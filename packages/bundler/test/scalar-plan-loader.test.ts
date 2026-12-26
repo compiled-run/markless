@@ -23,7 +23,7 @@ test.each([
 ])(
 	'$name metadata is requested independently of ordinary symbol output',
 	async ({ name, cell, body }) => {
-		const filename = `/workspace/app/${name}.tsrx`;
+		const filename = `/workspace/app/${name}.tsui`;
 		const source = `import { state } from '@markless/core'; export default function ${name}() @{ let ${cell} = state(0); ${body} }`;
 		for (const order of [
 			[false, true, false],
@@ -45,17 +45,17 @@ test.each([
 
 test('nested metadata and handler routes request the same child module variant', async () => {
 	const child = await transformTsrxModule({
-		filename: '/src/Leaf.tsrx',
+		filename: '/src/Leaf.tsui',
 		source: `import { state } from '@markless/core'; export default function Leaf() @{ let value = state(0); <button onClick={() => value++}>{value}</button> }`,
 		environment: 'client',
 	});
 	const parent = await transformTsrxModule({
-		filename: '/src/Parent.tsrx',
-		source: `import Leaf from './Leaf.tsrx'; export default function Parent() @{ <aside><Leaf /></aside> }`,
+		filename: '/src/Parent.tsui',
+		source: `import Leaf from './Leaf.tsui'; export default function Parent() @{ <aside><Leaf /></aside> }`,
 		environment: 'client',
 		clientOutput: 'symbols-only',
 		includeScalarActionPlans: true,
-		importedModuleInterfaces: { './Leaf.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Leaf.tsui': child.moduleGraphInterface },
 	});
 	const imports: string[] = [];
 	const read = new Function(
@@ -75,8 +75,8 @@ test('nested metadata and handler routes request the same child module variant',
 	expect(await loaders.loadSymbol('c0:symbol:0')).toBe('handler');
 	expect(await loaders.loadScalarActionPlan('c0:symbol:0')).toEqual({ scope: 'c0:' });
 	expect(imports).toEqual([
-		'./Leaf.tsrx?markless-symbols&markless-scalar-plans',
-		'./Leaf.tsrx?markless-symbols&markless-scalar-plans',
+		'./Leaf.tsui?markless-symbols&markless-scalar-plans',
+		'./Leaf.tsui?markless-symbols&markless-scalar-plans',
 	]);
 });
 
@@ -135,7 +135,7 @@ test('routes nested child metadata without replacing local coordinates', async (
 	const imports: string[] = [];
 	const leaf = load(emitScalarPlanLoader(actions, []));
 	const wrapper = load(
-		emitScalarPlanLoader([], [{ prefix: 'c2:', importSource: './leaf.tsrx?markless-symbols' }]),
+		emitScalarPlanLoader([], [{ prefix: 'c2:', importSource: './leaf.tsui?markless-symbols' }]),
 		async (id) => {
 			imports.push(id);
 			return { loadScalarActionPlan: leaf };
@@ -144,7 +144,7 @@ test('routes nested child metadata without replacing local coordinates', async (
 	const parent = load(
 		emitScalarPlanLoader(
 			[],
-			[{ prefix: 'c1:', importSource: './wrapper.tsrx?markless-symbols' }],
+			[{ prefix: 'c1:', importSource: './wrapper.tsui?markless-symbols' }],
 		),
 		async (id) => {
 			imports.push(id);
@@ -157,7 +157,7 @@ test('routes nested child metadata without replacing local coordinates', async (
 		scope: 'c1:c2:',
 		plan: actions[0].plan,
 	});
-	expect(imports).toEqual(['./wrapper.tsrx?markless-symbols', './leaf.tsrx?markless-symbols']);
+	expect(imports).toEqual(['./wrapper.tsui?markless-symbols', './leaf.tsui?markless-symbols']);
 });
 
 test('self routes and a longer imported prefix keep their ownership', async () => {
@@ -165,7 +165,7 @@ test('self routes and a longer imported prefix keep their ownership', async () =
 	const loader = load(
 		emitScalarPlanLoader(actions, [
 			{ prefix: 'c1:', self: true },
-			{ prefix: 'c1:c3:', importSource: './other.tsrx?markless-symbols' },
+			{ prefix: 'c1:c3:', importSource: './other.tsui?markless-symbols' },
 		]),
 		async (id) => {
 			imports.push(id);
@@ -174,14 +174,14 @@ test('self routes and a longer imported prefix keep their ownership', async () =
 	);
 	expect((await loader('c1:c1:symbol:4')).scope).toBe('c1:c1:');
 	expect(await loader('c1:c3:symbol:4')).toBeUndefined();
-	expect(imports).toEqual(['./other.tsrx?markless-symbols']);
+	expect(imports).toEqual(['./other.tsui?markless-symbols']);
 });
 
 test.each(['Units', 'Score'])(
 	'compiled %s symbol modules expose facts without changing prerender routing',
 	async (name) => {
 		const transformed = await transformTsrxModule({
-			filename: `/src/${name}.tsrx`,
+			filename: `/src/${name}.tsui`,
 			source: `import { state } from '@markless/core'; export default function ${name}() @{ let value = state(0); <button onClick={() => value++}>Value: {value} units</button> }`,
 			environment: 'client',
 			clientOutput: 'symbols-only',

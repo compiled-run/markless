@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import NestedPage from './fixtures/overlay-nested-page.tsrx';
-import Page from './fixtures/overlay-primitive.tsrx';
-import ServedOpenPage from './fixtures/overlay-served-open-page.tsrx';
+import NestedPage from './fixtures/overlay-nested-page.tsui';
+import Page from './fixtures/overlay-primitive.tsui';
+import ServedOpenPage from './fixtures/overlay-served-open-page.tsui';
 
 // The overlay surface is the bare `overlay` attribute and nothing else. A marked
 // element joins the stack when it BECOMES shown; Escape and outside presses are

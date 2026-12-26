@@ -33,8 +33,8 @@ function installSourceShippedPackage(name: string, component = AUTHORED_FRAME) {
 		`${JSON.stringify({ name, type: 'module', exports: './index.ts' })}\n`,
 		'utf8',
 	);
-	writeFileSync(join(packageDirectory, 'index.ts'), "export { Frame } from './frame.tsrx';\n");
-	writeFileSync(join(packageDirectory, 'frame.tsrx'), component, 'utf8');
+	writeFileSync(join(packageDirectory, 'index.ts'), "export { Frame } from './frame.tsui';\n");
+	writeFileSync(join(packageDirectory, 'frame.tsui'), component, 'utf8');
 	return join(packageDirectory, 'index.ts');
 }
 
@@ -61,8 +61,8 @@ test('a source-shipped delegate renders at build time through the environment lo
 	const context = { resolve: async () => source };
 
 	// Without a loader that can execute a source-shipped module there is nothing
-	// to inline: the barrel re-exports TSRX, which no plain import can run.
-	const unloaded = await materializeDelegateChildren(context, join(directory, 'App.tsrx'), [
+	// to inline: the barrel re-exports TSUI, which no plain import can run.
+	const unloaded = await materializeDelegateChildren(context, join(directory, 'App.tsui'), [
 		child('edge-1'),
 	]);
 	expect(unloaded.materializations).toEqual({});
@@ -87,7 +87,7 @@ test('a source-shipped delegate renders at build time through the environment lo
 	const modules = createDelegateModuleCache();
 	const rendered = await materializeDelegateChildren(
 		context,
-		join(directory, 'App.tsrx'),
+		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{ modules, importModule },
 	);
@@ -98,7 +98,7 @@ test('a source-shipped delegate renders at build time through the environment lo
 	// the module this build already executed.
 	const second = await materializeDelegateChildren(
 		context,
-		join(directory, 'Other.tsrx'),
+		join(directory, 'Other.tsui'),
 		[child('edge-2')],
 		{ modules, importModule },
 	);
@@ -115,7 +115,7 @@ test('a delegate no loader can execute keeps the fail-closed diagnostic', async 
 
 	const result = await materializeDelegateChildren(
 		{ resolve: async () => source },
-		join(directory, 'App.tsrx'),
+		join(directory, 'App.tsui'),
 		[child('edge-1'), child('edge-2')],
 		{ modules, importModule },
 	);
@@ -131,7 +131,7 @@ test('a delegate no loader can execute keeps the fail-closed diagnostic', async 
 	// The failed load is remembered for the build instead of being retried per edge.
 	const retried = await materializeDelegateChildren(
 		{ resolve: async () => source },
-		join(directory, 'Other.tsrx'),
+		join(directory, 'Other.tsui'),
 		[child('edge-3')],
 		{ modules, importModule },
 	);
@@ -147,12 +147,12 @@ test('the build-mode loader executes a source-shipped delegate with no dev serve
 
 	const rendered = await materializeDelegateChildren(
 		{ resolve: async () => source },
-		join(directory, 'App.tsrx'),
+		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{ modules: createDelegateModuleCache(), importModule },
 	);
 
-	// The barrel's `.ts` and the `.tsrx` behind it are compiled and run in
+	// The barrel's `.ts` and the `.tsui` behind it are compiled and run in
 	// process, so the edge contributes real markup and real render data.
 	expect(rendered.diagnostics).toEqual([]);
 	expect(rendered.materializations['edge-1']?.html).toBe('<div class="frame">Sized</div>');
@@ -166,7 +166,7 @@ test('the build-mode loader executes a source-shipped delegate with no dev serve
 	const compiles = resolveSpecifier.mock.calls.length;
 	const second = await materializeDelegateChildren(
 		{ resolve: async () => source },
-		join(directory, 'Other.tsrx'),
+		join(directory, 'Other.tsui'),
 		[child('edge-2')],
 		{ modules: createDelegateModuleCache(), importModule },
 	);
@@ -181,7 +181,7 @@ test('a production build inlines a source-shipped delegate into its render data'
 	const barrel = installSourceShippedPackage('@acme/page-frame');
 	const appRoot = join(directory, 'app');
 	mkdirSync(join(appRoot, 'pages'), { recursive: true });
-	const page = join(appRoot, 'pages/index.tsrx');
+	const page = join(appRoot, 'pages/index.tsui');
 	// No `dev`, so the plugin has no dev server and no module runner to borrow.
 	const plugin = marklessClient({ rootDir: appRoot });
 	const warn = vi.fn();
@@ -224,7 +224,7 @@ test('the build-mode loader executes a source-shipped delegate that carries a st
 
 	const rendered = await materializeDelegateChildren(
 		{ resolve: async () => source },
-		join(directory, 'App.tsrx'),
+		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{
 			modules: createDelegateModuleCache(),
@@ -246,7 +246,7 @@ function installMemberTagKit(name: string, members: string) {
 	writeFileSync(join(packageDirectory, 'members.js'), members, 'utf8');
 	writeFileSync(
 		barrel,
-		"export { Frame } from './frame.tsrx';\nexport { glyphs } from './members.js';\n",
+		"export { Frame } from './frame.tsui';\nexport { glyphs } from './members.js';\n",
 		'utf8',
 	);
 	return barrel;
@@ -255,7 +255,7 @@ function installMemberTagKit(name: string, members: string) {
 async function buildPage(name: string, barrel: string, page: string) {
 	const appRoot = join(directory, name);
 	mkdirSync(join(appRoot, 'pages'), { recursive: true });
-	const pageFile = join(appRoot, 'pages/index.tsrx');
+	const pageFile = join(appRoot, 'pages/index.tsui');
 	const plugin = marklessClient({ rootDir: appRoot });
 	callBuildStart(plugin, { cwd: appRoot });
 	await callTransform(plugin, page, pageFile, {
@@ -313,7 +313,7 @@ test('a delegate the build loader cannot compile keeps the fail-closed diagnosti
 
 	const result = await materializeDelegateChildren(
 		{ resolve: async () => source },
-		join(directory, 'App.tsrx'),
+		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{
 			modules: createDelegateModuleCache(),
@@ -343,7 +343,7 @@ test.each([true, false])(
 					publishConfig: { marklessShipsSource: true },
 				}),
 			);
-		const page = join(directory, shipsSource ? 'Compiled.tsrx' : 'Delegate.tsrx');
+		const page = join(directory, shipsSource ? 'Compiled.tsui' : 'Delegate.tsui');
 		const resolveId = vi.fn(async (specifier: string, importer?: string) =>
 			specifier === name
 				? { id: barrel }
@@ -384,7 +384,7 @@ test.each([true, false])(
 		if (shipsSource) {
 			expect(importModule).not.toHaveBeenCalled();
 			expect(code).toContain('"Frame"');
-			expect(code).toContain('frame.tsrx');
+			expect(code).toContain('frame.tsui');
 			expect(addWatchFile).toHaveBeenCalledWith(barrel);
 			addWatchFile.mockClear();
 			await callTransform(plugin, source, page, context);
@@ -411,7 +411,7 @@ test('an externalized source-declared package does not publish compiled barrel t
 	const addWatchFile = vi.fn();
 	const result = await linkBarrelComponentInterfaces(
 		{ resolve: async () => ({ id: barrel, external: true }), addWatchFile },
-		join(directory, 'App.tsrx'),
+		join(directory, 'App.tsui'),
 		[{ source: name }],
 		new Map(),
 		(filename, source) => ({ filename, source, symbols: [] }),

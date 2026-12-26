@@ -1,7 +1,7 @@
 import { box } from '@async/witness';
 
 const FIXTURE = 'fixtures/vite-nitro';
-const COMPONENT = `${FIXTURE}/components/counter.tsrx`;
+const COMPONENT = `${FIXTURE}/components/counter.tsui`;
 const WAIT = { timeoutMs: 20_000 };
 
 export default box(

@@ -9,8 +9,8 @@ import {
 } from '../src/transform.ts';
 import type { TransformTsrxModuleInput } from '../src/types.ts';
 
-const helperSource = '/workspace/app/src/chat.tsrx';
-const source = '/workspace/app/src/Composer.tsrx';
+const helperSource = '/workspace/app/src/chat.tsui';
+const source = '/workspace/app/src/Composer.tsui';
 
 const helper = `import { shared, state } from '@markless/core';
 export const chat = shared(() => {
@@ -19,7 +19,7 @@ export const chat = shared(() => {
 });`;
 
 const composer = (keyHandler: string) => `import { state } from '@markless/core';
-import { chat } from './chat.tsrx';
+import { chat } from './chat.tsui';
 export function Composer() @{
 	const box = chat();
 	let draft = state('');
@@ -56,7 +56,7 @@ async function linkedState() {
 		filename: source,
 		source: withKeyHandler,
 		environment: 'client',
-		importedModuleInterfaces: { './chat.tsrx': chat.moduleGraphInterface },
+		importedModuleInterfaces: { './chat.tsui': chat.moduleGraphInterface },
 	};
 	state.linkedTransformCache.set(`client\0${source}`, {
 		source,

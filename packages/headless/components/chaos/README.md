@@ -169,45 +169,45 @@ copy, used unchanged.
 
 | Family      | Scenario                                | Storms             |
 | ----------- | --------------------------------------- | ------------------ |
-| accordion   | `src/accordion/scenarios/basic.tsrx`     | keyboard, mixed    |
-| buttongroup | `src/buttongroup/scenarios/basic.tsrx`   | keyboard, mixed    |
-| calendar    | `src/calendar/scenarios/basic.tsrx`      | keyboard, mixed    |
-| carousel    | `src/carousel/scenarios/basic.tsrx`      | pointer, mixed     |
-| checkbox    | `src/checkbox/scenarios/basic.tsrx`      | pointer, mixed     |
-| checklist   | `src/checklist/scenarios/basic.tsrx`     | pointer, mixed     |
-| collapsible | `src/collapsible/scenarios/basic.tsrx`   | pointer, mixed     |
-| colorpicker | `src/colorpicker/scenarios/basic.tsrx`   | pointer, mixed     |
-| combobox    | `src/combobox/scenarios/basic.tsrx`      | keyboard, mixed    |
-| crop        | `src/crop/scenarios/basic.tsrx`          | pointer, mixed     |
-| datebox     | `src/datebox/scenarios/basic.tsrx`       | keyboard, mixed    |
-| drawer      | `src/drawer/scenarios/basic.tsrx`        | keyboard, mixed    |
-| fileupload  | `src/fileupload/scenarios/basic.tsrx`    | pointer, mixed     |
-| gridlist    | `src/gridlist/scenarios/basic.tsrx`      | keyboard, mixed    |
-| hovercard   | `src/hovercard/scenarios/basic.tsrx`     | pointer, mixed     |
-| ink         | `src/ink/scenarios/basic.tsrx`           | pointer, mixed     |
-| menu        | `src/menu/scenarios/basic.tsrx`          | keyboard, mixed    |
-| menubar     | `src/menubar/scenarios/basic.tsrx`       | keyboard, mixed    |
-| modal       | `src/modal/scenarios/basic.tsrx`         | keyboard, mixed    |
-| navbar      | `src/navbar/scenarios/click-only.tsrx`   | pointer, mixed     |
-| numberbox   | `src/numberbox/scenarios/basic.tsrx`     | keyboard, mixed    |
-| otp         | `src/otp/scenarios/basic.tsrx`           | keyboard, mixed    |
-| pad         | `src/pad/scenarios/basic.tsrx`           | pointer, mixed     |
-| pagination  | `src/pagination/scenarios/basic.tsrx`    | pointer, mixed     |
-| popover     | `src/popover/scenarios/basic.tsrx`       | keyboard, mixed    |
-| radio-group | `src/radio-group/scenarios/basic.tsrx`   | keyboard, mixed    |
-| resizable   | `src/resizable/scenarios/basic.tsrx`     | pointer, mixed     |
-| select      | `src/select/scenarios/basic.tsrx`        | keyboard, mixed    |
-| slider      | `src/slider/scenarios/basic.tsrx`        | pointer, mixed     |
-| table       | `src/table/scenarios/picked-cells.tsrx`  | keyboard, mixed    |
-| tabs        | `src/tabs/scenarios/basic.tsrx`          | keyboard, mixed    |
-| textbox     | `src/textbox/scenarios/basic.tsrx`       | keyboard, mixed    |
-| timebox     | `src/timebox/scenarios/basic.tsrx`       | keyboard, mixed    |
-| toaster     | `src/toaster/scenarios/basic.tsrx`       | pointer, mixed     |
-| toggle      | `src/toggle/scenarios/basic.tsrx`        | pointer, mixed     |
-| toolbar     | `src/toolbar/scenarios/basic.tsrx`       | keyboard, mixed    |
-| tooltip     | `src/tooltip/scenarios/basic.tsrx`       | pointer, mixed     |
-| tour        | `src/tour/scenarios/basic.tsrx`          | keyboard, mixed    |
-| tree        | `src/tree/scenarios/nested.tsrx`         | keyboard, mixed    |
+| accordion   | `src/accordion/scenarios/basic.tsui`     | keyboard, mixed    |
+| buttongroup | `src/buttongroup/scenarios/basic.tsui`   | keyboard, mixed    |
+| calendar    | `src/calendar/scenarios/basic.tsui`      | keyboard, mixed    |
+| carousel    | `src/carousel/scenarios/basic.tsui`      | pointer, mixed     |
+| checkbox    | `src/checkbox/scenarios/basic.tsui`      | pointer, mixed     |
+| checklist   | `src/checklist/scenarios/basic.tsui`     | pointer, mixed     |
+| collapsible | `src/collapsible/scenarios/basic.tsui`   | pointer, mixed     |
+| colorpicker | `src/colorpicker/scenarios/basic.tsui`   | pointer, mixed     |
+| combobox    | `src/combobox/scenarios/basic.tsui`      | keyboard, mixed    |
+| crop        | `src/crop/scenarios/basic.tsui`          | pointer, mixed     |
+| datebox     | `src/datebox/scenarios/basic.tsui`       | keyboard, mixed    |
+| drawer      | `src/drawer/scenarios/basic.tsui`        | keyboard, mixed    |
+| fileupload  | `src/fileupload/scenarios/basic.tsui`    | pointer, mixed     |
+| gridlist    | `src/gridlist/scenarios/basic.tsui`      | keyboard, mixed    |
+| hovercard   | `src/hovercard/scenarios/basic.tsui`     | pointer, mixed     |
+| ink         | `src/ink/scenarios/basic.tsui`           | pointer, mixed     |
+| menu        | `src/menu/scenarios/basic.tsui`          | keyboard, mixed    |
+| menubar     | `src/menubar/scenarios/basic.tsui`       | keyboard, mixed    |
+| modal       | `src/modal/scenarios/basic.tsui`         | keyboard, mixed    |
+| navbar      | `src/navbar/scenarios/click-only.tsui`   | pointer, mixed     |
+| numberbox   | `src/numberbox/scenarios/basic.tsui`     | keyboard, mixed    |
+| otp         | `src/otp/scenarios/basic.tsui`           | keyboard, mixed    |
+| pad         | `src/pad/scenarios/basic.tsui`           | pointer, mixed     |
+| pagination  | `src/pagination/scenarios/basic.tsui`    | pointer, mixed     |
+| popover     | `src/popover/scenarios/basic.tsui`       | keyboard, mixed    |
+| radio-group | `src/radio-group/scenarios/basic.tsui`   | keyboard, mixed    |
+| resizable   | `src/resizable/scenarios/basic.tsui`     | pointer, mixed     |
+| select      | `src/select/scenarios/basic.tsui`        | keyboard, mixed    |
+| slider      | `src/slider/scenarios/basic.tsui`        | pointer, mixed     |
+| table       | `src/table/scenarios/picked-cells.tsui`  | keyboard, mixed    |
+| tabs        | `src/tabs/scenarios/basic.tsui`          | keyboard, mixed    |
+| textbox     | `src/textbox/scenarios/basic.tsui`       | keyboard, mixed    |
+| timebox     | `src/timebox/scenarios/basic.tsui`       | keyboard, mixed    |
+| toaster     | `src/toaster/scenarios/basic.tsui`       | pointer, mixed     |
+| toggle      | `src/toggle/scenarios/basic.tsui`        | pointer, mixed     |
+| toolbar     | `src/toolbar/scenarios/basic.tsui`       | keyboard, mixed    |
+| tooltip     | `src/tooltip/scenarios/basic.tsui`       | pointer, mixed     |
+| tour        | `src/tour/scenarios/basic.tsui`          | keyboard, mixed    |
+| tree        | `src/tree/scenarios/nested.tsui`         | keyboard, mixed    |
 
 `navbar` storms `click-only` rather than `basic`: the starter opens its dropdowns
 on hover intent, and hover intent is a timer a dispatched pointer event cannot
@@ -317,7 +317,7 @@ family committed. The count above has not been re-measured by a full run.
   reporter throws, the original error is lost, and what surfaces says nothing
   about what actually went wrong. The likeliest original is an unguarded
   `setPointerCapture(pointerId)` for a pointer id with no active pointer
-  (`crop.tsrx:191`, `crop.tsrx:230`, `colorpicker.tsrx:246`, `colorpicker.tsrx:288`),
+  (`crop.tsui:191`, `crop.tsui:230`, `colorpicker.tsui:246`, `colorpicker.tsui:288`),
   but that is a hypothesis: the masking is what makes it one rather than a
   reading.
 - **Resolution (both halves fixed):** the reporter no longer throws on a
@@ -371,7 +371,7 @@ the date, so it does not quietly become permanent.
   `ArrowRight`, and expects the stop on the next day. It never gets there,
   because the widget is still moving when the recovery samples.
 - **The storm is not needed to see it.** Mount
-  `src/calendar/scenarios/basic.tsrx` (August 2026), let it settle, dispatch one
+  `src/calendar/scenarios/basic.tsui` (August 2026), let it settle, dispatch one
   ordinary `pointerdown`/`pointerup`/`click` on `back`, then sample
   `title.textContent` and the first `day` cell's `value` every 25ms:
 

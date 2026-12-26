@@ -4,7 +4,7 @@ import type { CompileOutcome } from './protocol.ts';
 import { readFileSync } from './source-fs.ts';
 import { workerSourceHost } from './worker-sources.ts';
 
-const entry = `import Label from './label.tsrx';
+const entry = `import Label from './label.tsui';
 
 export default function Card() @{
 	<section><Label /></section>
@@ -25,20 +25,20 @@ describe('workerSourceHost', () => {
 		const first = workerSourceHost('first');
 		const second = workerSourceHost('second');
 		const files = (text: string) => [
-			{ name: 'card.tsrx', code: entry },
-			{ name: 'label.tsrx', code: label(text) },
+			{ name: 'card.tsui', code: entry },
+			{ name: 'label.tsui', code: label(text) },
 		];
 
 		const firstOutcome = await compileFiles(files('Plum'), 'code-1', first);
 		const secondOutcome = await compileFiles(files('Teal'), 'code-2', second);
 		const firstAgain = await compileFiles(
-			[{ name: 'card.tsrx', code: entry }],
+			[{ name: 'card.tsui', code: entry }],
 			'code-3',
 			first,
 		);
 
 		expect(first.codeDir).not.toBe(second.codeDir);
-		expect(firstOutcome.ok && firstOutcome.entry).toBe(`${first.codeDir}card.tsrx`);
+		expect(firstOutcome.ok && firstOutcome.entry).toBe(`${first.codeDir}card.tsui`);
 		expect(allCode(firstOutcome)).toMatch(/\bPlum\b/);
 		expect(allCode(firstOutcome)).not.toMatch(/\bTeal\b/);
 		expect(allCode(secondOutcome)).toMatch(/\bTeal\b/);
@@ -47,8 +47,8 @@ describe('workerSourceHost', () => {
 			secondOutcome.ok &&
 				secondOutcome.modules.some((module) => module.id.startsWith(first.codeDir)),
 		).toBe(false);
-		expect(readFileSync(`${second.codeDir}label.tsrx`)).toContain('Teal');
+		expect(readFileSync(`${second.codeDir}label.tsui`)).toContain('Teal');
 		expect(firstAgain.ok).toBe(false);
-		expect(() => readFileSync(`${first.codeDir}label.tsrx`)).toThrow(/ENOENT/);
+		expect(() => readFileSync(`${first.codeDir}label.tsui`)).toThrow(/ENOENT/);
 	});
 });

@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import App from './fixtures/arm-handler-prop.tsrx';
+import App from './fixtures/arm-handler-prop.tsui';
 
 // T057: the component in the flippable arm is handed a FUNCTION. That function
 // is not markup — it wires the child's records — and the bound capture symbol

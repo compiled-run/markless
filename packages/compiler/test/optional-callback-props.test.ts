@@ -16,7 +16,7 @@ const handlerSlots = (
 
 test('an absent callback prop invoked optionally resolves to a compiler-known undefined', async () => {
 	const result = await compile(
-		'src/OptionalCall.tsrx',
+		'src/OptionalCall.tsui',
 		`
 function Child({ onChange }) @{
 	<button onClick={() => onChange?.('next')}>go</button>
@@ -41,7 +41,7 @@ export function App() @{
 
 test('an absent callback prop invoked behind an if guard resolves to a compiler-known undefined', async () => {
 	const result = await compile(
-		'src/GuardedCall.tsrx',
+		'src/GuardedCall.tsui',
 		`
 function Child({ onChange }) @{
 	<button onClick={() => { if (onChange) { onChange('next'); } }}>go</button>
@@ -62,7 +62,7 @@ export function App() @{
 
 test('an absent callback prop invoked unconditionally stays fail-closed with an absent-prop message', async () => {
 	const result = await compile(
-		'src/UnconditionalCall.tsrx',
+		'src/UnconditionalCall.tsui',
 		`
 function Child({ onChange }) @{
 	<button onClick={() => onChange('next')}>go</button>
@@ -91,7 +91,7 @@ export function App() @{
 
 test('a passed callback keeps its callback route when the child invokes it optionally', async () => {
 	const result = await compile(
-		'src/PresentOptionalCall.tsrx',
+		'src/PresentOptionalCall.tsui',
 		`
 import { state } from '@markless/core';
 
@@ -118,7 +118,7 @@ export function App() @{
 
 test('a passed non-callback expression keeps the opaque diagnostic', async () => {
 	const result = await compile(
-		'src/PresentOpaque.tsrx',
+		'src/PresentOpaque.tsui',
 		`
 function Child({ onChange }) @{
 	<button onClick={() => onChange?.('next')}>go</button>
@@ -143,7 +143,7 @@ export function App() @{
 
 test('a forwarded optional callback resolves to undefined at the terminal edge', async () => {
 	const child = await compile(
-		'src/ForwardChild.tsrx',
+		'src/ForwardChild.tsui',
 		`
 export function ForwardChild({ onChange }) @{
 	<button onClick={() => onChange?.('next')}>go</button>
@@ -154,9 +154,9 @@ export function ForwardChild({ onChange }) @{
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const parent = await compile(
-		'src/ForwardParent.tsrx',
+		'src/ForwardParent.tsui',
 		`
-import { ForwardChild } from './ForwardChild.tsrx';
+import { ForwardChild } from './ForwardChild.tsui';
 
 export function ForwardParent({ onChange }) @{
 	<ForwardChild onChange={onChange} />
@@ -181,9 +181,9 @@ export function ForwardParent({ onChange }) @{
 	]);
 
 	const app = await compile(
-		'src/ForwardApp.tsrx',
+		'src/ForwardApp.tsui',
 		`
-import { ForwardParent } from './ForwardParent.tsrx';
+import { ForwardParent } from './ForwardParent.tsui';
 
 export default function ForwardApp() @{
 	<ForwardParent />
@@ -236,7 +236,7 @@ const unsafeGuards: ReadonlyArray<readonly [name: string, body: string]> = [
 
 for (const [name, body] of unsafeGuards)
 	test(`an absent callback prop tested by ${name} stays fail-closed`, async () => {
-		const result = await compile(`src/${name}.tsrx`, guardedChild(name, body));
+		const result = await compile(`src/${name}.tsui`, guardedChild(name, body));
 		const slot = handlerSlots(result).find((candidate) => candidate.propName === 'onChange');
 
 		expect(slot?.routes).toEqual([
@@ -258,7 +258,7 @@ const safeGuards: ReadonlyArray<readonly [name: string, body: string]> = [
 
 for (const [name, body] of safeGuards)
 	test(`an absent callback prop proven absent-safe by ${name} folds to undefined`, async () => {
-		const result = await compile(`src/${name}.tsrx`, guardedChild(name, body));
+		const result = await compile(`src/${name}.tsui`, guardedChild(name, body));
 		const slot = handlerSlots(result).find((candidate) => candidate.propName === 'onChange');
 
 		expect(slot?.routes).toEqual([
@@ -280,7 +280,7 @@ export default function OptionalObject({ item }) @{
 
 test('an absent object prop a handler reads behind a guard is undefined there, not refused', async () => {
 	const result = await compile(
-		'src/OptionalObjectPage.tsrx',
+		'src/OptionalObjectPage.tsui',
 		`${optionalObject.replace('export default function', 'function')}
 export function Page() @{
 	<OptionalObject />
@@ -300,14 +300,14 @@ export function Page() @{
 });
 
 test('a child from another file reading an absent object prop behind a guard builds in the page that leaves it out', async () => {
-	const child = await compile('src/optional-object.tsrx', optionalObject);
+	const child = await compile('src/optional-object.tsui', optionalObject);
 	const handler = child.captureAnalysis.extractedSymbols.find(
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const page = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`
-import OptionalObject from './optional-object.tsrx';
+import OptionalObject from './optional-object.tsui';
 export default function Page() @{
 	<OptionalObject />
 }
@@ -328,7 +328,7 @@ export default function Page() @{
 
 test('an absent object prop a handler reads a field of with no guard stays refused, naming the read', async () => {
 	const result = await compile(
-		'src/UnguardedRead.tsrx',
+		'src/UnguardedRead.tsui',
 		`
 import { state } from '@markless/core';
 function Card({ item }) @{
@@ -348,7 +348,7 @@ export function Page() @{
 	);
 
 	expect(diagnostic?.message).toBe(
-		'"Card" reads into its prop "item" in `item.name` (src/UnguardedRead.tsrx:6:34) without checking that it was passed, and this <Card> passes no "item", so that code would throw when it runs in the browser.',
+		'"Card" reads into its prop "item" in `item.name` (src/UnguardedRead.tsui:6:34) without checking that it was passed, and this <Card> passes no "item", so that code would throw when it runs in the browser.',
 	);
 	expect(diagnostic?.primarySpan).toBeDefined();
 	expect(diagnostic?.suggestions[0]?.message).toContain('item?.');
@@ -357,7 +357,7 @@ export function Page() @{
 // Each handler below runs with no `item`: a use JavaScript would throw on refuses, one it would pass through builds.
 async function absentItem(handler: string) {
 	const result = await compile(
-		'src/Absent.tsrx',
+		'src/Absent.tsui',
 		`
 import { state } from '@markless/core';
 function Card({ item }) @{
@@ -387,7 +387,7 @@ test.each([
 ])('an absent prop refuses %s, naming the code and its line', async (_name, handler, action, code) => {
 	const [message, ...rest] = await absentItem(handler);
 	expect(rest).toEqual([]);
-	expect(message).toContain(`"Card" ${action} its prop "item" in \`${code}\` (src/Absent.tsrx:6:`);
+	expect(message).toContain(`"Card" ${action} its prop "item" in \`${code}\` (src/Absent.tsui:6:`);
 });
 
 test.each([
@@ -404,7 +404,7 @@ test.each([
 
 test('every handler in one module is placed at its own line and column', async () => {
 	const result = await compile(
-		'src/buttons.tsrx',
+		'src/buttons.tsui',
 		`import { state } from '@markless/core';
 export default function Buttons() @{
 	let count = state(0);
@@ -424,15 +424,15 @@ export default function Buttons() @{
 		.filter((symbol) => symbol.kind === 'event-handler')
 		.map((symbol) => symbol.sourceStart);
 	expect(starts).toEqual([
-		{ filename: 'src/buttons.tsrx', line: 5, column: 20 },
-		{ filename: 'src/buttons.tsrx', line: 7, column: 21 },
-		{ filename: 'src/buttons.tsrx', line: 11, column: 16 },
+		{ filename: 'src/buttons.tsui', line: 5, column: 20 },
+		{ filename: 'src/buttons.tsui', line: 7, column: 21 },
+		{ filename: 'src/buttons.tsui', line: 11, column: 16 },
 	]);
 });
 
 test('a child from another file names its own line when the page leaves the prop out', async () => {
 	const child = await compile(
-		'src/card.tsrx',
+		'src/card.tsui',
 		`import { state } from '@markless/core';
 export default function Card({ item }) @{
 	let said = state('');
@@ -446,10 +446,10 @@ export default function Card({ item }) @{
 `,
 	);
 	const handler = child.captureAnalysis.extractedSymbols.find((symbol) => symbol.kind === 'event-handler')!;
-	expect(handler.sourceStart).toEqual({ filename: 'src/card.tsrx', line: 5, column: 20 });
+	expect(handler.sourceStart).toEqual({ filename: 'src/card.tsui', line: 5, column: 20 });
 	const page = await compile(
-		'src/page.tsrx',
-		`import Card from './card.tsrx';
+		'src/page.tsui',
+		`import Card from './card.tsui';
 export default function Page() @{
 	<Card />
 }
@@ -457,6 +457,6 @@ export default function Page() @{
 		[{ id: 'imported:Card:symbol:say', chunk: 'c', exportName: 'say', componentEdgeId: 'component-edge:0', captureSymbol: handler }],
 	);
 	const [diagnostic] = page.captureAnalysis.diagnostics;
-	expect(diagnostic?.message).toContain('in `item.name` (src/card.tsrx:6:11) without checking');
-	expect(diagnostic?.primarySpan?.filename).toBe('src/page.tsrx');
+	expect(diagnostic?.message).toContain('in `item.name` (src/card.tsui:6:11) without checking');
+	expect(diagnostic?.primarySpan?.filename).toBe('src/page.tsui');
 });

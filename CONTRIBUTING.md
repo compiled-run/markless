@@ -27,7 +27,7 @@ below says otherwise:
 - `packages/serializer` -> `@markless/serializer`, value serialization plus the
   private protocol and payload contract types consumed by compiler/runtime.
 - `packages/compiler` -> `@markless/compiler`, compiler passes and artifacts
-  for `.tsrx` files.
+  for `.tsui` files.
 - `packages/bundler` -> `@markless/bundler`, Rolldown and Vite integration.
 - `packages/vitest-browser` -> `@markless/vitest-browser`, browser-mode test
   helpers.
@@ -61,7 +61,7 @@ pnpm exec vp pack
 
 ## Development Rules
 
-- TSRX-only: Markless components live in `.tsrx` files.
+- TSUI-only: Markless components live in `.tsui` files.
 - Import authoring APIs from `@markless/core`.
 - Do not add reactivity to plain `.ts` files.
 - Do not add TSX or JSX support unless the specs are deliberately reopened.

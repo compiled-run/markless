@@ -3,7 +3,7 @@ import type { ErrorEntry } from '../types.ts';
 
 export const entry: ErrorEntry = {
 	code: 'MARKLESS_ROUTER_DOCUMENT_HANDLERS_UNSUPPORTED',
-	title: 'document.tsrx has an event handler',
+	title: 'document.tsui has an event handler',
 	area: 'router',
 	packageName: '@markless/router',
 	stage: 'runtime',

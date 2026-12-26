@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import App from './fixtures/arm-component-flip.tsrx';
+import App from './fixtures/arm-component-flip.tsui';
 
 // T054: a flippable @if arm that holds a component which has to run. The lift is
 // general, not seed-specific: this fixture has no widget in it. The component's

@@ -1,0 +1,5 @@
+import { DirectOwner } from './owner.tsui';
+
+export default function Page() @{
+	<DirectOwner  />
+}

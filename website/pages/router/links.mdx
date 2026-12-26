@@ -1,9 +1,9 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import LinkAnatomy from '../../components/figures/links/link-anatomy.tsrx';
-import RouteKey from '../../components/figures/route-key/route-key.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import LinkAnatomy from '../../components/figures/links/link-anatomy.tsui';
+import RouteKey from '../../components/figures/route-key/route-key.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -14,7 +14,7 @@ import RouteKey from '../../components/figures/route-key/route-key.tsrx';
 
 <Subtitle text="A link points at a route in your app, and the build checks that the route exists." terms="route" />
 
-```tsrx title="pages/index.tsrx"
+```tsrx title="pages/index.tsui"
 import { Link } from '@markless/router';
 
 export default function Home() @{
@@ -62,7 +62,7 @@ Swap the sheet, then try to pull the clip off.
 
 ## A GET form goes like a link
 
-```tsrx title="pages/jobs.tsrx"
+```tsrx title="pages/jobs.tsui"
 import type { PageProps } from '@markless/router';
 
 export default function Jobs({ url }: PageProps) @{
@@ -130,7 +130,7 @@ One link can choose too. `prefetch="intent"` keeps it out of the viewport and id
 
 ## `navigate()` is a click from code
 
-```tsrx title="checkout.tsrx"
+```tsrx title="checkout.tsui"
 import { navigate } from '@markless/router';
 
 export default function Checkout() @{
@@ -153,7 +153,7 @@ export default function Checkout() @{
 
 Link to the address you're on and the page loads again, as it does in any browser: new values, the top of the page, no new history entry. Here it happens in place. So a refresh button is a link, or one line:
 
-```tsrx title="orders.tsrx"
+```tsrx title="orders.tsui"
 <a href="">Refresh</a>
 <button onClick={() => navigate(location.pathname + location.search, { scroll: false })}>Refresh, stay here</button>
 ```

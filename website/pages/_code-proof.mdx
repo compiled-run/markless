@@ -1,5 +1,5 @@
-import Sidebar from '../components/docs/sidebar.tsrx';
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
+import Sidebar from '../components/docs/sidebar.tsui';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ A scratch page: it exists to witness `Code` blocks, not to teach anything.
 `Badge` reads `value`, which follows the parent's `count`. Edit anything, then press Add.
 
 <Code note="Change the label to Add one, then press it and watch the badge.">
-```tsrx title="badge-counter.tsrx"
+```tsrx title="badge-counter.tsui"
 import { state } from '@markless/core';
 
 function Badge({ value }: { value: number }) @{
@@ -34,7 +34,7 @@ export default function BadgeCounter() @{
 ## An accordion from @markless/ui
 
 <Code note="Add a third question to the list, then open it.">
-```tsrx title="faq.tsrx"
+```tsrx title="faq.tsui"
 import { accordion } from '@markless/ui';
 
 export default function Faq() @{
@@ -74,7 +74,7 @@ export default function Faq() @{
 Both cache a runtime import in a page global the first run sets, which every later run reads.
 
 <Code note="Type a note longer than twenty characters.">
-```tsrx title="note-panel.tsrx"
+```tsrx title="note-panel.tsui"
 import { computed, state } from '@markless/core';
 
 export default function NotePanel() @{
@@ -102,7 +102,7 @@ export default function NotePanel() @{
 </Code>
 
 <Code note="Add a fourth item, then sort.">
-```tsrx title="shopping-list.tsrx"
+```tsrx title="shopping-list.tsui"
 import { state } from '@markless/core';
 
 export default function ShoppingList() @{

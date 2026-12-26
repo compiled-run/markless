@@ -69,7 +69,7 @@ DOM access. It also keeps two jobs separate:
 
 `state()` cannot hold DOM nodes, and `element()` handles are not serialized as
 data. Passing element handles through component context, arrays, and helpers is
-valid when the values remain inside `.tsrx` compiler-owned code.
+valid when the values remain inside `.tsui` compiler-owned code.
 
 #### Element handles in IDREF positions
 
@@ -874,7 +874,7 @@ serializable constants/props, and simple event fields. It may not import code,
 call arbitrary user functions, await async work, read DOM resources, or perform
 graph writes in v1. State writes remain in the lazy handler chunk.
 
-This extraction uses the TSRX semantic graph: `onKeyDown={...}` is an event
+This extraction uses the TSUI semantic graph: `onKeyDown={...}` is an event
 attribute, its value is a normal function AST, the guard is an `IfStatement`,
 and graph-state reads/writes are resolved through the same binding map used by
 state lowering. No inline DOM closure is required for the authored handler.

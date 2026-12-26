@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A behavior factory the file builds in a module-level const ships a module that carries the const.
 test('a module-level const used in attach=, as a factory called or named or as a plain function, gets its own behavior module', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Panel.tsrx',
+		filename: 'src/Panel.tsui',
 		source: `
 import { state } from '@markless/core';
 import { paint, tag } from './paint.ts';
@@ -39,7 +39,7 @@ export function Panel() @{
 
 test('a factory imported or written inline is not marked as module-level', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Inline.tsrx',
+		filename: 'src/Inline.tsui',
 		source: `
 import { paint } from './paint.ts';
 
@@ -59,7 +59,7 @@ export function Inline() @{
 
 test('a module-level binding reassigned after its declaration is not carried with its first value', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Swapped.tsrx',
+		filename: 'src/Swapped.tsui',
 		source: `
 import { tag } from './paint.ts';
 

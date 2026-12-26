@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Battery from './else-if-chain/battery.tsrx';
+import Battery from './else-if-chain/battery.tsui';
 
 // An @if / @else if / @else chain shows exactly one arm and re-decides on every write its tests read.
 afterEach(() => cleanup());

@@ -81,7 +81,7 @@ test('a Nitro plugin that reaches a module the page server holds is named with t
 	};
 	const sharing = pluginsSharingPageServerModules(
 		['/app/plugins/seed.ts', '/app/plugins/log.ts', 'nitro/runtime/internal/plugin.mjs'],
-		new Set(['/app/server/store.ts', '/app/pages/index.tsrx']),
+		new Set(['/app/server/store.ts', '/app/pages/index.tsui']),
 		(id) => graph[id] ?? null,
 	);
 	expect([...sharing]).toEqual([['/app/plugins/seed.ts', ['/app/server/store.ts']]]);

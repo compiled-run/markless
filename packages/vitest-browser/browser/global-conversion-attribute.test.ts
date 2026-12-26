@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import GlobalConversionAttribute from './fixtures/global-conversion-attribute.tsrx';
+import GlobalConversionAttribute from './fixtures/global-conversion-attribute.tsui';
 
 // A standard global conversion over state (`String(open)`) is a read like a method call on it.
 afterEach(() => cleanup());

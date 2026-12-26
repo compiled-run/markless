@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './kbr-page.tsrx';
+import Page from './kbr-page.tsui';
 
 // A handler bound by its composer inside a keyed row under a projection writes the row's own cell.
 afterEach(cleanup);

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ShelfPage from './shelf-page.tsrx';
+import ShelfPage from './shelf-page.tsui';
 
 // The empty state lists.mdx recommends when it needs a component: an @if beside the list.
 afterEach(cleanup);

@@ -39,9 +39,9 @@ export default defineConfig(({ command }) => ({
 			build: {
 				rolldownOptions: {
 					input: {
-						keyed: fileURLToPath(new URL('./src/keyed.tsrx', import.meta.url)),
-						'slots-8': fileURLToPath(new URL('./src/slots-8.tsrx', import.meta.url)),
-						'slots-16': fileURLToPath(new URL('./src/slots-16.tsrx', import.meta.url)),
+						keyed: fileURLToPath(new URL('./src/keyed.tsui', import.meta.url)),
+						'slots-8': fileURLToPath(new URL('./src/slots-8.tsui', import.meta.url)),
+						'slots-16': fileURLToPath(new URL('./src/slots-16.tsui', import.meta.url)),
 					},
 				},
 			},

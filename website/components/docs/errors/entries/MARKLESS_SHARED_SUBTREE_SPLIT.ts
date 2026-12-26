@@ -54,7 +54,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's5',
-				text: 'panel.tsrx',
+				text: 'panel.tsui',
 				code: true,
 			},
 			{
@@ -63,7 +63,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's7',
-				text: 'tabs-ui.tsrx',
+				text: 'tabs-ui.tsui',
 				code: true,
 			},
 			{
@@ -77,7 +77,7 @@ export const entry: ErrorEntry = {
 				runs: [
 					{
 						id: 'r0',
-						text: '// tabs-ui.tsrx',
+						text: '// tabs-ui.tsui',
 						style: 'color:#6a737d;--shiki-dark:var(--syntax-comment)',
 					},
 				],
@@ -107,7 +107,7 @@ export const entry: ErrorEntry = {
 					},
 					{
 						id: 'r4',
-						text: "'./tabs.tsrx'",
+						text: "'./tabs.tsui'",
 						style: 'color:#032f62;--shiki-dark:var(--syntax-str)',
 					},
 					{
