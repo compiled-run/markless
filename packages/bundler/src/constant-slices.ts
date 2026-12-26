@@ -1,6 +1,5 @@
 // Generated client code that reads a slice of an imported constant (`art.shots.boxes[i]`) imports
 // that slice alone, so a browser module never downloads the rest of a large data module.
-import { readFileSync } from 'node:fs';
 import { evaluateModuleConstants } from '@markless/compiler';
 import type { Plugin } from 'vite';
 import type { ImportDeclarationSpecifier, Node, SourceFile, Span } from '@markless/yuku/yuku';
@@ -8,6 +7,7 @@ import { is } from '@markless/yuku/yuku/utils';
 import { moduleExportName, parseModule } from './parse-module.ts';
 import { isWriteTarget } from './write-target.ts';
 import { PACK_COST_MODEL } from './build/pack-cost-model.ts';
+import type { ModuleSources } from './module-sources.ts';
 import { MARKLESS_VIRTUAL_PREFIX } from './source-module.ts';
 
 const SLICE_PREFIX = `${MARKLESS_VIRTUAL_PREFIX}constant-slice:`;
@@ -38,8 +38,14 @@ const evaluated = new Map<
 	{ source: string; constants: Readonly<Record<string, unknown>> }
 >();
 
-function moduleConstants(file: string): Readonly<Record<string, unknown>> {
-	const source = readFileSync(file, 'utf8');
+type ReadText = (file: string) => Promise<string | undefined>;
+
+async function moduleConstants(
+	file: string,
+	readText: ReadText,
+): Promise<Readonly<Record<string, unknown>>> {
+	const source = await readText(file);
+	if (source === undefined) return {};
 	const cached = evaluated.get(file);
 	if (cached?.source === source) return cached.constants;
 	const constants = evaluateModuleConstants({ filename: file, source });
@@ -159,6 +165,7 @@ function slicingPays(
 export async function narrowConstantImports(
 	code: string,
 	resolve: (specifier: string) => Promise<string | null>,
+	readText: ReadText,
 	maxModuleBytes = Infinity,
 ): Promise<{ readonly code: string; readonly files: ReadonlyArray<string> } | null> {
 	if (!AUTHORED_IMPORT.test(code)) return null;
@@ -176,7 +183,7 @@ export async function narrowConstantImports(
 		if (named.length === 0) continue;
 		const file = await resolve(specifier);
 		if (!file || !PLAIN_SCRIPT_FILE.test(file)) continue;
-		const constants = moduleConstants(file);
+		const constants = await moduleConstants(file, readText);
 		const kept: ImportDeclarationSpecifier[] = [];
 		for (const entry of statement.specifiers) {
 			const exportName =
@@ -255,7 +262,7 @@ export async function narrowConstantImports(
 	return { code: `${sliceImports.join('\n')}\n${out}`, files };
 }
 
-export function constantSlicesPlugin(): Plugin {
+export function constantSlicesPlugin(sources: ModuleSources): Plugin {
 	return {
 		name: 'markless:constant-slices',
 		// After the Markless plugin, which turns a render-data source request's .tsui into its module,
@@ -275,14 +282,16 @@ export function constantSlicesPlugin(): Plugin {
 		},
 		load: {
 			filter: { id: /^\0virtual:markless:constant-slice:/ },
-			handler(id) {
+			async handler(id) {
 				const [file, exportName, path] = id
 					.slice(1 + SLICE_PREFIX.length)
 					.split(':')
 					.map(decodeURIComponent) as [string, string, string];
 				this.addWatchFile(file);
 				const at = JSON.parse(path) as Array<string | number>;
-				const value = sliceAt(moduleConstants(file)[exportName], at);
+				const constants = await moduleConstants(file, (name) => sources.textOf(this, name));
+				if (!Object.hasOwn(constants, exportName)) return 'export default undefined;';
+				const value = sliceAt(constants[exportName], at);
 				const json = JSON.stringify(value);
 				const limitKb = this.environment?.config.build.chunkSizeWarningLimit;
 				// A slice bigger than one chunk may be is its parts, each its own module the packer can place apart.
@@ -316,6 +325,7 @@ export function constantSlicesPlugin(): Plugin {
 						const resolved = await this.resolve(specifier, id, { skipSelf: true });
 						return resolved && !resolved.external ? resolved.id.split('?')[0]! : null;
 					},
+					(file) => sources.textOf(this, file),
 					limitKb === undefined ? Infinity : limitKb * 1000,
 				);
 				if (!narrowed) return null;

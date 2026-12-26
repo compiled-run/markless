@@ -7,6 +7,8 @@ import { decideSetupCall, decideSetupCalls } from '../src/build-time-setup/decid
 import { runSetupCall, runSetupCalls } from '../src/build-time-setup/evaluate.ts';
 import { unpackStoredValue } from '../src/build-time-setup/stored-setup-runtime.ts';
 import type { LinkResolveContext } from '../src/link-driver.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 
 // The build runs a call ahead of time only when the analysis finds nothing of the page in its reach and two runs,
 // clock and randomness moved between them, agree byte for byte; storing then pays only if the result is smaller than
@@ -45,7 +47,12 @@ const context = {
 	resolve: async (specifier: string) =>
 		specifier === './tally.ts' ? join(app, 'tally.ts') : null,
 } as unknown as LinkResolveContext;
-const options = { publicDir, workDir: join(app, 'work'), display: (path: string) => path };
+const options = {
+	publicDir,
+	workDir: join(app, 'work'),
+	display: (path: string) => path,
+	sources: createModuleSources(runtimeHost),
+};
 const importer = join(app, 'page.ts');
 
 function calleeOf(found: SetupCall) {

@@ -50,7 +50,9 @@ import { loadHook, resolveIdHook } from './hooks/resolve-load.ts';
 import { resolvePageScript } from './hooks/script-rendered-exports.ts';
 import { transformHook } from './hooks/transform-hook.ts';
 import { fallbackImportedSource } from './link-driver.ts';
+import { createModuleSources } from './module-sources.ts';
 import { createPluginState } from './plugin-state.ts';
+import { runtimeHost } from './runtime-host.ts';
 import { encodedSymbolSource } from './source-module.ts';
 import { moduleIdFor } from './module-id.ts';
 import { importedRouteModules } from './composed-route-modules.ts';
@@ -106,6 +108,7 @@ export function createMarklessRolldownPlugin(input: {
 	const internalOptions = (input.options ?? {}) as InternalMarklessRolldownOptions;
 	// A build compiles for the web: `@markless/device` folds to its constants and its features are absent.
 	internalOptions.deviceTargetFacts ??= DEVICE_TARGET_FACTS;
+	const sources = internalOptions.sources ?? createModuleSources(internalOptions.host ?? runtimeHost);
 	const state = createPluginState();
 	const { importedChildren, clientSymbolEntrySources } = state;
 	const dev = createMarklessDevGraph();
@@ -253,6 +256,7 @@ export function createMarklessRolldownPlugin(input: {
 	const context: MarklessHookContext = {
 		state,
 		internalOptions,
+		sources,
 		dev,
 		environment,
 		linkedChildren,
@@ -436,6 +440,7 @@ export function createMarklessRolldownPlugin(input: {
 				root = internalOptions.rootDir ?? input.cwd;
 			}
 			state.reset();
+			sources.forget(this);
 			// A dev server starts from no files.
 			state.scripts.entries = Object.values(input.input ?? {});
 			dev.reset();
@@ -476,6 +481,7 @@ export function createMarklessRolldownPlugin(input: {
 			if (internalOptions.dev !== true) {
 				state.linkedTransformCache.clear();
 				internalOptions.callerDecided?.compiles.clear();
+				sources.forget(this);
 				releaseTransformMemos();
 				await retireCompileWorkers();
 			}

@@ -11,6 +11,8 @@ import {
 } from '../src/link-driver.ts';
 import { marklessClient } from '../src/rolldown.ts';
 import { moduleIdFor } from '../src/module-id.ts';
+import { createModuleSources } from '../src/module-sources.ts';
+import { runtimeHost } from '../src/runtime-host.ts';
 import { callBuildStart, callLoad, callTransform } from './helpers.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'markless-source-delegate-'));
@@ -62,9 +64,12 @@ test('a source-shipped delegate renders at build time through the environment lo
 
 	// Without a loader that can execute a source-shipped module there is nothing
 	// to inline: the barrel re-exports TSUI, which no plain import can run.
-	const unloaded = await materializeDelegateChildren(context, join(directory, 'App.tsui'), [
-		child('edge-1'),
-	]);
+	const unloaded = await materializeDelegateChildren(
+		context,
+		runtimeHost,
+		join(directory, 'App.tsui'),
+		[child('edge-1')],
+	);
 	expect(unloaded.materializations).toEqual({});
 	expect(unloaded.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
 		'MARKLESS_DELEGATE_ARTIFACT_MISSING',
@@ -87,6 +92,7 @@ test('a source-shipped delegate renders at build time through the environment lo
 	const modules = createDelegateModuleCache();
 	const rendered = await materializeDelegateChildren(
 		context,
+		runtimeHost,
 		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{ modules, importModule },
@@ -98,6 +104,7 @@ test('a source-shipped delegate renders at build time through the environment lo
 	// the module this build already executed.
 	const second = await materializeDelegateChildren(
 		context,
+		runtimeHost,
 		join(directory, 'Other.tsui'),
 		[child('edge-2')],
 		{ modules, importModule },
@@ -115,6 +122,7 @@ test('a delegate no loader can execute keeps the fail-closed diagnostic', async 
 
 	const result = await materializeDelegateChildren(
 		{ resolve: async () => source },
+		runtimeHost,
 		join(directory, 'App.tsui'),
 		[child('edge-1'), child('edge-2')],
 		{ modules, importModule },
@@ -131,6 +139,7 @@ test('a delegate no loader can execute keeps the fail-closed diagnostic', async 
 	// The failed load is remembered for the build instead of being retried per edge.
 	const retried = await materializeDelegateChildren(
 		{ resolve: async () => source },
+		runtimeHost,
 		join(directory, 'Other.tsui'),
 		[child('edge-3')],
 		{ modules, importModule },
@@ -147,6 +156,7 @@ test('the build-mode loader executes a source-shipped delegate with no dev serve
 
 	const rendered = await materializeDelegateChildren(
 		{ resolve: async () => source },
+		runtimeHost,
 		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{ modules: createDelegateModuleCache(), importModule },
@@ -166,6 +176,7 @@ test('the build-mode loader executes a source-shipped delegate with no dev serve
 	const compiles = resolveSpecifier.mock.calls.length;
 	const second = await materializeDelegateChildren(
 		{ resolve: async () => source },
+		runtimeHost,
 		join(directory, 'Other.tsui'),
 		[child('edge-2')],
 		{ modules: createDelegateModuleCache(), importModule },
@@ -224,6 +235,7 @@ test('the build-mode loader executes a source-shipped delegate that carries a st
 
 	const rendered = await materializeDelegateChildren(
 		{ resolve: async () => source },
+		runtimeHost,
 		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{
@@ -313,6 +325,7 @@ test('a delegate the build loader cannot compile keeps the fail-closed diagnosti
 
 	const result = await materializeDelegateChildren(
 		{ resolve: async () => source },
+		runtimeHost,
 		join(directory, 'App.tsui'),
 		[child('edge-1')],
 		{
@@ -411,6 +424,7 @@ test('an externalized source-declared package does not publish compiled barrel t
 	const addWatchFile = vi.fn();
 	const result = await linkBarrelComponentInterfaces(
 		{ resolve: async () => ({ id: barrel, external: true }), addWatchFile },
+		createModuleSources(runtimeHost),
 		join(directory, 'App.tsui'),
 		[{ source: name }],
 		new Map(),

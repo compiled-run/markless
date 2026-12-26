@@ -48,6 +48,7 @@ export async function emitClientRouteArtifact(
 	const barrelComponents = await sourceBarrelComponents(request, transformed);
 	const delegates = await materializeDelegateChildren(
 		pluginContext,
+		ctx.sources.host,
 		source,
 		transformed.artifactChildren,
 		{ ...delegateLoadOptions(ctx, pluginContext), interfaces: barrelComponents.interfaces },

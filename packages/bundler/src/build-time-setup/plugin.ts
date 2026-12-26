@@ -8,6 +8,7 @@ import { MARKLESS_BUILD_TIME_SETUP_REPORT } from '../build/chunking.ts';
 import { machinePathRoots } from '../build/machine-paths.ts';
 import type { LinkResolveContext } from '../link-driver.ts';
 import { moduleIdFor } from '../module-id.ts';
+import type { ModuleSources } from '../module-sources.ts';
 import { setupCalls, type SetupCall } from './candidates.ts';
 import { decideSetupCalls, type SetupDecideOptions, type SetupDecision } from './decide.ts';
 
@@ -40,7 +41,7 @@ type StoredResult = { readonly chosen: 'file' | 'inline'; readonly bytes: Uint8A
  * Runs, at build time, calls whose inputs the build knows and whose reach reads nothing of the page, and has each
  * chosen call read its stored result instead. A module with no chosen call is left exactly as it was.
  */
-export function buildTimeSetup(): Plugin & {
+export function buildTimeSetup(sources: ModuleSources): Plugin & {
 	readonly api: { readonly buildResultsFor: BuildResultsFor };
 } {
 	let config: ResolvedConfig;
@@ -60,6 +61,7 @@ export function buildTimeSetup(): Plugin & {
 		// The report is client output: it names modules root-relative, as every id written there must.
 		display: (path: string) => moduleIdFor(path, config.root),
 		env: config.env,
+		sources,
 	});
 
 	// Each module is decided once per source, however many times and environments transform it.
