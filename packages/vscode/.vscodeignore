@@ -5,7 +5,7 @@
 !THIRD_PARTY_NOTICES.md
 !CHANGELOG.md
 !language-configuration.json
-!dist/extension.cjs
+!dist/*.cjs
 !syntaxes/tsui.tmLanguage.json
 !images/store-violet.png
 !images/ui-violet-*.svg

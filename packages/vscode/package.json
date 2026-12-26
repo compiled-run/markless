@@ -1,7 +1,7 @@
 {
 	"name": "tsui",
 	"displayName": "TSUI",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"private": true,
 	"description": "TypeScript with user interface elements.",
 	"categories": [
@@ -25,7 +25,7 @@
 	"type": "module",
 	"main": "dist/extension.cjs",
 	"scripts": {
-		"build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node22 --external:vscode --minify --outfile=dist/extension.cjs",
+		"build": "esbuild src/extension.ts src/css.ts src/markup-process.ts --bundle --platform=node --main-fields=module,main --format=cjs --target=node22 --external:vscode --minify --outdir=dist --out-extension:.js=.cjs",
 		"typecheck": "tsc",
 		"test:editor": "node test/editor/run.ts",
 		"package": "npm run build && vsce package --no-dependencies --baseContentUrl https://github.com/compiled-run/markless/blob/main/packages/vscode --baseImagesUrl https://github.com/compiled-run/markless/raw/main/packages/vscode"
@@ -37,7 +37,8 @@
 		"@vscode/vsce": "4.1.1",
 		"esbuild": "0.28.2",
 		"playwright-core": "1.66.1",
-		"typescript": "7.1.2"
+		"typescript": "7.1.2",
+		"vscode-css-languageservice": "6.3.10"
 	},
 	"contributes": {
 		"languages": [
@@ -72,6 +73,11 @@
 				"language": "tsui"
 			}
 		],
+		"configurationDefaults": {
+			"emmet.includeLanguages": {
+				"tsui": "html"
+			}
+		},
 		"configuration": {
 			"title": "TSUI",
 			"properties": {
@@ -95,7 +101,7 @@
 	"capabilities": {
 		"untrustedWorkspaces": {
 			"supported": "limited",
-			"description": "In Restricted Mode, .tsui files are not registered with TypeScript, because a project's content mapper is code from the workspace."
+			"description": "In Restricted Mode, .tsui files get no types and no help with CSS, because both run the compiler of the workspace."
 		},
 		"virtualWorkspaces": true
 	}

@@ -1,0 +1,14 @@
+import { wrong } from './Wrong.tsui';
+import { element } from './Element.tsui';
+
+export function Sorted() @{
+	const both = [wrong, element];
+	<main title={String(both)}>
+		<p class="sorted">text</p>
+		<style>
+			.sorted {
+				color: red;
+			}
+		</style>
+	</main>
+}

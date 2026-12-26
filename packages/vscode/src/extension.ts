@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { registerBlocks } from './blocks.ts';
 import { closingTagAt } from './closing-tag.ts';
+import { registerStyles } from './styles.ts';
 
 // TypeScript 7 reads .tsui files through the content mapper a project's tsconfig.json names, once an extension has told it
 // about them. Any of these can be the one that runs it.
@@ -20,6 +21,7 @@ type TypeScriptApi = {
 export function activate(context: vscode.ExtensionContext): void {
 	context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(closeTag));
 	registerBlocks(context);
+	registerStyles(context);
 	const register = registerWithTypeScript(context);
 	if (vscode.workspace.isTrusted) register();
 	context.subscriptions.push(

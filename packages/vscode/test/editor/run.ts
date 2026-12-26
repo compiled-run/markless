@@ -1,5 +1,5 @@
 // Installs the .vsix into a VS Code of its own and runs checks.ts there: node test/editor/run.ts
-// With --types it adds Microsoft's TypeScript 7 extension and a mapper that stands in for Markless's; --without leaves TSUI out.
+// With --types it adds Microsoft's TypeScript 7 extension, which reads the files through @markless/compiler; --without leaves TSUI out.
 import { spawnSync } from 'node:child_process';
 import {
 	cpSync,
@@ -8,6 +8,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -52,9 +53,13 @@ try {
 	if (types) {
 		workspace = join(home, 'w');
 		cpSync(join(here, 'typescript'), workspace, { recursive: true });
-		cpSync(join(here, 'typescript/mapper'), join(workspace, 'node_modules/stand-in-mapper'), {
-			recursive: true,
-		});
+		cpSync(join(here, 'fixture/Card.tsui'), join(workspace, 'src/Card.tsui'));
+		mkdirSync(join(workspace, 'node_modules/@markless'), { recursive: true });
+		symlinkSync(
+			join(root, '../compiler'),
+			join(workspace, 'node_modules/@markless/compiler'),
+			'junction',
+		);
 		mkdirSync(join(home, 'u/User'), { recursive: true });
 		writeFileSync(
 			join(home, 'u/User/settings.json'),
