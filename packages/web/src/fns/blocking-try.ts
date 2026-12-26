@@ -1,11 +1,11 @@
 // Attached from outside, through the hook every @try's wiring calls, so the shared settle carries nothing for it.
 import type { RuntimeGraph } from '@markless/runtime';
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
-import { asyncPlanes } from '../reconcile-plane-slot.ts';
 import type { settleAsyncBoundaryRange } from '../resume-async-wiring.ts';
 import type { ArmCommitUpdate } from '../resume-commit-arm.ts';
 import { composedArmRecordQualifier } from '../resume-handle-qualifier.ts';
 import type { ResumeArmRecordSet, ResumeAsyncBoundaryRecord, ResumeDomComment, ResumeSymbolContext } from '../resume-types.ts';
+import { addSettleHook, type SettleHook } from './settle-hooks.ts';
 
 type Settling = Parameters<typeof settleAsyncBoundaryRange>[0] & {
 	readonly asyncBoundariesById?: ReadonlyMap<string, ResumeAsyncBoundaryRecord>;
@@ -155,17 +155,11 @@ async function defineRunners(
 	}
 }
 
+const waitForThoseInside: SettleHook = (input, boundary, releases) => {
+	watchSettles(input as Settling);
+	releases.push(() => waits.get(boundary)?.());
+};
+
 export function installMarklessBlockingTry(): void {
-	if (watched.has(asyncPlanes)) return;
-	watched.add(asyncPlanes);
-	// Another page module may install its own hook later; both run.
-	let chain = asyncPlanes.chain;
-	Object.defineProperty(asyncPlanes, 'chain', {
-		get: (): typeof chain => (input, boundary, releases) => {
-			watchSettles(input as Settling);
-			releases.push(() => waits.get(boundary)?.());
-			chain?.(input, boundary, releases);
-		},
-		set: (installed: typeof chain) => void (chain = installed),
-	});
+	addSettleHook(waitForThoseInside);
 }
