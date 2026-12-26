@@ -140,6 +140,9 @@ export function analyzeCaptures(input: CaptureAnalysisInput): CaptureAnalysisArt
 			...(symbolTouchesPageSpaceGraph(symbol, captureSlots)
 				? { touchesPageSpaceGraph: true as const }
 				: {}),
+			...('elementHandleReads' in symbol && symbol.elementHandleReads?.length
+				? { readsElementHandle: true as const }
+				: {}),
 			...(inOwnRow ? { inOwnRow } : {}),
 			captureSlots,
 		};

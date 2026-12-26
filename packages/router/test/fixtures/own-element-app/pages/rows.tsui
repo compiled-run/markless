@@ -1,0 +1,8 @@
+import Panel from '../components/panel.tsui';
+
+export default function Rows() @{
+	<main>
+		<p>The same in a list</p>
+		<Panel />
+	</main>
+}

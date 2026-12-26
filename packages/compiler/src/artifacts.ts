@@ -3262,6 +3262,8 @@ export type BoundSymbolResolverRow = {
 	>;
 	// The base symbol reads or writes a page-space node (`shared:`, `storage:`), which no instance path qualifies.
 	readonly touchesPageSpaceGraph?: true;
+	// The base symbol reads an element() handle.
+	readonly readsElementHandle?: true;
 	// An attach behavior: its result is its cleanup, so nothing waits for the callbacks it runs.
 	readonly behavior?: true;
 	readonly componentEdgePath: ReadonlyArray<string>;
@@ -3489,6 +3491,8 @@ export type ExtractedCaptureSymbol = {
 	// storage slot). A composing module that instance-scopes it must ask the
 	// runtime which space an id belongs to instead of prefixing the path.
 	readonly touchesPageSpaceGraph?: true;
+	/** The symbol reads an element() handle, so a composer has to say which instance it runs in. */
+	readonly readsElementHandle?: true;
 	/** A handler or callback in a keyed row of its own component: its event brings that row's item, and no item of a row around the component. */
 	readonly inOwnRow?: true;
 	/** Where the symbol's component sits below the edge that binds it, for a claim a child republished from its own child. */
