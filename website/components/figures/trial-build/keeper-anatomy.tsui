@@ -11,6 +11,7 @@ export default function KeeperAnatomy() @{
 	let view = state<View>(START);
 	let said = state('');
 	let play = state('tour');
+	let seen = state('yes');
 	let markX = state(START.x);
 	let markY = state(START.y);
 	let aiming = state('no');
@@ -39,6 +40,13 @@ export default function KeeperAnatomy() @{
 
 	<figure
 		class="anatomy keeper"
+		onVisible={(event) => {
+			const watcher = new IntersectionObserver((entries) => {
+				seen = entries.at(-1)?.isIntersecting ? 'yes' : 'no';
+			});
+			watcher.observe(event.target as Element);
+			return () => watcher.disconnect();
+		}}
 		onKeyDown={(event) => {
 			if (event.key !== 'Escape') return;
 			play = 'touched';
@@ -50,7 +58,7 @@ export default function KeeperAnatomy() @{
 			said = describe(START);
 		}}
 	>
-		<svg class="scene" viewBox={'0 0 ' + art.view.w + ' ' + art.view.h} style={sceneStyle} data-beat={view.beat} data-pose={pose} data-shot={view.shots === 0 ? 'no' : 'yes'} data-play={play} data-aiming={aiming}>
+		<svg class="scene" viewBox={'0 0 ' + art.view.w + ' ' + art.view.h} style={sceneStyle} data-beat={view.beat} data-pose={pose} data-shot={view.shots === 0 ? 'no' : 'yes'} data-play={play} data-seen={seen} data-aiming={aiming}>
 			<use class="pencil" href={INK + art.pencil} />
 			<use class="ink" href={INK + art.pitch.lines} />
 			<use class="ink grass" href={INK + art.pitch.grass} />
@@ -101,6 +109,7 @@ export default function KeeperAnatomy() @{
 				<use class="ink" href={INK + art.tag.string} />
 				<use class="paper" href={INK + art.tag.body} />
 				<use class="ink" href={INK + art.tag.ink} />
+				<text class="where" x={art.tag.markX} y={art.tag.rows.where}>{mistake.where}</text>
 				<g class="was">
 					<use class="error" href={INK + art.tag.cross} transform={'translate(' + art.tag.markX + ' ' + (art.tag.rows.one - 2) + ')'} />
 					<text class="code" x={art.tag.textX} y={art.tag.rows.one}>{mistake.before}</text>
@@ -207,7 +216,7 @@ export default function KeeperAnatomy() @{
 		</svg>
 		<figcaption class="sr">
 			An ink drawing of a football goal with a net, a goalkeeper in gloves, and a ball on the penalty spot. A paper tag tied to the ball
-			carries one mistake from this section as code, such as let cart = 0. Drag from the ball to aim anywhere in the goal, click a spot in
+			says where a mistake happens and shows its code, such as let cart = 0 changed by a press. Drag from the ball to aim anywhere in the goal, click a spot in
 			the goal, press the ball, or use the arrow keys to aim and Enter to shoot. The keeper dives wherever it goes and saves it every time;
 			the ball comes back, the mistake is struck through in red, and the fix is written under it, such as let cart = state(0). Each shot
 			carries the next mistake. Escape starts again.
@@ -369,6 +378,11 @@ export default function KeeperAnatomy() @{
 				transition: translate 160ms ease;
 			}
 
+			.where {
+				fill: var(--ink);
+				font: 700 16px 'Shantell Sans', system-ui, sans-serif;
+			}
+
 			.code {
 				font-family: var(--font-mono);
 				font-variation-settings: 'MONO' 1, 'CASL' 1;
@@ -501,7 +515,7 @@ export default function KeeperAnatomy() @{
 				opacity: 1;
 			}
 
-			.scene[data-play='tour'] .ball-art {
+			.scene[data-play='tour'][data-seen='yes'] .ball-art {
 				animation: rock 2600ms ease-in-out infinite;
 			}
 

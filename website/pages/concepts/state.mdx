@@ -2208,7 +2208,7 @@ let todos = state<Todo[]>([]);
 
 ## Mistakes the build catches for you
 
-Take a shot. The ball carries a mistake, and the keeper is the build: he saves every one and hands it back fixed.
+Take a shot. The ball carries a mistake, and the keeper is the build: he saves every one and hands it back with what to write instead.
 
 <KeeperAnatomy />
 
@@ -2217,9 +2217,9 @@ Markless checks every `state()` while it builds. Each mistake below stops the bu
 - `state()` above the component. Up there, one value would be shared by every visitor. Move it into the component, or use [shared](/build/shared) when sharing is the point.
 - `state()` inside a handler or an `@for`. Write it next to your other variables in the component.
 - A plain `let` changed in a handler. The page would never show the change, so wrap it in `state()`.
-- A function kept in state. Keep the data in state, and the function outside it.
+- A function as the starting value, such as `state(() => 'Ada')`. The starting value is saved with the page as data, and a function isn't data. Start with `state('Ada')`.
 - A field changed on an object you read out of a Map or a Set. Put a new object back with `votes.set(...)` instead.
-- An instance of your own class kept in state, such as `state(new Counter())`. State is saved with the page as data, and a class's methods can't be saved that way. Keep a plain object in state instead.
+- Your own class as the starting value, such as `state(new Counter())`. Its methods can't be saved with the page. Start with a plain object, such as `state({ count: 0 })`.
 
 `state()` works in `.tsui` files only.
 

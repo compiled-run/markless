@@ -12,7 +12,7 @@ const BLANK: Sketch = { paper: BLANK_INK, cover: BLANK_INK, pink: BLANK_INK, hat
 const NO_PICTURE: Picture = { src: '', width: 0, ratio: 1, room: 0, origin: '', poses: [] };
 
 const sketchOf = (word: string): Sketch | null =>
-	word === 'events' ? art.events : word === 'values' ? art.values : word === 'instructions' ? art.instructions : word === 'elements' ? art.elements : word === 'component' ? art.component : word === 'pages folder' ? art.pagesFolder : word === 'middleware' ? art.middleware : null;
+	word === 'events' ? art.events : word === 'values' ? art.values : word === 'instructions' ? art.instructions : word === 'elements' ? art.elements : word === 'component' ? art.component : word === 'pages folder' ? art.pagesFolder : word === 'middleware' ? art.middleware : word === 'in text' ? art.inText : word === 'in an attribute' ? art.inAttribute : word === 'as a handler' ? art.asHandler : null;
 
 /** A word in running text that shows what it means: its one-line caption, with a small ink sketch for the words that have one, or the example's own drawing for a word from an example. `word` must be a key of `GLOSSARY`, `PICTURES` or `PLACES` in term-glossary.ts. Hover, keyboard focus or a tap opens it. */
 export default function Term({ word }: { readonly word: string }) @{

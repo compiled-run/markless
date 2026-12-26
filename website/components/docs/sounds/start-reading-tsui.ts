@@ -22,7 +22,7 @@ export default {
 		{ control: ".mat:not([data-act='fall'])", fx: 'reading-tsui-mat-2-slap', take: 'a', when: { attribute: 'data-beat', after: 40, afterReduced: 0 } },
 		{ control: ".mat[data-act='fall']", fx: 'reading-tsui-mat-2-fall', take: 'a', when: { attribute: 'data-beat' } },
 		{ control: ".mat[data-act='leap']", fx: 'reading-tsui-steps-6-crash', take: 'a', when: { attribute: 'data-act' } },
-		{ control: '.mat.won', fx: 'shared-god-cheer', take: 'a', when: { attribute: 'class' } },
+		{ control: '.mat.won', fx: 'start-reading-tsui-dance-cheer', take: 'a', when: { attribute: 'class' } },
 		{ control: '.mat.lost', fx: 'reading-tsui-mat-2-aww', take: 'a', when: { attribute: 'class' } },
 		{ control: '.step[data-code-step][data-done=""]', fx: 'start-try-tick', take: 'a', when: { attribute: 'data-done' } },
 		{

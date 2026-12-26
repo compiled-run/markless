@@ -80,6 +80,9 @@ export const PICTURES: Readonly<Record<string, { readonly caption: string; reado
 /** Phrases that point at a place one page's sentence names, not a word the site defines: a caption and a sketch, and no glossary card. */
 export const PLACES: Readonly<Record<string, string>> = {
 	'pages folder': 'Where a file sits in this folder is its address.',
+	'in text': 'The result shows as words on the page.',
+	'in an attribute': 'The result sets the attribute. Here it grows the balloon.',
+	'as a handler': 'The function named here runs on every press.',
 };
 
 export const inGlossary = (word: string): boolean => Object.hasOwn(GLOSSARY, word);
