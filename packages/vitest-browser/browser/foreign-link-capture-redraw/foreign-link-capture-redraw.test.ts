@@ -69,6 +69,10 @@ async function enterOnLink() {
 	await userEvent.keyboard('{Enter}');
 }
 
+// Focusing the link already starts to wake a served page. A redraw that lands before it has woken is reported, as it should be.
+const replacedWhileWaking =
+	/A script outside Markless put <div .*data-favourites.* before the page woke; that element is left alone/;
+
 async function wake() {
 	const like = document.querySelector<HTMLElement>('[data-like]')!;
 	await userEvent.click(like);
@@ -96,7 +100,11 @@ for (const mode of ['SSR', 'CSR'] as const) {
 
 		test(`${mode}: ${gesture}, an ancestor of the container redrawn by a capture listener before any wake, drops the press`, async () => {
 			await mount();
-			expect(await withCaptureRedraw(panel, press)).toEqual([]);
+			const errors = await withCaptureRedraw(panel, press);
+			const focusWakes = mode === 'SSR' && press === enterOnLink;
+			expect(
+				errors.filter((message) => !(focusWakes && replacedWhileWaking.test(message))),
+			).toEqual([]);
 			expect(opened()).toBe('0');
 			const like = document.querySelector<HTMLElement>('[data-like]')!;
 			await userEvent.click(like);
