@@ -1,0 +1,14 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"runtimeModules",
+				"web/fns/submit-once"
+			],
+			"set": 782,
+			"reason": "new module, loaded only with an async onSubmit handler: drops a repeat pressed before the form's hold has loaded",
+			"date": "2026-12-26"
+		}
+	]
+}
