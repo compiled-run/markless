@@ -105,3 +105,22 @@ export function Rows() @{
 		const decide = new Function(item, 'all', `return (${branch.armIndexSource});`);
 		expect([decide({ id: 1, open: true }, true), decide({ id: 1, open: false }, true)]).toEqual(arms);
 	});
+
+test('only a chain inside another branch may show nothing for want of an answer', async () => {
+	const chain = '@if (count > 2) { <b>many</b> } @else if (count > 1) { <b>two</b> } @else { <b>few</b> }';
+	const result = await compile(`import { state } from '@markless/core';
+export function Panel() @{
+	let shown = state(true);
+	let count = state(1);
+	<main onClick={() => { shown = !shown; count++; }}>
+		${chain}
+		@if (shown) { <section>${chain}</section> }
+	</main>
+}
+`);
+	const empty = (inside: boolean) =>
+		result.renderData.branches
+			.filter((branch) => branch.armTests && Boolean(result.semanticGraph.branchSites.find((site) => site.id === branch.branchSiteId)?.insideArm) === inside)
+			.map((branch) => branch.declaredEmptyArms);
+	expect([empty(false), empty(true)]).toEqual([[undefined], [[-1]]]);
+});

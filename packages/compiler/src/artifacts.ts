@@ -1377,6 +1377,8 @@ export type SemanticBranchSite = {
 	readonly armTestExpressions?: ReadonlyArray<SemanticExpression | null>;
 	// An `@else if` chain or a non-literal-case `@switch` answers its arm index here, evaluated in place of `testSource`.
 	readonly armIndexSource?: string;
+	/** An `@else if` chain inside another branch's arm: its index has no answer while that arm is off. */
+	readonly insideArm?: true;
 	// The test reads an enclosing row's item, whose name shadows a graph binding.
 	readonly testReadsRowItem?: true;
 	// The innermost keyed @for whose row holds the site: each row takes its own arm.
