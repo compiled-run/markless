@@ -91,8 +91,11 @@ const dragCamper = async (page: Page, by: { readonly x: number; readonly y: numb
 };
 const keys = async (page: Page, selector: string, ...pressed: string[]) => {
 	const target = await listening(page,selector);
-	await target.scrollIntoViewIfNeeded();
-	await target.focus();
+	// In one step: a list may replace the control while the box waits for it to hold still.
+	await target.evaluate((element) => {
+		element.scrollIntoView({ behavior: 'instant', block: 'center' });
+		(element as HTMLElement | SVGElement).focus({ preventScroll: true });
+	});
 	for (const key of pressed) await page.keyboard.press(key);
 };
 const setWireframe = async (page: Page, on: boolean) => {

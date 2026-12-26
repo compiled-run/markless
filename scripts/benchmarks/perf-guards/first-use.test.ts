@@ -38,6 +38,23 @@ below.addEventListener('click', () => import('/on-press.js'));
 </script>
 </body></html>`;
 
+// A control something covers until the page is scrolled once more; that second scroll loads code.
+const COVERED_PAGE = `<!doctype html><html><body>
+<div style="height: 5000px"></div>
+<button id="below" type="button">below</button>
+<div id="cover" style="position: fixed; inset: 0"></div>
+<div style="height: 5000px"></div>
+<script type="module">
+let scrolls = 0;
+addEventListener('scroll', () => {
+	if (++scrolls !== 2) return;
+	document.getElementById('cover').remove();
+	import('/on-screen.js');
+});
+document.getElementById('below').addEventListener('click', () => (document.title = 'pressed'));
+</script>
+</body></html>`;
+
 // Idle periods that only ask for the next one, for longer than the guard waits for a request, before one fetches code.
 const CHAINED_PAGE = `<!doctype html><html><body>
 <script type="module">
@@ -73,6 +90,10 @@ beforeAll(async () => {
 		if (request.url === '/scrolled') {
 			response.setHeader('content-type', 'text/html');
 			return response.end(SCROLLED_PAGE);
+		}
+		if (request.url === '/covered') {
+			response.setHeader('content-type', 'text/html');
+			return response.end(COVERED_PAGE);
 		}
 		if (request.url === '/chained') {
 			response.setHeader('content-type', 'text/html');
@@ -120,6 +141,12 @@ test('what scrolling to a control fetches is counted apart from what pressing it
 	const paths = (urls: string[]) => urls.map((url) => new URL(url).pathname);
 	expect(paths(control.scrollJs)).toEqual(['/on-screen.js']);
 	expect(paths(control.inputJs)).toEqual(['/on-press.js']);
+}, 60_000);
+
+test('scrolling again to reach a covered control is counted as the scroll, not the press', async () => {
+	const [control] = (await firstUseSweep(browser, `${origin}/covered`)).controls;
+	const paths = (urls: string[]) => urls.map((url) => new URL(url).pathname);
+	expect({ scroll: paths(control.scrollJs), input: paths(control.inputJs), error: control.inputError }).toEqual({ scroll: ['/on-screen.js'], input: [], error: null });
 }, 60_000);
 
 test('a page counts as idle only once the work its idle periods start has finished', async () => {

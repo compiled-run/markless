@@ -25,6 +25,32 @@
 			},
 			"reason": "first record of what scrolling to this page's controls downloads, which the press check used to count as the press",
 			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs / scroll"
+			],
+			"set": {
+				"jsGzipBytes": 749604
+			},
+			"reason": "first record of what scrolling to this page's controls downloads, which the press check used to count as the press",
+			"date": "2026-12-26"
+		},
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"linux-x64",
+				"docs /concepts/state scroll"
+			],
+			"set": {
+				"jsGzipBytes": 993587
+			},
+			"reason": "first record of what scrolling to this page's controls downloads, which the press check used to count as the press",
+			"date": "2026-12-26"
 		}
 	]
 }

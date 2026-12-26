@@ -271,6 +271,32 @@ export async function waitForExpect(page, predicates, timeout = 10000) {
 	});
 }
 
+/** Where a press on the element lands: the middle of what the window shows of it, and what lies on top there. */
+function pressPlace(element) {
+	const box = [...element.getClientRects()].find(({ width, height }) => width * height > 0.99) ?? element.getBoundingClientRect();
+	const middle = (from, to, end) => (Math.max(from, 0) + Math.min(to, end)) / 2;
+	const x = middle(box.left, box.right, innerWidth);
+	const y = middle(box.top, box.bottom, innerHeight);
+	const hit = document.elementFromPoint(x, y);
+	return { x, y, onTop: element.contains(hit) || hit?.closest('label')?.control === element ? null : (hit?.outerHTML.slice(0, 80) ?? 'nothing') };
+}
+
+/**
+ * Scrolls until a press can reach the control, and sends it nothing: Playwright's click would scroll again when its
+ * first try misses, and its trial click still reaches a listener the page put on the window first.
+ */
+async function reachControl(page, control, timeout = 5000) {
+	const el = page.locator(CONTROL_SELECTOR).nth(control.ordinal);
+	await el.scrollIntoViewIfNeeded({ timeout }).catch(() => {});
+	for (const block of ['end', 'center', 'start']) {
+		if ((await el.evaluate(pressPlace, undefined, { timeout })).onTop === null) return;
+		await el.evaluate(async (element, block) => {
+			element.scrollIntoView({ block, behavior: 'instant' });
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+		}, block);
+	}
+}
+
 /**
  * Uses one control the way a reader first would: click it, type one character into text fields, and
  * pick another option in a select (whose native popup takes no page clicks).
@@ -283,7 +309,10 @@ export async function useControl(page, control, timeout = 5000) {
 		await el.selectOption(values.find((value) => value !== current) ?? current, { timeout });
 		return;
 	}
-	await el.click({ timeout });
+	// By mouse, not by locator: this press must not scroll the page.
+	const { x, y, onTop } = await el.evaluate(pressPlace, undefined, { timeout });
+	if (onTop !== null) throw new Error(`a press lands on ${onTop} instead`);
+	await page.mouse.click(x, y);
 	if (control.kind === 'type') await page.keyboard.type('a');
 }
 
@@ -328,11 +357,7 @@ async function firstUse(browser, url, control, { coverage, settleMs }) {
 			return { ...control, missing: true, scrollJs: [], inputJs: [], errors: [...visit.state.errors] };
 		await visit.idle();
 		visit.state.phase = 'scroll';
-		await visit.page
-			.locator(CONTROL_SELECTOR)
-			.nth(current.ordinal)
-			.scrollIntoViewIfNeeded({ timeout: 5000 })
-			.catch(() => {});
+		await reachControl(visit.page, current).catch(() => {});
 		await visit.idle();
 		// What came on screen may have added controls above this one.
 		const shown = (await distinctControls(visit.page)).find((c) => c.key === control.key) ?? current;
