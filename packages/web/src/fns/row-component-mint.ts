@@ -51,8 +51,8 @@ import {
 	PROTOCOL_PAGE_SPACE_ID_PREFIXES,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 	protocolBoundSymbolBase,
-} from '../../../serializer/src/protocol-constants.ts';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol-prop-prefix.ts';
+} from '../../../serializer/src/protocol/constants.ts';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol/prop-prefix.ts';
 import type {
 	ElementHandleRegistry,
 	ResumeArmRegistration,
@@ -1781,7 +1781,7 @@ let valueDecoderPromise:
 	| Promise<typeof import('../../../serializer/src/value-decode-client.ts')>
 	| undefined;
 async function deserializeGraphValue(payload: SerializedGraphPayload): Promise<unknown> {
-	valueDecoderPromise ??= import('../../../serializer/src/value-decode-client-lazy.ts');
+	valueDecoderPromise ??= import('../../../serializer/src/value/decode-client-lazy.ts');
 	return (await valueDecoderPromise).deserializeGraphValueForClient(payload);
 }
 

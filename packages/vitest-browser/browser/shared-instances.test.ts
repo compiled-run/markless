@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import { PROTOCOL_SHARED_INSTANCES_PROPERTY } from '../../serializer/src/protocol-shared-instances.ts';
-import type { ProtocolSharedInstances } from '../../serializer/src/protocol-shared-instances.ts';
+import { PROTOCOL_SHARED_INSTANCES_PROPERTY } from '../../serializer/src/protocol/shared-instances.ts';
+import type { ProtocolSharedInstances } from '../../serializer/src/protocol/shared-instances.ts';
 import { ChoicePanel } from './shared-instances/choice.tsui';
 import { ChoiceReader } from './shared-instances/choice-reader.tsui';
 import { OwnChoicePanel } from './shared-instances/own-choice.tsui';

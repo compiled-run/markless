@@ -49,9 +49,9 @@ import {
 import {
 	createCompiledRecordTable,
 	type CompiledRecordTable,
-} from '../../../../serializer/src/protocol-compiled-records-encode.ts';
-import type { CompiledRecordSource } from '../../../../serializer/src/protocol-compiled-records.ts';
-import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol-shared-instances.ts';
+} from '../../../../serializer/src/records/compiled-encode.ts';
+import type { CompiledRecordSource } from '../../../../serializer/src/records/compiled.ts';
+import { hasLiveSharedDefinitions } from '../../../../serializer/src/protocol/shared-instances.ts';
 import {
 	installKeepParts,
 	PROTOCOL_KEEP_ATTRIBUTE,

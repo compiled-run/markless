@@ -5,7 +5,7 @@ import {
 	createProtocolStatePayload,
 	renderPayloadScripts,
 } from '@markless/serializer';
-import { decodePayloadScripts } from '../../serializer/src/protocol-client-storage.ts';
+import { decodePayloadScripts } from '../../serializer/src/protocol/client-storage.ts';
 import { resumePrerenderTriggerGroup } from '../src/fns/prerender-trigger-resume.ts';
 import { marklessRowComponentMint } from '../src/fns/row-component-mint.ts';
 import { wireKeyedRepeats } from '../src/resume-keyed-repeats.ts';
