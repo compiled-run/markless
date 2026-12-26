@@ -1,7 +1,7 @@
 type MarkupHolder = { readonly firstChild?: unknown; readonly childNodes?: ArrayLike<unknown> };
 type MarkupTemplate = { innerHTML: string; readonly content?: MarkupHolder | null };
 
-export type MarkupParent = { readonly localName?: string } | null;
+export type MarkupParent = { readonly nodeType?: number; readonly localName?: string } | null;
 
 // A detached <template> parses HTML, so markup bound for an <svg> is parsed inside one: its elements and xlink:/xml: attributes land in their namespaces.
 export function markupNodes<Node>(

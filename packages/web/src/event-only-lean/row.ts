@@ -32,7 +32,7 @@ declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
 
 export async function resumeScalarRowEventFromPayloadDocument(
 	input: ResumeEventOnlyFromPayloadDocumentInput,
-): Promise<EventOnlyResumeContainer> {
+): Promise<EventOnlyResumeContainer | undefined> {
 	// A wake carries no event at all - `0`, the shape the self-wake and the
 	// overlay primer both send. There is no row to match and nothing to run, so
 	// the only thing asked for is that the runtime start.
@@ -116,7 +116,7 @@ export async function resumeScalarRowEventFromPayloadDocument(
 	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 		await import('../debug-channel.ts')
 			.then((debug) =>
-				debug.__marklessDebugStartContainer(input.root as unknown as Element, 'ssr-lean'),
+				debug.__marklessDebugStartContainer(input.root, 'ssr-lean'),
 			)
 			.catch(() => {});
 	return {
@@ -140,7 +140,7 @@ export async function resumeScalarRowEventFromPayloadDocument(
 			if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
 				void import('../debug-channel.ts')
 					.then((debug) =>
-						debug.__marklessDebugDisposeContainer(input.root as unknown as Element),
+						debug.__marklessDebugDisposeContainer(input.root),
 					)
 					.catch(() => {});
 		},

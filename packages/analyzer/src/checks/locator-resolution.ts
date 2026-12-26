@@ -1,3 +1,4 @@
+import type { ProtocolViewPayload } from '../../../serializer/src/protocol.ts';
 import type { AnalyzerCanonicalInvariantResult } from '../contracts.ts';
 
 export type LocatorKind =
@@ -8,6 +9,10 @@ export type LocatorKind =
 	| 'behavior-host'
 	| 'element-handle';
 
+type AnchoredRecord = Pick<
+	NonNullable<ProtocolViewPayload['branches' | 'asyncBoundaries']>[number],
+	'id' | 'startAnchor' | 'endAnchor'
+>;
 type LocatorIdentity = { readonly id: string; readonly kind: LocatorKind };
 export type LocatorPlan = LocatorIdentity &
 	(
@@ -42,12 +47,12 @@ export interface LocatorResolutionEvaluation {
 	};
 }
 
-export function locatorPlansFromView(view: Record<string, any>): {
+export function locatorPlansFromView(view: Partial<ProtocolViewPayload>): {
 	readonly plans: LocatorPlan[];
 	readonly skipped: { readonly kind: string; readonly reason: string }[];
 } {
 	const plans: LocatorPlan[] = [];
-	const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
+	const list = <T>(value: ReadonlyArray<T> | undefined): ReadonlyArray<T> => (Array.isArray(value) ? value : []);
 	for (const locator of list(view.locators))
 		plans.push({
 			id: locator.hostNodeId,
@@ -83,7 +88,7 @@ export function locatorPlansFromView(view: Record<string, any>): {
 		['branch', view.branches],
 		['async', view.asyncBoundaries],
 	] as const)
-		for (const record of list(records))
+		for (const record of list<AnchoredRecord>(records))
 			for (const name of ['startAnchor', 'endAnchor'] as const)
 				if (typeof record[name]?.index === 'number')
 					plans.push({

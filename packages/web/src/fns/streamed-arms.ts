@@ -5,6 +5,7 @@ import type {
 	ProtocolViewPayload,
 } from '@markless/serializer/protocol';
 import type { SerializedGraphPayload } from '../../../serializer/src/value-decode-client.ts';
+import type { DerivedReconcileInternals } from '@markless/runtime/graph-reconcile';
 import { decodeProtocolPayloadLists } from '@markless/serializer/record-templates';
 import { derivedReconcilePlane, installDerivedReconcilePlane } from '../reconcile-plane-slot.ts';
 import { PROTOCOL_STREAM_OPEN_PROPERTY } from '../../../serializer/src/protocol/stream-open.ts';
@@ -41,25 +42,9 @@ type StreamedArm = {
 	readonly state: StateDelta | null;
 };
 
-type GraphSubscription = {
-	readonly graphNodeId: string;
-	readonly path?: ReadonlyArray<string>;
-	run: (value: unknown) => unknown;
-};
-
-type Internals = {
-	readonly cells: ReadonlyMap<string, unknown>;
-	addSubscription: (subscription: GraphSubscription) => void;
-	readonly dirtyPaths: Array<{
-		readonly graphNodeId: string;
-		readonly path: ReadonlyArray<string>;
-	}>;
-	readonly computedNodes: ReadonlyMap<
-		string,
-		{ readonly dependencies?: ReadonlyArray<{ readonly graphNodeId: string }> }
-	>;
-	readonly scheduleFlush: () => void;
-};
+type GraphSubscription = Parameters<DerivedReconcileInternals['addSubscription']>[0];
+// Adoption puts its own `run` in place of the subscription's.
+type ReplaceableSubscription = Omit<GraphSubscription, 'run'> & { run: GraphSubscription['run'] };
 
 const ARM_RECORDS = 'script[type="markless/arm"]';
 const STATE_PATCH = 'script[type="markless/state-patch"]';
@@ -173,7 +158,7 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 	else if (streaming) document.addEventListener('DOMContentLoaded', closed, { once: true });
 	else closed();
 
-	let internals: Internals | undefined;
+	let internals: DerivedReconcileInternals | undefined;
 	// Subscriptions that read a written cell are dirtied as they register.
 	let refreshing = servedStale;
 	// While a streamed arm registers, its other bindings would only repeat the streamed HTML.
@@ -191,9 +176,9 @@ export function marklessStreamedArms<Load extends SymbolLoader>(
 	if (inner)
 		installDerivedReconcilePlane((captured) => {
 			installDerivedReconcilePlane(inner);
-			const graph = (internals = captured as unknown as Internals);
+			const graph = (internals = captured);
 			const add = graph.addSubscription;
-			graph.addSubscription = (subscription) => {
+			graph.addSubscription = (subscription: ReplaceableSubscription) => {
 				if (adopting) {
 					const run = subscription.run;
 					subscription.run = (value) =>

@@ -151,7 +151,7 @@ export function installOverlayBehavior(root: Element | Document): (() => void) |
 	(root as OverlayInstalledRoot).__marklessOverlayInstalled = true;
 	if (!root.querySelector?.(OVERLAY_SELECTOR)) return undefined;
 	const observerFactory = (
-		globalThis as unknown as { readonly MutationObserver?: typeof MutationObserver }
+		globalThis as Partial<Pick<typeof globalThis, 'MutationObserver'>>
 	).MutationObserver;
 	if (!observerFactory) return undefined;
 

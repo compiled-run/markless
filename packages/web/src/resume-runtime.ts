@@ -1,7 +1,7 @@
 import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalResult } from '@markless/runtime';
 import type { ProtocolStatePayload } from '@markless/serializer';
-import type { ArmCommitUpdate, ArmRegistrationDeps } from './resume-commit-arm.ts';
+import type { ArmCommitUpdate, ArmRegistrationDeps, ArmRegistrationRecords } from './resume-commit-arm.ts';
 import type {
 	ArmRegisteringRoot,
 	ResumeArmRange,
@@ -51,7 +51,7 @@ export function createResumeRuntime(
 		debugModule: typeof import('./debug-channel.ts') | undefined;
 	const debugRoot =
 		typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__
-			? new WeakRef(input.root as unknown as Element)
+			? new WeakRef(input.root)
 			: undefined;
 	const debugReady = debugRoot
 		? import('./debug-channel.ts')
@@ -339,7 +339,7 @@ export function createResumeRuntime(
 		return () => (phase === 2 ? Promise.resolve() : commit(boundary, update));
 	}
 	async function armRegistrationDeps(
-		records: ArmCommitUpdate['armRecords'],
+		records: ArmRegistrationRecords,
 		servedBehaviors?: string[],
 	): Promise<ArmRegistrationDeps> {
 		const eventWiring = await getEvents();
@@ -441,7 +441,7 @@ export function createResumeRuntime(
 				if (root && debugModule)
 					debugModule.__marklessDebugInvalidateElement(
 						root,
-						element as unknown as Element,
+						element,
 					);
 			}
 			elementsByHostId.delete(hostNodeId);

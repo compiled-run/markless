@@ -121,7 +121,7 @@ function mintArm(
 	if (!arm) return [];
 	const host = parent.ownerDocument as MintingDocument,
 		nodes = markupNodes<ResumeDomNode>(host.createElement!('template'), arm.html, parent as MarkupParent),
-		holder = (nodes[0] as { readonly parentNode?: ResumeDomNode | null } | undefined)?.parentNode;
+		holder = nodes[0]?.parentNode;
 	const texts = arm.textSlots ?? [],
 		attributes = arm.attributeSlots ?? [],
 		anchors = texts.map((slot) => nodeAtPath(nodes, slot.path) as ReplaceableNode | undefined),
@@ -130,7 +130,7 @@ function mintArm(
 		throw new Error(`MARKLESS_REPEAT_ROW_MINT_EMPTY: ${branch.branchId} arm ${String(values[0])}`);
 	for (const [at, slot] of attributes.entries())
 		writeAttribute(
-			hosts[at] as AttributableNode & Record<string, unknown>,
+			hosts[at] as AttributableNode,
 			slot.name,
 			values[1 + texts.length + at],
 			hosts[at]!.getAttribute?.(slot.name),
@@ -163,7 +163,7 @@ function slotWrites(
 		const value = after[at];
 		if (Object.is(value, before[at])) continue;
 		const [address, source] = targets[at - from] ?? [];
-		const element = address && (marklessElementAt(holder, address) as (AttributableNode & Record<string, unknown>) | undefined);
+		const element = address && (marklessElementAt(holder, address) as AttributableNode | undefined);
 		if (!element) return;
 		if (at - from < texts) {
 			if (Array.from(element.childNodes ?? []).some((kid, index) => index || kid.nodeType !== 3))
@@ -198,8 +198,8 @@ function slotTargets(owner: Template | Arm, sample: ResumeDomNode): ReadonlyArra
 }
 
 function parse(html: string, sample: ResumeDomNode): ReadonlyArray<ResumeDomNode> {
-	const host = (sample as ResumeDomElement).ownerDocument!.createElement!('template');
-	return markupNodes<ResumeDomNode>(host, html, (sample as { readonly parentNode?: MarkupParent }).parentNode);
+	const host = sample.ownerDocument!.createElement!('template');
+	return markupNodes<ResumeDomNode>(host, html, sample.parentNode);
 }
 
 function markerBlocks(owner: Template | Arm, nodes: ReadonlyArray<ResumeDomNode>): ReadonlySet<ResumeDomNode> {

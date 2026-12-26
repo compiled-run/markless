@@ -4,6 +4,7 @@ import {
 	PROTOCOL_EVENT_ACTION_KIND,
 	PROTOCOL_SHARED_SCOPES,
 	STORAGE_PROTOCOL_VERSION,
+	type ProtocolAsyncBoundaryArm,
 	type ProtocolEventActionKind,
 	type ProtocolStatePayload,
 	type ProtocolViewPayload,
@@ -341,7 +342,7 @@ function assertNullableStringField(
 }
 
 function assertAsyncBoundaryArm(value: unknown, context: string): void {
-	if (!Object.values(ASYNC_BOUNDARY_ARM).includes(value as never)) {
+	if (!Object.values(ASYNC_BOUNDARY_ARM).includes(value as ProtocolAsyncBoundaryArm)) {
 		throw invalidPayloadShapeError(
 			contextPayloadType(context),
 			`Invalid ${context}: expected initiallyServedArm to name a protocol async boundary arm.`,

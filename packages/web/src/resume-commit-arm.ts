@@ -53,6 +53,8 @@ export type ArmCommitUpdate = {
 	readonly painted?: PaintSnapshot;
 };
 
+/** The records of an arm that decide what its registration loads first. */
+export type ArmRegistrationRecords = Pick<ResumeArmRecordSet, 'events' | 'behaviors' | 'branches'>;
 export type ArmRegistrationDeps = Parameters<typeof createArmCommitter>[0];
 
 type CommitParent = {
@@ -95,7 +97,7 @@ type CapturedFocusScroll = {
 export function createArmCommitter(
 	deps: {
 		readonly root: ResumeDomElement;
-		readonly renderHtml?: (html: string, parent?: ResumeDomNode | null) => ReadonlyArray<ResumeDomNode>;
+		readonly renderHtml?: (html: string, parent?: ParentNode | null) => ReadonlyArray<ResumeDomNode>;
 		readonly elementsByHostId: Map<string, ResumeDomElement>;
 		readonly disposedHosts: Set<string>;
 		readonly disposeHost: (hostNodeId: string, options?: { readonly ignoreFutureEvents?: boolean }) => void;
@@ -151,7 +153,7 @@ export function createArmCommitter(
 			update.nodes ??
 			deps.renderHtml!(
 				update.html!,
-				(boundary.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
+				boundary.startAnchor.parentNode,
 			);
 		const outgoing = elementsBetweenAnchors(
 			deps.root,

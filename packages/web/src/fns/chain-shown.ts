@@ -5,7 +5,6 @@ import type {
 	ResumeDomElement,
 	ResumePreparedCore,
 	ResumeRuntimeInput,
-	ResumeSymbolContext,
 } from '../resume-types.ts';
 import { asyncPlanes } from '../reconcile-plane-slot.ts';
 
@@ -52,7 +51,7 @@ export function keepChainMatched(
 				getElementHandle: input.elementHandles.get,
 				domUpdate,
 				value,
-			} as unknown as ResumeSymbolContext)) as DomJournalResult | void;
+			})) as DomJournalResult | void;
 			if (painted) entries.push(...(Array.isArray(painted) ? painted : [painted as DomJournalEntry]));
 		}
 		return entries;

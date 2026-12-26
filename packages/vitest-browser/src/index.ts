@@ -231,7 +231,7 @@ export function renderServerHTML(
 
 	const mounted: MountedContainer = {
 		container: container as BrowserRenderElement,
-		document: document as unknown as BrowserRenderDocument,
+		document: document as BrowserRenderDocument,
 		removeOnCleanup: options.container === undefined,
 	};
 	mountedContainers.set(mounted.container, mounted);
@@ -280,7 +280,9 @@ export async function cleanup(): Promise<void> {
 	}
 	// The next test starts as a freshly loaded document would: no live shared() instances.
 	if (typeof document !== 'undefined')
-		delete (document as unknown as Record<string, unknown>)[PROTOCOL_SHARED_INSTANCES_PROPERTY];
+		delete (document as Document & { [PROTOCOL_SHARED_INSTANCES_PROPERTY]?: unknown })[
+			PROTOCOL_SHARED_INSTANCES_PROPERTY
+		];
 }
 
 function setupContainer(options: BrowserRenderOptions): MountedContainer & {
@@ -344,7 +346,7 @@ function destroyContainer(mounted: MountedContainer): void {
 }
 
 function serverRuntimeRoots(container: BrowserRenderElement): HTMLElement[] {
-	const root = container as unknown as HTMLElement;
+	const root = container as HTMLElement;
 	const roots =
 		typeof root.querySelectorAll === 'function'
 			? Array.from(root.querySelectorAll<HTMLElement>('[data-async-container]'))
@@ -357,7 +359,7 @@ function serverRuntimeRoots(container: BrowserRenderElement): HTMLElement[] {
 
 function globalDocument(): BrowserRenderDocument {
 	if (typeof document !== 'undefined') {
-		return document as unknown as BrowserRenderDocument;
+		return document as BrowserRenderDocument;
 	}
 
 	throw new Error(

@@ -2,6 +2,7 @@ import {
 	resumeFromPayloadDocument,
 	type ResumePayloadDocumentInput,
 } from '@markless/core/web/resume';
+import type { ResumeDomEvent } from '@markless/web';
 // The router's own island symbol router, not a copy: it is what applies the
 // instance-path scoping behind a `m<n>:` prefix. Reached by path because
 // @markless/router is not a dependency of this test-only package, the same way
@@ -50,7 +51,7 @@ export function composeIslandRenderData(
 						surface: islandSurface,
 					})),
 				),
-		)) as never;
+		)) as ReturnType<NonNullable<ResumePayloadDocumentInput['renderData']>>;
 }
 
 type MarklessRosterResumeHost = {
@@ -63,7 +64,7 @@ type MarklessOverlayHost = {
 
 type IslandResumeInput = {
 	readonly root: Element & { __asyncResumeRuntimeStarted?: boolean };
-	readonly event: Event | 0;
+	readonly event: ResumeDomEvent | 0;
 	/** The record the inline resumer matched on its walk; null for its broad sweep. */
 	readonly eventRecord?: unknown;
 	readonly syncPolicyAlreadyApplied?: boolean;
@@ -98,8 +99,8 @@ export function createIslandResumeContainerEvent(
 				: undefined;
 		input.root.__asyncResumeRuntimeStarted = true;
 		const { runtime } = await resumeFromPayloadDocument({
-			document: input.root as never,
-			root: input.root as never,
+			document: input.root,
+			root: input.root as ResumePayloadDocumentInput['root'],
 			loadSymbol,
 			renderData,
 		});
@@ -107,7 +108,7 @@ export function createIslandResumeContainerEvent(
 		// the same way the router's emitted resume entry passes it through.
 		// Record-less forwards are the inline resumer's broad sweep and pass through;
 		// a forward that named a record and matches nothing is the refusal's case.
-		await runtime.dispatch(input.event as never, {
+		await runtime.dispatch(input.event as ResumeDomEvent, {
 			syncPolicyAlreadyApplied: input.syncPolicyAlreadyApplied === true,
 			propagationStopped: input.propagationStopped === true,
 			ignoreUnmatched: input.eventRecord == null,

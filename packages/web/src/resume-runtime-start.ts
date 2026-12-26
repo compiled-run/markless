@@ -72,7 +72,7 @@ function hiddenBoundElements(
 	for (const update of view.domUpdates) {
 		if (update.target?.kind !== 'attribute' || update.target.name !== 'hidden') continue;
 		const element = elementsByHostId.get(update.hostNodeId);
-		if (element) bound.push(element as unknown as Element);
+		if (element) bound.push(element);
 	}
 	return bound;
 }
@@ -337,9 +337,9 @@ export async function startResumeRuntime(input: {
 		// The installer's own gate is the mark query; this scan is behind the same
 		// `undefined` an app with no `overlay` demand already answers, so a page
 		// without elevation walks no records.
-		(runtimeInput.root as unknown as OverlayHiddenBoundRoot).__marklessOverlayHiddenBound =
+		(runtimeInput.root as ResumeDomElement & OverlayHiddenBoundRoot).__marklessOverlayHiddenBound =
 			hiddenBoundElements(runtimeInput.view, prepared.elementsByHostId);
-		const overlayTeardown = await installOverlay(runtimeInput.root as unknown as Element);
+		const overlayTeardown = await installOverlay(runtimeInput.root);
 		if (overlayTeardown) storeContainerSubscription(overlayTeardown);
 	}
 	// Container capture listeners see every DOM event of a registered type,

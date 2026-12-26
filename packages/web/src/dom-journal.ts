@@ -117,7 +117,7 @@ export function applyDomJournalEntries(
 		}
 
 		if (entry.type === 'setProp') {
-			if (!marklessControlWriteHeld(target, entry)) (target as unknown as Record<string, unknown>)[entry.name] = entry.value;
+			if (!marklessControlWriteHeld(target, entry)) (target as typeof target & Record<string, unknown>)[entry.name] = entry.value;
 			continue;
 		}
 

@@ -28,7 +28,7 @@ export async function renderCanonicalClientOutput(
 	target: RenderTarget,
 	elementIdScope: string = elementIdScopeFor(target),
 ): Promise<CsrRenderOutput> {
-	const ownerDocument = (target as { readonly ownerDocument?: Document }).ownerDocument ??
+	const ownerDocument = target.ownerDocument ??
 		(typeof document === 'undefined' ? undefined : document);
 	if (!ownerDocument) {
 		throw new TypeError('Canonical client rendering requires a DOM document.');
@@ -82,11 +82,11 @@ function clientOutputFromHtml(
 			: template.content;
 	if (!root) throw new Error('MARKLESS_CANONICAL_CLIENT_ROOT_MISSING');
 	return {
-		root: root as unknown as ResumeDomElement,
+		root: root as ResumeDomElement,
 		...records,
 		liveHostNodes: records.view
 			? materializeDomLocators(
-					root as unknown as ResumeDomElement,
+					root as ResumeDomElement,
 					records.view.locators,
 				)
 			: undefined,

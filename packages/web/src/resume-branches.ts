@@ -2,7 +2,9 @@ import type { DomJournalEntry, DomJournalResult, RuntimeGraph } from '@markless/
 import { loadRangeJournal } from './dom-journal-load.ts';
 import { marklessElementAt, pageCommentCensus } from './resume-anchor-census.ts';
 import { composedArmRecordQualifier } from './resume-handle-qualifier.ts';
+import type { ArmCommitUpdate, ArmRegistrationDeps, ArmRegistrationRecords } from './resume-commit-arm.ts';
 import type {
+	ResumeArmRecordSet,
 	ResumeBehaviorRecord,
 	ResumeBranchRecord,
 	ResumeBranchUpdate,
@@ -10,6 +12,8 @@ import type {
 	ResumeDomElement,
 	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
+	ResumePreparedCore,
+	ResumeRuntimeInput,
 	ResumeViewRecord,
 } from './resume-types.ts';
 
@@ -17,13 +21,51 @@ import type {
 declare const __MARKLESS_ARM_WIDGETS__: boolean;
 
 type Hosted<T> = T & { readonly hostPath: ReadonlyArray<number> };
+type HostedDomUpdate = Hosted<ResumeViewRecord['domUpdates'][number]>;
 type RegisteredResumeBranch = ResumeBranchRecord & {
 	readonly armBoundaryId?: string;
 	readonly armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>;
-	readonly armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>;
+	readonly armComputed?: ArmCommitUpdate['computed'];
 };
 
-export function wireBranches(input: any) {
+/** What the runtime hands the branches it wires. */
+export type BranchWiring = Pick<
+	ResumeRuntimeInput,
+	'root' | 'graph' | 'loadSymbol' | 'renderBranchHtml'
+> &
+	Pick<ResumePreparedCore, 'elementsByHostId' | 'elementHandles'> & {
+		readonly view: ResumeViewRecord & {
+			readonly branches?: ReadonlyArray<
+				NonNullable<ResumeViewRecord['branches']>[number] & { readonly armBoundaryId?: string }
+			>;
+		};
+		readonly events: Pick<
+			ReturnType<(typeof import('./resume-events.ts'))['createEventWiring']>,
+			'addEventRecord'
+		>;
+		readonly eventTypes: Set<string>;
+		readonly fileHost: (hostNodeId: string, element: ResumeDomElement) => void;
+		readonly disposeHost: (hostNodeId: string) => void;
+		readonly storeContainerSubscription: (release: () => void) => void;
+		readonly storeHostSubscription: (hostNodeId: string, release: () => void) => void;
+		readonly addBehaviorRecords: ReturnType<
+			(typeof import('./resume-behaviors.ts'))['createBehaviorRuntime']
+		>['addBehaviorRecords'];
+		readonly activateBehaviors: (hostNodeId: string) => Promise<unknown> | undefined;
+		readonly armRegistrationDeps: (records: ArmRegistrationRecords) => Promise<ArmRegistrationDeps>;
+		readonly prepareArmCommit: (
+			branch: ResumeBranchRecord,
+			update: ArmCommitUpdate,
+		) => Promise<() => Promise<void>>;
+		readonly registerServedArmRecords?: (
+			branch: ResumeBranchRecord,
+			armRecords: ResumeArmRecordSet,
+		) => Promise<void>;
+		readonly resettleBoundary?: (boundaryId: string) => Promise<DomJournalResult | void>;
+		readonly holdPendingFlip?: (graphNodeId: string) => boolean;
+	};
+
+export function wireBranches(input: BranchWiring) {
 	const branchesById = new Map<string, ResumeBranchRecord>(),
 		currentArmByBranchId = new Map<string, number>(),
 		startupArmBehaviorHostIds: string[] = [],
@@ -67,7 +109,7 @@ export function wireBranches(input: any) {
 			if (branch && arm !== undefined) announceArm(input.root, branch, arm);
 			if (!branch || arm === undefined || !branch.armRecords?.[arm]) continue;
 			// Preloaded by the flip; evaluate now so the arm's next update needs no import task.
-			for (const { symbolId } of branch.armRecords[arm].domUpdates)
+			for (const { symbolId } of branch.armRecords[arm].domUpdates as ReadonlyArray<HostedDomUpdate>)
 				if (symbolId) void Promise.resolve(input.loadSymbol(symbolId)).catch(() => {});
 			for (const hostNodeId of materializeBranchArmRecords(input, branch, arm))
 				await activate(hostNodeId);
@@ -120,7 +162,7 @@ export function wireBranches(input: any) {
 }
 
 function createBranchRegistration(
-	input: any,
+	input: BranchWiring,
 	state: {
 		readonly branchesById: Map<string, ResumeBranchRecord>;
 		readonly currentArmByBranchId: Map<string, number>;
@@ -175,12 +217,12 @@ function createBranchRegistration(
 						input.graph.write({ graphNodeId: seed.graphNodeId, value: structuredClone(seed.value) });
 			// A computed only the incoming arm reads derives as the arm reads it.
 			await input.graph.settleWriteObservers?.();
-			let update = await symbol(context);
+			let update = (await symbol(context)) as ResumeBranchUpdate | undefined;
 			// One that derives through a promise lands after this read, so the arm reads again.
 			const derived = !update?.armRecords && input.graph.settleWriteObservers?.();
 			if (derived) {
 				await derived;
-				update = await symbol(context);
+				update = (await symbol(context)) as ResumeBranchUpdate | undefined;
 			}
 			if (!isResumeBranchUpdate(update)) return;
 			currentArm = update.arm;
@@ -193,11 +235,11 @@ function createBranchRegistration(
 				const armUpdate = {
 					...(composedArmRecordQualifier()?.branchUpdate?.(branch, update as never, input.graph) ?? update),
 					html,
-				};
+				} as ArmCommitUpdate;
 				const commit = await input.prepareArmCommit(branch, armUpdate);
 				// The @if around this one may have closed while this arm was drawn; a fragment is content still to join the page.
 				return async () => {
-					if (detached(input.root, branch.startAnchor) && (branch.startAnchor as unknown as Node).getRootNode().nodeType !== 11) return;
+					if (detached(input.root, branch.startAnchor) && branch.startAnchor.getRootNode().nodeType !== 11) return;
 					return commit().then(async () => {
 						// A @try arm's own markup records ride the branch, not the re-render.
 						if (branch.armBoundaryId)
@@ -209,7 +251,7 @@ function createBranchRegistration(
 			const fragment = input.renderBranchHtml
 				? input.renderBranchHtml(
 						html,
-						(branch.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
+						branch.startAnchor.parentNode,
 					)
 				: html;
 			// `resolved` means the module found this arm's parts, so empty text is a value.
@@ -278,7 +320,7 @@ function createBranchRegistration(
 					id: `arm-branch-escalation:${record.id}:${testRead.graphNodeId}:${testRead.path.join('.')}`,
 					graphNodeId: testRead.graphNodeId,
 					path: testRead.path,
-					run: () => input.resettleBoundary?.(record.armBoundaryId),
+					run: () => input.resettleBoundary?.(record.armBoundaryId!),
 				}),
 			);
 	}
@@ -290,7 +332,7 @@ function createBranchRegistration(
 		// The lists the arm's record set carries: a streamed arm brings them with it.
 		armLists?: ReadonlyArray<ResumeKeyedRepeatRecord>,
 		// The arm's computed records, which those lists' collections may derive from.
-		armComputed?: ReadonlyArray<{ readonly graphNodeId: string }>,
+		armComputed?: ArmCommitUpdate['computed'],
 	): Promise<string[]> {
 		for (const release of armFlipReleasesByBoundary.get(boundaryId) ?? []) release();
 		armFlipReleasesByBoundary.delete(boundaryId);
@@ -427,7 +469,7 @@ function branchHtmlToString(html: ResumeBranchUpdate['html']): string {
 }
 
 function materializeBranchArmRecords(
-	input: any,
+	input: BranchWiring,
 	branch: ResumeBranchRecord,
 	armIndex: number,
 ): string[] {
@@ -446,9 +488,7 @@ function materializeBranchArmRecords(
 		const host = claim(hostPath);
 		if (host) input.events.addEventRecord(host.element, { ...armEvent, hostNodeId: host.hostNodeId });
 	}
-	for (const update of set.domUpdates as ReadonlyArray<
-		Hosted<ResumeViewRecord['domUpdates'][number]>
-	>) {
+	for (const update of set.domUpdates as ReadonlyArray<HostedDomUpdate>) {
 		if (!update.symbolId) continue;
 		const host = claim(update.hostPath);
 		if (!host) continue;
@@ -494,7 +534,7 @@ function materializeBranchArmRecords(
 
 // Loaded only by a page whose arms hold a list, which its records demand, so a flip fetches nothing.
 function wireArmLists(
-	input: any,
+	input: BranchWiring,
 	branch: ResumeBranchRecord,
 	armIndex: number,
 	// The lists an arm's own commit wired.
@@ -549,10 +589,10 @@ function materializeBranchLocators(
 		// expandBoundaryArmRecords in the owning boundary's own census.
 		const live = isLiveComment(branch.startAnchor) && isLiveComment(branch.endAnchor);
 		const startAnchor = live
-				? (branch.startAnchor as unknown as ResumeDomComment)
+				? branch.startAnchor
 				: comments[branch.startAnchor.index],
 			endAnchor = live
-				? (branch.endAnchor as unknown as ResumeDomComment)
+				? branch.endAnchor
 				: comments[branch.endAnchor.index];
 		if (!startAnchor)
 			throw missingCommentAnchorError(branch.id, 'startAnchor', branch.startAnchor.index);

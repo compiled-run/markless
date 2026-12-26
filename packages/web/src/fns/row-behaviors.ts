@@ -166,20 +166,20 @@ function wireRepeat(wire: Wire, repeat: ResumeKeyedRepeatRecord, host: RowBehavi
 			visibility ??= new IntersectionObserver((entries) => {
 				for (const entry of entries) {
 					if (!entry.isIntersecting) continue;
-					const target = entry.target as unknown as ResumeDomElement;
+					const target = entry.target as ResumeDomElement;
 					visibility!.unobserve(entry.target);
 					for (const each of whenVisible.get(target) ?? []) each();
 					whenVisible.delete(target);
 				}
 			});
 			whenVisible.set(run.host, [...(whenVisible.get(run.host) ?? []), go]);
-			visibility.observe(run.host as unknown as Element);
+			visibility.observe(run.host);
 		}
 	}
 	function stop(run: Run | undefined): void {
 		if (!run || run.gone) return;
 		run.gone = true;
-		if (whenVisible.delete(run.host)) visibility?.unobserve(run.host as unknown as Element);
+		if (whenVisible.delete(run.host)) visibility?.unobserve(run.host);
 		run.returned?.cleanup?.();
 	}
 	function drop(rowRoot: RowRoot, entry: Row): void {

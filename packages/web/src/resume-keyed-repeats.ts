@@ -632,7 +632,7 @@ function censusBlockEnd(census: ResumeDomElement[], at: number): number {
 	return end;
 }
 function censusInsertionSlot(census: ResumeDomElement[], first: ResumeDomNode): number {
-	const parent = (first as ResumeDomElement).parentElement;
+	const parent = (first as ResumeRowRoot).parentElement;
 	if (!parent) return census.length;
 	const nodes = Array.from(parent.childNodes ?? []);
 	for (let index = nodes.indexOf(first); index-- > 0; ) {
@@ -642,7 +642,7 @@ function censusInsertionSlot(census: ResumeDomElement[], first: ResumeDomNode): 
 	const at = census.indexOf(parent);
 	return at >= 0 ? at + 1 : census.length;
 }
-function censusElements(nodes: ReadonlyArray<ResumeDomNode>): ResumeDomElement[] {
+function censusElements(nodes: Iterable<ResumeDomNode>): ResumeDomElement[] {
 	const elements: ResumeDomElement[] = [];
 	for (const node of nodes) {
 		if (node.nodeType === 1) elements.push(node as ResumeDomElement);

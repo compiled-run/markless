@@ -92,7 +92,7 @@ export async function prepareSharedSwap(input: {
 	let decoded: ReturnType<typeof decodePayloadScriptsWithVersion>;
 	try {
 		decoded = decodePayloadScriptsWithVersion(
-			readPayloadScriptsFromDocument(root as unknown as Parameters<typeof readPayloadScriptsFromDocument>[0]),
+			readPayloadScriptsFromDocument(root),
 			true,
 		);
 	} catch {
