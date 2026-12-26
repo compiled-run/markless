@@ -52,7 +52,6 @@ import type {
 // every context built here carries `input.graph`. Dispatch declares that shape
 // for itself rather than re-checking a graph it is holding.
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
-declare const __MARKLESS_BLOCK_CANCELS__: boolean;
 type RowBehaviorsStart = {
 	readonly __marklessStartRowBehaviorsAround?: (element: ResumeDomElement) => Promise<unknown> | undefined;
 };
@@ -992,13 +991,6 @@ export function createEventWiring(input: {
 				collectDispatchPath(event.target, event.type, eventRecords, rowEventRecords, event.bubbles !== false),
 				event,
 			);
-		if ((typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__) && event.target)
-			for (const entry of (input.root as ArmRegisteringRoot).__marklessArmRegistering ?? []) {
-				const policy = entry.holds(event.target) && entry.cancelAt?.(event.target, event.type);
-				if (!policy) continue;
-				marklessControlEditsRead(event);
-				runPolicy?.(policy, input.graph, event);
-			}
 	};
 	return {
 		eventRecords,

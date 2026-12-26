@@ -109,7 +109,7 @@ export default function Home() @{
 // A whole Vite + Rolldown build: up to 3 s at load average 80, and past the 5 s default in the pre-commit unit lane under load.
 const BUILD_TIMEOUT_MS = 30_000;
 
-describe('TSRX Rolldown plugin structure', () => {
+describe('TSUI Rolldown plugin structure', () => {
 	test('client build options allow generated entries to extend the app entry surface', () => {
 		expect(callOptions(marklessClient(), {})).toMatchObject({
 			preserveEntrySignatures: 'allow-extension',
@@ -133,7 +133,6 @@ describe('TSRX Rolldown plugin structure', () => {
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'true',
 					__MARKLESS_UNBUILT_ROWS__: 'true',
 					__MARKLESS_ARM_WIDGETS__: 'true',
-					__MARKLESS_BLOCK_CANCELS__: 'true',
 				},
 			},
 		};
@@ -151,7 +150,6 @@ describe('TSRX Rolldown plugin structure', () => {
 					__MARKLESS_FRESH_SHARED_SEEDS__: 'false',
 					__MARKLESS_UNBUILT_ROWS__: 'false',
 					__MARKLESS_ARM_WIDGETS__: 'false',
-					__MARKLESS_BLOCK_CANCELS__: 'false',
 				},
 			},
 		});
@@ -174,7 +172,7 @@ describe('TSRX Rolldown plugin structure', () => {
 
 	test('transformTsrxModule produces virtual payload, resolver, and symbol modules', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source,
 			runtimeDemandClass: 'plain-ssr',
 		});
@@ -213,7 +211,7 @@ describe('TSRX Rolldown plugin structure', () => {
 		expect(result.virtualModules.map((item) => item.type)).toEqual(
 			expect.arrayContaining(['payload', 'render-data', 'resolver', 'resume', 'symbol']),
 		);
-		expect(result.manifest.source).toBe('/workspace/app/src/App.tsrx');
+		expect(result.manifest.source).toBe('/workspace/app/src/App.tsui');
 		expect(result.manifest.symbols).toContainEqual(
 			expect.objectContaining({
 				kind: 'event-handler',
@@ -230,7 +228,7 @@ describe('TSRX Rolldown plugin structure', () => {
 
 	test('transformTsrxModule emits a server render artifact for default route modules', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/pages/index.tsrx',
+			filename: '/workspace/app/pages/index.tsui',
 			source: defaultRouteSource,
 		});
 
@@ -249,7 +247,7 @@ describe('TSRX Rolldown plugin structure', () => {
 		const results = await Promise.all(
 			['Counter', 'Toggle'].map((name) =>
 				transformTsrxModule({
-					filename: `/workspace/app/src/${name}.tsrx`,
+					filename: `/workspace/app/src/${name}.tsui`,
 					source: source.replace('App', name),
 					environment: 'server',
 				}),
@@ -277,7 +275,7 @@ describe('TSRX Rolldown plugin structure', () => {
 
 	test('transformTsrxModule emits a CSR-only default artifact without a runtime preload hook', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source,
 			environment: 'client',
 		});
@@ -297,7 +295,7 @@ describe('TSRX Rolldown plugin structure', () => {
 
 	test('direct CSR emission stays native when staged wake records are also built', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source,
 			environment: 'client',
 			prerenderRecords: true,
@@ -321,12 +319,12 @@ describe('TSRX Rolldown plugin structure', () => {
 		const directResult = (await callTransform(
 			direct,
 			source,
-			'/workspace/app/src/App.tsrx',
+			'/workspace/app/src/App.tsui',
 		)) as { readonly code: string };
 		const resumedResult = (await callTransform(
 			resumed,
 			source,
-			'/workspace/app/src/App.tsrx',
+			'/workspace/app/src/App.tsui',
 		)) as { readonly code: string };
 
 		expect(directResult.code).toContain('renderCsr: marklessCsrApp');
@@ -335,18 +333,18 @@ describe('TSRX Rolldown plugin structure', () => {
 
 	test('client definitions use canonical render data without the retired CSR producer', async () => {
 		const production = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source: styledSource,
 			environment: 'client',
 		});
 		const prerendered = await transformTsrxModule({
-			filename: '/workspace/app/pages/prerendered.tsrx',
+			filename: '/workspace/app/pages/prerendered.tsui',
 			source: styledSource,
 			environment: 'client',
 			prerenderRecords: true,
 		});
 		const materialized = await transformTsrxModule({
-			filename: '/workspace/app/pages/index.tsrx',
+			filename: '/workspace/app/pages/index.tsui',
 			source: defaultRouteSource,
 			environment: 'client',
 			prerenderRecords: true,
@@ -358,7 +356,7 @@ describe('TSRX Rolldown plugin structure', () => {
 			},
 		});
 		const dev = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source: styledSource,
 			environment: 'client',
 			dev: true,
@@ -382,27 +380,27 @@ describe('TSRX Rolldown plugin structure', () => {
 		const queried = (await callTransform(
 			marklessClient(),
 			styledSource,
-			'/workspace/app/pages/docs.tsrx?markless-route',
+			'/workspace/app/pages/docs.tsui?markless-route',
 			{ emitFile, resolve: resolveImport },
 		)) as { code: string };
 		const ordinary = (await callTransform(
 			marklessClient(),
 			styledSource,
-			'/workspace/app/pages/docs.tsrx',
+			'/workspace/app/pages/docs.tsui',
 			{ resolve: ordinaryResolve },
 		)) as { code: string };
 
 		expect(queried.code).not.toBe(ordinary.code);
-		expect(queried.code).toContain('import("/workspace/app/pages/docs.tsrx?markless-symbols")');
+		expect(queried.code).toContain('import("/workspace/app/pages/docs.tsui?markless-symbols")');
 		expect(queried.code).toContain(
-			'import("/workspace/app/pages/docs.tsrx?markless-render-data")',
+			'import("/workspace/app/pages/docs.tsui?markless-render-data")',
 		);
 		expect(queried.code).toContain('renderData: renderDataModule.marklessPrerenderData');
 		expect(queried.code).toContain('loadSymbol: symbolModule.loadSymbol');
 		expect(queried.code).not.toContain('marklessCompiledApp');
 		expect(ordinary.code).toContain('marklessCompiledApp');
 		expect(emitFile).not.toHaveBeenCalledWith(
-			expect.objectContaining({ id: '/workspace/app/pages/docs.tsrx' }),
+			expect.objectContaining({ id: '/workspace/app/pages/docs.tsui' }),
 		);
 		expect(resolveImport).not.toHaveBeenCalled();
 		expect(ordinaryResolve).not.toHaveBeenCalled();
@@ -410,7 +408,7 @@ describe('TSRX Rolldown plugin structure', () => {
 
 	test('artifact-child-free route builds retain the queried manifest identity', async () => {
 		const root = resolve(import.meta.dirname, '../../router/fixtures/router');
-		const filename = resolve(root, 'pages/harbor.tsrx');
+		const filename = resolve(root, 'pages/harbor.tsui');
 		const queriedId = `${filename}?markless-route`;
 		const output = await viteBuild({
 			configFile: false,
@@ -451,12 +449,12 @@ describe('TSRX Rolldown plugin structure', () => {
 		const demand = readExecutionDemandAsset(String(demandAsset?.source));
 		const demandSources = Object.keys(demand);
 		// Asset keys are root-relative, so the build carries no checkout path.
-		expect(demandSources).toContain('pages/harbor.tsrx?markless-symbols');
-		expect(demandSources).toContain('pages/harbor.tsrx?markless-render-data');
-		expect(demandSources).not.toContain('pages/harbor.tsrx');
+		expect(demandSources).toContain('pages/harbor.tsui?markless-symbols');
+		expect(demandSources).toContain('pages/harbor.tsui?markless-render-data');
+		expect(demandSources).not.toContain('pages/harbor.tsui');
 		// One page's requests share its map; the asset writes it once (it grew 3x per page on ui.shadcn.com).
-		expect(demand['pages/harbor.tsrx?markless-render-data']).toEqual(
-			demand['pages/harbor.tsrx?markless-symbols'],
+		expect(demand['pages/harbor.tsui?markless-render-data']).toEqual(
+			demand['pages/harbor.tsui?markless-symbols'],
 		);
 		const stored = JSON.parse(String(demandAsset?.source)) as { maps: unknown[] };
 		expect(stored.maps.length).toBeLessThan(demandSources.length);
@@ -465,38 +463,38 @@ describe('TSRX Rolldown plugin structure', () => {
 		);
 	}, BUILD_TIMEOUT_MS);
 
-	test('route queries keep composed TSRX children behind the linked facade chain', async () => {
-		const routeSource = `import InteractiveCounter from '../components/InteractiveCounter.tsrx';
+	test('route queries keep composed TSUI children behind the linked facade chain', async () => {
+		const routeSource = `import InteractiveCounter from '../components/InteractiveCounter.tsui';
 export default function Docs() @{ <main><InteractiveCounter /></main> }`;
 		const resolveImport = vi.fn();
 		const ordinaryResolve = vi.fn();
 		const queried = (await callTransform(
 			marklessClient(),
 			routeSource,
-			'/workspace/app/pages/docs.tsrx?markless-route',
+			'/workspace/app/pages/docs.tsui?markless-route',
 			{ resolve: resolveImport },
 		)) as { code: string };
 		const ordinary = (await callTransform(
 			marklessClient(),
 			routeSource,
-			'/workspace/app/pages/docs.tsrx',
+			'/workspace/app/pages/docs.tsui',
 			{ resolve: ordinaryResolve },
 		)) as { code: string };
 
 		expect(queried.code).not.toBe(ordinary.code);
-		expect(queried.code).not.toContain('../components/InteractiveCounter.tsrx');
+		expect(queried.code).not.toContain('../components/InteractiveCounter.tsui');
 		expect(queried.code).toContain(
-			'import("/workspace/app/pages/docs.tsrx?markless-render-data")',
+			'import("/workspace/app/pages/docs.tsui?markless-render-data")',
 		);
-		expect(queried.code).toContain('import("/workspace/app/pages/docs.tsrx?markless-symbols")');
-		expect(ordinary.code).toContain('../components/InteractiveCounter.tsrx');
+		expect(queried.code).toContain('import("/workspace/app/pages/docs.tsui?markless-symbols")');
+		expect(ordinary.code).toContain('../components/InteractiveCounter.tsui');
 		expect(resolveImport).not.toHaveBeenCalled();
 		expect(ordinaryResolve).toHaveBeenCalled();
 	});
 
 	test('production route artifact verifies only claims owned by its emitted symbol facade', async () => {
 		const root = resolve(import.meta.dirname, '../../router/fixtures/router-app');
-		const filename = resolve(root, 'pages/index.tsrx');
+		const filename = resolve(root, 'pages/index.tsui');
 		const queriedId = `${filename}?markless-route`;
 		const output = await viteBuild({
 			configFile: false,
@@ -571,11 +569,11 @@ export default function Docs() @{ <main><InteractiveCounter /></main> }`;
 
 	test('transformTsrxModule scopes browser symbol export names by source file', async () => {
 		const first = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source,
 		});
 		const second = await transformTsrxModule({
-			filename: '/workspace/app/src/Player.tsrx',
+			filename: '/workspace/app/src/Player.tsui',
 			source,
 		});
 		const firstSymbol = first.manifest.symbols[0]!;
@@ -593,9 +591,9 @@ export default function Docs() @{ <main><InteractiveCounter /></main> }`;
 
 	test('transformTsrxModule emits symbol-only client roots for SSR browser symbols', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source: `import { state } from '@markless/core';
-import Child from './Child.tsrx';
+import Child from './Child.tsui';
 export function App() @{
 let count = state(0);
 <main><button onClick={() => count++}>{count}</button><Child count={count} /></main>
@@ -611,7 +609,7 @@ let count = state(0);
 		expect(result.code).toContain('function marklessSsrLoadSymbolRoute(symbolId)');
 		expect(resumeModule?.source).toContain('marklessSsrLoadSymbolRoute'); // composed pages are excluded from specialization (T015g PM); the routed loader wires the full path
 		expect(result.code).not.toContain('function marklessResumeLoadSymbol');
-		expect(result.code).toContain('import("./Child.tsrx?markless-symbols")');
+		expect(result.code).toContain('import("./Child.tsui?markless-symbols")');
 		expect(result.code).not.toContain('import __marklessSsrComponent');
 		expect(result.code).toContain('import("virtual:markless:symbol:');
 		expect(result.code).not.toContain('document.createElement');
@@ -625,9 +623,9 @@ let count = state(0);
 
 	test('transformTsrxModule routes child symbols for full client SSR resume', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source: `import { state } from '@markless/core';
-import Child from './Child.tsrx';
+import Child from './Child.tsui';
 export function App() @{
 let count = state(0);
 <main><button onClick={() => count++}>{count}</button><Child count={count} /></main>
@@ -641,21 +639,21 @@ let count = state(0);
 		expect(resumeModule?.source).toContain('marklessSsrLoadSymbolRoute'); // composed pages are excluded from specialization (T015g PM); the routed loader wires the full path
 		expect(result.code).toContain('const marklessLoadLocalSymbol = loadSymbol;');
 		expect(result.code).toContain('function marklessSsrLoadSymbolRoute(symbolId)');
-		expect(result.code).toContain('import("./Child.tsrx?markless-symbols")');
+		expect(result.code).toContain('import("./Child.tsui?markless-symbols")');
 		expect(result.code).toContain('return marklessLoadLocalSymbol(symbolId);');
 		expect(result.code).not.toContain('@markless/web/fns/csr');
 		expect(result.code).not.toContain('createMarklessCsrChunkRenderer');
 		expect(result.code).toContain('export default marklessCompiledApp;');
 	});
 
-	test('client plugin emits symbol-only output for named symbols TSRX entries', async () => {
+	test('client plugin emits symbol-only output for named symbols TSUI entries', async () => {
 		const plugin = marklessClient({ emitResumeModules: true } as never);
 
 		await callBuildStart(plugin, {
 			cwd: '/workspace/app',
-			input: { index: 'index.html', symbols: 'src/App.tsrx' },
+			input: { index: 'index.html', symbols: 'src/App.tsui' },
 		});
-		const result = (await callTransform(plugin, source, '/workspace/app/src/App.tsrx')) as {
+		const result = (await callTransform(plugin, source, '/workspace/app/src/App.tsui')) as {
 			code: string;
 		};
 
@@ -666,7 +664,7 @@ let count = state(0);
 
 	test('transformTsrxModule emits a server render artifact without direct CSR emit', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source: `import { state } from '@markless/core';
 export function App() @{
 let active = state(true);
@@ -682,7 +680,7 @@ let active = state(true);
 
 	test('transformTsrxModule omits alternate render entry exports', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
 			source,
 		});
 
@@ -693,7 +691,7 @@ let active = state(true);
 
 	test('transformTsrxModule exports a public render component from compiler repeat artifacts', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/Entries.tsrx',
+			filename: '/workspace/app/src/Entries.tsui',
 			source: keyedSource,
 		});
 
@@ -733,7 +731,7 @@ let active = state(true);
 
 	test('transformTsrxModule direct-loads small event symbol sets without a resolver hop', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/EightButtons.tsrx',
+			filename: '/workspace/app/src/EightButtons.tsui',
 			source: manyButtonSource(8),
 		});
 
@@ -751,7 +749,7 @@ let active = state(true);
 
 	test('transformTsrxModule keeps compact resolver loading for larger symbol tables', async () => {
 		const result = await transformTsrxModule({
-			filename: '/workspace/app/src/ManySymbols.tsrx',
+			filename: '/workspace/app/src/ManySymbols.tsui',
 			source: manyButtonSource(9),
 		});
 
@@ -763,15 +761,15 @@ let active = state(true);
 		);
 	});
 
-	test('base plugin transforms TSRX and serves generated virtual modules', async () => {
+	test('base plugin transforms TSUI and serves generated virtual modules', async () => {
 		const plugin = marklessClient({ emitResumeModules: true } as never);
 
 		callBuildStart(plugin, { cwd: '/workspace/app' });
-		const result = (await callTransform(plugin, source, '/workspace/app/src/App.tsrx')) as {
+		const result = (await callTransform(plugin, source, '/workspace/app/src/App.tsui')) as {
 			code: string;
 		};
-		const encoded = encodeURIComponent('/workspace/app/src/App.tsrx');
-		const payloadId = `virtual:markless:payload:${encodeURIComponent(moduleIdFor('/workspace/app/src/App.tsrx', '/workspace/app'))}`;
+		const encoded = encodeURIComponent('/workspace/app/src/App.tsui');
+		const payloadId = `virtual:markless:payload:${encodeURIComponent(moduleIdFor('/workspace/app/src/App.tsui', '/workspace/app'))}`;
 		const resolverId = `virtual:markless:resolver:${encoded}`;
 		const resumeId = `virtual:markless:resume:${encoded}`;
 
@@ -811,7 +809,7 @@ let active = state(true);
 
 	test('base plugin resolves symbol module relative imports from the source module', async () => {
 		const plugin = marklessClient();
-		const filename = '/workspace/app/src/ListControls.tsrx';
+		const filename = '/workspace/app/src/ListControls.tsui';
 		const symbolId = `virtual:markless:symbol:${encodeURIComponent(filename)}:${encodeURIComponent('symbol:0')}`;
 		const resolve = vi.fn(async () => ({ id: '/workspace/app/src/items.ts' }));
 
@@ -830,7 +828,7 @@ let active = state(true);
 		'an aliased import in a %s module resolves from the source module, as tsconfig paths need',
 		async (_, virtualId) => {
 			const plugin = marklessClient();
-			const filename = '/workspace/app/components/list-controls.tsrx';
+			const filename = '/workspace/app/components/list-controls.tsui';
 			const resolve = vi.fn(async (specifier: string, importer?: string) =>
 				specifier === '@/lib/items.ts' && importer === filename
 					? { id: '/workspace/app/lib/items.ts' }
@@ -858,9 +856,9 @@ let active = state(true);
 
 	test('base plugin resolves transformed virtual resume symbol routes from the source module', async () => {
 		const plugin = marklessClient();
-		const filename = '/workspace/app/src/ProgressiveFullTier.tsrx';
+		const filename = '/workspace/app/src/ProgressiveFullTier.tsui';
 		const source = `import { state } from '@markless/core';
-import Child from './progressive-child-panel.tsrx';
+import Child from './progressive-child-panel.tsui';
 export function App() @{
 let count = state(0);
 <main><button onClick={() => count++}>{count}</button><Child count={count} /></main>
@@ -874,27 +872,27 @@ let count = state(0);
 			...resumeSource.matchAll(/import\("([^"]+\?markless-symbols)"\)/g),
 		].map((match) => match[1]!);
 		const resolve = vi.fn(async () => ({
-			id: '/workspace/app/src/progressive-child-panel.tsrx?markless-symbols',
+			id: '/workspace/app/src/progressive-child-panel.tsui?markless-symbols',
 		}));
 
-		expect(symbolRouteSpecifiers).toEqual(['./progressive-child-panel.tsrx?markless-symbols']);
+		expect(symbolRouteSpecifiers).toEqual(['./progressive-child-panel.tsui?markless-symbols']);
 		const result = await callResolveId(plugin, symbolRouteSpecifiers[0]!, `\0${resumeId}`, {
 			resolve,
 		});
 
 		expect(resolve).toHaveBeenCalledWith(
-			'./progressive-child-panel.tsrx?markless-symbols',
+			'./progressive-child-panel.tsui?markless-symbols',
 			filename,
 			{ skipSelf: true },
 		);
 		expect(result).toEqual({
-			id: '/workspace/app/src/progressive-child-panel.tsrx?markless-symbols',
+			id: '/workspace/app/src/progressive-child-panel.tsui?markless-symbols',
 		});
 	});
 
 	test('client resume source requests serve the generated resume module only', async () => {
 		const plugin = marklessClient({ emitResumeModules: true } as never);
-		const filename = '/workspace/app/pages/index.tsrx';
+		const filename = '/workspace/app/pages/index.tsui';
 
 		callBuildStart(plugin, { cwd: '/workspace/app' });
 		const result = (await callTransform(plugin, source, `${filename}?markless-resume`)) as {
@@ -913,7 +911,7 @@ let count = state(0);
 
 	test('wake-first publication does not erase the resume sibling symbol claims', async () => {
 		const plugin = marklessClient({ prerenderWakeChannel: true } as never);
-		const filename = '/workspace/app/components/UpdateSummary.tsrx';
+		const filename = '/workspace/app/components/UpdateSummary.tsui';
 		const source = `import { computed } from '@markless/core';
 export function UpdateSummary({ updates, weight }) @{
 	const weightedCount = computed(() => updates.length * weight);
@@ -938,14 +936,14 @@ export function UpdateSummary({ updates, weight }) @{
 		'%s child validation reads capture metadata from the child source identity',
 		async (query) => {
 			const plugin = marklessClient();
-			const parentFilename = '/workspace/app/pages/index.tsrx';
+			const parentFilename = '/workspace/app/pages/index.tsui';
 			const parentId = `${parentFilename}?${query}`;
-			const childFilename = '/workspace/app/components/UpdateSummary.tsrx';
+			const childFilename = '/workspace/app/components/UpdateSummary.tsui';
 			const childSource = 'export default function UpdateSummary() @{ <p>Ready</p> }';
-			const parentSource = `import UpdateSummary from '../components/UpdateSummary.tsrx';
+			const parentSource = `import UpdateSummary from '../components/UpdateSummary.tsui';
 export default function Page() @{ <main><UpdateSummary /></main> }`;
 			const resolveImport = vi.fn(async (specifier: string) =>
-				specifier === '../components/UpdateSummary.tsrx' ? { id: childFilename } : null,
+				specifier === '../components/UpdateSummary.tsui' ? { id: childFilename } : null,
 			);
 
 			callBuildStart(plugin, { cwd: '/workspace/app' });
@@ -954,7 +952,7 @@ export default function Page() @{ <main><UpdateSummary /></main> }`;
 
 			await expect(callGenerateBundle(plugin, {}, vi.fn())).resolves.toBeUndefined();
 			expect(resolveImport).toHaveBeenCalledWith(
-				'../components/UpdateSummary.tsrx',
+				'../components/UpdateSummary.tsui',
 				parentId,
 				{ skipSelf: true },
 			);
@@ -963,22 +961,22 @@ export default function Page() @{ <main><UpdateSummary /></main> }`;
 
 	test('resume linking binds child-derived capture metadata recorded by the source module', async () => {
 		const plugin = marklessClient({ dev: true });
-		const parentFilename = '/workspace/app/pages/live-feed.tsrx';
-		const childFilename = '/workspace/app/components/UpdateSummary.tsrx';
+		const parentFilename = '/workspace/app/pages/live-feed.tsui';
+		const childFilename = '/workspace/app/components/UpdateSummary.tsui';
 		const childSource = `import { computed } from '@markless/core';
 export function UpdateSummary({ updates, weight }) @{
 	const weightedCount = computed(() => updates.length * weight);
 	<p data-weighted-count>Weighted count {weightedCount}</p>
 }`;
 		const parentSource = `import { state } from '@markless/core';
-import { UpdateSummary } from '../components/UpdateSummary.tsrx';
+import { UpdateSummary } from '../components/UpdateSummary.tsui';
 export default function LiveFeed() @{
 	let weight = state(2);
 	let updates = state([{ id: 'atlas' }, { id: 'beacon' }, { id: 'cedar' }]);
 	<main><UpdateSummary updates={updates} weight={weight} /></main>
 }`;
 		const resolveImport = vi.fn(async (specifier: string) =>
-			specifier === '../components/UpdateSummary.tsrx' ? { id: childFilename } : null,
+			specifier === '../components/UpdateSummary.tsui' ? { id: childFilename } : null,
 		);
 
 		callBuildStart(plugin, { cwd: '/workspace/app' });
@@ -994,10 +992,10 @@ export default function LiveFeed() @{
 	});
 
 	test('client execution logging follows the log mode, not the dev flag', async () => {
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const frameworkModule = '/workspace/app/packages/web/src/event-only-resume.ts';
 		const symbolId = `virtual:markless:symbol:${encodeURIComponent(filename)}:${encodeURIComponent('symbol:0')}`;
-		const loggedId = `virtual:markless:symbol:${encodeURIComponent('src/App.tsrx')}:${encodeURIComponent('symbol:0')}`;
+		const loggedId = `virtual:markless:symbol:${encodeURIComponent('src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
 
 		// `never` is the consumer posture: nothing is rewritten, so no
 		// hash-bearing module moves and no byte is added.
@@ -1029,14 +1027,14 @@ export default function LiveFeed() @{
 
 	test('dev client symbol modules log and size the same qualified execution id', async () => {
 		const plugin = marklessClient({ dev: true, executionLog: 'auto' });
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 
 		callBuildStart(plugin, { cwd: '/workspace/app' });
 		await callTransform(plugin, source, filename);
 		const symbolId = `virtual:markless:symbol:${encodeURIComponent(filename)}:${encodeURIComponent('symbol:0')}`;
 		const symbolSource = (await callLoad(plugin, `\0${symbolId}`)) as string;
 		const logSource = (await callLoad(plugin, '\0virtual:markless:dev-log')) as string;
-		const loggedId = `virtual:markless:symbol:${encodeURIComponent('src/App.tsrx')}:${encodeURIComponent('symbol:0')}`;
+		const loggedId = `virtual:markless:symbol:${encodeURIComponent('src/App.tsui')}:${encodeURIComponent('symbol:0')}`;
 
 		// The executed id the hook adds must be the size-map key: qualified by
 		// the source module so symbol:0 from two files cannot collide.
@@ -1048,10 +1046,10 @@ export default function LiveFeed() @{
 
 	test('dev logger embeds manifest-derived nested attribution and refreshes after invalidation', async () => {
 		const rootDir = '/workspace/studio';
-		const routeFile = `${rootDir}/routes/dashboard.tsrx`;
-		const panelFile = `${rootDir}/components/MetricPanel.tsrx`;
-		const gaugeFile = `${rootDir}/components/GaugeButton.tsrx`;
-		const replacementFile = `${rootDir}/components/TrendCard.tsrx`;
+		const routeFile = `${rootDir}/routes/dashboard.tsui`;
+		const panelFile = `${rootDir}/components/MetricPanel.tsui`;
+		const gaugeFile = `${rootDir}/components/GaugeButton.tsui`;
+		const replacementFile = `${rootDir}/components/TrendCard.tsui`;
 		const plugin = marklessClient({ dev: true, executionLog: 'always', rootDir });
 		const component = (name: string, child?: string) =>
 			`${
@@ -1073,22 +1071,22 @@ export default function LiveFeed() @{
 		await callTransform(plugin, component('GaugeButton'), gaugeFile);
 		const panel = (await callTransform(
 			plugin,
-			component('MetricPanel', './GaugeButton.tsrx'),
+			component('MetricPanel', './GaugeButton.tsui'),
 			panelFile,
 		)) as Awaited<ReturnType<typeof transformTsrxModule>>;
 		const route = (await callTransform(
 			plugin,
-			component('Dashboard', '../components/MetricPanel.tsrx'),
+			component('Dashboard', '../components/MetricPanel.tsui'),
 			routeFile,
 		)) as Awaited<ReturnType<typeof transformTsrxModule>>;
 
 		const routePrefix = route.manifest.symbolRoutes![0]!.prefix;
 		const panelPrefix = panel.manifest.symbolRoutes![0]!.prefix;
 		expect(await embeddedAttribution()).toEqual({
-			'routes/dashboard.tsrx': {
-				'': encodeURIComponent('routes/dashboard.tsrx'),
-				[routePrefix]: encodeURIComponent('components/MetricPanel.tsrx'),
-				[routePrefix + panelPrefix]: encodeURIComponent('components/GaugeButton.tsrx'),
+			'routes/dashboard.tsui': {
+				'': encodeURIComponent('routes/dashboard.tsui'),
+				[routePrefix]: encodeURIComponent('components/MetricPanel.tsui'),
+				[routePrefix + panelPrefix]: encodeURIComponent('components/GaugeButton.tsui'),
 			},
 		});
 
@@ -1098,16 +1096,16 @@ export default function LiveFeed() @{
 		await callTransform(plugin, component('TrendCard'), replacementFile);
 		await callTransform(
 			plugin,
-			component('Dashboard', '../components/TrendCard.tsrx'),
+			component('Dashboard', '../components/TrendCard.tsui'),
 			routeFile,
 		);
 
 		const refreshed = await embeddedAttribution();
-		expect(refreshed['routes/dashboard.tsrx']).toEqual({
-			'': encodeURIComponent('routes/dashboard.tsrx'),
-			[routePrefix]: encodeURIComponent('components/TrendCard.tsrx'),
+		expect(refreshed['routes/dashboard.tsui']).toEqual({
+			'': encodeURIComponent('routes/dashboard.tsui'),
+			[routePrefix]: encodeURIComponent('components/TrendCard.tsui'),
 		});
-		expect(JSON.stringify(refreshed['routes/dashboard.tsrx'])).not.toContain(
+		expect(JSON.stringify(refreshed['routes/dashboard.tsui'])).not.toContain(
 			encodeURIComponent(panelFile),
 		);
 	});
@@ -1116,9 +1114,9 @@ export default function LiveFeed() @{
 		const plugin = marklessClient();
 
 		callBuildStart(plugin, { cwd: '/workspace/app' });
-		await callTransform(plugin, source, '/workspace/app/src/App.tsrx');
-		const encoded = encodeURIComponent('/workspace/app/src/App.tsrx');
-		const payloadId = `virtual:markless:payload:${encodeURIComponent(moduleIdFor('/workspace/app/src/App.tsrx', '/workspace/app'))}`;
+		await callTransform(plugin, source, '/workspace/app/src/App.tsui');
+		const encoded = encodeURIComponent('/workspace/app/src/App.tsui');
+		const payloadId = `virtual:markless:payload:${encodeURIComponent(moduleIdFor('/workspace/app/src/App.tsui', '/workspace/app'))}`;
 		const payloadSource = (await callLoad(plugin, `\0${payloadId}`)) as string;
 		expect(payloadSource).toContain('export const state =');
 		expect(payloadSource).not.toContain('export default');
@@ -1158,28 +1156,28 @@ export default function LiveFeed() @{
 			}\nexport default function ${name}() @{ <section>${child ? '<Child />' : name}</section> }`;
 		await callTransform(
 			plugin,
-			component('RouteA', '../components/Branch.tsrx'),
-			'/workspace/app/pages/a.tsrx',
+			component('RouteA', '../components/Branch.tsui'),
+			'/workspace/app/pages/a.tsui',
 		);
 		await callTransform(
 			plugin,
-			component('RouteB', '../components/Other.tsrx'),
-			'/workspace/app/pages/b.tsrx',
+			component('RouteB', '../components/Other.tsui'),
+			'/workspace/app/pages/b.tsui',
 		);
 		await callTransform(
 			plugin,
-			component('Branch', './Leaf.tsrx'),
-			'/workspace/app/components/Branch.tsrx',
+			component('Branch', './Leaf.tsui'),
+			'/workspace/app/components/Branch.tsui',
 		);
-		await callTransform(plugin, component('Leaf'), '/workspace/app/components/Leaf.tsrx');
-		await callTransform(plugin, component('Other'), '/workspace/app/components/Other.tsrx');
+		await callTransform(plugin, component('Leaf'), '/workspace/app/components/Leaf.tsui');
+		await callTransform(plugin, component('Other'), '/workspace/app/components/Other.tsui');
 		await callGenerateBundle(plugin, {}, emitFile);
 		const sizes = emittedAsset(emitFile, 'build/execution-sizes.json');
 		const payload = JSON.parse(String(sizes?.source)) as {
 			attribution: Record<string, Record<string, string>>;
 		};
-		expect(Object.keys(payload.attribution)).toEqual(['pages/a.tsrx', 'pages/b.tsrx']);
-		expect(payload.attribution['pages/a.tsrx']).toHaveProperty('c0:c0:');
+		expect(Object.keys(payload.attribution)).toEqual(['pages/a.tsui', 'pages/b.tsui']);
+		expect(payload.attribution['pages/a.tsui']).toHaveProperty('c0:c0:');
 		expect(JSON.stringify(payload.attribution)).not.toContain('virtual:markless:');
 	});
 
@@ -1191,17 +1189,17 @@ export default function LiveFeed() @{
 			`${
 				child ? `import Child from ${JSON.stringify(child)};` : ''
 			}\nexport default function ${name}() @{ <section>${child ? '<Child />' : name}</section> }`;
-		const route = component('RouteA', '../components/Branch.tsrx');
+		const route = component('RouteA', '../components/Branch.tsui');
 		const branch = component('Branch');
-		await callTransform(plugin, route, '/workspace/app/pages/a.tsrx');
-		await callTransform(plugin, branch, '/workspace/app/components/Branch.tsrx');
+		await callTransform(plugin, route, '/workspace/app/pages/a.tsui');
+		await callTransform(plugin, branch, '/workspace/app/components/Branch.tsui');
 		// The same two sources requested again as interaction-only variants: the
 		// build names them with a transform query, the browser never can.
-		await callTransform(plugin, route, '/workspace/app/pages/a.tsrx?markless-symbols');
+		await callTransform(plugin, route, '/workspace/app/pages/a.tsui?markless-symbols');
 		await callTransform(
 			plugin,
 			branch,
-			'/workspace/app/components/Branch.tsrx?markless-symbols',
+			'/workspace/app/components/Branch.tsui?markless-symbols',
 		);
 		await callGenerateBundle(plugin, {}, emitFile);
 
@@ -1212,11 +1210,11 @@ export default function LiveFeed() @{
 		// One root, bare: the queried variants merged into their source, and the
 		// child stayed a child instead of surfacing as a second root under its
 		// queried name.
-		expect(Object.keys(payload.attribution)).toEqual(['pages/a.tsrx']);
+		expect(Object.keys(payload.attribution)).toEqual(['pages/a.tsui']);
 		expect(JSON.stringify(payload.attribution)).not.toContain('markless-symbols');
-		expect(payload.attribution['pages/a.tsrx']).toMatchObject({
-			'': encodeURIComponent('pages/a.tsrx'),
-			'c0:': encodeURIComponent('components/Branch.tsrx'),
+		expect(payload.attribution['pages/a.tsui']).toMatchObject({
+			'': encodeURIComponent('pages/a.tsui'),
+			'c0:': encodeURIComponent('components/Branch.tsui'),
 		});
 	});
 
@@ -1260,9 +1258,9 @@ export default function LiveFeed() @{
 	test('attribution follows resolved package module ids', async () => {
 		const plugin = marklessClient({ executionLog: 'always', rootDir: '/workspace/app' });
 		const emitFile = vi.fn();
-		const routeFilename = '/workspace/app/pages/a.tsrx';
-		const branchFilename = '/workspace/packages/branch/index.tsrx';
-		const leafFilename = '/workspace/packages/branch/Leaf.tsrx';
+		const routeFilename = '/workspace/app/pages/a.tsui';
+		const branchFilename = '/workspace/packages/branch/index.tsui';
+		const leafFilename = '/workspace/packages/branch/Leaf.tsui';
 		const resolvePackage = vi.fn(async (specifier: string) =>
 			specifier === '@fixtures/branch' ? { id: branchFilename } : null,
 		);
@@ -1276,7 +1274,7 @@ export default function Route() @{ <Branch /> }`,
 		);
 		await callTransform(
 			plugin,
-			`import Leaf from './Leaf.tsrx';
+			`import Leaf from './Leaf.tsui';
 export default function Branch() @{ <Leaf /> }`,
 			branchFilename,
 		);
@@ -1291,18 +1289,18 @@ export default function Branch() @{ <Leaf /> }`,
 		const payload = JSON.parse(String(sizes?.source)) as {
 			attribution: Record<string, Record<string, string>>;
 		};
-		expect(Object.keys(payload.attribution)).toEqual(['pages/a.tsrx']);
-		expect(payload.attribution['pages/a.tsrx']).toMatchObject({
-			'c0:': encodeURIComponent('../packages/branch/index.tsrx'),
-			'c0:c0:': encodeURIComponent('../packages/branch/Leaf.tsrx'),
+		expect(Object.keys(payload.attribution)).toEqual(['pages/a.tsui']);
+		expect(payload.attribution['pages/a.tsui']).toMatchObject({
+			'c0:': encodeURIComponent('../packages/branch/index.tsui'),
+			'c0:c0:': encodeURIComponent('../packages/branch/Leaf.tsui'),
 		});
 	});
 
 	test('production builds require capture metadata from imported compiled children', async () => {
-		const childFilename = '/workspace/app/components/Child.tsrx';
-		const parentFilename = '/workspace/app/pages/App.tsrx';
+		const childFilename = '/workspace/app/components/Child.tsui';
+		const parentFilename = '/workspace/app/pages/App.tsui';
 		const childSource = 'export default function Child() @{ <button>Child</button> }';
-		const parentSource = `import Child from '../components/Child.tsrx';
+		const parentSource = `import Child from '../components/Child.tsui';
 export default function App() @{ <main><Child /></main> }`;
 		const validPlugin = marklessClient();
 
@@ -1329,13 +1327,13 @@ export default function App() @{ <main><Child /></main> }`,
 		await callTransform(stalePlugin, parentSource, parentFilename);
 
 		await expect(callGenerateBundle(stalePlugin, {}, vi.fn())).rejects.toThrow(
-			'MARKLESS_CAPTURE_METADATA_MISSING: Parent module "/workspace/app/pages/App.tsrx" composes imported child "../components/Child.tsrx", but its compiled artifact has no current capture metadata. Rebuild the child with the current Markless compiler and clear any stale build cache.',
+			'MARKLESS_CAPTURE_METADATA_MISSING: Parent module "/workspace/app/pages/App.tsui" composes imported child "../components/Child.tsui", but its compiled artifact has no current capture metadata. Rebuild the child with the current Markless compiler and clear any stale build cache.',
 		);
 	});
 
 	test('production metadata validation uses resolved package module ids', async () => {
-		const childFilename = '/workspace/packages/source-child/index.tsrx';
-		const parentFilename = '/workspace/app/pages/App.tsrx';
+		const childFilename = '/workspace/packages/source-child/index.tsui';
+		const parentFilename = '/workspace/app/pages/App.tsui';
 		const childSource = 'export default function Child() @{ <button>Child</button> }';
 		const parentSource = `import Child from '@fixtures/source-child';
 export default function App() @{ <main><Child /></main> }`;
@@ -1354,9 +1352,9 @@ export default function App() @{ <main><Child /></main> }`;
 		});
 	});
 
-	test('source TypeScript package components are not stale compiled TSRX artifacts', async () => {
+	test('source TypeScript package components are not stale compiled TSUI artifacts', async () => {
 		const childFilename = '/workspace/packages/router/src/index.ts';
-		const parentFilename = '/workspace/app/document.tsrx';
+		const parentFilename = '/workspace/app/document.tsui';
 		const plugin = marklessServer();
 		const resolvePackage = vi.fn(async (specifier: string) =>
 			specifier === '@markless/router' ? { id: childFilename } : null,
@@ -1379,7 +1377,7 @@ export default function Document() @{ <Html><body>Ready</body></Html> }`,
 			resolve(import.meta.dirname, '.artifact-child-import-gate-'),
 		);
 		const appRoot = resolve(fixtureRoot, 'app');
-		const pageFilename = resolve(appRoot, 'pages/index.tsrx');
+		const pageFilename = resolve(appRoot, 'pages/index.tsui');
 		const localComponentFilename = resolve(appRoot, 'components/LocalFrame.mjs');
 		await mkdir(resolve(appRoot, 'pages'), { recursive: true });
 		await mkdir(resolve(appRoot, 'components'), { recursive: true });
@@ -1436,7 +1434,7 @@ export default function Page() @{ <main><StaticFrame /></main> }`;
 			const imported = (await callTransform(
 				plugin,
 				pageSource,
-				resolve(appRoot, 'components/ImportedPage.tsrx'),
+				resolve(appRoot, 'components/ImportedPage.tsui'),
 				{
 					resolve: resolvePackage,
 					getModuleInfo: () => ({ isEntry: false }),
@@ -1453,7 +1451,7 @@ export default function Page() @{ <main><StaticFrame /></main> }`;
 			const viteImported = (await callTransform(
 				plugin,
 				pageSource,
-				resolve(appRoot, 'components/ViteImportedPage.tsrx'),
+				resolve(appRoot, 'components/ViteImportedPage.tsui'),
 				{
 					resolve: resolvePackage,
 					getModuleInfo: () => viteModuleInfo,
@@ -1464,7 +1462,7 @@ export default function Page() @{ <main><StaticFrame /></main> }`;
 			const page = (await callTransform(
 				plugin,
 				pageSource,
-				resolve(appRoot, 'pages/index.tsrx'),
+				resolve(appRoot, 'pages/index.tsui'),
 				{
 					resolve: resolvePackage,
 					getModuleInfo: () => ({ isEntry: true }),
@@ -1488,7 +1486,7 @@ export default function Page() @{ <main><StaticFrame /></main> }`;
 	test('non-entry render-data requests reuse stored route-artifact materializations', async () => {
 		const fixtureRoot = await mkdtemp(resolve(import.meta.dirname, '.artifact-child-reuse-'));
 		const appRoot = resolve(fixtureRoot, 'app');
-		const pageFilename = resolve(appRoot, 'pages/index.tsrx');
+		const pageFilename = resolve(appRoot, 'pages/index.tsui');
 		const packageFilename = resolve(fixtureRoot, 'packages/StaticFrame.mjs');
 		await mkdir(resolve(appRoot, 'pages'), { recursive: true });
 		await mkdir(resolve(fixtureRoot, 'packages'), { recursive: true });
@@ -1530,7 +1528,7 @@ export default function Page() @{ <main><StaticFrame /></main> }`;
 	test("a route's own render data request re-exports the page's canonical render-data module", async () => {
 		const fixtureRoot = await mkdtemp(resolve(import.meta.dirname, '.route-render-data-once-'));
 		const appRoot = resolve(fixtureRoot, 'app');
-		const pageFilename = resolve(appRoot, 'pages/list.tsrx');
+		const pageFilename = resolve(appRoot, 'pages/list.tsui');
 		await mkdir(resolve(appRoot, 'pages'), { recursive: true });
 		const plugin = marklessClient({ rootDir: appRoot });
 		const pageSource = `export default function List() @{ <ul><li>One</li><li>Two</li></ul> }`;
@@ -1556,11 +1554,11 @@ export default function Page() @{ <main><StaticFrame /></main> }`;
 		}
 	});
 
-	test('materialized route render data links only TSRX descendants reached from that route', async () => {
+	test('materialized route render data links only TSUI descendants reached from that route', async () => {
 		const fixtureRoot = await mkdtemp(resolve(import.meta.dirname, '.artifact-child-reach-'));
 		const appRoot = resolve(fixtureRoot, 'app');
-		const pageFilename = resolve(appRoot, 'pages/index.tsrx');
-		const childFilename = resolve(appRoot, 'components/StyledChild.tsrx');
+		const pageFilename = resolve(appRoot, 'pages/index.tsui');
+		const childFilename = resolve(appRoot, 'components/StyledChild.tsui');
 		const packageFilename = resolve(fixtureRoot, 'packages/StaticFrame.mjs');
 		await mkdir(resolve(appRoot, 'pages'), { recursive: true });
 		await mkdir(resolve(appRoot, 'components'), { recursive: true });
@@ -1571,12 +1569,12 @@ export default function Page() @{ <main><StaticFrame /></main> }`;
 		);
 		const plugin = marklessClient({ rootDir: appRoot });
 		const pageSource = `import { StaticFrame } from '@fixtures/static-frame';
-import StyledChild from '../components/StyledChild.tsrx';
+import StyledChild from '../components/StyledChild.tsui';
 export default function Page() @{ <main><StaticFrame /><StyledChild /></main> }`;
 		const childSource = `export default function StyledChild() @{ <div><p>Styled child</p><style>p { color: blue; }</style></div> }`;
 		const resolveImport = vi.fn(async (specifier: string) => {
 			if (specifier === '@fixtures/static-frame') return { id: packageFilename };
-			if (specifier === '../components/StyledChild.tsrx') return { id: childFilename };
+			if (specifier === '../components/StyledChild.tsui') return { id: childFilename };
 			return null;
 		});
 		const load = vi.fn(async ({ id }: { readonly id: string }) => {
@@ -1624,10 +1622,10 @@ export default function Page() @{ <main><StaticFrame /><StyledChild /></main> }`
 	test('render data reached from different route roots is one module per source', async () => {
 		const fixtureRoot = await mkdtemp(resolve(import.meta.dirname, '.reach-shared-'));
 		const appRoot = resolve(fixtureRoot, 'app');
-		const leftFilename = resolve(appRoot, 'pages/left.tsrx');
-		const rightFilename = resolve(appRoot, 'pages/right.tsrx');
-		const panelFilename = resolve(appRoot, 'components/Panel.tsrx');
-		const badgeFilename = resolve(appRoot, 'components/Badge.tsrx');
+		const leftFilename = resolve(appRoot, 'pages/left.tsui');
+		const rightFilename = resolve(appRoot, 'pages/right.tsui');
+		const panelFilename = resolve(appRoot, 'components/Panel.tsui');
+		const badgeFilename = resolve(appRoot, 'components/Badge.tsui');
 		const packageFilename = resolve(fixtureRoot, 'packages/StaticFrame.mjs');
 		await mkdir(resolve(fixtureRoot, 'packages'), { recursive: true });
 		await writeFile(
@@ -1636,9 +1634,9 @@ export default function Page() @{ <main><StaticFrame /><StyledChild /></main> }`
 		);
 		const plugin = marklessClient({ rootDir: appRoot });
 		const pageSource = (tag: string) => `import { StaticFrame } from '@fixtures/static-frame';
-import Panel from '../components/Panel.tsrx';
+import Panel from '../components/Panel.tsui';
 export default function Page() @{ <${tag}><StaticFrame /><Panel /></${tag}> }`;
-		const panelSource = `import Badge from './Badge.tsrx';
+		const panelSource = `import Badge from './Badge.tsui';
 export default function Panel() @{ <section><Badge /></section> }`;
 		const badgeSource = `export default function Badge() @{ <b>Badge</b> }`;
 		const sources = new Map([
@@ -1648,9 +1646,9 @@ export default function Panel() @{ <section><Badge /></section> }`;
 		const resolveImport = vi.fn(async (specifier: string) =>
 			specifier === '@fixtures/static-frame'
 				? { id: packageFilename }
-				: specifier === '../components/Panel.tsrx'
+				: specifier === '../components/Panel.tsui'
 					? { id: panelFilename }
-					: specifier === './Badge.tsrx'
+					: specifier === './Badge.tsui'
 						? { id: badgeFilename }
 						: null,
 		);
@@ -1685,7 +1683,7 @@ export default function Panel() @{ <section><Badge /></section> }`;
 			const left = await transformRoute(leftFilename, 'main');
 			const right = await transformRoute(rightFilename, 'article');
 			const [leftPanel] = reachedImports(left);
-			expect(leftPanel).toMatch(/^[^?]*Panel\.tsrx\?/);
+			expect(leftPanel).toMatch(/^[^?]*Panel\.tsui\?/);
 			expect(reachedImports(right)).toEqual([leftPanel]);
 
 			const panelCode = (
@@ -1696,7 +1694,7 @@ export default function Panel() @{ <section><Badge /></section> }`;
 				})) as { code: string }
 			).code;
 			const [badge] = reachedImports(panelCode);
-			expect(badge).toMatch(/^[^?]*Badge\.tsrx\?/);
+			expect(badge).toMatch(/^[^?]*Badge\.tsui\?/);
 			expect(badge).not.toContain(encodeURIComponent(leftFilename));
 			expect(panelCode).toContain('export const marklessPrerenderData');
 		} finally {
@@ -1708,17 +1706,17 @@ export default function Panel() @{ <section><Badge /></section> }`;
 		const plugin = marklessClient();
 		const importer = '/workspace/app/pages/docs.mdx';
 		const resolve = vi.fn(async (specifier: string) => ({
-			id: `/workspace/app/components/Card.tsrx${specifier.slice(specifier.indexOf('?'))}`,
+			id: `/workspace/app/components/Card.tsui${specifier.slice(specifier.indexOf('?'))}`,
 		}));
 		const shared = (await callResolveId(
 			plugin,
-			`../components/Card.tsrx?markless-render-data&markless-reached-from=${encodeURIComponent(importer)}`,
+			`../components/Card.tsui?markless-render-data&markless-reached-from=${encodeURIComponent(importer)}`,
 			importer,
 			{ resolve },
 		)) as { id: string };
 		const other = (await callResolveId(
 			plugin,
-			`../components/Card.tsrx?markless-render-data&markless-reached-from=${encodeURIComponent('/workspace/app/pages/other.mdx')}`,
+			`../components/Card.tsui?markless-render-data&markless-reached-from=${encodeURIComponent('/workspace/app/pages/other.mdx')}`,
 			'/workspace/app/pages/other.mdx',
 			{ resolve },
 		)) as { id: string };
@@ -1727,7 +1725,7 @@ export default function Panel() @{ <section><Badge /></section> }`;
 		expect(shared.id).not.toContain(encodeURIComponent(importer));
 		expect(other).toEqual(shared);
 		expect(
-			await callResolveId(plugin, '../components/Card.tsrx?markless-render-data', importer, {
+			await callResolveId(plugin, '../components/Card.tsui?markless-render-data', importer, {
 				resolve,
 			}),
 		).toBeNull();
@@ -1737,7 +1735,7 @@ export default function Panel() @{ <section><Badge /></section> }`;
 		const fixtureRoot = await mkdtemp(resolve(import.meta.dirname, '.reached-artifact-child-'));
 		const appRoot = resolve(fixtureRoot, 'app');
 		const routeFilename = resolve(appRoot, 'pages/docs.mdx');
-		const childFilename = resolve(appRoot, 'components/InteractiveCounter.tsrx');
+		const childFilename = resolve(appRoot, 'components/InteractiveCounter.tsui');
 		const packageFilename = resolve(fixtureRoot, 'packages/StaticLink.mjs');
 		await mkdir(resolve(appRoot, 'components'), { recursive: true });
 		await mkdir(resolve(fixtureRoot, 'packages'), { recursive: true });
@@ -1771,11 +1769,11 @@ export default function InteractiveCounter() @{ <section><StaticLink label="Home
 	async function assertOrdinaryRouteBuildControl() {
 		const fixtureRoot = await mkdtemp(resolve(import.meta.dirname, '.ordinary-route-control-'));
 		const appRoot = resolve(fixtureRoot, 'app');
-		const pageFilename = resolve(appRoot, 'pages/index.tsrx');
-		const childFilename = resolve(appRoot, 'components/Child.tsrx');
+		const pageFilename = resolve(appRoot, 'pages/index.tsui');
+		const childFilename = resolve(appRoot, 'components/Child.tsui');
 		const controlFilename = resolve(appRoot, 'control.mjs');
 		const controlRenderDataFilename = resolve(appRoot, 'control-render-data.mjs');
-		const pageSource = `import Child from '../components/Child.tsrx';
+		const pageSource = `import Child from '../components/Child.tsui';
 export default function Page() @{ <main><Child /></main> }`;
 		const childSource = `export default function Child() @{ <p>Control child</p> }`;
 		await mkdir(resolve(appRoot, 'pages'), { recursive: true });
@@ -1883,7 +1881,7 @@ export default function Page() @{ <main><Child /></main> }`;
 
 	test('prebuilt package components without current metadata still fail closed', async () => {
 		const childFilename = '/workspace/node_modules/stale-child/dist/index.js';
-		const parentFilename = '/workspace/app/pages/App.tsrx';
+		const parentFilename = '/workspace/app/pages/App.tsui';
 		const plugin = marklessClient();
 		const resolvePackage = vi.fn(async (specifier: string) =>
 			specifier === 'stale-child' ? { id: childFilename } : null,
@@ -1899,18 +1897,18 @@ export default function App() @{ <main><Child /></main> }`,
 		);
 
 		await expect(callGenerateBundle(plugin, {}, vi.fn())).rejects.toThrow(
-			'MARKLESS_CAPTURE_METADATA_MISSING: Parent module "/workspace/app/pages/App.tsrx" composes imported child "stale-child", but its compiled artifact has no current capture metadata.',
+			'MARKLESS_CAPTURE_METADATA_MISSING: Parent module "/workspace/app/pages/App.tsui" composes imported child "stale-child", but its compiled artifact has no current capture metadata.',
 		);
 	});
 
 	test('imported sibling instances receive distinct parent-bound symbol rows', async () => {
-		const childFilename = '/workspace/app/components/Child.tsrx';
-		const parentFilename = '/workspace/app/pages/App.tsrx';
+		const childFilename = '/workspace/app/components/Child.tsui';
+		const parentFilename = '/workspace/app/pages/App.tsui';
 		const childSource = `export function Child({ label, onTrace }) @{
 	<button onClick={() => { onTrace(label); }}>{label}</button>
 }`;
 		const parentSource = `import { state } from '@markless/core';
-import { Child } from '../components/Child.tsrx';
+import { Child } from '../components/Child.tsui';
 export function App() @{
 	let first = state('Server spruce');
 	let result = state('none');
@@ -1946,7 +1944,7 @@ export function App() @{
 		const childHandler = child.manifest.captureMetadata.extractedSymbols.find(
 			(symbol) => symbol.kind === 'event-handler',
 		)!;
-		const loaderSymbolId = `imported:${encodeURIComponent('components/Child.tsrx')}:${childHandler.symbolId}`;
+		const loaderSymbolId = `imported:${encodeURIComponent('components/Child.tsui')}:${childHandler.symbolId}`;
 		const rows = parent.manifest.captureMetadata.boundResolverRows.filter(
 			(row) => row.baseSymbolId === loaderSymbolId,
 		);
@@ -2025,7 +2023,7 @@ export function App() @{
 	<button data-capture-graph={marker === 'graph'} data-capture-literal={marker === 'literal'}>{label}</button>
 }`;
 			const ssrParentSource = `import { state } from '@markless/core';
-import { CaptureButton } from '../components/Child.tsrx';
+import { CaptureButton } from '../components/Child.tsui';
 export function App() @{
 	let graphLabel = state('Server spruce');
 	let count = state(0);
@@ -2039,7 +2037,7 @@ export function App() @{
 				name: 'imported-sibling-ssr-fixture',
 				resolveId(id, importer) {
 					if (id === parentFilename || id === childFilename) return id;
-					if (id === '../components/Child.tsrx' && importer === parentFilename) {
+					if (id === '../components/Child.tsui' && importer === parentFilename) {
 						return childFilename;
 					}
 					return null;
@@ -2111,18 +2109,18 @@ export function App() @{
 		async (packing) => {
 			const parentFilename = resolve(
 				import.meta.dirname,
-				'fixtures/imported-resolver/Parent.tsrx',
+				'fixtures/imported-resolver/Parent.tsui',
 			);
 			const childFilename = resolve(
 				import.meta.dirname,
-				'fixtures/imported-resolver/CaptureButton.tsrx',
+				'fixtures/imported-resolver/CaptureButton.tsui',
 			);
 			const fixturePlugin: Plugin = {
 				name: 'imported-resolver-fixture',
 				resolveId(id, importer) {
 					if (id === parentFilename) return parentFilename;
 					if (
-						id.split('?')[0] === './CaptureButton.tsrx' &&
+						id.split('?')[0] === './CaptureButton.tsui' &&
 						importer?.split('?')[0] === parentFilename
 					) {
 						const query = id.includes('?')
@@ -2135,7 +2133,7 @@ export function App() @{
 				load(id) {
 					if (id.split('?')[0] === parentFilename) {
 						return `import { state } from '@markless/core';
-import { CaptureButton } from './CaptureButton.tsrx';
+import { CaptureButton } from './CaptureButton.tsui';
 export function App() @{
 	let first = state('Server spruce');
 	let second = state('Server copper');
@@ -2201,14 +2199,14 @@ export function App() @{
 		const plugin = marklessClient({ executionLog: 'always', rootDir: '/workspace/app' });
 		const emitFile = vi.fn();
 		callBuildStart(plugin, { cwd: '/workspace/app' });
-		await callTransform(plugin, source, '/workspace/app/src/Deck.tsrx');
+		await callTransform(plugin, source, '/workspace/app/src/Deck.tsui');
 		const transformed = await transformTsrxModule({
-			filename: '/workspace/app/src/Deck.tsrx',
+			filename: '/workspace/app/src/Deck.tsui',
 			source,
 			environment: 'client',
 		});
 		const machineRoot = encodeURIComponent('/workspace/app');
-		const relativeSource = encodeURIComponent('src/Deck.tsrx');
+		const relativeSource = encodeURIComponent('src/Deck.tsui');
 		const symbols = transformed.manifest.symbols;
 		expect(symbols.length).toBeGreaterThan(0);
 		for (const symbol of symbols) {
@@ -2242,7 +2240,7 @@ export function App() @{
 			expect(sizes).toHaveProperty([
 				`virtual:markless:symbol:${relativeSource}:${encodeURIComponent(symbol.symbolId)}`,
 			]);
-		expect(sizes.attribution?.['src/Deck.tsrx']?.['']).toBe(relativeSource);
+		expect(sizes.attribution?.['src/Deck.tsui']?.['']).toBe(relativeSource);
 	});
 
 	test('execution-log never mode emits no attribution section or size entries', async () => {
@@ -2252,7 +2250,7 @@ export function App() @{
 		await callTransform(
 			plugin,
 			'export default function App() @{ <button>Play</button> }',
-			'/workspace/app/pages/app.tsrx',
+			'/workspace/app/pages/app.tsui',
 		);
 		await callGenerateBundle(plugin, {}, emitFile);
 		const sizes = emittedAsset(emitFile, 'build/execution-sizes.json');
@@ -2264,11 +2262,11 @@ export function App() @{
 		const emitFile = vi.fn();
 
 		callBuildStart(plugin, { cwd: '/workspace/app' });
-		const result = (await callTransform(plugin, source, '/workspace/app/src/App.tsrx')) as {
+		const result = (await callTransform(plugin, source, '/workspace/app/src/App.tsui')) as {
 			code: string;
 		};
 		expect(result.code).toContain('virtual:markless:payload:');
-		const encoded = encodeURIComponent('/workspace/app/src/App.tsrx');
+		const encoded = encodeURIComponent('/workspace/app/src/App.tsui');
 		const entryVirtualIds = [
 			`virtual:markless:payload:${encoded}`,
 			`virtual:markless:resolver:${encoded}`,
@@ -2277,8 +2275,8 @@ export function App() @{
 		const resolverId = `virtual:markless:resolver:${encoded}`;
 		const resolverSource = (await callLoad(plugin, `\0${resolverId}`)) as string;
 		const transformed = await transformTsrxModule({
-			filename: '/workspace/app/src/App.tsrx',
-			moduleId: 'src/App.tsrx',
+			filename: '/workspace/app/src/App.tsui',
+			moduleId: 'src/App.tsui',
 			source,
 			environment: 'client',
 		});
@@ -2295,8 +2293,8 @@ export function App() @{
 				exports: ['default'],
 				imports: ['build/chunk-1.js'],
 				dynamicImports: [],
-				moduleIds: ['/workspace/app/src/App.tsrx'],
-				facadeModuleId: '/workspace/app/src/App.tsrx',
+				moduleIds: ['/workspace/app/src/App.tsui'],
+				facadeModuleId: '/workspace/app/src/App.tsui',
 			},
 			...Object.fromEntries(
 				virtualIds.map((id, index) => {
@@ -2364,7 +2362,7 @@ export function App() @{
 
 	test('generateBundle hard-errors when a compiler symbol chunk is genuinely missing', async () => {
 		const plugin = marklessClient();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const encoded = encodeURIComponent(filename);
 		const resolverId = `virtual:markless:resolver:${encoded}`;
 
@@ -2404,7 +2402,7 @@ export function App() @{
 
 	test('generateBundle hard-errors when a symbol row claims another emitted chunk', async () => {
 		const plugin = marklessClient();
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const encoded = encodeURIComponent(filename);
 		const resolverId = `virtual:markless:resolver:${encoded}`;
 		const largeSource = manyButtonSource(9);
@@ -2478,14 +2476,14 @@ export function App() @{
 		const plugin = marklessClient();
 		const emitFile = vi.fn();
 		const html = { type: 'asset', fileName: 'index.html', source: '<head></head>' };
-		const filename = '/workspace/app/src/App.tsrx';
+		const filename = '/workspace/app/src/App.tsui';
 		const encoded = encodeURIComponent(filename);
 
 		callBuildStart(plugin, { cwd: '/workspace/app' });
 		await callTransform(plugin, source, filename);
 		const transformed = await transformTsrxModule({
 			filename,
-			moduleId: 'src/App.tsrx',
+			moduleId: 'src/App.tsui',
 			source,
 			environment: 'client',
 		});
@@ -2564,7 +2562,7 @@ function renderDataModuleSource(result: Awaited<ReturnType<typeof transformTsrxM
 
 test('prerender client chunks carry linked render data without a component body', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: `
 import { state, storage } from '@markless/core';
 export const theme = storage('theme-mode', 'light');
@@ -2584,15 +2582,15 @@ export function App() @{
 	expect(result.code).not.toContain('renderCsr:');
 	expect(renderData?.source).toContain('export const marklessPrerenderData');
 	expect(resume?.source).toContain(
-		`from 'virtual:markless:render-data:${encodeURIComponent('/workspace/app/src/App.tsrx')}'`,
+		`from 'virtual:markless:render-data:${encodeURIComponent('/workspace/app/src/App.tsui')}'`,
 	);
 	expect(resume?.source).toContain('derivePrerenderResumeRecords');
-	expect(resume?.source).not.toContain('/workspace/app/src/App.tsrx');
+	expect(resume?.source).not.toContain('/workspace/app/src/App.tsui');
 	expect(resume?.source).not.toContain('marklessPrerenderPage');
 });
 
 test('materialized route definitions stay in canonical render data', async () => {
-	const filename = '/workspace/app/pages/index.tsrx';
+	const filename = '/workspace/app/pages/index.tsui';
 	const result = await transformTsrxModule({
 		filename,
 		source: defaultRouteSource,
@@ -2611,7 +2609,7 @@ test('materialized route definitions stay in canonical render data', async () =>
 });
 
 test('a wake facade owns its claimed symbol routes while the prerender primary owns none', async () => {
-	const filename = '/workspace/app/src/WakePage.tsrx';
+	const filename = '/workspace/app/src/WakePage.tsui';
 	const primary = await transformTsrxModule({
 		filename,
 		source: fullResumeSource,
@@ -2642,7 +2640,7 @@ test('a wake facade owns its claimed symbol routes while the prerender primary o
 
 test('capability-free prerender pages emit no full-resume wake import', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/Static.tsrx',
+		filename: '/workspace/app/src/Static.tsui',
 		source: capabilityFreeSource,
 		environment: 'client',
 		prerenderRecords: true,
@@ -2656,7 +2654,7 @@ test('capability-free prerender pages emit no full-resume wake import', async ()
 
 test('browser-trigger prerender pages keep their resume emission byte-identical', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: fullResumeSource,
 		environment: 'client',
 		prerenderRecords: true,
@@ -2691,7 +2689,7 @@ ${buttons}
 
 test('transformTsrxModule emits a scoped style virtual CSS module and imports it', async () => {
 	const result = await transformTsrxModule({
-		filename: 'src/StyledCard.tsrx',
+		filename: 'src/StyledCard.tsui',
 		source: styledSource,
 		buildId: 'test-build',
 	});
@@ -2705,7 +2703,7 @@ test('transformTsrxModule emits a scoped style virtual CSS module and imports it
 
 test('transformTsrxModule escalates full-only records but keeps qualifying rows lean', async () => {
 	const plain = await transformTsrxModule({
-		filename: '/workspace/app/src/Plain.tsrx',
+		filename: '/workspace/app/src/Plain.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2730,7 +2728,7 @@ export function App() @{
 	);
 
 	const keyed = await transformTsrxModule({
-		filename: '/workspace/app/src/Rows.tsrx',
+		filename: '/workspace/app/src/Rows.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -2765,7 +2763,7 @@ export function App() @{
 	);
 
 	const qualifyingKeyed = await transformTsrxModule({
-		filename: '/workspace/app/src/QualifyingRows.tsrx',
+		filename: '/workspace/app/src/QualifyingRows.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -2787,7 +2785,7 @@ export function App() @{
 	expect(qualifyingKeyedResume?.source).not.toContain("import('@markless/core/web/resume')");
 
 	const handles = await transformTsrxModule({
-		filename: '/workspace/app/src/Focus.tsrx',
+		filename: '/workspace/app/src/Focus.tsui',
 		source: `
 import { element, state } from '@markless/core';
 
@@ -2814,7 +2812,7 @@ export function App() @{
 	);
 
 	const boundaries = await transformTsrxModule({
-		filename: '/workspace/app/src/Async.tsrx',
+		filename: '/workspace/app/src/Async.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -2843,10 +2841,10 @@ export function App() @{
 	);
 
 	const withChild = await transformTsrxModule({
-		filename: '/workspace/app/src/Shell.tsrx',
+		filename: '/workspace/app/src/Shell.tsui',
 		source: `
 import { state } from '@markless/core';
-import { StatusBadge } from './StatusBadge.tsrx';
+import { StatusBadge } from './StatusBadge.tsui';
 
 export function Shell() @{
 	let streaming = state(true);
@@ -2880,7 +2878,7 @@ test(
 		await mkdir(resolve(appRoot, 'src'), { recursive: true });
 		await writeFile(
 			entry,
-			`export const vendored = 'node_modules/@acme/widgets/src/dial.tsrx';\nexport const href = '/src/main';\n`,
+			`export const vendored = 'node_modules/@acme/widgets/src/dial.tsui';\nexport const href = '/src/main';\n`,
 		);
 		const build = (leak: boolean) => {
 			const leaking: Plugin = {

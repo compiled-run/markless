@@ -67,10 +67,17 @@ export default function Parcel() @{
 	let urgent = state(true);
 	let stops = state([{ id: 'a', name: 'Depot' }, { id: 'b', name: 'Harbour' }]);
 	let last = state('');
+	let held = state(0);
 
 	async function skip(event: SubmitEvent) {
 		event.preventDefault();
 		last = 'skipped';
+	}
+
+	function hold(event: SubmitEvent) {
+		event.preventDefault();
+		event.stopPropagation();
+		held++;
 	}
 
 	<main>
@@ -79,6 +86,7 @@ export default function Parcel() @{
 			<a href="/row">row</a>
 			<a href="/branch">branch</a>
 			<a href="/tried">tried</a>
+			<a href="/island">island</a>
 		</nav>
 		<button type="button" data-testid="open" onClick={() => (open = true)}>Open</button>
 		@if (open) {
@@ -86,6 +94,10 @@ export default function Parcel() @{
 				<Recheck label="Parcel 42" />
 				<Note />
 				<output data-testid="last">{last}</output>
+				<form method="post" action="/parcels/hold" onSubmit={hold}>
+					<button type="submit" data-testid="hold">Hold</button>
+					<output data-testid="held">{held}</output>
+				</form>
 				<ul>
 					@for (const stop of stops; key stop.id) {
 						<li>
@@ -179,11 +191,13 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-		'document.tsrx': document,
-		'pages/index.tsrx': page,
+		'document.tsui': document,
+		'pages/index.tsui': page,
 		...Object.fromEntries(
-			Object.entries(blocks).map(([name, block]) => [`pages/${name}.tsrx`, alone(block)]),
+			Object.entries(blocks).map(([name, block]) => [`pages/${name}.tsui`, alone(block)]),
 		),
+		'components/alone.tsui': alone(blocks.tried),
+		'pages/island.mdx': `import Alone from '../components/alone.tsui';\n\n# Parcels\n\n<Alone />\n`,
 	};
 	for (const [path, source] of Object.entries(files)) {
 		await mkdir(dirname(join(root, path)), { recursive: true });
@@ -279,6 +293,18 @@ test.each(['stop-b', 'urgent', 'tried'])(
 	},
 );
 
+test('a handler that also stops the event runs for the press that arrives while its arm is wired, and for the next one', async () => {
+	const { context, tab, native } = await pressWhileWiring('hold');
+	try {
+		await expect.poll(() => tab.getByTestId('held').textContent()).toBe('1');
+		await tab.getByTestId('hold').click();
+		await expect.poll(() => tab.getByTestId('held').textContent()).toBe('2');
+		expect(native).toEqual([]);
+	} finally {
+		await context.close();
+	}
+});
+
 test('a form with no handler in a @try, submitted while the runtime still wires its arm, is sent in place once', async () => {
 	const { context, native, inPage } = await pressWhileWiring('track');
 	try {
@@ -289,7 +315,7 @@ test('a form with no handler in a @try, submitted while the runtime still wires 
 	}
 });
 
-test.each(Object.keys(blocks))(
+test.each([...Object.keys(blocks), 'island'])(
 	"a submit pressed in a %s form that holds the page's only cancelling handler is cancelled, on a first load and after a change of page",
 	async (name) => {
 		const arrivals = [

@@ -1,4 +1,4 @@
-import { Counter } from './counter.tsrx';
+import { Counter } from './counter.tsui';
 
 // The real signature, not a wildcard shim: `start` is a number and `label` a string.
 export const counter = Counter;

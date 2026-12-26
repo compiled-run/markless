@@ -10,7 +10,6 @@ import {
 	spliceDomOrderCensus,
 } from './resume-locators.ts';
 import type {
-	LateCancel,
 	ResumeArmBranchRecord,
 	ResumeArmRegistration,
 	ResumeArmRecordSet,
@@ -24,11 +23,9 @@ import type {
 	ResumeEventRecord,
 	ResumeKeyedRepeatRecord,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 import { PROTOCOL_PROPS_GRAPH_NODE_ID, type ProtocolStatePayload } from '@markless/serializer';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
-
-declare const __MARKLESS_BLOCK_CANCELS__: boolean;
 
 // D1 tier 4: commitArm replaces the DOM range between an async boundary's
 // comment-anchor pair with freshly rendered arm content and re-registers the
@@ -141,8 +138,6 @@ export function createArmCommitter(
 		) => Promise<void>;
 		readonly asyncBoundaryWiring?: () => Promise<AsyncBoundaryWiring> | undefined;
 		readonly documentHost?: CommitDocument;
-		// Present only where the arm holds a cancel that wires late.
-		readonly lateCancels?: (range: ResumeArmRange, update: ArmCommitUpdate) => LateCancel;
 	},
 	installEventType: (eventType: string) => void,
 ) {
@@ -158,11 +153,8 @@ export function createArmCommitter(
 				update.html!,
 				(boundary.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
 			);
-		const outgoing = elementsBetweenAnchors(
-			deps.root,
-			boundary.startAnchor,
-			boundary.endAnchor,
-		);
+		const inRange = () => elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor);
+		const outgoing = inRange();
 		const captured = captureFocusScroll(deps, outgoing);
 		const carryEdits = savedEdits.leaving?.(outgoing);
 		installArmEventTypes(update.armRecords, installEventType);
@@ -170,13 +162,12 @@ export function createArmCommitter(
 			deps.disposeHost(hostNodeId);
 		}
 		replaceAnchorRange(boundary, fresh);
-		carryEdits?.(elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor));
+		carryEdits?.(inRange());
 		spliceDomOrderCensus(deps.root, outgoing, fresh);
 		// Arm content is in the DOM before its records; a press inside this range waits on this entry.
 		const pending = ((deps.root as { __marklessArmRegistering?: Set<ResumeArmRegistration> })
 			.__marklessArmRegistering ??= new Set());
 		const registering = registerArmRecordSet(deps, installEventType, boundary, update, true);
-		const inRange = () => elementsBetweenAnchors(deps.root, boundary.startAnchor, boundary.endAnchor);
 		const entry: ResumeArmRegistration = {
 			// A half-registered arm runs no handler: its hosts take no further events.
 			settled: registering.then(
@@ -189,8 +180,6 @@ export function createArmCommitter(
 			),
 			holds: (node) => inRange().has(node as ResumeDomElement),
 		};
-		if ((typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__) && deps.lateCancels)
-			entry.cancelAt = deps.lateCancels(boundary, update);
 		pending.add(entry);
 		void entry.settled.then(() => pending.delete(entry));
 		const materialized = await registering;
@@ -309,12 +298,12 @@ function registerArmNow(
 		}
 		if (materialized.branches.length)
 			await deps.registerArmBranches?.(boundary.id, materialized.branches, update.armRecords.keyedRepeats, deferred.computed);
-		if (update.armRecords.asyncBoundaries?.length)
+		if (materialized.asyncBoundaries?.length)
 			await registerNestedAsyncBoundaries(
 				deps,
 				installEventType,
 				update.comments ?? commentsBetween(boundary.startAnchor, boundary.endAnchor),
-				update.armRecords.asyncBoundaries,
+				materialized.asyncBoundaries,
 				deferred.computed,
 				!update.comments,
 			);
@@ -624,7 +613,7 @@ function announceArm(root: ResumeDomElement, boundary: ResumeArmRange, arm: numb
 }
 
 // The page comment census restricted to the range, so indexes count from the arm start.
-export function commentsBetween(start: ResumeDomComment, end: ResumeDomComment): ResumeDomComment[] {
+function commentsBetween(start: ResumeDomComment, end: ResumeDomComment): ResumeDomComment[] {
 	const comments: ResumeDomComment[] = [];
 	type Linked = ResumeDomNode & { readonly nextSibling?: Linked | null };
 	const visit = (node: Linked): void => {

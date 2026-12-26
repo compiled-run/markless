@@ -33,10 +33,10 @@ export default function Searched({ url }: PageProps) @{
 
 // The gate these wait on is held-data.ts's, in the same app.
 const files: Record<string, string> = {
-	'pages/searched.tsrx': searchedPage("url.searchParams.get('gate') ?? ''"),
-	'pages/searched-iterated.tsrx': searchedPage("[...url.searchParams].find(([name]) => name === 'gate')?.[1] ?? ''"),
-	'pages/searched-plain.tsrx': searchedPage("url.search.slice(6).split('&')[0]"),
-	'pages/searched-whole.tsrx': searchedPage("new URL(url).searchParams.get('gate') ?? ''"),
+	'pages/searched.tsui': searchedPage("url.searchParams.get('gate') ?? ''"),
+	'pages/searched-iterated.tsui': searchedPage("[...url.searchParams].find(([name]) => name === 'gate')?.[1] ?? ''"),
+	'pages/searched-plain.tsui': searchedPage("url.search.slice(6).split('&')[0]"),
+	'pages/searched-whole.tsui': searchedPage("new URL(url).searchParams.get('gate') ?? ''"),
 };
 
 const searchedItems = (page: Page) => page.getByTestId('item').allTextContents();

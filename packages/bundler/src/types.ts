@@ -354,7 +354,6 @@ export type MarklessRolldownPluginApi = {
 	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
-	blockCancels: () => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
 	runtimeDemandSources: () => Iterable<{
 		readonly source: string;
@@ -373,7 +372,7 @@ export type MarklessRolldownPluginApi = {
 	) => Promise<ReadonlyArray<import('./prop-flow.ts').ChildReadRefusal>>;
 	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
 	styleOrder: (source: string) => Iterable<string> | undefined;
-	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
+	/** A host plugin names the components a non-TSUI page renders (an MDX page), each with props fixed at build time. */
 	recordLiteralComponentInstances: (
 		source: string,
 		instances: ReadonlyArray<import('./prop-flow.ts').LiteralComponentInstance>,

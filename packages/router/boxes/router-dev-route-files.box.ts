@@ -1,9 +1,9 @@
 import { box } from '@async/witness';
 
 const FIXTURE = 'fixtures/router-full-stack';
-const HOME = `${FIXTURE}/pages/index.tsrx`;
-const FRESH = `${FIXTURE}/pages/fresh.tsrx`;
-const RENAMED = `${FIXTURE}/pages/renamed.tsrx`;
+const HOME = `${FIXTURE}/pages/index.tsui`;
+const FRESH = `${FIXTURE}/pages/fresh.tsui`;
+const RENAMED = `${FIXTURE}/pages/renamed.tsui`;
 const ENDPOINT = `${FIXTURE}/api/fresh.ts`;
 const COUNTER = 'button';
 const FRESH_LINK = 'a[href="/fresh"]';

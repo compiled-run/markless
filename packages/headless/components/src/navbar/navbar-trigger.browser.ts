@@ -1,7 +1,7 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import BarControls from './scenarios/bar-controls.tsrx';
+import BarControls from './scenarios/bar-controls.tsui';
 
 const Root = page.getByTestId('root');
 const Brand = page.getByTestId('brand-itemlink');

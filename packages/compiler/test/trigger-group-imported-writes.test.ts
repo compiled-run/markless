@@ -33,7 +33,7 @@ function groupFor(
 
 async function compose(captured: ExtractedCaptureSymbol, childName: string, prop: string) {
 	return compileTsrxModule({
-		filename: '/workspace/Parent.tsrx',
+		filename: '/workspace/Parent.tsui',
 		symbols: [
 			{
 				id: 'imported:child',
@@ -54,7 +54,7 @@ async function compose(captured: ExtractedCaptureSymbol, childName: string, prop
 				captureSymbol: captured,
 			},
 		],
-		source: `import {state} from '@markless/core';import {${childName}} from './Child.tsrx';
+		source: `import {state} from '@markless/core';import {${childName}} from './Child.tsui';
 	export default function Parent() @{let first=state(0);let second=state(0);
 	<section><${childName} ${prop}={()=>first=1}/><${childName} ${prop}={()=>second=2}/></section>}`,
 	});
@@ -67,7 +67,7 @@ test.each([
 	'retains imported write-only state for each %s instance',
 	async (childName, prop, cell, tag, event) => {
 		const child = await compileTsrxModule({
-			filename: '/workspace/Child.tsrx',
+			filename: '/workspace/Child.tsui',
 			symbols: [],
 			source: `import {state} from '@markless/core';
 	export function ${childName}({${prop}}) @{let ${cell}=state(0);<${tag} on${event[0]!.toUpperCase() + event.slice(1)}={()=>{${cell}=5;${prop}?.()}}/>}`,
@@ -93,7 +93,7 @@ test.each([
 
 test('imported writes to app-scoped shared state retain their page identity', async () => {
 	const child = await compileTsrxModule({
-		filename: '/workspace/Shared.tsrx',
+		filename: '/workspace/Shared.tsui',
 		symbols: [],
 		source: `import {shared,state} from '@markless/core';
 	const model=shared(()=>{const value=state({count:0});return {...value};},{scope:'app'});

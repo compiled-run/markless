@@ -40,6 +40,7 @@
 		"prepublishOnly": "node ../../scripts/release/verify-publish-ready.mjs"
 	},
 	"dependencies": {
+		"@markless/compiler": "workspace:*",
 		"@markless/core": "workspace:*",
 		"@markless/web": "workspace:*",
 		"pathe": "catalog:"

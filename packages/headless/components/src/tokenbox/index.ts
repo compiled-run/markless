@@ -10,7 +10,7 @@ export {
 	tokenboxItemState as itemstate,
 	tokenboxState,
 	tokenboxState as state,
-} from './tokenbox.tsrx';
+} from './tokenbox.tsui';
 export type {
 	TokenBoxDescriptionProps,
 	TokenBoxErrorProps,

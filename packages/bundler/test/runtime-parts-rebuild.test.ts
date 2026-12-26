@@ -7,8 +7,6 @@ import { marklessSourceAliases } from './helpers.ts';
 import {
 	build,
 	builtOnce,
-	formInBlock,
-	formOutsideBlocks,
 	notedPanel,
 	page,
 	panel,
@@ -43,8 +41,8 @@ const lateChunk = (root: () => string): Plugin => {
 };
 const lateChunkApp = builtOnce(async () => {
 	const root = await writeApp(page('seat.row'));
-	await writeFile(join(root, 'src/late.tsrx'), unbuildable);
-	await writeFile(join(root, 'src/late.ts'), `import { render } from '@markless/core';\nimport { App } from './late.tsrx';\nrender(App, { target: document.body });\n`);
+	await writeFile(join(root, 'src/late.tsui'), unbuildable);
+	await writeFile(join(root, 'src/late.ts'), `import { render } from '@markless/core';\nimport { App } from './late.tsui';\nrender(App, { target: document.body });\n`);
 	const plugins = [lateChunk(() => root)];
 	return { decided: await build([], { root, plugins }), told: await build([], { root, plugins, told: ['unbuiltRows'] }) };
 });
@@ -66,7 +64,7 @@ const warningsOfOneBuild = builtOnce(async () => {
 	customLogger.warn = (message) => void warnings.push(message);
 	await viteBuild({
 		configFile: false,
-		root: await writeApp(unbuildable, formInBlock),
+		root: await writeApp(unbuildable),
 		customLogger,
 		plugins: [markless({ executionLog: 'never' })],
 		resolve: { alias: marklessSourceAliases(repoRoot) },
@@ -83,7 +81,6 @@ const onceApps = builtOnce(() =>
 		panel('Tally'),
 		notedPanel('Tally', "'fixed'"),
 		passedPanel('true'),
-		formOutsideBlocks,
 	]),
 );
 const followedPanelInOneBuild = builtOnce(() => build(notedPanel('Tally', 'open'), { oneBuild: true }));
@@ -123,9 +120,8 @@ test('an app whose lists can all build their rows ships the same bytes as a runt
 	expect(shipped).toEqual(without.shipped);
 });
 
-test('a build that cannot run its client again warns about such a list and a form in an @if, and still finishes', async () => {
+test('a build that cannot run its client again warns about such a list and still finishes', async () => {
 	expect((await warningsOfOneBuild()).join('\n')).toContain('MARKLESS_ROW_SKIP_REBUILD_UNAVAILABLE');
-	expect((await warningsOfOneBuild()).join('\n')).toContain('MARKLESS_BLOCK_CANCELS_REBUILD_UNAVAILABLE');
 });
 
 test('a single client build refuses an @if holding a component with shared() state in a component handed a value it follows, and takes any other', async () => {

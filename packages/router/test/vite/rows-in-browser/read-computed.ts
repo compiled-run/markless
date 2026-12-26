@@ -24,7 +24,7 @@ export function shortLabel(text: string, limit: { readonly chars: number }): str
 
 // Shape one: the computed reads an app-wide shared() value; the row hands it to a helper that calls a method on it.
 const clockPage = `import { computed, state } from '@markless/core';
-import { ticker } from '../src/clock.tsrx';
+import { ticker } from '../src/clock.tsui';
 import { minutesBetween } from '../src/times.ts';
 
 type Entry = { readonly id: number; readonly at: number };
@@ -122,10 +122,10 @@ async function preloadPress(visit: RowsApp['visit'], page: Page, path: string): 
 // with that computed's value: the server never sent it, so the rows' first read derives it.
 export const readComputed: RowSet = {
 	files: {
-		'src/clock.tsrx': clockModule,
+		'src/clock.tsui': clockModule,
 		'src/times.ts': timesModule,
-		'pages/clock.tsrx': clockPage,
-		'pages/state.tsrx': statePage,
+		'pages/clock.tsui': clockPage,
+		'pages/state.tsui': statePage,
 	},
 	tests({ browserName, mode, visit }) {
 		if (browserName !== 'chromium') return;

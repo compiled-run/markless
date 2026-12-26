@@ -29,12 +29,12 @@ or on one `Link`) is the only knob and turns that early fetching off.
 
 App shape:
 
-- `document.tsrx`: the HTML document (`<Html>` from `@markless/router`), identity meta tags, and
+- `document.tsui`: the HTML document (`<Html>` from `@markless/router`), identity meta tags, and
   `styles.css` through Vite's `?url` asset pipeline.
-- `src/layout.tsrx`: header (`Link` from `@markless/router`), sidebar, `<main>`, and the route
+- `src/layout.tsui`: header (`Link` from `@markless/router`), sidebar, `<main>`, and the route
   `<title>`. Each page renders `<Layout route="...">`.
-- `src/disclosure.tsrx`: one sidebar group with its own `state(false)`; groups nest by children.
-- `pages/index.tsrx`, `pages/records.tsrx`, `pages/settings.tsrx`: `state()` / `computed()`,
+- `src/disclosure.tsui`: one sidebar group with its own `state(false)`; groups nest by children.
+- `pages/index.tsui`, `pages/records.tsui`, `pages/settings.tsui`: `state()` / `computed()`,
   `@for` / `@if`, and `element()` handles for dialog and focus.
 - `api/settings.ts`: the router's server endpoint for `/api/settings`.
 - `src/shared/`: `data.ts` and `styles.css`, copied by `shared/sync.mjs` (`pnpm run sync`).
@@ -49,7 +49,7 @@ Run from `demos/interaction-benchmark/apps/markless` after `pnpm install` at the
 | Build (Node server) | `BENCHMARK_BUILD_ID=<id> pnpm run build` (runs `sync:check`, then `vp build`) writes `.output/` |
 | Serve | `pnpm run start` serves `node .output/server/index.mjs` on port 4410 |
 | Contract smoke | `pnpm run smoke` builds nothing. It starts `.output/server/index.mjs` on `PORT` (default 4410), checks raw SSR HTML and the endpoint, then runs every CONTRACT.md case with trusted Playwright input |
-| App typecheck | `pnpm run typecheck`, TypeScript 7.1 with `@tsrx/content-mapper` |
+| App typecheck | `pnpm run typecheck`, TypeScript 7.1 with `@markless/compiler` |
 | Vercel build | `pnpm run build:vercel` writes `.vercel/output` |
 | Vercel deploy | `vercel deploy --prebuilt --prod` after the Vercel build (see "Vercel production deployment") |
 

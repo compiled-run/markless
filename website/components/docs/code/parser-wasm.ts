@@ -1,4 +1,4 @@
-// The playground workers' one TSRX parser binary, a file of its own that the worker compiles as it downloads.
+// The playground workers' one TSUI parser binary, a file of its own that the worker compiles as it downloads.
 // No top-level await: a worker drops every message that arrives before its listener exists, so handlers wait on `parserReady`.
 import parserUrl from 'virtual:code-parser-url';
 
@@ -23,7 +23,7 @@ export function loadParser(url: string): ParserLoad {
 	return {
 		ready,
 		module() {
-			if (!compiled) throw new Error('The TSRX parser was used before it finished loading.');
+			if (!compiled) throw new Error('The TSUI parser was used before it finished loading.');
 			return compiled;
 		},
 	};

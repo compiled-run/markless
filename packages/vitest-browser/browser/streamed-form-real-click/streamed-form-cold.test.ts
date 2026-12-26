@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, renderServerHTML, renderStream } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
 import { installServer, server } from '../mutations-refresh/server.ts';
-import StreamedPlainForm from './streamed-plain-form.tsrx';
+import StreamedPlainForm from './streamed-plain-form.tsui';
 
 // Alone in its file, so the press is the first thing that loads the code a submit runs.
 installServer();

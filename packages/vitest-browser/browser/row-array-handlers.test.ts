@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/row-array-handlers.tsrx';
+import Page from './fixtures/row-array-handlers.tsui';
 
 /**
  * A handler ARRAY on the row host of a keyed `@for` - defect 89's sibling.

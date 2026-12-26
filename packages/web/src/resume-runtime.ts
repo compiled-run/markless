@@ -1,4 +1,4 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalResult } from '@markless/runtime';
 import type { ProtocolStatePayload } from '@markless/serializer';
 import type { AsyncBoundarySettleTracker } from './resume-async-wiring.ts';
@@ -36,9 +36,6 @@ type BehaviorRuntime = ReturnType<
 type BranchRuntime = ReturnType<(typeof import('./resume-branches.ts'))['wireBranches']>;
 type EventWiring = ReturnType<(typeof import('./resume-events.ts'))['createEventWiring']>;
 
-// False when no @if, @try or row in this app holds a handler that cancels, so finding its cancel at the press folds away.
-declare const __MARKLESS_BLOCK_CANCELS__: boolean;
-
 export function createResumeRuntime(
 	input: ResumeRuntimeInput,
 	prepared: ResumePreparedCore,
@@ -71,17 +68,8 @@ export function createResumeRuntime(
 		disposedHosts = new Set<string>();
 	// The startup script stays the only listener, so a type registered after serve is handed to it.
 	Object.defineProperty(eventTypes, 'add', {
-		value: (type: string) => (
-			input.root.__marklessListen?.(type),
-			(typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__) && hearCancel(type),
-			addEventType(type)
-		),
+		value: (type: string) => (input.root.__marklessListen?.(type), addEventType(type)),
 	});
-	// That script forwards after an await, so a handler's cancel runs from the runtime's own listener, as at start.
-	function hearCancel(type: string): void {
-		if (events && input.root.__marklessDelegatedDispatch)
-			input.root.addEventListener?.(type, events.applySyncPolicy, { capture: true });
-	}
 	const ignoredDisposedEventTargets = new WeakSet<ResumeDomElement>();
 	const rowComponentHost: import('./fns/row-component-mint.ts').RowComponentMintHost = {
 		runtimeInput: input,
@@ -347,16 +335,6 @@ export function createResumeRuntime(
 		update: ArmCommitUpdate,
 	): Promise<() => Promise<void>> {
 		const registration = await armRegistrationDeps(update.armRecords);
-		if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__) {
-			const late = lateEvents(update.armRecords).filter((event) => event.syncPolicy);
-			if (late.length) {
-				await (await getEvents()).prepareSyncPolicy([], late);
-				const { lateArmCancels } = await import('./resume-late-arm-cancel.ts');
-				Object.assign(registration, {
-					lateCancels: (range, filled) => lateArmCancels(registration, range, filled),
-				} satisfies Pick<ArmRegistrationDeps, 'lateCancels'>);
-			}
-		}
 		const { createArmCommitter } = await import('./resume-commit-arm.ts');
 		const commit = createArmCommitter(
 			{ ...registration, renderHtml: input.renderBranchHtml },
@@ -480,11 +458,8 @@ export function createResumeRuntime(
 	function dispose(): void {
 		if (phase === 2) return;
 		phase = 2;
-		for (const eventType of eventTypes) {
+		for (const eventType of eventTypes)
 			input.root.removeEventListener?.(eventType, dispatchCaptured, { capture: true });
-			if ((typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__) && events)
-				input.root.removeEventListener?.(eventType, events.applySyncPolicy, { capture: true });
-		}
 		behaviorRuntime?.disconnect();
 		for (const hostNodeId of Array.from(elementsByHostId.keys()))
 			disposeHost(hostNodeId, { ignoreFutureEvents: true });
@@ -676,21 +651,6 @@ export function registrationGraphNodeCensus(state: ResumeRuntimeInput['state']):
 	for (const cell of state?.cells ?? []) ids.add(cell.graphNodeId);
 	for (const computed of state?.computed ?? []) ids.add(computed.graphNodeId);
 	return ids;
-}
-
-// The events of an arm's rows and nested blocks, which wire some steps after its markup lands.
-function lateEvents(set: ResumeArmRecordSet): ReadonlyArray<{ readonly syncPolicy?: unknown }> {
-	return [
-		...(set.keyedRepeats ?? []).flatMap((repeat) => repeat.rowEvents),
-		...(set.branches ?? []).flatMap((branch) => [
-			...(branch.armRecords ?? []).flatMap((arm) => arm.events),
-			...(branch.servedArmRecords ? lateEvents(branch.servedArmRecords) : []),
-		]),
-		...(set.asyncBoundaries ?? []).flatMap((nested) => {
-			const inside = nested.armRecords as ResumeArmRecordSet | undefined;
-			return inside?.events ? [...inside.events, ...lateEvents(inside)] : [];
-		}),
-	];
 }
 
 // Avoid an eager locator-module import.

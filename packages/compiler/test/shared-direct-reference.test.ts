@@ -60,7 +60,7 @@ export function Shelf({ title }: { title: string }) @{
 
 async function compileOne(source: string): Promise<CompileTsrxModuleResult> {
 	return compileTsrxModule({
-		filename: 'src/trophies.tsrx',
+		filename: 'src/trophies.tsui',
 		source,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -93,7 +93,7 @@ describe('a shared() value read directly in the module that defines it', () => {
 			expect(emitted(direct)).toBe(emitted(call).replaceAll('trophiesState', 'trophies'));
 			expect(direct.semanticGraph.sharedInstances).toEqual([
 				expect.objectContaining({
-					definitionId: 'shared:src/trophies.tsrx#trophies',
+					definitionId: 'shared:src/trophies.tsui#trophies',
 					localName: 'trophies',
 					componentName: 'Shelf',
 				}),
@@ -141,13 +141,13 @@ export function Shelf() @{
 		const results = await compileTsrxModulesWithInterfaces([
 			{ filename: 'src/fill.ts', source: 'export function fill() {}\n', importSource: './fill.ts' },
 			{
-				filename: 'src/trophies.tsrx',
+				filename: 'src/trophies.tsui',
 				source: definitionModule(definitionName),
-				importSource: './trophies.tsrx',
+				importSource: './trophies.tsui',
 			},
 			{
 				filename: 'src/index.ts',
-				source: `export { ${definitionName} as cabinet } from './trophies.tsrx';\n`,
+				source: `export { ${definitionName} as cabinet } from './trophies.tsui';\n`,
 				importSource: './index.ts',
 			},
 			{
@@ -155,7 +155,7 @@ export function Shelf() @{
 				source: `export { cabinet as shelfPrize } from './index.ts';\n`,
 				importSource: './outer.ts',
 			},
-			{ filename: 'src/shelf.tsrx', source: shelfSource },
+			{ filename: 'src/shelf.tsui', source: shelfSource },
 		]);
 		return results.at(-1)!;
 	}
@@ -164,18 +164,18 @@ export function Shelf() @{
 		compileShelf('trophiesState', shelf(importLine, 'prize', 'const prize = trophiesState();'));
 
 	for (const [name, importLine] of Object.entries({
-		'imported under a new name': `import { trophies as prize } from './trophies.tsrx';`,
+		'imported under a new name': `import { trophies as prize } from './trophies.tsui';`,
 		'through a re-export under a new name': `import { cabinet as prize } from './index.ts';`,
 		'through two re-exports': `import { shelfPrize as prize } from './outer.ts';`,
 	})) {
 		test(`${name} reads and writes the defining file's nodes, as the call form does`, async () => {
 			const direct = await compileShelf('trophies', shelf(importLine, 'prize', BLANK_LINE.slice(0, 30)));
-			const call = await callForm(`import { trophiesState } from './trophies.tsrx';`);
+			const call = await callForm(`import { trophiesState } from './trophies.tsui';`);
 
 			expect(errors(direct)).toEqual([]);
 			expect(direct.semanticGraph.sharedInstances).toEqual([
 				expect.objectContaining({
-					definitionId: 'shared:src/trophies.tsrx#trophies',
+					definitionId: 'shared:src/trophies.tsui#trophies',
 					localName: 'prize',
 					componentName: 'Shelf',
 				}),
@@ -194,7 +194,7 @@ export function Shelf() @{
 	test('through a namespace import is refused with advice to import it by name', async () => {
 		const result = await compileShelf(
 			'trophies',
-			`import * as lib from './trophies.tsrx';
+			`import * as lib from './trophies.tsui';
 export function Shelf() @{
 	<b>{lib.trophies.title}</b>
 }
@@ -212,7 +212,7 @@ export function Shelf() @{
 	test('a namespace call keeps compiling', async () => {
 		const result = await compileShelf(
 			'trophies',
-			`import * as lib from './trophies.tsrx';
+			`import * as lib from './trophies.tsui';
 export function Shelf() @{
 	const prize = lib.trophies();
 	<b>{prize.title}</b>
@@ -221,7 +221,7 @@ export function Shelf() @{
 		);
 		expect(errors(result)).toEqual([]);
 		expect(result.semanticGraph.sharedInstances).toEqual([
-			expect.objectContaining({ definitionId: 'shared:src/trophies.tsrx#trophies', localName: 'prize' }),
+			expect.objectContaining({ definitionId: 'shared:src/trophies.tsui#trophies', localName: 'prize' }),
 		]);
 	});
 });
@@ -269,10 +269,10 @@ export function Page() @{
 
 		expect(errors(direct)).toEqual([]);
 		expect([...widgetRootComponents(direct as never)]).toEqual([
-			['shared:src/trophies.tsrx#tabs', 'Tabs'],
+			['shared:src/trophies.tsui#tabs', 'Tabs'],
 		]);
 		expect([...widgetRootComponents(call as never)]).toEqual([
-			['shared:src/trophies.tsrx#tabsState', 'Tabs'],
+			['shared:src/trophies.tsui#tabsState', 'Tabs'],
 		]);
 		expect(emitted(direct)).toBe(emitted(call).replaceAll('tabsState', 'tabs'));
 	});

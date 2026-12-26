@@ -1,10 +1,10 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import DeepPage from './deep-page.tsrx';
-import OuterPage from './outer-page.tsrx';
-import OwnTemplatePage from './own-template-page.tsrx';
-import OwnTemplateSiblingsPage from './own-template-siblings-page.tsrx';
-import SiblingsPage from './siblings-page.tsrx';
+import DeepPage from './deep-page.tsui';
+import OuterPage from './outer-page.tsui';
+import OwnTemplatePage from './own-template-page.tsui';
+import OwnTemplateSiblingsPage from './own-template-siblings-page.tsui';
+import SiblingsPage from './siblings-page.tsui';
 
 // A component that ROOTS one subtree-scoped family is still an ordinary part of
 // the enclosing instance of every OTHER family it resolves: its write lands in

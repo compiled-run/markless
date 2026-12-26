@@ -7,9 +7,9 @@ import {
 	findTsrxOnlyNodeType,
 	parseEmissionSource,
 	printEmittedModule,
-	type EmissionNode,
 	type EmissionPrintInput,
 } from '../src/passes/emit-codegen.ts';
+import { withUnloweredComponent } from './unlowered-emission.ts';
 import {
 	buildAsyncBoundaryUpdateEmission,
 	buildBranchUpdateEmission,
@@ -27,7 +27,7 @@ import type {
 	SemanticMarkupSlot,
 } from '../src/artifacts.ts';
 
-const SOURCE_FILE_NAME = '/workspace/app/src/App.tsrx';
+const SOURCE_FILE_NAME = '/workspace/app/src/App.tsui';
 
 /**
  * The authored module's text. Nothing in either emitted module is spliced from
@@ -773,20 +773,13 @@ test('the non-null-map guard does not distinguish a threaded source from an abse
 	expect(sourceless.code).toBe(bothPaths(BOUNDARY).printed);
 });
 
-test('the TSRX-node assertion is live at both arm sites', () => {
+test('the TSUI-node assertion is live at both arm sites', () => {
 	for (const fixture of [IF_BRANCH, BOUNDARY]) {
 		const clean = bothPaths(fixture).input;
 
 		expect(findTsrxOnlyNodeType(clean.program)).toBeNull();
 
-		const program = clean.program as unknown as { readonly body: EmissionNode[] };
-		const poisoned = {
-			...clean,
-			program: {
-				...program,
-				body: [...program.body, { type: 'JSXCodeBlock' } as EmissionNode],
-			} as unknown as EmissionNode,
-		};
+		const poisoned = withUnloweredComponent(clean);
 
 		expect(() => printEmittedModule(poisoned)).toThrowError(EmissionDiagnosticError);
 		try {

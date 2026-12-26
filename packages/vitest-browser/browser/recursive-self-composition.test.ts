@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/tree-page.tsrx';
+import Page from './fixtures/tree-page.tsui';
 
 // A PLAIN component that composes itself: no shared(), no widget. The chunk
 // graph has a cycle, and how far it unrolls is decided at render time by a prop.

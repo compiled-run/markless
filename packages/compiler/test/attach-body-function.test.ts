@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(source: string) {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/pages/[place].tsrx',
+		filename: '/workspace/app/pages/[place].tsui',
 		source,
 		symbols: [],
 	});
@@ -83,7 +83,7 @@ test('a body function passed by name that names state, a prop or reset is refuse
 		'function label(host: HTMLElement) { host.title = String(balance); }',
 	]) {
 		const result = await compileTsrxModule({
-			filename: '/workspace/app/pages/[place].tsrx',
+			filename: '/workspace/app/pages/[place].tsui',
 			source: `
 import { computed, state } from '@markless/core';
 export default function Place({ params }: { params: { place: string } }) @{
@@ -136,7 +136,7 @@ export default function Place() @{
 
 test('a body factory whose helper reads state is refused with what to write instead', async () => {
 	const result = await compileTsrxModule({
-		filename: '/workspace/app/pages/[place].tsrx',
+		filename: '/workspace/app/pages/[place].tsui',
 		source: `
 import { state } from '@markless/core';
 export default function Place() @{

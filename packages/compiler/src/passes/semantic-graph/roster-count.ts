@@ -1,10 +1,14 @@
+import type { Identifier, JSXElement, Node } from 'yuku';
+import { is } from 'yuku/utils';
 import type { ModuleGraphInterfacePropSpend, SemanticElementRosterCount } from '../../artifacts.ts';
 import {
-	asNodes,
-	childNodes,
 	forEachChildNode,
 	getIdentifierName,
-	type AnyNode,
+	isFunctionExpressionNode,
+	propertyKey,
+	walkNode,
+	type FunctionExpressionNode,
+	type FunctionNode,
 } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import { getComponentFunction } from '../../ast/tsrx.ts';
@@ -12,7 +16,7 @@ import { pendingDeriveOwner } from './collect-async.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import { rosterCountSpentDiagnostic } from './diagnostics.ts';
 import { deriveQueryExpression, replaceDependencies } from './roster-position.ts';
-import { ownedModuleAst } from './shared-ast.ts';
+import { declaredSymbolAt, ownedProgram } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
 /**
@@ -113,7 +117,7 @@ function deferredAndRefusedCountSpends(
 	for (const record of records) {
 		const component = componentFunction(state, record.componentName);
 		const declared = component ? countDeclarationId(component, record.computedName) : null;
-		if (!component || typeof declared?.start !== 'number') continue;
+		if (!component || !declared) continue;
 		const symbolId = declaredSymbolAt(semantic, declared.start);
 		if (symbolId === null) continue;
 		holdCount(scopes, record.componentName, component, symbolId, record, declared);
@@ -130,7 +134,6 @@ function deferredAndRefusedCountSpends(
 				state.graph.diagnostics.push(importedSpentDiagnostic(state, route, spend));
 		for (const [printed, reads] of found.deferred) {
 			const entry = deferredExpression(state.source, printed, reads, scope.componentName);
-			if (!entry) continue;
 			for (const record of new Set(reads.map((one) => one.record)))
 				answers.set(record, [...(answers.get(record) ?? []), entry]);
 		}
@@ -159,7 +162,7 @@ function routeCountScopes(
 		for (const route of routes) {
 			const child = componentFunction(state, route.target.childComponentName);
 			const declared = child ? propBindingId(child, route.target.propName) : null;
-			if (!child || typeof declared?.start !== 'number') continue;
+			if (!child || !declared) continue;
 			const symbolId = declaredSymbolAt(semantic, declared.start);
 			if (symbolId === null) continue;
 			grew =
@@ -229,13 +232,13 @@ export function collectComponentPropSpends(
 
 function propSpends(
 	state: WalkState,
-	component: AnyNode,
+	component: FunctionNode,
 	componentName: string,
 	propName: string,
 ): ModuleGraphInterfacePropSpend[] {
 	const semantic = state.semantic();
 	const declared = propBindingId(component, propName);
-	if (typeof declared?.start !== 'number') return [];
+	if (!declared) return [];
 	const symbolId = declaredSymbolAt(semantic, declared.start);
 	if (symbolId === null) return [];
 	const scopes = new Map<string, CountScope>();
@@ -258,8 +261,8 @@ function propSpends(
 		// module can still emit the thunk, so it crosses an edge as a spend too.
 		for (const [printed, spend] of found.deferredSpends) {
 			const read = found.deferred.get(printed)?.[0]?.read;
-			const localName = read ? getIdentifierName(read) : undefined;
-			if (!localName) continue;
+			if (!read) continue;
+			const localName = read.name;
 			spends.push({
 				prop: propName,
 				componentName: scope.componentName,
@@ -288,12 +291,11 @@ function propHolder(componentName: string, propName: string): SemanticElementRos
 }
 
 /** The prop names a signature takes out under a plain destructured local. */
-function destructuredPropNames(component: AnyNode): string[] {
-	const parameter = asNodes(component.params)[0];
+function destructuredPropNames(component: FunctionNode): string[] {
+	const [parameter] = component.params;
 	if (parameter?.type !== 'ObjectPattern') return [];
-	return asNodes(parameter.properties).flatMap((property) => {
-		if (property.type !== 'Property' || property.computed === true) return [];
-		const name = getIdentifierName(property.key as AnyNode | undefined);
+	return parameter.properties.flatMap((property) => {
+		const name = property.type === 'Property' ? propertyKey(property) : null;
 		return name && propBindingId(component, name) ? [name] : [];
 	});
 }
@@ -337,26 +339,26 @@ function importedSpentDiagnostic(
 
 type CountScope = {
 	readonly componentName: string;
-	readonly component: AnyNode;
+	readonly component: Node;
 	/** The local binding, by symbol, that holds a count inside this component. */
 	readonly bySymbol: Map<number, SemanticElementRosterCount>;
-	readonly declarations: Set<AnyNode>;
+	readonly declarations: Set<Node>;
 };
 
 /** Files "this component's local holds that count", answering whether it is new. */
 function holdCount(
 	scopes: Map<string, CountScope>,
 	componentName: string,
-	component: AnyNode,
+	component: Node,
 	symbolId: number,
 	record: SemanticElementRosterCount,
-	declared: AnyNode,
+	declared: Node,
 ): boolean {
 	const scope = scopes.get(componentName) ?? {
 		componentName,
 		component,
 		bySymbol: new Map<number, SemanticElementRosterCount>(),
-		declarations: new Set<AnyNode>(),
+		declarations: new Set<Node>(),
 	};
 	scopes.set(componentName, scope);
 	if (scope.bySymbol.has(symbolId)) return false;
@@ -365,25 +367,25 @@ function holdCount(
 	return true;
 }
 
-type CountRead = { readonly read: AnyNode; readonly record: SemanticElementRosterCount };
+type CountRead = { readonly read: Identifier; readonly record: SemanticElementRosterCount };
 
 type ScopeRefusal = {
 	readonly localName: string;
 	readonly record: SemanticElementRosterCount;
-	readonly node: AnyNode;
+	readonly node: Node;
 	readonly operation: string;
 };
 
 type ScopeRoute = {
 	readonly target: ResolvedPropTarget;
 	readonly record: SemanticElementRosterCount;
-	readonly read: AnyNode;
+	readonly read: Node;
 };
 
 type ScopeFindings = {
-	readonly deferred: ReadonlyMap<AnyNode, ReadonlyArray<CountRead>>;
+	readonly deferred: ReadonlyMap<Node, ReadonlyArray<CountRead>>;
 	/** The innermost operation behind each deferred expression, by printed node. */
-	readonly deferredSpends: ReadonlyMap<AnyNode, Spend>;
+	readonly deferredSpends: ReadonlyMap<Node, Spend>;
 	readonly refusals: ReadonlyArray<ScopeRefusal>;
 	readonly routes: ReadonlyArray<ScopeRoute>;
 };
@@ -394,18 +396,17 @@ function walkCountScope(
 	semantic: ReturnType<WalkState['semantic']>,
 	scope: CountScope,
 ): ScopeFindings {
-	const deferred = new Map<AnyNode, CountRead[]>();
-	const deferredSpends = new Map<AnyNode, Spend>();
+	const deferred = new Map<Node, CountRead[]>();
+	const deferredSpends = new Map<Node, Spend>();
 	const refusals: ScopeRefusal[] = [];
 	const routes: ScopeRoute[] = [];
-	const seen = new Set<AnyNode>();
+	const seen = new Set<Node>();
 	// One stack for the whole walk: copying the chain at every node made the walk quadratic in depth.
-	const ancestors: AnyNode[] = [];
-	const visit = (node: AnyNode): void => {
+	const ancestors: Node[] = [];
+	const visit = (node: Node): void => {
 		if (seen.has(node)) return;
 		seen.add(node);
-		const localName = node.type === 'Identifier' ? getIdentifierName(node) : undefined;
-		if (localName && !scope.declarations.has(node) && typeof node.start === 'number') {
+		if (node.type === 'Identifier' && !scope.declarations.has(node)) {
 			const record = scope.bySymbol.get(resolvedSymbolAt(semantic, node.start) ?? -1);
 			if (record) {
 				const verdict = renderTime(ancestors) ? spentAt(node, ancestors) : null;
@@ -421,7 +422,7 @@ function walkCountScope(
 					if (target) routes.push({ target, record, read: node });
 				} else if (verdict?.kind === 'refuse')
 					refusals.push({
-						localName,
+						localName: node.name,
 						record,
 						node: verdict.node,
 						operation: verdict.operation,
@@ -431,8 +432,7 @@ function walkCountScope(
 		}
 		ancestors.push(node);
 		forEachChildNode(node, visit);
-		const opening = node.openingElement as AnyNode | undefined;
-		if (opening) forEachChildNode(opening, visit);
+		if ('openingElement' in node) forEachChildNode(node.openingElement, visit);
 		ancestors.pop();
 	};
 	visit(scope.component);
@@ -469,26 +469,17 @@ type DeferredExpression = NonNullable<SemanticElementRosterCount['deferred']>[nu
  */
 function deferredExpression(
 	source: string,
-	printed: AnyNode,
+	{ start, end }: Node,
 	reads: ReadonlyArray<CountRead>,
 	componentName: string,
-): DeferredExpression | null {
-	const start = printed.start;
-	const end = printed.end;
-	if (typeof start !== 'number' || typeof end !== 'number') return null;
+): DeferredExpression {
 	const raw = source.slice(start, end);
 	let thunk = raw;
-	for (const one of [...reads].sort(
-		(left, right) => (right.read.start ?? 0) - (left.read.start ?? 0),
-	)) {
-		if (typeof one.read.start !== 'number' || typeof one.read.end !== 'number') return null;
-		const name = getIdentifierName(one.read);
-		if (!name) return null;
+	for (const { read } of [...reads].sort((left, right) => right.read.start - left.read.start))
 		thunk =
-			thunk.slice(0, one.read.start - start) +
-			`${COUNT_VALUE_PARAMETER}(${name})` +
-			thunk.slice(one.read.end - start);
-	}
+			thunk.slice(0, read.start - start) +
+			`${COUNT_VALUE_PARAMETER}(${read.name})` +
+			thunk.slice(read.end - start);
 	const routed = reads.some((one) => one.record.componentName !== componentName);
 	return {
 		source: raw.trim(),
@@ -502,9 +493,9 @@ export const COUNT_VALUE_PARAMETER = 'marklessCountValue';
 
 // The shared walk skips `openingElement`, so an attribute expression is only
 // reachable through it - and an attribute is where a count is usually spent.
-type Spend = { readonly node: AnyNode; readonly operation: string };
+type Spend = { readonly node: Node; readonly operation: string };
 
-type PropTarget = { readonly element: AnyNode; readonly propName: string };
+type PropTarget = { readonly element: JSXElement; readonly propName: string };
 
 type ResolvedPropTarget = {
 	readonly childComponentName: string;
@@ -515,7 +506,7 @@ type ResolvedPropTarget = {
 type Verdict =
 	| { readonly kind: 'print' }
 	| { readonly kind: 'route'; readonly target: PropTarget }
-	| { readonly kind: 'defer'; readonly printed: AnyNode; readonly spend: Spend }
+	| { readonly kind: 'defer'; readonly printed: Node; readonly spend: Spend }
 	| ({ readonly kind: 'refuse' } & Spend);
 
 /**
@@ -525,12 +516,11 @@ type Verdict =
  * settled by the nearest enclosing function, before any operation is judged -
  * `w.count = total` inside an onClick must not read as an assignment spend.
  */
-function renderTime(ancestors: ReadonlyArray<AnyNode>): boolean {
+function renderTime(ancestors: ReadonlyArray<Node>): boolean {
 	// `ancestors[0]` is the component itself, which may be written as an arrow.
 	for (let at = ancestors.length - 1; at >= 1; at -= 1) {
 		const node = ancestors[at]!;
-		if (node.type !== 'ArrowFunctionExpression' && node.type !== 'FunctionExpression') continue;
-		return isDeriveFunction(ancestors[at - 1], node);
+		if (isFunctionExpressionNode(node)) return isDeriveFunction(ancestors[at - 1], node);
 	}
 	return true;
 }
@@ -549,18 +539,14 @@ function renderTime(ancestors: ReadonlyArray<AnyNode>): boolean {
  * the count is a number in the graph. So the walk stops at the nearest function
  * that is not a derive, and says nothing.
  */
-function spentAt(read: AnyNode, ancestors: ReadonlyArray<AnyNode>): Verdict | null {
-	let child = read;
+function spentAt(read: Node, ancestors: ReadonlyArray<Node>): Verdict | null {
+	let child: Node = read;
 	let innermost: Spend | null = null;
 	for (let at = ancestors.length - 1; at >= 0; at -= 1) {
 		const parent = ancestors[at]!;
-		if (parent.type === 'TemplateLiteral' && asNodes(parent.expressions).includes(child)) {
-			child = parent;
-			continue;
-		}
 		// Authored parentheses are kept as nodes, and they change no verdict: the
 		// same expression written with and without them must defer alike.
-		if (parent.type === 'ParenthesizedExpression') {
+		if (parent.type === 'TemplateLiteral' || parent.type === 'ParenthesizedExpression') {
 			child = parent;
 			continue;
 		}
@@ -576,7 +562,7 @@ function spentAt(read: AnyNode, ancestors: ReadonlyArray<AnyNode>): Verdict | nu
 				? { kind: 'defer', printed: child, spend: innermost }
 				: { kind: 'refuse', ...innermost };
 		}
-		if (parent.type === 'ArrowFunctionExpression' || parent.type === 'FunctionExpression') {
+		if (isFunctionExpressionNode(parent)) {
 			// A derive is the one function the render runs, and the value it
 			// publishes is a second binding holding the placeholder.
 			if (!isDeriveFunction(ancestors[at - 1], parent)) return null;
@@ -601,7 +587,7 @@ function spentAt(read: AnyNode, ancestors: ReadonlyArray<AnyNode>): Verdict | nu
 }
 
 /** Whether a thunk called after the page composed can still carry this value out. */
-function thunkable(parent: AnyNode, child: AnyNode): boolean {
+function thunkable(parent: Node, child: Node): boolean {
 	switch (parent.type) {
 		case 'BinaryExpression':
 		case 'LogicalExpression':
@@ -620,7 +606,7 @@ function thunkable(parent: AnyNode, child: AnyNode): boolean {
 }
 
 // A markup slot: the value the renderer prints, verbatim, wherever it stands.
-function isPrintedPosition(parent: AnyNode, child: AnyNode): boolean {
+function isPrintedPosition(parent: Node, child: Node): boolean {
 	if (parent.type === 'JSXExpressionContainer') return parent.expression === child;
 	// The block-with-one-expression form a bare arm interpolation parses as.
 	if (parent.type === 'ExpressionStatement') return parent.expression === child;
@@ -633,7 +619,7 @@ function isPrintedPosition(parent: AnyNode, child: AnyNode): boolean {
  * splices it. A child component's prop is not one: the token would cross into
  * another module's render as a string nobody there knows to resolve.
  */
-function printsMarkupValue(ancestors: ReadonlyArray<AnyNode>, at: number): boolean {
+function printsMarkupValue(ancestors: ReadonlyArray<Node>, at: number): boolean {
 	const holder = ancestors[at - 1];
 	if (!holder) return true;
 	if (holder.type !== 'JSXAttribute') return !isComponentElement(holder);
@@ -641,15 +627,13 @@ function printsMarkupValue(ancestors: ReadonlyArray<AnyNode>, at: number): boole
 	return !element || !isComponentElement(element);
 }
 
-function isComponentElement(node: AnyNode): boolean {
+function isComponentElement(node: Node): boolean {
 	return componentElementName(node) !== null;
 }
 
-function componentElementName(node: AnyNode): string | null {
+function componentElementName(node: Node): string | null {
 	if (node.type !== 'JSXElement') return null;
-	const name = getIdentifierName(
-		(node.openingElement as AnyNode | undefined)?.name as AnyNode | undefined,
-	);
+	const name = getIdentifierName(node.openingElement.name);
 	return name && /^[A-Z]/.test(name) ? name : null;
 }
 
@@ -658,12 +642,12 @@ function componentElementName(node: AnyNode): string | null {
  * that is what it is. A `{children}` projection is not one: it carries no name
  * the child's signature can take the count out under.
  */
-function componentPropTarget(ancestors: ReadonlyArray<AnyNode>, at: number): PropTarget | null {
+function componentPropTarget(ancestors: ReadonlyArray<Node>, at: number): PropTarget | null {
 	const holder = ancestors[at - 1];
 	if (holder?.type !== 'JSXAttribute') return null;
 	const element = ancestors[at - 2];
 	if (element?.type !== 'JSXElement') return null;
-	const propName = getIdentifierName(holder.name as AnyNode | undefined);
+	const propName = getIdentifierName(holder.name);
 	return propName ? { element, propName } : null;
 }
 
@@ -673,35 +657,35 @@ function componentPropTarget(ancestors: ReadonlyArray<AnyNode>, at: number): Pro
  * pattern reaches the value through a shape this walk does not follow, and a
  * count arriving that way stays unrouted rather than routed wrongly.
  */
-function propBindingId(component: AnyNode, propName: string): AnyNode | null {
-	const parameter = asNodes(component.params)[0];
+function propBindingId(component: FunctionNode, propName: string): Identifier | null {
+	const [parameter] = component.params;
 	if (parameter?.type !== 'ObjectPattern') return null;
-	for (const property of asNodes(parameter.properties)) {
-		if (property.type !== 'Property' || property.computed === true) continue;
-		if (getIdentifierName(property.key as AnyNode | undefined) !== propName) continue;
-		const value = property.value as AnyNode | undefined;
-		const local = value?.type === 'AssignmentPattern' ? (value.left as AnyNode) : value;
-		return local?.type === 'Identifier' ? local : null;
+	for (const property of parameter.properties) {
+		if (property.type !== 'Property' || propertyKey(property) !== propName) continue;
+		const { value } = property;
+		const local = value.type === 'AssignmentPattern' ? value.left : value;
+		return local.type === 'Identifier' ? local : null;
 	}
 	return null;
 }
 
-function isDeriveFunction(grandparent: AnyNode | undefined, fn: AnyNode): boolean {
-	if (grandparent?.type !== 'CallExpression') return false;
-	if (!asNodes(grandparent.arguments).includes(fn)) return false;
-	return getIdentifierName(grandparent.callee as AnyNode | undefined) === 'computed';
+function isDeriveFunction(grandparent: Node | undefined, fn: FunctionExpressionNode): boolean {
+	return (
+		grandparent?.type === 'CallExpression' &&
+		grandparent.arguments.includes(fn) &&
+		getIdentifierName(grandparent.callee) === 'computed'
+	);
 }
 
 /** The operation, in the words the author wrote it in. */
-function operationName(parent: AnyNode, child: AnyNode): string | null {
+function operationName(parent: Node, child: Node): string | null {
 	switch (parent.type) {
 		case 'BinaryExpression':
 		case 'LogicalExpression':
 		case 'AssignmentExpression':
-			return `a "${String(parent.operator)}" operation`;
 		case 'UnaryExpression':
 		case 'UpdateExpression':
-			return `a "${String(parent.operator)}" operation`;
+			return `a "${parent.operator}" operation`;
 		case 'ConditionalExpression':
 			return parent.test === child ? 'a condition' : 'a branch of a conditional';
 		case 'MemberExpression':
@@ -721,9 +705,8 @@ function operationName(parent: AnyNode, child: AnyNode): string | null {
 	}
 }
 
-function componentFunction(state: WalkState, componentName: string): AnyNode | null {
-	const ast = ownedModuleAst(state, state.source, state.filename);
-	for (const statement of asNodes(ast.body)) {
+function componentFunction(state: WalkState, componentName: string): FunctionNode | null {
+	for (const statement of ownedProgram(state, state.source, state.filename).body) {
 		const component = getComponentFunction(statement);
 		if (component?.name === componentName) return component.node;
 	}
@@ -731,64 +714,27 @@ function componentFunction(state: WalkState, componentName: string): AnyNode | n
 }
 
 /** The `const <name> = computed(...)` declarator id inside the component body. */
-function countDeclarationId(component: AnyNode, computedName: string): AnyNode | null {
-	let found: AnyNode | null = null;
-	const visit = (node: AnyNode): void => {
-		if (found) return;
-		if (node.type === 'VariableDeclarator') {
-			const id = node.id as AnyNode | undefined;
-			if (id && getIdentifierName(id) === computedName) {
-				found = id;
-				return;
-			}
-		}
-		for (const child of childNodes(node)) visit(child);
-	};
-	visit(component);
+function countDeclarationId(component: FunctionNode, computedName: string): Identifier | null {
+	let found: Identifier | null = null;
+	walkNode(component, (node) => {
+		if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier')
+			if (node.id.name === computedName) found ??= node.id;
+	});
 	return found;
 }
 
-// Asked once per count and once per prop of every component in the module, so
-// the table is indexed rather than scanned again for each.
-const declaredSymbols = new WeakMap<object, ReadonlyMap<number, number>>();
-
-/** The binding a declaration site introduces, found by where its name starts. */
-function declaredSymbolAt(
-	semantic: ReturnType<WalkState['semantic']>,
-	offset: number,
-): number | null {
-	let byOffset = declaredSymbols.get(semantic);
-	if (!byOffset) {
-		const index = new Map<number, number>();
-		for (let symbolId = 0; symbolId < semantic.bindings.length; symbolId += 1) {
-			for (
-				let declIndex = 0;
-				declIndex < semantic.bindings[symbolId]!.declarations.length;
-				declIndex += 1
-			) {
-				const start = semantic.bindings[symbolId]!.declarations[declIndex]!.start;
-				if (typeof start === 'number' && !index.has(start)) index.set(start, symbolId);
-			}
-		}
-		byOffset = index;
-		declaredSymbols.set(semantic, byOffset);
-	}
-	return byOffset.get(offset) ?? null;
-}
-
 type CountQuery = {
-	readonly node: AnyNode;
-	readonly roster: AnyNode;
+	readonly node: Node;
+	readonly roster: Node;
 };
 
 /** `() => roster.length`, with nothing else in the body. */
-function countQueryExpression(body: AnyNode | undefined): CountQuery | null {
+function countQueryExpression(body: Node | undefined): CountQuery | null {
 	const node = deriveQueryExpression(body);
-	if (node?.type !== 'MemberExpression') return null;
-	if (node.computed === true || node.optional === true) return null;
-	if (getIdentifierName(node.property as AnyNode | undefined) !== 'length') return null;
+	if (!is.StaticMemberExpression(node) || node.optional) return null;
+	if (getIdentifierName(node.property) !== 'length') return null;
 
-	const roster = node.object as AnyNode | undefined;
-	if (roster?.type !== 'Identifier' && roster?.type !== 'MemberExpression') return null;
+	const roster = node.object;
+	if (roster.type !== 'Identifier' && roster.type !== 'MemberExpression') return null;
 	return { node, roster };
 }

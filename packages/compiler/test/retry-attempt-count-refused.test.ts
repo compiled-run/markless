@@ -35,7 +35,7 @@ export default function Attempts() @{
 `;
 
 async function errorCodes(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Attempts.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Attempts.tsui', source, symbols: [] });
 	return [
 		...result.semanticGraph.diagnostics,
 		...result.stateLowering.diagnostics,

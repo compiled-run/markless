@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Deep from './instance-local-state/deep.tsrx';
-import Imported from './instance-local-state/imported.tsrx';
-import Nested from './instance-local-state/nested.tsrx';
-import Repeated from './instance-local-state/repeated.tsrx';
-import RepeatedNested from './instance-local-state/repeated-nested.tsrx';
-import Siblings from './instance-local-state/siblings.tsrx';
+import Deep from './instance-local-state/deep.tsui';
+import Imported from './instance-local-state/imported.tsui';
+import Nested from './instance-local-state/nested.tsui';
+import Repeated from './instance-local-state/repeated.tsui';
+import RepeatedNested from './instance-local-state/repeated-nested.tsui';
+import Siblings from './instance-local-state/siblings.tsui';
 
 afterEach(() => cleanup());
 

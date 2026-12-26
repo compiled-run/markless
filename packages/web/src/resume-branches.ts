@@ -386,11 +386,11 @@ function onceRelease(release: () => void): () => void {
 }
 
 // The PAINTED arm wins: a minted condition is empty until its first refresh, so the graph would answer else.
-export function wiredBranchArm(graph: RuntimeGraph, branch: ResumeBranchRecord): number {
+function wiredBranchArm(graph: RuntimeGraph, branch: ResumeBranchRecord): number {
 	return typeof branch.takenArm === 'number' ? branch.takenArm : readBranchArm(graph, branch);
 }
 
-export function readBranchArm(graph: RuntimeGraph, branch: ResumeBranchRecord): number {
+function readBranchArm(graph: RuntimeGraph, branch: ResumeBranchRecord): number {
 	const read = branch.testReads[0]!,
 		value = graph.read(read.graphNodeId, read.path);
 	if (branch.armTests) {
@@ -564,7 +564,7 @@ function materializeBranchLocators(
 }
 
 // The arm is its anchors' siblings between them; walking from the root per branch made resume quadratic.
-export function nodesBetweenAnchors(startAnchor: ResumeDomNode, endAnchor: ResumeDomNode): ResumeDomNode[] {
+function nodesBetweenAnchors(startAnchor: ResumeDomNode, endAnchor: ResumeDomNode): ResumeDomNode[] {
 	type Sibling = ResumeDomNode & { readonly nextSibling?: Sibling | null };
 	const nodes: ResumeDomNode[] = [];
 	for (let node = (startAnchor as Sibling).nextSibling; node && node !== endAnchor; node = node.nextSibling)

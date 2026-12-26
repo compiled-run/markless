@@ -1,0 +1,5 @@
+import ChildTryNestOpenPage from '../../../../../vitest-browser/browser/composition-grid/l-child-try-nest-open-page.tsui';
+
+export default function Page() @{
+	<ChildTryNestOpenPage />
+}

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/array-handler-probe.tsrx';
+import App from './fixtures/array-handler-probe.tsui';
 
 // One handler per event attribute: the composition an author used to spell as a
 // handler array is now a closure, and it still runs every call in order.
@@ -44,7 +44,7 @@ test('SSR: a composed closure runs every call it makes, in order', async () => {
 // and gave each the whole handler list, so direct CSR attached N listeners and
 // ran N handlers apiece ('AAABBBCCC' for three entries).
 test('an array of handlers renders and runs in authored order', async () => {
-	const { default: Accepted } = await import('./fixtures/array-handler-accepted.tsrx');
+	const { default: Accepted } = await import('./fixtures/array-handler-accepted.tsui');
 	const screen = await render(Accepted);
 	const container = screen.container as HTMLElement;
 	container.querySelector<HTMLButtonElement>('button')?.click();

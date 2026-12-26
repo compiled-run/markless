@@ -53,20 +53,27 @@ export function Relay({ show, onSubmit }: { readonly show: boolean; readonly onS
 	<div>@if (show) { <form onSubmit={onSubmit}><button type="submit">Send</button></form> }</div>
 }
 
+export function Closing({ show }: { readonly show: boolean }) @{
+	<div>@if (show) { <input onKeyDown={(event: KeyboardEvent) => { if (event.key === 'Enter') event.preventDefault(); }} /> }</div>
+}
+
+export function Spread({ show, ...rest }: { readonly show: boolean; readonly onSubmit: (event: SubmitEvent) => void }) @{
+	<div>@if (show) { <form {...rest}><button type="submit">Send</button></form> }</div>
+}
+
 export function Plain() @{
 	<b>plain</b>
 }
 `;
 
 const holds = async (markup: string) => {
-	const imported = await compile('/w/src/parts.tsrx', parts);
+	const imported = await compile('/w/src/parts.tsui', parts);
 	const compiled = await compile(
-		'/w/src/page.tsrx',
-		page(markup, `import { Around, Box, Maybe, Plain, Relay, Sending } from './parts.tsrx';\n`),
-		{ './parts.tsrx': imported.moduleGraphInterface },
+		'/w/src/page.tsui',
+		page(markup, `import { Around, Box, Closing, Maybe, Plain, Relay, Sending, Spread } from './parts.tsui';\n`),
+		{ './parts.tsui': imported.moduleGraphInterface },
 	);
-	expect(compiled.runtimeDemandMap.blockCancels).toBe(compiled.moduleGraphInterface.blockCancels);
-	return compiled.moduleGraphInterface.blockCancels === true;
+	return compiled.moduleGraphInterface.blockCancels;
 };
 
 test.each([
@@ -79,8 +86,9 @@ test.each([
 	['passed as children to a component in an @if', `@if (open) { <Box>${form}</Box> }`],
 	['passed as children to a component that shows them in an @if', `<Maybe show={open}>${form}</Maybe>`],
 	['handed to a component that puts it on a form in an @if', '<Relay show={open} onSubmit={skip} />'],
+	['handed to a component that spreads it on a form in an @if', '<Spread show={open} onSubmit={skip} />'],
 ])('a handler that cancels %s is told to the build', async (_where, markup) => {
-	expect(await holds(markup)).toBe(true);
+	expect(await holds(markup)).toEqual(['submit']);
 });
 
 test.each([
@@ -90,5 +98,10 @@ test.each([
 	['a form passed to a component that always shows it', `<Box>${form}</Box>@if (open) { <Plain /> }`],
 	['a click handler in every block', `@if (open) { <button type="button" onClick={() => (last = 'x')}>x</button> }@for (const stop of stops; key stop.id) { <button type="button" onClick={() => (last = stop.id)}>x</button> }`],
 ])('a page with %s says nothing', async (_what, markup) => {
-	expect(await holds(markup)).toBe(false);
+	expect(await holds(markup)).toBeUndefined();
+});
+
+test('a page names the events its own blocks and those of the components it renders cancel', async () => {
+	expect(await holds(`<Closing show={open} />@if (open) { ${form} }`)).toEqual(['keydown', 'submit']);
+	expect(await holds('<Closing show={open} />')).toEqual(['keydown']);
 });

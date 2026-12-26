@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import OpenPage from './j-arm-list-open-page.tsrx';
-import ClosedPage from './j-arm-list-closed-page.tsrx';
+import OpenPage from './j-arm-list-open-page.tsui';
+import ClosedPage from './j-arm-list-closed-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, type Shape } from './timeline.ts';
 

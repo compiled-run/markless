@@ -1,0 +1,5 @@
+import ErrorIndex from '../../components/docs/errors/error-index.tsui';
+
+export default function ErrorsIndexPage() @{
+	<ErrorIndex />;
+}

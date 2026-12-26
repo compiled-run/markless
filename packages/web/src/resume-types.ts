@@ -9,10 +9,7 @@ export type ResumeDomNode = {
 export type ResumeArmRegistration = {
 	readonly settled: Promise<boolean>;
 	readonly holds: (node: unknown) => boolean;
-	/** What a handler not wired yet cancels at this press: one in a row or a nested block of that content. */
-	cancelAt?: LateCancel;
 };
-export type LateCancel = (target: ResumeDomElement, eventName: string) => ResumeEventRecord['syncPolicy'];
 // `element<T[]>()` answers every live element it is bound to, in document
 // order; every other handle answers the one element or undefined.
 export type ResumeElementHandleValue =
@@ -187,6 +184,14 @@ export type ResumeRepeatRowHook = (
 /** Installed by the app's own module only on a page whose analysis found attach in a `@for` row. */
 export type RowBehaviorsLoader = {
 	readonly __marklessRowBehaviors?: () => Promise<typeof import('./fns/row-behaviors.ts')>;
+};
+
+/** A state read of a row's slot. */
+export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
+/** The state a list's rows were painted from. */
+export type PaintSnapshot = {
+	readonly moved: (read: SlotRead) => boolean;
+	readonly collections?: Map<string, ReadonlyArray<unknown>>;
 };
 export type ResumeNestedRepeatsHost = {
 	readonly __marklessNestedRepeats?: (

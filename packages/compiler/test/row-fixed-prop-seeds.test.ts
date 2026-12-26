@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 const compile = (list: string, page = '') =>
 	compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed, state } from '@markless/core';
 const word = 'module';
 const shout = (text) => text.toUpperCase();

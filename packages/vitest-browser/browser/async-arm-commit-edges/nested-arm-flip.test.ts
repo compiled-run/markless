@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import NestedArmFlip from './nested-arm-flip.tsrx';
+import NestedArmFlip from './nested-arm-flip.tsui';
 
 // An @if inside the arm of an @if that holds a component, inside a @try, flips its own range.
 

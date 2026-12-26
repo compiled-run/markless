@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { deferred, poll, shows } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import { SeveralForms } from './several-forms.tsrx';
+import { SeveralForms } from './several-forms.tsui';
 
 // Forms with no handler, sent in place by real key presses and pointer clicks, with every answer held by the test.
 installServer();

@@ -16,7 +16,7 @@ export function App() @{
 
 test('semantic graph records module storage as writable state metadata', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: validStorageSource,
 	});
 
@@ -50,7 +50,7 @@ test('one storage key is one graph node whichever module declares it', async () 
 	const declare = (filename: string, source: string) =>
 		buildSemanticGraph({ filename, source }).then((graph) => graph.graphBindings[0]?.id);
 	const layout = await declare(
-		'lib/Frame.tsrx',
+		'lib/Frame.tsui',
 		`import { storage } from '@markless/core';
 export default function Frame() @{
 	let total = storage('basket', '0');
@@ -59,14 +59,14 @@ export default function Frame() @{
 `,
 	);
 	const page = await declare(
-		'pages/checkout.tsrx',
+		'pages/checkout.tsui',
 		`import { storage } from '@markless/core';
 export let lines = storage('basket', '0');
 `,
 	);
 	const derived = await Promise.all([
-		declare('a.tsrx', `import { storage } from '@markless/core';\nexport let tone = storage('dim');\n`),
-		declare('b/c.tsrx', `import { storage } from '@markless/core';\nexport let tone = storage('dim');\n`),
+		declare('a.tsui', `import { storage } from '@markless/core';\nexport let tone = storage('dim');\n`),
+		declare('b/c.tsui', `import { storage } from '@markless/core';\nexport let tone = storage('dim');\n`),
 	]);
 	expect(layout).toBe(page);
 	expect(derived[0]).toBe(derived[1]);
@@ -84,7 +84,7 @@ export function App() @{
 }
 `;
 	const graph = await buildSemanticGraph({
-		filename: 'src/const-settings.tsrx',
+		filename: 'src/const-settings.tsui',
 		source,
 	});
 	const targetStart = source.indexOf("theme = 'dark'");
@@ -114,7 +114,7 @@ export function App() @{
 			artifactKeys: ['semanticGraph', 'stateLowering'],
 			title: 'Cannot reassign a const graph binding',
 			primarySpan: {
-				filename: 'src/const-settings.tsrx',
+				filename: 'src/const-settings.tsui',
 				start: targetStart,
 				end: targetStart + 'theme'.length,
 			},
@@ -125,19 +125,19 @@ export function App() @{
 
 test('compile entry accepts additional framework API import sources', async () => {
 	const markless = await compileTsrxModule({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: validStorageSource,
 		symbols: [],
 	});
 	const framelessSource = validStorageSource.replace('@markless/core', '@frameless/core');
 	const frameless = await compileTsrxModule({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: framelessSource,
 		symbols: [],
 		additionalFrameworkApiSources: ['@frameless/core'],
 	});
 	const unconfigured = await compileTsrxModule({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: framelessSource,
 		symbols: [],
 	});
@@ -164,7 +164,7 @@ test('compile entry accepts additional framework API import sources', async () =
 
 test('storage derives markless:<identifier> when the key is omitted', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: `import { storage } from '@markless/core';\nexport let theme = storage('light');\nexport function App() @{ <p>{theme}</p> }`,
 	});
 
@@ -183,7 +183,7 @@ test('storage derives markless:<identifier> when the key is omitted', async () =
 
 test('storage keeps an explicit key verbatim, including non-kebab characters', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: `import { storage } from '@markless/core';\nexport let theme = storage('Theme_mode', 'light');\nexport function App() @{ <p>{theme}</p> }`,
 	});
 
@@ -199,7 +199,7 @@ test('storage keeps an explicit key verbatim, including non-kebab characters', a
 
 test('derived storage bakes a stable literal key and lowers the executable call', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: `import { storage } from '@markless/core';\nexport let theme = storage('light');\nexport function App() @{ <p>{theme}</p> }`,
 		symbols: [],
 	});
@@ -227,7 +227,7 @@ test.each([
 	},
 ])('storage rejects $name without recording a binding', async ({ declaration }) => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: `import { storage } from '@markless/core';\n${declaration}`,
 	});
 
@@ -243,7 +243,7 @@ test.each([
 
 test('public render lowering removes executable storage calls', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: validStorageSource,
 		symbols: [],
 	});
@@ -293,7 +293,7 @@ export function App() @{
 
 test('storage declared inside a component body is the same persisted cell', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: componentStorageSource,
 	});
 	expect(graph.diagnostics).toEqual([]);
@@ -310,7 +310,7 @@ test('storage declared inside a component body is the same persisted cell', asyn
 	]);
 
 	const result = await compileTsrxModule({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: componentStorageSource,
 		symbols: [],
 	});
@@ -354,7 +354,7 @@ export function Second() @{
 
 test('sibling components keep their own in-body storage under one local name', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/pair.tsrx',
+		filename: 'src/pair.tsui',
 		source: siblingStorageSource,
 		symbols: [],
 	});
@@ -376,7 +376,7 @@ test('sibling components keep their own in-body storage under one local name', a
 
 test('payload arena drops declared storage that no component reads or writes', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/unused-settings.tsrx',
+		filename: 'src/unused-settings.tsui',
 		source: `
 import { storage } from '@markless/core';
 export const theme = storage('theme-mode', 'light');
@@ -396,7 +396,7 @@ export function App() @{ <p>Static</p> }
 
 test('used storage disables lean runtime action plans', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/storage-counter.tsrx',
+		filename: 'src/storage-counter.tsui',
 		source: `
 import { state, storage } from '@markless/core';
 export const theme = storage('theme-mode', 'light');
@@ -448,7 +448,7 @@ test('render body lowering treats storage metadata as a state initializer', () =
 	};
 	const lines = renderBodyLines(
 		{
-			source: { source: '', filename: 'src/App.tsrx' },
+			source: { source: '', filename: 'src/App.tsui' },
 			semanticGraph: {
 				graphBindings: [
 					{
@@ -477,7 +477,7 @@ test('render body lowering treats storage metadata as a state initializer', () =
 
 test('storage refuses a third argument instead of ignoring it', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/settings.tsrx',
+		filename: 'src/settings.tsui',
 		source: "import { storage } from '@markless/core';\nconst theme = storage('theme-mode', 'light', { tabs: 'own' });",
 	});
 

@@ -58,6 +58,7 @@ import type {
 	MarklessRolldownOptions,
 	MarklessRolldownPluginApi,
 	MarklessTransformManifest,
+	RuntimeDemandMapManifest,
 } from './types.ts';
 import { clientSymbolEntries } from './virtual-ids.ts';
 import { relinkCallerDecided } from './hooks/caller-relink.ts';
@@ -197,13 +198,6 @@ export function createMarklessRolldownPlugin(input: {
 		return linksNext && propFlow.changingPropsBranches().some((branch) => branch.rootsWidgets);
 	}
 
-	// Some @if, @try or row of this build holds a handler that cancels, or a form the runtime sends.
-	function blockCancels() {
-		for (const manifest of state.moduleMetadata.symbolClaimManifests())
-			if (manifest.runtimeDemandMap?.blockCancels) return true;
-		return false;
-	}
-
 	// The props some caller of this build changes that decide an @if only the browser can render, by file.
 	function changingProps() {
 		return state.moduleMetadata.propFlow.changingProps();
@@ -219,11 +213,22 @@ export function createMarklessRolldownPlugin(input: {
 		return compiled;
 	}
 
+	// A list drawn from props that no caller of this build changes never gets a new row, so nothing plans the code that builds one.
+	function plannedDemandMap(source: string, map: RuntimeDemandMapManifest | undefined) {
+		const rows = map?.propDecidedRows;
+		const { propFlow } = state.moduleMetadata;
+		return rows?.owners.every(({ componentName, props }) =>
+			propFlow.neverChanges(source.split('?')[0]!, componentName, props),
+		)
+			? rows.map
+			: map;
+	}
+
 	function* runtimeDemandSources() {
 		for (const manifest of state.moduleMetadata.symbolClaimManifests())
 			yield {
 				source: manifest.source,
-				map: manifest.runtimeDemandMap,
+				map: plannedDemandMap(manifest.source, manifest.runtimeDemandMap),
 				...(manifest.symbolGroups
 					? { symbolGroups: new Map(Object.entries(manifest.symbolGroups)) }
 					: {}),
@@ -280,7 +285,6 @@ export function createMarklessRolldownPlugin(input: {
 			freshSharedSeeds,
 			unbuiltRows,
 			armWidgets,
-			blockCancels,
 			changingProps,
 			unreachableChildren,
 			relinkCallerDecided: (busy: boolean, prepare: () => Promise<string | undefined>) =>

@@ -5,7 +5,6 @@ import {
 	board,
 	build,
 	builtOnce,
-	formInBlock,
 	notedPanel,
 	page,
 	picks,
@@ -29,7 +28,6 @@ const seededApp = decidedAndTold(seeded, ['freshSharedSeeds']);
 const attachedApp = decidedAndTold(attached, ['rowBehaviors']);
 const unbuildableApp = decidedAndTold(unbuildable, ['unbuiltRows']);
 const followedPanelApp = decidedAndTold(notedPanel('Tally', 'open'), ['armWidgets']);
-const formInBlockApp = decidedAndTold(formInBlock, ['blockCancels']);
 const unbuildableUntold = builtOnce(async () => build(unbuildable, { root: (await unbuildableApp()).decided.root, told: [] }));
 
 test.each([
@@ -39,7 +37,6 @@ test.each([
 	['attach on an element in a @for row', attachedApp],
 	['a list that cannot build a new row', unbuildableApp],
 	['an @if holding a component with shared() state, whose owner is handed a value it follows', followedPanelApp],
-	['a form with a handler that cancels in an @if', formInBlockApp],
 ])('an app with %s builds its client once, with the runtime part for it and no other', async (_shape, app) => {
 	const pair = await app();
 	expect(pair.decided.builds).toBe(1);

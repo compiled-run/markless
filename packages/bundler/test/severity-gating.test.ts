@@ -69,7 +69,7 @@ const errorCodes = (diagnostics: ReadonlyArray<{ code: string; severity: string 
  * letting them go quiet.
  */
 test('the compound right side still errors, and only the symbol-modules pass reports it', async () => {
-	const compiled = await compile('src/Handler.tsrx', COMPOUND_RHS_SOURCE);
+	const compiled = await compile('src/Handler.tsui', COMPOUND_RHS_SOURCE);
 
 	expect(errorCodes(compiled.symbolModules.diagnostics)).toEqual([SYMBOL_MODULE_ERROR]);
 	expect(errorCodes(compiled.semanticGraph.diagnostics)).toEqual([]);
@@ -79,7 +79,7 @@ test('the compound right side still errors, and only the symbol-modules pass rep
 test('an error whose only producer is symbolModules still blocks the build', async () => {
 	let caught: unknown;
 	try {
-		await transform('src/Handler.tsrx', COMPOUND_RHS_SOURCE);
+		await transform('src/Handler.tsui', COMPOUND_RHS_SOURCE);
 	} catch (error) {
 		caught = error;
 	}
@@ -122,7 +122,7 @@ test('the collector reaches an error nested under any artifact, not just the kno
 // The other half of a gate that means anything: it must not block on warnings.
 test('a module carrying only warnings still builds', async () => {
 	const result = await transform(
-		'src/HostWrite.tsrx',
+		'src/HostWrite.tsui',
 		`export function HostWrite() @{
 			<button onClick={(event) => {
 				(event.target as HTMLElement).dataset.done = 'yes';

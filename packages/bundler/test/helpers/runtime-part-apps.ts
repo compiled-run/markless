@@ -94,7 +94,7 @@ export function PicksItem({ value }: { readonly value: string }) @{
 `;
 
 export const picks = (arm: string) => `import { state } from '@markless/core';
-import { PicksItem, PicksRoot } from './picks.tsrx';
+import { PicksItem, PicksRoot } from './picks.tsui';
 
 function Note() @{
 	<p>shown</p>
@@ -150,26 +150,6 @@ export function App() @{
 	</main>
 }
 `;
-
-const cancellingForm = `<form method="post" action="/x" onSubmit={skip}><button type="submit">send</button></form>`;
-const formPage = (outside: string, inside: string) => `import { state } from '@markless/core';
-
-export function App() @{
-	let open = state(false);
-	let last = state('');
-	async function skip(event: SubmitEvent) {
-		event.preventDefault();
-		last = 'skipped';
-	}
-	<main>
-		<button onClick={() => (open = !open)}>{last}</button>
-		${outside}
-		@if (open) { <section><p>open</p>${inside}</section> }
-	</main>
-}
-`;
-export const formInBlock = formPage('', cancellingForm);
-export const formOutsideBlocks = formPage(cancellingForm, '');
 
 // The same @if in a component of its own, handed `note` by its caller.
 export const notedPanel = (arm: string, note: string) =>
@@ -246,11 +226,11 @@ export async function writeApp(...sources: readonly string[]): Promise<string> {
 	await writeFile(
 		join(root, 'src/main.ts'),
 		`import { render } from '@markless/core';\n${sources
-			.map((_, app) => `import { App as App${app} } from './root${app || ''}.tsrx';\nawait render(App${app}, { target: document.querySelector('#app')! });\n`)
+			.map((_, app) => `import { App as App${app} } from './root${app || ''}.tsui';\nawait render(App${app}, { target: document.querySelector('#app')! });\n`)
 			.join('')}`,
 	);
-	await Promise.all(sources.map((source, app) => writeFile(join(root, `src/root${app || ''}.tsrx`), source)));
-	await writeFile(join(root, 'src/picks.tsrx'), picksFamily);
+	await Promise.all(sources.map((source, app) => writeFile(join(root, `src/root${app || ''}.tsui`), source)));
+	await writeFile(join(root, 'src/picks.tsui'), picksFamily);
 	return root;
 }
 

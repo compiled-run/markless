@@ -1,4 +1,4 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../serializer/src/protocol/event-names.ts';
 import type { DomJournalEntry, DomJournalResult } from '@markless/runtime';
 // Only resume.ts loads this module, and it imports the locators statically already.
 import { elementsBetweenAnchors, hostIdsInsideRemovedElements } from './resume-locators.ts';
@@ -10,10 +10,8 @@ import type { OverlayHiddenBoundRoot } from './overlay-handoff.ts';
 import type { RowBehaviorsRoot } from './fns/row-behaviors.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
-declare const __MARKLESS_BLOCK_CANCELS__: boolean;
 import type {
 	ResumeAsyncBoundaryRecord,
-	ResumeBranchRecord,
 	ResumeDomElement,
 	ResumePreparedCore,
 	ResumeRuntimeInput,
@@ -138,9 +136,6 @@ export async function startResumeRuntime(input: {
 		),
 	);
 	await events.prepareSyncPolicy(runtimeInput.view.events, [...rowEvents, ...armEvents]);
-	// A row that comes later may be pressed before it registers.
-	if (typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__)
-		for (const event of rowEvents) if (event.syncPolicy) eventTypes.add(event.eventName);
 	if (runtimeInput.applyDomJournal) {
 		storeContainerSubscription(
 			runtimeInput.graph.subscribeJournal(withRangeJournalCode(async (entries) => {
@@ -154,16 +149,6 @@ export async function startResumeRuntime(input: {
 					);
 				}
 				if (input.rowComponentHost.disposed?.()) return;
-				if ((typeof __MARKLESS_BLOCK_CANCELS__ === 'undefined' || __MARKLESS_BLOCK_CANCELS__) && branchRuntime) {
-					const flipped = flippedCancels(entries, branchRuntime.branchesById, rowEvents);
-					if (flipped.length)
-						return (await import('./resume-late-cancel.ts')).landHeldFlips(runtimeInput, prepared.elementsByHostId, flipped, async () => {
-							await runtimeInput.applyDomJournal!(entries);
-							await branchRuntime.materializeFlippedBranchArms(entries, (hostNodeId) =>
-								input.behaviorRuntime()!.activateBehaviors(hostNodeId, { flush: false }),
-							);
-						});
-				}
 				await runtimeInput.applyDomJournal!(entries);
 				await input
 					.branchRuntime()
@@ -318,11 +303,6 @@ export async function startResumeRuntime(input: {
 				boundary.asyncReads.some((read) => read.graphNodeId === graphNodeId),
 			),
 	});
-	if (runtimeInput.view.events.some((event) => event.eventName === PROTOCOL_VISIBLE_EVENT_NAME)) {
-		const behaviors = await loadBehaviorRuntime();
-		behaviors.installVisibilityObserver();
-		behaviors.installRemovalObserver();
-	}
 	if ((runtimeInput.view.branches ?? []).length > 0) {
 		const branches = await loadBranchRuntime();
 		// Served branch records register against the branch's live anchor pair.
@@ -338,6 +318,12 @@ export async function startResumeRuntime(input: {
 				{ armRecords },
 			);
 		}
+	}
+	// After the branches: an onVisible that writes before they are wired would leave its @if on the old arm.
+	if (runtimeInput.view.events.some((event) => event.eventName === PROTOCOL_VISIBLE_EVENT_NAME)) {
+		const behaviors = await loadBehaviorRuntime();
+		behaviors.installVisibilityObserver();
+		behaviors.installRemovalObserver();
 	}
 	// Pay-per-use in two stages, because fetching less is not the same as shipping
 	// less. The chunk is EMITTED only for an app the compiler recorded an `overlay`
@@ -439,23 +425,4 @@ function marklessActiveElement(root: ResumeDomElement): ResumeDomElement | null 
 	return active && (active as ResumeDomElement).nodeType === 1
 		? (active as ResumeDomElement)
 		: null;
-}
-
-// The branches these entries flip whose arms hold a handler that cancels, their own or a row's.
-function flippedCancels(
-	entries: ReadonlyArray<DomJournalEntry>,
-	branchesById: ReadonlyMap<string, ResumeBranchRecord>,
-	rowEvents: ReadonlyArray<{ readonly syncPolicy?: unknown }>,
-): ResumeBranchRecord[] {
-	const rowsCancel = rowEvents.some((event) => event.syncPolicy);
-	return entries.flatMap((entry) => {
-		const branch =
-			entry.type === 'insertRange' && branchesById.get(entry.locator.slice('branch:'.length, -':start'.length));
-		return branch &&
-			branch.armRecords?.some(
-				(arm) => (rowsCancel && arm.repeatParents?.length) || arm.events.some((event) => event.syncPolicy),
-			)
-			? [branch]
-			: [];
-	});
 }

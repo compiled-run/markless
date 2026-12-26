@@ -39,7 +39,6 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	freshSharedSeeds?: boolean;
 	unbuiltRows?: boolean;
 	armWidgets?: boolean;
-	blockCancels?: boolean;
 	// By file, the props some caller changes that decide an @if only the browser can render; the client build finds them.
 	changingProps?: ReadonlyMap<string, ChangingProps>;
 	// What this build already said about rows a changing prop leaves stale.
@@ -64,7 +63,7 @@ export type InternalMarklessRolldownOptions = MarklessRolldownOptions & {
 	graphChunkEmitted?: (id: string) => void;
 	/** Builds only: the calls in a module the build ran ahead of time, each with the module that reads its result. */
 	buildResults?: BuildResultsFor;
-	/** Builds only: the exports of a `.tsrx` source that the plain scripts importing it render. */
+	/** Builds only: the exports of a `.tsui` source that the plain scripts importing it render. */
 	scriptRenderedExports?: ScriptRenderedExportsFor;
 	// Set by the Vite plugin: the page imports that reach server-only code; without it every page is drawn in the browser.
 	serverModuleImports?: typeof serverModuleImports;

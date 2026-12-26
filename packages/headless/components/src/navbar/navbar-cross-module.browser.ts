@@ -1,7 +1,7 @@
 import { renderCsrIslands, renderSSRIslands } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import ModalBeforeRoot from './scenarios/modal-before-root.tsrx';
+import ModalBeforeRoot from './scenarios/modal-before-root.tsui';
 
 const Root = page.getByTestId('root');
 const DocsTrigger = page.getByTestId('Docs-itemtrigger');

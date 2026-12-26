@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Callout from '../../components/docs/callout.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import LayerWins from '../../components/sketch/ui/layer-wins.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Callout from '../../components/docs/callout.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import LayerWins from '../../components/sketch/ui/layer-wins.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -22,7 +22,7 @@ from 1998. Here is how you give it a look.
 Open the picker. Pick **Ink**, then open it again. Try to pick **Neon**.
 
 <Code note="In the .picker[ui-open] .trigger rule, change the background to plum. Open the picker: the trigger turns plum while the list is open.">
-```tsrx title="styled-picker.tsrx"
+```tsrx title="styled-picker.tsui"
 import { select } from '@markless/ui';
 
 export default function StyledPicker() @{
@@ -185,7 +185,7 @@ This tip has one rule of yours on it, `position-area: inline-end`. That is enoug
 right of **Save**:
 
 <Code note="Change position-area: inline-end to block-end. The tip moves below Save, because your rule still beats the default in the layer.">
-```tsrx title="save-tip.tsrx"
+```tsrx title="save-tip.tsui"
 import { tooltip } from '@markless/ui';
 
 export default function SaveTip() @{
@@ -250,7 +250,7 @@ its own open or closed state, and the same CSS styles every level.
 Click the arrow next to **src**. Then use the arrow keys to walk the rows.
 
 <Code note="Add a third leaf under src, such as styles.css at level 2. Open src, then walk to the new row with the arrow keys.">
-```tsrx title="files.tsrx"
+```tsrx title="files.tsui"
 import { tree } from '@markless/ui';
 
 export default function Files() @{
@@ -273,7 +273,7 @@ export default function Files() @{
 				</tree.item>
 				<tree.item class="row" leaf level={2}>
 					<tree.itemlabel>
-						app.tsrx
+						app.tsui
 					</tree.itemlabel>
 				</tree.item>
 			</tree.itemcontent>
@@ -331,7 +331,7 @@ export default function Files() @{
 ```
 </Code>
 
-`index.ts` and `app.tsrx` use the same `tree.item` part as `src`, one level down. The
+`index.ts` and `app.tsui` use the same `tree.item` part as `src`, one level down. The
 `.arrow[ui-open]` rule turns the arrow on any row at any depth. Menus nest the same way: a submenu
 is a `menu.itemcontent` written inside a `menu.item`.
 

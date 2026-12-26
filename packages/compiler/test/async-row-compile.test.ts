@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 import { resolveBoundaryRunners } from '../src/passes/public-render/boundary-runner.ts';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/page.tsrx', symbols: [], source });
+	const result = await compileTsrxModule({ filename: 'src/page.tsui', symbols: [], source });
 	return {
 		result,
 		errors: [
@@ -82,7 +82,7 @@ export default function Page() @{
 `;
 	if (input.sameFile) return (await compile(page("", input.child))).errors;
 	const childModule = await compileTsrxModule({
-		filename: 'src/detail.tsrx',
+		filename: 'src/detail.tsui',
 		symbols: [],
 		source: `import { computed } from '@markless/core';
 import { getDetail } from './api.ts';
@@ -91,10 +91,10 @@ ${input.child}
 `,
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
-		source: page(`import { Detail } from './detail.tsrx';`, ''),
-		importedModuleInterfaces: { './detail.tsrx': childModule.moduleGraphInterface },
+		source: page(`import { Detail } from './detail.tsui';`, ''),
+		importedModuleInterfaces: { './detail.tsui': childModule.moduleGraphInterface },
 	});
 	return [
 		...result.semanticGraph.diagnostics,
