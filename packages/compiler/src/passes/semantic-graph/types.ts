@@ -1,6 +1,6 @@
 import type { DeviceTargetFacts } from '../../artifacts.ts';
 import type { BuildTarget } from '@markless/serializer/native-device';
-import type { FunctionDeclaration, Node } from '@markless/yuku/yuku';
+import type { ClassDeclaration, ClassExpression, FunctionDeclaration, Node } from '@markless/yuku/yuku';
 import type { SourceSpan } from '../../diagnostics.ts';
 import type {
 	NativeFactCollectors,
@@ -22,6 +22,7 @@ import type {
 	ModuleGraphInterfaceArtifact,
 	SemanticModuleImport,
 	SemanticSharedDefinition,
+	SemanticStateClassInstance,
 	SemanticSharedCallbackBinding,
 	SemanticSharedCallbackInvocation,
 	SemanticSharedInstance,
@@ -150,6 +151,11 @@ export type FormCandidate = {
 	readonly leavesByDesign?: true;
 };
 
+export type AssignedClassInstance = SemanticStateClassInstance & {
+	/** The class, when this module declares it. */
+	readonly declaration: ClassDeclaration | ClassExpression | null;
+};
+
 export type WalkState = {
 	readonly filename: string;
 	readonly moduleId: string;
@@ -203,6 +209,8 @@ export type WalkState = {
 	readonly handledTemplateValues: WeakSet<object>;
 	/** Analyzer symbol id of each state() declaration whose initializer holds a class instance, to its graph binding id. */
 	readonly stateClassBindings: Map<number, string>;
+	/** The class instances written to a state after it is created, by the state's graph node id. */
+	readonly assignedClassInstances: Map<string, ReadonlyArray<AssignedClassInstance>>;
 	currentComponentName: string | null;
 	currentComponentId: string | null;
 	/** Where the walked component's body starts: an offset its own names resolve from. */
@@ -414,6 +422,7 @@ export function createWalkState(input: {
 		behaviorCallbackComponentNames: new Set(),
 		handledTemplateValues: new WeakSet<object>(),
 		stateClassBindings: new Map(),
+		assignedClassInstances: new Map(),
 		currentComponentName: null,
 		currentComponentId: null,
 		currentComponentBodyStart: null,
