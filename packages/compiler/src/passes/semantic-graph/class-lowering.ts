@@ -15,7 +15,7 @@ import {
 	type Statement,
 	type StaticBlock,
 	type VariableDeclaration,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import { mapEveryChild, ownReturns } from '../../ast/nodes.ts';
 import {
 	arrayNode,

@@ -5,6 +5,6 @@ const resume = (blockCancels?: ReadonlyArray<string>) =>
 	emitResumeModule({ payloadId: '/payload', resolverId: '/resolver', blockCancels, symbols: [], symbolRoutes: [] });
 
 test('only a resume module whose analysis found a cancel in a block names the part that runs it in time', () => {
-	expect(resume(['keydown', 'submit'])).toContain('hearLateCancels(["keydown","submit"]);');
+	expect(resume(['click', 'submit'])).toContain('hearLateCancels(["click","submit"]);');
 	expect(resume()).not.toContain('late-cancel');
 });

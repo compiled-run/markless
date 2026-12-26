@@ -21,7 +21,7 @@ import type {
 	ProgramStatement,
 	SwitchCase,
 	UpdateOperator,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import type { FunctionNode } from './ast/nodes.ts';
 import type { CompilerDiagnostic, SourceSpan } from './diagnostics.ts';
 import type { WalkState } from './passes/semantic-graph/types.ts';
@@ -847,7 +847,7 @@ export type ModuleGraphInterfaceArtifact = {
 	readonly behaviorCallbacks?: true;
 	/** A component of this module renders an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove, itself or through a component it renders. */
 	readonly updateMoments?: true;
-	/** The events a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
+	/** The events that can lose the page and that a handler cancels, or that send a form through the runtime, from inside an `@if`, `@try` or `@for` row of this module or of a component it renders. */
 	readonly blockCancels?: ReadonlyArray<string>;
 	/** A component of this module resolves a shared() instance that outlives the page, itself or through a component it renders. */
 	readonly liveShared?: true;
@@ -900,7 +900,7 @@ export type ModuleGraphInterfaceArtifact = {
 			readonly behaviorCallbacks?: true;
 			/** This component or one it renders has an element with onBeforeUpdate, onAfterUpdate or onBeforeRemove. */
 			readonly updateMoments?: true;
-			/** The events a handler of this component or one it renders cancels, or that send a form through the runtime. */
+			/** The events that can lose the page and that a handler of this component or one it renders cancels, or that send a form through the runtime. */
 			readonly cancels?: ReadonlyArray<string>;
 			/** The events inside an `@if`, `@try` or `@for` row that this component or one it renders hands to a prop; `*` for one named after the prop. */
 			readonly blockRelays?: ReadonlyArray<string>;

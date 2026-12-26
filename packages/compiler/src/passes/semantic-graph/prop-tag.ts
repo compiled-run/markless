@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { sourceBindingId } from './collect-aliases.ts';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import type { WalkState } from './types.ts';

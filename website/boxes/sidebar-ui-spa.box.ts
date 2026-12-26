@@ -1,5 +1,6 @@
 import { box } from '@async/witness';
 import { FRAGMENT_PATH_PREFIX } from '../../packages/router/src/vite/fragment-navigation.ts';
+import { unwatched } from '../../scripts/test-utils/unwatched-box.ts';
 
 const WAIT = { timeoutMs: 30_000 };
 
@@ -10,9 +11,7 @@ export default box(
 		modes: ['dev'],
 	},
 	async ({ pipeline, browser, expect, receipt }) => {
-		await pipeline.dev({
-			config: (config) => ({ ...config, server: { ...config.server, watch: null } }),
-		});
+		await pipeline.dev({ config: unwatched });
 		// A page's first compile writes its code-block modules, and a new module file reloads open pages.
 		for (const route of ['/ui/select', '/ui/combobox']) await browser.request(route);
 		const page = await browser.visit('/ui/select');

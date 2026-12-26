@@ -7,8 +7,8 @@ import {
 	type MemberExpression,
 	type NewExpression,
 	type Node,
-} from 'yuku';
-import { is, type Wrapper } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is, type Wrapper } from '@markless/yuku/yuku/utils';
 import { isFunctionNode, staticKey } from '../ast/nodes.ts';
 import { analyzeModule, findAll, unresolvedReferences, type AnalyzedModule as Module } from '../js-ast.ts';
 import { createSourceMemo } from './semantic-graph/shared-ast.ts';

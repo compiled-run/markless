@@ -57,3 +57,27 @@ export function findOldNames(input: {
 	);
 	return [...files, ...dependencies, ...installed, ...imports].filter(({ file }) => isOurs(file));
 }
+
+const YUKU = 'yuku';
+const isYukuSpecifier = (specifier: string) =>
+	specifier === YUKU || specifier.startsWith(`${YUKU}/`);
+
+/** Every manifest that lists yuku and every module that imports it: two installed copies do not share the TSUI node types, so all of it comes through @markless/yuku. */
+export function findYukuUses(input: {
+	readonly manifests: readonly Manifest[];
+	readonly graph: ProjectGraph;
+}): OldName[] {
+	const dependencies = input.manifests.flatMap(({ file, fields }) =>
+		DEPENDENCY_FIELDS.flatMap((field) =>
+			Object.entries(fields[field] ?? {})
+				.filter(([name, range]) => name === YUKU || /^npm:yuku(@|$)/.test(range))
+				.map(([name, range]) => ({ file, detail: `${field} lists ${name} (${range})` })),
+		),
+	);
+	const imports = [...input.graph.analyzer.files].flatMap(([file, module]) =>
+		[...new Set([...module.imports, ...module.exports].map(({ specifier }) => specifier))]
+			.filter((specifier) => typeof specifier === 'string' && isYukuSpecifier(specifier))
+			.map((specifier) => ({ file, detail: `imports '${specifier}'` })),
+	);
+	return [...dependencies, ...imports];
+}

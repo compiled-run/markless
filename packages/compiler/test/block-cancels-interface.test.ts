@@ -101,7 +101,18 @@ test.each([
 	expect(await holds(markup)).toBeUndefined();
 });
 
-test('a page names the events its own blocks and those of the components it renders cancel', async () => {
-	expect(await holds(`<Closing show={open} />@if (open) { ${form} }`)).toEqual(['keydown', 'submit']);
-	expect(await holds('<Closing show={open} />')).toEqual(['keydown']);
+test.each([
+	['a link in an @if', 'click', `@if (open) { <a href="/x" onClick={(event: MouseEvent) => event.preventDefault()}>x</a> }`],
+	[
+		'a file dropped in an @if',
+		'dragover,drop',
+		`@if (open) { <div onDragOver={(event: DragEvent) => event.preventDefault()} onDrop={(event: DragEvent) => event.preventDefault()}>x</div> }`,
+	],
+])('a handler that cancels %s is told to the build', async (_what, names, markup) => {
+	expect((await holds(markup))?.toSorted().join()).toBe(names);
+});
+
+test('a page names only the cancelled events that can lose it', async () => {
+	expect(await holds(`<Closing show={open} />@if (open) { ${form} }`)).toEqual(['submit']);
+	expect(await holds('<Closing show={open} />')).toBeUndefined();
 });

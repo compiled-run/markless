@@ -135,7 +135,7 @@ function armCancel(range: ResumeArmRange | undefined, served: ResumeArmRecordSet
 
 /** A nested `@try` the runtime has not registered yet, found as registering it does: by its place among the arm's comments. */
 function nestedRange(range: ResumeArmRange, nested: NonNullable<ArmRecords['asyncBoundaries']>[number]): ResumeArmRange | undefined {
-	const comments = pageCommentCensus({ nodeType: 11, childNodes: nodesBetween(range) });
+	const comments = pageCommentCensus({ childNodes: nodesBetween(range) });
 	const startAnchor = comments[nested.startAnchor.index];
 	const endAnchor = comments[nested.endAnchor.index];
 	return startAnchor && endAnchor && { id: nested.id, startAnchor, endAnchor };

@@ -15,7 +15,7 @@ export type BlockCancelFacts = {
 	readonly inBlock: EventNames;
 };
 
-/** Which handlers that cancel sit in an `@if`, a `@try` or a row, where they are wired after their markup shows. */
+/** Which handlers that cancel an event that can lose the page sit in an `@if`, a `@try` or a row, where they are wired after their markup shows. */
 export function blockCancelFacts(
 	graph: Pick<SemanticGraphArtifact, 'events' | 'componentEdges' | 'markup'>,
 	childrenAlways: ChildrenAlwaysFacts,
@@ -28,6 +28,7 @@ export function blockCancelFacts(
 	const add = (names: Map<string, Set<string>>, component: string | undefined, added: Iterable<string> | undefined) => {
 		if (!component || !added) return;
 		for (const name of added) {
+			if (name !== SPREAD && !LEAVES_PAGE.has(name)) continue;
 			const known = names.get(component) ?? new Set();
 			if (known.has(name)) continue;
 			names.set(component, known.add(name));
@@ -86,3 +87,6 @@ export function blockCancelFacts(
 
 /** A relay whose event is the name of the prop its caller hands over. */
 const SPREAD = '*';
+
+/** The events whose own effect sends a form or leaves the page. A cancel of another one that comes late loses no work, so no page pays for it. */
+const LEAVES_PAGE: ReadonlySet<string> = new Set(['submit', 'click', 'drop', 'dragover']);

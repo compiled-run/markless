@@ -14,8 +14,8 @@ import {
 	type TSType,
 	type UnaryExpression,
 	type VariableDeclaration,
-} from 'yuku';
-import { is } from 'yuku/utils';
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	asNodes,
 	childNodes,

@@ -153,6 +153,7 @@
 		"packages/router/test/vite/css-pack-order.test.ts",
 		"packages/router/test/vite/css-repeats.test.ts",
 		"packages/router/test/vite/destructured-rows.test.ts",
+		"packages/router/test/vite/dev-added-page.test.ts",
 		"packages/router/test/vite/dev-assets-folder.test.ts",
 		"packages/router/test/vite/dev-edit-shared-helper.test.ts",
 		"packages/router/test/vite/dev-worker-gap.test.ts",
