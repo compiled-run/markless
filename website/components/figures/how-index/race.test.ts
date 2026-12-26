@@ -20,8 +20,8 @@ describe('the shadcn/ui race', () => {
 		expect(ready('port', portMs)).toBe(true);
 		expect(ready('original', portMs)).toBe(false);
 		expect(executedSoFar('port', portMs)).toBe(EXEC_KB.port);
-		expect(fill('port', portMs)).toBeCloseTo(150 / 1403, 3);
-		expect(clock('original', 99999)).toBe('14.8 s');
+		expect(fill('port', portMs)).toBeCloseTo(153 / 1403, 3);
+		expect(clock('original', 99999)).toBe('14.9 s');
 	});
 
 	it('links both live previews as work in progress, cites the source, and draws the same scene every time', () => {

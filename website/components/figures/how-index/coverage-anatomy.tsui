@@ -130,7 +130,7 @@ export default function CoverageAnatomy() @{
 			A pen-and-ink drawing of the shadcn/ui docs home page in a browser, beside a DevTools Coverage panel. A switch above reads work
 			done in the browser, or worked out at compile time. With the browser side on, the panel lists the framework runtime, the
 			components run again, and the event setup, and the bar reads 1,403 kB run by the first click. Flip the switch and the rows shrink to the
-			page's own code and the bar to 150 kB run by the first click. On that side, press Get Started and one row appears: its handler, loaded
+			page's own code and the bar to 153 kB run by the first click. On that side, press Get Started and one row appears: its handler, loaded
 			and run only on the click. The numbers are the measured figures for this page in the Markless README.
 		</figcaption>
 		<p class="sr" aria-live="polite">{said}</p>

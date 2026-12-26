@@ -1,6 +1,6 @@
 // The coverage figure's numbers and words. The two totals are the README's measured figures for the shadcn/ui docs home page, run up to the first answered click.
 export const BEFORE_KB = 1403;
-export const AFTER_KB = 150;
+export const AFTER_KB = 153;
 export const SOURCE = 'https://github.com/compiled-run/markless#migrate-an-existing-app';
 
 export type Side = 'browser' | 'compile';

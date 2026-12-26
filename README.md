@@ -97,10 +97,10 @@ It is a preview. These are work-in-progress ports of public sites, not official 
 
 | Port | Original | Markless |
 | --- | --- | --- |
-| shadcn/ui docs, home page, up to the first answered click | 1,403 kB | 150 kB |
+| shadcn/ui docs, home page, up to the first answered click | 1,403 kB | 153 kB |
 | Docusaurus website, page load, average of three pages | 665 kB | 100 kB |
 
-On a 3G phone the same shadcn/ui home page answers its first click in 4.5 s instead of 14.8 s.
+On a 3G phone the same shadcn/ui home page answers its first click in 4.3 s instead of 14.9 s.
 
 Measured in December 2026 with Markless 0.28.0 in Chromium, median of 5 runs, with the originals and the ports served from the same computer. The 3G phone is simulated. The three Docusaurus pages are the home page, the introduction and the installation guide.
 

@@ -1,8 +1,8 @@
 // The shadcn/ui race: the README's measured numbers for the docs home page, and the sentences the live region speaks.
 /** JavaScript run up to the first answered click, kB (README "Migrate an existing app" table). */
-export const EXEC_KB = { original: 1403, port: 150 } as const;
+export const EXEC_KB = { original: 1403, port: 153 } as const;
 /** First click answered on a 3G phone, seconds (README: Chromium, both sites served locally, median of 5 runs, December 2026). */
-export const FIRST_CLICK_S = { original: 14.8, port: 4.5 } as const;
+export const FIRST_CLICK_S = { original: 14.9, port: 4.3 } as const;
 /** The race plays at this fraction of real time; the numbers shown stay real. */
 export const SPEED = 0.4;
 export const LIVE = {
