@@ -4,6 +4,7 @@ import { basename, dirname, normalize, resolve } from 'pathe';
 import { withoutTrailingSlash } from 'ufo';
 import {
 	AGENT_NOTE_COPY,
+	AGENTS_COMMAND,
 	AGENT_REGISTRY,
 	ALL_WRITABLE_AGENTS,
 	addAgentSkills,
@@ -681,7 +682,7 @@ async function promptForAgents(
 	const found = await findInstalledAgents(runtime);
 	if (found.length === 0) {
 		runtime.stdout?.write(
-			'○  No coding agents found on this machine — skipping agent setup.\n   (Add one later with: npx markless agents add)\n',
+			`○  No coding agents found on this machine — skipping agent setup.\n   (Add one later with: ${AGENTS_COMMAND} add)\n`,
 		);
 		return [];
 	}
