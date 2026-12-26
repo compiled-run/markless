@@ -266,7 +266,7 @@ describe('config files', () => {
 export default defineConfig({
 	// Pages.
 	lint: { overrides: [{ files: ['**/*.${end}'], rules: {} }] },
-	fmt: { ignorePatterns: ['**/*.${end}', 'dist'] },
+	fmt: { ignorePatterns: ['old/*.${end}', 'dist'] },
 	build: { rollupOptions: { input: 'a.${end}' } },
 	other: resolve('a.tsrx'),
 });
@@ -286,6 +286,36 @@ export default defineConfig({
 		expect(after['.prettierignore']).toBe('# *.tsrx\n*.tsui\n');
 		expect(after['.editorconfig']).toBe('[*.{ts,tsui}]\nindent_style = tab\n');
 		expect(output).toContain('  vite.config.ts:7\n');
+	});
+
+	it("lets the formatter read the pages, and drops the starter's reason not to", async () => {
+		const config = (comment: string, ignored: string, end: string) => `export default {
+	lint: { ignorePatterns: ['**/*.${end}'] },
+	fmt: {
+${comment}
+		ignorePatterns: [${ignored}],
+	},
+};
+`;
+		const reason =
+			'pnpm rewrites pnpm-workspace.yaml in its own layout whenever it records a setting.';
+		const mine = '\t\t// Mine.';
+		const { after, output } = await upgraded({
+			'a.tsrx': PAGE,
+			'vite.config.ts': config(
+				`\t\t// oxfmt 0.68 ends each page's template with \`;\`, which the Markless docs do not write,\n\t\t// and ${reason}`,
+				"'**/*.tsrx', 'pnpm-workspace.yaml'",
+				'tsrx',
+			),
+			'last/vite.config.ts': config(mine, "'dist', '**/*.tsrx'", 'tsrx'),
+			'only/vite.config.ts': config(mine, "'**/*.tsrx',", 'tsrx'),
+		});
+		expect(after['vite.config.ts']).toBe(
+			config(`\t\t// ${reason}`, "'pnpm-workspace.yaml'", 'tsui'),
+		);
+		expect(after['last/vite.config.ts']).toBe(config(mine, "'dist'", 'tsui'));
+		expect(after['only/vite.config.ts']).toBe(config(mine, '', 'tsui'));
+		expect(output).toContain('Run it once');
 	});
 
 	it('changes VS Code and Zed settings', async () => {
