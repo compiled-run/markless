@@ -92,15 +92,12 @@ export function wireNestedRepeats(
 			for (const record of records) {
 				const { arm, parentHostPath } = record.enclosingRow!;
 				if (!arm === inArm) continue;
-				const bare = rowRoot.placeList?.(record),
-					parent =
-						bare?.parent ??
-						(arm
-							? armHost?.({ hostPath: parentHostPath, arm, eventName: '', symbolIds: [] })
-							: marklessElementAt(rowRoot, parentHostPath));
+				const parent = arm
+					? armHost?.({ hostPath: parentHostPath, arm, eventName: '', symbolIds: [] })
+					: marklessElementAt(rowRoot, parentHostPath);
 				if (!parent) continue;
 				const item = () => findRepeatItemByKey(input.graph, enclosing, rowKey);
-				const instance = nestedInstance(input.graph, { ...record, ...bare?.offsets }, enclosing, rowKey, item);
+				const instance = nestedInstance(input.graph, record, enclosing, rowKey, item);
 				const root = record.enclosingRow!.itemPath
 					? (roots.get(enclosing) ?? {
 							graphNodeId: enclosing.collectionGraphNodeId ?? '',

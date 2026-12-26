@@ -173,15 +173,7 @@ export type ResumeRowRoot = ResumeDomElement | ResumeDomComment;
 export type ResumeBehaviorRecord = ProtocolViewPayload['behaviors'][number];
 export type ResumeKeyedRepeatRecord = NonNullable<ProtocolViewPayload['keyedRepeats']>[number];
 /** A row's element, or what a ranged row holds between its comments. */
-export type ResumeRowContent = Pick<ResumeDomNode, 'childNodes'> & {
-	/** Where a list stands that has no element of its own row around it. */
-	readonly placeList?: (record: ResumeKeyedRepeatRecord) =>
-		| {
-				readonly parent: ResumeDomElement;
-				readonly offsets: Pick<ResumeKeyedRepeatRecord, 'rowStartOffset' | 'rowEndOffset'>;
-		  }
-		| undefined;
-};
+export type ResumeRowContent = Pick<ResumeDomElement, 'nodeType' | 'childNodes'>;
 
 /** Wires the nested repeats inside one row a keyed repeat registered. */
 export type ResumeRepeatRowHook = (
