@@ -335,3 +335,40 @@ test('a reader with no decoder finds a cell or event outside any keyed row where
 	expect(viewServed.events[5]).toBeNull();
 	expect(decodePayloadScripts(scripts).view.events).toEqual(events);
 });
+
+test("an async boundary's served arm serves its row records as templates and decodes back", () => {
+	const rows = rowView(Array.from({ length: 30 }, (_, row) => chainPath([`job-${row}`])));
+	const armRecords = {
+		locators: rows.locators,
+		events: rows.events,
+		domUpdates: rows.domUpdates,
+		behaviors: [],
+		elementHandles: [],
+		keyedRepeats: rows.keyedRepeats,
+	};
+	const boundary = (records: ProtocolViewPayload['asyncBoundaries'][number]['armRecords']) => ({
+		id: 'c0:boundary:0',
+		runnerGraphNodeId: 'async:jobs',
+		initiallyServedArm: 0 as const,
+		startAnchor: { strategy: 'dom-order-comment' as const, index: 0 },
+		endAnchor: { strategy: 'dom-order-comment' as const, index: 1 },
+		asyncReads: [],
+		armRecords: records,
+	});
+	const view: ProtocolViewPayload = {
+		...rowView([]),
+		asyncBoundaries: [
+			boundary({ ...armRecords, asyncBoundaries: [boundary(armRecords)] }),
+			boundary([armRecords]),
+		],
+	};
+	const plan = JSON.stringify(view.asyncBoundaries[1]);
+	const served = servedView(view);
+	expect(served).toContain(plan);
+	expect(served.length - plan.length).toBeLessThan(plan.length / 2);
+	const scripts = renderPayloadScripts(
+		{ state: { version: 1, cells: [], computed: [] }, view },
+		encodeProtocolPayloadLists,
+	);
+	expect(decodePayloadScripts(scripts).view).toEqual(view);
+});

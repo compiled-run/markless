@@ -63,6 +63,10 @@ export function decodeProtocolPayloadLists<T>(type: RuntimePayloadType, payload:
 		}
 		delete record.instancePaths;
 		delete record.inRows;
+		for (const { armRecords } of (record.asyncBoundaries ?? []) as Array<{
+			armRecords?: { events?: unknown };
+		}>)
+			if (armRecords?.events) decodeProtocolPayloadLists(type, armRecords);
 	}
 	return expandSharedRecords(payload);
 }
