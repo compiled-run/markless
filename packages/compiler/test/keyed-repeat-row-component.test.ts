@@ -21,7 +21,7 @@ import type { ModuleGraphInterfaceArtifact } from '../src/artifacts.ts';
  * row by running the same one-edge render the server ran.
  */
 async function viewOf(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	const symbolResolver = planSymbolResolver({ semanticGraph, payloadArena });
@@ -47,11 +47,11 @@ async function viewOf(source: string) {
  * pinning the unlinked case, not the cross-module one.
  */
 async function viewOfImportedRow(childSource: string, ownerSource: string) {
-	const child = await buildSemanticGraph({ filename: 'src/row.tsrx', source: childSource });
-	const importedModuleInterfaces = { './row.tsrx': child.moduleGraphInterface };
+	const child = await buildSemanticGraph({ filename: 'src/row.tsui', source: childSource });
+	const importedModuleInterfaces = { './row.tsui': child.moduleGraphInterface };
 	return viewFrom(
 		await buildSemanticGraph({
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source: ownerSource,
 			importedModuleInterfaces,
 		}),
@@ -81,7 +81,7 @@ function viewFrom(
 }
 
 const importingApp = `import { state } from '@markless/core';
-import { Row } from './row.tsrx';
+import { Row } from './row.tsui';
 export function App() @{
 	let rows = state([{ id: 'a', label: 'A' }]);
 	<ul>@for (const row of rows; key row.id) { <Row item={row} /> }</ul>
@@ -196,7 +196,7 @@ export function App() @{
 // interface here leaves its construct census unknowable, and unknowable refuses.
 test('a wrapper around an unlinked cross-module component ships neither half', async () => {
 	const view = await viewOf(`import { state } from '@markless/core';
-import { Row } from './row.tsrx';
+import { Row } from './row.tsui';
 export function App() @{
 	let rows = state([{ id: 'a', label: 'A' }]);
 	<ul>@for (const row of rows; key row.id) { <li data-row={row.id}><Row label={row.label} /></li> }</ul>
@@ -460,7 +460,7 @@ test('an imported component inside a row wrapper ships both halves', async () =>
 }
 `,
 		`import { state } from '@markless/core';
-import { Row } from './row.tsrx';
+import { Row } from './row.tsui';
 export function App() @{
 	let rows = state([{ id: 'a', label: 'A' }]);
 	<ul>@for (const row of rows; key row.id) { <li data-row={row.id}><Row label={row.label} /></li> }</ul>
@@ -483,7 +483,7 @@ const branchingImportedRow = `export function Row({ item }) @{
 
 test('an imported component whose body branches still ships its identity', async () => {
 	const child = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
+		filename: 'src/row.tsui',
 		source: branchingImportedRow,
 	});
 	const entry = child.moduleGraphInterface.render.components[0];
@@ -503,7 +503,7 @@ export function Row({ item }) @{
 }
 `;
 	const child = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
+		filename: 'src/row.tsui',
 		source: boundaryImportedRow,
 	});
 	expect(child.moduleGraphInterface.render.components[0]?.constructReach).toBe('boundaries');
@@ -523,7 +523,7 @@ test('an imported component holding a nested @for ships its identity', async () 
 	<li>@for (const tag of item.tags; key tag.id) { <b>{tag.name}</b> }</li>
 }
 `;
-	const child = await buildSemanticGraph({ filename: 'src/row.tsrx', source: nestedRow });
+	const child = await buildSemanticGraph({ filename: 'src/row.tsui', source: nestedRow });
 	expect(child.moduleGraphInterface.render.components[0]?.constructReach).toBe('repeats');
 
 	const view = await viewOfImportedRow(nestedRow, importingApp);
@@ -586,7 +586,7 @@ export function Other({ item }) @{
 
 test('a branch in a SIBLING component of the imported module still mints the row', async () => {
 	const child = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
+		filename: 'src/row.tsui',
 		source: siblingBranchModule,
 	});
 	const entries = child.moduleGraphInterface.render.components;
@@ -603,7 +603,7 @@ test('a branch in a SIBLING component of the imported module still mints the row
 // it refuses on is two files down, reached through the child's own import.
 test("a boundary in the imported child's OWN imported child still mints the row", async () => {
 	const leaf = await buildSemanticGraph({
-		filename: 'src/leaf.tsrx',
+		filename: 'src/leaf.tsui',
 		source: `import { computed } from '@markless/core';
 export function Leaf({ label }) @{
 	const shown = computed(async () => label);
@@ -613,24 +613,24 @@ export function Leaf({ label }) @{
 	});
 	expect(leaf.moduleGraphInterface.render.components[0]?.constructReach).toBe('boundaries');
 
-	const middleSource = `import { Leaf } from './leaf.tsrx';
+	const middleSource = `import { Leaf } from './leaf.tsui';
 export function Row({ item }) @{
 	<li><Leaf label={item.label} /></li>
 }
 `;
 	const middle = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
+		filename: 'src/row.tsui',
 		source: middleSource,
-		importedModuleInterfaces: { './leaf.tsrx': leaf.moduleGraphInterface },
+		importedModuleInterfaces: { './leaf.tsui': leaf.moduleGraphInterface },
 	});
 	expect(middle.moduleGraphInterface.render.components[0]?.constructReach).toBe('boundaries');
 
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: importingApp,
-		importedModuleInterfaces: { './row.tsrx': middle.moduleGraphInterface },
+		importedModuleInterfaces: { './row.tsui': middle.moduleGraphInterface },
 	});
-	const view = viewFrom(semanticGraph, { './row.tsrx': middle.moduleGraphInterface });
+	const view = viewFrom(semanticGraph, { './row.tsui': middle.moduleGraphInterface });
 	expect(view.keyedRepeats?.[0]?.rowComponent?.componentName).toBe('App');
 });
 
@@ -638,7 +638,7 @@ export function Row({ item }) @{
 // 'branches' up, and the row still mints on it.
 test("a branch in the imported child's OWN imported child still mints the row", async () => {
 	const leaf = await buildSemanticGraph({
-		filename: 'src/leaf.tsrx',
+		filename: 'src/leaf.tsui',
 		source: `export function Leaf({ label }) @{
 	<b>@if (label) { <i>{label}</i> } @else { <s>none</s> }</b>
 }
@@ -647,13 +647,13 @@ test("a branch in the imported child's OWN imported child still mints the row", 
 	expect(leaf.moduleGraphInterface.render.components[0]?.constructReach).toBe('branches');
 
 	const middle = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
-		source: `import { Leaf } from './leaf.tsrx';
+		filename: 'src/row.tsui',
+		source: `import { Leaf } from './leaf.tsui';
 export function Row({ item }) @{
 	<li><Leaf label={item.label} /></li>
 }
 `,
-		importedModuleInterfaces: { './leaf.tsrx': leaf.moduleGraphInterface },
+		importedModuleInterfaces: { './leaf.tsui': leaf.moduleGraphInterface },
 	});
 	expect(middle.moduleGraphInterface.render.components[0]?.constructReach).toBe('branches');
 });
@@ -665,20 +665,20 @@ export function Row({ item }) @{
 // counted across the import.
 test('a construct-free chain of imported children answers free', async () => {
 	const leaf = await buildSemanticGraph({
-		filename: 'src/leaf.tsrx',
+		filename: 'src/leaf.tsui',
 		source: `export function Leaf({ label }) @{
 	<b>{label}</b>
 }
 `,
 	});
 	const middle = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
-		source: `import { Leaf } from './leaf.tsrx';
+		filename: 'src/row.tsui',
+		source: `import { Leaf } from './leaf.tsui';
 export function Row({ item }) @{
 	<li><Leaf label={item.label} /></li>
 }
 `,
-		importedModuleInterfaces: { './leaf.tsrx': leaf.moduleGraphInterface },
+		importedModuleInterfaces: { './leaf.tsui': leaf.moduleGraphInterface },
 	});
 	const entry = middle.moduleGraphInterface.render.components[0];
 	expect(entry?.constructReach).toBe('free');
@@ -689,8 +689,8 @@ export function Row({ item }) @{
 // its own component answers unknown - and unknown never mints.
 test('an unlinked child leaves the importing component unknown, and unknown refuses', async () => {
 	const middle = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
-		source: `import { Leaf } from './leaf.tsrx';
+		filename: 'src/row.tsui',
+		source: `import { Leaf } from './leaf.tsui';
 export function Row({ item }) @{
 	<li><Leaf label={item.label} /></li>
 }
@@ -699,11 +699,11 @@ export function Row({ item }) @{
 	expect(middle.moduleGraphInterface.render.components[0]?.constructReach).toBe('unknown');
 
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: importingApp,
-		importedModuleInterfaces: { './row.tsrx': middle.moduleGraphInterface },
+		importedModuleInterfaces: { './row.tsui': middle.moduleGraphInterface },
 	});
-	const view = await viewFrom(semanticGraph, { './row.tsrx': middle.moduleGraphInterface });
+	const view = await viewFrom(semanticGraph, { './row.tsui': middle.moduleGraphInterface });
 	expect(view.keyedRepeats?.[0]).not.toHaveProperty('rowComponent');
 });
 
@@ -711,17 +711,17 @@ export function Row({ item }) @{
 // importer would write, so the fact has to survive that hop untouched.
 test('a barrel re-export carries the construct answer through unchanged', async () => {
 	const child = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
+		filename: 'src/row.tsui',
 		source: siblingBranchModule,
 	});
 	const linked = linkBarrelComponents({
-		parent: 'src/App.tsrx',
+		parent: 'src/App.tsui',
 		moduleImports: [
 			{ source: './parts.ts', kind: 'named' as const, specifier: './parts.ts' } as never,
 		],
 		resolution: {
-			[moduleLinkResolutionKey('./parts.ts', 'src/App.tsrx')]: 'src/parts.ts',
-			[moduleLinkResolutionKey('./row.tsrx', 'src/parts.ts')]: 'src/row.tsrx',
+			[moduleLinkResolutionKey('./parts.ts', 'src/App.tsui')]: 'src/parts.ts',
+			[moduleLinkResolutionKey('./row.tsui', 'src/parts.ts')]: 'src/row.tsui',
 		},
 		moduleInterface: (filename: string) =>
 			filename === 'src/parts.ts'
@@ -730,17 +730,17 @@ test('a barrel re-export carries the construct answer through unchanged', async 
 						filename,
 						exports: [],
 						reexports: [
-							{ exportName: 'Row', importedName: 'Row', source: './row.tsrx' },
+							{ exportName: 'Row', importedName: 'Row', source: './row.tsui' },
 						],
 						render: { version: 1, components: [] },
 					} as never)
-				: filename === 'src/row.tsrx'
+				: filename === 'src/row.tsui'
 					? child.moduleGraphInterface
 					: null,
 		rebase: (target: string) => `./${target.slice('src/'.length)}`,
 	} as never);
 
-	const republished = linked.interfaces['./row.tsrx'];
+	const republished = linked.interfaces['./row.tsui'];
 	expect(
 		republished?.render.components.find((entry) => entry.componentName === 'Row')
 			?.constructReach,
@@ -756,7 +756,7 @@ test('a barrel re-export carries the construct answer through unchanged', async 
 // off a prop is a spend, which a module routing a roster count into it needs.
 test('the interface entry grows only the fields this component needs', async () => {
 	const child = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
+		filename: 'src/row.tsui',
 		source: plainImportedRow,
 	});
 	expect(Object.keys(child.moduleGraphInterface.render.components[0]!).sort()).toEqual([
@@ -781,7 +781,7 @@ export function Row({ item }) @{
 	@try { <li>{details.title}</li> } @catch { <li>failed</li> }
 }
 `;
-	const child = await buildSemanticGraph({ filename: 'src/row.tsrx', source: bareTry });
+	const child = await buildSemanticGraph({ filename: 'src/row.tsui', source: bareTry });
 	expect(child.moduleGraphInterface.render.components[0]?.rootBoundary).toBe(true);
 	const view = await viewOfImportedRow(bareTry, importingApp);
 	expect(view.keyedRepeats?.[0]?.rowComponent?.componentName).toBe('App');
@@ -797,7 +797,7 @@ export function Row({ item }) @{
 }
 `;
 	const wrappingApp = `import { state } from '@markless/core';
-import { Row } from './row.tsrx';
+import { Row } from './row.tsui';
 export function App() @{
 	let rows = state([{ id: 'a', label: 'A' }]);
 	<ul>@for (const row of rows; key row.id) { <li data-row={row.id}><Row item={row} /></li> }</ul>
@@ -809,7 +809,7 @@ export function App() @{
 
 test('a component whose top level renders a child with a top-level @try carries its ranged root up', async () => {
 	const leaf = await buildSemanticGraph({
-		filename: 'src/leaf.tsrx',
+		filename: 'src/leaf.tsui',
 		source: `import { computed } from '@markless/core';
 export function Leaf({ label }) @{
 	const shown = computed(async () => label);
@@ -818,22 +818,22 @@ export function Leaf({ label }) @{
 `,
 	});
 	const middle = await buildSemanticGraph({
-		filename: 'src/row.tsrx',
-		source: `import { Leaf } from './leaf.tsrx';
+		filename: 'src/row.tsui',
+		source: `import { Leaf } from './leaf.tsui';
 export function Row({ item }) @{
 	<Leaf label={item.label} />
 }
 `,
-		importedModuleInterfaces: { './leaf.tsrx': leaf.moduleGraphInterface },
+		importedModuleInterfaces: { './leaf.tsui': leaf.moduleGraphInterface },
 	});
 	expect(middle.moduleGraphInterface.render.components[0]?.rootBoundary).toBe(true);
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: importingApp,
-		importedModuleInterfaces: { './row.tsrx': middle.moduleGraphInterface },
+		importedModuleInterfaces: { './row.tsui': middle.moduleGraphInterface },
 	});
 	expect(middle.moduleGraphInterface.render.components[0]?.rangeRoot).toBe(true);
-	const view = viewFrom(semanticGraph, { './row.tsrx': middle.moduleGraphInterface });
+	const view = viewFrom(semanticGraph, { './row.tsui': middle.moduleGraphInterface });
 	expect(view.keyedRepeats?.[0]?.rowComponent?.componentName).toBe('App');
 	expect(view.keyedRepeats?.[0]?.rowRange).toBe(true);
 });
@@ -861,7 +861,7 @@ test('a component row whose props do not read the loop index names no index', as
 
 test('a callback prop on a component row reads the loop index from the row it is dispatched in', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
 function Pick({ label, onPick }) @{
 	<li><button onClick={() => onPick()}>{label}</button></li>

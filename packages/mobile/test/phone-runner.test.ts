@@ -439,14 +439,14 @@ describe('the rungs a change affects, from the project graph', () => {
 
 	it('picks a rung whose folder changed, and the rungs that import a shared module', async () => {
 		expect(
-			(await select('packages/mobile/proofs/03-counter/App.tsrx')).rungs.map((r) => r.name),
+			(await select('packages/mobile/proofs/03-counter/App.tsui')).rungs.map((r) => r.name),
 		).toEqual(['03-counter']);
-		const shared = await select('packages/mobile/proofs/lib/Stepper.tsrx');
+		const shared = await select('packages/mobile/proofs/lib/Stepper.tsui');
 		expect(shared.all).toBeNull();
 		expect(shared.rungs).toEqual([
 			{
 				name: '07b-imported-component',
-				because: 'it imports packages/mobile/proofs/lib/Stepper.tsrx',
+				because: 'it imports packages/mobile/proofs/lib/Stepper.tsui',
 			},
 		]);
 	}, 60_000);

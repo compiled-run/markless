@@ -65,7 +65,7 @@ export function Widget() @{
 
 test('a handle bound inside a flippable arm compiles, and the arm record carries it', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/HandleInArm.tsrx',
+		filename: 'src/HandleInArm.tsui',
 		source: boundInArm,
 		symbols: [],
 	});
@@ -79,7 +79,7 @@ test('a handle bound inside a flippable arm compiles, and the arm record carries
 
 test('an IDREF naming a handle bound inside the arm compiles, and the arm reads the id the render resolved', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/NamedByIdref.tsrx',
+		filename: 'src/NamedByIdref.tsui',
 		source: namedByIdref,
 		symbols: [],
 	});
@@ -96,13 +96,13 @@ test('an IDREF naming a handle bound inside the arm compiles, and the arm reads 
 	const flip = result.symbolModules.modules.find((module) => module.kind === 'branch-update');
 	expect(flip).toBeDefined();
 	expect(flip!.source).toContain(
-		protocolElementHandleReadId('shared:src/NamedByIdref.tsrx#widgetState/element:panelEl'),
+		protocolElementHandleReadId('shared:src/NamedByIdref.tsui#widgetState/element:panelEl'),
 	);
 });
 
 test('one handle bound in both arms of a branch is still a duplicate', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'src/BoundInBothArms.tsrx',
+		filename: 'src/BoundInBothArms.tsui',
 		source: boundInBothArms,
 	});
 	const duplicate = graph.diagnostics.find(
@@ -148,7 +148,7 @@ function servedBranchRecords(source: string): string {
 
 test('a component-local IDREF naming a handle bound inside the arm is a reference, and the render files the id', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/LocalNamedByIdref.tsrx',
+		filename: 'src/LocalNamedByIdref.tsui',
 		source: localNamedByIdref,
 		buildId: 'build',
 		resolverId: 'resolver',
@@ -176,7 +176,7 @@ test('a component-local IDREF naming a handle bound inside the arm is a referenc
 
 test('a component-local IDREF inside the arm reads the id the render filed', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/LocalNamedInsideArm.tsrx',
+		filename: 'src/LocalNamedInsideArm.tsui',
 		source: localNamedInsideArm,
 		buildId: 'build',
 		resolverId: 'resolver',

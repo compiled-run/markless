@@ -1,0 +1,33 @@
+import SummonAnatomy from '../components/figures/conditionals2/summon/summon-anatomy.tsui';
+import RoomAnatomy from '../components/figures/conditionals2/room/room-anatomy.tsui';
+import MineAnatomy from '../components/figures/conditionals2/mine/mine-anatomy.tsui';
+import WheelAnatomy from '../components/figures/conditionals2/wheel/wheel-anatomy.tsui';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+
+<SiteNavbar />
+
+# Trial: Conditionals figures
+
+## A1. Summoning circle
+
+When the condition is false, the elements inside an `@if` are taken off the page, not hidden. When it is true again, they are built new.
+
+<SummonAnatomy />
+
+## A2. The room behind the door
+
+An `@if` whose condition turns false takes its elements off the page. When the condition is true again, it builds them new, so nothing you did to the old ones comes back.
+
+<RoomAnatomy />
+
+## B1. Mine-cart points
+
+An `@if` with `@else if` and `@else` asks its conditions in order and builds only the first one that is true. The other sides are not on the page at all.
+
+<MineAnatomy />
+
+## B2. Dialogue wheel
+
+A `@switch` builds the one `@case` that matches the value, or `@default` when none does. Only that case is on the page; the others are not built at all.
+
+<WheelAnatomy />

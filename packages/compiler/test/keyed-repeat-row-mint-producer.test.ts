@@ -8,7 +8,7 @@ import { KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE } from '../src/passes/public-ren
 
 async function compilePage(body: string) {
 	return compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: `import { state } from '@markless/core';
 
 function Cell({ label }) @{
@@ -301,9 +301,9 @@ test('a row of two components mints its whole row chunk and stays silent', async
 // Unlinked, the second child's markup is unknown, so the clause names that child rather than the first.
 test('a row whose component from another module was not compiled names that component', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Rows.tsrx',
+		filename: 'src/Rows.tsui',
 		source: `import { state } from '@markless/core';
-import { Far } from './far.tsrx';
+import { Far } from './far.tsui';
 function Cell({ label }) @{
 	<span>{label}</span>
 }

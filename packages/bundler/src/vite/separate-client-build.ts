@@ -109,6 +109,37 @@ export function configFingerprint(config: ResolvedConfig): string {
 	);
 }
 
+/** The settings two fingerprints differ in, by name only: a value can be a secret. A plugin goes by its name. */
+export function configDifferences(one: string, other: string): string[] {
+	const names: string[] = [];
+	const compare = (a: unknown, b: unknown, path: string) => {
+		if (a === b) return;
+		if (!a || !b || typeof a !== 'object' || typeof b !== 'object') {
+			names.push(path);
+			return;
+		}
+		const [left, right] = [a, b] as [Record<string, unknown>, Record<string, unknown>];
+		const before = names.length;
+		for (const key of new Set([...Object.keys(left), ...Object.keys(right)]))
+			compare(left[key], right[key], path ? `${path}.${settingName(left[key], key)}` : key);
+		if (names.length === before && Object.keys(left).join() !== Object.keys(right).join())
+			names.push(`the order of ${path || 'the settings'}`);
+	};
+	compare(JSON.parse(one), JSON.parse(other), '');
+	return names;
+}
+
+export function clientConfigDiffersMessage(differs: readonly string[]): string {
+	const shown = differs.slice(0, 5).join(', ');
+	const more = differs.length > 5 ? ` and ${differs.length - 5} more` : '';
+	return `markless: the client builds in this process, because a child process resolved this config differently: ${shown}${more}.`;
+}
+
+function settingName(value: unknown, key: string): string {
+	const name = (value as { name?: unknown } | null | undefined)?.name;
+	return /^\d+$/.test(key) && typeof name === 'string' ? name : key;
+}
+
 // Flags that run code of their own or hold a port would make the child something other than the client build.
 function childExecArgv(): string[] | undefined {
 	const args: string[] = [];
@@ -122,10 +153,10 @@ function childExecArgv(): string[] | undefined {
 	return args;
 }
 
-/** The client build's handoff, or `undefined` when the child resolved a different config and built nothing. */
+/** The client build's handoff, or the settings the child resolved differently, in which case it built nothing. */
 export async function buildClientInChildProcess(
 	request: Omit<ClientBuildRequest, 'handoffFile'>,
-): Promise<ClientBuildHandoff | undefined> {
+): Promise<ClientBuildHandoff | { readonly differs: readonly string[] }> {
 	const directory = mkdtempSync(join(tmpdir(), 'markless-client-build-'));
 	try {
 		const handoffFile = join(directory, 'handoff.json');
@@ -137,7 +168,8 @@ export async function buildClientInChildProcess(
 			{ stdio: ['inherit', 'inherit', 'inherit', 'pipe'], env: process.env },
 		);
 		const exit = await waitForClientBuildProcess(child);
-		if (exit === `exit code ${CLIENT_CONFIG_MISMATCH_EXIT}`) return undefined;
+		if (exit === `exit code ${CLIENT_CONFIG_MISMATCH_EXIT}`)
+			return { differs: JSON.parse(readFileSync(handoffFile, 'utf8')) as string[] };
 		if (exit)
 			throw new Error(
 				`MARKLESS_CLIENT_BUILD_FAILED: the client build failed in its own process (${exit}); its error is printed above. Set ${SEPARATE_CLIENT_BUILD_ENV}=0 to build every environment in one process.`,
@@ -262,14 +294,16 @@ export function waitForClientBuildProcess(
 				blockedReports = 0;
 				return;
 			}
-			if (!loopTurned) blockedReports++;
+			blockedReports = loopTurned ? 0 : blockedReports + 1;
 			if (++idleReports < stalledReports) return;
 			killChild();
-			const idleSeconds = Math.round((idleReports * intervalMs) / 1000);
+			const seconds = (reports: number) => Math.round((reports * intervalMs) / 1000);
+			const idleSeconds = seconds(idleReports);
 			const workedSeconds = Math.round(cpuMicros / 1e6);
 			const seen =
-				blockedReports === idleReports
-					? 'one step held its event loop all that time without working, such as a wait on a lock or on another program'
+				// One report without a turn can be a late timer.
+				blockedReports > 1
+					? `one step held its event loop for the last ${seconds(blockedReports)} s without working, such as a wait on a lock or on another program`
 					: 'its event loop ran, with no compile or chunk job on a build worker and no request, socket or process to wait on';
 			settle(() =>
 				reject(

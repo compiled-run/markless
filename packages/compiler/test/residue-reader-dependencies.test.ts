@@ -36,7 +36,7 @@ test.each([
 		];
 		if (reverse) declarations.reverse();
 		const result = await compileTsrxModule({
-			filename: `/dependency-${name}.tsrx`,
+			filename: `/dependency-${name}.tsui`,
 			symbols: [],
 			source: `import { ${ghost}, ${helper} } from './helpers';
 		${declarations.join('\n')}
@@ -83,7 +83,7 @@ test.each([
 	`((ghost) => ghost(label))((value) => value)`,
 ])('non-value names do not create runtime imports: %s', async (expression) => {
 	const result = await compileTsrxModule({
-		filename: '/non-value.tsrx',
+		filename: '/non-value.tsui',
 		symbols: [],
 		source: `import { ghost } from './unused'; export function Text({ label }) @{ <p title={${expression}} /> }`,
 	});
@@ -104,7 +104,7 @@ test.each([
 	'value references retain transitive runtime dependencies: $expression',
 	async ({ expression, expected }) => {
 		const result = await compileTsrxModule({
-			filename: '/value.tsrx',
+			filename: '/value.tsui',
 			symbols: [],
 			source: `import { live } from './live';
 	class Box { value; constructor(value = live('default')) { this.value = live(value); } }
@@ -132,7 +132,7 @@ test.each([
 
 test('component-local shadowing and separate residue expressions do not leak dependencies', async () => {
 	const result = await compileTsrxModule({
-		filename: '/scopes.tsrx',
+		filename: '/scopes.tsui',
 		symbols: [],
 		source: `import { ghost, label } from './unused';
 	export function First({ input }) @{
@@ -150,7 +150,7 @@ test('component-local shadowing and separate residue expressions do not leak dep
 
 test('unreadable residue analysis retains a conservative dependency set', async () => {
 	const source = {
-		filename: '/failure.tsrx',
+		filename: '/failure.tsui',
 		symbols: [],
 		source: `import { ghost } from './helpers'; const fallback = ghost(); function mark(value) { return value + '!'; } export function Text({ label }) @{ const marked = mark(label); <p title={marked} /> }`,
 	};
@@ -173,7 +173,7 @@ test('unreadable residue analysis retains a conservative dependency set', async 
 
 test('repeat bindings do not hide module references outside the repeat', async () => {
 	const result = await compileTsrxModule({
-		filename: '/repeat-shadow.tsrx',
+		filename: '/repeat-shadow.tsui',
 		symbols: [],
 		source: `import { row } from './live';
 		export function List({ rows, label }) @{
@@ -194,7 +194,7 @@ test('repeat bindings do not hide module references outside the repeat', async (
 
 test('component locals do not shadow imports used inside module helpers', async () => {
 	const result = await compileTsrxModule({
-		filename: '/helper-shadow.tsrx',
+		filename: '/helper-shadow.tsui',
 		symbols: [],
 		source: `import { format } from './live';
 		function caption(value) { return format(value); }
@@ -227,7 +227,7 @@ test.each([
 	'a module constant read only through later ones still runs first in the $name prelude',
 	async ({ name, list, middle, first, rest, tag }) => {
 		const result = await compileTsrxModule({
-			filename: `/${name}-order.tsrx`,
+			filename: `/${name}-order.tsui`,
 			symbols: [],
 			source: `const ${list} = ['a', 'b', 'c'];
 		const ${middle} = ${list}.map((entry) => entry.toUpperCase());

@@ -6,12 +6,12 @@ import { marklessWhenLoaded } from '../../web/src/fns/resident-load.ts';
 import { emitPrerenderTriggerGroupModule } from '../src/trigger-groups.ts';
 import type { SourceLazySymbolRoute } from '../src/source-module.ts';
 
-// `fixtures/self-route/rows.tsrx` is this test's own fixture: a component that
+// `fixtures/self-route/rows.tsui` is this test's own fixture: a component that
 // composes ITSELF through a keyed `@for`, with the recursive edge projected two
 // component tags deep and imported family parts beside it. Its route table
 // (measured off this transform) mixes all three route kinds, so it is the shape
 // that catches a route which strips one segment and stops.
-const rowsFilename = fileURLToPath(new URL('./fixtures/self-route/rows.tsrx', import.meta.url));
+const rowsFilename = fileURLToPath(new URL('./fixtures/self-route/rows.tsui', import.meta.url));
 
 const ROUTE_FUNCTION =
 	/const marklessSsrLoadSymbolRouteImports = [\s\S]*?function marklessSsrLoadSymbolRoute\(symbolId\) \{[\s\S]*?\n\}/;
@@ -23,7 +23,7 @@ async function rowsRouteFunctionSource(): Promise<string> {
 		environment: 'client',
 	});
 	const match = ROUTE_FUNCTION.exec(result.code);
-	if (!match) throw new Error('rows.tsrx emitted no symbol route function');
+	if (!match) throw new Error('rows.tsui emitted no symbol route function');
 	return match[0];
 }
 
@@ -54,7 +54,7 @@ function runRouteFunction(source: string): RouteHarness {
 				// A module's `?markless-symbols` variant exports ITS route function as
 				// `loadSymbol`, so re-entering this page's own symbols re-enters the
 				// same table. Everything else is a leaf child module.
-				return specifier === './rows.tsrx?markless-symbols'
+				return specifier === './rows.tsui?markless-symbols'
 					? harness.route!(symbolId)
 					: `served ${symbolId}`;
 			},
@@ -78,7 +78,7 @@ test('a same-module route re-enters the route table instead of stopping after on
 	const served = await route('c4:p5:c0:p2:p3:c0:p1:symbol:0');
 
 	expect(imported).toEqual([
-		'./rows.tsrx?markless-symbols -> c0:p1:symbol:0',
+		'./rows.tsui?markless-symbols -> c0:p1:symbol:0',
 		'./index.ts?markless-symbols -> symbol:0',
 	]);
 	// Never dead-ends in the page's own table, which is where the thrown
@@ -104,11 +104,11 @@ test('the self branch recurses while child-module branches keep their bytes', as
 	expect(source.endsWith('	return marklessLoadLocalSymbol(symbolId);\n}')).toBe(true);
 });
 
-// The measured rows.tsrx table: one self route, one self-recursive route (the
+// The measured rows.tsui table: one self route, one self-recursive route (the
 // cyclic Node edge names this module so it re-enters the table), and the
 // imported family's routes.
 const ROWS_ROUTES: ReadonlyArray<SourceLazySymbolRoute> = [
-	{ prefix: 'c0:p2:p3:', importSource: './rows.tsrx' },
+	{ prefix: 'c0:p2:p3:', importSource: './rows.tsui' },
 	{ prefix: 'c0:p1:', importSource: './index.ts' },
 	{ prefix: 'c4:p5:', self: true },
 ];
@@ -143,7 +143,7 @@ test('a prerendered page routes its same-module children too', async () => {
 	// id routes there exactly as it does on the CSR page.
 	expect(source).toContain('["c4:p5:", -1, 0]');
 	expect(source).toContain('(prefix ? loadSymbol(rest) : marklessLoadLocalSymbol(rest))');
-	expect(source).toContain('import("./rows.tsrx?markless-symbols")');
+	expect(source).toContain('import("./rows.tsui?markless-symbols")');
 	expect(source).toContain('import("./index.ts?markless-symbols")');
 	expect(source).toContain('\treturn marklessLoadLocalSymbol(symbolId);');
 });

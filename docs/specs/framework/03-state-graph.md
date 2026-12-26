@@ -17,7 +17,7 @@ The author-facing graph data model is three intent-named APIs imported from
 Signals, stores, subscriptions, and object-state representation are
 implementation details of graph management. `onVisible` is an element event
 prop, not a state primitive.
-The two local-state APIs, available in any `.tsrx` file (components and shared
+The two local-state APIs, available in any `.tsui` file (components and shared
 logic alike), must be imported by the file that uses them:
 
 ```tsrx
@@ -112,7 +112,7 @@ core invariant:
 The classic uses of effects each have a better home:
 
 - _Derive state from state_ → `computed()`.
-- _Fetch data from state_ → `computed(async ...)` plus a TSRX async boundary.
+- _Fetch data from state_ → `computed(async ...)` plus a TSUI async boundary.
 - _Streams, sockets, async iterators_ → event sources that write into state at
   the site that owns the source (a handler or an `attach` behavior); derived
   values never mutate. A token append is a state write, and a derived transcript
@@ -188,7 +188,7 @@ previous value and invalidates only the paths that changed.
   while a fulfilled value identical to the previous one at the root reports the
   whole node.
 
-### Async derivation and TSRX boundaries
+### Async derivation and TSUI boundaries
 
 Async is v1 core, not a deferred resource layer. Without a first-class async
 path, users will rebuild effects by hand with `loading`, `error`, and `data`
@@ -220,7 +220,7 @@ function UserRoute() @{
 Semantics:
 
 - `computed(async ({ signal }) => ...)` creates a lazy async graph node. It does
-  not run at creation; it runs only when demanded by a DOM update or TSRX async
+  not run at creation; it runs only when demanded by a DOM update or TSUI async
   boundary.
 - Reactive reads in the body form the dependency key for the async node. When
   that key changes, the runtime creates a new request version. A key part that
@@ -384,7 +384,7 @@ Rationale: runtime-only tracking systems lose dependencies after `await` unless
 users manually read them before suspension; Qwik solves that with `track()`, and
 Vue/Angular document the same synchronous-tracking constraint. Svelte's compiler
 restores tracking after `await` in compiler-visible expressions, but reads in
-called helpers lose it. This framework takes the TSRX-only route: no marker; the
+called helpers lose it. This framework takes the TSUI-only route: no marker; the
 compiler captures every statically known read into the key before the run
 starts, and refuses only reads whose path comes from the awaited value.
 
@@ -392,23 +392,23 @@ The state, async, element, event, and element-behavior APIs are
 **compiler-rewritten framework APIs**, not runtime reactive values. Authors must
 import APIs such as `state`, `computed`, `shared`, and `element` from
 `@markless/core`; bare calls are diagnostics. The compiler recognizes these
-APIs through their imported bindings, rewrites supported `.tsrx` usage, and the
+APIs through their imported bindings, rewrites supported `.tsui` usage, and the
 runtime stubs fail loudly if called directly without compilation. There is no
 `Signal`/`Tracked` type in the public API. Event handler props are camelCase
-(`onClick`, `onInput`), matching TSRX event-prop convention — no directive
+(`onClick`, `onInput`), matching TSUI event-prop convention — no directive
 namespace. Element handles use the host prop `el`, which only accepts imported
 `element()` handles. Element behaviors use the host prop `attach`, which only
 accepts compiler-known element behavior expressions.
 
 `state()`/`computed()` may be created anywhere in a call tree rooted in a
 component or shared instance — including helper functions in non-component
-`.tsrx` files. Creation at **module scope** is a compile-time
+`.tsui` files. Creation at **module scope** is a compile-time
 diagnostic in v1: module-scope state would be shared across requests on the
 host runtime and has no home in the per-document serialization payload.
 Request, container, and page state is declared with `shared()` definitions
 instead.
 
-A plain function, constant or class a `.tsrx` file exports is a real export of
+A plain function, constant or class a `.tsui` file exports is a real export of
 its compiled modules on the server and in the browser, carried with the
 module-scope declarations and imports it reaches, so other code imports it
 statically or through `import()` as from a `.ts` file. Because it ships to the
@@ -422,19 +422,19 @@ code (a Node built-in, or a server env value or env file), naming the export.
 `@markless/core`, so every read of that binding compiles to a graph read
 (`_get(count)`) and every supported write compiles to a graph write — including
 reads inside closures, template expressions, destructured aliases, and
-non-component helper functions in `.tsrx` files. Reactivity crosses `.tsrx`
+non-component helper functions in `.tsui` files. Reactivity crosses `.tsui`
 function boundaries with zero ceremony; "transporting reactivity" is not a
 concept users need.
 
-This rewrite is driven by TSRX semantic analysis, not by the lowered output or
-string matching. The state compiler consumes the TSRX structural graph plus
+This rewrite is driven by TSUI semantic analysis, not by the lowered output or
+string matching. The state compiler consumes the TSUI structural graph plus
 normal JavaScript/TypeScript AST and scope information:
 
 - Imported `state()` / `computed()` calls in variable declarators become graph
-  bindings owned by the nearest stable TSRX graph scope. Bare calls with the
+  bindings owned by the nearest stable TSUI graph scope. Bare calls with the
   same names are rejected with a diagnostic that asks the author to import the
   API from `@markless/core`.
-- Reads in TSRX expression children, element attributes, event handlers,
+- Reads in TSUI expression children, element attributes, event handlers,
   behavior inputs, computed bodies, and nested helper functions resolve through
   the lexical binding map and lower to graph reads when they target a known
   graph binding or alias.
@@ -814,7 +814,7 @@ cache, websocket state, or component-library state shared by root/trigger/item/
 content pieces. `shared()` names that dataflow directly.
 
 ```tsrx
-// session.tsrx - definition only; module scope holds no instance
+// session.tsui - definition only; module scope holds no instance
 export const session = shared(() => {
   const s = state({
     user: null,
@@ -980,7 +980,7 @@ sites being pure re-render tax that a fine-grained graph deletes.
 #### What the compiler lowers today
 
 The model above is implemented for a `shared()` definition and its readers
-inside one `.tsrx` module:
+inside one `.tsui` module:
 
 - **The definition never reaches emitted code.** `shared(() => ...)` is graph
   data, not module code. The factory's `state()` and `computed()` declarations
@@ -1160,7 +1160,7 @@ inside one `.tsrx` module:
   other piece of the widget — trigger, content, item — finds that root as the
   longest registered widget-root prefix of its own instance path. The instance id
   is the definition id qualified by the widget-root path
-  (`c0:shared:select.tsrx#select/state:s`), so a subtree-scoped `shared:` id is
+  (`c0:shared:select.tsui#select/state:s`), so a subtree-scoped `shared:` id is
   the one page-space family composition does qualify. A definition declared in a file
   none of whose components uses it is rooted by each file that uses it, by the
   same rule, so a widget written in one file around a definition kept in another
@@ -1185,7 +1185,7 @@ inside one `.tsrx` module:
 How the browser keeps one instance per document:
 
 - **The instance is a versioned record on the document.** It lives under
-  `PROTOCOL_SHARED_INSTANCES_PROPERTY` (`packages/serializer/src/protocol-shared-instances.ts`)
+  `PROTOCOL_SHARED_INSTANCES_PROPERTY` (`packages/serializer/src/protocol/shared-instances.ts`)
   on the document, or on the container element for `container` scope, keyed by
   definition id. Each entry holds the shape, the live value of each state cell
   (structured clones, so no container holds another's objects) and the woken
@@ -1224,8 +1224,8 @@ Named here rather than implied by the lowering:
   not woken. The `writeShared`/`applySharedPatch` graph API remains for nested
   runtimes and is not wired to it.
 - **An imported definition resolves to the defining module's nodes.** A page
-  that imports `choice` from `lib/choice.tsrx` reads
-  `shared:lib/choice.tsrx#choice/...`, the same nodes every other importer
+  that imports `choice` from `lib/choice.tsui` reads
+  `shared:lib/choice.tsui#choice/...`, the same nodes every other importer
   reads, so one id names the instance on every page of the app.
 
 #### Shared examples
@@ -1335,7 +1335,7 @@ with Qwik context because Qwik needs a provider mechanism. In this framework,
 the same pattern is a named graph.
 
 ```tsrx
-// select.tsrx - definition only; module scope holds no instance
+// select.tsui - definition only; module scope holds no instance
 export const select = shared(() => {
   const s = state({
     open: false,

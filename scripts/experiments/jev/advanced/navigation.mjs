@@ -32,7 +32,7 @@ async function run(pattern,policy){
    await navigate('/plain');await page.locator('[data-page="plain"]').waitFor();events.push({phase:'primed_plain',state:await observe(page)});
    if(pattern.startsWith('held_')){
     await context.route('**/*',async route=>{
-     if(!heldUrl&&route.request().resourceType()==='script'&&route.request().url().includes('/pages/pending-control.tsrx')){heldUrl=route.request().url();gateReady();await barrier;}
+     if(!heldUrl&&route.request().resourceType()==='script'&&route.request().url().includes('/pages/pending-control.tsui')){heldUrl=route.request().url();gateReady();await barrier;}
      await route.continue();
     });
     await navigate('/pending-control');await Promise.race([gotGate,sleep(3000)]);conditionAchieved=Boolean(heldUrl);

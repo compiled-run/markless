@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ComposedNestedPage from './arm-state-starts-over/composed-nested-page.tsrx';
-import NestedArmState from './arm-state-starts-over/nested-arm-state.tsrx';
-import NestedIf from './arm-state-starts-over/nested-if.tsrx';
-import NestedSwitch from './arm-state-starts-over/nested-switch.tsrx';
+import ComposedNestedPage from './arm-state-starts-over/composed-nested-page.tsui';
+import NestedArmState from './arm-state-starts-over/nested-arm-state.tsui';
+import NestedIf from './arm-state-starts-over/nested-if.tsui';
+import NestedSwitch from './arm-state-starts-over/nested-switch.tsui';
 
 // A branch inside an open arm keeps updating while the outer arm stays open.
 afterEach(() => cleanup());

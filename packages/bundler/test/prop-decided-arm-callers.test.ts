@@ -29,7 +29,7 @@ export function Panel({ open }) @{
 async function buildPage(name: string, files: Readonly<Record<string, string>>) {
 	const directory = await mkdtemp(resolve(root, `.prop-decided-${name}-`));
 	try {
-		for (const [file, source] of Object.entries({ 'panel.tsrx': panel, ...files }))
+		for (const [file, source] of Object.entries({ 'panel.tsui': panel, ...files }))
 			await writeFile(resolve(directory, file), source);
 		await viteBuild({
 			configFile: false,
@@ -40,7 +40,7 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>) 
 				write: false,
 				target: 'es2022',
 				rolldownOptions: {
-					input: resolve(directory, 'page.tsrx'),
+					input: resolve(directory, 'page.tsui'),
 					preserveEntrySignatures: 'exports-only',
 				},
 			},
@@ -53,8 +53,8 @@ async function buildPage(name: string, files: Readonly<Record<string, string>>) 
 test('an @if decided by a prop builds when every caller passes a value that never changes', async () => {
 	await expect(
 		buildPage('fixed', {
-			'page.tsrx': `
-import { Panel } from './panel.tsrx';
+			'page.tsui': `
+import { Panel } from './panel.tsui';
 
 export default function Page() @{
 	<main>
@@ -70,9 +70,9 @@ export default function Page() @{
 test('the build fails when a caller passes state to the prop that decides the @if', async () => {
 	await expect(
 		buildPage('changing', {
-			'page.tsrx': `
+			'page.tsui': `
 import { state } from '@markless/core';
-import { Panel } from './panel.tsrx';
+import { Panel } from './panel.tsui';
 
 export default function Page() @{
 	let shown = state(false);
@@ -84,16 +84,16 @@ export default function Page() @{
 `,
 		}),
 	).rejects.toThrow(
-		/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*panel\.tsrx:\d+:\d+: <Panel>: .*Its test reads the prop `open`, and <Page> in .*page\.tsrx passes it `shown`, which changes\./,
+		/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED: .*panel\.tsui:\d+:\d+: <Panel>: .*Its test reads the prop `open`, and <Page> in .*page\.tsui passes it `shown`, which changes\./,
 	);
 });
 
 test('the refusal first offers keeping the state beside the @if, and hidden last with its cost', async () => {
 	await expect(
 		buildPage('advice', {
-			'page.tsrx': `
+			'page.tsui': `
 import { state } from '@markless/core';
-import { Panel } from './panel.tsrx';
+import { Panel } from './panel.tsui';
 
 export default function Page() @{
 	let shown = state(false);
@@ -125,16 +125,16 @@ const framed = '@if (open) { <Frame><b>text</b></Frame> }';
 
 test.each([
 	['state beside the @if', 'function Counter() @{ let count = state(0); <button onClick={() => count++}>{count}</button> }', '@if (open) { <Counter /> }'],
-	['a component with children imported from its own file', "import { Frame } from './frame.tsrx';", framed],
+	['a component with children imported from its own file', "import { Frame } from './frame.tsui';", framed],
 	['a component with children hidden instead', frame, '<div hidden={!open}><Frame><b>text</b></Frame></div>'],
 ])('what the refusal offers builds: %s', async (_, own, shown) => {
 	await expect(
-		buildPage('offered', { 'frame.tsrx': `export ${frame}`, 'page.tsrx': kept(own, shown) }),
+		buildPage('offered', { 'frame.tsui': `export ${frame}`, 'page.tsui': kept(own, shown) }),
 	).resolves.toBeUndefined();
 });
 
 test('a component with children declared beside the @if is the shape that needs its own file', async () => {
-	await expect(buildPage('same-file', { 'page.tsrx': kept(frame, framed) })).rejects.toThrow(
+	await expect(buildPage('same-file', { 'page.tsui': kept(frame, framed) })).rejects.toThrow(
 		'<Frame> has to run to produce its content',
 	);
 });
@@ -142,8 +142,8 @@ test('a component with children declared beside the @if is the shape that needs 
 test('the build follows a prop handed through another component to the caller that passes state', async () => {
 	await expect(
 		buildPage('forwarded', {
-			'middle.tsrx': `
-import { Panel } from './panel.tsrx';
+			'middle.tsui': `
+import { Panel } from './panel.tsui';
 
 export function Middle({ open }) @{
 	<div>
@@ -151,9 +151,9 @@ export function Middle({ open }) @{
 	</div>
 }
 `,
-			'page.tsrx': `
+			'page.tsui': `
 import { state } from '@markless/core';
-import { Middle } from './middle.tsrx';
+import { Middle } from './middle.tsui';
 
 export default function Page() @{
 	let shown = state(false);
@@ -165,6 +165,6 @@ export default function Page() @{
 `,
 		}),
 	).rejects.toThrow(
-		/<Middle> in .*middle\.tsrx hands it its own prop `open`; <Page> in .*page\.tsrx passes it `shown`, which changes\./,
+		/<Middle> in .*middle\.tsui hands it its own prop `open`; <Page> in .*page\.tsui passes it `shown`, which changes\./,
 	);
 });

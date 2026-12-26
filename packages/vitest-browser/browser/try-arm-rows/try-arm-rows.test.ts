@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Catch from './tar-catch.tsrx';
-import Flat from './tar-flat.tsrx';
-import Nested from './tar-nested.tsrx';
-import Resettle from './tar-resettle.tsrx';
+import Catch from './tar-catch.tsui';
+import Flat from './tar-flat.tsui';
+import Nested from './tar-nested.tsui';
+import Resettle from './tar-resettle.tsui';
 
 afterEach(cleanup);
 

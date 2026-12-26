@@ -18,7 +18,7 @@ export function Menu({ panel }) @{
 }`;
 
 async function demand(source: string) {
-	const { runtimeDemandMap } = await compileTsrxModule({ filename: 'src/Menu.tsrx', source, symbols: [] });
+	const { runtimeDemandMap } = await compileTsrxModule({ filename: 'src/Menu.tsui', source, symbols: [] });
 	return runtimeDemandMap;
 }
 

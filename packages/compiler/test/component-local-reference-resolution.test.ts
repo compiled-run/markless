@@ -27,7 +27,7 @@ async function graphFor(componentBody: string): Promise<SemanticGraphArtifact> {
 		'}',
 		'',
 	].join('\n');
-	return buildSemanticGraph({ filename: 'app.tsrx', source });
+	return buildSemanticGraph({ filename: 'app.tsui', source });
 }
 
 function writeCountOf(graph: SemanticGraphArtifact, name: string): number | undefined {

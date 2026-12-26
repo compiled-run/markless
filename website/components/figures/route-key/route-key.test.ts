@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { describeTry, flip, GOOD, TYPO } from './model.ts';
 import { drawing } from './key.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const keyArt = drawing();
 
 const page = readFileSync(new URL('../../../pages/router/links.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./route-key.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./route-key.tsui', import.meta.url), 'utf8');
 
 describe('the door and its keys', () => {
 	it('opens for the key of a route that exists, and refuses the typo', () => {
@@ -43,7 +44,7 @@ describe('the door and its keys', () => {
 	});
 
 	it('is on the Links page under its own heading', () => {
-		expect(page).toContain("import RouteKey from '../../components/figures/route-key/route-key.tsrx';");
+		expect(page).toContain("import RouteKey from '../../components/figures/route-key/route-key.tsui';");
 		expect(page.indexOf('## The build checks every link')).toBeLessThan(page.indexOf('<RouteKey />'));
 	});
 });
@@ -53,7 +54,7 @@ describe('frozen art', () => {
 		const module = `// Written by route-key.test.ts from key.ts. Refresh with the figure test's -u flag.
 import type { drawing } from './key.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(keyArt, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(keyArt), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./key.art.ts');
 	});

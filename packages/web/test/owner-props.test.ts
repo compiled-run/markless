@@ -54,13 +54,13 @@ const page = surface(
 				}),
 				edge('Shell', 'c4:', [handed('shown', 'state:view', ['open'])]),
 				edge('Imported', 'c5:', [handed('open', 'state:open')], {
-					importSource: './list.tsrx',
+					importSource: './list.tsui',
 				}),
 			],
 		},
 	},
 	{
-		'./list.tsrx': surface({
+		'./list.tsui': surface({
 			Imported: { edges: [edge('Table', 'c1:', [handed('open', 'prop:open')])] },
 			Table: {},
 		}),

@@ -6,7 +6,7 @@ export {
 	QrCodeRoot as root,
 	qrCodeState,
 	qrCodeState as state,
-} from './qr-code.tsrx';
+} from './qr-code.tsui';
 export type {
 	QrCodeFrameProps,
 	QrCodeOverlayProps,

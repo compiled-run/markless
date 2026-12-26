@@ -13,7 +13,7 @@ import {
 import { marklessElementAt, pageNodes } from './resume-anchor-census.ts';
 import { censusElements, spliceCensus } from './resume-census.ts';
 import { qualifiedElementHandleId } from './resume-handle-qualifier.ts';
-import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol-locator-paths.ts';
+import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../serializer/src/protocol/locator-paths.ts';
 
 export function materializeDomLocators(
 	root: ResumeDomElement,
@@ -191,7 +191,7 @@ export function materializeElementHandles(
 				if (filed.length === 1) return connectedElement(root, filed[0]);
 				const own = [...heldByHostId.values()]
 					.flat()
-					.filter((held) => held.scope === ownScope && held.keys.includes(id));
+					.filter((held) => held.scope === ownScope.replace('/', '') && held.keys.includes(id));
 				if (own.length !== 1) throw ambiguousElementHandleError(id, filed.length);
 				return connectedElement(root, own[0]!.element);
 			}

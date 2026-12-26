@@ -1,0 +1,12 @@
+import { state } from '@markless/core';
+import Late from './late.tsui';
+
+export default function Nested() @{
+	let shown = state([{ id: 'x' }]);
+
+	<div>
+		@for (const one of shown; key one.id) {
+			<Late />
+		}
+	</div>
+}

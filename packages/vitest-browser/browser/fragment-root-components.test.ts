@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import Page from './fixtures/fragment-root-components.tsrx';
+import Page from './fixtures/fragment-root-components.tsui';
 
 // A fragment root holding components, inside an element and as direct children, renders and stays live.
 

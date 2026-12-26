@@ -6,9 +6,9 @@ import {
 } from '../src/vite/request-file-exports.ts';
 
 test('classifies non-request files as neither API nor middleware', () => {
-	expect(parseRequestFile('pages/index.tsrx', 'export default function Page() {}')).toEqual({
+	expect(parseRequestFile('pages/index.tsui', 'export default function Page() {}')).toEqual({
 		diagnostics: [],
-		file: 'pages/index.tsrx',
+		file: 'pages/index.tsui',
 		kind: 'none',
 	});
 });
@@ -179,6 +179,25 @@ test('reads the default export and cache metadata from the module, whatever its 
 			message: 'Use export const cache for endpoint cache metadata.',
 		},
 	]);
+});
+
+test('reads cache metadata and handlers written with a type or parentheses', () => {
+	expect(
+		parseRequestFile(
+			'api/e.ts',
+			'export const cache = { maxAge: 60 } as const;\nexport default (<T,>(http: T) => http) satisfies Handler;',
+		),
+	).toMatchObject({
+		cache: { maxAge: 60 },
+		defaultExport: { kind: 'function', parameterName: 'http' },
+		diagnostics: [],
+	});
+	expect(
+		parseRequestFile(
+			'api/f.ts',
+			'function read(http: string): string;\nfunction read(http: unknown) { return http; }\nexport default read;',
+		),
+	).toMatchObject({ defaultExport: { kind: 'function' }, diagnostics: [] });
 });
 
 describe('a default export written in another module', () => {

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/compile-module.ts';
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 
 const handlerSources = (result: Awaited<ReturnType<typeof compile>>) =>
 	result.symbolModules.modules

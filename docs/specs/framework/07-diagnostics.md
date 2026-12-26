@@ -55,7 +55,7 @@ Example shape:
 ```txt
 MARKLESS_CAPTURE_UNSUPPORTED_VALUE: Cannot capture local DOM node in lazy symbol
 
-src/Menu.tsrx:13:27
+src/Menu.tsui:13:27
   12 | const menuEl = document.querySelector("#menu");
   13 | <button onClick={() => menuEl.focus()} />
                               ^^^^^^ captured here
@@ -95,7 +95,7 @@ without requiring users to inspect compact payload encoding.
 
 Required compile-time diagnostics include capture-rule violations,
 bare `state()`/`computed()`/`shared()`/`element()` calls that are not imported
-from `@markless/core`, framework APIs used outside a `.tsrx` reactive scope,
+from `@markless/core`, framework APIs used outside a `.tsui` reactive scope,
 reactive reads after `await` in async computed bodies whose path depends on the
 awaited value, async reads outside an
 async boundary, `el` used with a non-`element()` handle, one `element()` handle

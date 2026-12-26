@@ -1,0 +1,5 @@
+import CwaPage from './cwa-page.tsui';
+
+export default function CwaNestedPage() @{
+	<article><CwaPage /></article>
+}

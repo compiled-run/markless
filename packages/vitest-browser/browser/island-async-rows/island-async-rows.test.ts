@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderCsrIslands, renderSSRIslands } from '../../src/index.ts';
-import FeedBlock from './feed-block.tsrx';
-import NoteBlock from './note-block.tsrx';
+import FeedBlock from './feed-block.tsui';
+import NoteBlock from './note-block.tsui';
 
 // A docs page mounts each live block as an island, every one rooted at a component of the same name, with the example projected into the block's frame.
 

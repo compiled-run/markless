@@ -891,7 +891,7 @@ export async function shikiHighlight(): Promise<Highlight> {
 	const dark = highlighter.getTheme(DARK_THEME).fg.toLowerCase();
 	return async (code) => {
 		const lines = highlighter.codeToTokens(code, {
-			lang: 'tsrx',
+			lang: 'tsui',
 			themes: { light: LIGHT_THEME, dark: DARK_THEME },
 			...NO_TIME_LIMIT,
 			defaultColor: 'light',

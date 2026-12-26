@@ -3,12 +3,12 @@ import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { missingFacts, readUntil, type Conveys } from '../../test-support/driver.ts';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import HelpAndError from './scenarios/help-and-error.tsrx';
-import Invalid from './scenarios/invalid.tsrx';
-import Locked from './scenarios/locked.tsrx';
-import Prefilled from './scenarios/prefilled.tsrx';
-import WithHelp from './scenarios/with-help.tsrx';
+import Basic from './scenarios/basic.tsui';
+import HelpAndError from './scenarios/help-and-error.tsui';
+import Invalid from './scenarios/invalid.tsui';
+import Locked from './scenarios/locked.tsui';
+import Prefilled from './scenarios/prefilled.tsui';
+import WithHelp from './scenarios/with-help.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, state, value - never a reader product's wording.
 const sr = virtualDriver;

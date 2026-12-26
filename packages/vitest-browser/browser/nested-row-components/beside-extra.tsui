@@ -1,0 +1,5 @@
+import { Box, Choice } from './family.tsui';
+
+export default function Extra() @{
+	<Box><Choice value="z" label="zed" /></Box>
+}

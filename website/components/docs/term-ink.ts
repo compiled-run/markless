@@ -1,5 +1,5 @@
-// The glossary sketches a Term opens: a tiny page of elements, a cursor clicking a button, a highlighted value in a code line, and code lines bracketed and numbered in run order.
-import { hatch, line, outline, type P, wash } from '../figures/ink/ink.ts';
+// The glossary sketches a Term opens: a tiny page of elements, a cursor clicking a button, a highlighted value in a code line, code lines bracketed and numbered in run order, one Avatar placed three times, and the pages folder with the addresses its files make.
+import { hatch, line, outline, type P, stroke, wash } from '../figures/ink/ink.ts';
 
 export const WIDTH = 200;
 export const HEIGHT = 128;
@@ -24,7 +24,7 @@ export interface Sketch {
 	readonly labels: Label[];
 }
 
-function box(x0: number, y0: number, x1: number, y1: number, r: number): P[] {
+export function box(x0: number, y0: number, x1: number, y1: number, r: number): P[] {
 	const pts: P[] = [];
 	const corner = (cx: number, cy: number, from: number) => {
 		for (let i = 0; i <= 6; i++) {
@@ -39,7 +39,7 @@ function box(x0: number, y0: number, x1: number, y1: number, r: number): P[] {
 	return pts;
 }
 
-const wavy = (x0: number, x1: number, y: number, lift: number): P[] =>
+export const wavy = (x0: number, x1: number, y: number, lift: number): P[] =>
 	Array.from({ length: 9 }, (_, i) => {
 		const t = i / 8;
 		return [x0 + (x1 - x0) * t, y + Math.sin(t * Math.PI * 3) * lift] as P;
@@ -184,6 +184,190 @@ function instructions(): Sketch {
 	};
 }
 
+export const ring = (cx: number, cy: number, r: number, from = 0, to = Math.PI * 2, steps = 28): P[] =>
+	Array.from({ length: steps + 1 }, (_, i) => {
+		const a = from + ((to - from) * i) / steps;
+		return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] as P;
+	});
+
+type Look = 'plain' | 'long' | 'glasses' | 'bun';
+
+/** One round profile picture: the same frame and face every time, with its own hair. */
+function avatar(cx: number, cy: number, r: number, look: Look, seed: number) {
+	const frame = ring(cx, cy, r).slice(0, -1);
+	const eye = (side: number) => line([[cx + side * r * 0.3, cy - 1.4], [cx + side * r * 0.3 + 0.3, cy], [cx + side * r * 0.3, cy + 1.4]], { w: Math.max(1.7, r * 0.1), seed: seed + 3 + side, over: 0.1 });
+	const mouth = line(ring(cx, cy + r * 0.05, r * 0.36, Math.PI * 0.25, Math.PI * 0.75, 8), { w: 0.9, seed: seed + 6, over: 0.2 });
+	let ink = outline(frame, { w: r > 16 ? 1.5 : 1.25, heavy: 0.7, seed }) + eye(-1) + eye(1) + mouth;
+	let hair = '';
+	if (look === 'long') {
+		const band = [...ring(cx, cy, r * 0.94, Math.PI * 0.78, Math.PI * 2.22, 24), ...ring(cx, cy + r * 0.12, r * 0.66, Math.PI * 2.12, Math.PI * 0.88, 20)];
+		hair = hatch(band, -0.9, 1.25, seed + 8, { cluster: 4, skip: 0.08, trim: 0.15 });
+		ink += line(ring(cx, cy + r * 0.12, r * 0.66, Math.PI * 0.95, Math.PI * 2.05, 14), { w: 0.9, seed: seed + 9, over: 0.3 });
+	}
+	if (look === 'glasses') {
+		const fringe: P[] = Array.from({ length: 9 }, (_, i) => [cx - r * 0.72 + (r * 1.44 * i) / 8, cy - r * (i % 2 === 0 ? 0.3 : 0.5)] as P);
+		hair = hatch([...ring(cx, cy, r * 0.94, Math.PI * 1.18, Math.PI * 1.82, 12), ...fringe.slice().reverse()], 0.7, 1.3, seed + 8, { cluster: 3, skip: 0.1, trim: 0.15 });
+		ink +=
+			line(fringe, { w: 0.9, seed: seed + 9, over: 0.2 }) +
+			outline(ring(cx - r * 0.3, cy + r * 0.03, r * 0.22, 0, Math.PI * 2, 12).slice(0, -1), { w: 0.85, seed: seed + 10 }) +
+			outline(ring(cx + r * 0.3, cy + r * 0.03, r * 0.22, 0, Math.PI * 2, 12).slice(0, -1), { w: 0.85, seed: seed + 11 }) +
+			line([[cx - r * 0.08, cy], [cx + r * 0.08, cy]], { w: 0.8, seed: seed + 12, over: 0.1 });
+	}
+	if (look === 'bun') {
+		const bun = ring(cx, cy - r - 3.2, 4.6).slice(0, -1);
+		const cap = [...ring(cx, cy, r * 0.94, Math.PI * 1.15, Math.PI * 1.85, 12), ...ring(cx, cy + r * 0.25, r * 0.8, Math.PI * 1.88, Math.PI * 1.12, 12)];
+		hair = hatch(bun, 0.5, 1.2, seed + 8, { cluster: 3, skip: 0.05, trim: 0.1 }) + hatch(cap, -0.4, 1.6, seed + 13, { cluster: 3, skip: 0.15, trim: 0.2 });
+		ink +=
+			outline(bun, { w: 1.1, heavy: 0.4, seed: seed + 9 }) +
+			line(ring(cx, cy + r * 0.25, r * 0.8, Math.PI * 1.12, Math.PI * 1.5, 7), { w: 0.95, seed: seed + 10, over: 0.2 }) +
+			line(ring(cx, cy + r * 0.25, r * 0.8, Math.PI * 1.5, Math.PI * 1.88, 7), { w: 0.95, seed: seed + 11, over: 0.2 });
+	}
+	return { paper: wash(frame, seed + 1, 0.4, 0.5), hair, ink };
+}
+
+/** One round Avatar picture written once, and three placed copies of it, each with its own face. */
+function component(): Sketch {
+	const one = avatar(44, 76, 26, 'plain', 900);
+	const copies = [
+		avatar(170, 24, 16, 'long', 920),
+		avatar(170, 66, 16, 'glasses', 940),
+		avatar(170, 108, 16, 'bun', 960),
+	];
+	const arrows = [24, 66, 108].map((y, i) => {
+		const end: P = [149, y];
+		const from: P = [75, 76 + (i - 1) * 5];
+		const mid: P = [112, (from[1] + y) / 2 + (i - 1) * -6];
+		const back = Math.atan2(end[1] - mid[1], end[0] - mid[0]) + Math.PI;
+		const barb = (turn: number): P => [end[0] + Math.cos(back + turn) * 5, end[1] + Math.sin(back + turn) * 5];
+		return line([from, mid, end], { w: 0.7, seed: 980 + i, over: 0.2 }) + line([barb(0.5), end, barb(-0.5)], { w: 0.7, seed: 985 + i, over: 0.1 });
+	});
+	return {
+		paper: one.paper + copies.map((c) => c.paper).join(''),
+		cover: '',
+		pink: '',
+		hatch: one.hair + copies.map((c) => c.hair).join(''),
+		ink: one.ink + copies.map((c) => c.ink).join(''),
+		fine: arrows.join(''),
+		labels: [tilt('avatar', 10, 32, '<Avatar />', -4)],
+	};
+}
+
+/** A folder with its tab on the top left, the front edge drawn a little below the tab. */
+function folder(x: number, y: number, w: number, h: number, seed: number) {
+	const shape: P[] = [
+		[x, y + h],
+		[x, y],
+		[x + w * 0.38, y],
+		[x + w * 0.48, y + 2.6],
+		[x + w, y + 2.6],
+		[x + w, y + h],
+	];
+	const front = box(x, y + 5, x + w, y + h, 1);
+	return {
+		paper: wash(shape, seed, 0.4, 0.5),
+		hatch: hatch(box(x + 1, y + h - 4.5, x + w - 1, y + h - 0.5, 0.5), -0.5, 1.5, seed + 1, { cluster: 3, skip: 0.1, trim: 0.15 }),
+		ink: outline(shape, { w: 1.3, heavy: 0.6, seed: seed + 2 }) + line([front[front.length - 1]!, [x + w, y + 5]], { w: 0.8, seed: seed + 3, over: 0.3 }),
+	};
+}
+
+/** A page with its top right corner folded down. */
+function file(x: number, y: number, w: number, h: number, seed: number) {
+	const shape: P[] = [
+		[x, y],
+		[x + w - 3.2, y],
+		[x + w, y + 3.2],
+		[x + w, y + h],
+		[x, y + h],
+	];
+	return {
+		paper: wash(shape, seed, 0.4, 0.5),
+		ink:
+			outline(shape, { w: 1.1, heavy: 0.5, seed: seed + 1 }) +
+			line([[x + w - 3.2, y], [x + w - 3.2, y + 3.2], [x + w, y + 3.2]], { w: 0.6, seed: seed + 2, over: 0.1 }) +
+			line([[x + 2, y + h * 0.5], [x + w - 2, y + h * 0.5]], { w: 0.5, seed: seed + 3, over: 0.1 }),
+	};
+}
+
+/** A loose arrow on a slight bow, with an open head. */
+
+function pointer(from: P, to: P, seed: number) {
+	const steps = [0, 0.25, 0.5, 0.75, 1];
+	const shaft = steps.map((step): P => [
+		from[0] + (to[0] - from[0]) * step,
+		from[1] + (to[1] - from[1]) * step - Math.sin(step * Math.PI) * 1.2,
+	]);
+	const barb = (lift: number): P => [to[0] - 5.5, to[1] + lift];
+	return (
+		stroke(shaft, { w: 1.5, seed, over: 0, wobble: 0.3 }) +
+		stroke([barb(-3.4), [to[0] + 0.6, to[1]]], { w: 1.5, seed: seed + 1, over: 0 }) +
+		stroke([barb(3.4), [to[0] + 0.6, to[1]]], { w: 1.5, seed: seed + 2, over: 0 })
+	);
+}
+
+/** The pages folder as a tree, menu.tsui and shop/hats.tsui inside it, each file's arrow pointing at the address it makes. */
+function pagesFolder(): Sketch {
+	const rows = [18, 46, 74, 102];
+	const pages = folder(2, rows[0]! - 7, 17, 13, 1001);
+	const menu = file(17, rows[1]! - 7, 10, 13, 1011);
+	const shop = folder(17, rows[2]! - 7, 15, 12, 1021);
+	const hats = file(32, rows[3]! - 7, 10, 13, 1031);
+	const branch = (x: number, top: number, row: number, to: number, seed: number) =>
+		line([[x, top], [x - 0.3, row - 2], [x + 1.5, row], [to, row + 0.2]], { w: 0.7, seed, over: 0.2 });
+	return {
+		paper: pages.paper + menu.paper + shop.paper + hats.paper,
+		cover: '',
+		pink: '',
+		hatch: pages.hatch + shop.hatch,
+		ink: pages.ink + menu.ink + shop.ink + hats.ink,
+		fine:
+			branch(8, rows[0]! + 8, rows[1]!, 15, 1041) +
+			branch(8, rows[1]! + 2, rows[2]!, 15, 1042) +
+			branch(23, rows[2]! + 7, rows[3]!, 30, 1043) +
+			pointer([99, rows[1]!], [138, rows[1]!], 1051) +
+			pointer([110, rows[3]!], [128, rows[3]!], 1053),
+		labels: [
+			tilt('pages', 23, rows[0]! + 4, 'pages', -2),
+			tilt('menu', 31, rows[1]! + 4, 'menu.tsui', 1),
+			tilt('shop', 36, rows[2]! + 4, 'shop', -1),
+			tilt('hats', 46, rows[3]! + 4, 'hats.tsui', 1),
+			tilt('menu-address', 146, rows[1]! + 2, '/menu', -3),
+			tilt('hats-address', 134, rows[3]! + 2, '/shop/hats', -2),
+		],
+	};
+}
+
+/** A request on its way to a page, stopped first at a gate: the middleware file every request passes. */
+function middleware(): Sketch {
+	const ground = 100;
+	const left = box(86, 36, 94, ground, 1);
+	const right = box(124, 36, 132, ground, 1);
+	const beam = box(78, 24, 140, 36, 2);
+	const page = file(160, 46, 32, 44, 1101);
+	return {
+		paper: page.paper,
+		cover: '',
+		pink: wash(beam, 1102, 0.6, 0.8),
+		hatch: '',
+		ink:
+			outline(left, { w: 1.3, heavy: 0.5, seed: 1110 }) +
+			outline(right, { w: 1.3, heavy: 0.5, seed: 1111 }) +
+			outline(beam, { w: 1.4, heavy: 0.6, seed: 1112 }) +
+			page.ink +
+			line(wavy(166, 186, 59, 0.4), { w: 0.8, seed: 1114, over: 0.3 }) +
+			line(wavy(166, 183, 68, 0.4), { w: 0.8, seed: 1115, over: 0.3 }) +
+			line(wavy(166, 178, 77, 0.4), { w: 0.8, seed: 1116, over: 0.3 }),
+		fine:
+			line([[74, ground], [144, ground + 0.4]], { w: 0.7, seed: 1117, over: 0.3 }) +
+			pointer([8, 72], [80, 72], 1118) +
+			pointer([100, 72], [154, 72], 1120),
+		labels: [
+			tilt('request', 14, 62, '/menu', -3),
+			tilt('file', 74, 116, 'middleware', -2),
+			tilt('page', 164, 104, 'page', 2),
+		],
+	};
+}
+
 export function drawing() {
-	return { width: WIDTH, height: HEIGHT, elements: elements(), events: events(), values: values(), instructions: instructions() };
+	return { width: WIDTH, height: HEIGHT, elements: elements(), events: events(), values: values(), instructions: instructions(), component: component(), pagesFolder: pagesFolder(), middleware: middleware() };
 }

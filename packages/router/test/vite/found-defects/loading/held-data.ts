@@ -44,14 +44,14 @@ const files: Record<string, string> = {
 	element.dataset.started = 'yes';
 }
 `,
-	'pages/held.tsrx': heldPage(),
-	'pages/held-seen.tsrx': heldPage({
+	'pages/held.tsui': heldPage(),
+	'pages/held-seen.tsui': heldPage({
 		imports: "import { mark } from '../lib/mark.ts';",
 		state: 'let seen = state(0);',
 		body: `<p data-testid="seen" onVisible={() => seen++}>{seen}</p>
 		<div data-testid="started" attach={mark}></div>`,
 	}),
-	'pages/start.tsrx': `import type { PageProps } from '@markless/router';
+	'pages/start.tsui': `import type { PageProps } from '@markless/router';
 import { Link } from '@markless/router';
 
 export default function Start({ url }: PageProps) @{
@@ -60,7 +60,7 @@ export default function Start({ url }: PageProps) @{
 	</main>
 }
 `,
-	'pages/held-modals.tsrx': `import { computed } from '@markless/core';
+	'pages/held-modals.tsui': `import { computed } from '@markless/core';
 import type { PageProps } from '@markless/router';
 import { modal } from '@markless/ui';
 

@@ -1,0 +1,57 @@
+{
+	"event": "shared-god-hands-splash",
+	"range": [
+		500,
+		900
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A little person drops into the sea: a real recording of a body jumping into water, cut to the splash, about 800 ms",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/585744.mp3@0+850",
+						"freesound/585744.mp3@5216+850",
+						"freesound/585744.mp3@9666+850"
+					],
+					"pitch": 2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 120
+						},
+						{
+							"type": "lowpass",
+							"freq": 10000
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								300,
+								0.7
+							],
+							[
+								850,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 80
+			}
+		}
+	]
+}

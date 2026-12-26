@@ -66,7 +66,7 @@ test.each([
 		[],
 	],
 ])('TypeScript 7.1 with noUnusedLocals and noUnusedParameters: %s', async (_, text, unused) => {
-	const file = join(project, 'unused.tsrx');
+	const file = join(project, 'unused.tsui');
 	server.show(file, text);
 	const reported = (await server.diagnostics(file))
 		.filter((diagnostic) => diagnostic.code === 6133)

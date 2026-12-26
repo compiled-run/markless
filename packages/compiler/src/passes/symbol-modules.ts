@@ -25,7 +25,7 @@ import {
 	type UnaryExpression,
 	type UnaryOperator,
 	type UpdateOperator,
-} from 'yuku';
+} from '@markless/yuku/yuku';
 import {
 	PROTOCOL_GLOBAL_EVENT_ENTER,
 	protocolGlobalEvent,
@@ -188,7 +188,7 @@ import {
 	boundaryArmRendersInBrowserDiagnostic,
 	branchArmRendersInBrowserDiagnostic,
 } from './arm-renders-in-browser.ts';
-import { isIdentifierName } from 'yuku/utils';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { mentionsName } from '../artifact-helpers/names.ts';
 import { callbackCalleeIn, captureSlotReadInContext } from './capture-analysis.ts';
 import { prerenderInterfacesComplete } from './link/interfaces-complete.ts';
@@ -312,7 +312,7 @@ export function emitSymbolModules(input: SymbolModulesInput): SymbolModulesArtif
 	);
 	const branchArms = renderBranchArms(input, asyncComputedNodeIds);
 	const boundaryArmsById = renderBoundaryArms(input.renderData, asyncComputedNodeIds);
-	const sourceFileName = input.source?.filename ?? 'markless-module.tsrx';
+	const sourceFileName = input.source?.filename ?? 'markless-module.tsui';
 	const authoredSource = input.source?.source ?? '';
 	const timerGlobals = quietTurnGlobals(input.source);
 	const emittedModules: GeneratedSymbolModule[] = input.symbolResolver.symbols.flatMap(
@@ -1135,14 +1135,17 @@ function unresolvedGraphReferences(
 					: {}),
 			}));
 
-		// A module binding of the same name hides the gap: the copy would read that one instead.
+		// A module binding of the same name, or a local of the handler a method is copied into, hides the gap: the copy would read that one instead.
 		const factoryLocals = factoryLocalsOf(symbol, semanticGraph).filter(
 			(name) =>
 				!functionLocals.has(name) &&
 				!graphNames.has(name) &&
 				!aliasNames.has(name) &&
 				!sharedInstanceNames.has(name) &&
-				(free.has(name) || moduleDeclaredNames.has(name) || moduleImportNames.has(name)),
+				(free.has(name) ||
+					moduleDeclaredNames.has(name) ||
+					moduleImportNames.has(name) ||
+					copiesSharedMethods(symbol)),
 		);
 		if (factoryLocals.length > 0)
 			return [
@@ -1205,7 +1208,11 @@ function unresolvedGraphReferences(
 	});
 }
 
-/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed of the factory. */
+function copiesSharedMethods(symbol: PlannedSymbol | undefined): boolean {
+	return symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop' || symbol?.kind === 'behavior';
+}
+
+/** The factory locals a symbol's `shared()` code reads: a method copied into a handler, or a computed or start value of the factory. */
 function factoryLocalsOf(
 	symbol: PlannedSymbol | undefined,
 	semanticGraph: SymbolModulesInput['semanticGraph'],
@@ -1213,7 +1220,12 @@ function factoryLocalsOf(
 	if (symbol?.kind === 'event-handler' || symbol?.kind === 'callback-prop')
 		return symbol.inlinedFactoryLocals ?? [];
 	if (symbol?.kind === 'behavior') return symbol.graphAccess?.inlinedFactoryLocals ?? [];
-	if (symbol?.kind !== 'sync-computed-derive' && symbol?.kind !== 'async-computed-runner') return [];
+	if (
+		symbol?.kind !== 'sync-computed-derive' &&
+		symbol?.kind !== 'async-computed-runner' &&
+		symbol?.kind !== 'state-initializer'
+	)
+		return [];
 	return semanticGraph?.graphBindings.find(({ id }) => id === symbol.graphNodeId)?.factoryLocals ?? [];
 }
 
@@ -1321,15 +1333,16 @@ function unresolvedGraphReferenceDiagnostic(
 
 function factoryLocalReferenceDiagnostic(reference: UnresolvedGraphReference): SymbolModulesDiagnostic {
 	const name = reference.name;
+	const reader = reference.kind === 'state-initializer' ? 'start value' : 'method or computed';
 	return {
 		code: SYMBOL_MODULE_UNRESOLVED_GRAPH_REFERENCE_CODE,
 		severity: 'error',
 		phase: 'public-render',
 		passId: 'symbol-modules',
 		artifactKeys: ['symbolModules'],
-		title: `A shared() method or computed reads "${name}", a local of the shared() callback`,
+		title: `A shared() ${reader} reads "${name}", a local of the shared() callback`,
 		message: `The emitted ${reference.kind} module for ${reference.symbolId} runs code of a shared() callback that reads "${name}", a local of that callback. The callback itself does not run again in the browser, so "${name}" has no value there.`,
-		why: 'A method or computed of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
+		why: 'A method, computed or start value of a shared() definition runs in the browser from state, props of its call and module values. A plain local of the callback exists only while the callback runs.',
 		suggestions: [
 			{
 				message: `Move "${name}" to module scope if it never changes, or keep it in state() if it does.`,
@@ -3002,7 +3015,7 @@ function domLocatorNode(hostNodeId: string): Expression {
  *
  * A shared node object would appear at two places in one tree, which prints the
  * same but makes the tree a graph rather than a tree — every walker over it
- * (the TSRX assertion included) would then have to decide whether a second
+ * (the TSUI assertion included) would then have to decide whether a second
  * visit is a cycle.
  */
 function domUpdateValueNode(): Expression {

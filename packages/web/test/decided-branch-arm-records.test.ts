@@ -50,7 +50,7 @@ const armWithText = {
 		{
 			hostNodeId: 'h2',
 			source: 's.value',
-			graphNodeId: 'shared:src/Page.tsrx#store/state:s',
+			graphNodeId: 'shared:src/Page.tsui#store/state:s',
 			path: ['value'],
 			target: { kind: 'text' },
 			hostPath: [0],

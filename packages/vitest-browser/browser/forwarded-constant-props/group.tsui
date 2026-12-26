@@ -1,0 +1,5 @@
+import { Pair } from './pair.tsui';
+
+export function Group({ title }: { readonly title: string }) @{
+	<section><Pair name={title} /></section>
+}

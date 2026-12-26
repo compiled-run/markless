@@ -1,5 +1,5 @@
 import { render } from '@markless/core';
-import { App } from './app.tsrx';
+import { App } from './app.tsui';
 
 const target = document.querySelector('#app');
 if (!target) throw new Error('chat-stream fixture requires #app');

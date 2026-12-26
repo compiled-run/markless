@@ -1,5 +1,5 @@
-import { walk, type Identifier, type Node, type ObjectExpression } from 'yuku';
-import { is } from 'yuku/utils';
+import { walk, type Identifier, type Node, type ObjectExpression } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { getIdentifierName, staticKey } from '../../ast/nodes.ts';
 
 // A body const a handler reads is rebuilt from its definition for every run, so any change made to it is lost.

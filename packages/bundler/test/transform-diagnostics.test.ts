@@ -15,7 +15,7 @@ function transform(filename: string, source: string) {
 }
 
 test('rejects a module with a parse error', async () => {
-	const filename = 'src/Counter.tsrx';
+	const filename = 'src/Counter.tsui';
 	const source = `export function Counter({ count }: { count: number }) @{
 	<button>{count}</button>>
 }`;
@@ -30,7 +30,7 @@ test('rejects a module with a parse error', async () => {
 });
 
 test('fails the build with the tag, file and line of a component tag nothing declares', async () => {
-	const filename = 'src/Aside.tsrx';
+	const filename = 'src/Aside.tsui';
 	const source = `export function Aside() @{
 	<aside>
 		<MergeIcon size={16} />
@@ -45,7 +45,7 @@ test('fails the build with the tag, file and line of a component tag nothing dec
 });
 
 test('throws a typed compile error whose structured payload survives Vite prepareError', async () => {
-	const filename = 'src/BrokenCard.tsrx';
+	const filename = 'src/BrokenCard.tsui';
 	const source = `export function BrokenCard() @{
 	<section>{missing}</section>>
 }`;
@@ -95,7 +95,7 @@ test('formats two context lines and underlines a multiline span to the first lin
 	const source = ['zero', 'one', 'two', 'three target', 'continued', 'five', 'six'].join('\n');
 	const start = source.indexOf('target');
 	const end = source.indexOf('continued') + 4;
-	const frame = formatMarklessSourceFrame(source, { filename: 'src/Frame.tsrx', start, end });
+	const frame = formatMarklessSourceFrame(source, { filename: 'src/Frame.tsui', start, end });
 
 	expect(frame).toContain('  2 | one');
 	expect(frame).toContain('  3 | two');
@@ -111,7 +111,7 @@ test('a frame on a very long line shows a window around the caret', () => {
 	const source = ['before', line, 'after'].join('\n');
 	const start = source.indexOf('target');
 	const frame = formatMarklessSourceFrame(source, {
-		filename: 'src/Long.tsrx',
+		filename: 'src/Long.tsui',
 		start,
 		end: start + 'target'.length,
 	});
@@ -131,7 +131,7 @@ test('a compile error serializes its payload only when pluginCode is read', () =
 	try {
 		const error = new MarklessCompileError({
 			version: 1,
-			id: 'src/Lazy.tsrx',
+			id: 'src/Lazy.tsui',
 			kind: 'compile',
 			diagnostics: [{ code: 'MARKLESS_TEST', message: 'lazy' }],
 			details: 'lazy',
@@ -145,19 +145,19 @@ test('a compile error serializes its payload only when pluginCode is read', () =
 });
 
 test('rejects a write to a read-only prop with a source position', async () => {
-	const filename = 'src/Counter.tsrx';
+	const filename = 'src/Counter.tsui';
 	const source = `export function Counter({ count }: { count: number }) @{
 	<button onClick={() => count++}>{count}</button>
 }`;
 
 	await expect(transform(filename, source)).rejects.toThrow(
-		/MARKLESS_STATE_READ_ONLY_WRITE:[\s\S]*\(src\/Counter\.tsrx:2:\d+\)/,
+		/MARKLESS_STATE_READ_ONLY_WRITE:[\s\S]*\(src\/Counter\.tsui:2:\d+\)/,
 	);
 });
 
 test('continues to transform a clean module', async () => {
 	const result = await transform(
-		'src/Greeting.tsrx',
+		'src/Greeting.tsui',
 		`export function Greeting({ name }: { name: string }) @{
 			<p>Hello {name}</p>
 		}`,
@@ -169,14 +169,14 @@ test('continues to transform a clean module', async () => {
 });
 
 test('continues to transform a helper module with only a warning diagnostic', async () => {
-	const result = await transform('src/helper.tsrx', 'export const helper = 1;');
+	const result = await transform('src/helper.tsui', 'export const helper = 1;');
 
 	expect(result.code).toBeTypeOf('string');
 	expect(result.virtualModules.length).toBeGreaterThan(0);
 });
 
 test('rejects an undeclared identifier write even when its diagnostic code also has warning variants', async () => {
-	const filename = 'src/MissingWrite.tsrx';
+	const filename = 'src/MissingWrite.tsui';
 	const source = `export function MissingWrite() @{
 	<button onClick={() => missing++}>Write</button>
 }`;
@@ -186,7 +186,7 @@ test('rejects an undeclared identifier write even when its diagnostic code also 
 
 test('continues to transform a member-expression write carrying a warning diagnostic', async () => {
 	const result = await transform(
-		'src/HostWrite.tsrx',
+		'src/HostWrite.tsui',
 		`export function HostWrite() @{
 			<button onClick={(event) => {
 				(event.target as HTMLElement).dataset.done = 'yes';
@@ -199,7 +199,7 @@ test('continues to transform a member-expression write carrying a warning diagno
 });
 
 test('rejects an alternate-shaped prefix write to a read-only prop', async () => {
-	const filename = 'src/Inventory.tsrx';
+	const filename = 'src/Inventory.tsui';
 	const source = `export function Inventory({ remaining }: { remaining: number }) @{
 	<a onClick={() => --remaining}>{remaining}</a>
 }`;
@@ -207,9 +207,9 @@ test('rejects an alternate-shaped prefix write to a read-only prop', async () =>
 	await expect(transform(filename, source)).rejects.toThrow('MARKLESS_STATE_READ_ONLY_WRITE');
 });
 
-// TSRX 0.13 rejects an @pending that does not follow its @try, so the parser names it.
+// TSUI 0.13 rejects an @pending that does not follow its @try, so the parser names it.
 test('an @pending after @catch is named by the parse instead of failing the type strip', async () => {
-	const filename = 'src/Search.tsrx';
+	const filename = 'src/Search.tsui';
 	const source = `import { computed, state } from '@markless/core';
 
 export default function Search() @{
@@ -234,7 +234,7 @@ export default function Search() @{
 	for (const environment of ['client', 'server'] as const) {
 		const build = transformTsrxModule({ filename, source, environment });
 		await expect(build).rejects.toThrow(
-			'MARKLESS_PARSE_ERROR: @tsrx/yuku reported: TSRX1012: `@pending` must come right after an `@try` block.',
+			'MARKLESS_PARSE_ERROR: @markless/yuku reported: TSUI1012: `@pending` must come right after an `@try` block.',
 		);
 		await expect(build).rejects.not.toThrow('MARKLESS_TYPE_STRIP_FAILED');
 	}

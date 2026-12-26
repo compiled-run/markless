@@ -1,8 +1,8 @@
 import { render } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Nested from './scenarios/nested.tsrx';
-import Unavailable from './scenarios/unavailable.tsrx';
+import Nested from './scenarios/nested.tsui';
+import Unavailable from './scenarios/unavailable.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.
@@ -43,7 +43,7 @@ test('CSR: the arrows walk only the rows a closed group is not hiding', async ()
 	await render(Nested);
 	el(SrcItem).focus();
 
-	// index.ts and app.tsrx sit inside the hidden group, so the walk never meets them.
+	// index.ts and app.tsui sit inside the hidden group, so the walk never meets them.
 	await userEvent.keyboard('{ArrowDown}');
 	await expect.poll(() => document.activeElement).toBe(el(ReadmeItem));
 	expect(el(SrcContent).hasAttribute('hidden')).toBe(true);

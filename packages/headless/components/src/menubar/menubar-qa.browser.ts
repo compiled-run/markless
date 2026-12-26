@@ -1,7 +1,7 @@
 import { render } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import UnavailableItem from './scenarios/unavailable-item.tsrx';
+import UnavailableItem from './scenarios/unavailable-item.tsui';
 
 // A refusal is only proved by time passing: a gesture crosses the driver, the
 // dispatch and the family's demand load before anything it moved can be read.

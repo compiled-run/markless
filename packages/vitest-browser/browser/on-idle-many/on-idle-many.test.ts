@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Composed from './composed-hosts.tsrx';
-import NestedVisible from './nested-visible.tsrx';
-import ThreeHosts from './three-hosts.tsrx';
+import Composed from './composed-hosts.tsui';
+import NestedVisible from './nested-visible.tsui';
+import ThreeHosts from './three-hosts.tsui';
 
 const host = globalThis as { __idleCounts?: Record<string, number> };
 const settle = (ms = 100) => new Promise((done) => setTimeout(done, ms));

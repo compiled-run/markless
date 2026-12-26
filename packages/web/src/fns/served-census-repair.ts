@@ -1,5 +1,5 @@
-import { PROTOCOL_LOCATOR_PATHS_DIGITS } from '../../../serializer/src/protocol-locator-paths-format.ts';
-import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../../serializer/src/protocol-locator-paths.ts';
+import { PROTOCOL_LOCATOR_PATHS_DIGITS } from '../../../serializer/src/protocol/locator-paths-format.ts';
+import { PROTOCOL_LOCATOR_PATHS_ATTRIBUTE } from '../../../serializer/src/protocol/locator-paths.ts';
 import { pageNodes } from '../resume-anchor-census.ts';
 
 type ShiftedRoot = Element & {

@@ -20,18 +20,16 @@ import type {
 	LinkedDelegateChildrenArtifact,
 	LinkedModuleChildKind,
 } from '../../artifacts.ts';
+import { MARKLESS_SOURCE_ID } from '../../source-files.ts';
 
 export const DELEGATE_CHILDREN_PASS_ID = 'delegate-children';
 
-// A TSRX source is a compiler fact about a file, not a bundler fact about an id.
-const TSRX_SOURCE_FILE = /\.tsrx(?:[?#].*)?$/;
-
-// The candidates a linker still has to resolve. A TSRX specifier is already
+// The candidates a linker still has to resolve. A TSUI specifier is already
 // decided by kind, so asking the resolver about it would buy nothing.
 export function delegateChildResolutionRequests(
 	candidates: ReadonlyArray<LinkedArtifactChild>,
 ): ReadonlyArray<LinkedArtifactChild> {
-	return candidates.filter((candidate) => !TSRX_SOURCE_FILE.test(candidate.importSource));
+	return candidates.filter((candidate) => !MARKLESS_SOURCE_ID.test(candidate.importSource));
 }
 
 // The typed child table: one row per candidate, kind decided from what the
@@ -49,7 +47,7 @@ export function planDelegateChildren(
 			interfaces[candidate.importSource],
 		);
 		const compiledTarget =
-			componentTarget && TSRX_SOURCE_FILE.test(componentTarget.source)
+			componentTarget && MARKLESS_SOURCE_ID.test(componentTarget.source)
 				? componentTarget
 				: undefined;
 		const kind = compiledTarget
@@ -68,14 +66,14 @@ export function planDelegateChildren(
 }
 
 // The whole classification, and the reason no path arithmetic survives here: a
-// TSRX child is this build's own work and is composed as source, so it is never
+// TSUI child is this build's own work and is composed as source, so it is never
 // a delegate. Every other resolved child is a delegate candidate, and whether it
 // materializes is settled by whether it handed back a rendering rather than by
 // where its file happens to sit relative to the app root.
 function delegateChildKind(specifier: string, source: string | undefined): LinkedModuleChildKind {
-	if (TSRX_SOURCE_FILE.test(specifier)) return 'compiled-tsrx';
+	if (MARKLESS_SOURCE_ID.test(specifier)) return 'compiled-tsrx';
 	if (source === undefined) return 'unresolved';
-	return TSRX_SOURCE_FILE.test(source) ? 'compiled-tsrx' : 'external-delegate';
+	return MARKLESS_SOURCE_ID.test(source) ? 'compiled-tsrx' : 'external-delegate';
 }
 
 // The predicate the whole family exists for. Only a delegate that actually
@@ -223,7 +221,7 @@ function delegatePropNotBuildKnownDiagnostic(
 		why: 'A delegate is rendered once at build time, so every prop it reads must be a value the compiler can read at build time.',
 		passId: DELEGATE_CHILDREN_PASS_ID,
 		artifactKeys: ['delegateChildren'],
-		suggestions: [{ message: 'Pass a static value, or compose the child as TSRX source.' }],
+		suggestions: [{ message: 'Pass a static value, or compose the child as TSUI source.' }],
 		docsUrl: 'https://markless.dev/errors/MARKLESS_ARTIFACT_CHILD_PROP_NOT_BUILD_KNOWN',
 	};
 }

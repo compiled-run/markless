@@ -21,9 +21,14 @@ export function bootLive(box: HTMLElement): void {
 	const steps = [...box.querySelectorAll<HTMLElement>('[data-code-step]')];
 	const said = box.querySelector<HTMLElement>('[data-code-step-said]');
 
-	function tick(step: HTMLElement): void {
+	// A step ticked by restored code before the reader does anything is marked quiet, so it ticks without a sound.
+	let acted = false;
+	const act = () => (acted = true);
+	for (const type of ['pointerdown', 'keydown', 'input']) box.addEventListener(type, act, true);
+
+	function tick(step: HTMLElement, heard = acted): void {
 		if (step.hasAttribute('data-done')) return;
-		step.setAttribute('data-done', '');
+		step.setAttribute('data-done', heard ? '' : 'quiet');
 		const state = step.querySelector('[data-step-state]');
 		if (state) state.textContent = 'Done: ';
 		if (said) said.textContent = `Done: ${step.querySelector('[data-step-label]')?.textContent ?? ''}`;
@@ -49,11 +54,26 @@ export function bootLive(box: HTMLElement): void {
 		}
 	}
 
-	function checkShows(root: Element): void {
+	function checkShows(root: Element, heard?: boolean): void {
 		const texts = [...root.querySelectorAll('*')].map((element) => element.textContent ?? '');
 		for (const step of steps) {
 			const wanted = step.dataset.stepShows;
-			if (wanted && showsText(texts, wanted)) tick(step);
+			if (wanted && showsText(texts, wanted)) tick(step, heard);
+		}
+	}
+
+	const pressed = new Map<HTMLElement, number>();
+	function countPress(event: Event): void {
+		const key = event.type === 'keydown' ? (event as KeyboardEvent).key : undefined;
+		if (key !== undefined && key !== 'Enter' && key !== ' ') return;
+		pressedButton((event.target as Element | null)?.closest?.('button')?.textContent?.trim());
+	}
+	function pressedButton(text: string | undefined): void {
+		for (const step of steps) {
+			if (!text || step.dataset.stepPresses !== text) continue;
+			const count = (pressed.get(step) ?? 0) + 1;
+			pressed.set(step, count);
+			if (count >= Number(step.dataset.stepTimes ?? 1)) tick(step, true);
 		}
 	}
 
@@ -69,6 +89,7 @@ export function bootLive(box: HTMLElement): void {
 			}
 			rects = [...range.getClientRects()];
 		} else rects = [(node as Element).getBoundingClientRect()];
+		const ring = node.nodeType === Node.TEXT_NODE ? undefined : getComputedStyle(node as Element).borderRadius;
 		const from = layer.getBoundingClientRect();
 		for (const rect of rects) {
 			const box = markBox(rect, origin ?? { left: 0, top: 0 }, from);
@@ -76,6 +97,10 @@ export function bootLive(box: HTMLElement): void {
 			const copy = mark.cloneNode() as HTMLElement;
 			copy.removeAttribute('data-code-update-mark');
 			copy.hidden = false;
+			if (ring !== undefined) {
+				copy.setAttribute('data-ring', '');
+				copy.style.borderRadius = ring;
+			}
 			Object.assign(copy.style, {
 				left: `${box.left}px`,
 				top: `${box.top}px`,
@@ -87,7 +112,8 @@ export function bootLive(box: HTMLElement): void {
 		}
 	}
 
-	function watch(root: Element, origin: () => DOMRect | undefined): void {
+	/** `heard` is set for the starter's render on the page, which only the reader's presses change. */
+	function watch(root: Element, origin: () => DOMRect | undefined, heard?: boolean): void {
 		new MutationObserver((records) => {
 			const rewritten = rewrittenNodes(records);
 			if (layer) for (const rewrite of rewritten) flash(rewrite, origin());
@@ -96,15 +122,21 @@ export function bootLive(box: HTMLElement): void {
 				.map(({ node, span }) => (node.nodeValue ?? '').slice(span?.[0] ?? 0, span?.[1]));
 			for (const step of steps) {
 				const count = Number(step.dataset.stepRewrites);
-				if (count > 0 && rewroteTogether(texts, count)) tick(step);
+				if (count > 0 && rewroteTogether(texts, count)) tick(step, heard);
 			}
-			checkShows(root);
+			checkShows(root, heard);
 			checkSource();
 		}).observe(root, OBSERVED);
+		// The press that started the block landed before this watch began.
+		checkShows(root, heard);
 	}
 
 	const stage = box.querySelector('[data-code-stage]');
-	if (stage) watch(stage, () => undefined);
+	if (stage) watch(stage, () => undefined, true);
+	for (const type of ['pointerdown', 'keydown']) stage?.addEventListener(type, countPress, true);
+	box.setAttribute('data-code-watching', '');
+	for (const text of (box.dataset.codeEarlyPresses ?? '').split('\n')) pressedButton(text || undefined);
+	delete box.dataset.codeEarlyPresses;
 	const frame = box.querySelector<HTMLIFrameElement>('iframe.code-frame');
 	if (frame) {
 		// The frame is same-origin, so its result is watched from here; its offset maps rects into this page.
@@ -114,6 +146,8 @@ export function bootLive(box: HTMLElement): void {
 		};
 		const attach = () => {
 			const root = frame.contentDocument?.querySelector('[data-code-frame]');
+			for (const type of ['pointerdown', 'keydown']) frame.contentDocument?.addEventListener(type, act, true);
+			for (const type of ['pointerdown', 'keydown']) frame.contentDocument?.addEventListener(type, countPress, true);
 			if (root) watch(root, origin);
 		};
 		if (frame.contentDocument?.querySelector('[data-code-frame]')) attach();

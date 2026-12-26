@@ -13,6 +13,12 @@ function readsPeerSelectors(env: ProgramRuntime['env']): boolean {
 	);
 }
 
+// pnpm refuses a package younger than a day, and a new app asks for the Markless versions released with this CLI.
+const RELEASED_WITH_THE_CLI = `minimumReleaseAgeExclude:
+  - '@markless/*'
+  - create-markless
+`;
+
 /**
  * The new app's own `pnpm-workspace.yaml`, the only settings file pnpm 12 reads. It also makes
  * the app its own pnpm project, so an install never walks up into an enclosing workspace.
@@ -24,6 +30,6 @@ export function pnpmWorkspaceYaml(
 ): string {
 	const entries = Object.entries(overrides).map(([name, spec]) => `  ${name}: ${spec}\n`);
 	const block = `overrides:\n${entries.join('')}`;
-	if (readsPeerSelectors(env)) return `${block}  'vite:peer': '*'\n`;
-	return `${block}peerDependencyRules:\n  allowAny:\n    - vite\n`;
+	if (readsPeerSelectors(env)) return `${block}  'vite:peer': '*'\n${RELEASED_WITH_THE_CLI}`;
+	return `${block}peerDependencyRules:\n  allowAny:\n    - vite\n${RELEASED_WITH_THE_CLI}`;
 }

@@ -2,7 +2,6 @@ import type { DomJournalEntry, DomJournalResult, RuntimeGraphCommit } from '@mar
 import { ASYNC_BOUNDARY_ARM } from '@markless/serializer/async-boundary-arm';
 import { boundaryArmRecordSet, composedArmRecordQualifier } from './resume-arm-records.ts';
 import type { ArmCommitUpdate } from './resume-commit-arm.ts';
-import type { PaintSnapshot } from './resume-keyed-repeats.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
 import { setBoundaryBusy } from './resume-refresh-busy.ts';
 import { reaskOnReturn, registerWriteRefresh } from './resume-return-reask.ts';
@@ -14,6 +13,7 @@ import type {
 	ResumeSymbolContext,
 	ResumePreparedCore,
 	ResumeRuntimeInput,
+	PaintSnapshot,
 } from './resume-types.ts';
 
 declare const __MARKLESS_DEV_ENABLED__: boolean;
@@ -110,6 +110,9 @@ export type AsyncBoundaryWiring = {
 	// A boundary an arm commit rendered: rewires it against its fresh anchors.
 	// `shown` names, per async read, the settled snapshot version the arm already shows.
 	readonly add: (boundary: ResumeAsyncBoundaryRecord, shown?: ReadonlyMap<string, unknown>) => void;
+	// Resolves once every @try the page shows has settled.
+	readonly whenSettled: () => Promise<void>;
+	readonly holdSettleCommitsFor: (minVisibleMs: number) => void;
 	// A handler's rejection reaches the @catch around its element; false when none takes it.
 	readonly failEnclosingCatch: (element: ResumeDomElement, error: unknown) => Promise<boolean>;
 };
@@ -296,6 +299,11 @@ export function wireAsyncBoundariesWithoutLoadingCapability(input: {
 			const settled = input.settleTracker?.hasSettledContent(boundary.id) === true;
 			wire(boundary, !settled, !settled, settled && shown ? new Map(shown) : undefined);
 		},
+		async whenSettled() {
+			await input.settleTracker?.whenAllSettled();
+			await input.graph.flush();
+		},
+		holdSettleCommitsFor: (minVisibleMs) => input.settleTracker?.holdSettleCommitsFor(minVisibleMs),
 		async failEnclosingCatch(element, error) {
 			return (await import('./fns/enclosing-catch.ts')).marklessFailEnclosingCatch(
 				input.asyncBoundariesById.values(),
@@ -339,6 +347,8 @@ export function startAsyncBoundaries(
 	const settleTracker = createAsyncBoundarySettleTracker({
 		boundaries: input.asyncBoundariesById.values(),
 	});
+	if (typeof __MARKLESS_DEBUG_ENABLED__ !== 'undefined' && __MARKLESS_DEBUG_ENABLED__)
+		input.root.__marklessDebugSettledContent = settleTracker.hasSettledContent;
 	return {
 		settleTracker,
 		...wireAsyncBoundariesWithoutLoadingCapability({ ...input, settleTracker }),

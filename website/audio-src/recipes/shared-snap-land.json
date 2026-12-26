@@ -1,0 +1,41 @@
+{
+	"event": "shared-snap-land",
+	"range": [
+		250,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A new print drops onto the album page: a real sheet of paper dropping and sliding on a table (123jorre456), cut to the drop",
+			"vary": {
+				"pitch": 0.6,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/46625.mp3@250+420",
+						"freesound/46625.mp3@1380+420",
+						"freesound/46625.mp3@240+360"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 160
+						}
+					],
+					"env": {
+						"attack": 4,
+						"decay": 320
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	],
+	"loudness": -4
+}

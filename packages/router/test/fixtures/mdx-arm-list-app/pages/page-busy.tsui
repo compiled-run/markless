@@ -1,0 +1,7 @@
+import Busy from '../components/busy.tsui';
+
+export default function Page() @{
+	<main>
+		<Busy />
+	</main>
+}

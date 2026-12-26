@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import BranchArm from './repeat-name-scope/branch-arm.tsrx';
-import Page from './repeat-name-scope/page.tsrx';
-import RowChild from './repeat-name-scope/row-child.tsrx';
-import SameComponent from './repeat-name-scope/same-component.tsrx';
-import TwoLoops from './repeat-name-scope/two-loops.tsrx';
+import BranchArm from './repeat-name-scope/branch-arm.tsui';
+import Page from './repeat-name-scope/page.tsui';
+import RowChild from './repeat-name-scope/row-child.tsui';
+import SameComponent from './repeat-name-scope/same-component.tsui';
+import TwoLoops from './repeat-name-scope/two-loops.tsui';
 
 afterEach(() => cleanup());
 

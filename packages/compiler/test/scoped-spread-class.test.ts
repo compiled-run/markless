@@ -51,7 +51,7 @@ export function Bulb({ kids, ...others }) @{
 	</span>
 }`;
 
-const CONSUMER = `import { Trigger } from './tip.tsrx';
+const CONSUMER = `import { Trigger } from './tip.tsui';
 export function Page() @{
 	<main>
 		<style>
@@ -108,7 +108,7 @@ async function renderPart(
 }
 
 test('a scoped part leaves class to one slot that composes the family scope after the consumer class', async () => {
-	const result = await compile(FAMILY, '/parts/tip.tsrx');
+	const result = await compile(FAMILY, '/parts/tip.tsui');
 	const scope = scopeOf(result);
 	const chunk = templateChunk(result, 'Trigger');
 
@@ -130,7 +130,7 @@ test('a scoped part leaves class to one slot that composes the family scope afte
 });
 
 test('the alternate-shaped part composes the same way', async () => {
-	const result = await compile(FAMILY_ALTERNATE, '/parts/lamp.tsrx');
+	const result = await compile(FAMILY_ALTERNATE, '/parts/lamp.tsui');
 	const scope = scopeOf(result);
 	const chunk = templateChunk(result, 'Bulb');
 
@@ -150,8 +150,8 @@ test('the alternate-shaped part composes the same way', async () => {
 
 test('rendered, a part handed a consumer class carries both scope classes in one attribute', async () => {
 	const [family, consumer] = await compileTsrxModulesWithInterfaces([
-		{ filename: '/parts/tip.tsrx', source: FAMILY, importSource: './tip.tsrx' },
-		{ filename: '/pages/page.tsrx', source: CONSUMER },
+		{ filename: '/parts/tip.tsui', source: FAMILY, importSource: './tip.tsui' },
+		{ filename: '/pages/page.tsui', source: CONSUMER },
 	]);
 	const familyScope = scopeOf(family!);
 	const consumerScope = scopeOf(consumer!);
@@ -173,7 +173,7 @@ test('rendered, a part handed a consumer class carries both scope classes in one
 });
 
 test('rendered without a consumer class, the part still carries the family scope class once', async () => {
-	const result = await compile(FAMILY, '/parts/tip.tsrx');
+	const result = await compile(FAMILY, '/parts/tip.tsui');
 	const scope = scopeOf(result);
 	const html = await renderPart(result, 'Trigger', { children: 'Save' });
 	expect(html.match(/ class="/g)).toHaveLength(1);
@@ -182,7 +182,7 @@ test('rendered without a consumer class, the part still carries the family scope
 });
 
 test('an unscoped part leaves its spread alone', async () => {
-	const result = await compile(FAMILY.replace(/\t*<style>[\s\S]*?<\/style>\n/, ''), '/parts/tip.tsrx');
+	const result = await compile(FAMILY.replace(/\t*<style>[\s\S]*?<\/style>\n/, ''), '/parts/tip.tsui');
 	const chunk = templateChunk(result, 'Trigger');
 	const spread = chunk.slots.find((slot): slot is typeof slot & SpreadSlot => slot.kind === 'spread-attributes');
 	expect(spread?.excludeNames).not.toContain('class');

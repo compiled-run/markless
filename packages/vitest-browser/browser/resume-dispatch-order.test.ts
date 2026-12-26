@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ResumeDispatchOrder from './fixtures/resume-dispatch-order.tsrx';
+import ResumeDispatchOrder from './fixtures/resume-dispatch-order.tsui';
 
 afterEach(() => cleanup());
 

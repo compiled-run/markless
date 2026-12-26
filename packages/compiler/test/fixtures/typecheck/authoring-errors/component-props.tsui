@@ -1,0 +1,5 @@
+import { Nav } from '../authoring/Nav.tsui';
+
+export function ComponentProps() @{
+	<Nav label="unknown prop" mystery />
+}

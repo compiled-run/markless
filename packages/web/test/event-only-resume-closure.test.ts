@@ -52,7 +52,7 @@ const resumeOnDemandEntries = [
 // child, which is a runtime composition, so the payload has to carry the route.
 // Repayment owed and NOT paid here: 12,015 of the closure's 29,943 chars are
 // protocol.ts, and the only runtime value web pulls from it is
-// PROTOCOL_EVENT_ACTION_KIND. Moving that one constant into protocol-constants.ts
+// PROTOCOL_EVENT_ACTION_KIND. Moving that one constant into protocol/constants.ts
 // (already in the closure) drops protocol.ts from the closure entirely and buys
 // back ~12,000 chars. That trim is serializer-side, outside this unit's contract.
 // The -30 trim taken here is web-side: payload.ts named the same seven symbols
@@ -61,9 +61,9 @@ const resumeOnDemandEntries = [
 // REPAYMENT 2026-08-22 (U106), 29,943 -> 20,996: the debt the T075g interim
 // directly above owed is paid. PROTOCOL_EVENT_ACTION_KIND was the only runtime
 // value this closure pulled out of the serializer's protocol.ts; its definition
-// now lives in protocol-constants.ts, which the closure already reached.
+// now lives in protocol/constants.ts, which the closure already reached.
 // protocol.ts re-exports it, so every other consumer's path is unchanged, and
-// protocol-client.ts's remaining protocol.ts bindings are types, which this
+// protocol/client.ts's remaining protocol.ts bindings are types, which this
 // walk erases. Cause of the drop: protocol.ts (11,959 chars) left the closure
 // via that constant move, and async-boundary-arm.ts (271) left with it, taking
 // the payload closure from 29,943 to 18,071. The new anchor is not payload.ts
@@ -188,8 +188,8 @@ const forbiddenClosureFiles = [
 const forbiddenResumeSerializerFiles = [
 	'packages/serializer/src/index.ts',
 	'packages/serializer/src/payload-scripts.ts',
-	'packages/serializer/src/protocol-state.ts',
-	'packages/serializer/src/value.ts',
+	'packages/serializer/src/protocol/state.ts',
+	'packages/serializer/src/value/value.ts',
 ] as const;
 
 test('event-only resume keeps its static source import closure lean', () => {
@@ -206,8 +206,8 @@ test('payload resume keeps its static source import closure lean', () => {
 	const closure = collectStaticImportClosure(payloadEntry);
 	const relativeClosure = closure.files.map((file) => toRepoPath(file)).sort();
 
-	expect(relativeClosure).not.toContain('packages/serializer/src/protocol-validation.ts');
-	expect(relativeClosure).not.toContain('packages/serializer/src/value.ts');
+	expect(relativeClosure).not.toContain('packages/serializer/src/protocol/validation.ts');
+	expect(relativeClosure).not.toContain('packages/serializer/src/value/value.ts');
 	expect(closure.sourceBytes).toBeLessThanOrEqual(sourceByteLimit);
 });
 

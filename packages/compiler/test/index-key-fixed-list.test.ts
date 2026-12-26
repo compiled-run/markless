@@ -4,7 +4,7 @@ import { buildSemanticGraph } from '../src/index.ts';
 const CODE = 'MARKLESS_REPEAT_KEY_IS_INDEX';
 
 async function indexKeyWarnings(source: string) {
-	const graph = await buildSemanticGraph({ filename: 'src/page.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/page.tsui', source });
 	expect(graph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error')).toEqual([]);
 	return graph.diagnostics.filter((diagnostic) => diagnostic.code === CODE).length;
 }

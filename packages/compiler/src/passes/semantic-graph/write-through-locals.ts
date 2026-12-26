@@ -1,5 +1,5 @@
-import type { ForInStatement, ForOfStatement, Identifier, Node, VariableDeclarator } from 'yuku';
-import { is } from 'yuku/utils';
+import type { ForInStatement, ForOfStatement, Identifier, Node, VariableDeclarator } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { memberStep } from '../../artifact-helpers/names.ts';
 import { asNodes, isFunctionNode, memberKey, unwrapTypeAssertion, type FunctionNode } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';

@@ -1,4 +1,4 @@
-import { walk, type BinaryExpression, type CallExpression, type IfStatement, type Node } from 'yuku';
+import { walk, type BinaryExpression, type CallExpression, type IfStatement, type Node } from '@markless/yuku/yuku';
 import {
 	childNodes,
 	getIdentifierName,

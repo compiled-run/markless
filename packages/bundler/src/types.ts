@@ -352,6 +352,8 @@ export type MarklessRolldownPluginApi = {
 	rowBehaviors: () => boolean;
 	freshSharedSeeds: (linksNext?: boolean) => boolean;
 	writtenClientOutput: () => { readonly dir: string; readonly files: ReadonlyArray<string> } | undefined;
+	/** A fact of the last client build by asset name, such as `build/compiled-records.json`, for a later environment to read. */
+	clientBuildFact: (file: string) => string | undefined;
 	unbuiltRows: () => boolean;
 	armWidgets: (linksNext?: boolean) => boolean;
 	changingProps: () => ReadonlyMap<string, ChangingProps>;
@@ -372,7 +374,7 @@ export type MarklessRolldownPluginApi = {
 	) => Promise<ReadonlyArray<import('./prop-flow.ts').ChildReadRefusal>>;
 	/** The style modules a compiled source and the components it imports bring, in the order its imports run. */
 	styleOrder: (source: string) => Iterable<string> | undefined;
-	/** A host plugin names the components a non-TSRX page renders (an MDX page), each with props fixed at build time. */
+	/** A host plugin names the components a non-TSUI page renders (an MDX page), each with props fixed at build time. */
 	recordLiteralComponentInstances: (
 		source: string,
 		instances: ReadonlyArray<import('./prop-flow.ts').LiteralComponentInstance>,
@@ -390,5 +392,7 @@ export type ClientBuildHandoff = {
 	readonly prerenderWakeCapabilities: ReadonlyArray<readonly [string, boolean]>;
 	readonly styleClosures: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
 	readonly changingProps: ReadonlyArray<readonly [string, ChangingProps]>;
+	/** The build facts later environments read, by asset name. */
+	readonly buildFacts: ReadonlyArray<readonly [string, string]>;
 	readonly printedWarnings: import('./compiler-warnings.ts').PrintedCompilerWarnings;
 };

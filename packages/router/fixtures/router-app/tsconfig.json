@@ -6,5 +6,5 @@
 		"strict": true,
 		"types": ["vite/client"]
 	},
-	"include": [".output/markless/types/routes.d.ts", "document.tsrx", "pages", "vite.config.ts"]
+	"include": [".output/markless/types/routes.d.ts", "document.tsui", "pages", "vite.config.ts"]
 }

@@ -1,7 +1,7 @@
 import {
 	protocolBoundSymbolBase,
 	protocolBoundSymbolBaseEnd,
-} from '../../../serializer/src/protocol-constants.ts';
+} from '../../../serializer/src/protocol/constants.ts';
 
 type BoundChild = {
 	readonly symbolPrefix?: string;

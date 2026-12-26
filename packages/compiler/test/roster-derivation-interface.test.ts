@@ -30,7 +30,7 @@ export function Bead() @{
 
 test('a module deriving from an element roster says so for every component, transitively', async () => {
 	const family = await compileTsrxModule({
-		filename: 'src/beads.tsrx',
+		filename: 'src/beads.tsui',
 		source: familySource,
 		symbols: [],
 	});
@@ -45,8 +45,8 @@ test('a module deriving from an element roster says so for every component, tran
 	]);
 
 	const necklace = await compileTsrxModule({
-		filename: 'src/necklace.tsrx',
-		source: `import { Bead, BeadStrand } from './beads.tsrx';
+		filename: 'src/necklace.tsui',
+		source: `import { Bead, BeadStrand } from './beads.tsui';
 export function Necklace() @{
 	<BeadStrand><Bead /><Bead /></BeadStrand>
 }
@@ -55,7 +55,7 @@ export function Clasp() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './beads.tsrx': family.moduleGraphInterface },
+		importedModuleInterfaces: { './beads.tsui': family.moduleGraphInterface },
 	});
 	expect(
 		Object.fromEntries(
@@ -67,14 +67,14 @@ export function Clasp() @{
 	).toEqual({ Necklace: true, Clasp: undefined });
 
 	const page = await compileTsrxModule({
-		filename: 'src/page.tsrx',
-		source: `import { Necklace } from './necklace.tsrx';
+		filename: 'src/page.tsui',
+		source: `import { Necklace } from './necklace.tsui';
 export default function Page() @{
 	<main><Necklace /></main>
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './necklace.tsrx': necklace.moduleGraphInterface },
+		importedModuleInterfaces: { './necklace.tsui': necklace.moduleGraphInterface },
 	});
 	expect(page.protocolState.computed ?? []).toEqual([]);
 	expect(page.moduleGraphInterface.render.components[0]).toMatchObject({
@@ -85,14 +85,14 @@ export default function Page() @{
 
 test('a page that imports the part under another name, beside a computed of its own, still derives from its roster', async () => {
 	const family = await compileTsrxModule({
-		filename: 'src/beads.tsrx',
+		filename: 'src/beads.tsui',
 		source: familySource.replace('export function Bead()', 'export default function Bead()'),
 		symbols: [],
 	});
 	const page = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `import { computed, state } from '@markless/core';
-import Pearl, { BeadStrand as Strand } from './beads.tsrx';
+import Pearl, { BeadStrand as Strand } from './beads.tsui';
 export function Row() @{
 	let count = state(1);
 	const doubled = computed(() => count * 2);
@@ -106,7 +106,7 @@ export function Plain() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './beads.tsrx': family.moduleGraphInterface },
+		importedModuleInterfaces: { './beads.tsui': family.moduleGraphInterface },
 	});
 	expect(
 		Object.fromEntries(
@@ -120,7 +120,7 @@ export function Plain() @{
 
 test('a computed that reads no element roster leaves the interface as it was', async () => {
 	const plain = await compileTsrxModule({
-		filename: 'src/tally.tsrx',
+		filename: 'src/tally.tsui',
 		source: `import { computed, state } from '@markless/core';
 export function Tally() @{
 	let count = state(1);

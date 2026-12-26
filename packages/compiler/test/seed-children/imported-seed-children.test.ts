@@ -64,8 +64,8 @@ export function GaugeNeedle({ level = 0 }) @{
 
 async function compileFamilyAndPage(family: string, page: string) {
 	const [familyResult, pageResult] = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/meter.tsrx', source: family, importSource: './meter.tsrx' },
-		{ filename: 'src/page.tsrx', source: page },
+		{ filename: 'src/meter.tsui', source: family, importSource: './meter.tsui' },
+		{ filename: 'src/page.tsui', source: page },
 	]);
 	if (!familyResult || !pageResult) throw new Error('expected both modules to compile');
 	return { familyResult, pageResult };
@@ -78,7 +78,7 @@ function seedRefusals(diagnostics: ReadonlyArray<{ readonly code: string }>) {
 test('the published interface carries the cell each part seeds from its children', async () => {
 	const { familyResult } = await compileFamilyAndPage(
 		FAMILY,
-		`import { MeterRoot } from './meter.tsrx';
+		`import { MeterRoot } from './meter.tsui';
 export function Page() @{
 	<MeterRoot />
 }`,
@@ -99,7 +99,7 @@ export function Page() @{
 test('a markup projection into an imported seeding part seeds its text content', async () => {
 	const { pageResult } = await compileFamilyAndPage(
 		FAMILY,
-		`import { MeterRoot, MeterBar, MeterLabel } from './meter.tsrx';
+		`import { MeterRoot, MeterBar, MeterLabel } from './meter.tsui';
 export function Page() @{
 	<MeterRoot>
 		<MeterBar value={30} />
@@ -115,7 +115,7 @@ export function Page() @{
 test('the same imported shape under other names seeds the same way', async () => {
 	const { pageResult } = await compileFamilyAndPage(
 		ALTERNATE_FAMILY,
-		`import { GaugeShell, GaugeCaption, GaugeNeedle } from './meter.tsrx';
+		`import { GaugeShell, GaugeCaption, GaugeNeedle } from './meter.tsui';
 export function Screen() @{
 	<GaugeShell>
 		<GaugeCaption><i>eleven</i> of twelve</GaugeCaption>
@@ -131,7 +131,7 @@ export function Screen() @{
 test('an expression inside an imported part\'s projection is still refused', async () => {
 	const { pageResult } = await compileFamilyAndPage(
 		FAMILY,
-		`import { MeterRoot, MeterBar, MeterLabel } from './meter.tsrx';
+		`import { MeterRoot, MeterBar, MeterLabel } from './meter.tsui';
 export function Page() @{
 	<MeterRoot>
 		<MeterBar value={30} />
@@ -147,13 +147,13 @@ export function Page() @{
 	expect(refusal?.statePath).toBe('meter.ownLabel');
 	expect(refusal?.message).toContain('MeterLabel');
 	// The refusal points at the placement the consumer can fix, not at the family.
-	expect(refusal?.primarySpan?.filename).toBe('src/page.tsrx');
+	expect(refusal?.primarySpan?.filename).toBe('src/page.tsui');
 });
 
 test('static text into an imported seeding part compiles', async () => {
 	const { pageResult } = await compileFamilyAndPage(
 		FAMILY,
-		`import { MeterRoot, MeterBar, MeterLabel } from './meter.tsrx';
+		`import { MeterRoot, MeterBar, MeterLabel } from './meter.tsui';
 export function Page() @{
 	<MeterRoot>
 		<MeterBar value={30} />
@@ -169,7 +169,7 @@ export function Page() @{
 test('an imported part with no children seed is left alone', async () => {
 	const { pageResult } = await compileFamilyAndPage(
 		FAMILY,
-		`import { MeterRoot, MeterBar } from './meter.tsrx';
+		`import { MeterRoot, MeterBar } from './meter.tsui';
 export function Page() @{
 	<MeterRoot>
 		<MeterBar value={30} />

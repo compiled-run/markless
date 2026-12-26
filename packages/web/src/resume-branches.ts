@@ -186,6 +186,25 @@ function createBranchRegistration(
 			currentArm = update.arm;
 			paintArm(update.arm);
 			const html = branchHtmlToString(update.html);
+			const fragment = input.renderBranchHtml
+				? input.renderBranchHtml(
+						html,
+						(branch.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
+					)
+				: html;
+			// `resolved` means the module found this arm's parts, so empty text is a value.
+			if (
+				!update.armRecords &&
+				branchFragmentEmpty(fragment) &&
+				update.resolved !== true &&
+				!branch.declaredEmptyArms?.includes(update.arm)
+			)
+				throw branchArmEmptyError(branch, update.arm);
+			// Replaying the arm already in place splices and announces nothing.
+			if (update.arm === painted) {
+				const commit = (await loadRangeJournal()).rangeTextCommit(branch.startAnchor, branch.endAnchor, fragment);
+				if (commit) return commit;
+			}
 			// Escalated arms are arm-relative against DOM that does not exist yet.
 			// A composed child's escalated render spells its ids in the child's own space.
 			// The pass's commit: the range lands in the task its text does.
@@ -205,24 +224,6 @@ function createBranchRegistration(
 						return wireArmLists(input, branch, update.arm, armUpdate.armRecords?.keyedRepeats);
 					});
 				};
-			}
-			const fragment = input.renderBranchHtml
-				? input.renderBranchHtml(
-						html,
-						(branch.startAnchor as { readonly parentNode?: ResumeDomNode | null }).parentNode,
-					)
-				: html;
-			// `resolved` means the module found this arm's parts, so empty text is a value.
-			if (
-				branchFragmentEmpty(fragment) &&
-				update.resolved !== true &&
-				!branch.declaredEmptyArms?.includes(update.arm)
-			)
-				throw branchArmEmptyError(branch, update.arm);
-			// Replaying the arm already in place splices and announces nothing.
-			if (update.arm === painted) {
-				const { domRangeMatchesFragment } = await loadRangeJournal();
-				if (domRangeMatchesFragment(branch.startAnchor, branch.endAnchor, fragment)) return;
 			}
 			return [
 				{ type: 'removeRange', locator: `branch:${branch.id}` },
@@ -247,7 +248,8 @@ function createBranchRegistration(
 						if (!wired()) return release();
 						// Hold the prior arm while the deciding async computed re-runs (the branch's only test read).
 						if (kind === 'test' && input.holdPendingFlip?.(read.graphNodeId)) return;
-						const arm = branch.testReads.length
+						// For text, a condition nothing has worked out yet still stands as it was painted.
+						const arm = kind === 'test' || input.graph.holds(branch.testReads[0]?.graphNodeId)
 							? readBranchArm(input.graph, branch)
 							: currentArm;
 						if (kind === 'test' ? arm === currentArm : arm !== currentArm) return;

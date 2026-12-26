@@ -1,4 +1,4 @@
-import type { Identifier, Node } from 'yuku';
+import type { Identifier, Node } from '@markless/yuku/yuku';
 import { resolvedSymbolAt } from './collect-expressions.ts';
 import {
 	evaluateConstantExpression,

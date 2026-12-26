@@ -1,5 +1,5 @@
-import type { Identifier, Node } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Identifier, Node } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { isEventAttribute } from '../../ast/events.ts';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { usedAs, type ModuleSemantics } from './shared-ast.ts';

@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './wrapped-widget-callback/page.tsrx';
+import Page from './wrapped-widget-callback/page.tsui';
 
 // A component of its own wraps a dialog and hands its `onChange` on; Escape runs the callback the wrapper was given.
 

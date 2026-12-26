@@ -1,0 +1,20 @@
+{
+	"event": "build-shared-heist-lift-egg",
+	"range": [150, 350],
+	"loudness": -2,
+	"takes": [
+		{
+			"take": "a",
+			"says": "The stone egg is lifted from its nest: one real dull knock of stone on stone, like a bone tapped, about 250 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/530354.mp3@0+260", "freesound/446846.mp3@190+300", "freesound/530354.mp3@0+260"],
+					"filters": [{ "type": "highpass", "freq": 100 }],
+					"env": { "attack": 1, "hold": 60, "decay": 180 }
+				}
+			],
+			"bus": { "tail": -50, "fade": 30 }
+		}
+	]
+}

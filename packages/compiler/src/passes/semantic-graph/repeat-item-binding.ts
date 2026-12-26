@@ -1,6 +1,6 @@
-import type { JSXForExpression } from '@tsrx/yuku';
-import type { Node } from 'yuku';
-import { isIdentifierName } from 'yuku/utils';
+import type { JSXForExpression } from '@markless/yuku';
+import type { Node } from '@markless/yuku/yuku';
+import { isIdentifierName } from '@markless/yuku/yuku/utils';
 import { getIdentifierName } from '../../ast/nodes.ts';
 
 /** A name a destructured `@for` binds, and where on the row item its value sits. */

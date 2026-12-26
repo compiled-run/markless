@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import App from './fixtures/component-rows.tsrx';
+import App from './fixtures/component-rows.tsui';
 
 // T106 component-in-row: keyed repeat rows may invoke presentational
 // components (markup only, item-scope props). The rows must SSR with the

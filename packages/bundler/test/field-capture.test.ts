@@ -48,8 +48,8 @@ beforeAll(async () => {
 		plugins: [
 			{
 				name: 'field-capture-fixture',
-				resolveId: (id) => (/^\/field-\w+\.tsrx$/.test(id) ? '\0' + id : null),
-				load: (id) => sources[/^\0\/field-(\w+)\.tsrx$/.exec(id)?.[1] as Name] ?? null,
+				resolveId: (id) => (/^\/field-\w+\.tsui$/.test(id) ? '\0' + id : null),
+				load: (id) => sources[/^\0\/field-(\w+)\.tsui$/.exec(id)?.[1] as Name] ?? null,
 			},
 			markless() as never,
 		],
@@ -58,14 +58,14 @@ beforeAll(async () => {
 afterAll(() => server?.close());
 
 const served = async (name: Name) =>
-	renderToString((await server.ssrLoadModule(`/field-${name}.tsrx`)).default, {
+	renderToString((await server.ssrLoadModule(`/field-${name}.tsui`)).default, {
 		executionLog: 'never',
 		resumeModuleUrl: '/resume.js',
 	});
 const client = async (name: Name) =>
 	(
 		await transformTsrxModule({
-			filename: `/workspace/app/src/${name}.tsrx`,
+			filename: `/workspace/app/src/${name}.tsui`,
 			source: sources[name],
 			environment: 'client',
 		})

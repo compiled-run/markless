@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import KeyedBoundRows from './fixtures/keyed-rows-served-empty-arm.tsrx';
+import KeyedBoundRows from './fixtures/keyed-rows-served-empty-arm.tsui';
 
 // A list served empty paints its @empty arm with no markers; rows with bound attributes must still replace it.
 afterEach(() => cleanup());

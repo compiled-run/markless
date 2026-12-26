@@ -8,7 +8,7 @@ import type { ToastOptions, ToastRecord, ToastTone } from './toaster-types.ts';
  * `queue.slice(1)` - is refused by the compiler when the method takes a
  * parameter (`MARKLESS_STATE_STALE_LOCAL_WRITE`). Handing the array to a pure
  * function and writing back what it returns is the shape that lowers, which is
- * why every write in `toaster.tsrx` reads `toaster.queue = someFunctionHere(...)`.
+ * why every write in `toaster.tsui` reads `toaster.queue = someFunctionHere(...)`.
  *. */
 
 /** A message shows for this long unless its caller says otherwise. */

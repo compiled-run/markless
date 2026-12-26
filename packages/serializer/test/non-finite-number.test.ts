@@ -5,7 +5,7 @@ import {
 	serializeGraphValue,
 } from '../src/index.ts';
 import { deserializeGraphValueForClient } from '../src/value-decode-client.ts';
-import { assertProtocolStatePayload } from '../src/protocol-validation.ts';
+import { assertProtocolStatePayload } from '../src/protocol/validation.ts';
 
 // JSON has no form for Infinity or NaN: a bare number slot prints as `null`, so
 // a seed of Number.POSITIVE_INFINITY silently became nothing on the resumed page.

@@ -1,9 +1,10 @@
 import { markUnshownBrowserWrites } from './browser-object-writes.ts';
 import { collectStorageLookups } from './storage-lookup.ts';
 import { parseModule } from '../../js-ast.ts';
-import type { FunctionDeclaration, Node, ProgramStatement } from 'yuku';
-import type { JSXCodeBlock } from '@tsrx/yuku';
+import type { FunctionDeclaration, Node, Program, ProgramStatement } from '@markless/yuku/yuku';
+import type { JSXCodeBlock } from '@markless/yuku';
 import { childNodes, getIdentifierName, isFunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames, moduleExportName, renamedComponent } from '../../ast/component-exports.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import type {
 	ModuleAsyncPlanes,
@@ -41,8 +42,10 @@ import {
 import {
 	componentsWithBehaviorCallbacks, componentsWithBehaviors,
 	componentsWithBlocks,
+	componentsWithRowBehaviors,
 	componentsWithIdleRecords,
 	componentsWithLiveShared,
+	componentsWithSharedRecords,
 	componentsWithOverlays,
 	componentsWithPendingArms,
 	componentsWithUpdateMoments,
@@ -115,7 +118,6 @@ import { armStatements, ifChainOf } from './if-chain.ts';
 import {
 	collectModuleGraphInterface,
 	collectVariableDeclaration,
-	moduleExportName,
 } from './collect-state.ts';
 import { moduleHandlerProps } from './handler-props.ts';
 import {
@@ -200,7 +202,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		})
 	)
 		graph.pageQueryInPlace = true;
-	collectMemberTagTargets(statements, state);
+	collectMemberTagTargets(program, state);
 	for (const statement of statements) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'FunctionDeclaration' || getComponentFunction(statement)) continue;
@@ -232,17 +234,15 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		state.deviceTarget?.componentsAbsentOnTarget(program, state) ?? new Set<string>();
 	const bodyStatementReads: BodyStatementReads[] = [];
 	const laterExportNames = namesExportedLater(statements);
+	const componentNames = componentExportNames(program);
 	for (const componentFunction of moduleComponents(program)) {
 		if (absentComponents.has(componentFunction.name)) continue;
 
-		const { statement } = componentFunction;
-		const exportName = componentExportName(statement, componentFunction.name);
+		const [exportName, ...otherNames] = componentNames.get(componentFunction.name) ?? [];
 		graph.components.push({
 			name: componentFunction.name,
 			...(exportName ? { exportName } : {}),
-			...(laterExportNames.has(componentFunction.name)
-				? { laterExportNames: laterExportNames.get(componentFunction.name) }
-				: {}),
+			...(otherNames.length > 0 ? { otherExportNames: otherNames } : {}),
 			...(NATIVE_FACTS && state.nativeFacts
 				? {
 						native: nativeCollectors(state.nativeFacts).component(
@@ -410,6 +410,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	const blockComponents = componentsWithBlocks(graph, input.importedModuleInterfaces);
 	const pendingArmComponents = componentsWithPendingArms(graph, input.importedModuleInterfaces);
 	const behaviorComponents = componentsWithBehaviors(graph, state.attachComponentNames, input.importedModuleInterfaces);
+	const rowBehaviorComponents = componentsWithRowBehaviors(graph, state.rowAttachComponentNames, input.importedModuleInterfaces);
 	const behaviorCallbackComponents = componentsWithBehaviorCallbacks(
 		graph,
 		state.behaviorCallbackComponentNames,
@@ -417,6 +418,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 	);
 	const momentComponents = componentsWithUpdateMoments(graph, input.importedModuleInterfaces);
 	const liveSharedComponents = componentsWithLiveShared(graph, input.importedModuleInterfaces);
+	const sharedRecordComponents = componentsWithSharedRecords(graph, input.importedModuleInterfaces);
 	const widgetComponents = componentsWithWidgets(graph, input.importedModuleInterfaces);
 	const seedingComponents = componentsSeedingShared(graph, input.importedModuleInterfaces);
 	const importerRootedRoots = importerRootedWidgetRoots(graph);
@@ -434,7 +436,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		),
 	);
 	const listedExports = new Set([
-		...graph.components.map((component) => component.exportName),
+		...graph.components.flatMap((component) => [component.exportName, ...(component.otherExportNames ?? [])]),
 		...graph.moduleGraphInterface.exports.map((entry) => entry.exportName),
 	]);
 	const otherExports = [...laterExportNames.values(), exportedVariableNames(statements)]
@@ -450,9 +452,11 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 		...(pendingArmComponents.size > 0 ? { pendingArms: true as const } : {}),
 		...(placesComponentWithBlocks(graph, input.importedModuleInterfaces) ? { placedBlocks: true as const } : {}),
 		...(behaviorComponents.size > 0 ? { behaviorRecords: true as const } : {}),
+		...(rowBehaviorComponents.size > 0 ? { rowBehaviors: true as const } : {}),
 		...(behaviorCallbackComponents.size > 0 ? { behaviorCallbacks: true as const } : {}),
 		...(momentComponents.size > 0 ? { updateMoments: true as const } : {}),
 		...(liveSharedComponents.size > 0 ? { liveShared: true as const } : {}),
+		...(sharedRecordComponents.size > 0 ? { holdsShared: true as const } : {}),
 		render: {
 			version: 1,
 			components: graph.components.flatMap((component) => {
@@ -465,6 +469,7 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 					{
 						componentName: component.name,
 						...(component.exportName ? { exportName: component.exportName } : {}),
+						...(component.otherExportNames ? { otherExportNames: component.otherExportNames } : {}),
 						rootChunkId: root.id,
 						childChunks: chunks
 							.filter((chunk) => chunk.id !== root.id)
@@ -520,9 +525,11 @@ export function buildSemanticGraphSync(input: SemanticGraphInput): SemanticGraph
 						...(pendingArmComponents.has(component.name) ? { pendingArms: true as const } : {}),
 						...(blockComponents.has(component.name) ? { blocks: true as const } : {}),
 						...(behaviorComponents.has(component.name) ? { behaviorRecords: true as const } : {}),
+						...(rowBehaviorComponents.has(component.name) ? { rowBehaviors: true as const } : {}),
 						...(behaviorCallbackComponents.has(component.name) ? { behaviorCallbacks: true as const } : {}),
 						...(momentComponents.has(component.name) ? { updateMoments: true as const } : {}),
 						...(liveSharedComponents.has(component.name) ? { liveShared: true as const } : {}),
+						...(sharedRecordComponents.has(component.name) ? { holdsShared: true as const } : {}),
 						...(widgetComponents.has(component.name) ? { widgets: true as const } : {}),
 						...(seedingComponents.has(component.name) ? { sharedSeeds: true as const } : {}),
 						...(importerRootedRoots.get(component.name)
@@ -890,13 +897,6 @@ function walk(node: Node | null | undefined, state: WalkState): void {
 	}
 }
 
-// How the module exports a component, so an importer can match its own local
-// name (or a barrel export name) back to the declared component.
-function componentExportName(statement: Node, componentName: string): string | null {
-	if (statement.type === 'ExportDefaultDeclaration') return 'default';
-	return statement.type === 'ExportNamedDeclaration' ? componentName : null;
-}
-
 function exportedVariableNames(statements: ReadonlyArray<ProgramStatement>): ReadonlyArray<string> {
 	return statements.flatMap((statement) =>
 		statement.type === 'ExportNamedDeclaration' &&
@@ -924,13 +924,13 @@ function namesExportedLater(
 }
 
 // `const checkbox = { root: CheckboxRoot }` lets <checkbox.root /> collapse to CheckboxRoot.
-function collectMemberTagTargets(
-	statements: ReadonlyArray<ProgramStatement>,
-	state: WalkState,
-): void {
-	for (const statement of statements) {
+function collectMemberTagTargets(program: Program, state: WalkState): void {
+	const components = new Set(moduleComponents(program).map(({ name }) => name));
+	for (const statement of program.body) {
 		const declaration = declarationOf(statement);
 		if (declaration.type !== 'VariableDeclaration') continue;
+		const renamed = renamedComponent(declaration, components);
+		if (renamed) state.memberTagTargets.set(renamed.name, renamed.component);
 
 		for (const { id, init } of declaration.declarations) {
 			if (id.type !== 'Identifier' || init?.type !== 'ObjectExpression') continue;
@@ -944,7 +944,7 @@ function collectMemberTagTargets(
 	}
 }
 
-// Fail-loud placeholder for TSRX submodules until the host boundary decision
+// Fail-loud placeholder for TSUI submodules until the host boundary decision
 // in docs/specs/framework/08-deferred-decisions.md is accepted and implemented.
 function collectSubmoduleDiagnostics(statement: ProgramStatement, state: WalkState): void {
 	const declaration = declarationOf(statement);
@@ -1099,5 +1099,20 @@ function moduleAsyncPlanes(
 		[...resolveBoundaryRunners(graph).values()].some((runner) =>
 			showsAsyncChain(bindings, runner.reads.map((read) => read.graphNodeId)),
 		);
-	return { async: true, ...(held ? { held: true as const } : {}), ...(chain ? { chain: true as const } : {}) };
+	const unsent =
+		fromImports.some((planes) => planes.unsent) ||
+		graph.componentEdges.some(
+			(edge) =>
+				(edge.importSource === undefined || imported?.[edge.importSource]?.asyncPlanes?.async) &&
+				edge.props.some(
+					(prop) =>
+						prop.kind === 'graph-reference' && bindings.has(prop.graphNodeId) && !bindings.get(prop.graphNodeId)!.async,
+				),
+		);
+	return {
+		async: true,
+		...(held ? { held: true as const } : {}),
+		...(chain ? { chain: true as const } : {}),
+		...(unsent ? { unsent: true as const } : {}),
+	};
 }

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import InlineScript from './fixtures/inline-script.tsrx';
+import InlineScript from './fixtures/inline-script.tsui';
 
 // Text inside <script> is raw text: &, <, > and quotes reach the browser unescaped.
 afterEach(() => cleanup());

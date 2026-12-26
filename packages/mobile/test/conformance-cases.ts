@@ -6,7 +6,7 @@ import { nodeScriptHost } from '../src/node-engine.ts';
 export const CONFORMANCE_SCRIPT_HOST = () => nodeScriptHost('00'.repeat(32));
 import { readWorkspaceModule } from '../src/harness/rung.ts';
 
-/** Resolves what a case imports (`@markless/ui`) from packages/mobile, where the case's `src/<name>.tsrx` stands. */
+/** Resolves what a case imports (`@markless/ui`) from packages/mobile, where the case's `src/<name>.tsui` stands. */
 export const readCaseModule = (specifier: string, importer: string) =>
 	readWorkspaceModule(
 		specifier,
@@ -34,7 +34,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 }> = [
 	{
 		name: 'counter',
-		fixture: 'test/fixtures/Counter.tsrx',
+		fixture: 'test/fixtures/Counter.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h2' },
@@ -42,7 +42,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'animation-events',
-		fixture: 'test/fixtures/AnimationEvents.tsrx',
+		fixture: 'test/fixtures/AnimationEvents.tsui',
 		actions: [
 			{ event: 'animationstart', host: 'h1', animationName: 'close', elapsedTime: 0 },
 			{ event: 'animationend', host: 'h1', animationName: 'close', elapsedTime: 0.25 },
@@ -51,7 +51,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A component's `value={prop}` that never changes leaves the typed text in the field.
 		name: 'component-input-value',
-		fixture: 'proofs/u120-component-input-value/App.tsrx',
+		fixture: 'proofs/u120-component-input-value/App.tsui',
 		actions: [
 			{ event: 'input', host: 'component-edge:0/h0', value: 'Groceries' },
 			{ event: 'activate', host: 'h4' },
@@ -60,19 +60,19 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A handler's matchMedia answers from the device's settings, which a conformance run fixes at the web's defaults.
 		name: 'match-media',
-		fixture: 'proofs/u125-match-media/App.tsrx',
+		fixture: 'proofs/u125-match-media/App.tsui',
 		actions: [{ event: 'activate', host: 'h2' }],
 	},
 	{
 		// A handler's devicePixelRatio reads the screen, which a conformance run fixes at 1.
 		name: 'device-pixel-ratio',
-		fixture: 'proofs/u132-device-pixel-ratio/App.tsrx',
+		fixture: 'proofs/u132-device-pixel-ratio/App.tsui',
 		actions: [{ event: 'activate', host: 'h2' }],
 	},
 	{
 		// A class that follows state keeps the module's style scope class around it, as the web writes it.
 		name: 'class-scope',
-		fixture: 'proofs/r161-class-scope/App.tsrx',
+		fixture: 'proofs/r161-class-scope/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h4' },
 			{ event: 'activate', host: 'h5' },
@@ -81,7 +81,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A class a helper computes in JavaScript, with the style scope around it.
 		name: 'class-script',
-		fixture: 'proofs/r154-class-script/App.tsrx',
+		fixture: 'proofs/r154-class-script/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h3' },
@@ -90,7 +90,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'infinite-bounds',
-		fixture: 'proofs/r159-infinite-bounds/App.tsrx',
+		fixture: 'proofs/r159-infinite-bounds/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -99,7 +99,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'style-slots',
-		fixture: 'test/fixtures/StyleSlots.tsrx',
+		fixture: 'test/fixtures/StyleSlots.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h3' },
@@ -108,7 +108,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'row-slots',
-		fixture: 'test/fixtures/RowSlots.tsrx',
+		fixture: 'test/fixtures/RowSlots.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'activate', host: 'h4' },
@@ -117,7 +117,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'style-cases',
-		fixture: 'test/fixtures/StyleCases.tsrx',
+		fixture: 'test/fixtures/StyleCases.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h3' },
@@ -127,7 +127,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'switches',
-		fixture: 'test/fixtures/Switches.tsrx',
+		fixture: 'test/fixtures/Switches.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'activate', host: 'h3' },
@@ -137,7 +137,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'arithmetic',
-		fixture: 'test/fixtures/Arithmetic.tsrx',
+		fixture: 'test/fixtures/Arithmetic.tsui',
 		actions: [
 			{ event: 'activate', host: 'h10' },
 			{ event: 'activate', host: 'h10' },
@@ -145,7 +145,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'find-title',
-		fixture: 'test/fixtures/FindTitle.tsrx',
+		fixture: 'test/fixtures/FindTitle.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'activate', host: 'h4' },
@@ -153,12 +153,12 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'uri-component',
-		fixture: 'test/fixtures/UriComponent.tsrx',
+		fixture: 'test/fixtures/UriComponent.tsui',
 		actions: [{ event: 'activate', host: 'h4' }],
 	},
 	{
 		name: 'attach-panel',
-		fixture: 'test/fixtures/AttachPanel.tsrx',
+		fixture: 'test/fixtures/AttachPanel.tsui',
 		actions: [
 			{ event: 'attach', host: 'h2' },
 			{ event: 'activate', host: 'h1' },
@@ -168,7 +168,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'choices',
-		fixture: 'test/fixtures/Choices.tsrx',
+		fixture: 'test/fixtures/Choices.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h2' },
@@ -180,7 +180,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'attributes',
-		fixture: 'proofs/04-attributes/App.tsrx',
+		fixture: 'proofs/04-attributes/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h3' },
@@ -189,7 +189,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'if',
-		fixture: 'proofs/05-if/App.tsrx',
+		fixture: 'proofs/05-if/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h2' },
@@ -197,7 +197,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'list',
-		fixture: 'proofs/06-keyed-for/App.tsrx',
+		fixture: 'proofs/06-keyed-for/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h3' },
@@ -206,7 +206,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'list-key-from-fields',
-		fixture: 'test/fixtures/JoinedKeys.tsrx',
+		fixture: 'test/fixtures/JoinedKeys.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h0@b-1' },
 			{ event: 'activate', host: 'component-edge:0/h0@b-1' },
@@ -218,7 +218,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'components',
-		fixture: 'proofs/07-child-component/App.tsrx',
+		fixture: 'proofs/07-child-component/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h2' },
 			{ event: 'activate', host: 'component-edge:1/h2' },
@@ -227,7 +227,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'for-in-arm',
-		fixture: 'proofs/r141-for-in-arm/App.tsrx',
+		fixture: 'proofs/r141-for-in-arm/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h2' },
@@ -239,7 +239,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'records',
-		fixture: 'test/fixtures/Records.tsrx',
+		fixture: 'test/fixtures/Records.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h3' },
@@ -248,14 +248,14 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'route',
-		fixture: 'proofs/10-url-route/App.tsrx',
-		page: 'pages/[fruit].tsrx',
+		fixture: 'proofs/10-url-route/App.tsui',
+		page: 'pages/[fruit].tsui',
 		params: { fruit: 'apple' },
 		actions: [{ event: 'activate', host: 'component-edge:1' }],
 	},
 	{
 		name: 'input',
-		fixture: 'proofs/08-text-input/App.tsrx',
+		fixture: 'proofs/08-text-input/App.tsui',
 		actions: [
 			{ event: 'input', host: 'h2', value: 'Samantha' },
 			{ event: 'activate', host: 'h4' },
@@ -264,7 +264,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'device',
-		fixture: 'test/fixtures/Device.tsrx',
+		fixture: 'test/fixtures/Device.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'device', cell: 'device:network.online', value: false },
@@ -274,7 +274,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'location',
-		fixture: 'test/fixtures/Location.tsrx',
+		fixture: 'test/fixtures/Location.tsui',
 		device: { usage: { location: 'Shows where you are.' } },
 		actions: [
 			{ event: 'device', cell: 'device:location.access', value: 'granted' },
@@ -293,7 +293,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'camera',
-		fixture: 'test/fixtures/Camera.tsrx',
+		fixture: 'test/fixtures/Camera.tsui',
 		device: { usage: { camera: 'Takes the photo you ask for.' } },
 		actions: [
 			{ event: 'device', cell: 'device:camera.access', value: 'granted' },
@@ -312,7 +312,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Device calls from a handler's JavaScript: an awaited location then a tap, a camera object's photo, a refusal caught.
 		name: 'script-device',
-		fixture: 'proofs/j18-script-device/App.tsrx',
+		fixture: 'proofs/j18-script-device/App.tsui',
 		modules: true,
 		device: {
 			usage: { camera: 'Takes the photo you ask for.', location: 'Finds where you are.' },
@@ -341,7 +341,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'handler-catch',
-		fixture: 'proofs/d4b-photo-refused/App.tsrx',
+		fixture: 'proofs/d4b-photo-refused/App.tsui',
 		device: { usage: { camera: 'Takes the photo you ask for.' } },
 		actions: [
 			{ event: 'device', cell: 'device:camera.access', value: 'denied' },
@@ -355,7 +355,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'recorder',
-		fixture: 'proofs/d5-recorder/App.tsrx',
+		fixture: 'proofs/d5-recorder/App.tsui',
 		device: { usage: { microphone: 'Records the clip you ask for.' } },
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h2' },
@@ -378,7 +378,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'sharesheet',
-		fixture: 'proofs/d6-sharesheet/App.tsrx',
+		fixture: 'proofs/d6-sharesheet/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h1' },
 			{
@@ -396,7 +396,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'settings',
-		fixture: 'proofs/d7-settings/App.tsrx',
+		fixture: 'proofs/d7-settings/App.tsui',
 		device: { usage: { location: 'Shows where you are.' } },
 		actions: [
 			{ event: 'device', cell: 'device:location.access', value: 'denied' },
@@ -411,7 +411,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'sheet',
-		fixture: 'proofs/y2-sheet-pick/App.tsrx',
+		fixture: 'proofs/y2-sheet-pick/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'dismiss', host: 'sheet:component-edge:0' },
@@ -426,7 +426,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// A sheet in an @if arm: no `sheet` entry when its arm leaves or comes; the host closes it with the arm and builds
 		// it as its state says.
 		name: 'sheet-in-arm',
-		fixture: 'proofs/y5-sheet-in-arm/App.tsrx',
+		fixture: 'proofs/y5-sheet-in-arm/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'activate', host: 'h4' },
@@ -439,7 +439,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'guards',
-		fixture: 'test/fixtures/Guards.tsrx',
+		fixture: 'test/fixtures/Guards.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h1' },
 			{ event: 'activate', host: 'component-edge:0/h2' },
@@ -453,7 +453,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'dialog',
-		fixture: 'proofs/u4-dialog/App.tsrx',
+		fixture: 'proofs/u4-dialog/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h7' },
@@ -465,7 +465,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'dialog-close',
-		fixture: 'proofs/u72-dialog-close/App.tsrx',
+		fixture: 'proofs/u72-dialog-close/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h7' },
@@ -477,7 +477,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'tap-mouse',
-		fixture: 'proofs/u73-tap-mouse/App.tsrx',
+		fixture: 'proofs/u73-tap-mouse/App.tsui',
 		actions: [
 			{ event: 'pointerdown', host: 'h3', x: 20, y: 40 },
 			{ event: 'pointerup', host: 'h3', x: 20, y: 40 },
@@ -493,7 +493,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'mouse-fields',
-		fixture: 'test/fixtures/MouseFields.tsrx',
+		fixture: 'test/fixtures/MouseFields.tsui',
 		actions: [
 			{ event: 'pointerdown', host: 'h1', x: 30, y: 12 },
 			{ event: 'pointerup', host: 'h1', x: 30, y: 12 },
@@ -503,12 +503,12 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'svg-text',
-		fixture: 'proofs/u74-svg-text/App.tsrx',
+		fixture: 'proofs/u74-svg-text/App.tsui',
 		actions: [{ event: 'activate', host: 'h2' }],
 	},
 	{
 		name: 'svg-aspect',
-		fixture: 'proofs/u75-svg-aspect/App.tsrx',
+		fixture: 'proofs/u75-svg-aspect/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h2' },
@@ -516,17 +516,17 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'svg-clip',
-		fixture: 'proofs/u76-svg-clip/App.tsrx',
+		fixture: 'proofs/u76-svg-clip/App.tsui',
 		actions: [{ event: 'activate', host: 'h2' }],
 	},
 	{
 		name: 'svg-markers',
-		fixture: 'proofs/u77-svg-markers/App.tsrx',
+		fixture: 'proofs/u77-svg-markers/App.tsui',
 		actions: [{ event: 'activate', host: 'h2' }],
 	},
 	{
 		name: 'svg-gradients',
-		fixture: 'proofs/u128-svg-gradients/App.tsrx',
+		fixture: 'proofs/u128-svg-gradients/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h20' },
 			{ event: 'activate', host: 'h20' },
@@ -534,7 +534,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'types',
-		fixture: 'test/fixtures/Types.tsrx',
+		fixture: 'test/fixtures/Types.tsui',
 		actions: [
 			{ event: 'activate', host: 'h4' },
 			{ event: 'activate', host: 'h5' },
@@ -547,7 +547,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'max-length',
-		fixture: 'test/fixtures/MaxLength.tsrx',
+		fixture: 'test/fixtures/MaxLength.tsui',
 		actions: [
 			{ event: 'activate', host: 'h4' },
 			{ event: 'input', host: 'h3', value: 'abcde' },
@@ -562,7 +562,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'max-length-persian',
-		fixture: 'test/fixtures/MaxLength.tsrx',
+		fixture: 'test/fixtures/MaxLength.tsui',
 		preferredLanguages: ['fa-IR'],
 		actions: [
 			{ event: 'input', host: 'h3', value: 'abcde' },
@@ -573,7 +573,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Each of Chromium's reasons an email field stops a submit, then a value it keeps without its line break and spaces.
 		name: 'email',
-		fixture: 'proofs/f10-email/App.tsrx',
+		fixture: 'proofs/f10-email/App.tsui',
 		actions: [
 			{ event: 'input', host: 'h3', value: 'abc' },
 			{ event: 'activate', host: 'h4' },
@@ -595,7 +595,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'email-japanese',
-		fixture: 'proofs/f10-email/App.tsrx',
+		fixture: 'proofs/f10-email/App.tsui',
 		preferredLanguages: ['ja-JP'],
 		actions: [
 			{ event: 'input', host: 'h3', value: 'a@b..c' },
@@ -605,7 +605,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// `?.` ends the chain at a null object, past the `?.` too (`user?.home.city`), as JavaScript does.
 		name: 'optional-chain',
-		fixture: 'proofs/r151-optional-chain/App.tsrx',
+		fixture: 'proofs/r151-optional-chain/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h4' },
 			{ event: 'activate', host: 'h5' },
@@ -614,7 +614,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// One polymorphic component built as a <p> and as a <div>, each with its own click and state.
 		name: 'dynamic-tag',
-		fixture: 'proofs/r152-dynamic-tag/App.tsrx',
+		fixture: 'proofs/r152-dynamic-tag/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h0' },
 			{ event: 'activate', host: 'component-edge:1/h0' },
@@ -623,7 +623,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A slider's moves set its value on its step and in its range; the app sets it back.
 		name: 'range',
-		fixture: 'proofs/r153-range/App.tsrx',
+		fixture: 'proofs/r153-range/App.tsui',
 		actions: [
 			{ event: 'input', host: 'h2', value: '10' },
 			{ event: 'commit', host: 'h2', value: '10' },
@@ -634,7 +634,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A textarea shows its text and follows it until it is edited; its form sends what it holds.
 		name: 'textarea-default',
-		fixture: 'proofs/r160-textarea-submit/App.tsrx',
+		fixture: 'proofs/r160-textarea-submit/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h5' },
 			{ event: 'activate', host: 'h6' },
@@ -645,7 +645,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'forms',
-		fixture: 'test/fixtures/Forms.tsrx',
+		fixture: 'test/fixtures/Forms.tsui',
 		actions: [
 			{ event: 'activate', host: 'h9' },
 			{ event: 'activate', host: 'h11' },
@@ -669,7 +669,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'choose',
-		fixture: 'test/fixtures/Choose.tsrx',
+		fixture: 'test/fixtures/Choose.tsui',
 		actions: [
 			{ event: 'activate', host: 'h12' },
 			{ event: 'choose', host: 'h3@Large' },
@@ -690,7 +690,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'form-return',
-		fixture: 'test/fixtures/FormReturn.tsrx',
+		fixture: 'test/fixtures/FormReturn.tsui',
 		actions: [
 			{ event: 'input', host: 'h2', value: 'hi' },
 			{ event: 'enter', host: 'h2' },
@@ -700,7 +700,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'fieldset',
-		fixture: 'proofs/f12-fieldset/App.tsrx',
+		fixture: 'proofs/f12-fieldset/App.tsui',
 		actions: [
 			{ event: 'input', host: 'h5', value: 'Ann' },
 			{ event: 'input', host: 'h8', value: 'Oslo' },
@@ -709,7 +709,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'row-element-facts',
-		fixture: 'test/fixtures/RowElementFacts.tsrx',
+		fixture: 'test/fixtures/RowElementFacts.tsui',
 		actions: [
 			{ event: 'pointerdown', host: 'h2@b' },
 			{ event: 'pointerup', host: 'h2@b' },
@@ -720,7 +720,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A root given no value holds its default (null, not undefined), which its part then writes.
 		name: 'absent-default',
-		fixture: 'proofs/u84-absent-default/App.tsrx',
+		fixture: 'proofs/u84-absent-default/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:1/h3' },
 			{ event: 'activate', host: 'component-edge:1/h3' },
@@ -729,14 +729,14 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Children projected into both arms of an @if: the shown arm's copy answers its tap and holds the handle.
 		name: 'projected-arms',
-		fixture: 'proofs/u85-projected-arms/App.tsrx',
+		fixture: 'proofs/u85-projected-arms/App.tsui',
 		modules: true,
 		actions: [{ event: 'activate', host: 'copy-1/component-edge:2/h6' }],
 	},
 	{
 		// A JavaScript click handler's press count: 1 for a tap, 0 for a click() a script raised.
 		name: 'click-detail',
-		fixture: 'proofs/u86-click-detail/App.tsrx',
+		fixture: 'proofs/u86-click-detail/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h2' },
@@ -746,7 +746,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A KeyboardEvent a script dispatches runs the element's keydown handler with its key.
 		name: 'script-dispatch-keys',
-		fixture: 'proofs/u87-script-keys/App.tsrx',
+		fixture: 'proofs/u87-script-keys/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'activate', host: 'h4' },
@@ -755,7 +755,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A JavaScript pointer handler's pressure (0.5 while the finger is down, 0 once it lifts) and coalesced moves.
 		name: 'pointer-pressure',
-		fixture: 'proofs/u89-pointer-pressure/App.tsrx',
+		fixture: 'proofs/u89-pointer-pressure/App.tsui',
 		actions: [
 			{ event: 'pointerdown', host: 'h1', x: 10, y: 10 },
 			{ event: 'pointermove', host: 'h1', x: 60, y: 10 },
@@ -764,7 +764,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'by-id',
-		fixture: 'test/fixtures/ById.tsrx',
+		fixture: 'test/fixtures/ById.tsui',
 		actions: [
 			{ event: 'activate', host: 'h5' },
 			{ event: 'activate', host: 'h3@c' },
@@ -774,7 +774,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'arm-handles',
-		fixture: 'test/fixtures/ArmHandles.tsrx',
+		fixture: 'test/fixtures/ArmHandles.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'activate', host: 'h1' },
@@ -785,7 +785,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'object-spread',
-		fixture: 'test/fixtures/ObjectSpread.tsrx',
+		fixture: 'test/fixtures/ObjectSpread.tsui',
 		actions: [
 			{ event: 'activate', host: 'h6' },
 			{ event: 'input', host: 'h5', value: 'Di' },
@@ -796,7 +796,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'dom-classes',
-		fixture: 'test/fixtures/DomClasses.tsrx',
+		fixture: 'test/fixtures/DomClasses.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h3' },
@@ -806,7 +806,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'roster-place',
-		fixture: 'proofs/u78-roster-place/App.tsrx',
+		fixture: 'proofs/u78-roster-place/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:3/h4' },
 			{ event: 'activate', host: 'component-edge:3/h4' },
@@ -814,12 +814,12 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'custom-elements',
-		fixture: 'proofs/u70-custom-elements/App.tsrx',
+		fixture: 'proofs/u70-custom-elements/App.tsui',
 		actions: [{ event: 'activate', host: 'h6' }],
 	},
 	{
 		name: 'fieldset-disabled',
-		fixture: 'proofs/f13-fieldset-disabled/App.tsrx',
+		fixture: 'proofs/f13-fieldset-disabled/App.tsui',
 		actions: [
 			{ event: 'input', host: 'h5', value: 'Red' },
 			{ event: 'activate', host: 'h7' },
@@ -830,7 +830,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'form-arms',
-		fixture: 'test/fixtures/FormArms.tsrx',
+		fixture: 'test/fixtures/FormArms.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'input', host: 'h1', value: 'ann' },
@@ -846,7 +846,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'ticks',
-		fixture: 'test/fixtures/Ticks.tsrx',
+		fixture: 'test/fixtures/Ticks.tsui',
 		preferredLanguages: ['fr-CA', 'en'],
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -862,7 +862,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'box-in-arm',
-		fixture: 'proofs/r144-box-in-arm/App.tsrx',
+		fixture: 'proofs/r144-box-in-arm/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h5' },
 			{ event: 'activate', host: 'h3' },
@@ -873,7 +873,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'press-bubbles',
-		fixture: 'proofs/r165-press-bubbles/App.tsrx',
+		fixture: 'proofs/r165-press-bubbles/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h4' },
 			{ event: 'activate', host: 'h5' },
@@ -882,7 +882,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'row-live',
-		fixture: 'proofs/r166-row-live/App.tsrx',
+		fixture: 'proofs/r166-row-live/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h4' },
 			{ event: 'activate', host: 'h4' },
@@ -890,7 +890,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'radio-follows',
-		fixture: 'proofs/r163-radio-follows/App.tsrx',
+		fixture: 'proofs/r163-radio-follows/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'component-edge:4/h5' },
@@ -899,7 +899,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'ticked-keys',
-		fixture: 'test/fixtures/TickedKeys.tsrx',
+		fixture: 'test/fixtures/TickedKeys.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h2' },
@@ -909,7 +909,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'unset',
-		fixture: 'test/fixtures/Unset.tsrx',
+		fixture: 'test/fixtures/Unset.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h4' },
 			{ event: 'activate', host: 'h8' },
@@ -919,7 +919,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'typed-target',
-		fixture: 'test/fixtures/TypedTarget.tsrx',
+		fixture: 'test/fixtures/TypedTarget.tsui',
 		actions: [
 			{ event: 'input', host: 'component-edge:0/h1', value: 'ada' },
 			{ event: 'input', host: 'component-edge:0/h1', value: 'ada' },
@@ -928,7 +928,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'quiet-default',
-		fixture: 'test/fixtures/QuietDefault.tsrx',
+		fixture: 'test/fixtures/QuietDefault.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h2' },
@@ -939,7 +939,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'notes',
-		fixture: 'test/fixtures/Notes.tsrx',
+		fixture: 'test/fixtures/Notes.tsui',
 		actions: [
 			{ event: 'input', host: 'h1', value: 'First line\nSecond line' },
 			{ event: 'activate', host: 'h3' },
@@ -948,12 +948,12 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'projected',
-		fixture: 'test/fixtures/Projected.tsrx',
+		fixture: 'test/fixtures/Projected.tsui',
 		actions: [{ event: 'activate', host: 'h6' }],
 	},
 	{
 		name: 'live',
-		fixture: 'test/fixtures/Live.tsrx',
+		fixture: 'test/fixtures/Live.tsui',
 		actions: [
 			{ event: 'activate', host: 'h8' },
 			{ event: 'activate', host: 'h8' },
@@ -963,7 +963,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'row-seed',
-		fixture: 'test/fixtures/RowSeed.tsrx',
+		fixture: 'test/fixtures/RowSeed.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h0@a' },
 			{ event: 'activate', host: 'h2' },
@@ -976,7 +976,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'factory-handles',
-		fixture: 'test/fixtures/FactoryHandles.tsrx',
+		fixture: 'test/fixtures/FactoryHandles.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h2' },
 			{ event: 'activate', host: 'component-edge:2/h2' },
@@ -984,7 +984,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'hidden-select',
-		fixture: 'test/fixtures/HiddenSelect.tsrx',
+		fixture: 'test/fixtures/HiddenSelect.tsui',
 		actions: [
 			{ event: 'activate', host: 'h4' },
 			{ event: 'activate', host: 'h4' },
@@ -992,7 +992,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'hidden-in-control',
-		fixture: 'test/fixtures/HiddenInControl.tsrx',
+		fixture: 'test/fixtures/HiddenInControl.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h1' },
@@ -1001,7 +1001,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'field-focus',
-		fixture: 'test/fixtures/FieldFocus.tsrx',
+		fixture: 'test/fixtures/FieldFocus.tsui',
 		actions: [
 			{ event: 'focus', host: 'h1' },
 			{ event: 'blur', host: 'h1' },
@@ -1012,7 +1012,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'rename',
-		fixture: 'test/fixtures/Rename.tsrx',
+		fixture: 'test/fixtures/Rename.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'input', host: 'h2', value: 'Final' },
@@ -1022,7 +1022,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'press-count',
-		fixture: 'test/fixtures/PressCount.tsrx',
+		fixture: 'test/fixtures/PressCount.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h1', detail: 1 },
@@ -1032,7 +1032,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'field-text',
-		fixture: 'test/fixtures/FieldText.tsrx',
+		fixture: 'test/fixtures/FieldText.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'focus', host: 'h1' },
@@ -1045,7 +1045,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'text-keys',
-		fixture: 'test/fixtures/TextKeys.tsrx',
+		fixture: 'test/fixtures/TextKeys.tsui',
 		actions: [
 			{ event: 'keydown', host: 'h1', key: 'a' },
 			{ event: 'input', host: 'h1', value: 'a' },
@@ -1068,7 +1068,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// taglist's field: its key, input and paste handlers run as JavaScript, reading the key and the pasted text, and the
 		// Enter they prevent is journalled; a tag's click reads its press count.
 		name: 'script-event-fields',
-		fixture: 'proofs/u41-taglist/App.tsrx',
+		fixture: 'proofs/u41-taglist/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'input', host: 'component-edge:4/h3', value: 'milk' },
@@ -1082,7 +1082,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A press adds document listeners: the moves bubble to them after the element's own handlers, and the lift removes them.
 		name: 'document-listeners',
-		fixture: 'test/fixtures/DocumentListeners.tsrx',
+		fixture: 'test/fixtures/DocumentListeners.tsui',
 		actions: [
 			{ event: 'pointerdown', host: 'h1', pointerId: 1, x: 20, y: 40, time: 1000 },
 			{ event: 'pointermove', host: 'h1', pointerId: 1, x: 20, y: 60, time: 1016 },
@@ -1094,7 +1094,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A DataTransfer built in a handler and kept in a WeakMap keyed by an element, across two presses.
 		name: 'file-store',
-		fixture: 'test/fixtures/FileStore.tsrx',
+		fixture: 'test/fixtures/FileStore.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h2' },
@@ -1104,7 +1104,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A file input's picker opened from a button, the files it chose read in its change handler, then cleared.
 		name: 'file-input',
-		fixture: 'test/fixtures/FileInput.tsrx',
+		fixture: 'test/fixtures/FileInput.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{
@@ -1133,7 +1133,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A submit handler sends the form's FormData, a chosen file and a file made from text, as multipart.
 		name: 'file-upload',
-		fixture: 'test/fixtures/FileUpload.tsrx',
+		fixture: 'test/fixtures/FileUpload.tsui',
 		actions: [
 			{ event: 'input', host: 'h2', value: 'Trip' },
 			{
@@ -1154,7 +1154,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-keys',
-		fixture: 'test/fixtures/ScriptKeys.tsrx',
+		fixture: 'test/fixtures/ScriptKeys.tsui',
 		actions: [
 			{ event: 'input', host: 'h1', value: 'blue' },
 			{ event: 'keydown', host: 'h1', key: 'Enter' },
@@ -1166,7 +1166,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'text-keyup',
-		fixture: 'test/fixtures/TextKeyup.tsrx',
+		fixture: 'test/fixtures/TextKeyup.tsui',
 		actions: [
 			{ event: 'keydown', host: 'h1', key: 'a' },
 			{ event: 'input', host: 'h1', value: 'a' },
@@ -1180,7 +1180,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'commands',
-		fixture: 'test/fixtures/Commands.tsrx',
+		fixture: 'test/fixtures/Commands.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'input', host: 'h1', value: 'hi' },
@@ -1189,7 +1189,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'rows',
-		fixture: 'test/fixtures/Rows.tsrx',
+		fixture: 'test/fixtures/Rows.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h1@a' },
 			{ event: 'activate', host: 'component-edge:0/h1@b' },
@@ -1205,7 +1205,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'values',
-		fixture: 'test/fixtures/Values.tsrx',
+		fixture: 'test/fixtures/Values.tsui',
 		actions: [
 			{ event: 'activate', host: 'h5' },
 			{ event: 'activate', host: 'h5' },
@@ -1213,13 +1213,13 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'clock',
-		fixture: 'test/fixtures/Clock.tsrx',
+		fixture: 'test/fixtures/Clock.tsui',
 		now: 1795046400123,
 		actions: [{ event: 'activate', host: 'h5' }],
 	},
 	{
 		name: 'load-events',
-		fixture: 'test/fixtures/LoadEvents.tsrx',
+		fixture: 'test/fixtures/LoadEvents.tsui',
 		actions: [
 			{ event: 'idle', host: 'h1' },
 			{ event: 'idle', host: 'h1' },
@@ -1235,7 +1235,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A hint superseded by a surface shown from inside it, a hint shown over a surface, an outside press reaching both, Escape.
 		name: 'overlay-hint',
-		fixture: 'proofs/u61-overlay-hint/App.tsrx',
+		fixture: 'proofs/u61-overlay-hint/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'pointerdown', host: 'h7' },
@@ -1254,7 +1254,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'element-proxies',
-		fixture: 'test/fixtures/OptionFocus.tsrx',
+		fixture: 'test/fixtures/OptionFocus.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h2' },
@@ -1266,7 +1266,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'element-proxies-shared',
-		fixture: 'test/fixtures/SharedOptions.tsrx',
+		fixture: 'test/fixtures/SharedOptions.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h0' },
 			{ event: 'activate', host: 'component-edge:0/h0' },
@@ -1277,7 +1277,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A tap on each child of the card, its handler reading the event's elements as proxies.
 		name: 'pointer-elements',
-		fixture: 'proofs/u62-pointer-elements/App.tsrx',
+		fixture: 'proofs/u62-pointer-elements/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'pointerdown', host: 'h3' },
@@ -1292,7 +1292,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A CustomEvent, click() and a PointerEvent dispatched from JavaScript, each raised on its element after the script.
 		name: 'script-events',
-		fixture: 'proofs/u63-script-events/App.tsrx',
+		fixture: 'proofs/u63-script-events/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h11' },
@@ -1303,7 +1303,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A tap's click reports where the touch came up; a click a script raised is untrusted at 0, 0; one no touch made is at 0, 0.
 		name: 'click-fields',
-		fixture: 'proofs/u65-click-fields/App.tsrx',
+		fixture: 'proofs/u65-click-fields/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'pointerdown', host: 'h2', pointerId: 1, x: 40, y: 120, time: 1000 },
@@ -1319,7 +1319,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// First values the build cannot know, taken when the screen opens: from JavaScript, from another seeded cell, and from a
 		// prop that follows state, which the child keeps after the prop moves, as its body ran once.
 		name: 'state-seeds',
-		fixture: 'proofs/u66-state-seeds/App.tsrx',
+		fixture: 'proofs/u66-state-seeds/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h6' },
@@ -1330,7 +1330,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Each row shows its own @if arm, from its own item: a press in one row flips that row's arm alone.
 		name: 'row-arms',
-		fixture: 'proofs/u67-row-arms/App.tsrx',
+		fixture: 'proofs/u67-row-arms/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5@a' },
@@ -1342,7 +1342,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A number field: below min, off its step, text that is no number (submitted empty), above max, then a valid save.
 		name: 'number-fields',
-		fixture: 'proofs/f11-number/App.tsrx',
+		fixture: 'proofs/f11-number/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'input', host: 'h3', value: '3' },
@@ -1363,14 +1363,14 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A @for whose rows are a component gets its list as JavaScript when data cannot run it, once the screen opens.
 		name: 'component-rows',
-		fixture: 'proofs/u68-component-rows/App.tsrx',
+		fixture: 'proofs/u68-component-rows/App.tsui',
 		modules: true,
 		actions: [{ event: 'activate', host: 'h4' }],
 	},
 	{
 		// A component an @if arm shows, and state written in the arm, start over each time the arm shows; one outside keeps its state.
 		name: 'arm-state',
-		fixture: 'proofs/u69-arm-state/App.tsrx',
+		fixture: 'proofs/u69-arm-state/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h0' },
 			{ event: 'activate', host: 'component-edge:1/h0' },
@@ -1385,7 +1385,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A component an @if arm shows takes its first value from its props each time the arm opens.
 		name: 'arm-seed',
-		fixture: 'proofs/u71-arm-seed/App.tsrx',
+		fixture: 'proofs/u71-arm-seed/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h6' },
 			{ event: 'activate', host: 'component-edge:0/h2' },
@@ -1396,7 +1396,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'dismiss-detail',
-		fixture: 'proofs/u60-dismiss-detail/App.tsrx',
+		fixture: 'proofs/u60-dismiss-detail/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h2' },
@@ -1414,7 +1414,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'active-element',
-		fixture: 'proofs/u64-active-element/App.tsrx',
+		fixture: 'proofs/u64-active-element/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h3' },
@@ -1424,7 +1424,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'shared-methods',
-		fixture: 'test/fixtures/SharedMonth.tsrx',
+		fixture: 'test/fixtures/SharedMonth.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h0' },
 			{ event: 'activate', host: 'component-edge:1/h1' },
@@ -1435,7 +1435,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-unset',
-		fixture: 'test/fixtures/UnsetFirst.tsrx',
+		fixture: 'test/fixtures/UnsetFirst.tsui',
 		actions: [
 			{ event: 'activate', host: 'h2' },
 			{ event: 'activate', host: 'h3' },
@@ -1443,7 +1443,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'follows',
-		fixture: 'proofs/u38-follows/App.tsrx',
+		fixture: 'proofs/u38-follows/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -1456,7 +1456,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// numberbox's step buttons: a press steps and starts the hold's clock, the lift stops it; a press the platform takes
 		// for a scroll steps and is cancelled, which stops it too.
 		name: 'press-cancel',
-		fixture: 'proofs/u40-numberbox/App.tsrx',
+		fixture: 'proofs/u40-numberbox/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'pointerdown', host: 'component-edge:4/h5' },
@@ -1470,13 +1470,13 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// qr-code: the svg's viewBox and its path's outline follow the code's value; the engine turns each into numbers.
 		name: 'live-drawing',
-		fixture: 'proofs/u42-qr-code/App.tsrx',
+		fixture: 'proofs/u42-qr-code/App.tsui',
 		modules: true,
 		actions: [{ event: 'activate', host: 'h3' }],
 	},
 	{
 		name: 'element-measure',
-		fixture: 'test/fixtures/TrackMeasure.tsrx',
+		fixture: 'test/fixtures/TrackMeasure.tsui',
 		layout: {
 			h1: { x: 20, y: 40, width: 320, height: 24, direction: 'ltr' },
 			h2: { x: 20, y: 80, width: 320, height: 24, direction: 'rtl' },
@@ -1489,7 +1489,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-clock-errors',
-		fixture: 'test/fixtures/ClockAndErrors.tsrx',
+		fixture: 'test/fixtures/ClockAndErrors.tsui',
 		actions: [
 			{ event: 'activate', host: 'h1' },
 			{ event: 'activate', host: 'h2' },
@@ -1498,7 +1498,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-loop',
-		fixture: 'proofs/j1-loop-local/App.tsrx',
+		fixture: 'proofs/j1-loop-local/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -1508,7 +1508,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-modules',
-		fixture: 'proofs/j2-app-and-library/App.tsrx',
+		fixture: 'proofs/j2-app-and-library/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h4' },
@@ -1519,7 +1519,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-submit',
-		fixture: 'proofs/j42-submit-script/App.tsrx',
+		fixture: 'proofs/j42-submit-script/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h3' },
@@ -1532,7 +1532,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-submit-async',
-		fixture: 'proofs/j41-async-submit-script/App.tsrx',
+		fixture: 'proofs/j41-async-submit-script/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'input', host: 'h3', value: 'Pump house' },
@@ -1546,7 +1546,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'spread-callback',
-		fixture: 'proofs/r117-spread-callback/App.tsrx',
+		fixture: 'proofs/r117-spread-callback/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h0' },
@@ -1556,7 +1556,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'typed-callbacks',
-		fixture: 'proofs/r118-typed-callbacks/App.tsrx',
+		fixture: 'proofs/r118-typed-callbacks/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'component-edge:0/h1' },
@@ -1565,7 +1565,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'select-events',
-		fixture: 'proofs/r119-select-events/App.tsrx',
+		fixture: 'proofs/r119-select-events/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'choose', host: 'h5' },
@@ -1576,7 +1576,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-structured-clone',
-		fixture: 'proofs/j43-structured-clone/App.tsrx',
+		fixture: 'proofs/j43-structured-clone/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h2' },
@@ -1585,7 +1585,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-async',
-		fixture: 'proofs/j3-await-catch/App.tsrx',
+		fixture: 'proofs/j3-await-catch/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -1598,7 +1598,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// A socket opened, a sent message's echo, three messages in one report, a refused socket's error and close, and the
 		// open socket closed going away when the page leaves.
 		name: 'script-websocket',
-		fixture: 'proofs/j65-websocket/App.tsrx',
+		fixture: 'proofs/j65-websocket/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h9' },
@@ -1632,7 +1632,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-network',
-		fixture: 'proofs/j4-timers-fetch/App.tsrx',
+		fixture: 'proofs/j4-timers-fetch/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -1659,7 +1659,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// Pending, the value, a refresh that holds it, a change while pending, a stale answer dropped, a failed refresh beside
 		// the value, a refresh that clears it; the vector's `leave` aborts the request still in flight.
 		name: 'script-async-value',
-		fixture: 'proofs/j11-async-fetch/App.tsrx',
+		fixture: 'proofs/j11-async-fetch/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'timer', timer: 'script:1' },
@@ -1708,7 +1708,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// A @try in an @if arm and one inside it: the inner starts once the outer shows; its failed refresh stays its own;
 		// hidden and shown again, a finished value is kept (the failed one as @catch alone) and a run in flight starts over.
 		name: 'script-async-nested',
-		fixture: 'proofs/j12-async-nested/App.tsrx',
+		fixture: 'proofs/j12-async-nested/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'timer', timer: 'script:1' },
@@ -1746,7 +1746,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A @try per list row: each row waits, answers or fails on its own (the riddle's first answer fails: @catch alone).
 		name: 'script-async-row',
-		fixture: 'proofs/11-async/App.tsrx',
+		fixture: 'proofs/11-async/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -1758,7 +1758,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Rows that start together and settle apart; a new row starts its own; a row that leaves aborts its lookup.
 		name: 'script-async-rows',
-		fixture: 'proofs/j13-async-rows/App.tsrx',
+		fixture: 'proofs/j13-async-rows/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'timer', timer: 'script:1' },
@@ -1792,7 +1792,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// `reset` (an arrow that calls it, and `onClick={reset}`) runs the failed value again with the same key while @catch
 		// stays; a key change while that run waits starts over; a later answer shows the value.
 		name: 'script-async-retry',
-		fixture: 'proofs/j14-async-retry/App.tsrx',
+		fixture: 'proofs/j14-async-retry/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'timer', timer: 'script:1' },
@@ -1815,7 +1815,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-computed',
-		fixture: 'proofs/j5-engine-computed/App.tsrx',
+		fixture: 'proofs/j5-engine-computed/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h4' },
@@ -1824,14 +1824,14 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-render',
-		fixture: 'proofs/j8-render-values/App.tsrx',
+		fixture: 'proofs/j8-render-values/App.tsui',
 		modules: true,
 		actions: [{ event: 'activate', host: 'h4' }],
 	},
 	{
 		// A list in each row of another: inner rows keyed within their outer row, a new outer row with its inner rows.
 		name: 'nested-for',
-		fixture: 'proofs/20-nested-for/App.tsrx',
+		fixture: 'proofs/20-nested-for/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5@Veg' },
@@ -1844,7 +1844,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A GET form on another site: typed text, a hidden field, the action's query and fragment, then the submit.
 		name: 'form-opens',
-		fixture: 'proofs/21-form-opens/App.tsrx',
+		fixture: 'proofs/21-form-opens/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'input', host: 'h4', value: 'phone apps & more ✓' },
@@ -1855,7 +1855,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A select's change: a different option runs it with that option's value, the same one again does not; data and JavaScript.
 		name: 'select-change',
-		fixture: 'proofs/22-select-change/App.tsrx',
+		fixture: 'proofs/22-select-change/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'choose', host: 'h4' },
@@ -1867,7 +1867,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Rows read their index: reversed, a row's number follows its place; dropping the first renumbers the rest.
 		name: 'row-index',
-		fixture: 'proofs/24-row-index/App.tsrx',
+		fixture: 'proofs/24-row-index/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h3' },
@@ -1877,7 +1877,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Rows keyed by position: two rows show the same line, then rows are added, changed and dropped at the end.
 		name: 'for-index-key',
-		fixture: 'proofs/18-for-index-key/App.tsrx',
+		fixture: 'proofs/18-for-index-key/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h3' },
@@ -1889,7 +1889,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A child's props computed by app functions (`reduce`, `charAt`) run in the script and follow the state they read.
 		name: 'script-props',
-		fixture: 'proofs/j17-script-prop/App.tsrx',
+		fixture: 'proofs/j17-script-prop/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h2' },
@@ -1899,13 +1899,13 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'script-render-list',
-		fixture: 'proofs/j9-render-list/App.tsrx',
+		fixture: 'proofs/j9-render-list/App.tsui',
 		modules: true,
 		actions: [{ event: 'activate', host: 'h4' }],
 	},
 	{
 		name: 'script-url',
-		fixture: 'proofs/j52-url/App.tsrx',
+		fixture: 'proofs/j52-url/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h5' },
@@ -1915,20 +1915,20 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	},
 	{
 		name: 'center',
-		fixture: 'proofs/r171-center/App.tsrx',
+		fixture: 'proofs/r171-center/App.tsui',
 		modules: true,
 		actions: [{ event: 'activate', host: 'h4' }],
 	},
 	{
 		// Dashed strokes reach the hosts as even dash lists with their offset.
 		name: 'svg-dashes',
-		fixture: 'proofs/r172-svg-dashes/App.tsrx',
+		fixture: 'proofs/r172-svg-dashes/App.tsui',
 		modules: true,
 		actions: [],
 	},
 	{
 		name: 'details',
-		fixture: 'proofs/r145-details/App.tsrx',
+		fixture: 'proofs/r145-details/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h3' },
@@ -1940,7 +1940,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// The real modal family: trigger, a press inside the dialog, a press on its backdrop, an alert that refuses one, Escape.
 		name: 'overlay',
-		fixture: 'proofs/u20-modal/App.tsrx',
+		fixture: 'proofs/u20-modal/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:1/h1' },
 			{ event: 'pointerdown', host: 'component-edge:4/h4' },
@@ -1962,7 +1962,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// The real popover family: not modal; a press outside, a press on its own trigger, Escape, and its close.
 		name: 'popover',
-		fixture: 'proofs/u21-popover/App.tsrx',
+		fixture: 'proofs/u21-popover/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'component-edge:1/h1' },
 			{ event: 'pointerdown', host: 'component-edge:3/h3' },
@@ -1984,7 +1984,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// conformance/recorded/): a tap on a child of the pad, a drag the pad captures from that child, a press that releases
 		// its capture and moves across elements, a drag a scroll takes, and a second finger.
 		name: 'touch',
-		fixture: 'test/fixtures/Touch.tsrx',
+		fixture: 'test/fixtures/Touch.tsui',
 		actions: [
 			{ event: 'pointerdown', host: 'h3', pointerId: 1, x: 40, y: 120, time: 1000 },
 			{ event: 'pointerup', host: 'h3', pointerId: 1, x: 40, y: 120, time: 1080 },
@@ -2008,7 +2008,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// The same touch fields, read by pointer handlers that run as JavaScript.
 		name: 'touch-script',
-		fixture: 'test/fixtures/TouchScript.tsrx',
+		fixture: 'test/fixtures/TouchScript.tsui',
 		actions: [
 			{ event: 'pointerdown', host: 'h2', pointerId: 1, x: 40, y: 120, time: 1000 },
 			{ event: 'pointermove', host: 'h2', pointerId: 1, x: 52.5, y: 118, time: 1016 },
@@ -2020,7 +2020,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A handle bound inside an @if arm: the element only while the arm is drawn, so not in the press that opens it.
 		name: 'arm-handle',
-		fixture: 'proofs/j44-arm-handle/App.tsrx',
+		fixture: 'proofs/j44-arm-handle/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h5' },
 			{ event: 'activate', host: 'h6' },
@@ -2038,7 +2038,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A readonly text field: submitted, but left out of the checks a submit runs, so its `required` stops nothing.
 		name: 'readonly-field',
-		fixture: 'proofs/j48-readonly-field/App.tsrx',
+		fixture: 'proofs/j48-readonly-field/App.tsui',
 		actions: [
 			{ event: 'activate', host: 'h5' },
 			{ event: 'activate', host: 'h4' },
@@ -2050,7 +2050,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// Live regions whose aria-live and role follow state: the payload carries their politeness as expressions.
 		name: 'live-follows',
-		fixture: 'test/fixtures/LiveFollows.tsrx',
+		fixture: 'test/fixtures/LiveFollows.tsui',
 		actions: [
 			{ event: 'activate', host: 'h3' },
 			{ event: 'activate', host: 'h4' },
@@ -2061,7 +2061,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 	{
 		// A system sheet in an @if arm: open only while the arm is shown, closed with it, open again when it comes back.
 		name: 'sheet-in-arm-shop',
-		fixture: 'proofs/26-sheet-in-arm/App.tsrx',
+		fixture: 'proofs/26-sheet-in-arm/App.tsui',
 		modules: true,
 		actions: [
 			{ event: 'activate', host: 'h3' },
@@ -2076,7 +2076,7 @@ export const CONFORMANCE_CASES: ReadonlyArray<{
 		// Long presses as Chrome on Android raises `contextmenu`: on a row's inner element, it reaches the row then the list;
 		// on the list itself; on an element whose handler runs as JavaScript.
 		name: 'contextmenu',
-		fixture: 'test/fixtures/ContextMenu.tsrx',
+		fixture: 'test/fixtures/ContextMenu.tsui',
 		actions: [
 			{ event: 'contextmenu', host: 'h4@Apple', x: 40, y: 120, time: 900 },
 			{ event: 'contextmenu', host: 'h2', x: 10, y: 5, time: 1500 },

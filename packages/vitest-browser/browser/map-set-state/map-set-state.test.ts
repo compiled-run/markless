@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { AsyncKeyPage } from './async-key-page.tsrx';
-import { KeyedValuesPage } from './keyed-values-page.tsrx';
-import { MapPage } from './map-page.tsrx';
-import { SetPage } from './set-page.tsrx';
+import { AsyncKeyPage } from './async-key-page.tsui';
+import { KeyedValuesPage } from './keyed-values-page.tsui';
+import { MapPage } from './map-page.tsui';
+import { SetPage } from './set-page.tsui';
 
 afterEach(() => cleanup());
 

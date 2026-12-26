@@ -1,0 +1,41 @@
+{
+	"event": "how-it-works-the-big-idea-dusty-bump",
+	"range": [
+		150,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A real robot vacuum (IlseHimschoot's Roomba) knocking into something, motor running: Dusty's turret hitting the sofa frame on each wiggle",
+			"vary": {
+				"pitch": 0.15,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/495547.mp3@14680+330",
+						"freesound/495547.mp3@14680+330",
+						"freesound/495547.mp3@14680+330"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 90
+						}
+					],
+					"env": {
+						"attack": 4,
+						"hold": 200,
+						"decay": 120
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

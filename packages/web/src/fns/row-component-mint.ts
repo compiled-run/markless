@@ -51,8 +51,8 @@ import {
 	PROTOCOL_PAGE_SPACE_ID_PREFIXES,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 	protocolBoundSymbolBase,
-} from '../../../serializer/src/protocol-constants.ts';
-import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol-prop-prefix.ts';
+} from '../../../serializer/src/protocol/constants.ts';
+import { PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP } from '../../../serializer/src/protocol/prop-prefix.ts';
 import type {
 	ElementHandleRegistry,
 	ResumeArmRegistration,
@@ -165,7 +165,7 @@ export type RowComponentMintApi = {
 		repeat: ResumeKeyedRepeatRecord,
 		parent: ResumeDomElement,
 		live: Map<unknown, ResumeRowRoot>,
-		servedItems?: ReadonlyMap<unknown, readonly [unknown, number]>,
+		servedItems?: Map<unknown, readonly [unknown, number, unknown?]>,
 		registerRow?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true) => void,
 	): Awaitable<() => Promise<void>>;
 };
@@ -265,18 +265,15 @@ export function marklessRowComponentMint(
 				if (repeat.rowComponent && rowGraph && rowHost && !renderData) pageSurface(repeat);
 				let wrapperRead: RowSlotReader | undefined;
 				const outer = outerRead(repeat);
-				const renderedFrom = (rowKey: unknown): RenderedFrom | undefined => {
-					const served = servedItems?.get(rowKey);
-					return (
-						rendered.get(rowKey) ??
-						(served && [served[0], served[1], outer && (repeat as NestedRecord).servedOuter])
-					);
-				};
+				// Rows the list took over as it was wired replace what it knew from the last time it was shown.
+				for (const [rowKey, [item, rowIndex]] of servedItems ?? [])
+					rendered.set(rowKey, [item, rowIndex, outer && (repeat as NestedRecord).servedOuter]);
+				servedItems?.clear();
 				const sameOuter = (from: RenderedFrom | undefined) => !outer || sameItem(from?.[2], outer, 0);
 				// A row that shows its index, or the row around it, is stale once that changes, even under the same item.
 				const current = (item: unknown, rowIndex: number) => {
 					const rowKey = rowKeyOf(item, repeat),
-						from = renderedFrom(rowKey);
+						from = rendered.get(rowKey);
 					return (
 						live.has(rowKey) &&
 						sameItem(from?.[0], item, 0) &&
@@ -340,7 +337,7 @@ export function marklessRowComponentMint(
 												if (!liveRow) return wait({ row: placeMintedRow(rowInput, after) });
 												const earlier = uncommitted.get(live)?.rows.get(rowKey);
 												const unregistered = !!earlier && (!earlier.place || earlier.unregistered);
-												const from = uncommitted.get(live)?.kept.get(liveRow)?.from ?? (earlier?.place ? earlier.from : renderedFrom(rowKey));
+												const from = uncommitted.get(live)?.kept.get(liveRow)?.from ?? (earlier?.place ? earlier.from : rendered.get(rowKey));
 												// A row that is one component and only moved changes only the props that read its index: a child with state follows them and keeps it.
 												const moved =
 													!unregistered &&
@@ -1781,7 +1778,7 @@ let valueDecoderPromise:
 	| Promise<typeof import('../../../serializer/src/value-decode-client.ts')>
 	| undefined;
 async function deserializeGraphValue(payload: SerializedGraphPayload): Promise<unknown> {
-	valueDecoderPromise ??= import('../../../serializer/src/value-decode-client-lazy.ts');
+	valueDecoderPromise ??= import('../../../serializer/src/value/decode-client-lazy.ts');
 	return (await valueDecoderPromise).deserializeGraphValueForClient(payload);
 }
 
@@ -1792,7 +1789,8 @@ async function deserializeGraphValue(payload: SerializedGraphPayload): Promise<u
  * carries that child's prefix on every host it declares, and the record's
  * `parentHostNodeId` is the same host spelled in page space. A projected repeat
  * is the exception: its parent host belongs to the CHILD it renders into, and
- * `ownerHostNodeId` is the owner-space host that question has to be asked of.
+ * `ownerHostNodeId` is the owner-space host that question has to be asked of. An
+ * owner whose root is that child has no host at all; the repeat's id still names it.
  */
 function ownerIdPrefix(
 	surface: PrerenderDataSurface,
@@ -1805,7 +1803,7 @@ function ownerIdPrefix(
 		if (hostNodeId.length <= longest.length) continue;
 		if (ownerHost.endsWith(hostNodeId)) longest = hostNodeId;
 	}
-	return longest ? ownerHost.slice(0, -longest.length) : '';
+	return longest ? ownerHost.slice(0, -longest.length) : (instanceScopeModule?.marklessInstancePath(repeat.id) ?? '');
 }
 
 export function parseRowNodes(

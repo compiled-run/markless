@@ -1,0 +1,7 @@
+import Child from './f8-child.tsui';
+
+export function App() @{
+	<section data-f8-parent>
+		<Child initial={2} />
+	</section>
+}

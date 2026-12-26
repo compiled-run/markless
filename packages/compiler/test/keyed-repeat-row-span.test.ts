@@ -16,7 +16,7 @@ import {
  * be stated by the compiler or they cannot be known at all.
  */
 async function viewOf(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	const symbolResolver = planSymbolResolver({ semanticGraph, payloadArena });

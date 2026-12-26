@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ALLOW, ERROR, FOR, WARN } from './overlay.ts';
 
 const page = readFileSync(new URL('../../../pages/tooling/diagnostics.mdx', import.meta.url), 'utf8');
-const toy = readFileSync(new URL('./overlay-figure.tsrx', import.meta.url), 'utf8');
+const toy = readFileSync(new URL('./overlay-figure.tsui', import.meta.url), 'utf8');
 const overlay = readFileSync(new URL('../../../../packages/bundler/src/dev-error/index.ts', import.meta.url), 'utf8');
 
 const list = (header: string, comment = '') => `import { state } from '@markless/core';
@@ -23,7 +23,7 @@ ${comment ? '\t\t\t' + comment + '\n' : ''}			${header}
 `;
 
 async function diagnose(source: string) {
-	const compiled = await compileTsrxModule({ filename: '/app/pages/list.tsrx', moduleId: '/app/pages/list.tsrx', source, buildId: 'figure', resolverId: 'figure', symbols: [] } as never);
+	const compiled = await compileTsrxModule({ filename: '/app/pages/list.tsui', moduleId: '/app/pages/list.tsui', source, buildId: 'figure', resolverId: 'figure', symbols: [] } as never);
 	return collectTsrxModuleDiagnostics(compiled).map((d) => ({ code: d.code, message: d.message, why: d.why, fix: d.suggestions?.[0]?.message, docs: d.docsUrl, suppressed: (d as { suppressed?: boolean }).suppressed === true }));
 }
 
@@ -31,7 +31,7 @@ describe('diagnostics overlay figure', () => {
 	it('shows the error the compiler emits for the list with no key', async () => {
 		const [error] = await diagnose(list(FOR.none));
 		expect(error).toEqual({ code: ERROR.code, message: ERROR.message, why: ERROR.why, fix: ERROR.fix, docs: ERROR.docs, suppressed: false });
-		expect(page).toContain(FOR.keyed);
+		expect(page).toContain(`${ERROR.code}: ${ERROR.message} (${ERROR.location})`);
 	});
 
 	it('builds clean with the key, and warns with an index key', async () => {
@@ -53,6 +53,6 @@ describe('diagnostics overlay figure', () => {
 	});
 
 	it('answers press and keys, speaks each change, and drops animation under reduced motion', () => {
-		for (const hook of ["setKey('keyed')", 'onClick={() => cycleAllow()}', "event.key === 'Escape'", 'aria-live="polite"', 'prefers-reduced-motion: reduce']) expect(toy).toContain(hook);
+		for (const hook of ['onClick={() => setKeyed(true)}', 'onClick={() => setKeyed(false)}', "event.key === '2'", 'aria-live="polite"', 'prefers-reduced-motion: reduce']) expect(toy).toContain(hook);
 	});
 });

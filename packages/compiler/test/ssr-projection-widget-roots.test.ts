@@ -22,7 +22,7 @@ function read(path: string): string {
 	return readFileSync(new URL(path, componentsRoot), 'utf8');
 }
 
-const page = `import { ChecklistRoot, ChecklistSelectAll, ChecklistSelectAllIndicator } from './checklist.tsrx';
+const page = `import { ChecklistRoot, ChecklistSelectAll, ChecklistSelectAllIndicator } from './checklist.tsui';
 
 export default function Page() @{
 	<ChecklistRoot values={['lettuce']} data-testid="root">
@@ -35,21 +35,21 @@ export default function Page() @{
 async function compileFamily() {
 	const [, checkbox, checklist, consumer] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/base/visually-hidden.tsrx',
-			source: read('base/visually-hidden.tsrx'),
-			importSource: '../base/visually-hidden.tsrx',
+			filename: 'src/base/visually-hidden.tsui',
+			source: read('base/visually-hidden.tsui'),
+			importSource: '../base/visually-hidden.tsui',
 		},
 		{
-			filename: 'src/checkbox/checkbox.tsrx',
-			source: read('checkbox/checkbox.tsrx'),
-			importSource: '../checkbox/checkbox.tsrx',
+			filename: 'src/checkbox/checkbox.tsui',
+			source: read('checkbox/checkbox.tsui'),
+			importSource: '../checkbox/checkbox.tsui',
 		},
 		{
-			filename: 'src/checklist/checklist.tsrx',
-			source: read('checklist/checklist.tsrx'),
-			importSource: './checklist.tsrx',
+			filename: 'src/checklist/checklist.tsui',
+			source: read('checklist/checklist.tsui'),
+			importSource: './checklist.tsui',
 		},
-		{ filename: 'src/checklist/page.tsrx', source: page },
+		{ filename: 'src/checklist/page.tsui', source: page },
 	]);
 	return {
 		checkbox: checkbox!.publicRenderModule,
@@ -64,7 +64,7 @@ test('the component that roots a widget family is stamped, and published under t
 	// CheckboxRoot is the checkbox module root, so its SSR function is
 	// `marklessRenderSsr` and it carries the family it roots.
 	expect(checkbox.ssrModuleSource).toContain(
-		'marklessRenderSsr.marklessWidgetRoots = ["shared:src/checkbox/checkbox.tsrx#checkboxState"];',
+		'marklessRenderSsr.marklessWidgetRoots = ["shared:src/checkbox/checkbox.tsui#checkboxState"];',
 	);
 	// `marklessSsrComponentPart(surface, "CheckboxRoot")` answers with the stamped
 	// function rather than the module default, whose `renderSsr` wrapper carries no
@@ -129,7 +129,7 @@ function Root({ size, children }) @{ const b = box(); b.size = size; <div>{child
 function Item() @{ const b = box(); <i>{b.size}</i> }`;
 
 test('a component that hands its children to another of the same file is set up before they render', async () => {
-	const [module] = await compileTsrxModulesWithInterfaces([{ filename: 'src/page.tsrx', source: wrappers }]);
+	const [module] = await compileTsrxModulesWithInterfaces([{ filename: 'src/page.tsui', source: wrappers }]);
 	const source = module!.publicRenderModule.ssrModuleSource ?? '';
 
 	expect(source).toMatch(/await marklessSsrSeedChild\(\w+,undefined,marklessSsrChildProps/);
@@ -145,7 +145,7 @@ test('a component that hands its children to another of the same file is set up 
 test('components that hand their children on run once where no shared state is set', async () => {
 	const [module] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/page.tsrx',
+			filename: 'src/page.tsui',
 			source: `export default function Page() @{ <main><Outer><i>x</i></Outer></main> }
 function Outer({ children }) @{ <section><Inner>{children}</Inner></section> }
 function Inner({ children }) @{ <Plain>{children}</Plain> }

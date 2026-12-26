@@ -12,7 +12,7 @@ type Definition = {
 
 const shapes = [
 	{
-		file: '/w/src/job-queue.tsrx',
+		file: '/w/src/job-queue.tsui',
 		outer: 'JobQueue',
 		group: 'QueueGroup',
 		row: 'QueueRow',
@@ -22,7 +22,7 @@ const shapes = [
 		flag: 'pressed',
 	},
 	{
-		file: '/x/parts/shelf.tsrx',
+		file: '/x/parts/shelf.tsui',
 		outer: 'Shelf',
 		group: 'Stack',
 		row: 'Volume',

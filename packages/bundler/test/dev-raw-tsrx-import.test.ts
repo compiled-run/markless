@@ -20,12 +20,12 @@ const SOURCE =
 	'\tlet count = state(0);\n' +
 	'\t<button onClick={() => count++}>{count}</button>\n}\n';
 
-test('the dev server hands a ?raw import of a .tsrx file its text, not the compiled component', async () => {
+test('the dev server hands a ?raw import of a .tsui file its text, not the compiled component', async () => {
 	const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'markless-dev-raw-')));
 	cleanupRoots.push(fixtureRoot);
 	await mkdir(join(fixtureRoot, 'src'), { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
-	await writeFile(join(fixtureRoot, 'src', 'counter.tsrx'), SOURCE);
+	await writeFile(join(fixtureRoot, 'src', 'counter.tsui'), SOURCE);
 	let server: ViteDevServer | undefined;
 	try {
 		server = await createServer({
@@ -36,7 +36,7 @@ test('the dev server hands a ?raw import of a .tsrx file its text, not the compi
 			resolve: { alias: marklessSourceAliases(root) },
 			server: { middlewareMode: true, ws: false },
 		});
-		for (const id of ['/src/counter.tsrx?raw', '/src/counter.tsrx?import&raw']) {
+		for (const id of ['/src/counter.tsui?raw', '/src/counter.tsui?import&raw']) {
 			const result = await server.environments.client.transformRequest(id);
 			expect(result?.code, id).toBe(`export default ${JSON.stringify(SOURCE)}`);
 		}

@@ -1,0 +1,19 @@
+{
+	"event": "build-elements-mixer-rain",
+	"range": [2500, 4000],
+	"loudness": -14,
+	"takes": [
+		{
+			"take": "a",
+			"says": "Rain on her window, loops: three seconds of a real recording of rain hitting a window pane, crossfaded end to start, quiet under the room; plays while the Rain fader is up",
+			"vary": { "gain": 0 },
+			"layers": [
+				{
+					"files": ["freesound/869851.mp3@1000+3300", "freesound/869851.mp3@20000+3300", "freesound/869851.mp3@40000+3300"],
+					"filters": [{ "type": "highpass", "freq": 200 }]
+				}
+			],
+			"bus": { "tail": -90, "fade": 0, "loop": 300 }
+		}
+	]
+}

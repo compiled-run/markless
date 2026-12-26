@@ -14,7 +14,7 @@ test('sync-policy collector extracts graph and event-field guard policy', () => 
 	}
 }`;
 	const [handler] = parsedNodes(source, 'ArrowFunctionExpression');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
+	const graph = createMutableSemanticGraphArtifact('src/App.tsui');
 	graph.graphBindings.push({
 		id: 'state:menu',
 		name: 'menu',
@@ -46,7 +46,7 @@ test('sync-policy collector extracts graph and event-field guard policy', () => 
 test('sync-policy collector extracts bare unconditional action policy', () => {
 	const source = '(event) => { event.preventDefault(); }';
 	const [handler] = parsedNodes(source, 'ArrowFunctionExpression');
-	const graph = createMutableSemanticGraphArtifact('src/App.tsrx');
+	const graph = createMutableSemanticGraphArtifact('src/App.tsui');
 
 	expect(hasSyncEventPolicyCandidate(handler)).toBe(true);
 	expect(extractSyncPolicy(handler, { graph, source })).toEqual({

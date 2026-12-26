@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import FolderFirstPage from './alpha/scenarios/folder-first.tsrx';
-import RootFirstPage from './beta/scenarios/root-first.tsrx';
+import FolderFirstPage from './alpha/scenarios/folder-first.tsui';
+import RootFirstPage from './beta/scenarios/root-first.tsui';
 
 // A module's identity is its resolved path, not the specifier that reached it. Both
 // pages name one family through its folder barrel and another through a root barrel

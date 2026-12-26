@@ -199,7 +199,7 @@ async function captureBundleSizeTodoMvcBuild() {
 	if (!capturedBundle) throw new Error('bundle-size test captured no generated bundle');
 	const rawBundle = capturedBundle;
 	const bundle = cloneBundle(rawBundle);
-	const filename = resolve(fixtureRoot, 'app.tsrx');
+	const filename = resolve(fixtureRoot, 'app.tsui');
 	const transformed = await transformTsrxModule({
 		filename,
 		moduleId: relative(fixtureRoot!, filename),

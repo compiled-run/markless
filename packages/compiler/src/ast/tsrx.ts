@@ -11,8 +11,8 @@ import type {
 	Node,
 	Program,
 	ProgramStatement,
-} from 'yuku';
-import type { JSXCodeBlock, JSXStyleElement } from '@tsrx/yuku';
+} from '@markless/yuku/yuku';
+import type { JSXCodeBlock, JSXStyleElement } from '@markless/yuku';
 import {
 	getIdentifierName,
 	isFunctionExpressionNode,
@@ -23,10 +23,10 @@ export type ElementNode = JSXElement | JSXStyleElement;
 /** A static name, or the `{expr}` of a dynamic tag. */
 export type ElementTagNode = JSXElementName | JSXExpressionContainer;
 
-/** A field Yuku types by JavaScript's grammar, as any node: TSRX puts its own there too, such as a function's `@{ }` body. */
+/** A field Yuku types by JavaScript's grammar, as any node: TSUI puts its own there too, such as a function's `@{ }` body. */
 export const tsrxNode = (node: Node): Node => node;
 
-/** The module an import names, or null for the TSRX submodule of `import { load } from server`. */
+/** The module an import names, or null for the TSUI submodule of `import { load } from server`. */
 export function importedModule(statement: ImportDeclaration): string | null {
 	const source = tsrxNode(statement.source);
 	return source.type === 'Literal' && typeof source.value === 'string' ? source.value : null;
@@ -46,10 +46,10 @@ export function codeBlockOf(fn: FunctionNode): JSXCodeBlock | null {
 	return body?.type === 'JSXCodeBlock' ? body : null;
 }
 
-// Host decision (TSRX defers component recognition to the host): Markless
+// Host decision (TSUI defers component recognition to the host): Markless
 // treats these module statements as components — function declarations, and
 // const/let declarations whose initializer is an arrow or function expression
-// with a TSRX @{...} body. The name comes from the declaration or declarator.
+// with a TSUI @{...} body. The name comes from the declaration or declarator.
 export function getComponentFunction(node: Node): ComponentFunction | null {
 	const declaration =
 		node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration'
@@ -65,7 +65,7 @@ export function getComponentFunction(node: Node): ComponentFunction | null {
 		const [declarator] = declaration.declarations;
 		const name = getIdentifierName(declarator?.id);
 		const init = declarator?.init;
-		// Only TSRX-producing bodies count; plain helper arrows stay helpers.
+		// Only TSUI-producing bodies count; plain helper arrows stay helpers.
 		return name && isFunctionExpressionNode(init) && codeBlockOf(init)
 			? { node: init, name }
 			: null;

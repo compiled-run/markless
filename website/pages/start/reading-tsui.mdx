@@ -1,0 +1,1479 @@
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import PrintoutAnatomy from '../../components/figures/reading/printout-anatomy.tsui';
+import StencilAnatomy from '../../components/figures/stencil/stencil-anatomy.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+# Reading a .tsui file
+
+<PageMeta time="5 min" assumes="nothing" />
+
+<Subtitle text="TSUI is TypeScript with user interface elements. A .tsui file is made of two things: values and instructions." terms="values instructions" />
+
+```tsui title="guest-list.tsui"
+import { state } from '@markless/core';
+
+export default function GuestList() @{
+	let guests = state(['Ada', 'Grace']);
+
+	<h2>{guests.length} going</h2>
+}
+```
+
+`{ }` holds a **value**: `{guests.length}` becomes `2`. `@{ }` holds **instructions**: some lines of setup, then the element to show.
+
+## Point at a line
+
+Hover any line of this file, or tap it. It shows whether the line is a value or an instruction, and what it puts on the page.
+
+<PrintoutAnatomy />
+
+## `{ }` holds a value
+
+A value is an *expression*: anything that produces a result. Whatever fits after `let x =` is one. Each pair of braces holds one.
+
+Whatever you write between the braces, the page shows its result. Step through four of them:
+
+<StencilAnatomy motion="fan" />
+
+### Text, attributes and handlers
+
+Braces go in three places: in text, in an attribute, and as a handler. All three below use one number, `cool`.
+
+Pump. Every push changes `cool`, so the words and the balloon change together.
+
+<Code bleed resultSize={46} lines={25} steps={[{ label: 'Push the pump handle down, again and again, until the balloon is full. `cool` counts the air.', shows: 'Deal with it.' }, { label: "Change `'Deal with it.'` to `'Too cool.'`, then fill the balloon again.", source: 'Too cool.' }]}>
+```tsui title="capybara.tsui"
+import { state } from '@markless/core';
+import { pump } from './pump.ts';
+
+export default function Capybara() @{
+	let cool = state(0);
+	function push(event: Event) {
+		cool = pump(event, cool);
+	}
+
+	<div
+		class="pumping"
+		style={'--cool:' + cool}
+		onPointerMove={push}
+		onClick={push}
+	>
+		<p>
+			{cool < 100 ? cool + '% cool'
+				: 'Deal with it.'}
+		</p>
+		<div class="capybara" />
+		<button aria-label="Pump" />
+		<button aria-label="Valve" />
+	</div>
+}
+```
+```ts title="pump.ts"
+type Grip = {
+	top: number;
+	depth: number;
+	air: number;
+	over: boolean;
+	last: number;
+};
+
+const grips = new WeakMap<Element, Grip>();
+const LONG = 28;
+const SHORT = 8;
+
+// How cool is it after this? Takes the old
+// number, gives back the new one.
+export function pump(event: Event, cool: number) {
+	const { currentTarget: scene, target } = event;
+	if (!(event instanceof MouseEvent)) return cool;
+	if (!(scene instanceof HTMLElement))
+		return cool;
+	if (!(target instanceof Element)) return cool;
+
+	const button = target.closest('button');
+	if (!button) return cool;
+	const valve = button.ariaLabel === 'Valve';
+	if (event.type === 'click') {
+		return valve
+			? letOut(scene, cool)
+			: finish(event, scene, button, cool);
+	}
+	const pressed = event.buttons === 1;
+	if (valve || !pressed) return cool;
+	return push(event, scene, button, cool);
+}
+
+// Every bit the handle goes down is air. Pull it
+// up without letting go and push again.
+function push(
+	event: MouseEvent,
+	scene: HTMLElement,
+	button: HTMLElement,
+	cool: number,
+) {
+	let grip = grips.get(button);
+	if (!grip || grip.over) {
+		const top = event.clientY - event.movementY;
+		grip = {
+			top,
+			depth: 0,
+			air: cool,
+			over: false,
+			last: 0,
+		};
+		grips.set(button, grip);
+		scene.classList.remove('hiss', 'off');
+		hold(event, button, grip);
+	}
+
+	// The handle travels 78 of the pump's 250.
+	const reach = button.offsetHeight * 0.312;
+	const y = event.clientY;
+	grip.top = Math.min(grip.top, y);
+	grip.top = Math.max(grip.top, y - reach);
+	const depth = y - grip.top;
+	const down = depth - grip.depth;
+	grip.depth = depth;
+	grip.last = event.timeStamp;
+
+	button.classList.remove('stroke');
+	if (down > 0) grip.air += down / reach * LONG;
+	grip.air = Math.min(100, grip.air);
+	if (down)
+		button.classList.toggle('down', down > 0);
+	button.style.setProperty(
+		'--push', `${depth}px`,
+	);
+	return Math.round(grip.air);
+}
+
+function hold(
+	event: MouseEvent,
+	button: HTMLElement,
+	grip: Grip,
+) {
+	const end = (time: number) => {
+		grip.over = true;
+		grip.last = time;
+		rise(button);
+	};
+	if (!(event instanceof PointerEvent)) return;
+	// A quick flick can be over already.
+	if (!button.matches(':active')) {
+		setTimeout(() => end(grip.last), 150);
+		return;
+	}
+	button.setPointerCapture(event.pointerId);
+	button.classList.add('held');
+	button.onlostpointercapture = (lost) =>
+		end(lost.timeStamp);
+}
+
+// Let go and the handle springs back up.
+function rise(button: HTMLElement) {
+	button.onlostpointercapture = null;
+	button.classList.remove('held', 'down');
+	button.style.removeProperty('--push');
+}
+
+// The click that ends a push adds nothing. A tap
+// is a short push, a key is a long one.
+function finish(
+	event: MouseEvent,
+	scene: HTMLElement,
+	button: HTMLElement,
+	cool: number,
+) {
+	const last = grips.get(button)?.last ?? -1000;
+	const tail = event.timeStamp - last < 100;
+	if (tail && event.detail > 0) return cool;
+
+	scene.classList.remove('hiss', 'off');
+	replay(button, 'stroke');
+	const air = event.detail ? SHORT : LONG;
+	return Math.min(100, cool + air);
+}
+
+function letOut(
+	scene: HTMLElement,
+	cool: number,
+) {
+	if (cool === 0) return 0;
+	scene.classList.toggle('off', cool === 100);
+	replay(scene, 'hiss');
+	return 0;
+}
+
+function replay(
+	element: HTMLElement,
+	name: string,
+) {
+	element.classList.remove(name);
+	void element.offsetWidth;
+	element.classList.add(name);
+}
+```
+```css title="style.css"
+/* The scene is 440 units wide; --u is one. */
+.pumping {
+	--second: 1s;
+	--u: calc(100cqw / 440);
+	--spring: linear(
+		0, 0.32 9%, 0.86 20%, 1.13 30%, 1.16 36%,
+		1.03 50%, 0.96 60%, 0.99 74%, 1.01 84%, 1
+	);
+	container-type: inline-size;
+	isolation: isolate;
+	position: relative;
+	width: 97%;
+	max-width: 34rem;
+	margin: 0 0 0.8rem 50%;
+	translate: -50%;
+	font-family: 'Shantell Sans', sans-serif;
+	text-align: center;
+	user-select: none;
+}
+
+.pumping p {
+	margin: 1.1rem 0 0;
+	font-size: 1.75rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.capybara {
+	aspect-ratio: 440 / 566;
+	background: url(
+		/examples/ink/reading-tsui-value-2-body.svg
+	) calc(132 * var(--u)) 100% / 76.36% no-repeat;
+}
+
+/* Ten drawn heads: 0 to 5 while it waits, 6 to 9
+   when the glasses land. */
+.capybara::before {
+	content: '';
+	position: absolute;
+	bottom: calc(86.2 * var(--u));
+	left: calc(176.8 * var(--u));
+	width: calc(246.4 * var(--u));
+	aspect-ratio: 220 / 184;
+	--head: min(5, round(up, var(--cool) / 20, 1));
+	background: url(
+		/examples/ink/reading-tsui-cool-2-head.svg
+	) calc(var(--head) * 100% / 9) 0 / 1000% 100%;
+}
+
+/* The glasses hang under the balloon, behind its
+   head, and go up with it. */
+.capybara::after {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	bottom: calc(189.3 * var(--u));
+	left: calc(207 * var(--u));
+	width: calc(186 * var(--u));
+	aspect-ratio: 166 / 48;
+	background: url(
+		/examples/ink/reading-tsui-value-2-glasses.svg
+	) center / contain no-repeat;
+	translate: 0 calc(
+		(29 - 1.54 * var(--cool)) * var(--u)
+	);
+	rotate: calc(-9deg + 0.05deg * var(--cool));
+	transition:
+		translate calc(0.45 * var(--second))
+			var(--spring),
+		rotate calc(0.45 * var(--second))
+			var(--spring);
+}
+
+/* Four balloons, limp to full, on a hose. */
+.pumping::before {
+	content: '';
+	position: absolute;
+	z-index: -2;
+	bottom: calc(65 * var(--u));
+	left: calc(225 * var(--u));
+	width: calc(150 * var(--u));
+	aspect-ratio: 120 / 260;
+	--full: round(up, var(--cool) / 34, 1);
+	background:
+		url(
+		/examples/ink/reading-tsui-cool-2-balloon.svg
+		) calc(var(--full) * 100% / 3) 0 / 400% auto
+		no-repeat,
+		url(
+			/examples/ink/reading-tsui-cool-2-hose.svg
+		) 50% 100% / auto 48% no-repeat;
+	transform-origin: 50% 51%;
+	translate:
+		0 calc(-1.5 * var(--cool) * var(--u));
+	scale: calc(1 + 0.0012 * var(--cool));
+	transition:
+		translate calc(0.45 * var(--second))
+			var(--spring),
+		scale calc(0.45 * var(--second))
+			var(--spring);
+}
+
+.pumping::after {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	bottom: calc(18 * var(--u));
+	left: calc(128 * var(--u));
+	width: calc(96 * var(--u));
+	aspect-ratio: 96 / 60;
+	background: url(
+		/examples/ink/reading-tsui-cool-2-floor.svg
+	) center / contain no-repeat;
+	transform-origin: 50% 65%;
+	transition: scale calc(0.2 * var(--second));
+}
+
+/* The hose bulges while air goes through. */
+.pumping:has(.down)::after {
+	scale: 1 1.35;
+}
+
+/* :where() lets each button's own rules win. */
+:where(.pumping button) {
+	position: absolute;
+	padding: 0;
+	border: 0;
+	background: none;
+	touch-action: none;
+	-webkit-touch-callout: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.pumping button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-offset: 2px;
+}
+
+[aria-label='Pump'] {
+	bottom: 0;
+	left: 0;
+	width: calc(156 * var(--u));
+	aspect-ratio: 104 / 250;
+	cursor: grab;
+}
+
+[aria-label='Pump']::before,
+[aria-label='Pump']::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url(
+		/examples/ink/reading-tsui-cool-2-barrel.svg
+	) center / contain no-repeat;
+}
+
+[aria-label='Pump']::before {
+	background-image: url(
+		/examples/ink/reading-tsui-cool-2-handle.svg
+	);
+	translate: 0 var(--push, 0px);
+	transition:
+		translate calc(0.4 * var(--second))
+		var(--spring);
+}
+
+[aria-label='Pump'].held {
+	cursor: grabbing;
+}
+
+[aria-label='Pump'].held::before {
+	transition: none;
+}
+
+/* A tap or a key: down and up by itself. */
+.stroke::before {
+	animation:
+		pump-stroke calc(0.42 * var(--second))
+		ease-in-out;
+}
+
+@keyframes pump-stroke {
+	45% { translate: 0 calc(90 * var(--u)); }
+}
+
+[aria-label='Valve'] {
+	bottom: calc(10 * var(--u));
+	left: calc(144 * var(--u));
+	width: calc(68 * var(--u));
+	aspect-ratio: 1;
+	background: url(
+		/examples/ink/reading-tsui-cool-2-valve.svg
+	) center / contain no-repeat;
+	cursor: pointer;
+}
+
+[aria-label='Valve']::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url(
+		/examples/ink/reading-tsui-cool-2-wing.svg
+	) center / contain no-repeat;
+	transform-origin: 50% 43%;
+	transition:
+		rotate calc(0.35 * var(--second))
+		var(--spring);
+}
+
+[aria-label='Valve']:active::before {
+	rotate: 80deg;
+}
+
+/* Full: over the head and onto its nose. */
+.pumping[style*='100'] .capybara::before {
+	--head: 9;
+	animation:
+		pump-chin-up calc(1.5 * var(--second))
+		step-end;
+}
+
+.pumping[style*='100'] .capybara::after {
+	z-index: 1;
+	translate: 0;
+	rotate: 0deg;
+	transition: none;
+	animation:
+		pump-flop calc(0.62 * var(--second)),
+		pump-ride calc(1.5 * var(--second)) step-end;
+}
+
+@keyframes pump-flop {
+	0% {
+		z-index: -1;
+		translate: 0 calc(-125 * var(--u));
+		rotate: -4deg;
+		animation-timing-function: ease-out;
+	}
+	45% {
+		z-index: -1;
+		translate: 0 calc(-190 * var(--u));
+		rotate: 14deg;
+		animation-timing-function: ease-in;
+	}
+	46% { z-index: 1; }
+	100% {
+		z-index: 1;
+		translate: 0;
+		rotate: 0deg;
+	}
+}
+
+@keyframes pump-chin-up {
+	0% { --head: 5; }
+	41% { --head: 6; }
+	56% { --head: 0; }
+	63% { --head: 7; }
+	70% { --head: 9; }
+	77% { --head: 8; }
+	92% { --head: 9; }
+}
+
+@keyframes pump-ride {
+	0% {
+		transform: translateY(calc(9 * var(--u)));
+	}
+	41% {
+		transform: translateY(calc(12 * var(--u)));
+	}
+	56% {
+		transform: translateY(calc(9 * var(--u)));
+	}
+	63% {
+		transform: translateY(calc(6 * var(--u)));
+	}
+	70% { transform: translateY(0); }
+	77% {
+		transform: translateY(calc(-2 * var(--u)));
+	}
+	92% { transform: translateY(0); }
+}
+
+/* The valve is open: the balloon flaps down. */
+.hiss::before {
+	transition-duration: calc(1.1 * var(--second));
+	transition-timing-function: ease-in;
+	animation:
+		pump-flap calc(0.16 * var(--second)) 7
+		alternate ease-in-out;
+}
+
+@keyframes pump-flap {
+	from { rotate: -13deg; }
+	to { rotate: 13deg; }
+}
+
+.off .capybara::after {
+	animation:
+		pump-fly-off calc(0.7 * var(--second));
+}
+
+@keyframes pump-fly-off {
+	0% {
+		z-index: 1;
+		translate: 0;
+		rotate: 0deg;
+		animation-timing-function: ease-out;
+	}
+	55% {
+		z-index: 1;
+		translate: 0 calc(-165 * var(--u));
+		rotate: -22deg;
+		animation-timing-function: ease-in;
+	}
+	56% { z-index: -1; }
+	100% { z-index: -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pumping { --second: 0s; }
+}
+```
+</Code>
+
+## `@{ }` holds instructions, run top to bottom
+
+An instruction is a *statement*: a line that does something. It makes a variable, defines a function, or decides what to show.
+
+The setup lines come first and the element comes last.
+
+Below, a second `@{ }` takes your last three steps, joins them up, then looks for a move with that name.
+
+Dance the moves on the chart. Step on any arrow to start.
+
+<Code bleed resultSize={44} lines={28} steps={[{ label: 'Dance the top move on the chart: step on ←, ←, ↑ as each arrow lands on the line, or press those keys. The inner `@{ }` takes the last three steps, joins them up, then looks for a name.', shows: 'The Broken Umbrella' }, { label: "Put a move of your own on the chart: in `moves.ts`, add `'←↓→': 'The Crab',` under the last one. Then dance it.", source: "'←↓→'" }, { label: 'Try breaking it: after `</section>`, add `<p>Phew!</p>`. Two elements at the end stop the build.', fails: 'MARKLESS_BLOCK_SIBLING_NODES' }, { label: 'Fix it: wrap both in `<>` and `</>`.', source: '</>' }]}>
+```tsui title="dance-mat.tsui"
+import { state } from '@markless/core';
+import { hit } from './hit.ts';
+import { moves } from './moves.ts';
+
+export default function DanceMat() @{
+	let steps = state<string[]>([]);
+
+	function step(event: Event) {
+		steps.push(...hit(event));
+	}
+
+	<section class="mat" onKeyDown={step}>
+		@{
+			const recent = steps.slice(-3);
+			const combo = recent.join('');
+			const move = moves[combo];
+
+			<p data-steps={combo}>
+				{move ?? 'Nothing yet'}</p>
+		}
+		<button onClick={step}>↑</button>
+		<button onClick={step}>←</button>
+		<button onClick={step}>→</button>
+		<button onClick={step}>↓</button>
+	</section>
+}
+```
+```ts title="hit.ts"
+import { moves } from './moves.ts';
+
+type Note = {
+	arrow: string;
+	beat: number;
+	bar: number;
+	drawn: HTMLElement;
+	small: HTMLElement;
+	result: '' | 'hit' | 'miss';
+};
+type Round = {
+	start: number;
+	notes: Note[];
+	rows: HTMLElement[];
+};
+
+const BEAT = 640;
+const EASY = 250;
+const MISS = '✗';
+const rounds = new WeakMap<Element, Round>();
+const pressed = new WeakMap<Element, number>();
+
+const keys: Record<string, string> = {
+	ArrowUp: '↑',
+	ArrowLeft: '←',
+	ArrowRight: '→',
+	ArrowDown: '↓',
+};
+
+// What this step adds to the list: an arrow that
+// was hit, a cross for a missed one, or nothing.
+export function hit(event: Event): string[] {
+	const mat = matOf(event);
+	const arrow = arrowOf(event);
+	if (!mat || !arrow) return [];
+	// A click counts from when the finger landed.
+	const down = pressed.get(mat);
+	pressed.delete(mat);
+	const early = event.type === 'click' && down;
+	const time = early ? down : event.timeStamp;
+	if (!early) stand(mat, arrow);
+
+	const round = rounds.get(mat);
+	if (!round) {
+		begin(mat);
+		return ['', '', ''];
+	}
+
+	const now = time - round.start;
+	const added: string[] = [];
+	for (const note of round.notes) {
+		if (note.result === 'hit') continue;
+		if (note.drawn.dataset.counted) continue;
+		const late = now - note.beat * BEAT;
+		if (late < -EASY) break;
+
+		const near = late <= EASY && !note.result;
+		const good = near && note.arrow === arrow;
+		if (near) settle(mat, round, note, good);
+		note.drawn.dataset.counted = 'yes';
+		// A move's first step clears the last move.
+		if (note.beat % 4 === 3) added.push('', '');
+		added.push(good ? arrow : MISS);
+		if (near) break;
+	}
+	return added;
+}
+
+function matOf(event: Event) {
+	const { currentTarget: at } = event;
+	if (!(at instanceof HTMLElement)) return null;
+	return at.closest<HTMLElement>('.mat');
+}
+
+function arrowOf(event: Event) {
+	const { target } = event;
+	const button = target instanceof Element
+		? target.closest('button') : null;
+	if (!(event instanceof KeyboardEvent))
+		return button?.textContent;
+
+	const press =
+		['Enter', ' '].includes(event.key);
+	const arrow = press ? button?.textContent
+		: keys[event.key];
+	if (arrow) event.preventDefault();
+	return event.repeat ? '' : arrow;
+}
+
+// The bird goes to stand on this arrow.
+function stand(mat: HTMLElement, arrow: string) {
+	mat.dataset.from = mat.dataset.foot ?? '';
+	mat.dataset.foot = arrow;
+	mat.dataset.act = 'step';
+	mat.toggleAttribute('data-beat');
+}
+
+// The first step starts the drums and the arrows.
+function begin(mat: HTMLElement) {
+	const names = Object.entries(moves)
+		.filter(([arrows]) => arrows).slice(-4);
+	const chart = add(mat, 'div', 'chart');
+	const lanes = add(mat, 'div', 'lanes');
+	const notes: Note[] = [];
+	const rows = names.map((
+		[arrows, name], bar,
+	) => {
+		const row = add(chart, 'div', 'row');
+		add(row, 'b', '');
+		[...arrows].forEach((arrow, i) => {
+			const beat = 3 + bar * 4 + i;
+			const drawn = add(lanes, 'i', '');
+			const small = add(row, 'i', '');
+			drawn.dataset.arrow = arrow;
+			small.dataset.arrow = arrow;
+			drawn.style.setProperty('--at', `${beat}`);
+			notes.push({
+				arrow, beat, bar,
+				drawn, small, result: '',
+			});
+		});
+		add(row, 'span', '').textContent = name;
+		return row;
+	});
+	rows[0]?.classList.add('now');
+	const end = 4 * rows.length + 3;
+	mat.style.setProperty('--end', `${end}`);
+
+	const start = performance.now();
+	const round: Round = { start, notes, rows };
+	rounds.set(mat, round);
+	mat.classList.remove('won', 'lost');
+	mat.classList.add('playing');
+	mat.onpointerdown = (event) => {
+		const arrow = arrowOf(event);
+		if (!arrow) return;
+		pressed.set(mat, event.timeStamp);
+		stand(mat, arrow);
+	};
+
+	// An arrow at the end of its fall was missed.
+	// When the lanes stop, the round is over.
+	lanes.onanimationend = ({
+		target, animationName,
+	}) => {
+		const note = notes.find(
+			(n) => n.drawn === target);
+		if (note && animationName === 'mat-fall')
+			settle(mat, round, note, false);
+		if (animationName !== 'mat-round') return;
+		const won = notes.every(
+			(n) => n.result === 'hit');
+		mat.classList.remove('playing');
+		mat.classList.add(won ? 'won' : 'lost');
+		rounds.delete(mat);
+	};
+}
+
+// A new part of the scene replaces the old one.
+function add(
+	parent: HTMLElement,
+	tag: string,
+	name: string,
+) {
+	if (name && name !== 'row')
+		parent.querySelector(`.${name}`)?.remove();
+	const part = document.createElement(tag);
+	part.className = name;
+	parent.append(part);
+	return part;
+}
+
+function settle(
+	mat: HTMLElement,
+	round: Round,
+	note: Note,
+	good: boolean,
+) {
+	note.result = good ? 'hit' : 'miss';
+	note.drawn.className = note.result;
+	if (!good) {
+		mat.dataset.foot = '';
+		mat.dataset.act = 'fall';
+		mat.toggleAttribute('data-beat');
+	}
+
+	// Light the arrow on the chart, and the lamp
+	// when the whole move had no miss.
+	const row = round.rows[note.bar]!;
+	const move = round.notes.filter(
+		(other) => other.bar === note.bar);
+	if (good) note.small.className = 'on';
+	else row.classList.add('broken');
+	if (move.every((n) => n.result === 'hit')) {
+		row.classList.add('lit');
+		mat.dataset.act = 'leap';
+		mat.dataset.pose = `${note.bar}`;
+	}
+	if (note === move.at(-1)) {
+		row.classList.remove('now');
+		round.rows[note.bar + 1]
+			?.classList.add('now');
+	}
+}
+```
+```ts title="moves.ts"
+// The chart on the wall. A round dances it from
+// top to bottom.
+export const moves: Record<string, string> = {
+	'': 'Dance!',
+	'←←↑': 'The Broken Umbrella',
+	'←→←': 'Wet Sock Shuffle',
+	'→→→': 'Wrong Bus',
+};
+```
+```css title="style.css"
+/* The scene is 240 units wide; --u is one. */
+.mat {
+	--u: calc(100cqw / 240);
+	--beat: 640ms;
+	--second: 1s;
+	container-type: inline-size;
+	isolation: isolate;
+	position: relative;
+	box-sizing: border-box;
+	width: 97%;
+	max-width: 27rem;
+	margin: 0 auto 0.6rem;
+	border-top: 0.7rem solid transparent;
+	color: var(--ink);
+	font-family: 'Shantell Sans', sans-serif;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* Under the lanes: the last three steps, then the
+   words. Both always in the same place. */
+.mat p {
+	position: relative;
+	z-index: 3;
+	box-sizing: border-box;
+	height: calc(456 * var(--u));
+	margin: 0;
+	padding-top: calc(170 * var(--u));
+	font-weight: 700;
+	font-size: calc(16.5 * var(--u));
+	line-height: calc(20 * var(--u));
+	white-space: nowrap;
+	text-align: center;
+	pointer-events: none;
+}
+
+.mat p::before {
+	content: attr(data-steps);
+	position: absolute;
+	top: calc(151 * var(--u));
+	left: 0;
+	width: 100%;
+	font-family: system-ui, sans-serif;
+	letter-spacing: 0.3em;
+	text-indent: 0.3em;
+}
+
+/* The round is lost: say so in the same place. */
+.mat.lost p { color: transparent; }
+
+.mat.lost p::before { color: var(--ink); }
+
+.mat.lost p::after {
+	content: 'Out of step!';
+	position: absolute;
+	top: calc(170 * var(--u));
+	left: 0;
+	width: 100%;
+	color: var(--ink);
+}
+
+/* The wall chart, and beside it four empty arrows
+   with the first one waiting above. */
+.mat::before,
+:where(.mat) .chart {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: calc(122 * var(--u));
+	height: calc(148 * var(--u));
+	font-weight: 600;
+	font-size: calc(7.5 * var(--u));
+	line-height: calc(34 * var(--u));
+	color: #2d2a24;
+}
+
+.mat::before {
+	content:
+		'The Broken Umbrella\A Wet Sock Shuffle\A '
+		'Wrong Bus';
+	box-sizing: border-box;
+	width: 100%;
+	padding: calc(13.5 * var(--u)) 0 0
+		calc(125 * var(--u));
+	white-space: pre;
+	background:
+		url(
+		/examples/ink/reading-tsui-mat-2-chart.svg
+		)
+			100% 0 / calc(122 * var(--u)) 100%,
+		url(/examples/ink/reading-tsui-mat-2-line.svg)
+			calc(3 * var(--u)) calc(116 * var(--u)) /
+			calc(112 * var(--u)) auto,
+		url(/examples/ink/reading-tsui-mat-2-rest.svg)
+			calc(3 * var(--u)) 0 /
+			calc(112 * var(--u)) auto;
+	background-repeat: no-repeat;
+}
+
+.mat.playing::before {
+	background-size:
+		calc(122 * var(--u)) 100%,
+		calc(112 * var(--u)) auto,
+		0 0;
+}
+
+/* In a round the rows come from moves.ts. */
+.mat:has(.chart)::before { color: transparent; }
+
+:where(.mat) .row {
+	position: absolute;
+	top: calc(4.5 * var(--u));
+	left: calc(4 * var(--u));
+	width: calc(114 * var(--u));
+	height: calc(34 * var(--u));
+	border-radius: calc(4 * var(--u));
+}
+
+:where(.mat) .row:nth-child(2) {
+	top: calc(38.5 * var(--u));
+}
+:where(.mat) .row:nth-child(3) {
+	top: calc(72.5 * var(--u));
+}
+:where(.mat) .row:nth-child(4) {
+	top: calc(106.5 * var(--u));
+}
+
+:where(.mat) .row span {
+	position: absolute;
+	top: calc(9 * var(--u));
+	left: calc(3 * var(--u));
+	white-space: nowrap;
+}
+
+/* The move being danced now. */
+:where(.mat) .now::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: #ffe27a;
+	outline: calc(1.4 * var(--u)) solid #ee7f9f;
+	mix-blend-mode: multiply;
+}
+
+:where(.mat) .row i {
+	--i: 0;
+	position: absolute;
+	top: calc(2 * var(--u));
+	left: calc((1 + 13.5 * var(--i)) * var(--u));
+	width: calc(14.4 * var(--u));
+	opacity: 0;
+}
+
+:where(.mat) .row i:nth-of-type(2) { --i: 1; }
+:where(.mat) .row i:nth-of-type(3) { --i: 2; }
+:where(.mat) .row:nth-child(4) i {
+	opacity: 0.35;
+}
+
+:where(.mat) .row i.on.on {
+	opacity: 1;
+	animation:
+		mat-glow calc(0.4 * var(--second))
+		var(--spring);
+}
+
+:where(.mat) .row b,
+:where(.mat) .row b::before {
+	position: absolute;
+	top: calc(0.2 * var(--u));
+	left: calc(41.4 * var(--u));
+	width: calc(18.7 * var(--u));
+	aspect-ratio: 1;
+	background: url(
+		/examples/ink/reading-tsui-mat-2-lamps.svg
+	) 0 0 / 300% 100%;
+}
+
+:where(.mat) .lit b {
+	background-position-x: 50%;
+	animation:
+		mat-glow calc(0.5 * var(--second))
+		var(--spring);
+}
+
+:where(.mat) .broken b {
+	background-position-x: 100%;
+}
+
+@keyframes mat-glow {
+	from { scale: 0.4; }
+}
+
+:where(.mat) .lanes {
+	position: absolute;
+	top: 0;
+	left: calc(3 * var(--u));
+	width: calc(112 * var(--u));
+	height: calc(146 * var(--u));
+	pointer-events: none;
+	animation: mat-round
+		calc((var(--end) + 0.2) * var(--beat));
+}
+
+@keyframes mat-round {
+	to { visibility: visible; }
+}
+
+:where(.mat) .lanes i,
+:where(.mat) .row i {
+	--lane: 0;
+	aspect-ratio: 1;
+	background: url(
+		/examples/ink/reading-tsui-mat-2-notes.svg
+	) calc(var(--lane) * 100% / 3) 0 / 400% 200%;
+}
+
+.mat [data-arrow='↑'] { --lane: 1; }
+.mat [data-arrow='↓'] { --lane: 2; }
+.mat [data-arrow='→'] { --lane: 3; }
+
+:where(.mat) .lanes i {
+	position: absolute;
+	top: calc(116 * var(--u));
+	left: calc(28 * var(--lane) * var(--u));
+	width: calc(28 * var(--u));
+	animation: mat-fall linear both
+		calc((var(--at) + 0.5) * var(--beat));
+}
+
+/* 36 units for every beat. Each appears whole. */
+@keyframes mat-fall {
+	from {
+		translate: 0 calc(var(--at) * -36 * var(--u));
+	}
+	to { translate: 0 calc(18 * var(--u)); }
+}
+
+:where(.mat) .lanes i::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: inherit;
+	animation:
+		mat-appear calc(0.25 * var(--second)) both
+		calc((var(--at) - 3.15) * var(--beat));
+}
+
+:where(.mat) .lanes i { background-size: 0 0; }
+:where(.mat) .lanes i::before {
+	background-size: 400% 200%;
+}
+
+@keyframes mat-appear {
+	from { opacity: 0; scale: var(--small, 0.5); }
+}
+
+:where(.mat) .lanes .hit {
+	animation:
+		mat-catch calc(0.35 * var(--second)) ease-out
+		both;
+}
+
+:where(.mat) .lanes .hit::after {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: -14%;
+	background: url(
+		/examples/ink/reading-tsui-mat-2-spark.svg
+	) center / contain no-repeat;
+}
+
+@keyframes mat-catch {
+	0% { scale: 0.8; }
+	35% { scale: 1.2; opacity: 1; }
+	100% { scale: 1.2; opacity: 0; }
+}
+
+:where(.mat) .lanes .miss {
+	background-position-y: 100%;
+	animation:
+		mat-tumble calc(0.6 * var(--second)) ease-in
+		both;
+}
+
+@keyframes mat-tumble {
+	0% { translate: 0 calc(12 * var(--u)); }
+	60% { opacity: 1; }
+	100% {
+		translate: 0 calc(26 * var(--u));
+		rotate: 50deg;
+		opacity: 0;
+	}
+}
+
+/* A dot on each side of the line jumps with the
+   drums. */
+:where(.mat) .lanes::before,
+:where(.mat) .lanes::after {
+	content: '';
+	position: absolute;
+	top: calc(108 * var(--u));
+	width: calc(6 * var(--u));
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: #ee7f9f;
+	opacity: 0;
+}
+
+:where(.mat) .lanes::before {
+	left: calc(25 * var(--u));
+	animation: mat-boom calc(2 * var(--beat))
+		calc((var(--end) - 1) / 2) var(--beat);
+}
+
+:where(.mat) .lanes::after {
+	left: calc(81 * var(--u));
+	animation: mat-clap calc(2 * var(--beat))
+		calc((var(--end) + 1) / 2);
+}
+
+@keyframes mat-boom {
+	0% { opacity: 1; scale: 1.5; }
+	50%, 100% { opacity: 0; scale: 0.6; }
+}
+
+@keyframes mat-clap {
+	0% { opacity: 1; scale: 1.5; }
+	50%, 100% { opacity: 0; scale: 0.6; }
+}
+
+/* The floor is 300 x 420, drawn at 204 wide. */
+.mat {
+	--k: calc(100cqw * 0.68 / 240);
+	--spring: linear(
+		0, 0.32 9%, 0.86 20%, 1.13 30%, 1.16 36%,
+		1.03 50%, 0.96 60%, 0.99 74%, 1.01 84%, 1
+	);
+}
+
+.mat::after {
+	content: '';
+	position: absolute;
+	bottom: 0;
+	left: calc(18 * var(--u));
+	width: calc(300 * var(--k));
+	height: calc(420 * var(--k));
+	pointer-events: none;
+}
+
+/* The flamingo: a row per arrow, seven poses. */
+.mat::after {
+	z-index: 2;
+	background: 0 0 / 700% 500% no-repeat url(
+		/examples/ink/reading-tsui-mat-bird.svg
+	);
+}
+
+/* Where it steps to, and where it comes from. */
+.mat { --from: 0%; --leave: 16.667%; --to: 25%; }
+.mat[data-foot='↓'] { --to: 50%; }
+.mat[data-foot='↑'] { --to: 75%; }
+.mat[data-foot='→'] { --to: 100%; }
+.mat[data-from='←'] { --from: 25%; --leave: 0%; }
+.mat[data-from='↓'] { --from: 50%; --leave: 0%; }
+.mat[data-from='↑'] { --from: 75%; --leave: 0%; }
+.mat[data-from='→'] { --from: 100%; --leave: 0%; }
+
+.mat[data-act='step']::after {
+	background-position: 83.333% var(--to);
+	animation: calc(0.36 * var(--second)) step-end;
+}
+
+.mat[data-act='leap']::after {
+	--row: 0%;
+	background:
+		100% var(--row) / 500% 300% no-repeat
+		url(
+			/examples/ink/reading-tsui-mat-2-finals.svg
+		);
+	animation: calc(1.2 * var(--second)) step-end;
+}
+
+.mat[data-pose='1']::after { --row: 50%; }
+.mat[data-pose='2']::after { --row: 100%; }
+
+/* A move you added borrows a pose. */
+.mat[data-pose='3'][data-act='leap']::after {
+	background: 100% var(--to) / 700% 500% no-repeat
+		url(/examples/ink/reading-tsui-mat-bird.svg);
+	animation: none;
+}
+
+.mat[data-act='fall']::after {
+	background: 100% 0 / 500% 100% no-repeat url(
+		/examples/ink/reading-tsui-mat-2-fall.svg
+	);
+	animation: calc(1 * var(--second)) step-end;
+}
+
+/* Two names for one act: a new one restarts. */
+.mat[data-beat][data-act='step']::after {
+	animation-name: mat-step-one;
+}
+
+.mat:not([data-beat])[data-act='step']::after {
+	animation-name: mat-step-two;
+}
+
+.mat[data-beat][data-act='leap']::after {
+	animation-name: mat-leap-one;
+}
+
+.mat:not([data-beat])[data-act='leap']::after {
+	animation-name: mat-leap-two;
+}
+
+.mat[data-beat][data-act='fall']::after {
+	animation-name: mat-trip-one;
+}
+
+.mat:not([data-beat])[data-act='fall']::after {
+	animation-name: mat-trip-two;
+}
+
+@keyframes mat-step-one {
+	0% {
+		background-position: var(--leave) var(--from);
+	}
+	8% { background-position: 16.667% var(--to); }
+	17% { background-position: 33.333% var(--to); }
+	27% { background-position: 50% var(--to); }
+	50% { background-position: 66.667% var(--to); }
+	75%, 100% {
+		background-position: 83.333% var(--to);
+	}
+}
+
+@keyframes mat-step-two {
+	0% {
+		background-position: var(--leave) var(--from);
+	}
+	8% { background-position: 16.667% var(--to); }
+	17% { background-position: 33.333% var(--to); }
+	27% { background-position: 50% var(--to); }
+	50% { background-position: 66.667% var(--to); }
+	75%, 100% {
+		background-position: 83.333% var(--to);
+	}
+}
+
+@keyframes mat-leap-one {
+	0% { background-position: 0 var(--row); }
+	14% { background-position: 25% var(--row); }
+	24% { background-position: 50% var(--row); }
+	42% { background-position: 25% var(--row); }
+	52% { background-position: 75% var(--row); }
+	64% { background-position: 100% var(--row); }
+	76% { background-position: 75% var(--row); }
+	88%, 100% {
+		background-position: 100% var(--row);
+	}
+}
+
+@keyframes mat-leap-two {
+	0% { background-position: 0 var(--row); }
+	14% { background-position: 25% var(--row); }
+	24% { background-position: 50% var(--row); }
+	42% { background-position: 25% var(--row); }
+	52% { background-position: 75% var(--row); }
+	64% { background-position: 100% var(--row); }
+	76% { background-position: 75% var(--row); }
+	88%, 100% {
+		background-position: 100% var(--row);
+	}
+}
+
+@keyframes mat-trip-one {
+	0% { background-position-x: 0; }
+	14% { background-position-x: 25%; }
+	34% { background-position-x: 50%; }
+	52% { background-position-x: 25%; }
+	72% { background-position-x: 75%; }
+	88%, 100% { background-position-x: 100%; }
+}
+
+@keyframes mat-trip-two {
+	0% { background-position-x: 0; }
+	14% { background-position-x: 25%; }
+	34% { background-position-x: 50%; }
+	52% { background-position-x: 25%; }
+	72% { background-position-x: 75%; }
+	88%, 100% { background-position-x: 100%; }
+}
+
+/* Not every lamp: it stays down, seeing stars. */
+.mat.lost.lost::after {
+	background: 25% 0 / 500% 100% no-repeat url(
+		/examples/ink/reading-tsui-mat-2-fall.svg
+	);
+	animation:
+		mat-dizzy calc(0.7 * var(--second)) 4
+		step-end;
+}
+
+@keyframes mat-dizzy {
+	0% { background-position-x: 25%; }
+	50% { background-position-x: 50%; }
+}
+
+.mat.lost.lost.lost button::after {
+	animation: none;
+	visibility: hidden;
+}
+
+/* Every lamp lit: it holds the pose, waving, and
+   confetti falls where the arrows did. */
+.mat.won[data-act='leap']::after {
+	animation:
+		mat-wave calc(0.6 * var(--second)) 5 step-end;
+}
+
+@keyframes mat-wave {
+	0% { background-position: 75% var(--row); }
+	50% { background-position: 100% var(--row); }
+}
+
+.mat.won .lanes {
+	background: url(
+		/examples/ink/reading-tsui-mat-2-confetti.svg
+	) 0 0 / 100% auto no-repeat;
+	animation:
+		mat-rain calc(2.6 * var(--second)) ease-out
+		both;
+}
+
+@keyframes mat-rain {
+	from { clip-path: inset(0 0 100%); }
+	40%, 70% { clip-path: inset(0); opacity: 1; }
+	to { opacity: 0; }
+}
+
+/* The mat, and four arrows from one drawing. */
+.mat {
+	background:
+		url(
+			/examples/ink/reading-tsui-mat-bird-mat.svg
+		) 50% 100% / 85% auto no-repeat;
+}
+
+.mat button {
+	all: unset;
+	position: absolute;
+	z-index: 1;
+	bottom:
+		calc((420 - var(--y) - var(--h)) * var(--k));
+	left: calc(18 * var(--u) + var(--x) * var(--k));
+	width: calc(var(--w) * var(--k));
+	height: calc(var(--h) * var(--k));
+	background-image: url(
+		/examples/ink/reading-tsui-mat-bird-pads.svg
+	);
+	color: transparent;
+	font-size: 1px;
+	cursor: pointer;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.mat button,
+.mat button::after {
+	background-size:
+		calc(300 * var(--k)) calc(420 * var(--k));
+	background-position:
+		calc(var(--x) * -1 * var(--k))
+		calc(var(--y) * -1 * var(--k));
+}
+
+.mat button:nth-of-type(1) {
+	--x: 110; --y: 219; --w: 80; --h: 58;
+}
+
+.mat button:nth-of-type(2) {
+	--x: 28; --y: 269; --w: 84; --h: 70;
+}
+
+.mat button:nth-of-type(3) {
+	--x: 188; --y: 269; --w: 84; --h: 70;
+}
+
+.mat button:nth-of-type(4) {
+	--x: 104; --y: 332; --w: 92; --h: 84;
+}
+
+.mat button:focus-visible {
+	outline: 2px dashed currentColor;
+	outline-color: var(--ink);
+	border-radius: 6px;
+}
+
+/* Pressed in and lit as the foot comes down. */
+.mat button::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	visibility: hidden;
+	background-image: url(
+	/examples/ink/reading-tsui-mat-bird-pads-lit.svg
+	);
+}
+
+.mat[data-foot='↑'] button:nth-of-type(1)::after,
+.mat[data-foot='←'] button:nth-of-type(2)::after,
+.mat[data-foot='→'] button:nth-of-type(3)::after,
+.mat[data-foot='↓'] button:nth-of-type(4)::after {
+	visibility: visible;
+	animation:
+		var(--press) calc(0.36 * var(--second))
+		step-end;
+}
+
+.mat { --press: mat-press-one; }
+.mat:not([data-beat]) { --press: mat-press-two; }
+
+@keyframes mat-press-one {
+	0% { visibility: hidden; }
+	27%, 100% { visibility: visible; }
+}
+
+@keyframes mat-press-two {
+	0% { visibility: hidden; }
+	27%, 100% { visibility: visible; }
+}
+
+/* Less motion: arrows drop a beat at a time, and
+   the bird goes straight to its pose. */
+@media (prefers-reduced-motion: reduce) {
+	:where(.mat) .lanes i:not(.hit, .miss) {
+		animation-timing-function:
+			steps(calc(var(--at) * 2), end);
+	}
+	:where(.mat) .lanes .hit,
+	:where(.mat) .lanes .miss {
+		visibility: hidden;
+	}
+	:where(.mat) .lanes::before,
+	:where(.mat) .lanes::after { content: none; }
+	.mat { --second: 0s; --small: 1; }
+}
+```
+</Code>
+
+<Collapsible sprite="balance" summary="How is this different from JSX?">
+
+In JSX a component returns its markup. Anything that isn't a value, like an `if` or a loop, has to sit above the `return`, or be rewritten as a ternary and a `.map()`.
+
+Here the markup is written straight in the body, with no `return`, and `@if` and `@for` go right among the elements.
+
+</Collapsible>
+
+- [Two elements at the end](/errors/MARKLESS_BLOCK_SIBLING_NODES) stop the build. So does [a statement after the element](/errors/MARKLESS_PARSE_ERROR).
+- A nested `@{ }` doesn't work straight inside a top-level `<>` yet.
+
+## Blocks that start with @
+
+A line that starts with `@` decides what the page shows. The file above has two of them. Each kind has its own page:
+
+- `@if` and `@switch` show one thing or another: [Conditionals](/concepts/conditionals)
+- `@for` repeats an element once for every item in a list: [Lists](/concepts/lists)
+- `@try` waits for a slow value: [Async](/concepts/async)
+
+## Where the syntax is going
+
+TSUI will grow as an extension of TypeScript. Every change has to look like the TypeScript you already know, and be easy for people to read and for coding agents to write.

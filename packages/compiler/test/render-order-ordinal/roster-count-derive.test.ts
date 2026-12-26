@@ -19,7 +19,7 @@ import { compileTsrxModule } from '../../src/index.ts';
 
 const CODE = 'MARKLESS_ELEMENT_HANDLE_UNBOUND';
 
-const ROSTER_ID = 'shared:src/Ic.tsrx#ic/element:itemEls';
+const ROSTER_ID = 'shared:src/Ic.tsui#ic/element:itemEls';
 
 const ADMITTED = `
 import { computed, element, shared, state } from '@markless/core';
@@ -65,7 +65,7 @@ function refusals(result: Awaited<ReturnType<typeof compile>>) {
  * A count is about the instance, not about the asker's place in it.
  */
 test('the root and a part both ask the count, with no refusal and one record each', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	expect(result.semanticGraph.elementRosterCounts).toEqual([
@@ -76,7 +76,7 @@ test('the root and a part both ask the count, with no refusal and one record eac
 			rosterGraphNodeId: ROSTER_ID,
 			rosterSource: 'w.itemEls',
 			source: 'w.itemEls.length',
-			sourceSpan: { filename: 'src/Ic.tsrx', start: 329, end: 345 },
+			sourceSpan: { filename: 'src/Ic.tsui', start: 329, end: 345 },
 		},
 		{
 			computedGraphNodeId: 'computed:of',
@@ -85,7 +85,7 @@ test('the root and a part both ask the count, with no refusal and one record eac
 			rosterGraphNodeId: ROSTER_ID,
 			rosterSource: 'w.itemEls',
 			source: 'w.itemEls.length',
-			sourceSpan: { filename: 'src/Ic.tsrx', start: 528, end: 544 },
+			sourceSpan: { filename: 'src/Ic.tsui', start: 528, end: 544 },
 		},
 	]);
 });
@@ -95,7 +95,7 @@ test('the root and a part both ask the count, with no refusal and one record eac
  * answering side owns the counting.
  */
 test('the derive symbol lowers the whole body to one count query', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	const derives = result.symbolModules.modules.filter(
 		(module) => module.kind === 'sync-computed-derive',
@@ -122,7 +122,7 @@ test('the derive symbol lowers the whole body to one count query', async () => {
  * that holds no array.
  */
 test('the computed protocol record names the roster binding with an empty path', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	const record = result.protocolState.computed.find(
 		(computed) => computed.graphNodeId === 'computed:total',
@@ -138,7 +138,7 @@ test('the computed protocol record names the roster binding with an empty path',
  * number - every family would otherwise silently render a count of zero.
  */
 test('the SSR module asks the render context for the roster id', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	expect(result.publicRenderModule.ssrModuleSource).toContain(
 		`const total = (marklessSsrRenderContext?.rosterCount ?? (()=>{throw new Error("MARKLESS_SSR_ROSTER_COUNT_UNANSWERED: computed:total");}))("${ROSTER_ID}");`,
@@ -151,7 +151,7 @@ test('the SSR module asks the render context for the roster id', async () => {
 });
 
 test('the rendered attribute still reads the computed node through its derive symbol', async () => {
-	const result = await compile('src/Ic.tsrx', ADMITTED);
+	const result = await compile('src/Ic.tsui', ADMITTED);
 
 	expect(result.publicRenderModule.renderDataModuleSource).toContain(
 		'{"graphNodeId":"computed:total","value":{"kind":"symbol-function","symbolId":"symbol:4"}}',
@@ -165,7 +165,7 @@ test('the rendered attribute still reads the computed node through its derive sy
 
 test('any other property of the roster is still refused', async () => {
 	const result = await compile(
-		'src/OtherProperty.tsrx',
+		'src/OtherProperty.tsui',
 		ADMITTED.replace('const total = computed(() => w.itemEls.length);', 'const total = computed(() => w.itemEls.at(0));'),
 	);
 
@@ -177,7 +177,7 @@ test('any other property of the roster is still refused', async () => {
 
 test('an indexed read of the roster is still refused', async () => {
 	const result = await compile(
-		'src/Indexed.tsrx',
+		'src/Indexed.tsui',
 		ADMITTED.replace('const total = computed(() => w.itemEls.length);', 'const total = computed(() => w.itemEls[0]);'),
 	);
 
@@ -187,7 +187,7 @@ test('an indexed read of the roster is still refused', async () => {
 
 test('the count query plus anything else is refused', async () => {
 	const result = await compile(
-		'src/PlusOne.tsrx',
+		'src/PlusOne.tsui',
 		ADMITTED.replace('const total = computed(() => w.itemEls.length);', 'const total = computed(() => w.itemEls.length + 1);'),
 	);
 
@@ -204,7 +204,7 @@ test('the count query plus anything else is refused', async () => {
  */
 test('a part-local plural roster is refused', async () => {
 	const result = await compile(
-		'src/LocalRoster.tsrx',
+		'src/LocalRoster.tsui',
 		`
 import { computed, element } from '@markless/core';
 
@@ -228,7 +228,7 @@ export default function Local({ children }) @{
  */
 test('a count query in a shared factory computed is refused', async () => {
 	const result = await compile(
-		'src/FactoryQuery.tsrx',
+		'src/FactoryQuery.tsui',
 		`
 import { computed, element, shared, state } from '@markless/core';
 
@@ -260,7 +260,7 @@ export function IcRoot({ children }) @{
 
 test('an async computed asking the count is still refused', async () => {
 	const result = await compile(
-		'src/AsyncCount.tsrx',
+		'src/AsyncCount.tsui',
 		ADMITTED.replace('const total = computed(() => w.itemEls.length);', 'const total = computed(async () => w.itemEls.length);'),
 	);
 
@@ -277,11 +277,11 @@ test('an async computed asking the count is still refused', async () => {
  */
 test('roster.length outside a computed mints no record and lowers no call', async () => {
 	const roots = {
-		'src/LocalConst.tsrx': `	const w = ic();
+		'src/LocalConst.tsui': `	const w = ic();
 	const total = w.itemEls.length;
 
 	<div data-ic-root ui-max={total}>{children}</div>`,
-		'src/MarkupRead.tsrx': `	const w = ic();
+		'src/MarkupRead.tsui': `	const w = ic();
 
 	<div data-ic-root ui-max={w.itemEls.length}>{children}</div>`,
 	};
@@ -322,7 +322,7 @@ ${root}
  */
 test('a module without the shape carries no roster-count key', async () => {
 	const result = await compile(
-		'src/Plain.tsrx',
+		'src/Plain.tsui',
 		`import { computed, state } from '@markless/core'; export default function App() @{ const count = state(2); const doubled = computed(() => count * 2); <output>{doubled}</output> }`,
 	);
 

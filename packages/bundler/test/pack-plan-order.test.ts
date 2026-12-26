@@ -14,7 +14,7 @@ afterEach(() => vi.mocked(planner.planRoutePackGroups).mockClear());
 
 async function plannedModules(root: string, lateFirst: boolean) {
 	const names = ['a', 'b', 'c', 'd'];
-	const page = `${root}/pages/index.tsrx?markless-route`;
+	const page = `${root}/pages/index.tsui?markless-route`;
 	const sources: Record<string, string> = {
 		[`${root}/entry.js`]: `export const page=()=>import(${JSON.stringify(page)});`,
 		[page]: names.map((name) => `export const ${name}=()=>import(${JSON.stringify(`${root}/${name}.js`)});`).join(''),
@@ -55,7 +55,7 @@ test('the pack planner sees the same modules in the same order and weight, which
 test('the pack planner sees a workspace file and an app file that sit at one path below their own roots', async () => {
 	const repo = await realpath(await mkdtemp(join(tmpdir(), 'markless-one-path-')));
 	const root = `${repo}/apps/web`;
-	const page = `${root}/pages/index.tsrx?markless-route`;
+	const page = `${root}/pages/index.tsui?markless-route`;
 	const shared = [`${repo}/node_modules/dep/index.js`, `${root}/node_modules/dep/index.js`];
 	const sources: Record<string, string> = {
 		[`${root}/entry.js`]: `export const page=()=>import(${JSON.stringify(page)});`,
@@ -84,7 +84,7 @@ test('the pack planner sees a workspace file and an app file that sit at one pat
 
 test('the compiled records file reads the same whichever route loads first', () => {
 	const id = (route: string) => `${COMPILED_RECORDS_PREFIX}${encodeURIComponent(route)}`;
-	const routes = ['pages/a.tsrx', 'pages/b.tsrx'];
+	const routes = ['pages/a.tsui', 'pages/b.tsui'];
 	const modules = new Map(
 		routes.map((route) => [
 			id(route),

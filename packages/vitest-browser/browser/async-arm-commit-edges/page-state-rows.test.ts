@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ImportedPageStateRows from './imported-page-state-rows.tsrx';
-import PageStateRows from './page-state-rows.tsrx';
+import ImportedPageStateRows from './imported-page-state-rows.tsui';
+import PageStateRows from './page-state-rows.tsui';
 
 // Keyed rows in a @try whose child reads page state are kept by the browser on refresh; an unbound child is rebuilt in its row.
 

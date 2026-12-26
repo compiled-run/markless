@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import DefaultRootLayout from './fixtures/default-root-layout.tsrx';
-import DefaultRootPage from './fixtures/default-root-page.tsrx';
+import DefaultRootLayout from './fixtures/default-root-layout.tsui';
+import DefaultRootPage from './fixtures/default-root-page.tsui';
 
 // A module rendered whole renders its default export, not a named export written above it.
 afterEach(() => cleanup());

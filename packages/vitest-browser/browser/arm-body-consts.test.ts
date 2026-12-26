@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import Page from './fixtures/arm-body-consts.tsrx';
-import ImportedPage from './fixtures/arm-body-consts-imported/page.tsrx';
+import Page from './fixtures/arm-body-consts.tsui';
+import ImportedPage from './fixtures/arm-body-consts-imported/page.tsui';
 
 // An @if arm that shows component-body consts, one derived from a prop, rebuilds them on every flip.
 

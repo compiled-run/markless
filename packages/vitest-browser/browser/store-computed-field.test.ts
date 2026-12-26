@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import OrderPage from './store-computed-field/page.tsrx';
+import OrderPage from './store-computed-field/page.tsui';
 
 afterEach(() => cleanup());
 

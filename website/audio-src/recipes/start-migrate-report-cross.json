@@ -1,0 +1,62 @@
+{
+	"event": "start-migrate-report-cross",
+	"range": [
+		200,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Red marker X: two real marker strokes on paper, the second 160 ms after the first, as the check fails",
+			"vary": {
+				"pitch": 0.8,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/755450.mp3@190+180",
+						"freesound/755450.mp3@4770+160",
+						"freesound/755450.mp3@7070+190"
+					],
+					"env": {
+						"attack": 1,
+						"hold": 110,
+						"decay": 60
+					},
+					"gain": 0,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					]
+				},
+				{
+					"files": [
+						"freesound/755450.mp3@890+200",
+						"freesound/755450.mp3@5680+150",
+						"freesound/755450.mp3@10920+150"
+					],
+					"at": 160,
+					"env": {
+						"attack": 1,
+						"hold": 120,
+						"decay": 60
+					},
+					"gain": -1,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 250
+						}
+					]
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

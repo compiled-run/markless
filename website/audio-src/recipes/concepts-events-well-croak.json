@@ -1,0 +1,20 @@
+{
+	"event": "concepts-events-well-croak",
+	"range": [100, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Ribbit: one real frog's two-part croak, about 260 ms, as the frog wakes, hops and says Ribbit!",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [{ "files": ["freesound/527528.mp3"], "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "b",
+			"says": "Single croak: a second real frog, one rounder croak, about 300 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [{ "files": ["freesound/536759.mp3@130+330"], "env": { "points": [[0, 1], [260, 1], [330, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

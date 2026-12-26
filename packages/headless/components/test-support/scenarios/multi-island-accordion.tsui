@@ -1,0 +1,14 @@
+import WrapperFaq from './wrapper-faq.tsui';
+import WrapperFrame from './wrapper-frame.tsui';
+
+// One island's worth of page: the same wrapper-projected accordion shape
+// wrapper-projected-accordion.tsui renders, mounted TWICE as two separate
+// islands by the multi-island suite. Both islands run this module, so both
+// spell the same widget ids — which is the point of the shape.
+export default function MultiIslandAccordion() @{
+	<section>
+		<WrapperFrame>
+			<WrapperFaq />
+		</WrapperFrame>
+	</section>
+}

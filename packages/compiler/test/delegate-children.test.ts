@@ -56,13 +56,13 @@ test('a node_modules child with an external-delegate artifact is materializable'
 	expect(artifact.diagnostics).toEqual([]);
 });
 
-test('a compiled-TSRX child is never materializable, whatever the linker loaded for it', () => {
-	const specifierChild = planDelegateChildren([candidate('edge-1', './Child.tsrx')], {})[0]!;
+test('a compiled-TSUI child is never materializable, whatever the linker loaded for it', () => {
+	const specifierChild = planDelegateChildren([candidate('edge-1', './Child.tsui')], {})[0]!;
 	expect(specifierChild.kind).toBe('compiled-tsrx');
 	expect(specifierChild.loadable).toBe(false);
 
 	const resolvedChild = planDelegateChildren([candidate('edge-2', '#child')], {
-		'edge-2': '/workspace/app/components/Child.tsrx',
+		'edge-2': '/workspace/app/components/Child.tsui',
 	})[0]!;
 	expect(resolvedChild.kind).toBe('compiled-tsrx');
 
@@ -78,10 +78,10 @@ test('a compiled-TSRX child is never materializable, whatever the linker loaded 
 	).toEqual({});
 });
 
-test('a TSRX specifier never costs the linker a resolution', () => {
+test('a TSUI specifier never costs the linker a resolution', () => {
 	expect(
 		delegateChildResolutionRequests([
-			candidate('edge-1', './Child.tsrx'),
+			candidate('edge-1', './Child.tsui'),
 			candidate('edge-2', '@acme/frame'),
 		]).map((request) => request.edgeId),
 	).toEqual(['edge-2']);
@@ -198,9 +198,9 @@ test('build-known props and a static projection become the render props', () => 
 
 const compiledChild = async (children: string) => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { Frame } from '@acme/frame';
-import { Icon } from './Icon.tsrx';
+import { Icon } from './Icon.tsui';
 export default function Page({ open, tone }) @{ <main><Frame>${children}</Frame></main> }`,
 		symbols: [],
 	});
@@ -263,7 +263,7 @@ test('a delegate output without static HTML is a refusal, and a full output keep
 test('exact linked barrel members retain their compiled target before delegate classification', () => {
 	const target = {
 		exportPath: ['parts', 'label'],
-		source: './Leaf.tsrx',
+		source: './Leaf.tsui',
 		componentName: 'Caption',
 		importKind: 'named' as const,
 		importedName: 'Caption',
@@ -300,7 +300,7 @@ test.each([
 	(importKind, componentName, importedName, exportPath) => {
 		const target = {
 			exportPath,
-			source: './Different.tsrx',
+			source: './Different.tsui',
 			componentName: 'Actual',
 			importKind: 'named' as const,
 			importedName: 'Actual',

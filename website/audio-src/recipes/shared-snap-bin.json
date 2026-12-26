@@ -1,0 +1,40 @@
+{
+	"event": "shared-snap-bin",
+	"range": [
+		300,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "A print thrown into the wire bin: a real piece of paper tossed into a bin (WasabiWielder), the papery knock as it lands",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/334198.mp3@270+420",
+						"freesound/334198.mp3@260+440",
+						"freesound/334198.mp3@280+400"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"attack": 3,
+						"decay": 300
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 40
+			}
+		}
+	]
+}

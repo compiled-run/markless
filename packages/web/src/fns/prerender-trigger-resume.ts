@@ -1,8 +1,8 @@
-import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../../serializer/src/protocol-event-names.ts';
+import { PROTOCOL_VISIBLE_EVENT_NAME } from '../../../serializer/src/protocol/event-names.ts';
 import type { RuntimeGraph, RuntimeGraphUpdate } from '@markless/runtime';
 import type { ArmCommitUpdate } from '../resume-commit-arm.ts';
-import type { DecodedPayloadScripts } from '../../../serializer/src/protocol-client-storage.ts';
-import { decodePayloadScripts } from '../../../serializer/src/protocol-client-storage.ts';
+import type { DecodedPayloadScripts } from '../../../serializer/src/protocol/client-storage.ts';
+import { decodePayloadScripts } from '../../../serializer/src/protocol/client-storage.ts';
 import {
 	mergeResumeRecordDelta,
 	type ResumeRecordSet,
@@ -505,12 +505,12 @@ function createStagedGraph(container: StagedContainer, local: GraphSegment): Run
 		listSharedDefinitions: () => [
 			...new Map(
 				container.segments
-					.flatMap((segment) => segment.graph.listSharedDefinitions())
+					.flatMap((segment) => segment.graph.listSharedDefinitions?.() ?? [])
 					.map((definition) => [definition.id, definition] as const),
 			).values(),
 		],
 		takeSharedPatches: () =>
-			container.segments.flatMap((segment) => segment.graph.takeSharedPatches()),
+			container.segments.flatMap((segment) => segment.graph.takeSharedPatches?.() ?? []),
 		applySharedPatch: (patch) => {
 			let applied = false;
 			for (const segment of container.segments)

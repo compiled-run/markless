@@ -6,7 +6,7 @@ import { KEYED_REPEAT_ROW_VALUE_UNPAINTED_CODE } from '../src/passes/public-rend
 
 async function compile(row: string, list = "state([{ id: 'a', t: 'A' }])", props = '') {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 function Icon({ name }: { readonly name: string }) @{ <i>{name}</i> }

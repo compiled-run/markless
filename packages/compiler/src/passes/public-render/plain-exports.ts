@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import type { PlainExportsArtifact, PublicRenderModuleInput } from '../../artifacts.ts';
 import { moduleSemantics } from '../semantic-graph/shared-ast.ts';
 import { valueModuleImports } from '../semantic-graph/imports.ts';
@@ -9,7 +9,7 @@ import {
 	moduleScopeDeclarations,
 } from './shared.ts';
 
-// A `.tsrx` file's exported functions, constants and classes, with the module-scope code they reach, from the analyzer's exports and references.
+// A `.tsui` file's exported functions, constants and classes, with the module-scope code they reach, from the analyzer's exports and references.
 export function collectPlainExports(
 	input: PublicRenderModuleInput,
 ): PlainExportsArtifact | undefined {

@@ -26,12 +26,12 @@ export function App() @{
 const nativeView = async (options: NativeViewOptions = {}) =>
 	createNativeViewPayload(
 		await buildSemanticGraph({
-			filename: 'src/App.tsrx',
+			filename: 'src/App.tsui',
 			source: SOURCE,
 			nativeFacts: NATIVE_FACT_COLLECTORS,
 		}),
 		{
-			readSource: (file) => (file === 'src/App.tsrx' ? SOURCE : undefined),
+			readSource: (file) => (file === 'src/App.tsui' ? SOURCE : undefined),
 			...options,
 		},
 	);
@@ -67,11 +67,11 @@ describe('a shared() read directly', () => {
 		const view = async (source: string) =>
 			createNativeViewPayload(
 				await buildSemanticGraph({
-					filename: 'src/App.tsrx',
+					filename: 'src/App.tsui',
 					source,
 					nativeFacts: NATIVE_FACT_COLLECTORS,
 				}),
-				{ readSource: (file) => (file === 'src/App.tsrx' ? source : undefined) },
+				{ readSource: (file) => (file === 'src/App.tsui' ? source : undefined) },
 			);
 		const [fromDirect, fromCall] = await Promise.all([view(direct), view(SOURCE)]);
 		expect(fromDirect.diagnostics).toEqual([]);

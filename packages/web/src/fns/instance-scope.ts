@@ -8,7 +8,7 @@ import {
 	PROTOCOL_PROP_GRAPH_NODE_PREFIX as PROP,
 	PROTOCOL_PROPS_GRAPH_NODE_ID as PROPS,
 	protocolBoundSymbolBase,
-} from '../../../serializer/src/protocol-constants.ts';
+} from '../../../serializer/src/protocol/constants.ts';
 import { marklessSettled, marklessThen, type Awaitable } from '../ssr-data/awaitable.ts';
 
 declare const __MARKLESS_ROW_BEHAVIORS__: boolean;
@@ -557,9 +557,8 @@ export function marklessInstanceScopedElementHandle(
 		);
 		// The qualified key alone: the compiled id names every instance on the page,
 		// and `scoped === handleIdOrName` is exactly the id no rendered widget owns.
-		return scoped === handleIdOrName
-			? getElementHandle(handleIdOrName, ownScope ?? hostScope)
-			: getElementHandle(scoped, ownScope ?? hostScope);
+		// `/` marks a whole scope: a layer above, which knows its own whole path too, adds nothing.
+		return getElementHandle(scoped, ownScope?.[0] === '/' ? ownScope : `/${hostScope}${ownScope ?? ''}`);
 	};
 	(scopedReader as ScopedHandleReader).marklessHandleScope = instancePath;
 	return scopedReader;

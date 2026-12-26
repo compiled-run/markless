@@ -1,15 +1,15 @@
 import { render, renderSSR } from '@markless/vitest-browser';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import FieldWithHelpAndError from './scenarios/help-and-error.tsrx';
-import InvalidField from './scenarios/invalid.tsrx';
-import LockedField from './scenarios/locked.tsrx';
-import PartRestrictions from './scenarios/part-restrictions.tsrx';
-import PrefilledField from './scenarios/prefilled.tsrx';
-import SignupForm from './scenarios/signup-form.tsrx';
-import FieldWithHelp from './scenarios/with-help.tsrx';
-import WithOnChange from './scenarios/with-onchange.tsrx';
+import Basic from './scenarios/basic.tsui';
+import FieldWithHelpAndError from './scenarios/help-and-error.tsui';
+import InvalidField from './scenarios/invalid.tsui';
+import LockedField from './scenarios/locked.tsui';
+import PartRestrictions from './scenarios/part-restrictions.tsui';
+import PrefilledField from './scenarios/prefilled.tsui';
+import SignupForm from './scenarios/signup-form.tsui';
+import FieldWithHelp from './scenarios/with-help.tsui';
+import WithOnChange from './scenarios/with-onchange.tsui';
 
 const Root = page.getByTestId('root');
 const Input = page.getByTestId('input');

@@ -1,1 +1,1 @@
-export * from './Meter.tsrx';
+export * from './Meter.tsui';

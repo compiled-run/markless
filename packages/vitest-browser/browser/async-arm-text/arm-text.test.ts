@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import IfPropRead from './if-prop-read.tsrx';
-import IfValueOnly from './if-value-only.tsrx';
-import IfValueRefresh from './if-value-refresh.tsrx';
-import PlainPropRead from './plain-prop-read.tsrx';
-import PlainValueOnly from './plain-value-only.tsrx';
+import IfPropRead from './if-prop-read.tsui';
+import IfValueOnly from './if-value-only.tsui';
+import IfValueRefresh from './if-value-refresh.tsui';
+import PlainPropRead from './plain-prop-read.tsui';
+import PlainValueOnly from './plain-value-only.tsui';
 
 // A child's @try text that reads only its async value must show that value, inside an @if arm or not.
 afterEach(cleanup);

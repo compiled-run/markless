@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import CaptureIdentityPage from './page.tsrx';
+import CaptureIdentityPage from './page.tsui';
 
 // Capture analysis used to match captures by identifier text, so a handler that
 // declared its own `loud` made the markup read of the component-scope `loud`

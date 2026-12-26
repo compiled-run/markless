@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import CustomerCard from './optional-read.tsrx';
+import CustomerCard from './optional-read.tsui';
 
 afterEach(cleanup);
 

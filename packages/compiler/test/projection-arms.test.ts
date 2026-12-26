@@ -28,7 +28,7 @@ function Check(props: { readonly label: string }) @{
 
 async function compile(body: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: `${parts}
 export default function Page() @{
 	let count = state(0);
@@ -74,7 +74,7 @@ test('projection-arms says why the children at each call site stay live', async 
 
 test('a markless-allow comment above the arm suppresses its record', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/pick.tsrx',
+		filename: 'src/pick.tsui',
 		source: `
 import type { Children } from '@markless/core';
 import { state } from '@markless/core';
@@ -116,7 +116,7 @@ test('a keyed @for placed into the child hole is live for a @try but not for an 
 
 test('a markless-allow comment above an @if / @else if chain suppresses its record', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/steps.tsrx',
+		filename: 'src/steps.tsui',
 		source: `
 import type { Children } from '@markless/core';
 import { state } from '@markless/core';

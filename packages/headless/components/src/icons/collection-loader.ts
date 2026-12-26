@@ -6,7 +6,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import type { IconifyJSON } from '@iconify/types';
 import { getIconData, iconToSVG } from '@iconify/utils';
-import { parse } from '@tsrx/yuku';
+import { parse } from '@markless/yuku';
 import { iconProperty, nearestName } from './naming.ts';
 import type { ResolvedIconsOptions } from './options.ts';
 

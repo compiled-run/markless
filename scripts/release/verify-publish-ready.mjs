@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
-import { releasePackages } from './release-packages.mjs';
+import { dependencyProblem, releasePackages } from './release-packages.mjs';
 
 // Every string leaf under an exports target, whatever conditions wrap it.
 // Reading only `types`/`default` skipped `require` entries, so a CommonJS
@@ -165,17 +165,9 @@ function verifyPackage(packageDir) {
 		failures.push(`${label}: bin points at source but publishConfig.bin is missing`);
 	}
 
-	// pnpm rewrites workspace: ranges at pack time; anything else pointing at a
-	// workspace package would leak an uninstallable specifier into the tarball.
 	for (const [dependency, range] of Object.entries(manifest.dependencies ?? {})) {
-		if (dependency.startsWith('@markless/') && !range.startsWith('workspace:')) {
-			failures.push(
-				`${label}: ${dependency}@${range} must use the workspace: protocol so pnpm rewrites it`,
-			);
-		}
-		if (range.startsWith('file:') || range.startsWith('link:')) {
-			failures.push(`${label}: ${dependency}@${range} would not resolve for consumers`);
-		}
+		const problem = dependencyProblem(dependency, range);
+		if (problem) failures.push(`${label}: ${problem}`);
 	}
 
 	return failures;

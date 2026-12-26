@@ -1,5 +1,5 @@
-import type { DecodedPayloadScripts } from '../../../serializer/src/protocol-client-storage.ts';
-import { decodePayloadScripts } from '../../../serializer/src/protocol-client-storage.ts';
+import type { DecodedPayloadScripts } from '../../../serializer/src/protocol/client-storage.ts';
+import { decodePayloadScripts } from '../../../serializer/src/protocol/client-storage.ts';
 import {
 	mergeResumeRecordDelta,
 	type ResumeRecordSet,

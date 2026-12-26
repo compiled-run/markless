@@ -10,7 +10,7 @@ export {
 	CropThumb as thumb,
 	cropState,
 	cropState as state,
-} from './crop.tsrx';
+} from './crop.tsui';
 export {
 	boundedRect,
 	edgeName,
