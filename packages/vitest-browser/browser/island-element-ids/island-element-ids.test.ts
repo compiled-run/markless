@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import { renderPrerenderDataSurface } from '../../../web/src/prerender/evaluator.ts';
 import { composeIslandRenderData } from '../../src/island-resume.ts';
 import { cleanup, render, renderCsrIslands, renderSSRIslands } from '../../src/index.ts';
-import { Card } from './island-checkbox-card.tsrx';
+import { Card } from './island-checkbox-card.tsui';
 
 // Two independently rendered roots on one page mint element() ids from the same
 // component positions, so the ids must also name which root they belong to: a

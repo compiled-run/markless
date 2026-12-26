@@ -1,4 +1,4 @@
-# Markless TSRX Framework — Design
+# Markless TSUI Framework — Design
 
 This file has been split into implementation-facing specs under
 [docs/specs/framework](./framework/00-overview.md).
@@ -21,8 +21,8 @@ Source order:
 
 ## Compiler Boundary
 
-TSRX owns the authoring syntax and structural control-flow semantics. The
-framework compiler consumes TSRX parser/codegen-plugin artifacts and adds the
+TSUI owns the authoring syntax and structural control-flow semantics. The
+framework compiler consumes TSUI parser/codegen-plugin artifacts and adds the
 `@markless/core` host semantics: graph references, state lowering, capture
 diagnostics, symbol extraction, payload planning, and render/resume protocol
 wiring.
@@ -36,7 +36,7 @@ or reconciling a VDOM.
 
 - [00-overview.md](./framework/00-overview.md) — product contract, package
   map, build model, and portability rules.
-- [01-tsrx-host-contract.md](./framework/01-tsrx-host-contract.md) — TSRX host
+- [01-tsui-host-contract.md](./framework/01-tsui-host-contract.md) — TSUI host
   semantics and projection model.
 - [02-compiler-pipeline.md](./framework/02-compiler-pipeline.md) — pass
   pipeline, artifact contracts, extraction boundaries, and capture diagnostics.

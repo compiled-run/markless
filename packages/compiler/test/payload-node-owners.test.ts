@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 import type { PublicRenderModuleInput } from '../src/artifacts.ts';
 import { componentOwnedStateNodes } from '../src/passes/public-render/shared.ts';
 
-const filename = 'src/Accordion.tsrx';
+const filename = 'src/Accordion.tsui';
 
 // Three components declaring one computed name, the accordion Item/Trigger/Content shape.
 const source = `
@@ -141,7 +141,7 @@ export function App() @{
 // module's first component. Owned by the wrong one, every rendered instance of
 // the right one renders it once as a static value and never re-derives it.
 test('a computed minted for a component-edge prop belongs to the component writing the edge', async () => {
-	const edgeFilename = 'src/Group.tsrx';
+	const edgeFilename = 'src/Group.tsui';
 	const edgeSource = `
 import { state } from '@markless/core';
 

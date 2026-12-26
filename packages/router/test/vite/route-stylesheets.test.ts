@@ -71,14 +71,14 @@ test('collects stylesheets from a route’s dynamic and symbol chunks, and only 
 		`\0virtual:markless:symbol:${encodeURIComponent(sourceFile)}:${encodeURIComponent(symbolId)}`;
 	const bundle = {
 		'build/navigation.js': chunk({
-			code: `const routePreloadsJson = "__MARKLESS_ROUTER_ROUTE_PRELOADS__"; const routes = {"pages/gallery.tsrx":()=>import("./gallery.js"),"pages/journal.tsrx":()=>import("./journal.js")};`,
+			code: `const routePreloadsJson = "__MARKLESS_ROUTER_ROUTE_PRELOADS__"; const routes = {"pages/gallery.tsui":()=>import("./gallery.js"),"pages/journal.tsui":()=>import("./journal.js")};`,
 			dynamicImports: ['build/gallery.js', 'build/journal.js'],
 			fileName: 'build/navigation.js',
 			moduleIds: ['/repo/packages/router/src/vite/entries/client-entry.ts'],
 			viteMetadata: { importedCss: ['assets/global.css'] },
 		}),
 		'build/resume.js': chunk({
-			code: `const routes = {"/pages/gallery.tsrx":()=>import("./gallery.js"),"/pages/journal.tsrx":()=>import("./journal.js")};`,
+			code: `const routes = {"/pages/gallery.tsui":()=>import("./gallery.js"),"/pages/journal.tsui":()=>import("./journal.js")};`,
 			dynamicImports: ['build/gallery.js', 'build/journal.js'],
 			fileName: 'build/resume.js',
 			moduleIds: ['/repo/packages/router/src/vite/entries/resume-entry.ts'],
@@ -86,7 +86,7 @@ test('collects stylesheets from a route’s dynamic and symbol chunks, and only 
 		'build/gallery.js': chunk({
 			dynamicImports: ['build/gallery-demo.js'],
 			fileName: 'build/gallery.js',
-			moduleIds: [join(root, 'pages/gallery.tsrx')],
+			moduleIds: [join(root, 'pages/gallery.tsui')],
 			viteMetadata: { importedCss: ['assets/gallery-page.css'] },
 		}),
 		// Demanded by the gallery route chunk through a dynamic edge only.
@@ -97,7 +97,7 @@ test('collects stylesheets from a route’s dynamic and symbol chunks, and only 
 		'build/gallery-tap-symbol.js': chunk({
 			fileName: 'build/gallery-tap-symbol.js',
 			imports: ['build/ui-family.js'],
-			moduleIds: [symbolModuleId(join(root, 'pages/gallery.tsrx'), 'symbol:0')],
+			moduleIds: [symbolModuleId(join(root, 'pages/gallery.tsui'), 'symbol:0')],
 		}),
 		// Family CSS reachable only through the symbol chunk's static import.
 		'build/ui-family.js': chunk({
@@ -106,12 +106,12 @@ test('collects stylesheets from a route’s dynamic and symbol chunks, and only 
 		}),
 		'build/journal.js': chunk({
 			fileName: 'build/journal.js',
-			moduleIds: [join(root, 'pages/journal.tsrx')],
+			moduleIds: [join(root, 'pages/journal.tsui')],
 			viteMetadata: { importedCss: ['assets/journal-page.css'] },
 		}),
 		'build/journal-save-symbol.js': chunk({
 			fileName: 'build/journal-save-symbol.js',
-			moduleIds: [symbolModuleId(join(root, 'pages/journal.tsrx'), 'symbol:0')],
+			moduleIds: [symbolModuleId(join(root, 'pages/journal.tsui'), 'symbol:0')],
 			viteMetadata: { importedCss: ['assets/journal-symbol.css'] },
 		}),
 	};
@@ -146,13 +146,13 @@ test('collects stylesheets from a route’s dynamic and symbol chunks, and only 
 
 		// Entry/global sheet first, then discovery order — link order must not
 		// shuffle between builds.
-		expect(persisted.routes.styles['pages/gallery.tsrx']).toEqual([
+		expect(persisted.routes.styles['pages/gallery.tsui']).toEqual([
 			'/app/assets/global.css',
 			'/app/assets/gallery-page.css',
 			'/app/assets/gallery-demo.css',
 			'/app/assets/ui-family.css',
 		]);
-		expect(persisted.routes.styles['pages/journal.tsrx']).toEqual([
+		expect(persisted.routes.styles['pages/journal.tsui']).toEqual([
 			'/app/assets/global.css',
 			'/app/assets/journal-page.css',
 			'/app/assets/journal-symbol.css',
@@ -180,7 +180,7 @@ test('a shared pack’s sheet is linked only on the routes that render its style
 	};
 	const bundle = {
 		'build/navigation.js': chunk({
-			code: `const routePreloadsJson = "__MARKLESS_ROUTER_ROUTE_PRELOADS__"; const routes = {"pages/home.tsrx":()=>import("./home.js"),"pages/dial.tsrx":()=>import("./dial.js")};`,
+			code: `const routePreloadsJson = "__MARKLESS_ROUTER_ROUTE_PRELOADS__"; const routes = {"pages/home.tsui":()=>import("./home.js"),"pages/dial.tsui":()=>import("./dial.js")};`,
 			dynamicImports: ['build/home.js', 'build/dial.js'],
 			fileName: 'build/navigation.js',
 			moduleIds: ['/repo/packages/router/src/vite/entries/client-entry.ts'],
@@ -192,12 +192,12 @@ test('a shared pack’s sheet is linked only on the routes that render its style
 		'build/home.js': chunk({
 			fileName: 'build/home.js',
 			imports: ['build/wide-pack.js'],
-			moduleIds: [join(root, 'pages/home.tsrx')],
+			moduleIds: [join(root, 'pages/home.tsui')],
 		}),
 		'build/dial.js': chunk({
 			fileName: 'build/dial.js',
 			imports: ['build/wide-pack.js'],
-			moduleIds: [join(root, 'pages/dial.tsrx')],
+			moduleIds: [join(root, 'pages/dial.tsui')],
 		}),
 		'build/wide-pack.js': chunk({
 			fileName: 'build/wide-pack.js',
@@ -209,8 +209,8 @@ test('a shared pack’s sheet is linked only on the routes that render its style
 			source: JSON.stringify({
 				routes: [],
 				stylesheetRoutes: {
-					'assets/nav.css': ['pages/dial.tsrx', 'pages/home.tsrx'],
-					'assets/study.css': ['pages/dial.tsrx'],
+					'assets/nav.css': ['pages/dial.tsui', 'pages/home.tsui'],
+					'assets/study.css': ['pages/dial.tsui'],
 				},
 			}),
 		},
@@ -238,12 +238,12 @@ test('a shared pack’s sheet is linked only on the routes that render its style
 			await readFile(clientAssetsManifestPath(clientOutDir), 'utf8'),
 		) as { readonly routes: { readonly styles: Record<string, readonly string[]> } };
 
-		expect(persisted.routes.styles['pages/dial.tsrx']).toEqual([
+		expect(persisted.routes.styles['pages/dial.tsui']).toEqual([
 			'/assets/nav.css',
 			'/assets/study.css',
 			'/assets/vendor.css',
 		]);
-		expect(persisted.routes.styles['pages/home.tsrx']).toEqual([
+		expect(persisted.routes.styles['pages/home.tsui']).toEqual([
 			'/assets/nav.css',
 			'/assets/vendor.css',
 		]);
@@ -276,17 +276,17 @@ test('the server build patches the document chunk’s stylesheet closure, depend
 		'_ssr/document.mjs': chunk({
 			fileName: '_ssr/document.mjs',
 			imports: ['_ssr/site-header.mjs'],
-			moduleIds: [join(root, 'document.tsrx')],
+			moduleIds: [join(root, 'document.tsui')],
 			viteMetadata: { importedCss: ['assets/document.css'] },
 		}),
 		'_ssr/site-header.mjs': chunk({
 			fileName: '_ssr/site-header.mjs',
-			moduleIds: [join(root, 'components/site-header.tsrx')],
+			moduleIds: [join(root, 'components/site-header.tsui')],
 			viteMetadata: { importedCss: ['assets/site-header.css'] },
 		}),
 		'_ssr/gallery.mjs': chunk({
 			fileName: '_ssr/gallery.mjs',
-			moduleIds: [join(root, 'pages/gallery.tsrx')],
+			moduleIds: [join(root, 'pages/gallery.tsui')],
 			viteMetadata: { importedCss: ['assets/gallery-page.css'] },
 		}),
 	};
@@ -329,7 +329,7 @@ test('the document stylesheets and their text survive a second server bundle pas
 		'index.mjs': chunk({ code: source, fileName: 'index.mjs', imports: ['_ssr/document.mjs'] }),
 		'_ssr/document.mjs': chunk({
 			fileName: '_ssr/document.mjs',
-			moduleIds: [join(root, 'document.tsrx')],
+			moduleIds: [join(root, 'document.tsui')],
 			viteMetadata: { importedCss: ['assets/document.css'] },
 		}),
 		'assets/document.css': {

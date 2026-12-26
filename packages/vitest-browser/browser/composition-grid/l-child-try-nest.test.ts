@@ -1,7 +1,7 @@
 import { beforeEach, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import OpenPage from './l-child-try-nest-open-page.tsrx';
-import ClosedPage from './l-child-try-nest-closed-page.tsrx';
+import OpenPage from './l-child-try-nest-open-page.tsui';
+import ClosedPage from './l-child-try-nest-closed-page.tsui';
 import { installServer, resetServer, type Board } from './grid-server.ts';
 import { fullTimeline, type Shape } from './timeline.ts';
 

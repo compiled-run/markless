@@ -20,8 +20,8 @@ import { chromium } from 'playwright';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = {
-	'/': path.join(root, 'browser/fixtures/storage.tsrx'), // explicit key 'theme'
-	'/derived': path.join(root, 'browser/fixtures/storage-derived.tsrx'), // derived key markless:theme
+	'/': path.join(root, 'browser/fixtures/storage.tsui'), // explicit key 'theme'
+	'/derived': path.join(root, 'browser/fixtures/storage-derived.tsui'), // derived key markless:theme
 };
 
 const vite = await createServer({

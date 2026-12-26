@@ -12,7 +12,7 @@ import {
 
 test('mixed local graph and callback captures keep the child event instance-bound', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/MixedCaptureView.tsrx',
+		filename: 'src/MixedCaptureView.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -72,7 +72,7 @@ export function App() @{
 
 test('composed child event records use the instance-bound resolver ID', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/BoundView.tsrx',
+		filename: 'src/BoundView.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -97,7 +97,7 @@ export function App() @{
 		event.symbolIds.includes(boundRow?.id ?? ''),
 	);
 	const rootResult = await compileTsrxModule({
-		filename: 'src/RootView.tsrx',
+		filename: 'src/RootView.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -165,7 +165,7 @@ export function App() @{
 
 test('createProtocolViewPayload links payload arena records to lazy symbol IDs', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -244,7 +244,7 @@ test('createProtocolViewPayload links payload arena records to lazy symbol IDs',
 
 test('createProtocolViewPayload links async boundary reads to runner symbols', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/AsyncBoundary.tsrx',
+		filename: 'src/AsyncBoundary.tsui',
 		source: asyncBoundarySource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -308,7 +308,7 @@ test('createProtocolViewPayload nests in-arm records under the boundary and drop
 	// D3: in-arm records leave every page-absolute stream — resume registers
 	// them by adding the boundary start anchor's live element offset.
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/ArmEvents.tsrx',
+		filename: 'src/ArmEvents.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -386,7 +386,7 @@ export function App() @{
 
 test('createProtocolViewPayload keeps binding symbols distinct by target', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/RepeatedTarget.tsrx',
+		filename: 'src/RepeatedTarget.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -435,7 +435,7 @@ export function App() @{
 
 test('every attach in a branch arm or an @try arm names its own behavior symbol', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ArmAttach.tsrx',
+		filename: 'src/ArmAttach.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 

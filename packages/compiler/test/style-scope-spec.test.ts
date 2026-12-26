@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { parse as parseCss } from 'yuku-css';
 import { compileTsrxModule } from '../src/index.ts';
 
-// Spec: core TSRX specification section 4.5 "Style Elements and Style Identifiers",
+// Spec: core TSUI specification section 4.5 "Style Elements and Style Identifiers",
 // https://tsrx.dev/specification (4.5.1-4.5.5), and the "Scoped styles" guide at
 // https://tsrx.dev/features. Each test names the sentence it checks; `test.fails`
 // marks a sentence Markless does not meet yet. Class placement on rendered
@@ -37,7 +37,7 @@ type Sheet = {
 	readonly animationValues: ReadonlyArray<ReadonlyArray<string>>;
 };
 
-async function compile(source: string, filename = 'src/Scopes.tsrx') {
+async function compile(source: string, filename = 'src/Scopes.tsui') {
 	return compileTsrxModule({ filename, source, symbols: [] });
 }
 
@@ -321,7 +321,7 @@ export function App() @{
 		expect(rule.subjectClasses).toEqual(['portal']);
 	});
 
-	test.fails(':global(...) in the middle of a selector sequence is reported as TSRX3011', async () => {
+	test.fails(':global(...) in the middle of a selector sequence is reported as TSUI3011', async () => {
 		const result = await compile(`
 export function App() @{
 	<><style>.a :global(.b) .c { color: red; }</style><p class="a">a</p></>
@@ -331,7 +331,7 @@ export function App() @{
 			...result.publicRenderPlan.diagnostics,
 			...result.semanticGraph.diagnostics,
 		].map((diagnostic) => diagnostic.code);
-		expect(codes).toContain('TSRX3011');
+		expect(codes).toContain('TSUI3011');
 	});
 
 	test.fails('every rule inside a :global { ... } block is unscoped', async () => {

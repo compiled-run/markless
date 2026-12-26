@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 }
 
 test('a position-keyed @for ships a resumable record that keys rows by position', async () => {

@@ -6,7 +6,7 @@ import type {
 import {
 	protocolInstancePath,
 	protocolStateVersion,
-} from '../../../packages/serializer/src/protocol-constants.ts';
+} from '../../../packages/serializer/src/protocol/constants.ts';
 
 export function isolateUncheckedMdxPayload(html: string, prefix: string): string {
 	if (!prefix || protocolInstancePath(prefix) !== prefix)

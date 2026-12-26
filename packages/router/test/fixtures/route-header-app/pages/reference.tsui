@@ -1,0 +1,18 @@
+import SiteHeader from '../src/site-header.tsui';
+import DocsShell from '../src/docs-shell.tsui';
+import PageNote from '../src/page-note.tsui';
+import SectionField from '../src/section-field.tsui';
+
+export default function Page() @{
+	<>
+		<SiteHeader path="/reference" />
+		<DocsShell section="reference">
+			<main class="site-main" data-main="reference">
+				<h1 data-title>{'Reference page'}</h1>
+				<p>{'The reference page has its own content, which a navigation replaces.'}</p>
+			</main>
+		</DocsShell>
+		<PageNote label="Reference" />
+		<SectionField section="reference" />
+	</>
+}

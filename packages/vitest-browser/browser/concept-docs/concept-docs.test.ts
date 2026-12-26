@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Profile from './profile.tsrx';
-import Ticker from './ticker.tsrx';
-import Presses from './unshown-state.tsrx';
+import Profile from './profile.tsui';
+import Ticker from './ticker.tsui';
+import Presses from './unshown-state.tsui';
 
 afterEach(() => cleanup());
 

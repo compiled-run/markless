@@ -17,7 +17,7 @@ export default function Panel() @{
 `;
 
 test('a handler that calls a computed is refused, naming the call and the handler', async () => {
-	const compiled = await compileOne('src/panel.tsrx', HANDLER_CALL);
+	const compiled = await compileOne('src/panel.tsui', HANDLER_CALL);
 	const refusals = callRefusals(compiled);
 
 	expect(refusals.length).toBe(1);
@@ -32,7 +32,7 @@ test('a handler that calls a computed is refused, naming the call and the handle
 });
 
 test('the handler refusal is the same code, covering the symbol module it stands in front of', async () => {
-	const compiled = await compileOne('src/panel.tsrx', HANDLER_CALL);
+	const compiled = await compileOne('src/panel.tsui', HANDLER_CALL);
 	expect(callRefusals(compiled)[0]!.artifactKeys).toEqual(['publicRenderModule', 'symbolModules']);
 });
 
@@ -54,7 +54,7 @@ export default function Family() @{
 `;
 
 test('a handler that calls a computed off a shared instance is refused too', async () => {
-	const compiled = await compileOne('src/family.tsrx', INSTANCE_HANDLER_CALL);
+	const compiled = await compileOne('src/family.tsui', INSTANCE_HANDLER_CALL);
 	const refusals = callRefusals(compiled);
 
 	expect(refusals.length).toBe(1);
@@ -77,7 +77,7 @@ export default function Family() @{
 `;
 
 test('a handler that reads the computed as a value compiles', async () => {
-	const compiled = await compileOne('src/family.tsrx', HANDLER_VALUE);
+	const compiled = await compileOne('src/family.tsui', HANDLER_VALUE);
 	expect(errors(compiled)).toEqual([]);
 
 	const handler = compiled.symbolResolver.symbols.find((item) => item.kind === 'event-handler');
@@ -108,7 +108,7 @@ export default function Dial() @{
 `;
 
 test('a handler calling a real function on the computed value is not refused', async () => {
-	const compiled = await compileOne('src/dial.tsrx', HELPER_CALL);
+	const compiled = await compileOne('src/dial.tsui', HELPER_CALL);
 	expect(errors(compiled)).toEqual([]);
 });
 
@@ -127,7 +127,7 @@ export default function Panel() @{
 `;
 
 test('a handler local named like the cell is left alone', async () => {
-	const compiled = await compileOne('src/panel.tsrx', SHADOWED_CALL);
+	const compiled = await compileOne('src/panel.tsui', SHADOWED_CALL);
 	expect(errors(compiled)).toEqual([]);
 	expect(callRefusals(compiled)).toEqual([]);
 });

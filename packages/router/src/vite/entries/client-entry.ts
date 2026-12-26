@@ -13,7 +13,7 @@ import { loadRouteStylesheets, preloadRouteModule } from 'virtual:markless-route
 import { documentNavigation, startLinkIntentPreloading } from 'virtual:markless-router/options';
 
 const routeDiscovery = createRouteDiscovery(
-	import.meta.glob(['/pages/**/*.tsrx', '/pages/**/*.mdx'], {
+	import.meta.glob(['/pages/**/*.tsui', '/pages/**/*.mdx'], {
 		query: '?markless-route',
 	}),
 );

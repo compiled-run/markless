@@ -6,7 +6,7 @@ import { emitSymbolResolverModule } from '../src/index.ts';
 
 test('SSR seeds the props an async recipe reads, since it runs again in the browser', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Shelf.tsrx',
+		filename: 'src/Shelf.tsui',
 		source: `
 import { computed } from '@markless/core';
 async function fetchShelf(label: string) { return [{ id: 1, text: label }]; }
@@ -24,7 +24,7 @@ export function Shelf({ tag, version }: { tag: string; version: number }) @{
 
 test('the seed names only the props the async recipe reads', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Gallery.tsrx',
+		filename: 'src/Gallery.tsui',
 		source: `
 import { computed } from '@markless/core';
 async function load(album: string) { return album.length; }
@@ -42,7 +42,7 @@ export function Gallery({ album, caption }: { album: string; caption: string }) 
 
 test('a collection expression that reads state is lifted onto the graph', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Filtered.tsrx',
+		filename: 'src/Filtered.tsui',
 		source: `
 import { state } from '@markless/core';
 export function Filtered() @{
@@ -57,7 +57,7 @@ export function Filtered() @{
 
 test('a collection expression over constants only stays off the graph', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Fixed.tsrx',
+		filename: 'src/Fixed.tsui',
 		source: `
 const SIZES = ['s', 'm'];
 export function Fixed() @{

@@ -16,7 +16,7 @@ export default function Page() @{
 }`;
 
 test('a prop forwarded through a same-module component routes to the page node, unqualified', async () => {
-	const compiled = await compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] });
 	const nested = compiled.boundSymbolResolver.rows.find(
 		(row) => row.componentEdgePath.length === 2,
 	);

@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import ReportFragment from './report-fragment.tsrx';
-import ReportSection from './report-section.tsrx';
-import ReportThree from './report-three.tsrx';
-import TeamFragment from './team-fragment.tsrx';
-import TeamLead from './team-lead.tsrx';
-import TeamSection from './team-section.tsrx';
-import TeamTrailing from './team-trailing.tsrx';
+import ReportFragment from './report-fragment.tsui';
+import ReportSection from './report-section.tsui';
+import ReportThree from './report-three.tsui';
+import TeamFragment from './team-fragment.tsui';
+import TeamLead from './team-lead.tsui';
+import TeamSection from './team-section.tsui';
+import TeamTrailing from './team-trailing.tsui';
 
 afterEach(() => {
 	cleanup();

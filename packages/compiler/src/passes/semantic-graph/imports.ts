@@ -1,4 +1,4 @@
-import type { Node } from 'yuku';
+import type { Node } from '@markless/yuku/yuku';
 import { getIdentifierName } from '../../ast/nodes.ts';
 import { importedModule } from '../../ast/tsrx.ts';
 import type { SemanticGraphDiagnostic, SemanticModuleImport } from '../../artifacts.ts';

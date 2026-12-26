@@ -1,1 +1,1 @@
-export { default as gone } from './missing-part.tsrx';
+export { default as gone } from './missing-part.tsui';

@@ -1,5 +1,6 @@
-import { core } from '@tsrx/yuku';
-import { Project, type Binding, type SourceFile } from 'yuku';
+import { core } from '@markless/yuku';
+import { Project, type Binding, type SourceFile } from '@markless/yuku/yuku';
+import { isMarklessSourceFile } from '../../../compiler/src/source-files.ts';
 import { compileTsrxForTypeService } from '../../../compiler/src/type-service.ts';
 
 export type AstNode = {
@@ -33,14 +34,14 @@ const joinModulePath = (importerPath: string, specifier: string): string => {
 };
 
 /**
- * One analyzed project over a set of package-relative sources. `.tsrx` members
+ * One analyzed project over a set of package-relative sources. `.tsui` members
  * are lowered by the compiler's type service first, which is the same TSX the
  * editor type-checks, so the analyzer sees one language across the graph.
  */
 export function analyzeSources(sources: ReadonlyMap<string, string>): YukuAnalyzer {
 	const prepared = new Map<string, { source: string; lang: 'ts' | 'tsx' }>();
 	for (const [path, source] of sources) {
-		if (path.endsWith('.tsrx')) {
+		if (isMarklessSourceFile(path)) {
 			prepared.set(path, {
 				source: compileTsrxForTypeService(source, path, { loose: true }).code,
 				lang: 'tsx',

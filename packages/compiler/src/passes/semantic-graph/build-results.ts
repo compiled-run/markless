@@ -1,4 +1,4 @@
-import { b, walk, type CallExpression, type Node, type Program } from 'yuku';
+import { b, walk, type CallExpression, type Node, type Program } from '@markless/yuku/yuku';
 import type { BuildResultCall, SemanticModuleImport } from '../../artifacts.ts';
 import { findAll } from '../../js-ast.ts';
 

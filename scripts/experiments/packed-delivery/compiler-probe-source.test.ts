@@ -12,7 +12,7 @@ test('observes compiler input/result without copying or modifying the artifact',
 	(globalThis as Record<string, unknown>)[callbackKey] = (input: unknown, result: unknown) =>
 		observations.push([input, result]);
 	const artifact = Object.freeze({ symbols: ['symbol:one'] });
-	const input = { filename: 'example.tsrx' };
+	const input = { filename: 'example.tsui' };
 	const result = instrumentCompilerResult(source);
 	expect(result.matched).toBe(true);
 	const compile = new Function(

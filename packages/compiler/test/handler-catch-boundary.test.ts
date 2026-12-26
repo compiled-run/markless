@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 const HANDLER_CATCH_IMPORT = '@markless/web/fns/handler-catch';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const handlers = result.symbolModules.modules.filter(
 		(module) => module.kind === 'event-handler' || module.kind === 'callback-prop',
 	);
@@ -185,7 +185,7 @@ test('a plain handler that returns a promise hands it to the catch; one that onl
 
 test("a component inside a @try with a @catch gives that boundary its own gate and marks it as catching its handlers", async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed, state } from '@markless/core';
 
 function Saver() @{
@@ -222,7 +222,7 @@ export function Page() @{
 
 test('a component whose handlers cannot reject leaves the boundary on its own value, and its module says which components can', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Children.tsrx',
+		filename: 'src/Children.tsui',
 		source: `import { state } from '@markless/core';
 
 export function Quiet() @{
@@ -251,7 +251,7 @@ export function Wrapper() @{
 	]);
 
 	const page = (tag: string) => `import { computed } from '@markless/core';
-import { ${tag} } from './Children.tsrx';
+import { ${tag} } from './Children.tsui';
 
 export function Page() @{
 	const report = computed(async () => { await null; return { days: 7 }; });
@@ -268,10 +268,10 @@ export function Page() @{
 }`;
 	const runners = async (tag: string) => {
 		const result = await compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: page(tag),
 			symbols: [],
-			importedModuleInterfaces: { './Children.tsrx': child.moduleGraphInterface },
+			importedModuleInterfaces: { './Children.tsui': child.moduleGraphInterface },
 		});
 		return result.protocolView.asyncBoundaries.map((boundary) => [
 			boundary.runnerGraphNodeId,
@@ -284,7 +284,7 @@ export function Page() @{
 
 test("a handler whose result the compiler cannot see marks the @try around it, and makes its component's use mark the one around it", async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { computed } from '@markless/core';
 
 function Guarded({ onSave }) @{
@@ -350,7 +350,7 @@ export function Page() @{
 
 test("a boundary's own async gate is marked in the state payload, and the value it gates is not", async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: page('@catch (error) { <p>{error.message}</p> }'),
 		symbols: [],
 	});

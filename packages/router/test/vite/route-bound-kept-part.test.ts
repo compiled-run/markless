@@ -8,7 +8,7 @@ import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import {
 	PROTOCOL_KEEP_ATTRIBUTE,
 	PROTOCOL_VARY_ATTRIBUTE,
-} from '../../../serializer/src/protocol-keep.ts';
+} from '../../../serializer/src/protocol/keep.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
 // Two pages render one site header whose only difference is which nav link is active.

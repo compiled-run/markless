@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import Mugs from './mugs.tsrx';
-import OneSave from './one-save.tsrx';
+import Mugs from './mugs.tsui';
+import OneSave from './one-save.tsui';
 import { press, textOf, until } from './support.ts';
 
 // A stand-in for the app's own /api/mugs route that holds each save until the test answers it.

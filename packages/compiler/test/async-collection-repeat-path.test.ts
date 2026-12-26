@@ -4,7 +4,7 @@ import { buildSemanticGraph, lowerStateAccess, planPayloadArena } from '../src/i
 // The client graph stores an async computed as its snapshot, so a repeat over the
 // bare computed must read the snapshot's resolved value, not the snapshot itself.
 async function repeatCollections(source: string) {
-	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsrx', source });
+	const semanticGraph = await buildSemanticGraph({ filename: 'src/App.tsui', source });
 	const stateLowering = lowerStateAccess({ semanticGraph });
 	const payloadArena = planPayloadArena({ semanticGraph, stateLowering });
 	return (payloadArena.view.keyedRepeats ?? []).map((repeat) => [

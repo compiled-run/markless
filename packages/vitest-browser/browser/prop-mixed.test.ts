@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import PropMixed from './fixtures/prop-mixed.tsrx';
+import PropMixed from './fixtures/prop-mixed.tsui';
 
 // A child's own state recombined with a destructured prop follows both: the parent's
 // write to the prop and the child's own write.
