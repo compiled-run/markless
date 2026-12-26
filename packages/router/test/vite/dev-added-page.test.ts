@@ -1,0 +1,62 @@
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { chromium } from '@playwright/test';
+import { join, resolve } from 'pathe';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
+import { startFixtureDev, type FixtureDevServer } from '../support/fixture-dev.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+const packagesRoot = resolve(import.meta.dirname, '../../..');
+const component = (title: string) =>
+	`export default function Page() @{\n\t<main>\n\t\t<h1>${title}</h1>\n\t</main>\n}\n`;
+let root = '';
+let dev: FixtureDevServer;
+
+beforeAll(async () => {
+	root = await realpath(await mkdtemp(join(tmpdir(), 'markless-dev-added-page-')));
+	await mkdir(join(root, 'pages'));
+	await writeFile(join(root, 'pages/index.tsui'), component('Home'));
+	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
+	for (const pkg of ['core', 'router'])
+		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
+	await symlink(resolve(packagesRoot, 'router/node_modules/nitro'), join(root, 'node_modules/nitro'), 'dir');
+	dev = await startFixtureDev(root, { watch: true });
+});
+
+afterAll(async () => {
+	await dev?.close();
+	await rm(root, { recursive: true, force: true });
+});
+
+const status = async (path: string) => {
+	const response = await fetch(dev.origin + path, { headers: { accept: 'text/html' } });
+	await response.text();
+	return response.status;
+};
+
+test('a page added while the dev server runs opens, also after a page file the router refuses', async () => {
+	const browser = await launchBrowser(chromium);
+	try {
+		const page = await browser.newPage();
+		await page.goto(dev.origin);
+		const opens = async (file: string, source: string, title: string) => {
+			const path = `/${file.replace(/\.\w+$/, '')}`;
+			expect(await status(path)).toBe(404);
+			await writeFile(join(root, 'pages', file), source);
+			await expect.poll(() => status(path), { timeout: 15_000, message: dev.output() }).toBe(200);
+			await page.goto(dev.origin + path);
+			expect(await page.locator('h1').textContent()).toBe(title);
+		};
+		await opens('written.mdx', '# Written\n', 'Written');
+		await opens('component.tsui', component('Component'), 'Component');
+
+		await writeFile(join(root, 'pages/old.tsrx'), component('Old'));
+		await expect.poll(() => dev.output(), { timeout: 15_000 }).toContain('MARKLESS_TSRX_FILE_UNSUPPORTED: pages/old.tsrx');
+		await opens('later.mdx', '# Later\n', 'Later');
+		await opens('later-component.tsui', component('Later component'), 'Later component');
+	} finally {
+		await browser.close();
+	}
+});
