@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../../src/index.ts';
-import AsyncCaseConst from './async-case-const.tsrx';
-import AsyncIfConst from './async-if-const.tsrx';
-import TestOnlyArms from './test-only-arms.tsrx';
-import TestOnlyElements from './test-only-elements.tsrx';
+import AsyncCaseConst from './async-case-const.tsui';
+import AsyncIfConst from './async-if-const.tsui';
+import TestOnlyArms from './test-only-arms.tsui';
+import TestOnlyElements from './test-only-elements.tsui';
 
 // A @try whose arms each hold the same component with a different constant prop, client- and server-rendered.
 const shown = () => document.querySelector('[data-r]')?.textContent?.trim();

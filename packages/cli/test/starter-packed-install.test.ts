@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'pathe';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { releasePackages } from '../../../scripts/release/release-packages.mjs';
+import { RELEASED_ELSEWHERE, releasePackages } from '../../../scripts/release/release-packages.mjs';
 import { STARTER_CHOICES, type Starter } from '../src/index.ts';
+import { startBuiltServer } from '../../../scripts/test-utils/built-server.ts';
 import { servePackedRegistry, type PackedPackage } from './support/packed-registry.ts';
+import { startWeight } from './support/start-weight.ts';
 
 // Packs every release package, then follows a visitor: create each starter, install again, add a package, run every script.
 const enabled = process.env.MARKLESS_STARTER_INSTALL === '1';
@@ -113,6 +115,24 @@ beforeAll(async () => {
 	const packed = await pack(destination);
 	version = packed.find((entry) => entry.name === 'create-markless')!.version;
 	registry = await servePackedRegistry(packed);
+	// npm and bun unpack the CLI into one shared folder, where a case could read a package another is still writing.
+	await Promise.all(
+		(['npm', 'bun'] as const).map((manager) =>
+			succeed(
+				`${manager} fills its cache`,
+				run(
+					manager,
+					[
+						'create',
+						`markless@${version}`,
+						...(manager === 'npm' ? ['--'] : []),
+						'--help',
+					],
+					root,
+				),
+			),
+		),
+	);
 }, 900_000);
 
 afterAll(async () => {
@@ -191,14 +211,42 @@ async function expectCleanPnpmInstall(starter: Starter, app: string, install: Ru
 	).toEqual([]);
 }
 
+async function expectFirstInstallNote(install: Run): Promise<void> {
+	const npm = (await run('npm', ['--version'], root)).output.trim();
+	const [major = 0, minor = 0] = npm.split('.').map(Number);
+	const note =
+		`npm ${npm} stops with an error on the first install of Vite+ in a workspace; npm 11.6 fixed that. ` +
+		'So this first install runs with npm 11: npx npm@11.21.3 install. ' +
+		`npm ${npm} works after it, as long as you keep package-lock.json.`;
+	expect(install.output.includes(note), install.output).toBe(
+		major < 11 || (major === 11 && minor < 6),
+	);
+}
+
 async function expectLintReadsPages(manager: Manager, app: string): Promise<void> {
-	const probe = join(app, 'pages/probe.tsrx');
+	const probe = join(app, 'pages/probe.tsui');
 	await writeFile(probe, 'export default function Probe() @{\n\tdebugger;\n\t<main />\n}\n');
 	const lint = await run(manager, ['run', 'lint'], app);
 	expect(lint.status, lint.output).not.toBe(0);
-	expect(lint.output).toContain('probe.tsrx');
+	expect(lint.output).toContain('probe.tsui');
 	expect(lint.output).toContain('no-debugger');
 	await rm(probe);
+}
+
+async function expectTypecheckRefusesWrongProp(manager: Manager, app: string): Promise<void> {
+	const files = {
+		'pages/probe-badge.tsui':
+			'export function Badge({ label }: { label: string }) @{\n\t<b>{label}</b>\n}\n',
+		'pages/probe.tsui':
+			"import { Badge } from './probe-badge.tsui';\n\nexport default function Probe() @{\n\t<Badge label={3} />\n}\n",
+	};
+	for (const [file, text] of Object.entries(files)) await writeFile(join(app, file), text);
+	const typecheck = await run(manager, ['run', 'typecheck'], app);
+	for (const file of Object.keys(files)) await rm(join(app, file));
+	expect(typecheck.status, typecheck.output).not.toBe(0);
+	expect(typecheck.output).toContain(
+		"pages/probe.tsui(4,9): error TS2322: Type 'number' is not assignable to type 'string'.",
+	);
 }
 
 async function useApp(manager: Manager, app: string): Promise<void> {
@@ -209,6 +257,7 @@ async function useApp(manager: Manager, app: string): Promise<void> {
 	}
 	// Both installs can put the plain oxlint back, which passes every page unread.
 	await expectLintReadsPages(manager, app);
+	await expectTypecheckRefusesWrongProp(manager, app);
 }
 
 const visits = (['npm', 'pnpm', 'bun'] as const).flatMap((manager) =>
@@ -219,7 +268,7 @@ test.skipIf(!enabled).concurrent.each(visits)(
 	'%s: a new %s app installs, installs again, takes another package and passes every script',
 	async (manager, starter) => {
 		const { app, install } = await create(manager, starter, join(root, 'apps', manager));
-		// The app's `check` type-checks its .tsrx markup, whose types must come from a package the app lists.
+		// The app's `check` type-checks its .tsui markup, whose types must come from a package the app lists.
 		expect(existsSync(join(app, 'node_modules/@markless/typescript-plugin'))).toBe(false);
 		if (manager === 'pnpm') await expectCleanPnpmInstall(starter, app, install);
 
@@ -231,8 +280,142 @@ test.skipIf(!enabled).concurrent.each(visits)(
 test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
 	'%s: a new app inside a workspace installs twice, takes another package and passes every script',
 	async (manager) => {
-		const { app } = await create(manager, 'minimal', await hostWorkspace(manager));
+		const { app, install } = await create(manager, 'minimal', await hostWorkspace(manager));
+		if (manager === 'npm') await expectFirstInstallNote(install);
 		await useApp(manager, app);
 	},
 	STEP_TIMEOUT_MS * 3,
+);
+
+// CI installs nothing during a build, so what Nitro loads on demand has to come with @markless/router.
+test.skipIf(!enabled).concurrent.each(['npm', 'pnpm', 'bun'] as const)(
+	'%s: in CI a new app uses storage and a database, and its Worker imports a node: module Cloudflare lacks',
+	async (manager) => {
+		const { app } = await create(manager, 'minimal', join(root, 'optional', manager));
+		await mkdir(join(app, 'api'), { recursive: true });
+		await writeFile(
+			join(app, 'api/note.ts'),
+			[
+				"import { useStorage } from 'nitro/storage';",
+				'',
+				'export default async function note() {',
+				"\tawait useStorage().setItem('note', 'kept');",
+				"\treturn Response.json({ note: await useStorage().getItem('note') });",
+				'}',
+				'',
+			].join('\n'),
+		);
+		const manifest = await readFile(join(app, 'package.json'), 'utf8');
+		const ci = { ...visitorEnv(), CI: 'true' };
+		const build = (env = {}) => run(manager, ['run', 'build'], app, { ...ci, ...env });
+		const answer = async (path: string) => {
+			const server = await startBuiltServer(join(app, '.output/server/index.mjs'), {
+				cwd: app,
+				env: ci,
+			});
+			try {
+				return await (await fetch(server.origin + path)).json();
+			} finally {
+				await server.close();
+			}
+		};
+		await succeed('typecheck', run(manager, ['run', 'typecheck'], app, ci));
+		await succeed('build', build());
+		expect(await answer('/api/note')).toEqual({ note: 'kept' });
+
+		await writeFile(
+			join(app, 'api/repl.ts'),
+			"import * as repl from 'node:repl';\n\nexport default function names() {\n\treturn Response.json(Object.keys(repl));\n}\n",
+		);
+		await succeed('Cloudflare build', build({ NITRO_PRESET: 'cloudflare-module' }));
+
+		await writeFile(
+			join(app, 'api/rows.ts'),
+			[
+				"import { useDatabase } from 'nitro/database';",
+				'',
+				'export default async function rows() {',
+				'\tconst db = useDatabase();',
+				'\tawait db.sql`CREATE TABLE IF NOT EXISTS notes (text TEXT)`;',
+				"\tawait db.sql`INSERT INTO notes VALUES (${'kept'})`;",
+				'\treturn Response.json((await db.sql`SELECT text FROM notes`).rows);',
+				'}',
+				'',
+			].join('\n'),
+		);
+		const config = await readFile(join(app, 'vite.config.ts'), 'utf8');
+		await writeFile(
+			join(app, 'vite.config.ts'),
+			config.replace(
+				'\tplugins:',
+				'\tnitro: { experimental: { database: true } },\n\tplugins:',
+			),
+		);
+		await succeed('database typecheck', run(manager, ['run', 'typecheck'], app, ci));
+		await succeed('database build', build());
+		expect(await answer('/api/rows')).toEqual([{ text: 'kept' }]);
+		expect(await readFile(join(app, 'package.json'), 'utf8')).toBe(manifest);
+	},
+	STEP_TIMEOUT_MS * 3,
+);
+
+// Our own size guards build from source files, an app builds from the packed ones. A build step that knows runtime
+// modules by their source path does nothing in an installed app, and only this comparison shows it.
+test.skipIf(!enabled)(
+	'an app on the packed packages loads no more than the same app on their source',
+	async () => {
+		const { app: packed } = await create('npm', 'minimal', join(root, 'same-start'));
+		await cp(join(import.meta.dirname, 'fixtures/same-start'), join(packed, 'pages'), {
+			recursive: true,
+		});
+		const source = join(root, 'same-start', 'source');
+		await cp(packed, source, { recursive: true, verbatimSymlinks: true });
+		const installed = await readdir(join(source, 'node_modules/@markless'));
+		const dirs = new Map(releasePackages().map((entry) => [entry.name, entry.packageDir]));
+		// The parser, the linter and their per-platform packages have no source in this repository.
+		const fromNpm = new Set<string>(RELEASED_ELSEWHERE);
+		for (const name of RELEASED_ELSEWHERE) {
+			const manifest = await readFile(join(source, 'node_modules', name, 'package.json'), 'utf8');
+			const { optionalDependencies = {} } = JSON.parse(manifest);
+			for (const platform of Object.keys(optionalDependencies)) fromNpm.add(platform);
+		}
+		for (const folder of installed) {
+			const name = `@markless/${folder}`;
+			if (fromNpm.has(name)) continue;
+			const packageDir = dirs.get(name);
+			if (!packageDir) throw new Error(`${name} is installed but is not a release package`);
+			const link = join(source, 'node_modules/@markless', folder);
+			await rm(link, { recursive: true });
+			await symlink(packageDir, link, 'dir');
+		}
+		await Promise.all(
+			[packed, source].map((app) =>
+				succeed(`build ${app}`, run('npm', ['run', 'build'], app)),
+			),
+		);
+		const paths = ['/plain', '/form'];
+		const [ours, theirs] = await Promise.all([
+			startWeight(source, paths),
+			startWeight(packed, paths),
+		]);
+
+		// File names and the order of code differ a little, never by a percent.
+		const heavier = (theirSize: number, ourSize: number) => theirSize > ourSize * 1.01;
+		for (const path of paths) {
+			const report = JSON.stringify(
+				{ source: ours.modules[path], packed: theirs.modules[path] },
+				null,
+				2,
+			);
+			expect(
+				heavier(theirs.pages[path]!, ours.pages[path]!),
+				`${path} starts with ${theirs.pages[path]} bytes on the packed packages and ${ours.pages[path]} from source\n${report}`,
+			).toBe(false);
+		}
+		expect(
+			heavier(theirs.everything, ours.everything),
+			`all scripts: ${theirs.everything} bytes on the packed packages, ${ours.everything} from source`,
+		).toBe(false);
+	},
+	STEP_TIMEOUT_MS * 2,
 );

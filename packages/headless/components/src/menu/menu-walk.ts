@@ -155,9 +155,12 @@ export function walkTarget(
  *
  * One call, no retry: the runtime commits the `hidden` write the opening handler
  * just made, so the item is focusable by the time this runs. A family that has
- * to poll frames for that is reporting a runtime defect, not fixing one.
+ * to poll frames for that is reporting a runtime defect, not fixing one. A
+ * person who was faster and is on an item already is left there.
  */
 export function focusEdge(items: readonly HTMLElement[], fromEnd: boolean): void {
+	const held = document.activeElement;
+	if (held !== null && items.some((item) => item.contains(held))) return;
 	const wanted = fromEnd ? items[items.length - 1] : items[0];
 	wanted?.focus();
 }

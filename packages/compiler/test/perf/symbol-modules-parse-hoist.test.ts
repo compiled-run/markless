@@ -8,8 +8,8 @@ import { expect, test, vi } from 'vitest';
  *
  * Only parses of a printed module's own source are counted, so the snippet
  * parses the emitters make while generating that source do not move the number.
- * Both entry points count: the readers reach the parser through
- * `parseJavaScriptModule`, the shared tree through `parseModule`.
+ * All three entry points count: `parseModule`, `parseJavaScriptModule` and
+ * `analyzeModule`, which parses too.
  */
 const parses = vi.hoisted(() => ({ bySource: new Map<string, number>() }));
 
@@ -31,6 +31,10 @@ vi.mock('../../src/js-ast.ts', async (importOriginal) => {
 		parseJavaScriptModule: (source: string, filename?: string) => {
 			count(source);
 			return actual.parseJavaScriptModule(source, filename);
+		},
+		analyzeModule: (source: string, options?: Parameters<typeof actual.analyzeModule>[1]) => {
+			count(source);
+			return actual.analyzeModule(source, options);
 		},
 	};
 });
@@ -60,7 +64,7 @@ async function printedModuleParses(
 ): Promise<{ parses: number; modules: number }> {
 	parses.bySource.clear();
 	const result = await compileTsrxModule({
-		filename: `src/Rows${rows}.tsrx`,
+		filename: `src/Rows${rows}.tsui`,
 		source: rowsSource(rows, salt),
 		symbols: [],
 	});

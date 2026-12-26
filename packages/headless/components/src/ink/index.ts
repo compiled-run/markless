@@ -8,7 +8,7 @@ export {
 	InkRoot as root,
 	inkState,
 	inkState as state,
-} from './ink.tsrx';
+} from './ink.tsui';
 export { lastPath, withoutLast } from './ink-stroke.ts';
 export type { InkPoint } from './ink-stroke.ts';
 export type {

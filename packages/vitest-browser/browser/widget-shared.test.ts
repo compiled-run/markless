@@ -1,15 +1,15 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import BarrelPage from './fixtures/sel-barrel-page.tsrx';
-import NestedPage from './fixtures/sel-nested-page.tsrx';
-import Page from './fixtures/sel-page.tsrx';
+import BarrelPage from './fixtures/sel-barrel-page.tsui';
+import NestedPage from './fixtures/sel-nested-page.tsui';
+import Page from './fixtures/sel-page.tsui';
 import { decodeProtocolPayloadLists } from '../../serializer/src/protocol-record-templates.ts';
 
 // `shared(factory, { scope: 'subtree' })` is one graph per rendered widget. The
 // root/trigger/content pieces of one widget resolve the same instance; a second
 // widget of the same family on the same page resolves a different one.
 //
-// The family is authored in ONE .tsrx module, so the SSR cases below also prove
+// The family is authored in ONE .tsui module, so the SSR cases below also prove
 // the module surface serves each exported component its own SSR entry: composing
 // <Trigger/> used to server-render <Root/>, because the module bound `renderSsr`
 // to its root alone.

@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import RowsInImport from './row-forwarded-props/rows-in-import.tsrx';
-import RowsInPage from './row-forwarded-props/rows-in-page.tsrx';
-import RowsInPageDirect from './row-forwarded-props/rows-in-page-direct.tsrx';
-import RowsGrowingInPage from './row-forwarded-props/rows-growing-in-page.tsrx';
-import RowsMixedPlacement from './row-forwarded-props/rows-mixed-placement.tsrx';
-import RowsRenamedInPage from './row-forwarded-props/rows-renamed-in-page.tsrx';
+import RowsInImport from './row-forwarded-props/rows-in-import.tsui';
+import RowsInPage from './row-forwarded-props/rows-in-page.tsui';
+import RowsInPageDirect from './row-forwarded-props/rows-in-page-direct.tsui';
+import RowsGrowingInPage from './row-forwarded-props/rows-growing-in-page.tsui';
+import RowsMixedPlacement from './row-forwarded-props/rows-mixed-placement.tsui';
+import RowsRenamedInPage from './row-forwarded-props/rows-renamed-in-page.tsui';
 
 afterEach(() => cleanup());
 

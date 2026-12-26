@@ -1,8 +1,8 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import DeviceAnatomy from '../../components/figures/native/device-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import DeviceAnatomy from '../../components/figures/native/device-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -13,7 +13,7 @@ import DeviceAnatomy from '../../components/figures/native/device-anatomy.tsrx';
 
 <Subtitle text="Markless is built to compile one web-like component to any device. Today the web ships; iOS and macOS are early proofs." terms="component" />
 
-```tsrx title="App.tsrx"
+```tsrx title="App.tsui"
 import { state } from '@markless/core';
 
 export function Counter() @{
@@ -51,8 +51,8 @@ The plan the proof runs, its `artifact.json`, is written by hand. It lists the s
 
 Not yet:
 
-- The compiler doesn't write `artifact.json`. Both proofs live in `poc/fixtures/proofs/`.
-- They don't use `@markless/runtime`, and don't cover styling, lists, navigation or packaging.
+- The compiler doesn't write `artifact.json`.
+- The proofs don't use `@markless/runtime`, and don't cover styling, lists, navigation or packaging.
 - Android, Windows and Linux are not started.
 
 Want a device sooner? [Contributing](/contributing) shows where to start.

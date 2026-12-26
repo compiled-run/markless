@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 
 const compile = (source: string) =>
-	compileTsrxModule({ filename: 'src/Shelf.tsrx', source, symbols: [] });
+	compileTsrxModule({ filename: 'src/Shelf.tsui', source, symbols: [] });
 
 test('a @for row named like an async computed does not gate its boundary on that computed', async () => {
 	const result = await compile(`

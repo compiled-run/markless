@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import TextRowsPage from './text-rows-page.tsrx';
+import TextRowsPage from './text-rows-page.tsui';
 
 // A row's controls after interpolated text find their own elements, server-sent or client-built.
 afterEach(() => cleanup());

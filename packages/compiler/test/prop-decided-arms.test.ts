@@ -4,9 +4,9 @@ import { propDecidedArm, type KnownPropValue } from '../src/index.ts';
 
 function graph(body: string, signature = '{ label, tone, mode }') {
 	return buildSemanticGraphSync({
-		filename: 'src/Card.tsrx',
+		filename: 'src/Card.tsui',
 		source: `import { computed, state } from '@markless/core';
-import Badge from './badge.tsrx';
+import Badge from './badge.tsui';
 export default function Card(${signature}) @{
 	let open = state(false);
 	const loud = computed(() => open);

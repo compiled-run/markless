@@ -1,6 +1,6 @@
 /**
  * Every number `pad` computes: where a point sits, where a key or a pointer
- * sends it, and what a reader is told about it. The family's `.tsrx` holds
+ * sends it, and what a reader is told about it. The family's `.tsui` holds
  * markup and gesture wiring and nothing else.
  *
  * The stepping and snapping here are `slider-math.ts`'s, copied rather than

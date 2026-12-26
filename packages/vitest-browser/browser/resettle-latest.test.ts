@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import ArmCommitRefresh from './fixtures/arm-commit-refresh.tsrx';
+import ArmCommitRefresh from './fixtures/arm-commit-refresh.tsui';
 
 // T119/T120 / spec D8: re-settle pending is DEADLINE-GATED. This refresh is
 // FAST (well under the ~250ms client deadline), so the arm keeps rendering

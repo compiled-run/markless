@@ -9,7 +9,7 @@ import { KEYED_REPEAT_ROW_MINT_UNSUPPORTED_CODE } from '../src/passes/public-ren
 
 const pageSource = `
 import { state } from '@markless/core';
-import * as rpt from './rpt.tsrx';
+import * as rpt from './rpt.tsui';
 
 export default function RptPage() @{
 	let rows = state([{ id: 'r1', on: true }, { id: 'r2', on: false }]);
@@ -28,7 +28,7 @@ export default function RptPage() @{
 
 async function compilePage() {
 	return compileTsrxModule({
-		filename: 'src/RptPage.tsrx',
+		filename: 'src/RptPage.tsui',
 		source: pageSource,
 		buildId: 'build',
 		resolverId: 'resolver',

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import PendingImmediateProof from './pending-immediate.tsrx';
+import PendingImmediateProof from './pending-immediate.tsui';
 import { setLatency } from './latency-api.ts';
 
 // Loads the mount's and the press's code, so the samples time the framework and not a cold dev server.

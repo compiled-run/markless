@@ -9,10 +9,10 @@ import type { Token } from './printout.ts';
 // The site's fence renderer runs in a child process: shiki's wasm engine loads under Node but not under the test runner.
 const fences = JSON.parse(execFileSync(process.execPath, [new URL('./fence-colours.ts', import.meta.url).pathname], { encoding: 'utf8' })) as { figure: Token[][]; page: Token[][][] };
 const tokens = fences.figure;
-const page = readFileSync(new URL('../../../pages/start/reading-tsrx.mdx', import.meta.url), 'utf8');
-const printout = readFileSync(new URL('./printout-anatomy.tsrx', import.meta.url), 'utf8');
-const sketch = readFileSync(new URL('./sketch-anatomy.tsrx', import.meta.url), 'utf8');
-const blocksDemo = readFileSync(new URL('./blocks-demo.tsrx', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../../../pages/start/reading-tsui.mdx', import.meta.url), 'utf8');
+const printout = readFileSync(new URL('./printout-anatomy.tsui', import.meta.url), 'utf8');
+const sketch = readFileSync(new URL('./sketch-anatomy.tsui', import.meta.url), 'utf8');
+const blocksDemo = readFileSync(new URL('./blocks-demo.tsui', import.meta.url), 'utf8');
 const art = drawing(tokens);
 const sketches = drawings(tokens);
 
@@ -130,7 +130,7 @@ describe('the @ blocks demo', () => {
 	it('is a live list with @for and @if beside notes naming all four @ blocks', () => {
 		expect(blocksDemo).toContain('@for (const name of guests; key name) {');
 		expect(blocksDemo).toContain('@if (guests.length === 0) {');
-		expect(blocksDemo).toContain("import InkScreen from '../ink/ink-screen.tsrx';");
+		expect(blocksDemo).toContain("import InkScreen from '../ink/ink-screen.tsui';");
 		for (const word of ['@for', '@if', '@switch', '@try']) expect(blocksDemo).toContain(`<code>{'${word}`);
 		expect(blocksDemo).toContain('<MarginNotes said={said}>');
 	});

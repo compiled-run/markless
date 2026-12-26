@@ -42,7 +42,7 @@ export function generateFixtureFiles(options = {}) {
 	// (cross-event clicks do not coalesce - measured: ten separate clicks
 	// propagate sequentially, 550 evaluations, exactly like the spaced sweep).
 	const ownerList = ownerLevels.map((level) => `owner${level}`);
-	let app = `import { state } from '@markless/core';\nimport C1 from './chain-1-10.tsrx';\n\nexport default function App() @{\n`;
+	let app = `import { state } from '@markless/core';\nimport C1 from './chain-1-10.tsui';\n\nexport default function App() @{\n`;
 	for (const level of ownerLevels) app += `\tlet owner${level} = state(0);\n`;
 	app += `\n\t<main id='computed-chain'>\n\t\t<div class='owner-actions'>\n`;
 	for (const level of ownerLevels) {
@@ -52,7 +52,7 @@ export function generateFixtureFiles(options = {}) {
 	app += `\t\t\t<button type='button' data-batch='forward' onClick={() => { ${ownerLevels.map((l) => `owner${l}++`).join('; ')}; }}>batch forward</button>\n`;
 	app += `\t\t\t<button type='button' data-batch='reverse' onClick={() => { ${[...ownerLevels].reverse().map((l) => `owner${l}++`).join('; ')}; }}>batch reverse</button>\n`;
 	app += `\t\t</div>\n\t\t<C1 ${ownerList.map((name) => `${name}={${name}}`).join(' ')} />\n\t</main>\n}\n`;
-	files.set('app.tsrx', app);
+	files.set('app.tsui', app);
 	// The evaluation counter is an IMPORTED helper: module-scope function
 	// declarations referenced from computed bodies are not captured into the
 	// extracted derive-symbol chunks (runtime ReferenceError at mount), while
@@ -62,7 +62,7 @@ export function generateFixtureFiles(options = {}) {
 		const end = start + 9;
 		let source = `import { computed } from '@markless/core';\n`;
 		source += `import { counted } from './counted.ts';\n`;
-		if (end < levelCount) source += `import C${end + 1} from './chain-${end + 1}-${end + 10}.tsrx';\n`;
+		if (end < levelCount) source += `import C${end + 1} from './chain-${end + 1}-${end + 10}.tsui';\n`;
 		source += `\n`;
 		for (let level = end; level >= start; level--) {
 			const node = model[level - 1];
@@ -80,7 +80,7 @@ export function generateFixtureFiles(options = {}) {
 			if (level < levelCount) source += `<C${level + 1} input${level + 1}={value${level}} ${owners.map((name) => `${name}={${name}}`).join(' ')} />`;
 			source += `</div>\n}\n\n`;
 		}
-		files.set(`chain-${start}-${end}.tsrx`, source);
+		files.set(`chain-${start}-${end}.tsui`, source);
 	}
 	return files;
 }

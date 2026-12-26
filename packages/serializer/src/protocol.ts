@@ -1,5 +1,5 @@
 import { ASYNC_BOUNDARY_ARM } from './async-boundary-arm.ts';
-import type { SerializedRecord } from './value.ts';
+import type { SerializedRecord } from './value/value.ts';
 import {
 	ASYNC_PROTOCOL_VERSION,
 	PROTOCOL_EVENT_ACTION_KIND,
@@ -7,7 +7,7 @@ import {
 	PROTOCOL_VISIBLE_EVENT_NAME,
 	protocolStateVersion,
 	STORAGE_PROTOCOL_VERSION,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 
 export {
 	ASYNC_BOUNDARY_ARM,
@@ -30,23 +30,23 @@ export {
 	protocolInstanceSegment,
 	protocolProjectionSegment,
 	protocolRowSegment,
-} from './protocol-constants.ts';
-export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol-page-markers.ts';
+} from './protocol/constants.ts';
+export { PROTOCOL_CONTAINER_HOST_NODE_ID } from './protocol/page-markers.ts';
 export {
 	PROTOCOL_STATE_PATCH_SCRIPT_TYPE,
 	PROTOCOL_STREAMED_ARM_SCRIPT_TYPE,
-} from './protocol-stream-scripts.ts';
+} from './protocol/stream-scripts.ts';
 export {
 	protocolBoundSymbolBase,
 	protocolBoundSymbolBaseEnd,
 	protocolBoundSymbolPrefix,
 	protocolBoundSymbolSegment,
-} from './protocol-constants.ts';
+} from './protocol/constants.ts';
 export {
 	PROTOCOL_DECLARATIVE_SHADOW_ROOT_ATTRIBUTE,
 	PROTOCOL_RAW_TEXT_TAGS,
 	PROTOCOL_TEMPLATE_CONTENT_TAG,
-} from './protocol-detached-content.ts';
+} from './protocol/detached-content.ts';
 export {
 	constantSyncPolicyCode,
 	formatEventHostEntries,
@@ -64,7 +64,7 @@ export {
 	syncPolicyNeverActs,
 	type ProtocolConstantSyncPolicyCode,
 	type ProtocolEventHostEntry,
-} from './protocol-event-host.ts';
+} from './protocol/event-host.ts';
 
 export const PROTOCOL_SHARED_SCOPES = ['app', 'container', 'subtree'] as const;
 export type ProtocolSharedScope = (typeof PROTOCOL_SHARED_SCOPES)[number];

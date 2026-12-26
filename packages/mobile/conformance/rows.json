@@ -24,7 +24,7 @@
 				"initial": 0
 			},
 			{
-				"id": "component-edge:0/shared:src/rows.tsrx#lineState/state:line.open",
+				"id": "component-edge:0/shared:src/rows.tsui#lineState/state:line.open",
 				"name": "line.open",
 				"initial": false,
 				"row": "repeat:0",
@@ -120,7 +120,7 @@
 						"attribute": "aria-expanded",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:src/rows.tsrx#lineState/state:line.open"
+								"cell": "component-edge:0/shared:src/rows.tsui#lineState/state:line.open"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -166,7 +166,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:src/rows.tsrx#lineState/state:line.open"
+								"cell": "component-edge:0/shared:src/rows.tsui#lineState/state:line.open"
 							},
 							"right": {
 								"literal": true
@@ -336,11 +336,11 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:src/rows.tsrx#lineState/state:line.open",
+						"cell": "component-edge:0/shared:src/rows.tsui#lineState/state:line.open",
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:src/rows.tsrx#lineState/state:line.open"
+								"cell": "component-edge:0/shared:src/rows.tsui#lineState/state:line.open"
 							},
 							"right": {
 								"literal": true
@@ -425,7 +425,7 @@
 						"repeat:0:empty"
 					]
 				},
-				"component-edge:0/shared:src/rows.tsrx#lineState/state:line.open": {
+				"component-edge:0/shared:src/rows.tsui#lineState/state:line.open": {
 					"nodes": [
 						"component-edge:0/h1",
 						"component-edge:0/h2"

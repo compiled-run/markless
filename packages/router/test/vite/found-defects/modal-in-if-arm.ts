@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { FoundDefects } from './shared-app.ts';
 
 const files: Readonly<Record<string, string>> = {
-	'pages/modals/index.tsrx': `import { state } from '@markless/core';
+	'pages/modals/index.tsui': `import { state } from '@markless/core';
 import { modal } from '@markless/ui';
 
 export default function Page() @{
@@ -21,7 +21,7 @@ export default function Page() @{
 	</main>
 }
 `,
-	'pages/modals/later.tsrx': `import { state } from '@markless/core';
+	'pages/modals/later.tsui': `import { state } from '@markless/core';
 import { modal as dialog } from '@markless/ui';
 
 export default function Later() @{
@@ -47,7 +47,7 @@ export default function Later() @{
 	</section>
 }
 `,
-	'pages/modals/pair.tsrx': `import { state } from '@markless/core';
+	'pages/modals/pair.tsui': `import { state } from '@markless/core';
 import { modal } from '@markless/ui';
 
 export default function Pair() @{
@@ -75,7 +75,7 @@ export default function Pair() @{
 	</article>
 }
 `,
-	'pages/modals/nested.tsrx': `import { state } from '@markless/core';
+	'pages/modals/nested.tsui': `import { state } from '@markless/core';
 import { modal } from '@markless/ui';
 
 function Confirm({ label }: { readonly label: string }) @{
@@ -104,7 +104,7 @@ export default function Nested() @{
 	</main>
 }
 `,
-	'pages/modals/drawer.tsrx': `import { state } from '@markless/core';
+	'pages/modals/drawer.tsui': `import { state } from '@markless/core';
 import { collapsible, modal } from '@markless/ui';
 
 function SheetBody() @{

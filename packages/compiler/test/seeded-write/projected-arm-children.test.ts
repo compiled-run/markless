@@ -37,7 +37,7 @@ export function GaugeCaption({ children }) @{
 `;
 
 async function compiled() {
-	const result = await compileTsrxModule({ filename: 'src/gauge.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/gauge.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	return result;
 }

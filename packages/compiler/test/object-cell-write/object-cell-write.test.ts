@@ -16,7 +16,7 @@ import { compileTsrxModule } from '../../src/compile-module.ts';
 
 const compile = (source: string) =>
 	compileTsrxModule({
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source,
 		symbols: [],
 	});
@@ -159,7 +159,7 @@ export function BoxRoot() @{
 	expect(errors(result)).toEqual([]);
 
 	const modules = handlerModules(result);
-	const node = 'shared:/workspace/app/src/App.tsrx#boxState/state:box';
+	const node = 'shared:/workspace/app/src/App.tsui#boxState/state:box';
 	expect(modules).toContain(`context.graph.write({ graphNodeId: "${node}", path: ["own"]`);
 	expect(modules).toContain(`context.graph.read("${node}", ["own", "x"]`);
 });

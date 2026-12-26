@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // A body const a handler reads is rebuilt from its definition for each click, so a change made to it would be lost.
 async function compile(declarations: string, handlerBody: string, extra = '') {
 	return compileTsrxModule({
-		filename: 'src/story.tsrx',
+		filename: 'src/story.tsui',
 		omitAuthoredSource: true,
 		symbols: [],
 		source: `import { state } from '@markless/core';

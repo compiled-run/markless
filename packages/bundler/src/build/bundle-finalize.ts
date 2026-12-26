@@ -16,6 +16,7 @@ import { prefetchChunkDynamicImports, runChunkTask } from './chunk-workers.ts';
 import { unwrapAsyncImportWrappers } from './async-import-wrappers.ts';
 import { collapseInitFacadeImports } from './init-facade-imports.ts';
 import {
+	type AssetFileNames,
 	type HashCharacters,
 	MARKLESS_IMPORT_MAP_ASSET,
 	importMapScript,
@@ -102,6 +103,7 @@ export async function finalizeBundle(
 			manifests: Iterable<MarklessTransformManifest>,
 		) => ExecutionAttributionTables;
 		readonly hashCharacters?: HashCharacters | undefined;
+		readonly assetFileNames?: AssetFileNames | undefined;
 		readonly packs?: PackOwnership | undefined;
 	},
 ): Promise<void> {
@@ -162,7 +164,10 @@ const specifiers = chunkImportMapEnabled(options)
 			packs: input.packs,
 		})
 	: undefined;
-await renameChunksToContentHashes(manifestBundle, { hashCharacters: input.hashCharacters });
+await renameChunksToContentHashes(manifestBundle, {
+	hashCharacters: input.hashCharacters,
+	assetFileNames: input.assetFileNames,
+});
 resortInteractionClosuresFiles(bundle);
 const importMap = specifiers?.importMap();
 if (importMap && Object.keys(importMap.imports).length > 0) {

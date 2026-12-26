@@ -1,5 +1,5 @@
 import type { PayloadListEncoder, RenderPayloadScriptsInput } from './payload-scripts.ts';
-import type { RuntimePayloadType } from './protocol-client.ts';
+import type { RuntimePayloadType } from './protocol/client.ts';
 
 /** Each payload script's type and the text it holds, as `renderPayloadScripts` writes them. */
 export function payloadScriptTexts(

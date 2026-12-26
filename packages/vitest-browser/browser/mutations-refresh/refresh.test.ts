@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { deferred, poll, shows, text, watchPending } from '../back-revalidate/support.ts';
-import { BumpsItself } from './bumps.tsrx';
-import { Chain } from './chain.tsrx';
-import { HiddenInput } from './hidden-input.tsrx';
-import { InFlight } from './in-flight.tsrx';
-import { PostRead } from './post-read.tsrx';
-import { LateWriter } from './late-writer.tsrx';
+import { BumpsItself } from './bumps.tsui';
+import { Chain } from './chain.tsui';
+import { HiddenInput } from './hidden-input.tsui';
+import { InFlight } from './in-flight.tsui';
+import { PostRead } from './post-read.tsui';
+import { LateWriter } from './late-writer.tsui';
 import { addItem, installServer, resetServer, server } from './server.ts';
-import { Shelf } from './shelf.tsrx';
-import { TenValues } from './values-10.tsrx';
-import { ThreeValues } from './values-3.tsrx';
-import { WriterRows } from './writer-row.tsrx';
+import { Shelf } from './shelf.tsui';
+import { TenValues } from './values-10.tsui';
+import { ThreeValues } from './values-3.tsui';
+import { WriterRows } from './writer-row.tsui';
 
 // After a handler's same-origin write succeeds, the async values on screen re-ask with no author code.
 installServer();

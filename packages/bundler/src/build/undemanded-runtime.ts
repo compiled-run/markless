@@ -5,7 +5,7 @@ import {
 } from '@markless/compiler';
 import { PROTOCOL_EVENT_ACTION_KIND } from '@markless/serializer';
 import type { RuntimeDemandMapManifest } from '../types.ts';
-import { runtimeModuleIdFromOrigin } from './bundle-graph.ts';
+import { runtimeModuleIdsOf } from './bundle-graph.ts';
 
 // Records whose served arms or rows carry further records, listed only in `nestedRecordModuleIds`.
 export const CARRIES_UNLISTED_RECORDS = {
@@ -58,12 +58,15 @@ export function undemandedRuntimeModules(input: {
 	if (!fullDispatch || (unlisted && !capabilitiesEnumerated)) return new Set();
 	const undemanded = new Set<string>();
 	for (const moduleId of input.moduleIds) {
-		const runtimeId = runtimeModuleIdFromOrigin(moduleId.split('?')[0]!);
+		const runtimeIds = runtimeModuleIdsOf(moduleId.split('?')[0]!);
 		if (
-			runtimeId &&
-			possible.has(runtimeId) &&
-			!demanded.has(runtimeId) &&
-			(!unlisted || CAPABILITY_MODULE_IDS.has(runtimeId))
+			runtimeIds.length > 0 &&
+			runtimeIds.every(
+				(runtimeId) =>
+					possible.has(runtimeId) &&
+					!demanded.has(runtimeId) &&
+					(!unlisted || CAPABILITY_MODULE_IDS.has(runtimeId)),
+			)
 		)
 			undemanded.add(moduleId);
 	}

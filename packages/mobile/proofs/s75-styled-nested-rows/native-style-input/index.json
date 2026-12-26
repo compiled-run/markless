@@ -8,7 +8,7 @@
 			"element": "main",
 			"parent": null,
 			"attributes": {
-				"class": "page mk-5k7n51"
+				"class": "page mk-13fjqdx"
 			}
 		},
 		{
@@ -17,7 +17,7 @@
 			"element": "h1",
 			"parent": "h0",
 			"attributes": {
-				"class": "heading mk-5k7n51"
+				"class": "heading mk-13fjqdx"
 			}
 		},
 		{
@@ -32,7 +32,7 @@
 			"element": "div",
 			"parent": "h0",
 			"attributes": {
-				"class": "projects mk-5k7n51"
+				"class": "projects mk-13fjqdx"
 			}
 		},
 		{
@@ -41,7 +41,7 @@
 			"element": "section",
 			"parent": "h3",
 			"attributes": {
-				"class": "project mk-5k7n51"
+				"class": "project mk-13fjqdx"
 			},
 			"row": "repeat:0"
 		},
@@ -51,7 +51,7 @@
 			"element": "p",
 			"parent": "h4",
 			"attributes": {
-				"class": "name mk-5k7n51"
+				"class": "name mk-13fjqdx"
 			},
 			"row": "repeat:0"
 		},
@@ -68,7 +68,7 @@
 			"element": "ul",
 			"parent": "h4",
 			"attributes": {
-				"class": "tasks mk-5k7n51"
+				"class": "tasks mk-13fjqdx"
 			},
 			"row": "repeat:0"
 		},
@@ -83,13 +83,13 @@
 					"when": {
 						"h7#class": "0"
 					},
-					"value": "task done mk-5k7n51"
+					"value": "task done mk-13fjqdx"
 				},
 				{
 					"when": {
 						"h7#class": "1"
 					},
-					"value": "task mk-5k7n51"
+					"value": "task mk-13fjqdx"
 				}
 			],
 			"row": "repeat:1"
@@ -107,7 +107,7 @@
 			"element": "button",
 			"parent": "h0",
 			"attributes": {
-				"class": "action mk-5k7n51"
+				"class": "action mk-13fjqdx"
 			}
 		},
 		{
@@ -122,7 +122,7 @@
 			"element": "button",
 			"parent": "h0",
 			"attributes": {
-				"class": "action mk-5k7n51"
+				"class": "action mk-13fjqdx"
 			}
 		},
 		{
@@ -137,7 +137,7 @@
 			"element": "footer",
 			"parent": "h0",
 			"attributes": {
-				"class": "footer mk-5k7n51"
+				"class": "footer mk-13fjqdx"
 			}
 		},
 		{
@@ -147,7 +147,7 @@
 			"text": "End of projects"
 		}
 	],
-	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.page.mk-5k7n51 {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f8f9fa;\n\t\t\t}\n\t\t\t.heading.mk-5k7n51 {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t\tcolor: #212529;\n\t\t\t}\n\t\t\t.projects.mk-5k7n51 {\n\t\t\t\tmargin-top: 16px;\n\t\t\t}\n\t\t\t.project.mk-5k7n51 {\n\t\t\t\tmargin-top: 12px;\n\t\t\t\tpadding: 12px;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t}\n\t\t\t.name.mk-5k7n51 {\n\t\t\t\tmargin: 0 0 8px;\n\t\t\t\tfont-size: 13px;\n\t\t\t\tfont-weight: 600;\n\t\t\t\tletter-spacing: 1px;\n\t\t\t\tcolor: #495057;\n\t\t\t}\n\t\t\t.tasks.mk-5k7n51 {\n\t\t\t\tdisplay: flex;\n\t\t\t\tflex-direction: column;\n\t\t\t\tgap: 6px;\n\t\t\t\tmargin: 0;\n\t\t\t\tpadding: 0;\n\t\t\t\tlist-style: none;\n\t\t\t}\n\t\t\t.task.mk-5k7n51 {\n\t\t\t\tpadding: 10px 14px;\n\t\t\t\tborder: 1px solid #ced4da;\n\t\t\t\tborder-radius: 8px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tfont-size: 17px;\n\t\t\t\tcolor: #212529;\n\t\t\t}\n\t\t\t.task.done.mk-5k7n51 {\n\t\t\t\tborder-color: #2a9d8f;\n\t\t\t\tbackground: #e6f4f1;\n\t\t\t\tcolor: #2a9d8f;\n\t\t\t}\n\t\t\t.action.mk-5k7n51 {\n\t\t\t\tdisplay: block;\n\t\t\t\twidth: 100%;\n\t\t\t\tmargin-top: 12px;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #264653;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #264653;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 17px;\n\t\t\t\ttext-align: left;\n\t\t\t}\n\t\t\t.footer.mk-5k7n51 {\n\t\t\t\tmargin-top: 24px;\n\t\t\t\tpadding-top: 12px;\n\t\t\t\tborder-top: 1px solid #adb5bd;\n\t\t\t\tcolor: #495057;\n\t\t\t\tfont-size: 15px;\n\t\t\t}",
+	"css": "body {\n\tmargin: 0;\n\tfont-family: sans-serif;\n}\n\n.page.mk-13fjqdx {\n\t\t\t\tpadding: 24px;\n\t\t\t\tbackground: #f8f9fa;\n\t\t\t}\n\t\t\t.heading.mk-13fjqdx {\n\t\t\t\tfont-size: 26px;\n\t\t\t\tfont-weight: 700;\n\t\t\t\tcolor: #212529;\n\t\t\t}\n\t\t\t.projects.mk-13fjqdx {\n\t\t\t\tmargin-top: 16px;\n\t\t\t}\n\t\t\t.project.mk-13fjqdx {\n\t\t\t\tmargin-top: 12px;\n\t\t\t\tpadding: 12px;\n\t\t\t\tborder-radius: 12px;\n\t\t\t\tbackground: #e9ecef;\n\t\t\t}\n\t\t\t.name.mk-13fjqdx {\n\t\t\t\tmargin: 0 0 8px;\n\t\t\t\tfont-size: 13px;\n\t\t\t\tfont-weight: 600;\n\t\t\t\tletter-spacing: 1px;\n\t\t\t\tcolor: #495057;\n\t\t\t}\n\t\t\t.tasks.mk-13fjqdx {\n\t\t\t\tdisplay: flex;\n\t\t\t\tflex-direction: column;\n\t\t\t\tgap: 6px;\n\t\t\t\tmargin: 0;\n\t\t\t\tpadding: 0;\n\t\t\t\tlist-style: none;\n\t\t\t}\n\t\t\t.task.mk-13fjqdx {\n\t\t\t\tpadding: 10px 14px;\n\t\t\t\tborder: 1px solid #ced4da;\n\t\t\t\tborder-radius: 8px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tfont-size: 17px;\n\t\t\t\tcolor: #212529;\n\t\t\t}\n\t\t\t.task.done.mk-13fjqdx {\n\t\t\t\tborder-color: #2a9d8f;\n\t\t\t\tbackground: #e6f4f1;\n\t\t\t\tcolor: #2a9d8f;\n\t\t\t}\n\t\t\t.action.mk-13fjqdx {\n\t\t\t\tdisplay: block;\n\t\t\t\twidth: 100%;\n\t\t\t\tmargin-top: 12px;\n\t\t\t\tpadding: 10px 16px;\n\t\t\t\tborder: 2px solid #264653;\n\t\t\t\tborder-radius: 10px;\n\t\t\t\tbackground: #ffffff;\n\t\t\t\tcolor: #264653;\n\t\t\t\tfont-family: inherit;\n\t\t\t\tfont-size: 17px;\n\t\t\t\ttext-align: left;\n\t\t\t}\n\t\t\t.footer.mk-13fjqdx {\n\t\t\t\tmargin-top: 24px;\n\t\t\t\tpadding-top: 12px;\n\t\t\t\tborder-top: 1px solid #adb5bd;\n\t\t\t\tcolor: #495057;\n\t\t\t\tfont-size: 15px;\n\t\t\t}",
 	"states": [
 		{
 			"cell": "h7#class",

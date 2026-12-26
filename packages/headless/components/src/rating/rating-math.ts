@@ -1,7 +1,7 @@
 /**
  * Every number `rating` computes: what the group holds, what a hover is
  * offering, how far a position is filled, and where a key or a pointer sends
- * the rating. The family's `.tsrx` holds markup and gesture wiring and nothing
+ * the rating. The family's `.tsui` holds markup and gesture wiring and nothing
  * else.
  */
 

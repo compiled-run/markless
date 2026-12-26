@@ -11,7 +11,7 @@
 		"build:vercel": "pnpm run sync:check && NITRO_PRESET=vercel vp build",
 		"start": "PORT=4415 node .output/server/index.mjs",
 		"smoke": "node scripts/smoke.mjs",
-		"typecheck": "node ../../../../packages/typescript-plugin/src/tsc.ts -p tsconfig.json"
+		"typecheck": "node ../../../../scripts/typescript-7/node_modules/typescript/bin/tsc -p tsconfig.json --runExternalCode"
 	},
 	"dependencies": {
 		"@markless/core": "workspace:*",
@@ -21,7 +21,6 @@
 	},
 	"devDependencies": {
 		"@markless/compiler": "workspace:*",
-		"@markless/typescript-plugin": "workspace:*",
 		"@types/node": "24.12.2",
 		"typescript": "^5.9.3",
 		"vite": "npm:@voidzero-dev/vite-plus-core@1.3.0"

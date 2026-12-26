@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import DeepChainPage from './callback-instances/deep-chain.tsrx';
-import ForwardedChainPage from './callback-instances/forwarded-chain.tsrx';
+import DeepChainPage from './callback-instances/deep-chain.tsui';
+import ForwardedChainPage from './callback-instances/forwarded-chain.tsui';
 
 // Each instance of a component runs its callbacks with its own captured values, however deep it sits.
 afterEach(() => cleanup());

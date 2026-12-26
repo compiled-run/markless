@@ -139,7 +139,7 @@ const POSTURE_CONDITIONAL_ALLOWLIST: Readonly<Record<string, string>> = {
 		'Compiled app metadata emits module preloads from server output.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client'":
 		'Compiled app metadata omits server document fields from client output.',
-	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasComputedState === true":
+	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.rosterDerivation === true":
 		'Same reason for the live roster: a CSR mount reaches the runtime start through client output, so the roster loader is named there or a row added after mount is never renumbered.',
 	"packages/bundler/src/source-module.ts :: input.environment === 'client' && input.hasOverlayMarks === true":
 		'Same reason for elevation: a CSR mount reaches the runtime start without a resume module, and the overlay behaviour must be named by client output or its chunk is never emitted.',
@@ -193,14 +193,14 @@ type SourceMatch = {
 describe('mechanical doctrine guard', () => {
 	test('every fixture client-graph entry is symbols-only', async () => {
 		const plantedViolation: ClientGraphEntry = {
-			file: 'self-test/LeakedCard.tsrx',
+			file: 'self-test/LeakedCard.tsui',
 			componentNames: ['LeakedCard'],
 			code: 'export function LeakedCard() { return document.body; }',
 		};
 		expect(() => assertSymbolsOnly([plantedViolation])).toThrow(doctrine);
 
 		const fixtureRoot = resolve(repoRoot, 'packages/bundler/fixtures');
-		const files = await findFiles(fixtureRoot, '.tsrx');
+		const files = await findFiles(fixtureRoot, '.tsui');
 		// Dependency-shaped fixtures call a sibling's state helper, so the guard links
 		// siblings the way the build delegate loader does before compiling each entry.
 		const linkedInterfaces = createLinkedModuleInterfaces();
@@ -227,7 +227,7 @@ describe('mechanical doctrine guard', () => {
 			}),
 		);
 
-		expect(files.length, 'the doctrine guard must cover fixture TSRX entries').toBeGreaterThan(
+		expect(files.length, 'the doctrine guard must cover fixture TSUI entries').toBeGreaterThan(
 			0,
 		);
 		assertSymbolsOnly(entries);

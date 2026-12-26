@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ProbeDepth1 from './depth1.tsrx';
-import ProbeDepth2 from './depth2.tsrx';
-import ProbeDepth3 from './depth3.tsrx';
-import ProbeDepth2Field from './depth2-field.tsrx';
+import ProbeDepth1 from './depth1.tsui';
+import ProbeDepth2 from './depth2.tsui';
+import ProbeDepth3 from './depth3.tsui';
+import ProbeDepth2Field from './depth2-field.tsui';
 import { resetSaveApi, saveCalls } from './save-api.ts';
 
 beforeEach(resetSaveApi);

@@ -12,7 +12,7 @@ export {
 	CalendarTrigger as trigger,
 	calendarState,
 	calendarState as state,
-} from './calendar.tsrx';
+} from './calendar.tsui';
 export type {
 	CalendarBackTriggerProps,
 	CalendarContentProps,

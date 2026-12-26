@@ -12,7 +12,7 @@ test('semantic diagnostic constructors stay owned by the semantic graph pass', (
 				hostNodeId: 'h0',
 				source: 'details.title',
 				sourceSpan: {
-					filename: 'src/App.tsrx',
+					filename: 'src/App.tsui',
 					start: 10,
 					end: 23,
 				},
@@ -55,7 +55,7 @@ test('helper return gate wording describes only residual unsupported helper shap
 	const diagnostic = helperStateReturnUnsupportedDiagnostic({
 		name: 'result',
 		apiName: 'state',
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		init: { type: 'CallExpression', start: 25, end: 33 } as never,
 	});
 

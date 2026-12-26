@@ -4,9 +4,9 @@ import { createRouteDiscovery } from '../src/vite/runtime/create-route-discovery
 test('a page module whose default export is a promise loads as its settled artifact', async () => {
 	const artifact = { renderData: { title: 'home' }, loadSymbol: () => undefined };
 	const { pageModuleLoaders } = createRouteDiscovery({
-		'/pages/index.tsrx': async () => ({ default: Promise.resolve(artifact) }),
+		'/pages/index.tsui': async () => ({ default: Promise.resolve(artifact) }),
 	});
-	const page = (await pageModuleLoaders['pages/index.tsrx']!()) as { default: unknown };
+	const page = (await pageModuleLoaders['pages/index.tsui']!()) as { default: unknown };
 	expect(page.default).toBe(artifact);
 });
 

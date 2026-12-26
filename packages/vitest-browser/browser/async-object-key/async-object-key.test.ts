@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import AsyncObjectKeyPage from './async-object-key-page.tsrx';
+import AsyncObjectKeyPage from './async-object-key-page.tsui';
 
 afterEach(cleanup);
 

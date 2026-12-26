@@ -1,0 +1,7 @@
+import FromEnd from "../components/from-end.tsui";
+
+export default function Page() @{
+	<main>
+		<FromEnd />
+	</main>
+}

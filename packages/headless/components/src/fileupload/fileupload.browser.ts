@@ -9,12 +9,12 @@ import {
 	fileOf,
 	transferOf,
 } from '../../test-support/drag.ts';
-import Accept from './scenarios/accept.tsrx';
-import Basic from './scenarios/basic.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Form from './scenarios/form.tsrx';
-import Multiple from './scenarios/multiple.tsrx';
-import TwoUploads from './scenarios/two-uploads.tsrx';
+import Accept from './scenarios/accept.tsui';
+import Basic from './scenarios/basic.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Form from './scenarios/form.tsui';
+import Multiple from './scenarios/multiple.tsui';
+import TwoUploads from './scenarios/two-uploads.tsui';
 
 afterEach(async () => {
 	await cleanup();

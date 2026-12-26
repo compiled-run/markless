@@ -25,12 +25,12 @@ export const STARTERS: readonly Option[] = [
 	{
 		value: 'minimal',
 		label: 'Learn Markless',
-		hint: 'A small TSRX counter app. Best first project.',
+		hint: 'A small TSUI counter app. Best first project.',
 	},
 	{
 		value: 'app',
 		label: 'Build an app',
-		hint: 'A routed app with document.tsrx plus 404 and 500 pages.',
+		hint: 'A routed app with document.tsui plus 404 and 500 pages.',
 	},
 	{
 		value: 'docs',
@@ -53,7 +53,7 @@ export const FORMATS: readonly Option[] = [
 ];
 export const EDITORS: readonly Option[] = [
 	{ value: 'vscode', label: 'VS Code', hint: 'Also Cursor and Windsurf.' },
-	{ value: 'zed', label: 'Zed', hint: '' },
+	{ value: 'zed', label: 'Zed', hint: 'Writes no editor settings yet.' },
 	{ value: 'none', label: 'Other', hint: 'Writes no editor settings.' },
 ];
 const install = (manager: ManagerId): readonly Option[] => [
@@ -94,7 +94,6 @@ export const COMMON_FILES = [
 	'.gitignore',
 	'.vscode/extensions.json',
 	'.vscode/settings.json',
-	'.zed/settings.json',
 	'README.md',
 	'public/.gitkeep',
 	'scripts/route-types.mjs',
@@ -102,20 +101,17 @@ export const COMMON_FILES = [
 	'vite.config.ts',
 ];
 const FORMAT_FILE: Record<Format, string> = { node: 'package.json', bun: 'package.json' };
-const MINIMAL = ['pages/index.tsrx', 'document.tsrx'];
-const APP = ['pages/404.tsrx', 'pages/500.tsrx'];
+const MINIMAL = ['pages/index.tsui', 'document.tsui'];
+const APP = ['pages/404.tsui', 'pages/500.tsui'];
 const FULL_STACK = ['api/health.ts', 'middleware/request.ts', 'test/health.test.ts'];
 const DOCS = [
 	'pages/index.mdx',
-	'document.tsrx',
+	'document.tsui',
 	'pages/docs/index.mdx',
 	'pages/docs/[...slug].mdx',
-	'components/docs/Article.tsrx',
-	'components/docs/Nav.tsrx',
+	'components/docs/Article.tsui',
+	'components/docs/Nav.tsui',
 ];
-
-const EDITOR_DIRECTORY: Record<Editor, string> = { vscode: '.vscode/', zed: '.zed/', none: '' };
-const isEditorFile = (path: string) => path.startsWith('.vscode/') || path.startsWith('.zed/');
 
 /** Every file the starter writes, the first page first; only the chosen editor's settings. */
 export function filesFor(starter: Starter, format: Format, editor: Editor = 'vscode'): string[] {
@@ -128,9 +124,7 @@ export function filesFor(starter: Starter, format: Format, editor: Editor = 'vsc
 					...(starter === 'full-stack' ? FULL_STACK : []),
 				];
 	const common = COMMON_FILES.filter(
-		(path) =>
-			!isEditorFile(path) ||
-			(EDITOR_DIRECTORY[editor] !== '' && path.startsWith(EDITOR_DIRECTORY[editor])),
+		(path) => editor === 'vscode' || !path.startsWith('.vscode/'),
 	);
 	return [...own, FORMAT_FILE[format], ...common];
 }
@@ -184,33 +178,32 @@ export function slipAt(run: Run, slot: number, peek = -1) {
 	};
 }
 export const isFirstPage = (path: string) =>
-	path === 'pages/index.tsrx' || path === 'pages/index.mdx';
+	path === 'pages/index.tsui' || path === 'pages/index.mdx';
 
 /** What each file is for, in words for someone who has never seen it; written in the margin while its sheet is hovered, tapped or focused. */
 export const NOTES: Record<string, string> = {
-	'pages/index.tsrx': 'Your home page, at /. Edit it and the browser shows the change.',
+	'pages/index.tsui': 'Your home page, at /. Edit it and the browser shows the change.',
 	'pages/index.mdx': 'Your home page, at /, in Markdown. Edit it and the browser shows it.',
-	'document.tsrx': 'The HTML around every page: the head, the title, and the body.',
-	'pages/404.tsrx': 'The page people see when an address has no page.',
-	'pages/500.tsrx': 'The page people see when a page breaks with an error.',
+	'document.tsui': 'The HTML around every page: the head, the title, and the body.',
+	'pages/404.tsui': 'The page people see when an address has no page.',
+	'pages/500.tsui': 'The page people see when a page breaks with an error.',
 	'api/health.ts': 'A server endpoint at /api/health. It answers with data, not a page.',
 	'middleware/request.ts': 'Code that runs on the server before every request.',
 	'test/health.test.ts': 'A test that calls /api/health. Run it with npm test.',
 	'pages/docs/index.mdx': 'The docs home page, at /docs.',
 	'pages/docs/[...slug].mdx': 'Every other page under /docs: the docs nav, then the article.',
-	'components/docs/Article.tsrx': 'A docs article: its title, then the text you write.',
-	'components/docs/Nav.tsrx': 'The links between the docs pages.',
+	'components/docs/Article.tsui': 'A docs article: its title, then the text you write.',
+	'components/docs/Nav.tsui': 'The links between the docs pages.',
 	'package.json': 'Lists the packages your app uses and its commands, like npm run dev.',
 	'vite.config.ts': 'Sets up Vite, which serves and builds your app. Markless plugs in here.',
-	'tsconfig.json': 'Tells your editor how to read .tsrx files, for autocomplete and errors.',
+	'tsconfig.json': 'Tells your editor how to read .tsui files, for autocomplete and errors.',
 	'README.md': 'The commands to start, test, type-check and build the app.',
 	'.gitignore': 'Tells git which files not to save, like node_modules and build output.',
 	'scripts/route-types.mjs':
 		'Writes the types of your routes before the type-check, so links are checked.',
 	'public/.gitkeep': 'Files you put in public/, like images, are served as they are.',
-	'.vscode/extensions.json': 'Suggests the extensions VS Code needs to read .tsrx files.',
-	'.vscode/settings.json': 'Turns on TypeScript 7 from your app, and HTML shortcuts in .tsrx.',
-	'.zed/settings.json': 'Installs the TSRX extension, so Zed reads .tsrx files.',
+	'.vscode/extensions.json': 'Suggests the extensions VS Code needs to read .tsui files.',
+	'.vscode/settings.json': 'Turns on TypeScript 7 from your app, and HTML shortcuts in .tsui.',
 };
 
 /** Characters per line of a file's margin note, and how many lines the margin has room for. */

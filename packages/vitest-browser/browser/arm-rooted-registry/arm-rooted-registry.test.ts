@@ -1,7 +1,7 @@
 import { userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ArmRootedPage from './arm-rooted-page.tsrx';
+import ArmRootedPage from './arm-rooted-page.tsui';
 
 /**
  * A widget family whose cells the compiler designated ONE component to root,

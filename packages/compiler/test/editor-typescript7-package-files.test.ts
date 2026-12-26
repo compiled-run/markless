@@ -17,7 +17,6 @@ let server: TypeScript7LanguageServer;
 beforeAll(async () => {
 	project = createEditorProject({
 		'@markless/ui': join(repoRoot, 'packages/headless/components'),
-		'@markless/typescript-plugin': join(repoRoot, 'packages/typescript-plugin'),
 	});
 	server = await TypeScript7LanguageServer.start(project);
 }, 30_000);
@@ -27,7 +26,7 @@ afterAll(async () => {
 	if (project) removeEditorProject(project);
 });
 
-test("a @markless/ui file opened from node_modules resolves the family's .tsrx module with its types", async () => {
+test("a @markless/ui file opened from node_modules resolves the family's .tsui module with its types", async () => {
 	const index = join(project, 'node_modules/@markless/ui/src/select/index.ts');
 	const text = readFileSync(index, 'utf8');
 	server.show(index, text);

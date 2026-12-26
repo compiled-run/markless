@@ -13,7 +13,7 @@ const unconditionalPolicy = {
 };
 
 async function compilePage(source: string) {
-	return compileTsrxModule({ filename: 'src/page.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/page.tsui', source, symbols: [] });
 }
 
 test('an unconditional preventDefault on onSubmit is extracted into the sync policy', async () => {
@@ -174,22 +174,22 @@ export function Fieldset({ children, ...rest }) @{
 
 async function compileWithPart(consumerSource: string) {
 	const part = await compileTsrxModule({
-		filename: 'src/fieldset.tsrx',
+		filename: 'src/fieldset.tsui',
 		source: spreadPartModule,
 		symbols: [],
 	});
 	return compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		source: consumerSource,
 		symbols: [],
-		importedModuleInterfaces: { './fieldset.tsrx': part.moduleGraphInterface },
+		importedModuleInterfaces: { './fieldset.tsui': part.moduleGraphInterface },
 	});
 }
 
 test('an onSubmit forwarded through a part spread carries its policy across the edge', async () => {
 	const page = await compileWithPart(`
 import { state } from '@markless/core';
-import { Fieldset } from './fieldset.tsrx';
+import { Fieldset } from './fieldset.tsui';
 
 export default function Page() @{
 	const form = state({ saved: '' });
@@ -215,7 +215,7 @@ export default function Page() @{
 test('an unprovable onSubmit forwarded through a part spread refuses rather than navigating', async () => {
 	const page = await compileWithPart(`
 import { state } from '@markless/core';
-import { Fieldset } from './fieldset.tsrx';
+import { Fieldset } from './fieldset.tsui';
 
 export default function Page() @{
 	const form = state({ saved: '' });

@@ -1,0 +1,9 @@
+import { StarIcon } from './icons.tsui';
+
+export function FixedPanel({ open }: { readonly open?: boolean }) @{
+	<section data-panel="fixed">
+		@if (open) {
+			<StarIcon tone="fixed" />
+		}
+	</section>
+}

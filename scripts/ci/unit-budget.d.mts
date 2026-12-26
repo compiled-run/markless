@@ -23,6 +23,16 @@ export declare function descendants(
 ): Array<{ readonly pid: number; readonly ppid: number; readonly rss: number }>;
 export declare function suiteKey(budget: { readonly suite?: unknown }): string | null;
 export declare function anchorsKey(budget: { readonly anchors?: { readonly shards?: unknown } | null }): string | null;
+export declare function deriveSuite(
+	budget: object,
+	runs: ReadonlyArray<{ readonly source: string; readonly measurements: readonly object[] }>,
+	reason: string,
+	date?: string,
+	minimumMs?: number,
+	minimumSamples?: number,
+	neighbours?: number,
+	sharingWorkers?: ReadonlySet<string>,
+): { suite: { files: Record<string, number> } };
 export declare function deriveSuiteMargin<Budget extends object>(
 	budget: Budget,
 	runs: ReadonlyArray<{ readonly source: string; readonly measurements: readonly object[] }>,
@@ -31,6 +41,7 @@ export declare function deriveSuiteMargin<Budget extends object>(
 	window?: number,
 	minimumRuns?: number,
 	landed?: ReadonlySet<string> | null,
+	readBy?: object,
 ): Budget & {
 	margin: {
 		suite: { files: number; everyFile: number; anchored: string | null; window: number; readings: number };
@@ -56,3 +67,15 @@ export declare function recordSample(
 	before: SlotReading,
 	after: SlotReading,
 ): void;
+export declare function fileTimes(
+	runs: readonly {
+		readonly measurements: readonly {
+			readonly run?: string;
+			readonly exitCode: number;
+			readonly fileMs?: Readonly<Record<string, number>>;
+		}[];
+	}[],
+): {
+	readonly runs: readonly string[];
+	readonly files: Readonly<Record<string, number>>;
+};

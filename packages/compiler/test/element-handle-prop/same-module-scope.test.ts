@@ -19,7 +19,7 @@ function handleNames(result: Awaited<ReturnType<typeof compile>>) {
 
 test('a page handle bound beside a same-module part that shadows its name still resolves', async () => {
 	const result = await compile(
-		'src/SameModule.tsrx',
+		'src/SameModule.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -60,7 +60,7 @@ export default function Page() @{
 // nested element rather than a direct child of the component root.
 test('the scoping follows the shape, not the fixture names', async () => {
 	const result = await compile(
-		'src/Alternate.tsrx',
+		'src/Alternate.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -91,7 +91,7 @@ function Marker({ anchorEl }) @{
 // prop route still resolves as a prop, it is only looked up in the part's scope.
 test('a same-module part can bind the handle it was handed', async () => {
 	const result = await compile(
-		'src/Forwarded.tsrx',
+		'src/Forwarded.tsui',
 		`
 import { element } from '@markless/core';
 
@@ -117,7 +117,7 @@ export default function Shell() @{
 // through a nested object prop names no one parent-owned handle.
 test('a handle reached through a nested object prop is still refused', async () => {
 	const result = await compile(
-		'src/Nested.tsrx',
+		'src/Nested.tsui',
 		`
 import { element } from '@markless/core';
 

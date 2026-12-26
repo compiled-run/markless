@@ -135,6 +135,9 @@ for (const [name, browserType] of [
 
 		const open = async (path: string) => {
 			const page = await browser.newPage();
+			// Playwright's Linux WebKit now and then reads a whole 200 image answer as empty, on any page; handing it the server's answer avoids that.
+			if (name === 'webkit')
+				await page.route('**/dot.png*', async (route) => route.fulfill({ response: await route.fetch() }));
 			const errors: string[] = [];
 			page.on('pageerror', (error) => errors.push(String(error)));
 			const requests = new Map<string, string>();
@@ -143,6 +146,8 @@ for (const [name, browserType] of [
 				if (!['image', 'media'].includes(request.resourceType())) return;
 				const failure = `failed: ${request.failure()?.errorText}`;
 				requests.set(request.url(), failure);
+				// Chromium cancels byte-range requests it no longer needs; whether the media loaded and played is checked on each element.
+				if (request.resourceType() === 'media' && request.failure()?.errorText === 'net::ERR_ABORTED') return;
 				errors.push(`${request.url()} ${failure}`);
 			});
 			page.on('response', (response) => {
@@ -216,6 +221,23 @@ for (const [name, browserType] of [
 			expect(result.sources.filter((search) => !search.includes('clip'))).toEqual([]);
 			expect(result.sources).toHaveLength(8);
 			await page.close();
+		});
+
+		// Playwright reports no media requests in WebKit.
+		test.runIf(name === 'chromium')('each sound and video of a page arriving in place is asked for once', async () => {
+			const once = ['?audio-clip', '?clip', '?nested-clip', '?source-clip'];
+			for (let visit = 0; visit < 12; visit++) {
+				const { page } = await open('/media');
+				const asked: string[] = [];
+				page.on('request', (request) => {
+					if (request.resourceType() === 'media') asked.push(new URL(request.url()).search);
+				});
+				await page.locator('[data-go="clip"]').click();
+				await page.waitForFunction(() => document.querySelector('[data-page="clip"]'));
+				await loaded(page);
+				expect(asked.sort()).toEqual(once);
+				await page.close();
+			}
 		});
 	});
 }

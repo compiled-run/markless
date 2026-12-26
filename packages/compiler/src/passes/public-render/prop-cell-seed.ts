@@ -3,7 +3,7 @@ import {
 	PROTOCOL_PROPS_GRAPH_NODE_ID,
 } from '@markless/serializer';
 import type { PublicRenderModuleInput } from '../../artifacts.ts';
-import type { AnyNode } from '../../ast/nodes.ts';
+import type { FunctionNode } from '../../ast/nodes.ts';
 import { authoredExpressionReads } from '../row-mint.ts';
 import { rowBoundNames } from '../semantic-graph/repeat-item-binding.ts';
 import { callerOpenedBranches, slotChunkIds } from '../symbol-modules.ts';
@@ -349,6 +349,7 @@ function moduleDerivedProps(input: PublicRenderModuleInput): ReadonlyMap<string,
 			...rowSlotPropReads(input, componentName),
 			...drawnRowPropReads(input, componentName),
 			...openedArmPropReads(input, componentName),
+			...collectionPropReads(input, componentName),
 		]);
 	}
 	for (let grew = true; grew;) {
@@ -466,6 +467,26 @@ function repeatCollectionPropKeys(
 	return { keys, staticKeys: new Set([...keys].filter((key) => !live.has(key))) };
 }
 
+// A handler, handle or attach of a row finds its item in the list, so the prop the list walks is read back wherever the caller routed it.
+function collectionPropReads(
+	input: PublicRenderModuleInput,
+	componentName: string,
+): ReadonlyArray<PropRead> {
+	const records = input.protocolView.keyedRepeats ?? [];
+	const runsInRows = (record: (typeof records)[number]): boolean =>
+		record.rowEvents.length > 0 ||
+		!!record.rowBehaviors?.length ||
+		!!record.rowElementHandles?.length ||
+		records.some((other) => other.enclosingRow?.repeatId === record.id && runsInRows(other));
+	return records.flatMap((record) => {
+		const render = input.renderData.repeats.find((entry) => entry.repeatId === record.id);
+		const rowChunk = input.renderData.chunks.find((chunk) => chunk.id === render?.rowChunkId);
+		return rowChunk?.componentName === componentName && record.collectionGraphNodeId && runsInRows(record)
+			? [{ graphNodeId: record.collectionGraphNodeId, path: record.collectionPath }]
+			: [];
+	});
+}
+
 /**
  * The prop cells this component's server render has to leave in the payload. A
  * bag cell keeps only the properties something reads back: a props bag can hold
@@ -474,7 +495,7 @@ function repeatCollectionPropKeys(
  */
 export function ssrPropCellSeeds(
 	input: PublicRenderModuleInput,
-	component: AnyNode | undefined,
+	component: FunctionNode | undefined,
 	componentName: string,
 ): ReadonlyArray<SsrPropCellSeed> {
 	return ssrPropCellSeedsForCell(
@@ -615,7 +636,7 @@ function propCellKeys(
 // its arm flips and its resume-time derives read back.
 export function ssrComposeStateExpression(
 	input: PublicRenderModuleInput,
-	component: AnyNode | undefined,
+	component: FunctionNode | undefined,
 	componentName: string,
 ): string {
 	const composed = 'marklessSsrComposeState(marklessSsrPayloadState, marklessSsrChildren)';

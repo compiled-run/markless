@@ -7,7 +7,7 @@ import { startBuiltServer } from '../../../../scripts/test-utils/built-server.ts
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// A .tsrx file's plain exports are real exports: a handler reaches them by import() or a static import.
+// A .tsui file's plain exports are real exports: a handler reaches them by import() or a static import.
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -52,7 +52,7 @@ afterAll(async () => {
 	if (root) await rm(root, { recursive: true, force: true });
 });
 
-test('a press calls the function the imported .tsrx file exports', async () => {
+test('a press calls the function the imported .tsui file exports', async () => {
 	const page = await browser!.newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(String(error)));

@@ -18,7 +18,6 @@
 	},
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*",
-		"@markless/typescript-plugin": "workspace:*",
 		"rolldown": "1.2.14",
 		"typescript": "5.9.3",
 		"vite": "8.3.4",

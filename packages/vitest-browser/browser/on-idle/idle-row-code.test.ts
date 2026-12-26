@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../../src/index.ts';
-import { App as BranchRows } from './idle-branch-rows.tsrx';
-import { App as NestedList } from './idle-nested-list.tsrx';
-import { App } from './idle-wakes-list.tsrx';
+import { App as BranchRows } from './idle-branch-rows.tsui';
+import { App as NestedList } from './idle-nested-list.tsui';
+import { App } from './idle-wakes-list.tsui';
 
 type MintLoad = (...args: unknown[]) => Promise<unknown>;
 type Root = HTMLElement & { __asyncResumeRuntimeStarted?: boolean };

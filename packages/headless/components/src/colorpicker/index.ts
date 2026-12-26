@@ -14,7 +14,7 @@ export {
 	ColorpickerValueLabel as valuelabel,
 	colorpickerState,
 	colorpickerState as state,
-} from './colorpicker.tsrx';
+} from './colorpicker.tsui';
 export type {
 	ChannelRange,
 	ColorChannel,

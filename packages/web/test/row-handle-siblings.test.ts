@@ -62,7 +62,7 @@ test("before the list is wired the handle holds the parent's elements as served"
 });
 
 test('two copies of a widget each hold their own rows, and the id with no copy named holds both', () => {
-	const handleId = 'shared:box.tsrx#box/element:rows';
+	const handleId = 'shared:box.tsui#box/element:rows';
 	const lists = ['c0:', 'c1:'].map((copy) => ({
 		parent: { nodeType: 1, tagName: 'OL', childNodes: [element(copy)] } as unknown as ResumeDomElement,
 		repeat: {

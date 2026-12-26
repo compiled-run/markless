@@ -45,7 +45,7 @@ No `<style>` block: nothing the bar itself renders is positioned or hidden.
 
 ## What a menu gives up to go in one
 
-Three lines in `menu.tsrx`, the same three every control in a `toolbar` took:
+Three lines in `menu.tsui`, the same three every control in a `toolbar` took:
 
 ```tsx
 const menubar = menubarState();
@@ -64,7 +64,7 @@ const menubar = menubarState();
 **Outside a bar, nothing changes.** A menu standing outside every bar resolves to
 no menubar instance, registers in no roster, reads `mounted` as the seed —
 `false` — and renders no `role`, no `ui-menubar` and no `tabindex`. That is
-measured from both ends: `two-bars.tsrx` puts a loose menu beside two bars and
+measured from both ends: `two-bars.tsui` puts a loose menu beside two bars and
 asserts the arrows never reach it, its `tabindex` is absent, and its own `Home`
 still opens it; and all 100 of `menu`'s rows stayed green under the edits that
 retired the flag.
@@ -144,12 +144,12 @@ the APG's rule for that key.
 Nothing opens on hover until something is open; from then on every trigger the
 pointer crosses opens at once and the one showing closes. No delay is consulted
 at all — `menu`'s `delay` is the nested submenus' hover intent alone, and
-`served-open.tsrx` runs on the stock 700 ms to prove a bar menu arrives inside a
+`served-open.tsui` runs on the stock 700 ms to prove a bar menu arrives inside a
 400 ms budget.
 
 ## CSS defaults
 
-One rule, and it lives in `menu.tsrx` because the element it keys off is
+One rule, and it lives in `menu.tsui` because the element it keys off is
 `menu.content`: `[role="menu"][ui-menubar] { position-area: block-end }`, under
 `@layer markless`. A bar menu hangs straight under its trigger where a standalone
 menu runs `block-end span-inline-end` and a nested submenu sits beside its item.
@@ -206,6 +206,6 @@ is keyed by a `Vocabulary` with no slot for it.
 
 **Escape does not close a menu served `open`.** A surface that was never opened
 was never enlisted with the overlay stack that reports Escape, so
-`served-open.tsrx` is taken back to rest with a press on its trigger. That is
+`served-open.tsui` is taken back to rest with a press on its trigger. That is
 `menu`/overlay behaviour this unit met rather than introduced, and no shipped
 `menu` row covers it.

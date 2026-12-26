@@ -85,21 +85,21 @@ export default function CartOnly() @{
 
 // One app holds both layouts: the cart in its own file, and a cart defined beside the page that reads it.
 const files = {
-	'components/account.tsrx': accountSource,
-	'components/cart.tsrx': `import { computed, shared, state } from '@markless/core';
-import { accountState } from './account.tsrx';
+	'components/account.tsui': accountSource,
+	'components/cart.tsui': `import { computed, shared, state } from '@markless/core';
+import { accountState } from './account.tsui';
 
 ${cartDefinition}`,
-	'pages/index.tsrx': `import { accountState } from '../components/account.tsrx';
-import { cartState } from '../components/cart.tsrx';
+	'pages/index.tsui': `import { accountState } from '../components/account.tsui';
+import { cartState } from '../components/cart.tsui';
 
 ${pageBody('Home')}`,
-	'pages/inline.tsrx': `import { computed, shared, state } from '@markless/core';
-import { accountState } from '../components/account.tsrx';
+	'pages/inline.tsui': `import { computed, shared, state } from '@markless/core';
+import { accountState } from '../components/account.tsui';
 
 ${cartDefinition}
 ${pageBody('Inline')}`,
-	'pages/cart.tsrx': cartOnlyPage(`import { cartState } from '../components/cart.tsrx';`),
+	'pages/cart.tsui': cartOnlyPage(`import { cartState } from '../components/cart.tsui';`),
 };
 
 const label = (page: Page) => page.evaluate(() => document.querySelector('[data-label]')?.textContent);
@@ -111,7 +111,7 @@ let browser: Browser | undefined;
 
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-shared-composition-'));
-	for (const [file, source] of Object.entries({ ...files, 'document.tsrx': documentSource })) {
+	for (const [file, source] of Object.entries({ ...files, 'document.tsui': documentSource })) {
 		await mkdir(dirname(join(root, file)), { recursive: true });
 		await writeFile(join(root, file), source);
 	}

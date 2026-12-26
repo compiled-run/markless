@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Panel from './body-locals/arms.tsrx';
-import People from './body-locals/rows.tsrx';
+import Panel from './body-locals/arms.tsui';
+import People from './body-locals/rows.tsui';
 
 afterEach(() => cleanup());
 

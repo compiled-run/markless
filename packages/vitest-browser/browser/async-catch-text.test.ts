@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderServerHTML, renderStream } from '../src/index.ts';
-import { ClosedPage } from './async-catch-text/closed-page.tsrx';
-import { Page } from './async-catch-text/page.tsrx';
-import { SlowPage } from './async-catch-text/slow-page.tsrx';
-import { Rows } from './async-catch-text/rows.tsrx';
-import { SlowRows } from './async-catch-text/slow-rows.tsrx';
+import { ClosedPage } from './async-catch-text/closed-page.tsui';
+import { Page } from './async-catch-text/page.tsui';
+import { SlowPage } from './async-catch-text/slow-page.tsui';
+import { Rows } from './async-catch-text/rows.tsui';
+import { SlowRows } from './async-catch-text/slow-rows.tsui';
 import { release, resetService, service } from './async-catch-text/service.ts';
 
 // Text in a @catch that mixes the error with page state updates each read in place: the element and its text node stay.

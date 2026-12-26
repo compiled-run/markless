@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import OrderPane from './close-first.tsrx';
+import OrderPane from './close-first.tsui';
 
 // The first change after load closes the arm the page opened with.
 afterEach(cleanup);

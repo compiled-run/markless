@@ -29,7 +29,7 @@ The figure's test (copy `state/wired.test.ts`) should pin:
 ## Screenshots
 
 Use the running dev server (`pnpm dev` in `website/`; do not stop one that is already running)
-and the chrome-devtools MCP tools or a Playwright script. Clip to `figure.anatomy`.
+and a Playwright script. Clip to `figure.anatomy`.
 
 - Light at desktop width.
 - Dark: toggle the site theme (the page's theme switch), same width.

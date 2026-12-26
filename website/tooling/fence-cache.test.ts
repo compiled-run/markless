@@ -89,7 +89,7 @@ fixtureValue();</code></pre><pre><code class="language-css">a { color: red; }</c
 	expect(edited).not.toContain('First wording.');
 }, 60000);
 
-test('a closed pool ends its worker threads and starts new ones for the next fence', async () => {
+test('a closed pool ends its worker processes and starts new ones for the next fence', async () => {
 	const cacheDir = temporaryDirectory();
 	const html = '<pre><code class="language-css">a { color: red; }</code></pre>';
 	const pool = createFencePool({ cacheDir, workers: 1 });

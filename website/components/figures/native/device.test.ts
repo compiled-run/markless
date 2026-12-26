@@ -4,7 +4,7 @@ import { drawing } from './device.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/native-targets.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./device-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./device-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the native-targets figure', () => {
 	it('draws the same scene every time, with enough ink to read', () => {
@@ -31,14 +31,14 @@ describe('the native-targets figure', () => {
 	});
 
 	it('is on the Native targets page', () => {
-		expect(page).toContain("from '../../components/figures/native/device-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/native/device-anatomy.tsui';");
 	});
 });
 
 describe('the layers are the proof\'s real views', () => {
 	it('names only UIKit classes the iOS proof creates, and finds no web view', async () => {
 		const { readFileSync: read } = await import('node:fs');
-		const swift = read(new URL('../../../../poc/fixtures/proofs/ios-native-rendering-target/ios/Sources/MarklessNativeProof/MarklessNativeRuntime.swift', import.meta.url), 'utf8') + read(new URL('../../../../poc/fixtures/proofs/ios-native-rendering-target/ios/DemoApp/DemoApp.swift', import.meta.url), 'utf8');
+		const swift = read(new URL('./ios-proof/MarklessNativeRuntime.swift', import.meta.url), 'utf8') + read(new URL('./ios-proof/DemoApp.swift', import.meta.url), 'utf8');
 		const { LAYERS, search } = await import('./model.ts');
 		for (const layer of LAYERS) expect(swift).toContain(layer.name);
 		expect(search('WebView')).toEqual([]);

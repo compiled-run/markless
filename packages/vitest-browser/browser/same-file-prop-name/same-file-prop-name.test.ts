@@ -2,7 +2,7 @@ import { afterEach, expect } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { reset } from '../matched-values/gates.ts';
 import { click, each, poll, text } from '../async-uc-witnesses/support.ts';
-import { Shadow } from './shadow.tsrx';
+import { Shadow } from './shadow.tsui';
 
 // A same-file component's prop named like the parent's state is another binding: the parent's values read their own state.
 afterEach(() => {

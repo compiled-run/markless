@@ -29,7 +29,7 @@ export function App() @{
 
 test('analyzeCaptures records extracted symbol sources without re-walking source', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -79,7 +79,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -122,7 +122,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -160,7 +160,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -208,7 +208,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: validSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -236,7 +236,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -279,7 +279,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -326,7 +326,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -373,7 +373,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -419,7 +419,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -461,7 +461,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: validSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -494,7 +494,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: validSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -527,7 +527,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: validSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -560,7 +560,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: validSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -593,7 +593,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: validSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -629,7 +629,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: validSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -670,7 +670,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -718,7 +718,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -766,7 +766,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -817,7 +817,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/BehaviorCapture.tsrx',
+		filename: 'src/BehaviorCapture.tsui',
 		source: invalidSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -861,7 +861,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Shadowed.tsrx',
+		filename: 'src/Shadowed.tsui',
 		source: shadowingSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -895,7 +895,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Mentions.tsrx',
+		filename: 'src/Mentions.tsui',
 		source: mentionSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -930,7 +930,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Unanalyzable.tsrx',
+		filename: 'src/Unanalyzable.tsui',
 		source: analyzableSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -979,7 +979,7 @@ export function App() @{
 }
 `;
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/NoLocals.tsrx',
+		filename: 'src/NoLocals.tsui',
 		source: analyzableSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });

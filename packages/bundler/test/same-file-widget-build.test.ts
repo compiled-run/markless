@@ -172,9 +172,9 @@ async function buildPages(...names: (keyof typeof pages)[]): Promise<void> {
 		);
 		await writeFile(
 			join(root, `src/${name}.ts`),
-			`import { render } from '@markless/core';\nimport { ${entry} } from './${name}-page.tsrx';\n\nawait render(${entry}, { target: document.querySelector('#app')! });\n`,
+			`import { render } from '@markless/core';\nimport { ${entry} } from './${name}-page.tsui';\n\nawait render(${entry}, { target: document.querySelector('#app')! });\n`,
 		);
-		await writeFile(join(root, `src/${name}-page.tsrx`), source);
+		await writeFile(join(root, `src/${name}-page.tsui`), source);
 	}
 	await buildFixture({
 		root,

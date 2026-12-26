@@ -1,0 +1,8 @@
+import LocalState from './local-state.tsui';
+
+export default function LocalStatePage() @{
+	<main>
+		<h1>Shelves</h1>
+		<LocalState />
+	</main>
+}

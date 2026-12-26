@@ -2,8 +2,8 @@ import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { watchForThrows } from '../demand-load-replay/counting.ts';
-import HandleNameCollisionPage from './page.tsrx';
-import RootFieldPage from './root-page.tsrx';
+import HandleNameCollisionPage from './page.tsui';
+import RootFieldPage from './root-page.tsui';
 
 afterEach(async () => {
 	await cleanup();

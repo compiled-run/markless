@@ -4,15 +4,15 @@ import { compileTsrxModulesWithInterfaces } from './multi-module-compile-support
 
 test('T130 produces a module graph interface for exported state helper functions', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/helpers.tsrx',
+		filename: 'src/helpers.tsui',
 		source: `import { state } from '@markless/core'; export function counterPair() { const n = state(0); return n; }`,
 		symbols: [],
 	});
 
 	expect(result.moduleGraphInterface).toEqual({
 		passId: 'module-graph-interface',
-		filename: 'src/helpers.tsrx',
-		moduleId: 'src/helpers.tsrx',
+		filename: 'src/helpers.tsui',
+		moduleId: 'src/helpers.tsui',
 		exports: [
 			{
 				exportName: 'counterPair',
@@ -35,13 +35,13 @@ test('T130 produces a module graph interface for exported state helper functions
 test('T130 compiles imported helper-created state through a module graph interface', async () => {
 	const [, app] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/helpers.tsrx',
-			importSource: './helpers.tsrx',
+			filename: 'src/helpers.tsui',
+			importSource: './helpers.tsui',
 			source: `import { state } from '@markless/core'; export function counterPair() { const n = state(0); return n; }`,
 		},
 		{
-			filename: 'src/App.tsrx',
-			source: `import { counterPair } from './helpers.tsrx'; export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
+			filename: 'src/App.tsui',
+			source: `import { counterPair } from './helpers.tsui'; export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
 		},
 	]);
 	const incrementSymbol = app.symbolResolver.symbols.find((symbol) =>
@@ -74,13 +74,13 @@ test('T130 compiles imported helper-created state through a module graph interfa
 test('T130 creates independent cells for multiple components calling an imported helper', async () => {
 	const [, app] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/helpers.tsrx',
-			importSource: './helpers.tsrx',
+			filename: 'src/helpers.tsui',
+			importSource: './helpers.tsui',
 			source: `import { state } from '@markless/core'; export function counterPair() { const n = state(1); return n; }`,
 		},
 		{
-			filename: 'src/App.tsrx',
-			source: `import { counterPair } from './helpers.tsrx'; export function Left() @{ const left = counterPair(); <button onClick={() => left++}>{left}</button> } export function Right() @{ const right = counterPair(); <button onClick={() => right++}>{right}</button> }`,
+			filename: 'src/App.tsui',
+			source: `import { counterPair } from './helpers.tsui'; export function Left() @{ const left = counterPair(); <button onClick={() => left++}>{left}</button> } export function Right() @{ const right = counterPair(); <button onClick={() => right++}>{right}</button> }`,
 		},
 	]);
 
@@ -97,8 +97,8 @@ test('T130 creates independent cells for multiple components calling an imported
 
 test('T130 keeps a loud gate for imported helpers without module graph interfaces', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
-		source: `import { counterPair } from './helpers.tsrx'; export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
+		filename: 'src/App.tsui',
+		source: `import { counterPair } from './helpers.tsui'; export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
 		symbols: [],
 	});
 
@@ -113,20 +113,20 @@ test('T130 keeps a loud gate for imported helpers without module graph interface
 test('B919 reports imported module-scope state exports instead of compiling a dead snapshot', async () => {
 	const [, app] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/session.tsrx',
-			importSource: './session.tsrx',
+			filename: 'src/session.tsui',
+			importSource: './session.tsui',
 			source: `import { state } from '@markless/core'; export const count = state(0);`,
 		},
 		{
-			filename: 'src/App.tsrx',
-			source: `import { count } from './session.tsrx'; export function App() @{ <p>{count}</p> }`,
+			filename: 'src/App.tsui',
+			source: `import { count } from './session.tsui'; export function App() @{ <p>{count}</p> }`,
 		},
 	]);
 
 	expect(app.semanticGraph.diagnostics).toEqual([
 		expect.objectContaining({
 			code: 'MARKLESS_STATE_CROSS_MODULE_IMPORT',
-			message: 'Cannot import graph state "count" from "./session.tsrx" into "src/App.tsrx".',
+			message: 'Cannot import graph state "count" from "./session.tsui" into "src/App.tsui".',
 			why: expect.stringContaining('per-request graph ownership'),
 		}),
 	]);
@@ -136,7 +136,7 @@ test('B919 reports imported module-scope state exports instead of compiling a de
 
 test('T130 keeps same-module helper-created state behavior unchanged', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/HelperCounter.tsrx',
+		filename: 'src/HelperCounter.tsui',
 		source: `import { state } from '@markless/core'; function counterPair() { const n = state(5); return n; } export function App() @{ const count = counterPair(); <button onClick={() => count++}>{count}</button> }`,
 		symbols: [],
 	});
@@ -163,13 +163,13 @@ function payloadStateCellValue(state: any, graphNodeId: string): unknown {
 test('an imported helper seeds its cell from the argument the call passes', async () => {
 	const [, app] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/helpers.tsrx',
-			importSource: './helpers.tsrx',
+			filename: 'src/helpers.tsui',
+			importSource: './helpers.tsui',
 			source: `import { state } from '@markless/core'; export function counterFrom(initial: number) { const start = state(initial); return start; }`,
 		},
 		{
-			filename: 'src/App.tsrx',
-			source: `import { counterFrom } from './helpers.tsrx'; export function App() @{ const five = counterFrom(5); <button onClick={() => five++}>{five}</button> }`,
+			filename: 'src/App.tsui',
+			source: `import { counterFrom } from './helpers.tsui'; export function App() @{ const five = counterFrom(5); <button onClick={() => five++}>{five}</button> }`,
 		},
 	]);
 
@@ -186,13 +186,13 @@ test('an imported helper seeds its cell from the argument the call passes', asyn
 test('an imported helper whose initial value reads its own module is refused in author terms', async () => {
 	const [, app] = await compileTsrxModulesWithInterfaces([
 		{
-			filename: 'src/helpers.tsrx',
-			importSource: './helpers.tsrx',
+			filename: 'src/helpers.tsui',
+			importSource: './helpers.tsui',
 			source: `import { state } from '@markless/core'; const base = Number('4'); export function counter() { const n = state(base); return n; }`,
 		},
 		{
-			filename: 'src/App.tsrx',
-			source: `import { counter } from './helpers.tsrx'; export function App() @{ const n = counter(); <button onClick={() => n++}>{n}</button> }`,
+			filename: 'src/App.tsui',
+			source: `import { counter } from './helpers.tsui'; export function App() @{ const n = counter(); <button onClick={() => n++}>{n}</button> }`,
 		},
 	]);
 
@@ -206,7 +206,7 @@ test('an imported helper whose initial value reads its own module is refused in 
 
 test('a same-module helper whose initial value reads a helper local is refused instead of rendering blank', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/HelperCounter.tsrx',
+		filename: 'src/HelperCounter.tsui',
 		source: `import { state } from '@markless/core'; function counter() { const base = Number('4'); const n = state(base); return n; } export function App() @{ const count = counter(); <button onClick={() => count++}>{count}</button> }`,
 		symbols: [],
 	});

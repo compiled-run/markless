@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../src/index.ts';
-import ResettleDeadline from './fixtures/resettle-deadline.tsrx';
+import ResettleDeadline from './fixtures/resettle-deadline.tsui';
 
 // Spec D8 re-settle, frame-sampled: a refresh past the 250 ms navigation deadline keeps the prior settled content,
 // marked aria-busy, until the fresh content commits. Waits far longer are checked under fake timers in

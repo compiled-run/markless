@@ -1,7 +1,7 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Gate from './fixtures/part-row-gate.tsrx';
+import Gate from './fixtures/part-row-gate.tsui';
 
 // Both blocks are the same subtree-scoped shared instance, the same computed()
 // over the same plain state cell, the same keyed repeat and the same seven

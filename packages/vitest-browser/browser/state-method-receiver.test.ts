@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/state-method-receiver.tsrx';
+import Page from './fixtures/state-method-receiver.tsui';
 
 // A non-mutating method called directly on a state array used to lower to
 // `read(id, ["filter"])(...)` - a detached Array.prototype function invoked with

@@ -3,7 +3,7 @@ import type { CompilerPassDefinition } from './artifacts.ts';
 export const defaultCompilerPasses: ReadonlyArray<CompilerPassDefinition> = [
 	{
 		passId: 'tsrx-semantic-graph',
-		description: 'Build the TSRX semantic graph artifact from source.',
+		description: 'Build the TSUI semantic graph artifact from source.',
 		consumes: ['source'],
 		produces: ['semanticGraph'],
 	},

@@ -6,7 +6,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Plugin } from 'vite';
 import { guides, type GuideSource } from '../components/docs/errors/guides.ts';
-import { DARK_THEME, LIGHT_THEME } from './shiki-surface.ts';
+import { DARK_THEME, LIGHT_THEME, NO_TIME_LIMIT } from './shiki-surface.ts';
 import { AREA_ORDER, AREAS, areaOf, TITLES } from '../components/docs/errors/titles.ts';
 import type {
 	CodeLine,
@@ -807,8 +807,7 @@ function stageOf(site: Site, sites: readonly Site[]): ErrorStage {
 	const f = site.file;
 	if (
 		f.startsWith('packages/compiler/') ||
-		f.startsWith('packages/bundler/') ||
-		f.startsWith('packages/typescript-plugin/')
+		f.startsWith('packages/bundler/')
 	)
 		return 'build';
 	if (
@@ -894,6 +893,7 @@ export async function shikiHighlight(): Promise<Highlight> {
 		const lines = highlighter.codeToTokens(code, {
 			lang: 'tsrx',
 			themes: { light: LIGHT_THEME, dark: DARK_THEME },
+			...NO_TIME_LIMIT,
 			defaultColor: 'light',
 		}).tokens;
 		return lines.map((tokens, li) => ({

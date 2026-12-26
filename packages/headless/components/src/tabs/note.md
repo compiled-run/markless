@@ -39,7 +39,7 @@ in `index.ts`: it is a workaround, not consumer surface.
    way. Only the non-default axis carries a flag, as in radio-group.
 4. **`{...rest}` is spread first.** QDS spreads `{...props}` last on the trigger
    and the content, after `aria-selected` and `tabIndex`, so a consumer silently
-   overwrites the ARIA state. Pinned by `consumer-attributes.tsrx`.
+   overwrites the ARIA state. Pinned by `consumer-attributes.tsui`.
 5. **No handler arrays.** QDS composes with `onClick$={[a, b]}`; each handler
    here is an authored closure that calls the family's rule and then the
    consumer's.
@@ -105,7 +105,7 @@ Everything below is measured on this tip, not assumed.
 
    *Re-measured 2026-09-01, sharper.* The panel does not merely keep what the
    server served. Open the set on the **second** of three tabs and click back onto
-   the first (`panes-static-second.tsrx`): the panel that was open closes, and no
+   the first (`panes-static-second.tsui`): the panel that was open closes, and no
    panel opens — all three end hidden. So the cell is refreshing; it just answers
    "not showing" for every panel whatever the root's value is. `tabs.value` is
    right at that moment, because the triggers beside it move correctly, so what a
@@ -155,7 +155,7 @@ Everything below is measured on this tip, not assumed.
    '</' to close the JSX element, but found '@'"); an arm needs an intrinsic
    element around it. That rules out a conditionally offered **tab**, because the
    only wrapper available inside `<tabs.list>` would sit between `role="tablist"`
-   and its tabs and break the list's ownership of them. `arm-tabs.tsrx` therefore
+   and its tabs and break the list's ownership of them. `arm-tabs.tsui` therefore
    arms a panel, not a tab, and the condition is a module constant because a
    flipping arm holding a shared-instance part is refused
    (`MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED`).
@@ -193,7 +193,7 @@ arrow, Home and End rows only pass at all if the handle resolves, because the
 handler returns early when it does not. The history below is kept because two
 separate landings were needed and the second was not where the first looked.*
 
-The original wall: `specs/framework/04-events-symbols-behaviors.md` documents the
+The original wall: `docs/specs/framework/04-events-symbols-behaviors.md` documents the
 supported shape — `<input el={input} />` beside `onClick={() => input?.focus()}`
 — and `07-diagnostics.md:68` repeats it ("Use element() plus el={...}, then read
 the element handle inside the handler"), yet a handle declared in the component

@@ -21,7 +21,7 @@ async function compile(filename: string, source: string) {
 }
 
 test('collectTsrxModuleDiagnostics includes parse diagnostics', async () => {
-	const result = await compile('src/Counter.tsrx', parseErrorSource);
+	const result = await compile('src/Counter.tsui', parseErrorSource);
 
 	expect(collectTsrxModuleDiagnostics(result)).toEqual(
 		expect.arrayContaining([
@@ -34,7 +34,7 @@ test('collectTsrxModuleDiagnostics includes parse diagnostics', async () => {
 });
 
 test('collectTsrxModuleDiagnostics includes state-lowering diagnostics', async () => {
-	const result = await compile('src/Counter.tsrx', readOnlyPropWriteSource);
+	const result = await compile('src/Counter.tsui', readOnlyPropWriteSource);
 
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	expect(collectTsrxModuleDiagnostics(result)).toEqual(
@@ -49,7 +49,7 @@ test('collectTsrxModuleDiagnostics includes state-lowering diagnostics', async (
 
 test('collectTsrxModuleDiagnostics returns an empty array for clean source', async () => {
 	const result = await compile(
-		'src/Greeting.tsrx',
+		'src/Greeting.tsui',
 		`export function Greeting({ name }: { name: string }) @{
 			<p>Hello {name}</p>
 		}`,
@@ -60,7 +60,7 @@ test('collectTsrxModuleDiagnostics returns an empty array for clean source', asy
 
 test('collectTsrxModuleDiagnostics finds alternate-shaped state-lowering diagnostics', async () => {
 	const result = await compile(
-		'src/Inventory.tsrx',
+		'src/Inventory.tsui',
 		`export function Inventory({ remaining }: { remaining: number }) @{
 			<a onClick={() => --remaining}>{remaining}</a>
 		}`,
@@ -82,12 +82,12 @@ test('collectTsrxModuleDiagnostics structurally discovers and deduplicates futur
 		code: 'MARKLESS_FUTURE_ERROR',
 		severity: 'error',
 		message: 'A future compiler pass failed.',
-		primarySpan: { filename: 'src/Future.tsrx', start: 10, end: 16 },
+		primarySpan: { filename: 'src/Future.tsui', start: 10, end: 16 },
 	};
 	const sameIdentity = { ...first, ignoredIdentityField: 'different' };
 	const differentSpan = {
 		...first,
-		primarySpan: { filename: 'src/Future.tsrx', start: 20, end: 26 },
+		primarySpan: { filename: 'src/Future.tsui', start: 20, end: 26 },
 	};
 	const result: Record<string, unknown> = {
 		futureArtifact: {
@@ -106,7 +106,7 @@ test('collectTsrxModuleDiagnostics keeps diagnostics that differ only by severit
 		code: 'MARKLESS_FUTURE_SEVERITY',
 		severity: 'warning',
 		message: 'The same diagnostic text.',
-		primarySpan: { filename: 'src/Future.tsrx', start: 10, end: 16 },
+		primarySpan: { filename: 'src/Future.tsui', start: 10, end: 16 },
 	};
 	const error = { ...warning, severity: 'error' };
 	const result = { diagnostics: [warning, error] };
@@ -121,7 +121,7 @@ test('collectTsrxModuleDiagnostics inspects class instance diagnostics without r
 		code: 'MARKLESS_CLASS_ARTIFACT',
 		severity: 'error',
 		message: 'A class artifact exposed this diagnostic.',
-		primarySpan: { filename: 'src/ClassArtifact.tsrx', start: 0, end: 1 },
+		primarySpan: { filename: 'src/ClassArtifact.tsui', start: 0, end: 1 },
 	};
 	const hiddenNested = {
 		...direct,

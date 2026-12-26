@@ -1,7 +1,7 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
+import Basic from './scenarios/basic.tsui';
 
 // Rows assert the facts an announcement must convey, never a reader product's wording.
 const sr = virtualDriver;
@@ -13,7 +13,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 function region(container: HTMLElement) {

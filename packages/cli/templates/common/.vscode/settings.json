@@ -1,8 +1,7 @@
 {
 	"js/ts.experimental.useTsgo": true,
 	"js/ts.tsdk.path": "node_modules/typescript",
-	"tsrx.autoClosingTags.enabled": true,
 	"emmet.includeLanguages": {
-		"tsrx": "html"
+		"tsui": "html"
 	}
 }

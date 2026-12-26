@@ -1,12 +1,22 @@
+import type {
+	AssignmentExpression,
+	CallExpression,
+	Identifier,
+	MemberExpression,
+	Node,
+	UnaryExpression,
+	UpdateExpression,
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import {
 	asNodes,
 	childNodes,
-	getIdentifierName,
-	isNode,
+	isFunctionNode,
+	memberKey,
 	unwrapTypeAssertion,
-	type AnyNode,
 } from '../../ast/nodes.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
+import { memberStep } from '../../artifact-helpers/names.ts';
 import {
 	graphBindingMap,
 	resolveGraphPath,
@@ -30,7 +40,7 @@ import type {
 	SemanticStateWrite,
 } from '../../artifacts.ts';
 import type { DeferredComputedWrite, WalkState } from './types.ts';
-import type { ModuleSemantics } from './shared-ast.ts';
+import type { ModuleBinding, ModuleSemantics } from './shared-ast.ts';
 import { isComponentFunction, writeThroughLocal } from './write-through-locals.ts';
 import {
 	argumentWrites,
@@ -38,14 +48,11 @@ import {
 	isReadingGlobalCallName,
 } from './parameter-writes.ts';
 
-export function collectAssignment(node: AnyNode, state: WalkState): void {
-	const target = unwrapChainExpression(node.left as AnyNode | undefined);
-	if (!target) return;
-	const operator = typeof node.operator === 'string' ? node.operator : '=';
-	const value = node.right as AnyNode | undefined;
+export function collectAssignment(node: AssignmentExpression, state: WalkState): void {
+	const { left: target, operator, right: value } = node;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 	// `cam.facing = 'front'` sets a device object's field: the device owns it, so it is no state write.
-	if (state.deviceTarget?.writesDeviceObject(target as never, state as never)) return;
+	if (state.deviceTarget?.writesDeviceObject(target, state)) return;
 
 	state.graph.stateWrites.push({
 		target: expressionSource(target, state.source),
@@ -56,14 +63,13 @@ export function collectAssignment(node: AnyNode, state: WalkState): void {
 		...throughField(target, state, 'assign'),
 		operation: 'assign',
 		assignmentOperator: operator === '=' ? undefined : operator,
-		valueSource: value ? expressionSource(value, state.source) : undefined,
-		valueSpan: value ? sourceSpan(value, state.filename) : undefined,
+		valueSource: expressionSource(value, state.source),
+		valueSpan: sourceSpan(value, state.filename),
 	});
 }
 
-export function collectUpdate(node: AnyNode, state: WalkState): void {
-	const target = unwrapChainExpression(node.argument as AnyNode | undefined);
-	if (!target) return;
+export function collectUpdate(node: UpdateExpression, state: WalkState): void {
+	const target = node.argument;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
@@ -74,22 +80,22 @@ export function collectUpdate(node: AnyNode, state: WalkState): void {
 		...rowWriteScope(target, state),
 		...throughField(target, state, 'update'),
 		operation: 'update',
-		prefix: node.prefix === true,
-		updateOperator: node.operator === '--' ? '--' : '++',
+		prefix: node.prefix,
+		updateOperator: node.operator,
 	});
 }
 
 // `Object.assign(target, ...sources)` onto state is a write of each member the sources carry.
-export function collectObjectAssign(node: AnyNode, state: WalkState): void {
-	const callee = unwrapChainExpression(node.callee as AnyNode | undefined);
-	if (callee?.type !== 'MemberExpression' || getStaticMemberPropertyName(callee) !== 'assign')
+export function collectObjectAssign(node: CallExpression, state: WalkState): void {
+	const callee = unwrapChainExpression(node.callee);
+	if (callee.type !== 'MemberExpression' || memberKey(callee) !== 'assign') return;
+	const owner = unwrapValueWrappers(callee.object);
+	if (owner.type !== 'Identifier' || owner.name !== 'Object' || !isGlobalReference(owner, state))
 		return;
-	const owner = unwrapValueWrappers(callee.object as AnyNode | undefined);
-	if (owner?.type !== 'Identifier' || owner.name !== 'Object' || !isGlobalReference(owner, state))
-		return;
-	const [first, ...sources] = asNodes(node.arguments);
+	const [first, ...sources] = node.arguments;
+	if (!first) return;
 	const target = unwrapValueWrappers(first);
-	if (!target || first?.type === 'SpreadElement' || isFreshValue(target, state)) return;
+	if (isFreshValue(target, state)) return;
 	if (target.type !== 'Identifier' && target.type !== 'MemberExpression') return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
@@ -108,13 +114,12 @@ export function collectObjectAssign(node: AnyNode, state: WalkState): void {
 }
 
 // State a handler hands to a function that may change it in place; an unseen callee changes all of it.
-export function collectPassedStateWrites(node: AnyNode, state: WalkState): void {
+export function collectPassedStateWrites(node: CallExpression, state: WalkState): void {
 	if (state.currentFunctionSite !== 'handler' || !state.currentComponentName) return;
 	if (state.currentSharedDefinitionId) return;
-	const passedArguments = asNodes(node.arguments).map((argument) => {
-		if (argument.type === 'SpreadElement') return null;
+	const passedArguments = node.arguments.map((argument) => {
 		const value = unwrapPassedValue(argument);
-		if (value?.type !== 'Identifier' && value?.type !== 'MemberExpression') return null;
+		if (value.type !== 'Identifier' && value.type !== 'MemberExpression') return null;
 		const passed = passedState(value, state);
 		return passed ? { value, passed } : null;
 	});
@@ -123,10 +128,10 @@ export function collectPassedStateWrites(node: AnyNode, state: WalkState): void 
 	const callee = calleeWrites(node, state);
 	if (callee.kind === 'skip') return;
 	const callSource = expressionSource(node, state.source);
-	const calleeSource = expressionSource(node.callee as AnyNode, state.source);
+	const calleeSource = expressionSource(node.callee, state.source);
 	// A spread before an argument moves it to a parameter position no fact names.
 	let shifted = false;
-	asNodes(node.arguments).forEach((argument, argumentIndex) => {
+	node.arguments.forEach((argument, argumentIndex) => {
 		if (argument.type === 'SpreadElement') {
 			shifted = true;
 			return;
@@ -142,7 +147,7 @@ export function collectPassedStateWrites(node: AnyNode, state: WalkState): void 
 		const source = expressionSource(value, state.source);
 		for (const write of writes)
 			state.graph.stateWrites.push({
-				target: source + write.path.map(memberSegmentSource).join(''),
+				target: source + write.path.map(memberStep).join(''),
 				...writeScope(state),
 				targetSpan: sourceSpan(value, state.filename),
 				...rowWriteScope(value, state),
@@ -167,20 +172,16 @@ export function collectPassedStateWrites(node: AnyNode, state: WalkState): void 
 }
 
 // `user!`, `user as User` and `(user)` hand the call the same value.
-function unwrapPassedValue(node: AnyNode): AnyNode | undefined {
+function unwrapPassedValue(node: Node): Node {
 	let current = node;
 	for (;;) {
-		const next = unwrapTypeAssertion(unwrapValueWrappers(current));
-		if (!next || next === current) return next;
+		const next: Node = unwrapTypeAssertion(unwrapValueWrappers(current));
+		if (next === current) return next;
 		current = next;
 	}
 }
 
 const WHOLE_VALUE: ReadonlyArray<ParameterWrite> = [{ path: [], assumed: true }];
-
-function memberSegmentSource(segment: string): string {
-	return /^[A-Za-z_$][\w$]*$/.test(segment) ? `.${segment}` : `[${JSON.stringify(segment)}]`;
-}
 
 type CalleeWrites =
 	| { readonly kind: 'skip' }
@@ -196,16 +197,20 @@ const UNSEEN: CalleeWrites = { kind: 'call', facts: null };
 const UNSEEN_QUIETLY: CalleeWrites = { kind: 'call', facts: null, quiet: true };
 
 // What the called function writes, decided by the binding its callee resolves to.
-function calleeWrites(node: AnyNode, state: WalkState): CalleeWrites {
+function calleeWrites(node: CallExpression, state: WalkState): CalleeWrites {
 	if (getFrameworkApiForCall(node, state.frameworkApiImports)) return SKIP;
-	const callee = unwrapValueWrappers(node.callee as AnyNode | undefined);
-	if (!callee) return SKIP;
+	const callee = unwrapValueWrappers(node.callee);
 	const root = calleeRoot(callee);
-	if (!root || typeof root.start !== 'number') return UNSEEN;
+	if (!root) return UNSEEN;
 	const semantic = state.semantic();
 	const symbolId = resolvedSymbolAt(semantic, root.start);
-	if (symbolId === null)
-		return isReadingGlobalCall(callee) || isObjectAssignCall(callee) ? SKIP : UNSEEN_QUIETLY;
+	if (symbolId === null) {
+		const name = globalCallName(callee);
+		// `collectObjectAssign` owns `Object.assign`.
+		return name && (isReadingGlobalCallName(name) || name === 'Object.assign')
+			? SKIP
+			: UNSEEN_QUIETLY;
+	}
 	const binding = semantic.bindings[symbolId]!;
 	const owner = bindingOwner(binding);
 	if (owner === 'component') return SKIP;
@@ -220,9 +225,8 @@ function calleeWrites(node: AnyNode, state: WalkState): CalleeWrites {
 	}
 	const exportName =
 		moduleImport.kind === 'namespace'
-			? callee.type === 'MemberExpression' &&
-				unwrapValueWrappers(callee.object as AnyNode) === root
-				? getStaticMemberPropertyName(callee)
+			? callee.type === 'MemberExpression' && unwrapValueWrappers(callee.object) === root
+				? memberKey(callee)
 				: null
 			: callee === root
 				? (moduleImport.importedName ?? 'default')
@@ -237,50 +241,31 @@ function calleeWrites(node: AnyNode, state: WalkState): CalleeWrites {
 	return { kind: 'call', facts: Object.hasOwn(facts, exportName) ? facts[exportName]! : null };
 }
 
-function calleeRoot(callee: AnyNode): AnyNode | null {
-	let cursor: AnyNode | undefined = callee;
-	while (cursor) {
+function calleeRoot(callee: Node): Identifier | null {
+	let cursor = callee;
+	for (;;) {
 		cursor = unwrapValueWrappers(cursor);
-		if (cursor?.type === 'Identifier') return cursor;
-		if (cursor?.type === 'MemberExpression') cursor = cursor.object as AnyNode | undefined;
-		else if (cursor?.type === 'CallExpression') cursor = cursor.callee as AnyNode | undefined;
+		if (cursor.type === 'Identifier') return cursor;
+		if (cursor.type === 'MemberExpression') cursor = cursor.object;
+		else if (cursor.type === 'CallExpression') cursor = cursor.callee;
 		else return null;
 	}
-	return null;
 }
 
 // Where a callee's root is declared: the module, the component body, or a function inside it.
-function bindingOwner(
-	binding: ModuleSemantics['bindings'][number],
-): 'module' | 'component' | 'local' {
+function bindingOwner(binding: ModuleBinding): 'module' | 'component' | 'local' {
 	for (const scope of binding.scope.ancestors()) {
 		if (scope.kind !== 'function') continue;
-		return isComponentFunction(scope.node as unknown as AnyNode) ? 'component' : 'local';
+		return isComponentFunction(scope.node) ? 'component' : 'local';
 	}
 	return 'module';
 }
 
-function isReadingGlobalCall(callee: AnyNode): boolean {
-	const object =
-		callee.type === 'MemberExpression' ? unwrapValueWrappers(callee.object as AnyNode) : null;
-	const name =
-		callee.type === 'Identifier'
-			? callee.name
-			: object?.type === 'Identifier'
-				? `${String(object.name)}.${getStaticMemberPropertyName(callee) ?? ''}`
-				: null;
-	return typeof name === 'string' && isReadingGlobalCallName(name);
-}
-
-// `collectObjectAssign` owns these.
-function isObjectAssignCall(callee: AnyNode): boolean {
-	const object =
-		callee.type === 'MemberExpression' ? unwrapValueWrappers(callee.object as AnyNode) : null;
-	return (
-		object?.type === 'Identifier' &&
-		object.name === 'Object' &&
-		getStaticMemberPropertyName(callee) === 'assign'
-	);
+function globalCallName(callee: Node): string | null {
+	if (callee.type === 'Identifier') return callee.name;
+	if (callee.type !== 'MemberExpression') return null;
+	const object = unwrapValueWrappers(callee.object);
+	return object.type === 'Identifier' ? `${object.name}.${memberKey(callee) ?? ''}` : null;
 }
 
 const moduleFunctionWritesByState = new WeakMap<WalkState, FunctionWritesAnalysis>();
@@ -296,7 +281,7 @@ function moduleFunctionWrites(state: WalkState): FunctionWritesAnalysis {
 
 // The argument names component state directly, not a handler local of the same name.
 // Names are checked before the local-shadowing check, which analyzes the whole module.
-function passedState(value: AnyNode, state: WalkState): 'writable' | 'read-only' | null {
+function passedState(value: Node, state: WalkState): 'writable' | 'read-only' | null {
 	const source = expressionSource(value, state.source);
 	if (repeatRowBindsName(source, state)) {
 		if (writeThroughLocal(value, state, 'call')) return null;
@@ -333,22 +318,21 @@ function startsPrimitive(binding: SemanticGraphBinding, path: ReadonlyArray<stri
 	return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 }
 
-export function collectCollectionCall(node: AnyNode, state: WalkState): void {
-	const callee = unwrapChainExpression(node.callee as AnyNode | undefined);
-	if (callee?.type !== 'MemberExpression') return;
+export function collectCollectionCall(node: CallExpression, state: WalkState): void {
+	const callee = unwrapChainExpression(node.callee);
+	if (callee.type !== 'MemberExpression') return;
 	// A receiver the bindings show is a class instance is not a collection, whatever its method is named.
 	if (refuseStateClassMethodCall(node, callee, state)) return;
 
-	const method = getStaticMemberPropertyName(callee);
+	const method = memberKey(callee);
 	if (!method || !isMutatingCollectionMethod(method)) return;
 
-	const target = unwrapChainExpression(callee.object as AnyNode | undefined);
-	if (!target) return;
+	const target = unwrapChainExpression(callee.object);
 	if (callsSharedInstanceMethod(target, method, state)) return;
 	if (isFreshValue(target, state)) return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
-	for (const argument of asNodes(node.arguments)) {
+	for (const argument of node.arguments) {
 		const templateValue = findTemplateValue(argument, state.handledTemplateValues);
 		if (!templateValue) continue;
 		state.graph.diagnostics.push(
@@ -370,22 +354,19 @@ export function collectCollectionCall(node: AnyNode, state: WalkState): void {
 		...throughField(target, state, 'call'),
 		operation: 'call',
 		method,
-		argumentSources: asNodes(node.arguments).map((argument) =>
-			expressionSource(argument, state.source),
-		),
-		optional:
-			node.optional === true || callee.optional === true || isChainExpression(node.callee),
+		argumentSources: node.arguments.map((argument) => expressionSource(argument, state.source)),
+		optional: node.optional || callee.optional || node.callee.type === 'ChainExpression',
 	});
 }
 
-function refuseStateClassMethodCall(node: AnyNode, callee: AnyNode, state: WalkState): boolean {
-	if (callee.computed === true) return false;
-	const held = stateClassInstanceAt(
-		unwrapChainExpression(callee.object as AnyNode | undefined),
-		state,
-	);
+function refuseStateClassMethodCall(
+	node: CallExpression,
+	callee: MemberExpression,
+	state: WalkState,
+): boolean {
+	if (callee.computed) return false;
+	const held = stateClassInstanceAt(unwrapChainExpression(callee.object), state);
 	if (!held) return false;
-	const span = sourceSpan(node, state.filename);
 	let reported = reportedClassMethodCalls.get(state);
 	if (!reported) reportedClassMethodCalls.set(state, (reported = new WeakSet()));
 	if (!reported.has(node)) {
@@ -395,7 +376,7 @@ function refuseStateClassMethodCall(node: AnyNode, callee: AnyNode, state: WalkS
 				stateName: held.binding.name,
 				callSource: expressionSource(node, state.source),
 				constructorName: held.instance.constructorName,
-				...(span ? { sourceSpan: span } : {}),
+				sourceSpan: sourceSpan(node, state.filename),
 			}),
 		);
 	}
@@ -403,26 +384,24 @@ function refuseStateClassMethodCall(node: AnyNode, callee: AnyNode, state: WalkS
 }
 
 // The walk can reach one call twice (a write's value is walked again for nested writes).
-const reportedClassMethodCalls = new WeakMap<WalkState, WeakSet<AnyNode>>();
+const reportedClassMethodCalls = new WeakMap<WalkState, WeakSet<Node>>();
 
-const templateValueTypes = new Set([
-	'Element',
+const TEMPLATE_VALUES = [
 	'JSXElement',
-	'Fragment',
 	'JSXFragment',
 	'JSXIfExpression',
 	'JSXForExpression',
 	'JSXSwitchExpression',
 	'JSXTryExpression',
-]);
+] as const satisfies readonly Node['type'][];
 
 export function findTemplateValue(
-	node: AnyNode | undefined,
+	node: Node | null | undefined,
 	handled: WeakSet<object>,
-): AnyNode | null {
+): Node | null {
 	if (!node) return null;
 	if (handled.has(node)) return null;
-	if (templateValueTypes.has(node.type ?? '')) return node;
+	if (is.oneOf(node, TEMPLATE_VALUES)) return node;
 	if (node.type !== 'ArrayExpression') return null;
 	for (const element of asNodes(node.elements)) {
 		const found = findTemplateValue(element, handled);
@@ -433,37 +412,33 @@ export function findTemplateValue(
 
 // Side record, never a rewrite of `node.type`: the parsed tree is shared between
 // compiles of the same source, so a mark written into it would outlive this walk.
-export function markTemplateValueHandled(node: AnyNode, state: WalkState): void {
+export function markTemplateValueHandled(node: Node, state: WalkState): void {
 	state.handledTemplateValues.add(node);
 }
 
-export function collectDelete(node: AnyNode, state: WalkState): void {
-	if (node.operator !== 'delete') return;
-
-	const originalTarget = node.argument as AnyNode | undefined;
-	const target = unwrapChainExpression(originalTarget);
-	if (target?.type !== 'MemberExpression') return;
+export function collectDelete(node: UnaryExpression, state: WalkState): void {
+	const { argument } = node;
+	const target = unwrapChainExpression(argument);
+	if (target.type !== 'MemberExpression') return;
 	if (diagnoseBannedWriteSite(node, target, state)) return;
 
 	state.graph.stateWrites.push({
-		target: expressionSource(originalTarget ?? target, state.source),
+		target: expressionSource(argument, state.source),
 		...sharedScope(state),
 		...writeScope(state),
-		targetSpan: sourceSpan(originalTarget ?? target, state.filename),
+		targetSpan: sourceSpan(argument, state.filename),
 		...rowWriteScope(target, state),
 		...throughField(target, state, 'delete'),
 		operation: 'delete',
-		optional: target.optional === true || isChainExpression(originalTarget),
+		optional: target.optional || argument.type === 'ChainExpression',
 	});
 }
 
 /** The generic walk's write cases, applied inside a write's value and nested function bodies. */
-export function collectWritesIn(node: AnyNode | undefined, state: WalkState): void {
-	if (!node) return;
-
+export function collectWritesIn(node: Node, state: WalkState): void {
 	if (node.type === 'AssignmentExpression') {
 		collectAssignment(node, state);
-		collectWritesIn(node.right as AnyNode | undefined, state);
+		collectWritesIn(node.right, state);
 		return;
 	}
 
@@ -497,38 +472,25 @@ export type ReadRegion = {
 	readonly end: number;
 };
 
-export function collectExpressionReads(node: AnyNode | undefined, state: WalkState): void {
-	if (!node) return;
-
-	collectReadsIn(node, state, readRegion(node));
-}
-
-export function readRegion(node: AnyNode | undefined): ReadRegion | null {
-	if (!node) return null;
-	return typeof node.start === 'number' && typeof node.end === 'number'
-		? { start: node.start, end: node.end }
-		: null;
+export function collectExpressionReads(node: Node | null | undefined, state: WalkState): void {
+	if (node) collectReadsIn(node, state, node);
 }
 
 // What a binding pattern evaluates: its defaults and its computed keys.
-function collectPatternReads(
-	pattern: AnyNode | undefined,
-	state: WalkState,
-	region: ReadRegion | null,
-): void {
-	if (!pattern || pattern.type === 'Identifier') return;
+function collectPatternReads(pattern: Node, state: WalkState, region: ReadRegion): void {
 	if (pattern.type === 'AssignmentPattern') {
-		collectPatternReads(pattern.left as AnyNode | undefined, state, region);
-		collectReadsIn(pattern.right as AnyNode | undefined, state, region);
+		collectPatternReads(pattern.left, state, region);
+		collectReadsIn(pattern.right, state, region);
 	} else if (pattern.type === 'RestElement') {
-		collectPatternReads(pattern.argument as AnyNode | undefined, state, region);
+		collectPatternReads(pattern.argument, state, region);
 	} else if (pattern.type === 'ArrayPattern') {
 		for (const element of asNodes(pattern.elements)) collectPatternReads(element, state, region);
 	} else if (pattern.type === 'ObjectPattern') {
-		for (const property of asNodes(pattern.properties)) {
-			if (property.computed) collectReadsIn(property.key as AnyNode | undefined, state, region);
+		for (const property of pattern.properties) {
+			if (property.type === 'Property' && property.computed)
+				collectReadsIn(property.key, state, region);
 			collectPatternReads(
-				(property.type === 'Property' ? property.value : property) as AnyNode | undefined,
+				property.type === 'Property' ? property.value : property,
 				state,
 				region,
 			);
@@ -536,98 +498,79 @@ function collectPatternReads(
 	}
 }
 
-function collectReadsIn(
-	node: AnyNode | undefined,
-	state: WalkState,
-	region: ReadRegion | null,
-): void {
-	if (!node) return;
-
-	if (
-		node.type === 'ArrowFunctionExpression' ||
-		node.type === 'FunctionExpression' ||
-		node.type === 'FunctionDeclaration'
-	) {
+function collectReadsIn(node: Node, state: WalkState, region: ReadRegion): void {
+	if (isFunctionNode(node)) {
 		// Parameters and the function's own name are declarations; only a parameter's defaults read.
-		for (const parameter of asNodes(node.params)) collectPatternReads(parameter, state, region);
-		collectReadsIn(node.body as AnyNode | undefined, state, region);
+		for (const parameter of node.params) collectPatternReads(parameter, state, region);
+		if (node.body) collectReadsIn(node.body, state, region);
 		return;
 	}
 
 	if (node.type === 'CatchClause') {
 		// The caught binding is a declaration, not a read.
-		collectReadsIn(node.body as AnyNode | undefined, state, region);
+		collectReadsIn(node.body, state, region);
 		return;
 	}
 
 	if (node.type === 'VariableDeclaration') {
 		// Only the initializers read; the declared patterns bind.
-		for (const declaration of asNodes(node.declarations)) {
-			collectReadsIn(declaration.init as AnyNode | undefined, state, region);
-		}
+		for (const { init } of node.declarations) if (init) collectReadsIn(init, state, region);
 		return;
 	}
 
 	if (node.type === 'AssignmentExpression') {
 		const operator = typeof node.operator === 'string' ? node.operator : '=';
 		if (operator !== '=') {
-			collectReadsIn(node.left as AnyNode | undefined, state, region);
+			collectReadsIn(node.left, state, region);
 		}
-		collectReadsIn(node.right as AnyNode | undefined, state, region);
+		collectReadsIn(node.right, state, region);
 		return;
 	}
 
 	if (node.type === 'UpdateExpression') {
-		collectReadsIn(node.argument as AnyNode | undefined, state, region);
+		collectReadsIn(node.argument, state, region);
 		return;
 	}
 
 	if (node.type === 'UnaryExpression' && node.operator === 'delete') {
-		collectDeleteComputedPropertyReads(node.argument as AnyNode | undefined, state, region);
+		collectDeleteComputedPropertyReads(node.argument, state, region);
 		return;
 	}
 
 	if (node.type === 'CallExpression') {
-		const callee = node.callee as AnyNode | undefined;
-		if (callee?.type === 'MemberExpression') {
-			const method = getStaticMemberPropertyName(callee);
+		const { callee } = node;
+		if (callee.type === 'MemberExpression') {
+			const method = memberKey(callee);
 			if (
 				method &&
 				((isMutatingCollectionMethod(method) &&
 					!callsSharedInstanceMethod(
-						unwrapChainExpression(callee.object as AnyNode | undefined),
+						unwrapChainExpression(callee.object),
 						method,
 						state,
 					)) ||
 					callsMethodOnReadValue(callee, state))
 			) {
-				collectReadsIn(callee.object as AnyNode | undefined, state, region);
-				for (const argument of asNodes(node.arguments)) {
-					collectReadsIn(argument, state, region);
-				}
+				collectReadsIn(callee.object, state, region);
+				for (const argument of node.arguments) collectReadsIn(argument, state, region);
 				return;
 			}
-		}
-		// An optional method callee stays one read: the handle-call and callback-slot paths match it whole.
-		if (
-			callee?.type === 'MemberExpression' &&
-			hasOptionalLink(callee) &&
-			namesABinding(callee) &&
-			!readsElementHandle(callee.object as AnyNode | undefined, state)
-		) {
-			addStateRead(callee, state, region);
-			if (callee.computed === true) {
-				collectReadsIn(callee.property as AnyNode | undefined, state, region);
+			// An optional method callee stays one read: the handle-call and callback-slot paths match it whole.
+			if (
+				hasOptionalLink(callee) &&
+				namesABinding(callee) &&
+				!readsElementHandle(callee.object, state)
+			) {
+				addStateRead(callee, state, region);
+				if (callee.computed) collectReadsIn(callee.property, state, region);
+				for (const argument of node.arguments) collectReadsIn(argument, state, region);
+				return;
 			}
-			for (const argument of asNodes(node.arguments)) {
-				collectReadsIn(argument, state, region);
-			}
-			return;
 		}
 	}
 
 	if (node.type === 'ChainExpression') {
-		collectReadsIn(node.expression as AnyNode | undefined, state, region);
+		collectReadsIn(node.expression, state, region);
 		return;
 	}
 
@@ -637,9 +580,9 @@ function collectReadsIn(
 		// key and a value node over the same identifier, so visiting only the value
 		// records the single read the source actually writes.
 		if (node.computed === true) {
-			collectReadsIn(node.key as AnyNode | undefined, state, region);
+			collectReadsIn(node.key, state, region);
 		}
-		collectReadsIn(node.value as AnyNode | undefined, state, region);
+		collectReadsIn(node.value, state, region);
 		return;
 	}
 
@@ -653,9 +596,9 @@ function collectReadsIn(
 			hasOptionalLink(node) ||
 			chainKeysIntoOneStateCell(node, state)
 		) {
-			collectReadsIn(node.object as AnyNode | undefined, state, region);
+			collectReadsIn(node.object, state, region);
 			if (node.computed === true) {
-				collectReadsIn(node.property as AnyNode | undefined, state, region);
+				collectReadsIn(node.property, state, region);
 			}
 			return;
 		}
@@ -692,26 +635,18 @@ function collectReadsIn(
  * carry the shared methods and callback slots the graph declares, so anything
  * else names an `Array.prototype`/`String.prototype`-style method on the value.
  */
-function callsMethodOnReadValue(callee: AnyNode, state: WalkState): boolean {
-	if (callee.computed === true) return false;
+function callsMethodOnReadValue(callee: MemberExpression, state: WalkState): boolean {
+	if (callee.computed) return false;
 
-	const object = unwrapValueWrappers(callee.object as AnyNode | undefined);
-	if (!object) return false;
+	const object = unwrapValueWrappers(callee.object);
 	if (object.type === 'MemberExpression') return true;
 	// Anything that is neither a name nor a member path is a value the expression
 	// computed - a ternary, a template literal, a call result - so the method sits
 	// on that value and the reads to record live inside it.
-	if (!isBindingRoot(object)) return true;
+	if (!is.oneOf(object, BINDING_ROOTS)) return true;
 	if (object.type !== 'Identifier') return false;
 
-	const source = expressionSource(object, state.source);
-	if (!source) return false;
-
-	const resolved = resolveGraphPath(
-		source,
-		graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-		semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-	);
+	const resolved = graphPathOf(object, state);
 	if (!resolved) return false;
 	// A destructured prop (`{ dock }`) aliases `props.dock`: the receiver is already a member path.
 	if (resolved.binding.kind === 'prop' && resolved.path.length > 0) return true;
@@ -722,19 +657,29 @@ function callsMethodOnReadValue(callee: AnyNode, state: WalkState): boolean {
 	return resolved.binding.valueKind === 'scalar' || resolved.binding.valueKind === 'array';
 }
 
-function collectDeleteComputedPropertyReads(
-	node: AnyNode | undefined,
-	state: WalkState,
-	region: ReadRegion | null,
-): void {
-	node = unwrapChainExpression(node);
-	if (node?.type !== 'MemberExpression') return;
-	if (node.computed !== true) return;
-
-	collectReadsIn(node.property as AnyNode | undefined, state, region);
+/** The graph value a name or member path spells, in the scope being walked. */
+function graphPathOf(node: Node, state: WalkState) {
+	const source = expressionSource(node, state.source);
+	return source
+		? resolveGraphPath(
+				source,
+				graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
+				semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
+			)
+		: null;
 }
 
-function diagnoseBannedWriteSite(node: AnyNode, target: AnyNode, state: WalkState): boolean {
+function collectDeleteComputedPropertyReads(
+	argument: Node,
+	state: WalkState,
+	region: ReadRegion,
+): void {
+	const target = unwrapChainExpression(argument);
+	if (target.type === 'MemberExpression' && target.computed)
+		collectReadsIn(target.property, state, region);
+}
+
+function diagnoseBannedWriteSite(node: Node, target: Node, state: WalkState): boolean {
 	const diagnosticInput = {
 		source: expressionSource(node, state.source),
 		target: expressionSource(target, state.source),
@@ -767,7 +712,7 @@ function diagnoseBannedWriteSite(node: AnyNode, target: AnyNode, state: WalkStat
 }
 
 function deferComputedWrite(
-	target: AnyNode,
+	target: Node,
 	diagnosticInput: DeferredComputedWrite['diagnosticInput'],
 	state: WalkState,
 ): void {
@@ -811,108 +756,71 @@ export function collectComputedWriteDiagnostics(state: WalkState): void {
 }
 
 /**
- * Source range of the function a node sits directly inside, from yuku's scope
- * table. A write reaches the deferred path only while the walk is inside a
- * derive body and outside any function nested in it, so the innermost function
- * scope containing the write is exactly that derive body.
+ * The function a node sits directly inside. A write reaches the deferred path
+ * only while the walk is inside a derive body and outside any function nested in
+ * it, so the innermost function around the write is exactly that derive body.
  */
-function enclosingFunctionRegion(node: AnyNode, state: WalkState): ReadRegion | null {
-	if (typeof node.start !== 'number') return null;
-
+function enclosingFunctionRegion(node: Node, state: WalkState): ReadRegion | null {
 	const semantic = state.semantic();
-	let innermost: ReadRegion | null = null;
-	for (let scopeId = 0; scopeId < semantic.scopes.length; scopeId += 1) {
-		if (semantic.scopes[scopeId]!.kind !== 'function') continue;
-		const start = semantic.scopes[scopeId]!.node.start;
-		// yuku scope ranges use an exclusive end, so a scope ending exactly at
-		// the node's start does not contain it.
-		if (start > node.start || semantic.scopes[scopeId]!.node.end <= node.start) continue;
-		if (!innermost || start > innermost.start) {
-			innermost = { start, end: semantic.scopes[scopeId]!.node.end };
-		}
-	}
-
-	return innermost;
+	const analyzed = semantic.nodeAt(node.start);
+	if (!analyzed) return null;
+	for (const scope of semantic.scopeOf(analyzed).ancestors())
+		if (scope.kind === 'function') return scope.node;
+	return null;
 }
 
-function unwrapChainExpression(node: AnyNode | undefined): AnyNode | undefined {
-	return node?.type === 'ChainExpression' ? (node.expression as AnyNode | undefined) : node;
+function unwrapChainExpression(node: Node): Node {
+	return node.type === 'ChainExpression' ? node.expression : node;
 }
 
 /**
  * Strips the wrappers that change no value - authored parentheses and the
  * optional-chain marker - so a receiver is judged by what it actually is.
  */
-function unwrapValueWrappers(node: AnyNode | undefined): AnyNode | undefined {
+function unwrapValueWrappers(node: Node): Node {
 	let current = node;
-	while (current?.type === 'ChainExpression' || current?.type === 'ParenthesizedExpression') {
-		current = current.expression as AnyNode | undefined;
-	}
+	while (current.type === 'ChainExpression' || current.type === 'ParenthesizedExpression')
+		current = current.expression;
 	return current;
 }
 
-/** Whether a node can be the root of a path that names a binding. */
-function isBindingRoot(node: AnyNode): boolean {
-	return node.type === 'Identifier' || node.type === 'ThisExpression' || node.type === 'Super';
+/** What can be the root of a path that names a binding. */
+const BINDING_ROOTS = ['Identifier', 'ThisExpression', 'Super'] as const;
+
+/** The members of `a.b?.c` from the last back to the first, and `a`. */
+function memberChain(node: Node): { readonly members: MemberExpression[]; readonly root: Node } {
+	const members: MemberExpression[] = [];
+	let current = unwrapValueWrappers(node);
+	while (current.type === 'MemberExpression') {
+		members.push(current);
+		current = unwrapValueWrappers(current.object);
+	}
+	return { members, root: current };
 }
 
 /**
  * Whether a member path spells out a binding - `tree.typeahead`, `items[i].label` -
  * rather than reaching into a value the surrounding expression just computed.
  */
-function namesABinding(node: AnyNode): boolean {
-	let current: AnyNode | undefined = node;
-	while (current) {
-		current = unwrapValueWrappers(current);
-		if (!current) return false;
-		if (current.type !== 'MemberExpression') return isBindingRoot(current);
-		current = current.object as AnyNode | undefined;
-	}
-	return false;
+function namesABinding(node: Node): boolean {
+	return is.oneOf(memberChain(node).root, BINDING_ROOTS);
 }
 
-export function hasOptionalLink(node: AnyNode): boolean {
-	let current: AnyNode | undefined = node;
-	while (current) {
-		current = unwrapValueWrappers(current);
-		if (current?.type !== 'MemberExpression') return false;
-		if (current.optional === true) return true;
-		current = current.object as AnyNode | undefined;
-	}
-	return false;
+export function hasOptionalLink(node: Node): boolean {
+	return memberChain(node).members.some((member) => member.optional);
 }
 
 // `users[sel]` over one component state() cell reads the cell whole and the key,
 // the rule a template position already follows; a shared instance's members are
 // separate cells, so a key into one stays a dynamic-path refusal.
-function chainKeysIntoOneStateCell(node: AnyNode, state: WalkState): boolean {
-	for (
-		let current: AnyNode | undefined = node;
-		current?.type === 'MemberExpression';
-		current = unwrapValueWrappers(current.object as AnyNode | undefined)
-	)
-		if (keysIntoOneStateCell(current, state)) return true;
-	return false;
+function chainKeysIntoOneStateCell(node: MemberExpression, state: WalkState): boolean {
+	return memberChain(node).members.some((member) => keysIntoOneStateCell(member, state));
 }
 
-function keysIntoOneStateCell(node: AnyNode, state: WalkState): boolean {
-	if (node.computed !== true) return false;
-	const property = node.property as AnyNode | undefined;
-	if (
-		property?.type === 'Literal' ||
-		property?.type === 'StringLiteral' ||
-		property?.type === 'NumericLiteral'
-	)
-		return false;
-	const object = unwrapValueWrappers(node.object as AnyNode | undefined);
-	if (!object || !namesABinding(object)) return false;
-	const source = expressionSource(object, state.source);
-	if (!source) return false;
-	const resolved = resolveGraphPath(
-		source,
-		graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-		semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-	);
+function keysIntoOneStateCell(node: MemberExpression, state: WalkState): boolean {
+	if (!node.computed || node.property.type === 'Literal') return false;
+	const object = unwrapValueWrappers(node.object);
+	const resolved = namesABinding(object) ? graphPathOf(object, state) : null;
 	if (!resolved) return false;
 	// A handle is one value however it is reached: `els[i]` reads the handle and the key.
 	if (resolved.binding.kind === 'element') return resolved.path.length === 0;
@@ -923,36 +831,18 @@ function keysIntoOneStateCell(node: AnyNode, state: WalkState): boolean {
 }
 
 // A DOM method off a handle is no graph callable, so its read stops at the handle like any optional link.
-function readsElementHandle(node: AnyNode | undefined, state: WalkState): boolean {
+function readsElementHandle(node: Node, state: WalkState): boolean {
 	const receiver = unwrapValueWrappers(node);
-	if (!receiver || !namesABinding(receiver)) return false;
-	const source = expressionSource(receiver, state.source);
-	if (!source) return false;
-	return (
-		resolveGraphPath(
-			source,
-			graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-			semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-		)?.binding.kind === 'element'
-	);
+	return namesABinding(receiver) && graphPathOf(receiver, state)?.binding.kind === 'element';
 }
 
 // A key anywhere along the chain is evaluated, not only the outermost one: `places[view.i].y` reads `view.i`.
-function collectChainKeyReads(node: AnyNode, state: WalkState, region: ReadRegion | null): void {
-	for (
-		let current: AnyNode | undefined = node;
-		current?.type === 'MemberExpression';
-		current = unwrapValueWrappers(current.object as AnyNode | undefined)
-	)
-		if (current.computed === true)
-			collectReadsIn(current.property as AnyNode | undefined, state, region);
+function collectChainKeyReads(node: MemberExpression, state: WalkState, region: ReadRegion): void {
+	for (const { computed, property } of memberChain(node).members)
+		if (computed) collectReadsIn(property, state, region);
 }
 
-function isChainExpression(node: unknown): boolean {
-	return isNode(node) && node.type === 'ChainExpression';
-}
-
-function addStateRead(node: AnyNode, state: WalkState, region: ReadRegion | null): void {
+function addStateRead(node: Node, state: WalkState, region: ReadRegion): void {
 	const source = expressionSource(node, state.source);
 	if (!source) return;
 	if (rootBindsInsideRegion(node, state, region)) return;
@@ -960,11 +850,7 @@ function addStateRead(node: AnyNode, state: WalkState, region: ReadRegion | null
 	// module-level node answers for it however the two happen to be spelled.
 	if (repeatRowBindsName(source, state)) return;
 
-	const resolved = resolveGraphPath(
-		source,
-		graphBindingMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-		semanticAliasMap(state.graph, state.currentSharedDefinitionId, state.currentComponentName),
-	);
+	const resolved = graphPathOf(node, state);
 
 	state.graph.stateReads.push({
 		source,
@@ -992,51 +878,30 @@ function addStateRead(node: AnyNode, state: WalkState, region: ReadRegion | null
  * expression is one the expression owns, so a use of it is not a graph read.
  */
 export function rootBindsInsideRegion(
-	node: AnyNode,
+	node: Node,
 	state: WalkState,
 	region: ReadRegion | null,
 ): boolean {
 	if (!region) return false;
 
-	const offset = rootIdentifierOffset(node, state.source);
-	if (offset === null) return false;
-
 	const semantic = state.semantic();
-	const symbolId = resolvedSymbolAt(semantic, offset);
+	const symbolId = resolvedSymbolAt(semantic, readRoot(node).start);
 	if (symbolId === null) return false;
-
-	const scopeId = semantic.bindings[symbolId]!.scope.id;
-	return (
-		semantic.scopes[scopeId]!.node.start >= region.start &&
-		semantic.scopes[scopeId]!.node.end <= region.end
-	);
+	const { start, end } = semantic.bindings[symbolId]!.scope.node;
+	return start >= region.start && end <= region.end;
 }
 
-/**
- * Source offset of the value a read starts with, behind any parentheses and type
- * assertions: `error` in `(error as Error).message`. A start that is no
- * identifier has no binding to resolve.
- */
-export function rootIdentifierOffset(node: AnyNode, source: string): number | null {
-	const root = readRoot(node);
-	if (typeof root.start !== 'number' || typeof root.end !== 'number') return null;
-
-	const raw = source.slice(root.start, root.end);
-	return root.start + (raw.length - raw.trimStart().length);
-}
-
-/** What a member path is read from: `a` for `(a as T).b?.c`. */
-export function readRoot(node: AnyNode): AnyNode {
+/** What a member path is read from, behind any parentheses and type assertions: `a` for `(a as T).b?.c`. */
+export function readRoot(node: Node): Node {
 	let root = node;
-	while (true) {
-		const inner = (
+	for (;;) {
+		const inner: Node =
 			root.type === 'MemberExpression'
 				? root.object
 				: root.type === 'ChainExpression'
 					? root.expression
-					: unwrapTypeAssertion(root)
-		) as AnyNode | undefined;
-		if (!inner || inner === root) return root;
+					: unwrapTypeAssertion(root);
+		if (inner === root) return root;
 		root = inner;
 	}
 }
@@ -1092,9 +957,7 @@ function valueReferences(semantic: ModuleSemantics): ReadonlyArray<ValueReferenc
 	return references;
 }
 
-function referencesWithin(node: AnyNode, state: WalkState): ReadonlyArray<ValueReference> {
-	if (typeof node.start !== 'number' || typeof node.end !== 'number') return [];
-	const { start, end } = node;
+function referencesWithin({ start, end }: Node, state: WalkState): ReadonlyArray<ValueReference> {
 	const references = valueReferences(state.semantic());
 	let low = 0;
 	let high = references.length;
@@ -1113,10 +976,10 @@ function referencesWithin(node: AnyNode, state: WalkState): ReadonlyArray<ValueR
  * a property name or object key is not a read, and a name declared inside the
  * expression or bound by an enclosing row is not the outer binding it shadows.
  */
-export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+export function expressionReadNames(node: Node, state: WalkState): ReadonlyArray<string> {
 	const names = new Set<string>();
 	for (const { name, declaredIn } of referencesWithin(node, state)) {
-		if (declaredIn && declaredIn.start >= node.start! && declaredIn.end <= node.end!) continue;
+		if (declaredIn && declaredIn.start >= node.start && declaredIn.end <= node.end) continue;
 		if (name === 'undefined' || repeatRowBindsName(name, state)) continue;
 		names.add(name);
 	}
@@ -1124,7 +987,7 @@ export function expressionReadNames(node: AnyNode, state: WalkState): ReadonlyAr
 }
 
 /** The names an expression reads that nothing in this file declares, so they come from the global scope. */
-export function expressionGlobalNames(node: AnyNode, state: WalkState): ReadonlyArray<string> {
+export function expressionGlobalNames(node: Node, state: WalkState): ReadonlyArray<string> {
 	const names = new Set<string>();
 	for (const { name, declaredIn } of referencesWithin(node, state))
 		if (!declaredIn && name !== 'undefined') names.add(name);
@@ -1137,7 +1000,7 @@ export function expressionGlobalNames(node: AnyNode, state: WalkState): Readonly
  * item name is not mistaken for the row.
  */
 function throughField(
-	target: AnyNode,
+	target: Node,
 	state: WalkState,
 	operation: SemanticStateWrite['operation'],
 ): { readonly through?: NonNullable<ReturnType<typeof writeThroughLocal>> } {
@@ -1147,14 +1010,14 @@ function throughField(
 }
 
 function rowWriteScope(
-	target: AnyNode,
+	target: Node,
 	state: WalkState,
 ): { readonly rowRepeatId?: string; readonly rowItemPath?: ReadonlyArray<string> } {
 	if (state.currentKeyedRepeatScopeIds.length === 0) return {};
 	const indexed = indexedRowWrite(target, state);
 	if (indexed) return indexed;
 	const root = writeTargetRootIdentifier(target);
-	if (!root || typeof root.start !== 'number') return {};
+	if (!root) return {};
 
 	for (let index = state.currentKeyedRepeatScopeIds.length - 1; index >= 0; index -= 1) {
 		const repeatId = state.currentKeyedRepeatScopeIds[index]!;
@@ -1180,34 +1043,25 @@ function rowWriteScope(
  * write through the row item: `item.field`.
  */
 function indexedRowWrite(
-	target: AnyNode,
+	target: Node,
 	state: WalkState,
 ): { readonly rowRepeatId: string; readonly rowItemPath: ReadonlyArray<string> } | null {
 	const itemPath: string[] = [];
-	let cursor: AnyNode | undefined = target;
-	while (cursor?.type === 'MemberExpression') {
-		const property = cursor.property as AnyNode | undefined;
-		const segment =
-			cursor.computed !== true
-				? getIdentifierName(property)
-				: property?.type === 'Literal' &&
-					  (typeof property.value === 'string' || typeof property.value === 'number')
-					? String(property.value)
-					: null;
+	let cursor = target;
+	while (cursor.type === 'MemberExpression') {
+		const segment = memberKey(cursor);
 		if (segment === null) {
 			const rowRepeatId = rowIndexedBy(cursor, state);
 			return rowRepeatId ? { rowRepeatId, rowItemPath: itemPath } : null;
 		}
 		itemPath.unshift(segment);
-		cursor = cursor.object as AnyNode | undefined;
+		cursor = cursor.object;
 	}
 	return null;
 }
 
-function rowIndexedBy(member: AnyNode, state: WalkState): string | null {
-	const property = member.property as AnyNode | undefined;
-	const object = member.object as AnyNode | undefined;
-	if (property?.type !== 'Identifier' || typeof property.start !== 'number' || !object) return null;
+function rowIndexedBy({ object, property }: MemberExpression, state: WalkState): string | null {
+	if (property.type !== 'Identifier') return null;
 	const semantic = state.semantic();
 	const indexSymbol = resolvedSymbolAt(semantic, property.start);
 	if (indexSymbol === null) return null;
@@ -1221,35 +1075,28 @@ function rowIndexedBy(member: AnyNode, state: WalkState): string | null {
 }
 
 // Same binding at the root and the same static member names after it.
-function sameReference(left: AnyNode, right: AnyNode, semantic: ModuleSemantics): boolean {
+function sameReference(left: Node, right: Node, semantic: ModuleSemantics): boolean {
 	if (left.type === 'Identifier' && right.type === 'Identifier') {
-		if (typeof left.start !== 'number' || typeof right.start !== 'number') return false;
 		const symbol = resolvedSymbolAt(semantic, left.start);
 		return symbol !== null && symbol === resolvedSymbolAt(semantic, right.start);
 	}
-	if (left.type !== 'MemberExpression' || right.type !== 'MemberExpression') return false;
-	if (left.computed === true || right.computed === true) return false;
-	const name = getIdentifierName(left.property as AnyNode | undefined);
 	return (
-		name !== null &&
-		name === getIdentifierName(right.property as AnyNode | undefined) &&
-		sameReference(left.object as AnyNode, right.object as AnyNode, semantic)
+		is.StaticMemberExpression(left) &&
+		is.StaticMemberExpression(right) &&
+		left.property.name === right.property.name &&
+		sameReference(left.object, right.object, semantic)
 	);
 }
 
-function writeTargetRootIdentifier(target: AnyNode): (AnyNode & { readonly name: string }) | null {
-	let cursor: AnyNode | undefined = target;
-	while (cursor) {
-		if (cursor.type === 'Identifier' && typeof cursor.name === 'string')
-			return cursor as AnyNode & { readonly name: string };
-		if (cursor.type === 'MemberExpression') cursor = cursor.object as AnyNode | undefined;
-		else if (cursor.type === 'ChainExpression')
-			cursor = cursor.expression as AnyNode | undefined;
-		else if (cursor.type === 'TSNonNullExpression')
-			cursor = cursor.expression as AnyNode | undefined;
+function writeTargetRootIdentifier(target: Node): Identifier | null {
+	let cursor = target;
+	for (;;) {
+		if (cursor.type === 'Identifier') return cursor;
+		if (cursor.type === 'MemberExpression') cursor = cursor.object;
+		else if (cursor.type === 'ChainExpression' || cursor.type === 'TSNonNullExpression')
+			cursor = cursor.expression;
 		else return null;
 	}
-	return null;
 }
 
 function sharedScope(state: WalkState): { readonly sharedDefinitionId?: string } {
@@ -1274,26 +1121,6 @@ function writeScope(state: WalkState): {
 		: { writeScope: 'module' };
 }
 
-function getStaticMemberPropertyName(member: AnyNode): string | null {
-	const property = member.property as AnyNode | undefined;
-	if (!property) return null;
-
-	if (member.computed === true) {
-		if (typeof property.value === 'string' || typeof property.value === 'number') {
-			return String(property.value);
-		}
-
-		return null;
-	}
-
-	if (typeof property.name === 'string') return property.name;
-	if (typeof property.value === 'string' || typeof property.value === 'number') {
-		return String(property.value);
-	}
-
-	return null;
-}
-
 const copyReturningMethods = new Set([
 	'concat',
 	'filter',
@@ -1316,9 +1143,9 @@ const copyingStatics = new Map([
  * Whether an expression always evaluates to a value no binding holds yet, so a
  * mutating call on it (`[...rows].sort()`) changes only that copy.
  */
-function isFreshValue(node: AnyNode | undefined, state: WalkState): boolean {
+function isFreshValue(node: Node | undefined, state: WalkState): boolean {
+	if (!node) return false;
 	const value = unwrapValueWrappers(node);
-	if (!value) return false;
 	if (
 		value.type === 'ArrayExpression' ||
 		value.type === 'ObjectExpression' ||
@@ -1326,28 +1153,25 @@ function isFreshValue(node: AnyNode | undefined, state: WalkState): boolean {
 	)
 		return true;
 	if (value.type !== 'CallExpression') return false;
-	const callee = unwrapValueWrappers(value.callee as AnyNode | undefined);
-	if (callee?.type === 'Identifier' && callee.name === 'structuredClone')
+	const callee = unwrapValueWrappers(value.callee);
+	if (callee.type === 'Identifier' && callee.name === 'structuredClone')
 		return isGlobalReference(callee, state);
-	if (callee?.type !== 'MemberExpression') return false;
-	const method = getStaticMemberPropertyName(callee);
+	if (callee.type !== 'MemberExpression') return false;
+	const method = memberKey(callee);
 	if (!method) return false;
 	if (copyReturningMethods.has(method)) return true;
-	const receiver = unwrapValueWrappers(callee.object as AnyNode | undefined);
+	const receiver = unwrapValueWrappers(callee.object);
 	if (receiverReturningMethods.has(method)) return isFreshValue(receiver, state);
-	if (receiver?.type !== 'Identifier' || typeof receiver.name !== 'string') return false;
-	if (method === 'assign' && !isFreshValue(asNodes(value.arguments)[0], state)) return false;
+	if (receiver.type !== 'Identifier') return false;
+	if (method === 'assign' && !isFreshValue(value.arguments[0], state)) return false;
 	return (
 		copyingStatics.get(receiver.name)?.has(method) === true &&
 		isGlobalReference(receiver, state)
 	);
 }
 
-function isGlobalReference(identifier: AnyNode, state: WalkState): boolean {
-	return (
-		typeof identifier.start === 'number' &&
-		resolvedSymbolAt(state.semantic(), identifier.start) === null
-	);
+function isGlobalReference(identifier: Identifier, state: WalkState): boolean {
+	return resolvedSymbolAt(state.semantic(), identifier.start) === null;
 }
 
 export function isMutatingCollectionMethod(name: string): boolean {

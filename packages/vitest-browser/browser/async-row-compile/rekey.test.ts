@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import RekeyPage from './rekey-page.tsrx';
+import RekeyPage from './rekey-page.tsui';
 
 // Re-keying a one-row @for whose row holds a bare-@try child starts the row over: the old row goes, the new one loads.
 afterEach(() => {

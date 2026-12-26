@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Workspace from './abr-deep-host.tsrx';
-import FillPage from './abr-fill-page.tsrx';
-import LayeredPage from './abr-layer-host.tsrx';
-import SearchHost from './abr-nested-host.tsrx';
-import Shop from './abr-pick-host.tsrx';
+import Workspace from './abr-deep-host.tsui';
+import FillPage from './abr-fill-page.tsui';
+import LayeredPage from './abr-layer-host.tsui';
+import SearchHost from './abr-nested-host.tsui';
+import Shop from './abr-pick-host.tsui';
 
 afterEach(cleanup);
 

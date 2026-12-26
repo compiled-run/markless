@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // recomputed from its definition inside the derive that stands behind the expression.
 async function compile(body: string) {
 	const result = await compileTsrxModule({
-		filename: 'src/Cart.tsrx',
+		filename: 'src/Cart.tsui',
 		source: `import { state } from '@markless/core';
 const PRICES = { small: 14, large: 20 };
 export default function Cart() @{

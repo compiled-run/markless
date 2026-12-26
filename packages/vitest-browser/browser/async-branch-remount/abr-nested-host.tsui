@@ -1,0 +1,7 @@
+import SearchDialog from './abr-search.tsui';
+
+export default function SearchHost() @{
+	<main>
+		<SearchDialog />
+	</main>
+}

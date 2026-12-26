@@ -17,8 +17,8 @@ import {
 // rooted by every `Item`, and the `Content` part written inside one item. The
 // enclosing widget's seed walk descends THROUGH the nested root and reaches the
 // inner family's handle, so the entry it files must carry its own token.
-const BAR = 'shared:src/menu.tsrx#barState';
-const ITEM = 'shared:src/menu.tsrx#itemState';
+const BAR = 'shared:src/menu.tsui#barState';
+const ITEM = 'shared:src/menu.tsui#itemState';
 const BAR_EL = `${BAR}/element:barEl`;
 const ITEM_EL = `${ITEM}/element:itemEl`;
 const CONTENT_EL = `${ITEM}/element:contentEl`;

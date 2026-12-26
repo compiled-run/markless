@@ -1,9 +1,9 @@
 import { beforeEach, expect, test } from 'vitest';
 import { render, renderSSR, renderStream } from '../../src/index.ts';
-import EntryNotePage from './i-entry-note-page.tsrx';
-import PropRowsDetailPage from './i-prop-rows-detail-page.tsrx';
-import RowDetailPage from './i-row-detail-page.tsrx';
-import SingleDetailPage from './i-single-detail-page.tsrx';
+import EntryNotePage from './i-entry-note-page.tsui';
+import PropRowsDetailPage from './i-prop-rows-detail-page.tsui';
+import RowDetailPage from './i-row-detail-page.tsui';
+import SingleDetailPage from './i-single-detail-page.tsui';
 import { installServer, resetServer, server, type Board } from './grid-server.ts';
 import { fullTimeline, playStream, type Shape } from './timeline.ts';
 

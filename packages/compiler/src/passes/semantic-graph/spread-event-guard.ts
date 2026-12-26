@@ -7,7 +7,7 @@
 // does: a spread-carried handler MERGES with the part's own, which is what two
 // listeners on one element do on the platform. See mergeForwardedEvents in
 // passes/protocol-view.ts.
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import { getIdentifierName, type FunctionNode } from '../../ast/nodes.ts';
 
 /**
  * The props signature a spread can carry consumer props through: the component's
@@ -20,24 +20,24 @@ export type PropsRestSignature = {
 	readonly destructuredNames: ReadonlySet<string>;
 };
 
-export function propsRestSignature(component: AnyNode): PropsRestSignature | undefined {
-	const firstParam = asNodes(component.params)[0];
-	const wholeName = firstParam?.type === 'Identifier' ? getIdentifierName(firstParam) : null;
-	if (wholeName) return { restName: wholeName, destructuredNames: new Set() };
-	if (!firstParam || firstParam.type !== 'ObjectPattern') return undefined;
+export function propsRestSignature(component: FunctionNode): PropsRestSignature | undefined {
+	const [firstParam] = component.params;
+	if (firstParam?.type === 'Identifier')
+		return { restName: firstParam.name, destructuredNames: new Set() };
+	if (firstParam?.type !== 'ObjectPattern') return undefined;
 
 	const destructuredNames = new Set<string>();
 	let restName: string | undefined;
-	for (const property of asNodes(firstParam.properties)) {
+	for (const property of firstParam.properties) {
 		if (property.type === 'RestElement') {
-			const name = getIdentifierName(property.argument as AnyNode | undefined);
+			const name = getIdentifierName(property.argument);
 			if (name) restName = name;
 			continue;
 		}
-		const key = property.key as AnyNode | undefined;
+		const { key } = property;
 		const name =
 			getIdentifierName(key) ??
-			(key?.type === 'Literal' && typeof key.value === 'string' ? key.value : null);
+			(key.type === 'Literal' && typeof key.value === 'string' ? key.value : null);
 		if (name) destructuredNames.add(name);
 	}
 	return restName ? { restName, destructuredNames } : undefined;

@@ -14,8 +14,8 @@ const createRuntimeGraph = (input: RuntimeGraphInput) =>
 		reconcile: createDerivedReconcilePlane,
 	});
 
-// Derived reconciliation (specs/framework/03-state-graph.md "Derived
-// reconciliation", specs/framework/06-runtime-resumer.md flush bullet): a
+// Derived reconciliation (docs/specs/framework/03-state-graph.md "Derived
+// reconciliation", docs/specs/framework/06-runtime-resumer.md flush bullet): a
 // recomputed derived value is compared structurally with the node's previous
 // value, and only the changed graph paths invalidate. The oracle for the whole
 // feature is `demos/derived-reconcile`, which counts DOM-expression re-checks;
@@ -100,6 +100,50 @@ test('the same for a value whatever derives it writes whole', async () => {
 	graph.write({ graphNodeId: 'computed:mark', path: [], value: undefined });
 	await graph.flush();
 	expect(shown.runs).toBe(1);
+});
+
+test('a change to undefined reaches an element drawn again after its value went with it', async () => {
+	// `open ? (off ? '' : undefined) : undefined`: what is read only inside an @if has no value while that is closed.
+	const graph = createRuntimeGraph({
+		cells: [{ graphNodeId: 'state:off', value: true }],
+		computed: [{ graphNodeId: 'computed:mark', dependencies: [{ graphNodeId: 'state:off', path: [] }] }],
+	});
+	const first = subscriptionRecorder();
+	const release = graph.subscribe({ id: 'view-dom-update:first', graphNodeId: 'computed:mark', path: [], run: first.run });
+	// The @if closes: the element goes, and its value.
+	release();
+	graph.write({ graphNodeId: 'computed:mark', path: [], value: undefined });
+	await graph.flush();
+
+	// It opens again, with the mark its own render worked out, which this graph was not told.
+	const again = subscriptionRecorder();
+	graph.subscribe({ id: 'view-dom-update:again', graphNodeId: 'computed:mark', path: [], run: again.run });
+	graph.write({ graphNodeId: 'computed:mark', path: [], value: undefined });
+	await graph.flush();
+	expect(again.values).toEqual([undefined]);
+
+	graph.write({ graphNodeId: 'computed:mark', path: [], value: undefined });
+	await graph.flush();
+	expect(again.runs).toBe(1);
+});
+
+test('the same in a component drawn later, whose derived values this graph does not list; a state is no such value', async () => {
+	const graph = createRuntimeGraph({
+		cells: [
+			{ graphNodeId: 'later:mark', value: undefined },
+			{ graphNodeId: 'state:chosen', value: undefined },
+		],
+	});
+	const shown = subscriptionRecorder();
+	const chosen = subscriptionRecorder();
+	graph.subscribe({ id: 'view-dom-update:mark', graphNodeId: 'later:mark', path: [], run: shown.run });
+	graph.subscribe({ id: 'view-dom-update:chosen', graphNodeId: 'state:chosen', path: [], run: chosen.run });
+
+	graph.write({ graphNodeId: 'later:mark', value: undefined, derived: true });
+	graph.write({ graphNodeId: 'state:chosen', value: undefined });
+	await graph.flush();
+	expect(shown.values).toEqual([undefined]);
+	expect(chosen.runs).toBe(0);
 });
 
 // --- the pure diff helper -------------------------------------------------

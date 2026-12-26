@@ -5,7 +5,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // These cover the three import shapes a headless component package ships with,
 // plus the fail-closed diagnostic when the object it hangs off is unknown.
 
-async function compile(source: string, filename = 'src/App.tsrx') {
+async function compile(source: string, filename = 'src/App.tsui') {
 	return compileTsrxModule({ filename, source, symbols: [] });
 }
 
@@ -59,7 +59,7 @@ export function App() @{
 });
 
 test('a member tag off a namespace import resolves to that module', async () => {
-	const result = await compile(`import * as checkbox from './checkbox.tsrx';
+	const result = await compile(`import * as checkbox from './checkbox.tsui';
 export function App() @{
 	<div><checkbox.root /></div>
 }`);
@@ -68,15 +68,15 @@ export function App() @{
 	expect(result.semanticGraph.componentEdges).toEqual([
 		expect.objectContaining({
 			childComponentName: 'checkbox.root',
-			importSource: './checkbox.tsrx',
+			importSource: './checkbox.tsui',
 			importKind: 'namespace',
 		}),
 	]);
 
-	// A compiled .tsrx module publishes no ES named exports, so the SSR module
+	// A compiled .tsui module publishes no ES named exports, so the SSR module
 	// imports its surface and asks that surface for the part the tag named.
 	expect(result.publicRenderModule.ssrModuleSource).toMatch(
-		/import (\w+) from "\.\/checkbox\.tsrx";/,
+		/import (\w+) from "\.\/checkbox\.tsui";/,
 	);
 	expect(result.publicRenderModule.ssrModuleSource).toMatch(
 		/marklessSsrComponentPart\(\w+,"root"\)/,
@@ -87,7 +87,7 @@ test('a member tag off a re-export barrel resolves through the barrel module', a
 	// The barrel is the module the consumer names; `export * as checkbox` is what
 	// makes `checkbox` an object of components there.
 	const barrel = await compile(
-		`export * as checkbox from './checkbox-parts.tsrx';`,
+		`export * as checkbox from './checkbox-parts.tsui';`,
 		'src/checkbox-barrel.ts',
 	);
 	expect(barrel.semanticGraph.diagnostics).toEqual([]);
@@ -112,8 +112,8 @@ export function App() @{
 });
 
 test('member tag case is irrelevant: PascalCase and lowercase are both components', async () => {
-	const result = await compile(`import * as ui from './ui.tsrx';
-import * as Checkbox from './checkbox.tsrx';
+	const result = await compile(`import * as ui from './ui.tsui';
+import * as Checkbox from './checkbox.tsui';
 export function App() @{
 	<div><Checkbox.Root /><ui.row /></div>
 }`);
@@ -128,7 +128,7 @@ export function App() @{
 });
 
 test('a nested member tag resolves through its root identifier', async () => {
-	const result = await compile(`import * as ui from './ui.tsrx';
+	const result = await compile(`import * as ui from './ui.tsui';
 export function App() @{
 	<ui.forms.field label="Name" />
 }`);
@@ -137,7 +137,7 @@ export function App() @{
 	expect(result.semanticGraph.componentEdges).toEqual([
 		expect.objectContaining({
 			childComponentName: 'ui.forms.field',
-			importSource: './ui.tsrx',
+			importSource: './ui.tsui',
 			importKind: 'namespace',
 		}),
 	]);
@@ -147,7 +147,7 @@ export function App() @{
 	// Same surface rule one level deeper: the enclosing segment is read off the
 	// module's default export, and the last segment is the part it names.
 	expect(result.publicRenderModule.ssrModuleSource).toMatch(
-		/import (\w+)Holder from "\.\/ui\.tsrx";\nconst \1 = \1Holder\.forms;/,
+		/import (\w+)Holder from "\.\/ui\.tsui";\nconst \1 = \1Holder\.forms;/,
 	);
 	expect(result.publicRenderModule.ssrModuleSource).toMatch(
 		/marklessSsrComponentPart\(\w+,"field"\)/,
@@ -165,7 +165,7 @@ test('an unresolvable member tag is an error, never a silent drop', async () => 
 	);
 	expect(diagnostic?.severity).toBe('error');
 	expect(diagnostic?.message).toContain('mystery.thing');
-	expect(diagnostic?.primarySpan?.filename).toBe('src/App.tsrx');
+	expect(diagnostic?.primarySpan?.filename).toBe('src/App.tsui');
 	// The edge is still recorded, so the subtree is visible to the reader.
 	expect(result.semanticGraph.componentEdges.map((edge) => edge.childComponentName)).toEqual([
 		'mystery.thing',
@@ -181,10 +181,10 @@ export function App() @{
 }`;
 
 	const member = await compile(
-		source('checkbox.root', `import * as checkbox from './checkbox.tsrx';`),
+		source('checkbox.root', `import * as checkbox from './checkbox.tsui';`),
 	);
 	const identifier = await compile(
-		source('CheckboxRoot', `import { CheckboxRoot } from './checkbox.tsrx';`),
+		source('CheckboxRoot', `import { CheckboxRoot } from './checkbox.tsui';`),
 	);
 
 	const shape = (edge: (typeof member.semanticGraph.componentEdges)[number]) =>
@@ -205,7 +205,7 @@ export function App() @{
 });
 
 test('a member tag off a local object names the component that object holds', async () => {
-	const result = await compile(`import CheckboxRoot from './checkbox-root.tsrx';
+	const result = await compile(`import CheckboxRoot from './checkbox-root.tsui';
 const checkbox = { root: CheckboxRoot };
 export function App() @{
 	<div><checkbox.root /></div>
@@ -217,7 +217,7 @@ export function App() @{
 	expect(result.semanticGraph.componentEdges).toEqual([
 		expect.objectContaining({
 			childComponentName: 'CheckboxRoot',
-			importSource: './checkbox-root.tsrx',
+			importSource: './checkbox-root.tsui',
 			importKind: 'default',
 		}),
 	]);
@@ -250,9 +250,9 @@ export function App() @{
 
 test('a linked barrel interface resolves a member tag to the module that declares it', async () => {
 	// The linker answers what the barrel hides: which export of which module a
-	// dotted tag names. With that answer the edge points at the `.tsrx` file.
+	// dotted tag names. With that answer the edge points at the `.tsui` file.
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import * as checkbox from './checkbox/index.ts';
 export function App() @{
 	<checkbox.root />
@@ -266,7 +266,7 @@ export function App() @{
 				linkedComponents: [
 					{
 						exportPath: ['root'],
-						source: './checkbox/checkbox-root.tsrx',
+						source: './checkbox/checkbox-root.tsui',
 						importKind: 'default',
 						componentName: 'CheckboxRoot',
 					},
@@ -280,7 +280,7 @@ export function App() @{
 	expect(result.semanticGraph.componentEdges).toEqual([
 		expect.objectContaining({
 			childComponentName: 'CheckboxRoot',
-			importSource: './checkbox/checkbox-root.tsrx',
+			importSource: './checkbox/checkbox-root.tsui',
 			importKind: 'default',
 		}),
 	]);
@@ -289,28 +289,28 @@ export function App() @{
 test('an aliased import renders the component name its own module exports', async () => {
 	const child = await compile(
 		`export function StatusBadge({ label }) @{ <span>{label}</span> }`,
-		'src/status-badge.tsrx',
+		'src/status-badge.tsui',
 	);
 	expect(child.semanticGraph.moduleGraphInterface.render.components).toEqual([
 		expect.objectContaining({ componentName: 'StatusBadge', exportName: 'StatusBadge' }),
 	]);
 
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
-		source: `import { StatusBadge as Badge } from './status-badge.tsrx';
+		filename: 'src/App.tsui',
+		source: `import { StatusBadge as Badge } from './status-badge.tsui';
 export function App() @{
 	<Badge label="Ready" />
 }`,
 		symbols: [],
 		importedModuleInterfaces: {
-			'./status-badge.tsrx': child.semanticGraph.moduleGraphInterface,
+			'./status-badge.tsui': child.semanticGraph.moduleGraphInterface,
 		},
 	});
 
 	expect(result.semanticGraph.componentEdges).toEqual([
 		expect.objectContaining({
 			childComponentName: 'StatusBadge',
-			importSource: './status-badge.tsrx',
+			importSource: './status-badge.tsui',
 			importedName: 'StatusBadge',
 		}),
 	]);
@@ -318,15 +318,15 @@ export function App() @{
 
 test('a barrel module reports the re-exports a linker has to follow', async () => {
 	const barrel = await compile(
-		`export { default as root } from './checkbox-root.tsrx';
+		`export { default as root } from './checkbox-root.tsui';
 export * as forms from './forms/index.ts';
-export * from './checkbox-parts.tsrx';`,
+export * from './checkbox-parts.tsui';`,
 		'src/checkbox/index.ts',
 	);
 
 	expect(barrel.semanticGraph.moduleGraphInterface.reexports).toEqual([
-		{ exportName: 'root', source: './checkbox-root.tsrx', importedName: 'default' },
+		{ exportName: 'root', source: './checkbox-root.tsui', importedName: 'default' },
 		{ exportName: 'forms', source: './forms/index.ts', importedName: '*' },
-		{ exportName: '*', source: './checkbox-parts.tsrx', importedName: '*' },
+		{ exportName: '*', source: './checkbox-parts.tsui', importedName: '*' },
 	]);
 });

@@ -1,0 +1,8 @@
+import TwoCallbacks from './two-callbacks.tsui';
+
+export default function TwoCallbacksPage() @{
+	<main>
+		<h1>Keys</h1>
+		<TwoCallbacks />
+	</main>
+}

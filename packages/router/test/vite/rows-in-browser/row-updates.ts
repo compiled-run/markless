@@ -2,12 +2,12 @@ import { expect, test } from 'vitest';
 import type { RowSet } from './rows-app.ts';
 
 const imports = `import { state } from '@markless/core';
-import { Chip, Counter, Icon } from '../src/parts.tsrx';
+import { Chip, Counter, Icon } from '../src/parts.tsui';
 `;
 
 export const rowUpdates: RowSet = {
 	files: {
-		'pages/updated-arms.tsrx': `${imports}
+		'pages/updated-arms.tsui': `${imports}
 export default function UpdatedArmsPage() @{
 	let items = state([{ id: 'a', t: 'A' }, { id: 'b', t: 'B' }]);
 	let mark = state(0);
@@ -31,7 +31,7 @@ export default function UpdatedArmsPage() @{
 	</main>
 }
 `,
-		'pages/updated-twice.tsrx': `import { state } from '@markless/core';
+		'pages/updated-twice.tsui': `import { state } from '@markless/core';
 
 function Line({ label }: { readonly label: string }) @{
 	<li data-testid="line">{label}</li>
@@ -65,7 +65,7 @@ export default function UpdatedTwicePage() @{
 	</main>
 }
 `,
-		'pages/updated-index.tsrx': `${imports}
+		'pages/updated-index.tsui': `${imports}
 export default function UpdatedIndexPage() @{
 	let items = state([{ id: 'a', t: 'A' }, { id: 'b', t: 'B' }, { id: 'c', t: 'C' }]);
 
@@ -79,7 +79,7 @@ export default function UpdatedIndexPage() @{
 	</main>
 }
 `,
-		'pages/updated-outer-item.tsrx': `${imports}
+		'pages/updated-outer-item.tsui': `${imports}
 export default function UpdatedOuterItemPage() @{
 	let lists = state([{ id: 'l', title: 'Outer', items: [{ id: 'one', t: 'One' }] }]);
 

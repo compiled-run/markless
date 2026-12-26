@@ -2,7 +2,7 @@ import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { cellTextAt, dragAcross, expectCell, expectDisplayed, fieldAt } from './gestures.ts';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // An input's displayed text is its `value` property, and that property stops
 // following the `value` attribute the moment a person types into the element.

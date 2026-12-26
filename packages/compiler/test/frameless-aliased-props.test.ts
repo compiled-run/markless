@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compile(source: string) {
 	return compileTsrxModule({
-		filename: 'aliased-props.tsrx',
+		filename: 'aliased-props.tsui',
 		source,
 		symbols: [],
 	});

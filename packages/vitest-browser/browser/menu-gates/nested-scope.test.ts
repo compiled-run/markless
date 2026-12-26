@@ -1,8 +1,8 @@
 import { page } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Page from './nest-page.tsrx';
-import SinglePage from './nest-single-page.tsrx';
+import Page from './nest-page.tsui';
+import SinglePage from './nest-single-page.tsui';
 import { decodeProtocolPayloadLists } from '../../../serializer/src/protocol-record-templates.ts';
 
 // A subtree-scoped family composed inside ITSELF - a submenu inside a menu. Each

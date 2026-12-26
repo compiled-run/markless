@@ -27,63 +27,63 @@
 				"styled": true
 			},
 			{
-				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked",
+				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked",
 				"name": "toggle.checked",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled",
+				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.disabled",
 				"name": "toggle.disabled",
 				"initial": false
 			},
 			{
-				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.required",
+				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.required",
 				"name": "toggle.required",
 				"initial": false
 			},
 			{
-				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.invalid",
+				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.invalid",
 				"name": "toggle.invalid",
 				"initial": false
 			},
 			{
-				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.name",
+				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.name",
 				"name": "toggle.name",
 				"initial": ""
 			},
 			{
-				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.value",
+				"id": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.value",
 				"name": "toggle.value",
 				"initial": "on"
 			},
 			{
-				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.orientation",
+				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.orientation",
 				"name": "toolbar.orientation",
 				"initial": "horizontal"
 			},
 			{
-				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.vertical",
+				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.vertical",
 				"name": "toolbar.vertical",
 				"initial": false
 			},
 			{
-				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.horizontal",
+				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.horizontal",
 				"name": "toolbar.horizontal",
 				"initial": true
 			},
 			{
-				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.mounted",
+				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.mounted",
 				"name": "toolbar.mounted",
 				"initial": false
 			},
 			{
-				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.active",
+				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.active",
 				"name": "toolbar.active",
 				"initial": 0
 			},
 			{
-				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.entered",
+				"id": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.entered",
 				"name": "toolbar.entered",
 				"initial": false
 			}
@@ -187,13 +187,13 @@
 					{
 						"attribute": "ui-checked",
 						"value": {
-							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked"
+							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked"
 						}
 					},
 					{
 						"attribute": "ui-disabled",
 						"value": {
-							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled"
+							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.disabled"
 						}
 					}
 				]
@@ -238,7 +238,7 @@
 							"if": {
 								"binary": "===",
 								"left": {
-									"cell": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.mounted"
+									"cell": "component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.mounted"
 								},
 								"right": {
 									"literal": true
@@ -259,7 +259,7 @@
 						"attribute": "aria-checked",
 						"value": {
 							"if": {
-								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked"
+								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -273,7 +273,7 @@
 						"attribute": "aria-disabled",
 						"value": {
 							"if": {
-								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled"
+								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.disabled"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -287,7 +287,7 @@
 						"attribute": "aria-invalid",
 						"value": {
 							"if": {
-								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.invalid"
+								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.invalid"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -300,19 +300,19 @@
 					{
 						"attribute": "ui-checked",
 						"value": {
-							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked"
+							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked"
 						}
 					},
 					{
 						"attribute": "ui-disabled",
 						"value": {
-							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled"
+							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.disabled"
 						}
 					},
 					{
 						"attribute": "disabled",
 						"value": {
-							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled"
+							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.disabled"
 						}
 					},
 					{
@@ -439,17 +439,17 @@
 					{
 						"op": "if",
 						"test": {
-							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled"
+							"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.disabled"
 						},
 						"whenTrue": [],
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked",
+								"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked",
 								"value": {
 									"binary": "!==",
 									"left": {
-										"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked"
+										"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked"
 									},
 									"right": {
 										"literal": true
@@ -460,7 +460,7 @@
 								"op": "assign",
 								"cell": "state:wifi",
 								"value": {
-									"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked"
+									"cell": "component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked"
 								}
 							}
 						]
@@ -480,24 +480,24 @@
 						"h2:text0"
 					]
 				},
-				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.checked": {
+				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.checked": {
 					"nodes": [
 						"component-edge:1/h0",
 						"component-edge:3/h1"
 					]
 				},
-				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.disabled": {
+				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.disabled": {
 					"nodes": [
 						"component-edge:1/h0",
 						"component-edge:3/h1"
 					]
 				},
-				"component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsrx#toolbarState/state:toolbar.mounted": {
+				"component-edge:3/shared:packages/headless/components/src/toolbar/toolbar.tsui#toolbarState/state:toolbar.mounted": {
 					"nodes": [
 						"component-edge:3/h1"
 					]
 				},
-				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsrx#toggleState/state:toggle.invalid": {
+				"component-edge:1/shared:packages/headless/components/src/toggle/toggle.tsui#toggleState/state:toggle.invalid": {
 					"nodes": [
 						"component-edge:3/h1"
 					]

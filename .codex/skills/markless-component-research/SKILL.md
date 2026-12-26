@@ -37,9 +37,9 @@ For each library that has the component: structure (parts), per-part props, ARIA
 
 WAI-ARIA (`w3.org/TR/wai-aria/`), WCAG; treat the ARIA APG as a starter guide, not production truth. Search component-specific posts: Adrian Roselli, Scott O'Hara, Sarah Higley, Heydon Pickering, Sara Soueidan, Val Head, Marcy Sutton, Amberley Romo (`"{component}" site:{domain}`).
 
-### 5. GitHub implementations (grep MCP — required)
+### 5. GitHub implementations (`gh search code`, required)
 
-Run 5-10 targeted `searchGitHub` queries (TypeScript/TSX): ARIA role usage, keyboard handler patterns, aria-* combinations, part naming in the wild, anti-patterns. Capture common patterns, clever approaches, and anti-patterns in the document. If the grep MCP tool is unavailable, enable it before continuing; record a research blocker only if that fails.
+Run 5-10 targeted `gh search code` queries (TypeScript/TSX): ARIA role usage, keyboard handler patterns, aria-* combinations, part naming in the wild, anti-patterns. Capture common patterns, clever approaches, and anti-patterns in the document. If `gh` is not signed in, sign in before continuing; record a research blocker only if that fails.
 
 ### 6. Expected screen reader behavior
 

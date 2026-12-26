@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 // package barrel is compiled again just to read its interface. One compile has
 // to serve all of them, and only for the exact input it was asked for.
 
-const filename = '/virtual/compile-memo/Counter.tsrx';
+const filename = '/virtual/compile-memo/Counter.tsui';
 const source = `import { state } from '@markless/core';
 export function Counter() @{
 	let count = state(0);

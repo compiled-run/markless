@@ -80,9 +80,9 @@ export const SITES = {
 };
 
 export const BENCH_ROUTE_SOURCES = {
-	'/': 'pages/index.tsrx',
-	'/records': 'pages/records.tsrx',
-	'/settings': 'pages/settings.tsrx',
+	'/': 'pages/index.tsui',
+	'/records': 'pages/records.tsui',
+	'/settings': 'pages/settings.tsui',
 };
 
 // First-use actions measured for execution cost: runner contract case ids (runner/cases.mjs).

@@ -1,4 +1,4 @@
-// Files an app imports (specs/framework/15-static-assets.md): which closures reach them, and when each is fetched.
+// Files an app imports (docs/specs/framework/15-static-assets.md): which closures reach them, and when each is fetched.
 import { joinURL } from 'ufo';
 import { MARKLESS_ASSETS } from './chunking.ts';
 import type {

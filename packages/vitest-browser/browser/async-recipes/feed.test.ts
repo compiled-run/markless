@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, requested, resetCalls } from './gate.ts';
-import Feed from './feed.tsrx';
+import Feed from './feed.tsui';
 import { frames, press, settles } from './support.ts';
 
 afterEach(cleanup);

@@ -13,7 +13,7 @@ export default function Page() @{
 
 async function lookups(declarations: string, markup: string) {
 	const { semanticGraph: graph } = await compileTsrxModule({
-		filename: 'pages/page.tsrx',
+		filename: 'pages/page.tsui',
 		source: page(declarations, markup),
 		symbols: [],
 	});
@@ -140,7 +140,7 @@ test('string operations, calls and other reads are refused with the reason and w
 		subject,
 		reason: 'reshapes',
 		source: '() => mode.toUpperCase()',
-		at: expect.stringMatching(/^pages\/page\.tsrx:\d+:\d+$/),
+		at: expect.stringMatching(/^pages\/page\.tsui:\d+:\d+$/),
 	});
 	expect(found.both).toMatchObject({ kind: 'refused', reason: 'other-reads' });
 	expect(found.called).toMatchObject({ kind: 'refused', reason: 'call' });
@@ -148,7 +148,7 @@ test('string operations, calls and other reads are refused with the reason and w
 
 test('a module with no storage() read gets no lookup at all', async () => {
 	const graph = await buildSemanticGraph({
-		filename: 'pages/plain.tsrx',
+		filename: 'pages/plain.tsui',
 		source: `import { computed, state } from '@markless/core';
 export default function Plain() @{
 	let mode = state('day');

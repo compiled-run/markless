@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'pathe';
+import { parseSync } from 'rolldown/utils';
 import { build } from 'vite';
 import { expect, test, vi } from 'vitest';
 import { rewriteTemplateDynamicImports } from '../src/template-dynamic-imports.ts';
@@ -12,7 +13,7 @@ vi.setConfig({ testTimeout: 30_000 });
 test('a template import() in a virtual module becomes a root-relative glob of the authoring directory', () => {
 	const code =
 		'export const s0 = async (side) => (await import(`./panels/${side}-panel.ts`)).label;';
-	const next = rewriteTemplateDynamicImports(code, '/app/src/pages/home.tsrx', '/app');
+	const next = rewriteTemplateDynamicImports(code, '/app/src/pages/home.tsui', '/app');
 
 	expect(next).toContain(
 		'__marklessTemplateImport(import.meta.glob("/src/pages/panels/*-panel.ts"), `/src/pages/panels/${side}-panel.ts`)',
@@ -20,10 +21,20 @@ test('a template import() in a virtual module becomes a root-relative glob of th
 	expect(
 		rewriteTemplateDynamicImports(
 			code.replace('./panels/', '../panels/'),
-			'/app/src/pages/home.tsrx',
+			'/app/src/pages/home.tsui',
 			'/app',
 		),
 	).toContain('import.meta.glob("/src/panels/*-panel.ts")');
+});
+
+test('a template import() inside the address of another leaves code that still parses', () => {
+	const next = rewriteTemplateDynamicImports(
+		'export const s0 = async (x) => import(`./a/${(await import(`./b/${x}.ts`)).name}.ts`);',
+		'/app/src/home.tsui',
+		'/app',
+	);
+	expect(next).toContain('import.meta.glob("/src/a/*.ts")');
+	expect(parseSync('home.js', next).errors).toEqual([]);
 });
 
 test('static, bare and already-globbed imports are left alone', () => {
@@ -32,7 +43,7 @@ test('static, bare and already-globbed imports are left alone', () => {
 		'const b = (x) => import(`pkg/${x}.js`);',
 		'const c = () => import(`./panel.ts`);',
 	])
-		expect(rewriteTemplateDynamicImports(code, '/app/src/home.tsrx', '/app')).toBe(code);
+		expect(rewriteTemplateDynamicImports(code, '/app/src/home.tsui', '/app')).toBe(code);
 });
 
 test('a production build emits each module a handler template import() can reach', async () => {
@@ -49,7 +60,7 @@ test('a production build emits each module a handler template import() can reach
 		);
 		await writeFile(
 			join(root, 'src/main.ts'),
-			"import { render } from '@markless/core';\nimport { Page } from './page.tsrx';\nawait render(Page, { target: document.querySelector('#app')! });\n",
+			"import { render } from '@markless/core';\nimport { Page } from './page.tsui';\nawait render(Page, { target: document.querySelector('#app')! });\n",
 		);
 		await writeFile(
 			join(root, 'src/panels/north-panel.ts'),
@@ -60,7 +71,7 @@ test('a production build emits each module a handler template import() can reach
 			"export const label = 'south panel';\n",
 		);
 		await writeFile(
-			join(root, 'src/page.tsrx'),
+			join(root, 'src/page.tsui'),
 			`import { state } from '@markless/core';
 export function Page() @{
 	let side = state('north');

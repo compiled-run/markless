@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { answer, asked, forgetRequests } from './gate.ts';
-import KeptTotal from './kept-total.tsrx';
+import KeptTotal from './kept-total.tsui';
 
 // After a failed refresh keeps the old value, a computed over it still follows plain state.
 afterEach(() => {

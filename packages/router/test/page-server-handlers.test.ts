@@ -81,7 +81,7 @@ test('a Nitro plugin that reaches a module the page server holds is named with t
 	};
 	const sharing = pluginsSharingPageServerModules(
 		['/app/plugins/seed.ts', '/app/plugins/log.ts', 'nitro/runtime/internal/plugin.mjs'],
-		new Set(['/app/server/store.ts', '/app/pages/index.tsrx']),
+		new Set(['/app/server/store.ts', '/app/pages/index.tsui']),
 		(id) => graph[id] ?? null,
 	);
 	expect([...sharing]).toEqual([['/app/plugins/seed.ts', ['/app/server/store.ts']]]);
@@ -95,7 +95,7 @@ test("the app's own Nitro plugins are built by the page server; a library's and 
 		'/app/node_modules/some-lib/plugin.mjs',
 		'/app/node_modules/.nitro/markless-router/fragment-requests.mjs',
 		'/elsewhere/plugin.ts',
-		'virtual:markless-router/dev-app-close',
+		'virtual:markless-router/dev-server-modules',
 	];
 	expect(
 		appPluginFiles({

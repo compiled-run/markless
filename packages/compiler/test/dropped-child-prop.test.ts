@@ -25,7 +25,7 @@ export function Leaf({ tall = false, children }: { tall?: boolean; children?: un
 function parentSource(expression: string) {
 	return `
 import { shared, state } from '@markless/core';
-import { Leaf } from './child.tsrx';
+import { Leaf } from './child.tsui';
 
 export const boardState = shared(() => {
 	const board = state({ wide: false });
@@ -42,8 +42,8 @@ export function Panel({ children }: { children?: unknown }) @{
 
 async function compileParent(expression: string) {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/child.tsrx', source: CHILD, importSource: './child.tsrx' },
-		{ filename: 'src/parent.tsrx', source: parentSource(expression) },
+		{ filename: 'src/child.tsui', source: CHILD, importSource: './child.tsui' },
+		{ filename: 'src/parent.tsui', source: parentSource(expression) },
 	]);
 	return results[results.length - 1]!;
 }
@@ -132,11 +132,11 @@ test('a negation over an opaque call is still refused loudly, not dropped', asyn
 // Panel's own parent may pass state as `flat`, so `!flat` moves with it.
 test('a negated prop alone lifts to a computed the child follows', async () => {
 	const results = await compileTsrxModulesWithInterfaces([
-		{ filename: 'src/child.tsrx', source: CHILD, importSource: './child.tsrx' },
+		{ filename: 'src/child.tsui', source: CHILD, importSource: './child.tsui' },
 		{
-			filename: 'src/parent.tsrx',
+			filename: 'src/parent.tsui',
 			source: `
-import { Leaf } from './child.tsrx';
+import { Leaf } from './child.tsui';
 
 export function Panel({ flat, children }: { flat?: boolean; children?: unknown }) @{
 	<Leaf tall={!flat}>{children}</Leaf>

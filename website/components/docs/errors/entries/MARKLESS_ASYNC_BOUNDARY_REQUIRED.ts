@@ -12,12 +12,12 @@ export const entry: ErrorEntry = {
 		'The markup or a component body statement reads an async computed() outside an @try block.',
 	printed: [
 		'MARKLESS_ASYNC_BOUNDARY_REQUIRED: Cannot read <computedLabel> "<source>" outside @try/@pending/@catch. Wrap the read in an async boundary.',
-		'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSRX async boundary to render pending and error UI.',
+		'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSUI async boundary to render pending and error UI.',
 		'Wrap this template read in @try with @pending and @catch branches, or read a sync computed that is already guarded by an async boundary.',
 		'https://markless.dev/errors/MARKLESS_ASYNC_BOUNDARY_REQUIRED',
 	],
 	structured: true,
-	why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSRX async boundary to render pending and error UI.',
+	why: 'Async computed values can be pending or rejected during initial render and resume. The runtime needs an explicit TSUI async boundary to render pending and error UI.',
 	suggestion:
 		'Wrap this template read in @try with @pending and @catch branches, or read a sync computed that is already guarded by an async boundary.',
 	guide: {

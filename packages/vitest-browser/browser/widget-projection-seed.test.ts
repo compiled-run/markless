@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR, renderSSRPhased } from '../src/index.ts';
-import NestedPage from './fixtures/chk-nested-page.tsrx';
-import Page from './fixtures/chk-page.tsrx';
+import NestedPage from './fixtures/chk-nested-page.tsui';
+import Page from './fixtures/chk-page.tsui';
 
 // A widget part is PROJECTED into its widget root, so the root's body — which
 // seeds the widget's shared instance from its own props — must run before the

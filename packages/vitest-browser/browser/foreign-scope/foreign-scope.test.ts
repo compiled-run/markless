@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ForeignScopePage from './page.tsrx';
+import ForeignScopePage from './page.tsui';
 
 // A page that reads a shared() factory computed defined in another directory.
 // The browser re-derives the cell from a copy of the factory's expression, and

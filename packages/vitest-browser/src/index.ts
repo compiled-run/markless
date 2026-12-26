@@ -1,4 +1,5 @@
 import {
+	CONTAINER_RETIRE_PROPERTY,
 	render as renderCsrContainer,
 	disposeResumedPayload,
 	type CsrRenderable,
@@ -135,7 +136,7 @@ export function renderSSR(
 		'renderSSR(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderSSR(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -154,7 +155,7 @@ export function renderSSRIslands(
 		'renderSSRIslands([Component, Component]) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports an inline array of component ' +
-			'identifiers imported from separate .tsrx modules and no props.',
+			'identifiers imported from separate .tsui modules and no props.',
 	);
 }
 
@@ -171,7 +172,7 @@ export function renderSSRPhased(
 		'renderSSRPhased(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderSSRPhased(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -188,7 +189,7 @@ export function renderStreamShell(
 		'renderStreamShell(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderStreamShell(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -204,7 +205,7 @@ export function renderStream(
 		'renderStream(Component) was not transformed. Add testSSR() from ' +
 			'@markless/vitest-browser/ssr-plugin to the browser test project plugins ' +
 			'(before the markless plugin). v1 supports renderStream(Component) with a ' +
-			'component imported from a separate .tsrx module and no props.',
+			'component imported from a separate .tsui module and no props.',
 	);
 }
 
@@ -327,6 +328,10 @@ function createRenderResult(
 function destroyContainer(mounted: MountedContainer): void {
 	(mounted.runtime?.runtime as { readonly dispose?: () => void } | undefined)?.dispose?.();
 	for (const root of serverRuntimeRoots(mounted.container)) {
+		// A page still starting is not filed as resumed yet; it ends as the router ends a page it leaves.
+		const page = root as unknown as { [CONTAINER_RETIRE_PROPERTY]?: () => void; __mL?: object };
+		page[CONTAINER_RETIRE_PROPERTY]?.();
+		page.__mL = {};
 		disposeResumedPayload(root);
 	}
 	mounted.container.replaceChildren?.();

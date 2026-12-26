@@ -1,4 +1,4 @@
-import App from './root.tsrx';
+import App from './root.tsui';
 
 export function render() {
 	return `<main data-source="${App.source}"></main>`;
