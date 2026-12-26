@@ -42,7 +42,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's2',
-				text: ' in the project. It renames each file and updates the imports and settings that name it.',
+				text: ' in the project. It renames each file and updates the imports and settings that name it. When the message names an installed package, update that package instead.',
 			},
 		],
 		example: [],

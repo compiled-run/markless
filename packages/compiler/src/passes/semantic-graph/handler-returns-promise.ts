@@ -1,5 +1,5 @@
-import type { Node, NodeType } from 'yuku';
-import { is } from 'yuku/utils';
+import type { Node, NodeType } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
 import { isFunctionNode, returnedExpressions } from '../../ast/nodes.ts';
 
 // Expressions whose value is never a promise, whatever their operands are.
