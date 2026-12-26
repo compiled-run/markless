@@ -130,7 +130,7 @@ function reboundAt(
 						above = host || forwarded ? withoutRows(outer) : outer,
 						// The rows a forwarded symbol stands in are this module's own `@for`, known to its row only by the host path.
 						placed = graph && !host && above !== outer ? { ...graph, marklessRowHostPath: marklessHostScopePath(instancePath) } : graph;
-					return scopedTo(above)({ ...context, ...(placed ? { graph: placed } : {}) });
+					return scopedTo(above)({ ...context, graph: placed } as ResumeSymbolContext);
 				};
 			},
 		});

@@ -110,9 +110,7 @@ export function createResumeRuntime(
 
 	const storeHostSubscription = (hostNodeId: string, release: () => void) => {
 		if (typeof release !== 'function') return;
-		const releases = hostSubscriptionReleases.get(hostNodeId) ?? [];
-		releases.push(release);
-		hostSubscriptionReleases.set(hostNodeId, releases);
+		hostSubscriptionReleases.set(hostNodeId, [...(hostSubscriptionReleases.get(hostNodeId) ?? []), release]);
 		rowComponentHost.subscribed?.(hostNodeId);
 	};
 	const storeContainerSubscription = (release: () => void) => {
