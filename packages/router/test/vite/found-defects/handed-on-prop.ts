@@ -3,12 +3,12 @@ import type { FoundDefects, SharedApp } from './shared-app.ts';
 
 // A handler calls a callback its parent wrote and reads a prop that parent only hands on from its own props.
 const files = {
-	'lib/handed-on/shelf.tsrx': `export function Shelf({ books, onPick }: { readonly books: readonly string[]; readonly onPick: (book: string) => void }) @{
+	'lib/handed-on/shelf.tsui': `export function Shelf({ books, onPick }: { readonly books: readonly string[]; readonly onPick: (book: string) => void }) @{
 	<button type="button" data-pick onClick={() => onPick(books?.[0] ?? 'nothing')}>{books.length} books</button>
 }
 `,
-	'lib/handed-on/library.tsrx': `import { state } from '@markless/core';
-import { Shelf } from './shelf.tsrx';
+	'lib/handed-on/library.tsui': `import { state } from '@markless/core';
+import { Shelf } from './shelf.tsui';
 
 export function Library({ books }: { readonly books: readonly string[] }) @{
 	let picked = state('none');
@@ -18,15 +18,15 @@ export function Library({ books }: { readonly books: readonly string[] }) @{
 	</section>
 }
 `,
-	'pages/handed-on-start.tsrx': `import { Link } from '@markless/router';
+	'pages/handed-on-start.tsui': `import { Link } from '@markless/router';
 
 export default function HandedOnStart() @{
 	<main><Link href="/handed-on/two">library</Link></main>
 }
 `,
-	'pages/handed-on/[shelf].tsrx': `import { state } from '@markless/core';
+	'pages/handed-on/[shelf].tsui': `import { state } from '@markless/core';
 import { Link, type PageProps } from '@markless/router';
-import { Library } from '../../lib/handed-on/library.tsrx';
+import { Library } from '../../lib/handed-on/library.tsui';
 
 export default function HandedOn({ params }: PageProps<{ shelf: string }>) @{
 	let books = state([params.shelf]);

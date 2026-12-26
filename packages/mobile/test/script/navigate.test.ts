@@ -9,11 +9,11 @@ export default function Page() @{
 	${body}
 }`;
 const pages = {
-	'pages/index.tsrx': page('<h1>Home</h1>'),
-	'pages/notes/new.tsrx': page('<h1>New note</h1>'),
-	'pages/notes/[id]/edit.tsrx': page('<h1>Edit</h1>'),
-	'pages/docs/[...rest].tsrx': page('<h1>Docs</h1>'),
-	'pages/notes/[id].tsrx': `import { state } from '@markless/core';
+	'pages/index.tsui': page('<h1>Home</h1>'),
+	'pages/notes/new.tsui': page('<h1>New note</h1>'),
+	'pages/notes/[id]/edit.tsui': page('<h1>Edit</h1>'),
+	'pages/docs/[...rest].tsui': page('<h1>Docs</h1>'),
+	'pages/notes/[id].tsui': `import { state } from '@markless/core';
 import { navigate } from '@markless/router';
 export default function Note() @{
 	let href = state('');

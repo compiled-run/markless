@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { cleanup, renderSSR } from '../src/index.ts';
-import LeavingLinkWakePage from './fixtures/leaving-link-wake.tsrx';
+import LeavingLinkWakePage from './fixtures/leaving-link-wake.tsui';
 
 afterEach(() => cleanup());
 

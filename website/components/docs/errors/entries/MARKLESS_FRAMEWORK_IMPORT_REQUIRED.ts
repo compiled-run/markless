@@ -8,19 +8,19 @@ export const entry: ErrorEntry = {
 	packageName: '@markless/compiler',
 	stage: 'compile',
 	severity: 'error',
-	description: 'A .tsrx file calls state() or another Markless function without importing it.',
+	description: 'A .tsui file calls state() or another Markless function without importing it.',
 	printed: [
-		'MARKLESS_FRAMEWORK_IMPORT_REQUIRED: `<callSource>` calls your local function `<apiName>`, but in `.tsrx` files `<apiName>` is a compiler-recognized markless API name. Rename the local function, or import the framework API from `@markless/core`.',
-		'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsrx` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
+		'MARKLESS_FRAMEWORK_IMPORT_REQUIRED: `<callSource>` calls your local function `<apiName>`, but in `.tsui` files `<apiName>` is a compiler-recognized markless API name. Rename the local function, or import the framework API from `@markless/core`.',
+		'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsui` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
 		"Rename the helper (before: `function <apiName>(value) { ... }` — after: `function doubleValue(value) { ... }`), or, if graph state was intended, delete the helper and add `import { <apiName> } from '@markless/core';`.",
 		'https://markless.dev/errors/MARKLESS_FRAMEWORK_IMPORT_REQUIRED',
 	],
 	structured: true,
-	why: 'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsrx` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
+	why: 'The compiler recognizes `state`/`computed`/`element`/`shared`/`storage` by name in `.tsui` reactive scopes so that graph ownership stays unambiguous for readers and tools.',
 	suggestion:
 		"Rename the helper (before: `function <apiName>(value) { ... }` — after: `function doubleValue(value) { ... }`), or, if graph state was intended, delete the helper and add `import { <apiName> } from '@markless/core';`.",
 	guide: {
-		summary: 'A .tsrx file calls state() or another Markless function without importing it.',
+		summary: 'A .tsui file calls state() or another Markless function without importing it.',
 		what: [
 			{
 				id: 's0',
@@ -28,7 +28,7 @@ export const entry: ErrorEntry = {
 			},
 			{
 				id: 's1',
-				text: '.tsrx',
+				text: '.tsui',
 				code: true,
 			},
 			{

@@ -58,8 +58,8 @@ async function withWokenPage(page: string, run: (tab: Page) => Promise<void>): P
 
 const texts = (tab: Page, selector: string) => tab.locator(selector).allTextContents();
 
-test('wake-try/NestedTry.tsrx: a @try inside a @try that settles in the browser runs its own value', async () => {
-	await withWokenPage('wake-try/NestedTry.tsrx', async (tab) => {
+test('wake-try/NestedTry.tsui: a @try inside a @try that settles in the browser runs its own value', async () => {
+	await withWokenPage('wake-try/NestedTry.tsui', async (tab) => {
 		await expect.poll(() => texts(tab, '[data-outer]')).toEqual(['outer0 ready']);
 		await expect.poll(() => texts(tab, '[data-inner]')).toEqual(['inner0 ready']);
 		for (const round of [1, 2]) {
@@ -70,8 +70,8 @@ test('wake-try/NestedTry.tsrx: a @try inside a @try that settles in the browser 
 	});
 }, 120_000);
 
-test('wake-try/NestedTryOwnValue.tsrx: an inner @try and its outer @try each refresh on their own value', async () => {
-	await withWokenPage('wake-try/NestedTryOwnValue.tsrx', async (tab) => {
+test('wake-try/NestedTryOwnValue.tsui: an inner @try and its outer @try each refresh on their own value', async () => {
+	await withWokenPage('wake-try/NestedTryOwnValue.tsui', async (tab) => {
 		const shown = async () => [
 			...(await texts(tab, '[data-aisle]')),
 			...(await texts(tab, '[data-crate]')),
@@ -86,8 +86,8 @@ test('wake-try/NestedTryOwnValue.tsrx: an inner @try and its outer @try each ref
 	});
 }, 120_000);
 
-test('wake-try/RowTry.tsrx: each keyed row over a state list settles its own @try and follows writes', async () => {
-	await withWokenPage('wake-try/RowTry.tsrx', async (tab) => {
+test('wake-try/RowTry.tsui: each keyed row over a state list settles its own @try and follows writes', async () => {
+	await withWokenPage('wake-try/RowTry.tsui', async (tab) => {
 		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['Pen: 3', 'Ink: 5']);
 		await tab.locator('[data-again]').click();
 		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['Pen: 4', 'Ink: 6']);
@@ -96,8 +96,8 @@ test('wake-try/RowTry.tsrx: each keyed row over a state list settles its own @tr
 	});
 }, 120_000);
 
-test('wake-try/RowTryNames.tsrx: rows keyed by their own value settle their @try and keep it when reordered', async () => {
-	await withWokenPage('wake-try/RowTryNames.tsrx', async (tab) => {
+test('wake-try/RowTryNames.tsui: rows keyed by their own value settle their @try and keep it when reordered', async () => {
+	await withWokenPage('wake-try/RowTryNames.tsui', async (tab) => {
 		await expect
 			.poll(() => texts(tab, '[data-status]'))
 			.toEqual(['north t0 ready', 'south t0 ready']);
@@ -116,8 +116,8 @@ test('wake-try/RowTryNames.tsrx: rows keyed by their own value settle their @try
 	});
 }, 120_000);
 
-test.fails('wake-try/RowTryAdd.tsrx (waits on #776 and #784 landing together): a row added with its own @try shows its value, again after it is removed, and follows writes', async () => {
-	await withWokenPage('wake-try/RowTryAdd.tsrx', async (tab) => {
+test.fails('wake-try/RowTryAdd.tsui (waits on #776 and #784 landing together): a row added with its own @try shows its value, again after it is removed, and follows writes', async () => {
+	await withWokenPage('wake-try/RowTryAdd.tsui', async (tab) => {
 		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['Pen: 3']);
 		await tab.locator('[data-add]').click();
 		await expect.poll(() => texts(tab, '[data-count]')).toEqual(['Pen: 3', 'Ink: 5']);

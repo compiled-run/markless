@@ -15,13 +15,13 @@
 					},
 					"cells": [
 						{
-							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track",
+							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.track",
 							"name": "box.track",
 							"initial": "Harbour Lights",
 							"app": true
 						},
 						{
-							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing",
+							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing",
 							"name": "box.playing",
 							"initial": false,
 							"styled": true,
@@ -75,7 +75,7 @@
 								{
 									"expr": {
 										"if": {
-											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing"
+											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing"
 										},
 										"whenTrue": {
 											"literal": "Playing"
@@ -89,7 +89,7 @@
 									"text": ": "
 								},
 								{
-									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track"
+									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.track"
 								}
 							]
 						},
@@ -149,11 +149,11 @@
 							"ops": [
 								{
 									"op": "assign",
-									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing",
+									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing",
 									"value": {
 										"unary": "!",
 										"value": {
-											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing"
+											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing"
 										}
 									}
 								}
@@ -177,12 +177,12 @@
 					],
 					"readers": {
 						"cells": {
-							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing": {
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing": {
 								"nodes": [
 									"component-edge:0/h1:text0"
 								]
 							},
-							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track": {
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.track": {
 								"nodes": [
 									"component-edge:0/h1:text0"
 								]
@@ -204,13 +204,13 @@
 					},
 					"cells": [
 						{
-							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track",
+							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.track",
 							"name": "box.track",
 							"initial": "Harbour Lights",
 							"app": true
 						},
 						{
-							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing",
+							"id": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing",
 							"name": "box.playing",
 							"initial": false,
 							"styled": true,
@@ -264,7 +264,7 @@
 								{
 									"expr": {
 										"if": {
-											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing"
+											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing"
 										},
 										"whenTrue": {
 											"literal": "Playing"
@@ -278,7 +278,7 @@
 									"text": ": "
 								},
 								{
-									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track"
+									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.track"
 								}
 							]
 						},
@@ -314,11 +314,11 @@
 							"ops": [
 								{
 									"op": "assign",
-									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing",
+									"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing",
 									"value": {
 										"unary": "!",
 										"value": {
-											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing"
+											"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing"
 										}
 									}
 								}
@@ -332,12 +332,12 @@
 					],
 					"readers": {
 						"cells": {
-							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing": {
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing": {
 								"nodes": [
 									"component-edge:0/h1:text0"
 								]
 							},
-							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.track": {
+							"app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.track": {
 								"nodes": [
 									"component-edge:0/h1:text0"
 								]
@@ -383,7 +383,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing",
+					"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing",
 					"value": true
 				},
 				{
@@ -455,7 +455,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing",
+					"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing",
 					"value": false
 				},
 				{
@@ -491,7 +491,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsrx#player/state:box.playing",
+					"cell": "app/shared:packages/mobile/proofs/n7-app-shared/lib/player.tsui#player/state:box.playing",
 					"value": false
 				},
 				{

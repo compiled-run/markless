@@ -1,0 +1,17 @@
+{
+	"event": "tooling-editor-type",
+	"range": [150, 400],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Three keystrokes: Button Sounds uhk-soft key presses 70 to 75 ms apart, the quick retype of one word as the code on screen changes the moment it is clicked",
+			"vary": { "pitch": 0.5, "gain": 1.5 },
+			"layers": [
+				{ "files": ["buttons/uhk-soft#down1", "buttons/uhk-soft#down4", "buttons/uhk-soft#down2"], "trim": [0, 90], "env": { "attack": 0.3, "hold": 20, "decay": 70 }, "gain": 0 },
+				{ "files": ["buttons/uhk-soft#down2", "buttons/uhk-soft#down5", "buttons/uhk-soft#down6"], "at": [72, 70, 76], "trim": [0, 90], "env": { "attack": 0.3, "hold": 20, "decay": 70 }, "gain": -2 },
+				{ "files": ["buttons/uhk-soft#down3", "buttons/uhk-soft#down6", "buttons/uhk-soft#down4"], "at": [146, 140, 150], "trim": [0, 90], "env": { "attack": 0.3, "hold": 20, "decay": 70 }, "gain": -1 }
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

@@ -5,7 +5,7 @@
 		"component": "AbsentDefault",
 		"cells": [
 			{
-				"id": "component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value",
+				"id": "component-edge:0/shared:src/absent-default.tsui#barState/state:bar.value",
 				"name": "bar.value",
 				"initial": null
 			}
@@ -45,7 +45,7 @@
 							"if": {
 								"binary": "===",
 								"left": {
-									"cell": "component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value"
+									"cell": "component-edge:0/shared:src/absent-default.tsui#barState/state:bar.value"
 								},
 								"right": {
 									"literal": null
@@ -68,7 +68,7 @@
 									},
 									" at ",
 									{
-										"cell": "component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value"
+										"cell": "component-edge:0/shared:src/absent-default.tsui#barState/state:bar.value"
 									},
 									""
 								]
@@ -115,14 +115,14 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value",
+						"cell": "component-edge:0/shared:src/absent-default.tsui#barState/state:bar.value",
 						"value": {
 							"binary": "+",
 							"left": {
 								"if": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value"
+										"cell": "component-edge:0/shared:src/absent-default.tsui#barState/state:bar.value"
 									},
 									"right": {
 										"literal": null
@@ -132,7 +132,7 @@
 									"literal": 0
 								},
 								"whenFalse": {
-									"cell": "component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value"
+									"cell": "component-edge:0/shared:src/absent-default.tsui#barState/state:bar.value"
 								}
 							},
 							"right": {
@@ -145,7 +145,7 @@
 		],
 		"readers": {
 			"cells": {
-				"component-edge:0/shared:src/absent-default.tsrx#barState/state:bar.value": {
+				"component-edge:0/shared:src/absent-default.tsui#barState/state:bar.value": {
 					"nodes": [
 						"component-edge:1/h2:text0"
 					]

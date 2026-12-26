@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../../src/index.ts';
-import SameNameAsync from './same-name-async.tsrx';
+import SameNameAsync from './same-name-async.tsui';
 
 // Each @try settles on its own component's async value when same-file components share its name.
 

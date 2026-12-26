@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render, renderServerHTML, renderStream } from '../../src/index.ts';
 import { deferred, poll } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import StreamedPlainForm from './streamed-plain-form.tsrx';
+import StreamedPlainForm from './streamed-plain-form.tsui';
 
 // A plain POST form in a @try whose value streams in later, pressed with a real pointer or a real key, never a scripted click.
 installServer();

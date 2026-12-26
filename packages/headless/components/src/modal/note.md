@@ -53,7 +53,7 @@ false on the evidence - Base UI's `popupConformanceTests` asserts both `aria-exp
 `aria-controls` on a dialog trigger, and asserts them again in its multiple-trigger cases.
 
 One `modal.trigger` per root, per the ruling. Every other opener is the consumer flipping their own
-open state, which `scenarios/controlled.tsrx` is.
+open state, which `scenarios/controlled.tsui` is.
 
 ## Focus
 
@@ -123,7 +123,7 @@ runs after the native dispatch has finished. A `<form>` with a `type="submit"` b
 `modal.content` therefore navigates - measured as the test iframe reloading to `?title=`, which took
 the whole suite down with `Cannot connect to the iframe`.
 
-`scenarios/form.tsrx` keeps the `<form>` element and uses a `type="button"` save control instead, so
+`scenarios/form.tsui` keeps the `<form>` element and uses a `type="button"` save control instead, so
 the row proves the dialog shape rather than the submit. Any family with a form inside an overlay has
 this problem; it belongs to the framework, not to modal.
 

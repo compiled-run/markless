@@ -9,7 +9,7 @@ export const CHECKS = [
 	{ job: 'typecheck', took: '39s', required: true, fast: true, runs: '`pnpm typecheck` and `vp check --no-fmt`' },
 	{ job: 'website-boxes', took: '6m 47s', required: false, fast: false, runs: "this site's tooling tests and `test:boxes`" },
 	{ job: 'perf-guards', took: '6m 59s', required: false, fast: false, runs: '`pnpm perf:guard`: page weight and interaction budgets' },
-	{ job: 'test', took: '4s', required: true, fast: false, runs: 'the gate: fails unless every lane passed or hit its cache' },
+	{ job: 'test', took: '4s', required: true, fast: false, runs: 'fails if any other check failed' },
 ];
 
 /**
@@ -29,7 +29,7 @@ export const HOME = [
 	{
 		steps: ['=== typecheck :: Typecheck', '$ pnpm typecheck'],
 		pass: ['  passed  typecheck  17s'],
-		fail: ["app.tsrx(4,7): error TS2322: Type 'number' is not", "assignable to type 'string'.", '  failed  typecheck  failed at typecheck :: Typecheck'],
+		fail: ["app.tsui(4,7): error TS2322: Type 'number' is not", "assignable to type 'string'.", '  failed  typecheck  failed at typecheck :: Typecheck'],
 	},
 	{
 		steps: ['=== website-boxes :: Run website tooling tests', '$ pnpm --dir website exec vp test run \\', '    --config vitest.tooling.config.ts'],

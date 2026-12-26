@@ -4,9 +4,11 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { elementHover } from './html-elements.ts';
+import { compileToVolarMappings } from '@markless/compiler/editor';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 
 const require = createRequire(import.meta.url);
-const volarRequire = createRequire(require.resolve('@markless/typescript-plugin/language'));
 
 type VolarLanguage = {
 	readonly scripts: {
@@ -38,8 +40,6 @@ type VolarTypeScript = {
 	resolveFileLanguageId(path: string): string | undefined;
 };
 
-type TsrxVirtualCode = { update(snapshot: ts.IScriptSnapshot): void };
-
 /** The editor compile marks an element `unclosed` when it closed the tag for the author. */
 function hasUnclosedElement(node: unknown, seen = new Set<unknown>()): boolean {
 	if (!node || typeof node !== 'object' || seen.has(node)) return false;
@@ -51,15 +51,6 @@ function hasUnclosedElement(node: unknown, seen = new Set<unknown>()): boolean {
 	return false;
 }
 
-type MarklessLanguage = {
-	MARKLESS_TSRX_LANGUAGE_ID: string;
-	isMarklessTsrxFile(fileName: string): boolean;
-	MarklessTsrxVirtualCode: new (
-		fileName: string,
-		snapshot: ts.IScriptSnapshot,
-	) => TsrxVirtualCode;
-};
-
 /** One resolved hover, in offsets into the fence source the caller passed in. */
 export type QuickInfo = {
 	readonly start: number;
@@ -68,6 +59,8 @@ export type QuickInfo = {
 	readonly signature: string;
 	/** The symbol's doc comment on one line, or empty when it has none. */
 	readonly doc: string;
+	/** Set for a tag, whose title is the tag in the code face and then this word, like `HTML element`. */
+	readonly kind?: string;
 };
 
 export type QuickInfoService = {
@@ -78,7 +71,7 @@ export type QuickInfoService = {
 const SITE_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** Fence language -> the extension its virtual file gets. Anything else is skipped. */
-const FENCE_EXTENSION: Readonly<Record<string, string>> = { tsrx: '.tsrx' };
+const FENCE_EXTENSION: Readonly<Record<string, string>> = { tsui: '.tsui' };
 
 /** Whether a fence of this language has types to ask for, before paying for the program. */
 export function hasQuickInfo(language: string): boolean {
@@ -121,9 +114,37 @@ function displayPartsToString(parts: readonly ts.SymbolDisplayPart[] | undefined
 	return (parts ?? []).map((part) => part.text).join('');
 }
 
-/** One line, the way a tooltip shows it. Quick info puts the signature on the first. */
+/** The whole quick info on one line, without an alias's trailing import line, its long object types folded to fit. */
 function signatureLine(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
-	return displayPartsToString(parts).split('\n', 1)[0].replace(/\s+/g, ' ').trim();
+	const text = displayPartsToString(parts).replace(/\n(?:import|export) [^\n]*$/, '');
+	return readableSignature(flatten(text));
+}
+
+const READABLE_SIGNATURE_LENGTH = 90;
+
+/** Folds the largest `{ ... }` body to `{ … }` until the line fits, so a type is shortened but never cut mid-way. */
+export function readableSignature(text: string): string {
+	let line = text;
+	while (line.length > READABLE_SIGNATURE_LENGTH) {
+		const largest = largestObjectBody(line);
+		if (!largest) break;
+		line = `${line.slice(0, largest.open + 1)} … ${line.slice(largest.close)}`;
+	}
+	return line;
+}
+
+function largestObjectBody(line: string): { open: number; close: number } | undefined {
+	const opens: number[] = [];
+	let largest: { open: number; close: number } | undefined;
+	for (let at = 0; at < line.length; at++) {
+		if (line[at] === '{') opens.push(at);
+		else if (line[at] === '}' && opens.length > 0) {
+			const open = opens.pop()!;
+			if (line.slice(open + 1, at).trim() === '…') continue;
+			if (!largest || at - open > largest.close - largest.open) largest = { open, close: at };
+		}
+	}
+	return largest;
 }
 
 /** A doc comment as the plain sentences a tooltip reads: a closing link-only paragraph goes, other links keep their text, emphasis marks go, backticks stay. */
@@ -140,33 +161,55 @@ function flatten(text: string): string {
 	return text.replace(/\s+/g, ' ').trim();
 }
 
+const TSUI_LANGUAGE_ID = 'markless-tsui';
+
+/** The TSX the editor compiler makes of one `.tsui` file, in the shape Volar serves. */
+class TsuiVirtualCode {
+	readonly id = 'root';
+	readonly languageId = TSUI_LANGUAGE_ID;
+	snapshot = ts.ScriptSnapshot.fromString('');
+	mappings: ReturnType<typeof compileToVolarMappings>['mappings'] = [];
+	sourceAst: unknown;
+	readonly fileName: string;
+
+	constructor(fileName: string, source: ts.IScriptSnapshot) {
+		this.fileName = fileName;
+		this.update(source);
+	}
+
+	update(source: ts.IScriptSnapshot): void {
+		let compiled: ReturnType<typeof compileToVolarMappings>;
+		try {
+			compiled = compileToVolarMappings(source.getText(0, source.getLength()), this.fileName, {
+				loose: true,
+			});
+		} catch {
+			// A fence that does not compile gets no hovers.
+			return;
+		}
+		this.snapshot = ts.ScriptSnapshot.fromString(compiled.code);
+		this.mappings = compiled.mappings;
+		this.sourceAst = compiled.sourceAst;
+	}
+}
+
 function marklessLanguagePlugin(): unknown {
-	const language = require('@markless/typescript-plugin/language') as MarklessLanguage;
 	return {
-		getLanguageId(scriptId: string): string | undefined {
-			return language.isMarklessTsrxFile(scriptId)
-				? language.MARKLESS_TSRX_LANGUAGE_ID
-				: undefined;
-		},
-		createVirtualCode(
-			scriptId: string,
-			languageId: string,
-			snapshot: ts.IScriptSnapshot,
-		): TsrxVirtualCode | undefined {
-			if (languageId !== language.MARKLESS_TSRX_LANGUAGE_ID) return undefined;
-			return new language.MarklessTsrxVirtualCode(scriptId, snapshot);
-		},
+		getLanguageId: (scriptId: string) =>
+			isMarklessSourceFile(scriptId) ? TSUI_LANGUAGE_ID : undefined,
+		createVirtualCode: (scriptId: string, languageId: string, snapshot: ts.IScriptSnapshot) =>
+			languageId === TSUI_LANGUAGE_ID ? new TsuiVirtualCode(scriptId, snapshot) : undefined,
 		updateVirtualCode(
 			_scriptId: string,
-			virtualCode: TsrxVirtualCode,
+			virtualCode: TsuiVirtualCode,
 			snapshot: ts.IScriptSnapshot,
-		): TsrxVirtualCode {
+		): TsuiVirtualCode {
 			virtualCode.update(snapshot);
 			return virtualCode;
 		},
 		typescript: {
 			extraFileExtensions: [
-				{ extension: 'tsrx', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
+				{ extension: 'tsui', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred },
 			],
 			// Mapping offsets include Volar’s blanked authored-source prefix.
 			getServiceScript(root: unknown) {
@@ -282,8 +325,8 @@ function createService(): {
 	selectFence(key: string, extension: string, text: string): FenceFile;
 	closesAuthoredTag(fileName: string): boolean;
 } {
-	const core = volarRequire('@volar/language-core') as VolarCore;
-	const volarTs = volarRequire('@volar/typescript') as VolarTypeScript;
+	const core = require('@volar/language-core') as VolarCore;
+	const volarTs = require('@volar/typescript') as VolarTypeScript;
 
 	const fenceByName = new Map<string, FenceFile>();
 	let activeFence: FenceFile | undefined;
@@ -353,7 +396,7 @@ function createService(): {
 		readFile: disk.readFile,
 		// Resolve pnpm aliases to one document-registry identity.
 		realpath: disk.realpath,
-		// Volar only decorates a resolver the host already has, and its `.tsrx`
+		// Volar only decorates a resolver the host already has, and its `.tsui`
 		// resolution is the whole point of this service, so a plain one is required.
 		resolveModuleNameLiterals: (literals, containingFile, redirected, options, containing) =>
 			literals.map((literal) =>
@@ -399,10 +442,35 @@ function createService(): {
 
 let shared: ReturnType<typeof createService> | undefined;
 
+const CANNOT_FIND_NAME = 2304;
+
+/** A tag name written straight after `<` or `</`, which the checker reads as a property of the element table. */
+function isIntrinsicTag(code: string, start: number, length: number, info: ts.QuickInfo): boolean {
+	if (info.kind !== ts.ScriptElementKind.memberVariableElement) return false;
+	const before = code.slice(Math.max(0, start - 2), start);
+	return (before.endsWith('<') || before === '</') && code[start + length] !== '.';
+}
+
 export function createQuickInfoService(): QuickInfoService {
 	shared ??= createService();
 	const { selectFence, proxy, closesAuthoredTag } = shared;
 	const cache = new Map<string, readonly QuickInfo[]>();
+
+	// A fragment fence leaves out its `@markless/core` import; without one every value it derives is `any`.
+	const withCoreImports = (file: FenceFile): FenceFile => {
+		const missing = new Set<string>();
+		for (const diagnostic of proxy.getSemanticDiagnostics(file.fileName)) {
+			if (diagnostic.code !== CANNOT_FIND_NAME || diagnostic.start === undefined) continue;
+			missing.add(file.text.slice(diagnostic.start, diagnostic.start + (diagnostic.length ?? 0)));
+		}
+		if (missing.size === 0) return file;
+		const names = [...missing].sort().join(', ');
+		return selectFence(
+			createHash('sha256').update(file.fileName).update(names).digest('hex'),
+			extensionOf(file.fileName),
+			`${file.text}\nimport { ${names} } from '@markless/core';\n`,
+		);
+	};
 
 	return {
 		queryFence(code: string, language: string): readonly QuickInfo[] {
@@ -413,9 +481,9 @@ export function createQuickInfoService(): QuickInfoService {
 				.update('\0')
 				.update(code)
 				.digest('hex');
-			const file = selectFence(key, extension, code);
 			const cached = cache.get(key);
 			if (cached) return cached;
+			const file = withCoreImports(selectFence(key, extension, code));
 			// A docs snippet that opens a tag without closing it describes a prop, not code to type.
 			if (closesAuthoredTag(file.fileName)) {
 				const none: readonly QuickInfo[] = [];
@@ -437,6 +505,13 @@ export function createQuickInfoService(): QuickInfoService {
 				if (!info || info.kind === ts.ScriptElementKind.moduleElement) continue;
 				const { length, start } = info.textSpan;
 				if (length <= 0 || start + length > code.length || seen.has(start)) continue;
+				if (isIntrinsicTag(code, start, length, info)) {
+					const element = elementHover(code.slice(start, start + length));
+					if (!element) continue;
+					seen.add(start);
+					found.push({ ...element, length, start });
+					continue;
+				}
 				const signature = signatureLine(info.displayParts);
 				if (!signature) continue;
 				seen.add(start);

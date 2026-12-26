@@ -9,7 +9,7 @@ import { UNLINKED_RENDER } from './support/unlinked-render.ts';
  * path on the enclosing row item is read through that item.
  */
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/nested.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/nested.tsui', source, symbols: [] });
 }
 
 function errors(result: Awaited<ReturnType<typeof compile>>) {

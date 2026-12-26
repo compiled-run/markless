@@ -196,6 +196,21 @@ export function slotReadsRow(slot: SemanticMarkupSlot, rowNames: ReadonlySet<str
 	return [...rowNames].some((name) => residueReferences(names, name));
 }
 
+/** Whether an expression reads more of the row's item than its key, which no live row's item changes. */
+export function readsChangingItem(
+	source: string,
+	repeat: SemanticGraphArtifact['keyedRepeats'][number],
+): boolean {
+	if (repeat.keyPath.length === 0 && !repeat.keyParts && !repeat.indexKey) return false;
+	const { memberReads } = readResidueNames(source, 'expression');
+	const key = repeat.keyPath.join('.');
+	return [{ name: repeat.itemName, path: [] }, ...(repeat.itemAliases ?? [])].some(({ name, path }) => {
+		if (!memberReads.has(name) || (path.length > 0 && path.join('.') === key)) return false;
+		const members = memberReads.get(name);
+		return !members || [...members].some((member) => [...path, member].join('.') !== key);
+	});
+}
+
 /** Whether a branch the row item alone picks draws only what the row item decides, with no element to wire. */
 export function rowOnlyContentIsMintable(
 	input: RowMintInput,
@@ -236,6 +251,65 @@ export function childPartMints(
 	if (!edge || edge.parentComponentName !== chunk.componentName) return false;
 	if (edge.children.childCount > 0 && slot.projectionChunkId === undefined) return false;
 	return childIsMintable(input, edge, slot.childTemplateId, new Set());
+}
+
+/** An @if or @switch among what a row passes to a component as children that no page record keeps current in every row. */
+export type StaleChildrenBranch = {
+	readonly componentName: string;
+	readonly branchLabel: '@if' | '@switch';
+	readonly testSource: string;
+	/** Page state alone picks the arm: the one record the page holds for it then changes the last row. */
+	readonly lastRowChanges: boolean;
+	/** The same branch around the component is one the browser draws again in every row. */
+	readonly worksAround: boolean;
+};
+
+export function staleChildrenBranch(
+	input: RowMintInput,
+	rowChunk: SemanticMarkupChunk,
+	rowNames: ReadonlyArray<string>,
+): StaleChildrenBranch | null {
+	const parts = (chunk: SemanticMarkupChunk) =>
+		chunk.slots.flatMap((slot) =>
+			slot.kind === 'child-component' && slot.projectionChunkId !== undefined ? [slot] : [],
+		);
+	const only = rowChunk.slots.filter((slot) => slot.kind === 'child-component').length === 1;
+	const find = (
+		part: ReturnType<typeof parts>[number],
+		placed: boolean,
+	): StaleChildrenBranch | null => {
+		const chunk = input.chunks.find((candidate) => candidate.id === part.projectionChunkId);
+		for (const slot of chunk?.slots ?? []) {
+			if (slot.kind !== 'branch' || !chunk!.componentName) continue;
+			const site = input.semanticGraph?.branchSites.find(
+				(candidate) => candidate.id === slot.branchSiteId,
+			);
+			if (!site || site.asyncBoundaryId) continue;
+			if (rowOnlyContentIsMintable(input, slot, chunk!.componentName, rowNames)) continue;
+			const readsRow = sourceReads(site.testSource, new Set(rowNames));
+			if (!readsRow && readsOnlyTheRow(input, chunk!.componentName, site.testSource, rowNames))
+				continue;
+			return {
+				componentName: part.childComponentName,
+				branchLabel: site.kind === 'switch' ? '@switch' : '@if',
+				testSource: site.testSource,
+				lastRowChanges: !readsRow,
+				worksAround:
+					placed &&
+					slot.armTemplateIds.every((id) => rowContentIsMintable(input, id, new Set(), rowNames)),
+			};
+		}
+		for (const inner of chunk ? parts(chunk) : []) {
+			const found = find(inner, false);
+			if (found) return found;
+		}
+		return null;
+	};
+	for (const part of parts(rowChunk)) {
+		const found = find(part, only && rowChunk.hosts.length > 0);
+		if (found) return found;
+	}
+	return null;
 }
 
 function rowContentIsMintable(
@@ -430,7 +504,8 @@ export function rowBranchMints(
  * text and attribute values the owner's reader answers, component parts that pass
  * the reach question the row's own child answers, and a nested @for whose rows
  * carry no record - its rows are rendered once, with the row, and never wired.
- * An arm to flip or a boundary to settle is still refused.
+ * An @if is admitted when the row's item decides it and all it shows; one page
+ * state flips, or a boundary to settle, is still refused.
  */
 function projectionIsMintable(
 	input: RowMintInput,
@@ -465,7 +540,10 @@ function projectionIsMintable(
 			);
 		}
 		// A part in a nested row would be one instance for every nested row.
-		if (slot.kind !== 'child-component' || insideNestedRow) return false;
+		if (insideNestedRow) return false;
+		if (slot.kind === 'branch')
+			return !!chunk.componentName && rowOnlyContentIsMintable(input, slot, chunk.componentName, rowNames, seen);
+		if (slot.kind !== 'child-component') return false;
 		if (
 			slot.projectionChunkId !== undefined &&
 			!projectionIsMintable(input, slot.projectionChunkId, seen, rowNames)

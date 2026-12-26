@@ -1,0 +1,39 @@
+{
+	"event": "deploying-hosts-plug",
+	"range": [
+		120,
+		420
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The dock's prongs pushed into the counter socket: a real plug going into a wall socket, the slide and the seat click (preyk), about 360 ms",
+			"vary": {
+				"pitch": 0.4,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/525017.mp3@20+360"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"attack": 2,
+						"hold": 220,
+						"decay": 120
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

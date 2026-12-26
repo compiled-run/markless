@@ -27,7 +27,7 @@ export default function Document({ children }: { readonly children?: Children })
 `;
 
 const pages: Record<string, string> = {
-	'empty.tsrx': `import { computed, state } from '@markless/core';
+	'empty.tsui': `import { computed, state } from '@markless/core';
 
 export default function Empty() @{
 	let query = state('');
@@ -45,7 +45,7 @@ export default function Empty() @{
 	</main>
 }
 `,
-	'roster.tsrx': `import { state } from '@markless/core';
+	'roster.tsui': `import { state } from '@markless/core';
 
 export default function Roster() @{
 	let members = state<string[]>(['Ada']);
@@ -78,7 +78,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-		'document.tsrx': document,
+		'document.tsui': document,
 		...Object.fromEntries(Object.entries(pages).map(([path, source]) => [`pages/${path}`, source])),
 	};
 	for (const [path, source] of Object.entries(files)) {

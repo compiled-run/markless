@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const packagesRoot = resolve(import.meta.dirname, '../../..');
 
 const files = {
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -26,7 +26,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'components/account.tsrx': `import { computed, shared, state } from '@markless/core';
+	'components/account.tsui': `import { computed, shared, state } from '@markless/core';
 
 export const accountState = shared(() => {
 	const user = state({ name: '' });
@@ -43,16 +43,16 @@ export const accountState = shared(() => {
 	};
 });
 `,
-	'components/avatar.tsrx': `import { accountState } from './account.tsrx';
+	'components/avatar.tsui': `import { accountState } from './account.tsui';
 
 export function Avatar() @{
 	const account = accountState();
 	<span data-avatar>{account.name}{account.signedIn ? '!' : '?'}</span>
 }
 `,
-	'components/header.tsrx': `import { Link } from '@markless/router';
-import { accountState } from './account.tsrx';
-import { Avatar } from './avatar.tsrx';
+	'components/header.tsui': `import { Link } from '@markless/router';
+import { accountState } from './account.tsui';
+import { Avatar } from './avatar.tsui';
 
 export function Header() @{
 	const account = accountState();
@@ -70,14 +70,14 @@ export function Header() @{
 	</header>
 }
 `,
-	'components/list.tsrx': `import { shared, state } from '@markless/core';
+	'components/list.tsui': `import { shared, state } from '@markless/core';
 
 export const listState = shared(() => {
 	const list = state({ items: [] as string[] });
 	return list;
 });
 `,
-	'components/late.tsrx': `import { listState } from './list.tsrx';
+	'components/late.tsui': `import { listState } from './list.tsui';
 
 export function Late() @{
 	const list = listState();
@@ -93,14 +93,14 @@ export function Late() @{
 	</div>
 }
 `,
-	'components/basket.tsrx': `import { shared, state } from '@markless/core';
+	'components/basket.tsui': `import { shared, state } from '@markless/core';
 
 export const basket = shared(() => {
 	const chosen = state({ inks: [] as string[] });
 	return chosen;
 });
 `,
-	'pages/inks.tsrx': `import { basket } from '../components/basket.tsrx';
+	'pages/inks.tsui': `import { basket } from '../components/basket.tsui';
 
 const inks = ['red', 'blue'];
 
@@ -115,8 +115,8 @@ export default function Inks() @{
 	</ul>
 }
 `,
-	'pages/late.tsrx': `import { state } from '@markless/core';
-import { Late } from '../components/late.tsrx';
+	'pages/late.tsui': `import { state } from '@markless/core';
+import { Late } from '../components/late.tsui';
 
 export default function LatePage() @{
 	let on = state(false);
@@ -128,13 +128,13 @@ export default function LatePage() @{
 	</section>
 }
 `,
-	'pages/index.tsrx': `import { Header } from '../components/header.tsrx';
+	'pages/index.tsui': `import { Header } from '../components/header.tsui';
 
 export default function Home() @{
 	<main><Header /><p data-page>home</p></main>
 }
 `,
-	'pages/other.tsrx': `import { Header } from '../components/header.tsrx';
+	'pages/other.tsui': `import { Header } from '../components/header.tsui';
 
 export default function Other() @{
 	<main><Header /><p data-page>other</p></main>

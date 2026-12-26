@@ -26,8 +26,8 @@ describe('native conformance vectors', () => {
 
 	it('the committed counter vectors are what the compiler and the reference runtime produce today', async () => {
 		const { payload, diagnostics } = await compileNativeComponent({
-			filename: 'src/counter.tsrx',
-			source: fixture('Counter.tsrx'),
+			filename: 'src/counter.tsui',
+			source: fixture('Counter.tsui'),
 		});
 		expect(diagnostics).toEqual([]);
 		const vectors = nativeConformance(payload!, CONFORMANCE_CASES[0]!.actions);
@@ -202,8 +202,8 @@ describe('native conformance vectors', () => {
 describe('native style input', () => {
 	it('hands Dragon the counter tree, its first texts and the scoped CSS the compiler wrote', async () => {
 		const build = await compileNativeComponent({
-			filename: 'src/counter.tsrx',
-			source: fixture('Counter.tsrx'),
+			filename: 'src/counter.tsui',
+			source: fixture('Counter.tsui'),
 		});
 		const input = nativeStyleInput(build.payload!, build.styles);
 		expect(input.nodes.filter((node) => node.kind === 'text')).toEqual([
@@ -227,8 +227,8 @@ describe('imported components', () => {
 			return { filename, source: readFileSync(filename, 'utf8') };
 		};
 		const build = await compileNativeComponent({
-			filename: join(import.meta.dirname, 'fixtures', 'Basket.tsrx'),
-			source: fixture('Basket.tsrx'),
+			filename: join(import.meta.dirname, 'fixtures', 'Basket.tsui'),
+			source: fixture('Basket.tsui'),
 			readModule: read,
 		});
 		expect(build.diagnostics).toEqual([]);
@@ -242,8 +242,8 @@ describe('imported components', () => {
 
 	it('refuses an imported component when the build cannot read its module', async () => {
 		const build = await compileNativeComponent({
-			filename: 'src/Basket.tsrx',
-			source: fixture('Basket.tsrx'),
+			filename: 'src/Basket.tsui',
+			source: fixture('Basket.tsui'),
 		});
 		expect(build.payload).toBeNull();
 		expect(build.diagnostics.map((d) => d.message)).toContain(
@@ -254,7 +254,7 @@ describe('imported components', () => {
 
 describe('@else if chains and @switch', () => {
 	const arms = async (source: string, clicks: number) => {
-		const build = await compileNativeComponent({ filename: 'src/Pick.tsrx', source });
+		const build = await compileNativeComponent({ filename: 'src/Pick.tsui', source });
 		expect(build.diagnostics).toEqual([]);
 		const runtime = createNativeRuntime(build.payload!);
 		const shown = [
@@ -321,7 +321,7 @@ export function Pick() @{
 describe('state inside child components', () => {
 	it('gives each instance its own cells', async () => {
 		const build = await compileNativeComponent({
-			filename: 'src/Panels.tsrx',
+			filename: 'src/Panels.tsui',
 			source: `import { state } from '@markless/core';
 function Panel({ title }) @{
 	let open = state(false);
@@ -351,7 +351,7 @@ export function Panels() @{
 describe('several expressions in one text run', () => {
 	it('builds each part, as the web joins them', async () => {
 		const build = await compileNativeComponent({
-			filename: 'src/Joined.tsrx',
+			filename: 'src/Joined.tsui',
 			source: `import { state } from '@markless/core';
 function Panel({ title }) @{
 	let open = state(false);
@@ -372,7 +372,7 @@ export function Page() @{
 describe('computed values', () => {
 	it('inlines a sync computed wherever it is read, a computed of a computed included', async () => {
 		const build = await compileNativeComponent({
-			filename: 'src/Cart.tsrx',
+			filename: 'src/Cart.tsui',
 			source: `import { computed, state } from '@markless/core';
 export function Cart() @{
 	let items = state(1);
@@ -396,7 +396,7 @@ export function Cart() @{
 
 	it('refuses an async computed by name', async () => {
 		const build = await compileNativeComponent({
-			filename: 'src/Late.tsrx',
+			filename: 'src/Late.tsui',
 			source: `import { computed, state } from '@markless/core';
 export function Late() @{
 	let n = state(1);

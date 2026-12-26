@@ -6,7 +6,7 @@ import { marklessBoundSymbolId } from '../src/fns/bound-symbol.ts';
 // component that composes it; the outer edge must not rebind the composer's own.
 test('an intermediate edge rebinds the nested child claim without claiming the composer own symbol of the same id', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Child.tsrx',
+		filename: 'src/Child.tsui',
 		source: `export function Child({ label, onTrace }) @{
 		<button onClick={() => onTrace(label)}>{label}</button>
 	}`,
@@ -16,9 +16,9 @@ test('an intermediate edge rebinds the nested child claim without claiming the c
 		(symbol) => symbol.kind === 'event-handler',
 	)!;
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-	import { Child } from './Child.tsrx';
+	import { Child } from './Child.tsui';
 	function Middle({ label, onPick }) @{
 		let count = state(0);
 		<section>
@@ -90,7 +90,7 @@ test('a claim the child forwards from its own child still rebinds through the ed
 		<button type="button" onClick={() => onSelect(name)}>{name}</button>
 	}`;
 	const song = await compileTsrxModule({
-		filename: 'src/Song.tsrx',
+		filename: 'src/Song.tsui',
 		source: songSource,
 		symbols: [],
 	});
@@ -105,8 +105,8 @@ test('a claim the child forwards from its own child still rebinds through the ed
 		captureSymbol: songHandler,
 	};
 	const library = await compileTsrxModule({
-		filename: 'src/Library.tsrx',
-		source: `import { Song } from './Song.tsrx';
+		filename: 'src/Library.tsui',
+		source: `import { Song } from './Song.tsui';
 	export function Library({ name, onPick }) @{
 		<section><Song name={name} onSelect={onPick} /></section>
 	}`,
@@ -119,9 +119,9 @@ test('a claim the child forwards from its own child still rebinds through the ed
 		(row) => row.loaderSymbolId === songInput.id,
 	)!;
 	const app = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `import { state } from '@markless/core';
-	import { Library } from './Library.tsrx';
+	import { Library } from './Library.tsui';
 	function Lead() @{
 		<h1>Songs</h1>
 	}

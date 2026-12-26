@@ -154,6 +154,8 @@ export function planInstall(input: {
 	 * standalone default.
 	 */
 	readonly workspace?: boolean;
+	/** The npm that runs the CLI, as `npmVersion` reads it. */
+	readonly npm?: string | undefined;
 }): InstallPlan {
 	const enclosing = input.enclosing;
 	const plain = {
@@ -166,17 +168,21 @@ export function planInstall(input: {
 	} as const satisfies InstallPlan;
 
 	if (!enclosing) return plain;
+	const inWorkspace =
+		input.manager === 'npm' && input.npm !== undefined && crashesInWorkspace(input.npm)
+			? { ...plain, ...FIXED_NPM_INSTALL, note: fixedNpmNote(input.npm) }
+			: plain;
 
 	if (joinsWorkspace({ enclosing, workspace: input.workspace })) {
 		// The app is a member of the workspace now, so the workspace root is the
 		// only directory whose install resolves it.
-		return { ...plain, runIn: 'workspace-root' };
+		return { ...inWorkspace, runIn: 'workspace-root' };
 	}
 
 	if (enclosing.isMember) {
 		// Silent by default: walking up and installing at the host root is the
 		// correct, expected behavior for a directory the host already declares.
-		if (input.workspace !== false) return plain;
+		if (input.workspace !== false) return inWorkspace;
 
 		// The user overrode that. Three managers have no way at all to install a
 		// declared member on its own, so the honest answer is to install nothing
@@ -199,6 +205,31 @@ export function planInstall(input: {
 		prepareFiles: standaloneFiles(enclosing.flavor),
 		note: standaloneNote(enclosing, input.target, input.workspace === undefined),
 	};
+}
+
+/** The version in npm's user agent, such as `npm/10.9.4 node/v22.22.0`; undefined when another manager runs the CLI. */
+export function npmVersion(userAgent: string | undefined): string | undefined {
+	return userAgent?.startsWith('npm/') ? userAgent.slice('npm/'.length).split(' ')[0] : undefined;
+}
+
+// npm before 11.6 stops on Vite+'s peers wherever the app's own overrides do not apply, and will not be fixed in npm 10:
+// https://github.com/npm/cli/issues/9787. It installs from a lockfile a later npm wrote.
+function crashesInWorkspace(npm: string): boolean {
+	const [major = 0, minor = 0] = npm.split('.').map(Number);
+	return major < 11 || (major === 11 && minor < 6);
+}
+
+const FIXED_NPM_INSTALL = {
+	command: 'npx',
+	args: ['--yes', 'npm@11.21.3', 'install'],
+} as const;
+
+function fixedNpmNote(npm: string): string {
+	return (
+		`npm ${npm} stops with an error on the first install of Vite+ in a workspace; npm 11.6 fixed that. ` +
+		`So this first install runs with npm 11: npx npm@11.21.3 install. ` +
+		`npm ${npm} works after it, as long as you keep package-lock.json.\n`
+	);
 }
 
 /**

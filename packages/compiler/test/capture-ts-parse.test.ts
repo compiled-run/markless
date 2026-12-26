@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
 import { CAPTURE_OPAQUE_PROP_CODE } from '../src/passes/capture-analysis.ts';
 
-// Handler sources are TypeScript, not JavaScript: a `.tsrx` author writes
+// Handler sources are TypeScript, not JavaScript: a `.tsui` author writes
 // parameter annotations and `as` casts inside an event handler, and the
 // compiler inlines shared methods that carry their own annotations. Capture
 // analysis parses those sources to decide whether an absent callback prop is
@@ -30,7 +30,7 @@ const handlerSlots = (result: Awaited<ReturnType<typeof compile>>) =>
 
 test('an optional absent-prop call beside a typed parameter is not reported opaque', async () => {
 	const result = await compile(
-		'src/TypedParameter.tsrx',
+		'src/TypedParameter.tsui',
 		`
 function Child({ onChange }) @{
 	<button onClick={() => {
@@ -53,7 +53,7 @@ export function App() @{
 
 test('an optional absent-prop call beside an `as` cast is not reported opaque', async () => {
 	const result = await compile(
-		'src/AsCast.tsrx',
+		'src/AsCast.tsui',
 		`
 function Child({ onInput }) @{
 	<input onInput={(event) => onInput?.((event.target as HTMLInputElement).value)} />
@@ -73,7 +73,7 @@ export function App() @{
 
 test('an annotated handler parameter does not make an optional absent-prop call opaque', async () => {
 	const result = await compile(
-		'src/AnnotatedHandlerParameter.tsrx',
+		'src/AnnotatedHandlerParameter.tsui',
 		`
 function Child({ onSelect }) @{
 	<button onClick={(event: MouseEvent) => onSelect?.(event)}>go</button>
@@ -93,7 +93,7 @@ export function App() @{
 
 test('a genuinely unconditional absent-prop call stays fail-closed beside TypeScript syntax', async () => {
 	const result = await compile(
-		'src/UnconditionalWithTypes.tsrx',
+		'src/UnconditionalWithTypes.tsui',
 		`
 function Child({ onChange }) @{
 	<input onInput={(event: InputEvent) => onChange((event.target as HTMLInputElement).value)} />
@@ -112,6 +112,6 @@ export function App() @{
 	const diagnostic = opaquePropDiagnostics(result)[0];
 	expect(diagnostic?.propName).toBe('onChange');
 	expect(diagnostic?.message).toContain(
-		'calls its prop "onChange" in `onChange((event.target as HTMLInputElement).value)` (src/UnconditionalWithTypes.tsrx:3:41) without checking',
+		'calls its prop "onChange" in `onChange((event.target as HTMLInputElement).value)` (src/UnconditionalWithTypes.tsui:3:41) without checking',
 	);
 });

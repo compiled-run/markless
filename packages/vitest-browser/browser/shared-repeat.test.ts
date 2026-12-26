@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/shared-repeat.tsrx';
+import Page from './fixtures/shared-repeat.tsui';
 
 /**
  * Defect 86. `@for (const item of box.items; key item.id)` where `box` is a

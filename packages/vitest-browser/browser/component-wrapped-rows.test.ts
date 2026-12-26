@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/component-wrapped-rows.tsrx';
-import CardPage from './fixtures/rows-in-a-card.tsrx';
+import App from './fixtures/component-wrapped-rows.tsui';
+import CardPage from './fixtures/rows-in-a-card.tsui';
 
 // A dropped row leaves from its own place, whatever the card draws around its children.
 async function dropsTheRightRow({ container }: { readonly container: ParentNode }) {

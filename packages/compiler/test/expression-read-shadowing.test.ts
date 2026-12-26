@@ -23,7 +23,7 @@ async function readSourcesFor(bodyLines: ReadonlyArray<string>): Promise<string[
 		'	<main><p>{label}</p></main>',
 		'}',
 	].join('\n')}\n`;
-	const graph = await buildSemanticGraph({ filename: 'src/Shadow.tsrx', source });
+	const graph = await buildSemanticGraph({ filename: 'src/Shadow.tsui', source });
 	expect(graph.diagnostics).toEqual([]);
 	return graph.stateReads.map((read) => read.source);
 }

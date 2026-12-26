@@ -3,9 +3,9 @@ import { commands } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { deferred, poll, shows } from '../back-revalidate/support.ts';
 import { installServer, resetServer, server } from '../mutations-refresh/server.ts';
-import { CallbackJoinForm } from './callback-join-form.tsrx';
-import { JoinForm } from './join-form.tsrx';
-import { ShelfJoinForm } from './shelf-join-form.tsrx';
+import { CallbackJoinForm } from './callback-join-form.tsui';
+import { JoinForm } from './join-form.tsui';
+import { ShelfJoinForm } from './shelf-join-form.tsui';
 
 // A submit button's author-written aria-disabled, from state the handler writes before its first await, paints with the form's aria-busy.
 installServer();

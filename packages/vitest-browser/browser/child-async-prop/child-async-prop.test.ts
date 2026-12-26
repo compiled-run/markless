@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { Page } from './page.tsrx';
+import { Page } from './page.tsui';
 import { holdSearches, releaseSearches } from './search-fruit.ts';
 
 // A child declared beside its parent, whose async value and staleness check read props, behaves like the one-component form.

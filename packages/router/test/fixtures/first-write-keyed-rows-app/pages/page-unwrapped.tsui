@@ -1,0 +1,7 @@
+import Unwrapped from "../components/unwrapped.tsui";
+
+export default function Page() @{
+	<main>
+		<Unwrapped />
+	</main>
+}

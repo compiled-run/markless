@@ -1,19 +1,19 @@
 import { afterEach, expect, test } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { ChildCallsProp } from './child-calls-prop.tsrx';
-import { EarlyReturn } from './early-return.tsrx';
-import { FailingSave } from './failing-save.tsrx';
-import { NestedWrappers } from './nested-wrappers.tsrx';
-import { SubmitMark } from './submit-mark.tsrx';
-import { SyncKeyInput } from './sync-key-input.tsrx';
-import { TwoClicks } from './two-clicks.tsrx';
-import { UnrelatedWrite } from './unrelated-write.tsrx';
-import { WrapperEarlyReturn } from './wrapper-early-return.tsrx';
-import { WrapperFailingSave } from './wrapper-failing-save.tsrx';
-import { WrapperImported } from './wrapper-imported.tsrx';
-import { WrapperSameFile } from './wrapper-same-file.tsrx';
-import { WrapperSpread } from './wrapper-spread.tsrx';
+import { ChildCallsProp } from './child-calls-prop.tsui';
+import { EarlyReturn } from './early-return.tsui';
+import { FailingSave } from './failing-save.tsui';
+import { NestedWrappers } from './nested-wrappers.tsui';
+import { SubmitMark } from './submit-mark.tsui';
+import { SyncKeyInput } from './sync-key-input.tsui';
+import { TwoClicks } from './two-clicks.tsui';
+import { UnrelatedWrite } from './unrelated-write.tsui';
+import { WrapperEarlyReturn } from './wrapper-early-return.tsui';
+import { WrapperFailingSave } from './wrapper-failing-save.tsui';
+import { WrapperImported } from './wrapper-imported.tsui';
+import { WrapperSameFile } from './wrapper-same-file.tsui';
+import { WrapperSpread } from './wrapper-spread.tsui';
 
 // A handler that writes an async value's key input marks it busy from its start until the refresh lands or fails, or at once if it never writes.
 afterEach(() => cleanup());

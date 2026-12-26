@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // An @if holding a component, nested in a plain @if in a @try arm: the handler beside it is the boundary's to wire.
 test('a handler in the other arm of a nested @if that holds a component keeps its record', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Gallery.tsrx',
+		filename: 'src/Gallery.tsui',
 		symbols: [],
 		source: `
 import { computed, state } from '@markless/core';

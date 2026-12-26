@@ -1,0 +1,56 @@
+{
+	"event": "concepts-state-hand-reverse",
+	"range": [
+		250,
+		450
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Cards fanned back out: a real deck fanned open, about 330 ms, played from when the cards meet in the middle (170 ms after the press) until the fan opens out",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"casino/card-fan-1.ogg@160+330",
+						"casino/card-fan-2.ogg@860+330",
+						"casino/card-fan-1.ogg@180+310"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 150
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								0.6
+							],
+							[
+								250,
+								1
+							],
+							[
+								300,
+								0.6
+							],
+							[
+								330,
+								0
+							]
+						]
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 20
+			}
+		}
+	]
+}

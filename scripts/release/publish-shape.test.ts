@@ -7,15 +7,19 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, matchesGlob, relative, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import {
+	isMarklessSourceFile,
+	MARKLESS_SOURCE_ENDING_PATTERN,
+} from '../../packages/compiler/src/source-files.ts';
 import rootConfig from '../../vite.config.ts';
-import { releasePackages } from './release-packages.mjs';
+import { dependencyProblem, releasePackages } from './release-packages.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
 // Derived, never restated. This file used to carry an eight-name literal — the
 // third copy of the release set — and a copy like it is exactly how
 // `verify-publish-ready.mjs --all` silently stopped covering
-// @markless/analyzer and @markless/typescript-plugin.
+// @markless/analyzer.
 const releasePackageEntries = releasePackages();
 const releasePackagesByName = new Map(releasePackageEntries.map((entry) => [entry.name, entry]));
 
@@ -70,8 +74,7 @@ function targetPaths(target: ExportTarget): string[] {
 
 /**
  * A TypeScript declaration file. `.d.cts` is the correct extension for the
- * declarations of a CommonJS entry inside a `"type": "module"` package
- * (@markless/typescript-plugin ships CJS because tsserver `require`s plugins);
+ * declarations of a CommonJS entry inside a `"type": "module"` package;
  * naming it `.d.ts` there would declare it ESM-flavoured and misresolve.
  */
 function isDeclarationTarget(path: string): boolean {
@@ -117,7 +120,7 @@ function staticImportSpecifiers(code: string): string[] {
 	return specifiers;
 }
 
-const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsrx)$/;
+const SOURCE_FILE = new RegExp(`\\.(?:[cm]?[jt]s|${MARKLESS_SOURCE_ENDING_PATTERN})$`);
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
 /** The source files that reach the tarball: src minus tests and the manifest's `!` file patterns. */
@@ -146,8 +149,8 @@ const namesPackage = (specifier: string | undefined, name: string) =>
 	specifier === name || specifier?.startsWith(`${name}/`) === true;
 
 /**
- * A shipped tsconfig.json resolves its content mapper and `.tsrx` compiler from the package, and the editor TypeScript
- * that compiler makes of each published `.tsrx` file imports from the package too, so those count as uses of a peer.
+ * A shipped tsconfig.json resolves its content mapper and `.tsui` compiler from the package, and the editor TypeScript
+ * that compiler makes of each published `.tsui` file imports from the package too, so those count as uses of a peer.
  */
 async function editorConfigUsers(
 	packageDir: string,
@@ -160,7 +163,9 @@ async function editorConfigUsers(
 	const compiler = tsconfig.tsrx?.compiler;
 	const named = [...(tsconfig.contentMappers ?? []).map((mapper) => mapper.package), compiler];
 	if (named.some((specifier) => namesPackage(specifier, peer))) return [tsconfigPath];
-	const tsrxFile = publishedSourceFiles(packageDir, manifest).find((path) => path.endsWith('.tsrx'));
+	const tsrxFile = publishedSourceFiles(packageDir, manifest).find((path) =>
+		isMarklessSourceFile(path),
+	);
 	if (!compiler || !tsrxFile) return [];
 	const editor = (await import(createRequire(tsconfigPath).resolve(compiler))) as {
 		compileToVolarMappings(source: string, filename: string): { code: string };
@@ -257,15 +262,18 @@ describe('publish manifest shape', () => {
 		test(`${packageName} workspace dependencies stay on the workspace protocol`, () => {
 			const manifest = readManifest(packageName);
 			for (const [dependency, range] of Object.entries(manifest.dependencies ?? {})) {
-				if (dependency.startsWith('@markless/')) {
-					expect(
-						range.startsWith('workspace:'),
-						`${packageName} -> ${dependency} must be workspace: so pnpm rewrites it`,
-					).toBe(true);
-				}
+				const problem = dependencyProblem(dependency, range);
+				expect(problem, `${packageName}: ${problem}`).toBeNull();
 			}
 		});
 	}
+
+	test('a package of this repo needs workspace:, one released elsewhere is pinned by version', () => {
+		expect(dependencyProblem('@markless/core', 'workspace:*')).toBeNull();
+		expect(dependencyProblem('@markless/core', '0.27.0')).toContain('workspace: protocol');
+		expect(dependencyProblem('@markless/yuku', '0.11.0')).toBeNull();
+		expect(dependencyProblem('pathe', 'link:../pathe')).toContain('would not resolve');
+	});
 
 	// The router vite plugin serves these files as APP-CONTEXT virtual entries:
 	// the consumer app's vite compiles them so import.meta.glob('/pages/**')
@@ -354,19 +362,17 @@ describe('publish manifest shape', () => {
 // Requires fresh `vp pack` output. Skipped when dist is absent or older than its package's
 // sources (CI runs `vp test` without packing; a stale local dist describes other code); the
 // prepublishOnly guard re-enforces this fail-closed at publish time.
-function fileTimes(dir: string, keep: (name: string) => boolean = () => true): number[] {
+function fileTimes(dir: string): number[] {
 	if (!existsSync(dir)) return [];
 	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
 		if (entry.name === 'node_modules') return [];
 		const path = resolve(dir, entry.name);
-		if (entry.isDirectory()) return fileTimes(path, keep);
-		return keep(entry.name) ? [statSync(path).mtimeMs] : [];
+		return entry.isDirectory() ? fileTimes(path) : [statSync(path).mtimeMs];
 	});
 }
 
 function packedDistIsFresh(packageDir: string): boolean {
-	// `vp pack` emits ESM only; a lone .cjs is build:cjs output, not a pack.
-	const dist = fileTimes(resolve(packageDir, 'dist'), (name) => !name.endsWith('.cjs'));
+	const dist = fileTimes(resolve(packageDir, 'dist'));
 	if (dist.length === 0) return false;
 	const sources = [
 		...fileTimes(resolve(packageDir, 'src')),
@@ -407,8 +413,6 @@ describe('packed dist output (run `vp pack` first)', () => {
 						sourceTarget as ExportTarget,
 						target,
 					)) {
-						// CJS targets come from the package's own build:cjs script (prepublishOnly), not from `vp pack`.
-						if (path.endsWith('.cjs')) continue;
 						expect(
 							existsSync(resolve(entry.packageDir, path)),
 							`${packageName} ${subpath} -> ${path} missing from dist`,
@@ -479,7 +483,7 @@ describe('the pack config produces every published dist target', () => {
 		const pack = packConfigs.find(
 			(candidate) => resolve(candidate.cwd ?? '.') === entry.packageDir,
 		);
-		// A package built by its own script (@markless/typescript-plugin ships CJS) has no pack entry.
+		// A release package with no pack entry ships its dist from its own build script.
 		if (pack === undefined) continue;
 		test(`${entry.name} builds or copies every published dist target`, () => {
 			const produced = new Set<string>();
@@ -498,9 +502,7 @@ describe('the pack config produces every published dist target', () => {
 				manifest.publishConfig?.types ?? '',
 			];
 			for (const path of published) {
-				// CJS targets come from a package's own build:cjs script, not from `vp pack`.
-				const packBuilt = /\.js$|\.d\.ts$/.test(path);
-				if (!path.startsWith('./dist/') || path.includes('*') || !packBuilt) continue;
+				if (!path.startsWith('./dist/') || path.includes('*')) continue;
 				expect(
 					produced,
 					`${entry.name} publishes ${path}, which no pack step writes`,

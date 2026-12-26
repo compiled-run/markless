@@ -1,7 +1,7 @@
 import { render, renderCsrIslands, renderSSR, renderSSRIslands } from '@markless/vitest-browser';
 import { page } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import NodeLockToggle from './scenarios/node-lock-toggle.tsrx';
+import NodeLockToggle from './scenarios/node-lock-toggle.tsui';
 
 function el<T extends Element = HTMLElement>(locator: { element(): Element | null }) {
 	const found = locator.element();

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ImportedPage from './fpc-imported-page.tsrx';
-import Page from './fpc-page.tsrx';
-import StatePage from './fpc-state-page.tsrx';
+import ImportedPage from './fpc-imported-page.tsui';
+import Page from './fpc-page.tsui';
+import StatePage from './fpc-state-page.tsui';
 
 afterEach(cleanup);
 

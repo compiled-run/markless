@@ -75,7 +75,7 @@ test('a text beside the window buttons is a Mac look, and the other columns read
 });
 
 test('a Mac build asked for a hidden title bar carries it in the app payload; others carry none', async () => {
-	const pages = [{ page: 'pages/index.tsrx', filename: 'src/pages/index.tsrx', source: 'export default function Home() @{\n\t<h1>Threads</h1>\n}' }];
+	const pages = [{ page: 'pages/index.tsui', filename: 'src/pages/index.tsui', source: 'export default function Home() @{\n\t<h1>Threads</h1>\n}' }];
 	expect((await compileNativeApp({ pages, target: 'ios', titlebar: 'hiddenInset' })).payload).toMatchObject({ titlebar: 'hiddenInset' });
 	expect((await compileNativeApp({ pages, target: 'ios' })).payload).not.toHaveProperty('titlebar');
 });

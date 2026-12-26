@@ -1,6 +1,6 @@
 import type { PackageManager } from './index.ts';
 
-const SETUP = 'node -e "import(\'@tsrx/oxc/compat\').then((oxc) => oxc.setupCompatibility())"';
+const SETUP = 'node -e "import(\'@markless/oxc/compat\').then((oxc) => oxc.setupCompatibility())"';
 
 type Manifest = {
 	scripts: Record<string, string>;
@@ -10,10 +10,10 @@ type Manifest = {
 	resolutions?: Record<string, string>;
 };
 
-/** Vite+ runs whatever is installed as `oxlint` and `oxfmt`, so an app that lints .tsrx installs `@tsrx/oxc` under both names. */
+/** Vite+ runs whatever is installed as `oxlint` and `oxfmt`, so an app that lints .tsui installs `@markless/oxc` under both names. */
 export function tsrxLinters(manifest: string): Record<string, string> {
 	const { devDependencies } = JSON.parse(manifest) as Manifest;
-	const alias = `npm:@tsrx/oxc@${devDependencies['@tsrx/oxc']}`;
+	const alias = `npm:@markless/oxc@${devDependencies['@markless/oxc']}`;
 	return { oxfmt: alias, oxlint: alias };
 }
 

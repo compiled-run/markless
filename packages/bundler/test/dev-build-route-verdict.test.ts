@@ -20,13 +20,13 @@ beforeAll(async () => {
 	await mkdir(join(root, 'components'), { recursive: true });
 	await writeFile(join(root, 'index.html'), '<html><head></head><body></body></html>');
 	await writeFile(
-		join(root, 'components/notice.tsrx'),
+		join(root, 'components/notice.tsui'),
 		"export default function Notice({ message }: { readonly message: string }) @{\n\t<p hidden={message === ''}>{message}</p>\n}\n",
 	);
-	page = join(root, 'pages/index.tsrx');
+	page = join(root, 'pages/index.tsui');
 	await writeFile(
 		page,
-		"import Notice from '../components/notice.tsrx';\n\n" +
+		"import Notice from '../components/notice.tsui';\n\n" +
 			"export default function Home({ http }: { readonly http: { readonly request: Request } }) @{\n\tconst message = http.request.headers.get('x-refused') ?? '';\n\n\t<main>\n\t\t<Notice message={message} />\n\t</main>\n}\n",
 	);
 });
@@ -84,7 +84,7 @@ const codeOf = (error: unknown) => {
 	);
 };
 
-async function devVerdict(file = '/pages/index.tsrx', also: string[] = []): Promise<string> {
+async function devVerdict(file = '/pages/index.tsui', also: string[] = []): Promise<string> {
 	const warned = new Set<string>();
 	const server = await createServer({
 		configFile: false,

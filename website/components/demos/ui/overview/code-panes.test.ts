@@ -10,7 +10,7 @@ function shown(source: string): string {
 }
 
 const SOURCES = {
-	editAddress: [{ name: 'edit-address.tsrx', code: shown(here('./edit-address.tsrx')) }],
+	editAddress: [{ name: 'edit-address.tsui', code: shown(here('./edit-address.tsui')) }],
 };
 
 // A cold shiki start takes 2 to 3.3 s on an M-series Mac and passed 5 s on CI's runner.
@@ -22,7 +22,7 @@ describe('ui overview preview code bands', { timeout: 20_000 }, () => {
 			blocks.push(`export const ${name}: readonly PreviewFile[] = ${JSON.stringify(panes)};`);
 		}
 		const module = `// Written by code-panes.test.ts from the demo files beside it. Run \`vp test -u\` to refresh.
-import type { PreviewFile } from '../../../docs/preview-card.tsrx';
+import type { PreviewFile } from '../../../docs/preview-card.tsui';
 
 ${blocks.join('\n\n')}
 `;

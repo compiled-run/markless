@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { compileTsrxModule } from '../src/index.ts';
+import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts';
 import { linkedRenderDataBoundarySymbols } from '../src/passes/link/interface-link.ts';
 import { UNLINKED_RENDER } from './support/unlinked-render.ts';
 
@@ -21,7 +21,7 @@ export function App() @{
 }
 `;
 
-async function compilePage(source: string, filename = 'src/PagePanel.tsrx') {
+async function compilePage(source: string, filename = 'src/PagePanel.tsui') {
 	return compileTsrxModule({ filename, source, symbols: [] });
 }
 
@@ -158,15 +158,15 @@ export function Counter({ label }) @{
 
 async function compileHost(props: string) {
 	const child = await compileTsrxModule({
-		filename: 'src/Counter.tsrx',
+		filename: 'src/Counter.tsui',
 		source: IMPORTED_COUNTER,
 		symbols: [],
 	});
 	return compileTsrxModule({
-		filename: 'src/Host.tsrx',
+		filename: 'src/Host.tsui',
 		source: `
 import { state } from '@markless/core';
-import { Counter } from './Counter.tsrx';
+import { Counter } from './Counter.tsui';
 
 export function App() @{
 	let armed = state(false);
@@ -179,7 +179,7 @@ export function App() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './Counter.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Counter.tsui': child.moduleGraphInterface },
 	});
 }
 
@@ -249,14 +249,14 @@ for (const [shape, childSource, names, arm, runs, widget] of [
 	['a stateful frame holding page markup', FRAME, 'Frame', '<Frame><p>{label}</p></Frame>', 'Frame', false],
 ] as const)
 	test(`an imported child given children escalates: ${shape}`, async () => {
-		const child = await compileTsrxModule({ filename: 'src/Parts.tsrx', source: childSource, symbols: [] });
+		const child = await compileTsrxModule({ filename: 'src/Parts.tsui', source: childSource, symbols: [] });
 		const compileWith = (unlinked: string) =>
 			compileTsrxModule({
-				filename: 'src/PartsHost.tsrx',
+				filename: 'src/PartsHost.tsui',
 				source:
 					`
 import { state } from '@markless/core';
-import { ${names} } from './Parts.tsrx';
+import { ${names} } from './Parts.tsui';
 
 export function App() @{
 	let label = state('note');
@@ -269,14 +269,14 @@ export function App() @{
 }
 ` + unlinked,
 				symbols: [],
-				importedModuleInterfaces: { './Parts.tsrx': child.moduleGraphInterface },
+				importedModuleInterfaces: { './Parts.tsui': child.moduleGraphInterface },
 			});
 		const result = await compileWith('');
 		expect(result.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
 		// Only an arm that can root a widget files one, so a page without such an @if downloads nothing for it.
 		const escalation = linkedRenderDataBoundarySymbols({
 			...linkInput(result),
-			link: { importedModuleInterfaces: { './Parts.tsrx': child.moduleGraphInterface } },
+			link: { importedModuleInterfaces: { './Parts.tsui': child.moduleGraphInterface } },
 			branchExportName: (index: number) => `branchUpdate${String(index)}`,
 		} as never).find((symbol) => symbol.manifest.kind === 'branch-update');
 		expect(result.symbolModules.armEscalationCandidates?.[0]?.rootsWidgets === true).toBe(widget);
@@ -311,15 +311,15 @@ export function Scene({ seed }) @{
 // No state and no handler: the child publishes markup, but what it shows moves with the caller's value.
 test('an imported child showing a value derived from a changing prop escalates', async () => {
 	const child = await compileTsrxModule({
-		filename: 'src/Scene.tsrx',
+		filename: 'src/Scene.tsui',
 		source: IMPORTED_SCENE,
 		symbols: [],
 	});
 	const result = await compileTsrxModule({
-		filename: 'src/SceneHost.tsrx',
+		filename: 'src/SceneHost.tsui',
 		source: `
 import { state } from '@markless/core';
-import { Scene } from './Scene.tsrx';
+import { Scene } from './Scene.tsui';
 
 export function App() @{
 	let view = state('none');
@@ -336,7 +336,7 @@ export function App() @{
 }
 `,
 		symbols: [],
-		importedModuleInterfaces: { './Scene.tsrx': child.moduleGraphInterface },
+		importedModuleInterfaces: { './Scene.tsui': child.moduleGraphInterface },
 	});
 	expect(result.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
 	expect(
@@ -378,23 +378,12 @@ export function Finder() @{
 }
 `;
 
-test('an @if holding a @try block escalates and says the @try block renders in the browser', async () => {
-	const compiled = await compilePage(ASYNC_LIST_IN_IF, 'src/Finder.tsrx');
+test('an @if holding a @try block escalates, with no warning: the value it waits on lives outside it', async () => {
+	const compiled = await compilePage(ASYNC_LIST_IN_IF, 'src/Finder.tsui');
 	const candidates = compiled.symbolModules.armEscalationCandidates ?? [];
 	expect(candidates).toHaveLength(1);
-	const warning = compiled.symbolModules.diagnostics.find(
-		(candidate) => candidate.code === 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER',
-	);
-	expect(warning).toMatchObject({ severity: 'warning' });
-	expect(warning?.message).toBe(
-		"when shown changes, the browser renders this @if's content by running the @try block it holds, instead of rebuilding it from compiled markup. Each time the content appears, the @try block it holds starts fresh: anything it kept from the last time it was shown is gone.",
-	);
-	expect(
-		compiled.symbolModules.diagnostics.find(
-			(candidate) => candidate.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
-		),
-	).toBeUndefined();
-	const unlinked = await compilePage(ASYNC_LIST_IN_IF + UNLINKED_RENDER, 'src/Finder.tsrx');
+	expect(compiled.symbolModules.diagnostics).toEqual([]);
+	const unlinked = await compilePage(ASYNC_LIST_IN_IF + UNLINKED_RENDER, 'src/Finder.tsui');
 	expect(
 		unlinked.symbolModules.diagnostics.find(
 			(candidate) => candidate.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
@@ -407,6 +396,24 @@ test('an @if holding a @try block escalates and says the @try block renders in t
 	expect(
 		symbols.find((symbol) => symbol.manifest.kind === 'branch-update')?.branchSiteId,
 	).toBe(candidates[0]?.branchSiteId);
+});
+
+const PRESSES_IN_TRY = ASYNC_LIST_IN_IF.replace('<li>{hit.title}</li>', '<li><Presses /></li>');
+
+test('a component inside the @try block of an @if keeps the warning, at the @if, and markless-allow quiets it', async () => {
+	const warnings = async (source: string) =>
+		(await compilePage(source + PRESSES, 'src/Finder.tsui')).symbolModules.diagnostics.filter(
+			(candidate) => candidate.code === 'MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER',
+		);
+	const [warning, ...others] = await warnings(PRESSES_IN_TRY);
+	expect(others).toEqual([]);
+	expect(warning?.primarySpan?.start).toBe(PRESSES_IN_TRY.indexOf('@if (shown)'));
+	const allowed = PRESSES_IN_TRY.replace(
+		'@if (shown)',
+		'// markless-allow MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER: each search starts over\n\t\t@if (shown)',
+	);
+	const compiled = await compilePage(allowed + PRESSES, 'src/Finder.tsui');
+	expect(collectTsrxModuleDiagnostics(compiled)).toEqual([expect.objectContaining({ suppressed: true })]);
 });
 
 const CHECKED_ROWS_IN_IF = `
@@ -461,13 +468,14 @@ function Presses() @{
 `;
 const RESET = '<button type="button" onClick={() => picks = []}>Reset</button>';
 const COMPONENT_IN_NESTED_IF = NESTED_IF_IN_IF.replace(RESET, '<Presses />') + PRESSES;
+const COMPONENT_BESIDE_ROWS = CHECKED_ROWS_IN_IF.replace('</menu>', '<Presses /></menu>') + PRESSES;
 const COMPONENT_BESIDE_NESTED_IF = NESTED_IF_IN_IF.replace('</fieldset>', '<Presses /></fieldset>') + PRESSES;
 
 for (const [shape, source, filename, test_, runs, refusal] of [
 	[
-		'rows whose attribute reads state from outside the row',
-		CHECKED_ROWS_IN_IF,
-		'src/ThemeMenu.tsrx',
+		'rows whose attribute reads state from outside the row, beside a component',
+		COMPONENT_BESIDE_ROWS,
+		'src/ThemeMenu.tsui',
 		'open',
 		'the @for block it holds',
 		'a repeated row inside it holds an attribute binding',
@@ -475,7 +483,7 @@ for (const [shape, source, filename, test_, runs, refusal] of [
 	[
 		'a nested @if beside a component',
 		COMPONENT_BESIDE_NESTED_IF,
-		'src/Filters.tsrx',
+		'src/Filters.tsui',
 		'visible',
 		'the @if it holds',
 		'it holds a branch binding',
@@ -520,15 +528,21 @@ const SHAPES_IN_NESTED_IF = {
 
 for (const [shape, content] of Object.entries(SHAPES_IN_NESTED_IF))
 	test(`an @if holding a nested @if of ${shape} still escalates, with no warning: nothing in it can start fresh`, async () => {
-		const compiled = await compilePage(NESTED_IF_IN_IF.replace(RESET, content), 'src/Filters.tsrx');
+		const compiled = await compilePage(NESTED_IF_IN_IF.replace(RESET, content), 'src/Filters.tsui');
 		expect(compiled.symbolModules.armEscalationCandidates).toContainEqual(
 			expect.objectContaining({ branchSiteId: 'branch-site:0' }),
 		);
 		expect(compiled.symbolModules.diagnostics).toEqual([]);
 	});
 
+test('an @if holding rows that read state from outside the row still escalates, with no warning', async () => {
+	const compiled = await compilePage(CHECKED_ROWS_IN_IF, 'src/ThemeMenu.tsui');
+	expect(compiled.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
+	expect(compiled.symbolModules.diagnostics).toEqual([]);
+});
+
 test('a component inside a nested @if keeps the warning on both', async () => {
-	const compiled = await compilePage(COMPONENT_IN_NESTED_IF, 'src/Filters.tsrx');
+	const compiled = await compilePage(COMPONENT_IN_NESTED_IF, 'src/Filters.tsui');
 	expect(
 		compiled.symbolModules.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.source]).sort(),
 	).toEqual([
@@ -570,7 +584,7 @@ export default function Page() @{
 
 // An arm rendered two components below the page names its values through every edge prefix on the way down.
 test('a linked render loads a same-file symbol through nested component edge prefixes', async () => {
-	const compiled = await compilePage(NESTED_ARM_DERIVE, 'src/NestedArm.tsrx');
+	const compiled = await compilePage(NESTED_ARM_DERIVE, 'src/NestedArm.tsui');
 	const symbols = linkedRenderDataBoundarySymbols({
 		...linkInput(compiled),
 		branchExportName: (index: number) => `branchUpdate${String(index)}`,

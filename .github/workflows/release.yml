@@ -291,8 +291,8 @@ jobs:
                   gh run watch "$run_id" --interval 30 >/dev/null
                   echo "CI run ${run_id} ended $(gh run view "$run_id" --json conclusion --jq .conclusion); the next step decides on the checks main requires"
 
-            # The same checks main's ruleset requires for any merge: a job outside them (the npm-installing
-            # package-manager-matrix timed out on the 0.9.0 release commit) does not block a release either.
+            # The same checks main's ruleset requires for any merge: a job outside them (benchmark-guard)
+            # does not block a release either.
             - name: Require every check main's protection names on the release commit
               if: inputs.mode == 'cut' && steps.cut.outputs.resumed != 'true' && steps.inherit.outputs.inherited != 'true'
               env:

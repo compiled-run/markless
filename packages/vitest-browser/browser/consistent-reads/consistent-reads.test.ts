@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import ConsistentReads from './consistent-reads-page.tsrx';
-import PropUses from './prop-uses-page.tsrx';
+import ConsistentReads from './consistent-reads-page.tsui';
+import PropUses from './prop-uses-page.tsui';
 
 afterEach(cleanup);
 

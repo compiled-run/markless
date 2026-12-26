@@ -242,6 +242,14 @@ jobs:
                   if-no-files-found: warn
                   retention-days: 14
 
+            # After the upload, so the report still gets this job's results.
+            - name: Fail this job on a regression in its own routes
+              env:
+                  SUITE: ${{ matrix.suite }}
+                  SHARD: ${{ matrix.shard }}
+                  LANE: ${{ needs.plan.outputs.lane }}
+              run: node ecosystem-ci/ecosystem-ci.ts compare "$SUITE" --results results --lane "$LANE" --shard "$SHARD"
+
     report:
         needs: [plan, build, suites]
         if: always() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true'

@@ -10,7 +10,7 @@
 				"initial": 0
 			},
 			{
-				"id": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+				"id": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 				"name": "popover.open",
 				"initial": false,
 				"styled": true
@@ -73,13 +73,13 @@
 				"element": "div",
 				"parent": "h0",
 				"attributes": {
-					"class": "mk-dgm7dr"
+					"class": "mk-13snw4z"
 				},
 				"bindings": [
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+							"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 						}
 					},
 					{
@@ -87,7 +87,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"right": {
 								"literal": true
@@ -102,7 +102,7 @@
 				"element": "button",
 				"parent": "component-edge:0/h0",
 				"attributes": {
-					"class": "mk-3in9ip",
+					"class": "mk-p33p9p",
 					"type": "button",
 					"aria-haspopup": "dialog"
 				},
@@ -111,7 +111,7 @@
 						"attribute": "aria-expanded",
 						"value": {
 							"if": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"whenTrue": {
 								"literal": "true"
@@ -124,7 +124,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+							"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 						}
 					},
 					{
@@ -132,7 +132,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"right": {
 								"literal": true
@@ -163,7 +163,7 @@
 				"element": "div",
 				"parent": "component-edge:0/h0",
 				"attributes": {
-					"class": "mk-asul8p",
+					"class": "mk-cholul",
 					"role": "dialog",
 					"overlay": ""
 				},
@@ -173,7 +173,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"right": {
 								"literal": true
@@ -183,7 +183,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+							"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 						}
 					},
 					{
@@ -191,7 +191,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"right": {
 								"literal": true
@@ -295,7 +295,7 @@
 						"value": {
 							"binary": "!==",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"right": {
 								"literal": true
@@ -307,7 +307,7 @@
 						"test": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"right": {
 								"cell": "handler:component-edge:1/event:0/kept:0"
@@ -317,7 +317,7 @@
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 								"value": {
 									"cell": "handler:component-edge:1/event:0/kept:0"
 								}
@@ -388,7 +388,7 @@
 								"test": {
 									"binary": "===",
 									"left": {
-										"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+										"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 									},
 									"right": {
 										"literal": false
@@ -398,7 +398,7 @@
 								"whenFalse": [
 									{
 										"op": "assign",
-										"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+										"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 										"value": {
 											"literal": false
 										}
@@ -462,7 +462,7 @@
 						"test": {
 							"binary": "===",
 							"left": {
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open"
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open"
 							},
 							"right": {
 								"literal": false
@@ -472,7 +472,7 @@
 						"whenFalse": [
 							{
 								"op": "assign",
-								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+								"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 								"value": {
 									"literal": false
 								}
@@ -507,7 +507,7 @@
 						"h2:text0"
 					]
 				},
-				"component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open": {
+				"component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open": {
 					"nodes": [
 						"component-edge:0/h0",
 						"component-edge:1/h1",
@@ -610,7 +610,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": true
 				},
 				{
@@ -696,7 +696,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": false
 				},
 				{
@@ -775,7 +775,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": true
 				},
 				{
@@ -861,7 +861,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": false
 				},
 				{
@@ -933,7 +933,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": true
 				},
 				{
@@ -1006,7 +1006,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": false
 				},
 				{
@@ -1078,7 +1078,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": true
 				},
 				{
@@ -1150,7 +1150,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsrx#popoverState/state:popover.open",
+					"cell": "component-edge:0/shared:packages/headless/components/src/popover/popover.tsui#popoverState/state:popover.open",
 					"value": false
 				},
 				{

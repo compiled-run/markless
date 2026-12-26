@@ -1,9 +1,18 @@
-import { findAll, type AnalyzedModule } from '@markless/compiler';
+import type { AnalyzedModule } from '@markless/compiler';
+import {
+	walk,
+	type AliasMap,
+	type Identifier,
+	type MemberExpression,
+	type Node,
+	type Program,
+	type Span,
+} from '@markless/yuku/yuku';
+import { is, isIdentifierName } from '@markless/yuku/yuku/utils';
+import { isWriteTarget } from '../write-target.ts';
 
-type Ast = { readonly type: string; readonly start: number; readonly end: number } & Record<
-	string,
-	unknown
->;
+type Statement = Program['body'][number];
+export type FunctionNode = AliasMap['Function'];
 type Binding = NonNullable<ReturnType<AnalyzedModule['bindingOf']>>;
 type Reference = AnalyzedModule['references'][number];
 
@@ -18,20 +27,11 @@ type Scan = {
 	readonly module: AnalyzedModule;
 	readonly site: CallSite;
 	readonly constants: () => Readonly<Record<string, unknown>>;
-	readonly carried: readonly Ast[];
+	readonly carried: readonly Statement[];
 };
 
-const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
-const WRAPPERS = new Set([
-	'ParenthesizedExpression',
-	'ChainExpression',
-	'TSAsExpression',
-	'TSSatisfiesExpression',
-	'TSNonNullExpression',
-	'TSTypeAssertion',
-]);
 // Places that read a value and hand nothing on.
-const READS = new Set([
+const READS: ReadonlySet<Node['type']> = new Set([
 	'BinaryExpression',
 	'TemplateLiteral',
 	'ExpressionStatement',
@@ -44,15 +44,40 @@ const READS = new Set([
 	// Importers are trusted not to change it, as they are for every imported call.
 	'ExportSpecifier',
 ]);
-const EFFECTS = [
-	'CallExpression',
-	'NewExpression',
-	'TaggedTemplateExpression',
-	'AwaitExpression',
-	'AssignmentExpression',
-	'UpdateExpression',
-	'UnaryExpression',
-] as const;
+type Effect = Extract<
+	Node,
+	{
+		type:
+			| 'CallExpression'
+			| 'NewExpression'
+			| 'TaggedTemplateExpression'
+			| 'AwaitExpression'
+			| 'AssignmentExpression'
+			| 'UpdateExpression'
+			| 'UnaryExpression';
+	}
+>;
+
+function someEffect(root: Node, matches: (node: Effect) => boolean): Effect | undefined {
+	let found: Effect | undefined;
+	walk(root, {
+		enter(node, context) {
+			switch (node.type) {
+				case 'CallExpression':
+				case 'NewExpression':
+				case 'TaggedTemplateExpression':
+				case 'AwaitExpression':
+				case 'AssignmentExpression':
+				case 'UpdateExpression':
+				case 'UnaryExpression':
+					if (!matches(node)) return;
+					found = node;
+					context.stop();
+			}
+		},
+	});
+	return found;
+}
 
 /**
  * The module the build runs for a call to a function of the same module, the way handlers are moved into their own
@@ -66,7 +91,7 @@ export function localFunctionModule(
 	site: CallSite,
 	constants: () => Readonly<Record<string, unknown>>,
 ): { readonly source: string } | { readonly refusal: string } {
-	const statements = (module.program as unknown as { body: Ast[] }).body;
+	const statements = module.program.body;
 	const first = statements.find((statement) => encloses(statement, local.offset));
 	if (!first) return { refusal: `${local.name} is not declared at the top level` };
 	const included = new Set([first]);
@@ -77,7 +102,7 @@ export function localFunctionModule(
 			named.set(binding.id, binding);
 			if (binding.import) continue;
 			const declaring = statements.find((candidate) =>
-				encloses(candidate, (binding.declarations[0] as unknown as Ast).start),
+				encloses(candidate, binding.declarations[0]!.start),
 			);
 			if (!declaring || !isConstantDeclaration(declaring))
 				return {
@@ -104,7 +129,9 @@ export function localFunctionModule(
 		return {
 			refusal: `${local.name} reads imports or globals, which code the run leaves out can change before the call runs: the module ${effect}`,
 		};
-	const imports = [...named.values()].filter((binding) => binding.import && !binding.import.typeOnly);
+	const imports = [...named.values()].filter(
+		(binding) => binding.import && !binding.import.typeOnly,
+	);
 	return {
 		source: [
 			...imports.map(importLine),
@@ -114,21 +141,20 @@ export function localFunctionModule(
 	};
 }
 
-function topLevelBindingsNamedIn(module: AnalyzedModule, statement: Ast): Binding[] {
+function topLevelBindingsNamedIn(module: AnalyzedModule, statement: Statement): Binding[] {
 	return referencesIn(module, statement).flatMap((reference) => {
 		const binding = reference.binding;
 		return binding && binding.scope.id === module.rootScope.id ? [binding] : [];
 	});
 }
 
-function referencesIn(module: AnalyzedModule, statement: Ast): Reference[] {
-	return module.references.filter((reference) => {
-		const node = reference.node as unknown as Ast;
-		return !reference.inTypePosition && node.start >= statement.start && node.end <= statement.end;
+function referencesIn(module: AnalyzedModule, statement: Statement): Reference[] {
+	return module.references.filter(({ node, inTypePosition }) => {
+		return !inTypePosition && node.start >= statement.start && node.end <= statement.end;
 	});
 }
 
-function isCarried(scan: Scan, node: Ast): boolean {
+function isCarried(scan: Scan, node: Span): boolean {
 	return scan.carried.some((statement) => encloses(statement, node.start));
 }
 
@@ -140,8 +166,9 @@ function changeOutside(
 	for (const binding of bindings) {
 		if (isPrimitive(constantOf(scan, binding))) continue;
 		for (const reference of binding.references) {
-			const node = reference.node as unknown as Ast;
-			if (reference.inTypePosition || isCarried(scan, node) || !runsBeforeCall(scan, node)) continue;
+			const { node } = reference;
+			if (reference.inTypePosition || isCarried(scan, node) || !runsBeforeCall(scan, node))
+				continue;
 			const how = howUseChanges(scan, binding, reference, new Set());
 			if (how) return { name: binding.name, how, offset: node.start };
 		}
@@ -158,17 +185,17 @@ function howUseChanges(
 ): string | null {
 	if (reference.isWrite) return 'assigns it';
 	const { module } = scan;
-	let value = outermost(module, reference.node as unknown as Ast);
-	let parent = module.parentOf(value as never) as Ast | null;
+	let value = outermost(module, reference.node);
+	let parent = module.parentOf(value);
 	if (isCallee(parent, value)) return null;
 	const path: (string | null)[] = [];
 	while (parent?.type === 'MemberExpression' && parent.object === value) {
 		path.push(memberKey(parent));
 		value = outermost(module, parent);
-		parent = module.parentOf(value as never) as Ast | null;
+		parent = module.parentOf(value);
 	}
 	if (path.length > 0 && isCallee(parent, value)) return 'calls a method on it';
-	if (path.length > 0 && isWriteTarget(module, parent, value)) return 'writes through it';
+	if (path.length > 0 && isWriteTarget(module, value)) return 'writes through it';
 	if (!handsOn(scan, value, parent, seen)) return null;
 	// A primitive read off plain data, or a function the run only calls, cannot be changed by whoever gets it.
 	if (path.length > 0 && isPrimitive(valueAt(constantOf(scan, binding), path))) return null;
@@ -176,17 +203,17 @@ function howUseChanges(
 	return 'hands it to other code';
 }
 
-function handsOn(scan: Scan, value: Ast, parent: Ast | null, seen: Set<number>): boolean {
+function handsOn(scan: Scan, value: Node, parent: Node | null, seen: Set<number>): boolean {
 	const { module } = scan;
 	if (!parent || READS.has(parent.type)) return false;
 	if (parent.type === 'UnaryExpression') return parent.operator === 'delete';
 	if (parent.type === 'ConditionalExpression') return parent.test !== value;
 	if (parent.type === 'MemberExpression') return parent.property !== value;
 	if (parent.type === 'JSXExpressionContainer')
-		return module.parentOf(parent as never)?.type === 'JSXAttribute';
+		return module.parentOf(parent)?.type === 'JSXAttribute';
 	// `const alias = value`: the alias's own uses decide.
 	if (parent.type === 'VariableDeclarator' && parent.init === value) {
-		const alias = module.bindingOf(parent.id as never);
+		const alias = parent.id.type === 'Identifier' ? module.bindingOf(parent.id) : null;
 		if (!alias) return true;
 		if (seen.has(alias.id)) return false;
 		seen.add(alias.id);
@@ -221,9 +248,8 @@ function isPrimitive(known: { readonly value: unknown } | null): boolean {
 	return !!known && (known.value === null || typeof known.value !== 'object');
 }
 
-function memberKey(member: Ast): string | null {
-	const property = member.property as Ast;
-	if (!member.computed) return property.type === 'Identifier' ? String(property.name) : null;
+function memberKey({ computed, property }: MemberExpression): string | null {
+	if (!computed) return property.type === 'Identifier' ? property.name : null;
 	return property.type === 'Literal' ? String(property.value) : null;
 }
 
@@ -231,75 +257,50 @@ function memberKey(member: Ast): string | null {
 function isOnlyCalledByRun(scan: Scan, binding: Binding): boolean {
 	if (!functionOf(scan.module, binding)) return false;
 	return binding.references.every((reference) => {
-		const node = reference.node as unknown as Ast;
+		const { node } = reference;
 		if (reference.inTypePosition || !isCarried(scan, node)) return true;
-		const parent = scan.module.parentOf(node as never) as Ast | null;
+		const parent = scan.module.parentOf(node);
 		return parent?.type === 'CallExpression' && parent.callee === node;
 	});
 }
 
 // The function a binding declares or holds in a top-level `const`; null for any other value.
-function functionOf(module: AnalyzedModule, binding: Binding): Ast | null {
+function functionOf(module: AnalyzedModule, binding: Binding): FunctionNode | null {
 	if (binding.import) return null;
 	const name = binding.declarations[0];
-	const declaration = name ? (module.parentOf(name) as Ast | null) : null;
-	if (declaration && FUNCTIONS.has(declaration.type)) return declaration;
+	const declaration = name ? module.parentOf(name) : null;
+	if (is.Function(declaration)) return declaration;
 	if (declaration?.type !== 'VariableDeclarator') return null;
-	const init = declaration.init as Ast | null;
-	return init && FUNCTIONS.has(init.type) ? init : null;
+	return is.Function(declaration.init) ? declaration.init : null;
 }
 
-function outermost(module: AnalyzedModule, node: Ast): Ast {
+function outermost(module: AnalyzedModule, node: Node): Node {
 	let current = node;
 	for (
-		let parent = module.parentOf(current as never) as Ast | null;
-		parent && WRAPPERS.has(parent.type);
-		parent = module.parentOf(current as never) as Ast | null
+		let parent = module.parentOf(current);
+		is.Wrapper(parent) || parent?.type === 'ChainExpression';
+		parent = module.parentOf(current)
 	)
 		current = parent;
 	return current;
 }
 
-function isCallee(parent: Ast | null, node: Ast): boolean {
+function isCallee(parent: Node | null, node: Node): boolean {
 	return (
 		(parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
 		parent.callee === node
 	);
 }
 
-function isWriteTarget(module: AnalyzedModule, parent: Ast | null, node: Ast): boolean {
-	switch (parent?.type) {
-		case 'AssignmentExpression':
-		case 'AssignmentPattern':
-			return parent.left === node;
-		case 'UpdateExpression':
-			return true;
-		case 'UnaryExpression':
-			return parent.operator === 'delete';
-		case 'ForInStatement':
-		case 'ForOfStatement':
-			return parent.left === node;
-		case 'ArrayPattern':
-		case 'RestElement':
-			return true;
-		case 'Property':
-			return (
-				parent.value === node && module.parentOf(parent as never)?.type === 'ObjectPattern'
-			);
-		default:
-			return false;
-	}
-}
-
 // Code inside a function may run before a call at the top level; top-level code runs in source order.
-function runsBeforeCall(scan: Scan, node: Ast): boolean {
+function runsBeforeCall(scan: Scan, node: Node): boolean {
 	return !scan.site.atLoad || insideFunction(scan.module, node) || node.start < scan.site.end;
 }
 
 /** Whether code runs later than its module's load: inside a function or an instance field. */
-export function insideFunction(module: AnalyzedModule, node: Ast): boolean {
-	for (const ancestor of module.ancestors(node as never) as Iterable<Ast>) {
-		if (FUNCTIONS.has(ancestor.type)) return true;
+export function insideFunction(module: AnalyzedModule, node: Node): boolean {
+	for (const ancestor of module.ancestors(node)) {
+		if (is.Function(ancestor)) return true;
 		if (ancestor.type === 'PropertyDefinition' && !ancestor.static) return true;
 	}
 	return false;
@@ -315,13 +316,14 @@ function readsOutsideModule(scan: Scan): boolean {
 }
 
 // Top-level code the run leaves out that can change another module or a global before the call runs.
-function loadEffect(scan: Scan, statements: readonly Ast[]): string | null {
+function loadEffect(scan: Scan, statements: readonly Statement[]): string | null {
 	const { module, site } = scan;
 	const sideEffectImport = module.imports.find((record) => record.kind === 'sideEffect');
 	if (sideEffectImport) return `imports ${sideEffectImport.specifier} for its effects`;
 	for (const statement of statements) {
 		if (isCarried(scan, statement) || declaresOnly(module, statement)) continue;
-		const effect = (findAll(statement as never, EFFECTS) as unknown as Ast[]).find(
+		const effect = someEffect(
+			statement,
 			(node) =>
 				(!site.atLoad || node.end <= site.start) &&
 				!insideMethod(module, node) &&
@@ -333,22 +335,22 @@ function loadEffect(scan: Scan, statements: readonly Ast[]): string | null {
 }
 
 // Imports and function declarations run nothing at load; a class runs only its static parts.
-function declaresOnly(module: AnalyzedModule, statement: Ast): boolean {
+function declaresOnly(module: AnalyzedModule, statement: Statement): boolean {
 	const declaration =
 		statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration'
-			? (statement.declaration as Ast | null)
+			? statement.declaration
 			: statement;
 	if (!declaration || declaration.type === 'ImportDeclaration') return true;
 	if (declaration.type === 'FunctionDeclaration') return true;
 	if (declaration.type !== 'VariableDeclaration') return false;
-	return (declaration.declarations as Ast[]).every((declarator) => {
-		const binding = module.bindingOf(declarator.id as never);
+	return declaration.declarations.every(({ id }) => {
+		const binding = id.type === 'Identifier' ? module.bindingOf(id) : null;
 		return !!binding && !!functionOf(module, binding);
 	});
 }
 
-function insideMethod(module: AnalyzedModule, node: Ast): boolean {
-	for (const ancestor of module.ancestors(node as never) as Iterable<Ast>) {
+function insideMethod(module: AnalyzedModule, node: Node): boolean {
+	for (const ancestor of module.ancestors(node)) {
 		if (ancestor.type === 'MethodDefinition') return true;
 		if (ancestor.type === 'PropertyDefinition' && !ancestor.static) return true;
 	}
@@ -356,13 +358,20 @@ function insideMethod(module: AnalyzedModule, node: Ast): boolean {
 }
 
 // Calling an import, waiting, writing an import or a global, or calling a module function whose code does any of it.
-function reachesOutside(module: AnalyzedModule, node: Ast, seen: Set<number>): boolean {
+function reachesOutside(module: AnalyzedModule, node: Effect, seen: Set<number>): boolean {
 	if (node.type === 'AwaitExpression') return true;
 	if (node.type === 'UnaryExpression' && node.operator !== 'delete') return false;
 	const called = callTarget(node);
-	const root = rootIdentifier((called ?? node.left ?? node.argument) as Ast);
+	const root = rootIdentifier(
+		called ??
+			(node.type === 'AssignmentExpression'
+				? node.left
+				: 'argument' in node
+					? node.argument
+					: null),
+	);
 	if (!root) return true;
-	const binding = module.referenceOf(root as never)?.binding ?? null;
+	const binding = module.referenceOf(root)?.binding ?? null;
 	if (!called) return !binding || !!binding.import;
 	if (!binding) return false;
 	return !!binding.import || moduleFunctionReachesOutside(module, binding, seen);
@@ -377,31 +386,32 @@ function moduleFunctionReachesOutside(
 	seen.add(binding.id);
 	const fn = functionOf(module, binding);
 	if (!fn) return true;
-	return (findAll(fn as never, EFFECTS) as unknown as Ast[]).some((node) =>
-		reachesOutside(module, node, seen),
-	);
+	return !!someEffect(fn, (node) => reachesOutside(module, node, seen));
 }
 
-function callTarget(node: Ast): unknown {
+function callTarget(node: Effect): Node | null {
 	if (node.type === 'TaggedTemplateExpression') return node.tag;
 	return node.type === 'CallExpression' || node.type === 'NewExpression' ? node.callee : null;
 }
 
-function rootIdentifier(node: Ast): Ast | null {
-	let current: Ast | undefined = node;
-	while (current && (current.type === 'MemberExpression' || WRAPPERS.has(current.type)))
-		current = (current.type === 'MemberExpression' ? current.object : current.expression) as Ast;
-	return current?.type === 'Identifier' ? current : null;
+function rootIdentifier(node: Node | null): Identifier | null {
+	let current = node;
+	for (;;) {
+		if (current?.type === 'MemberExpression') current = current.object;
+		else if (is.Wrapper(current) || current?.type === 'ChainExpression')
+			current = current.expression;
+		else return current?.type === 'Identifier' ? current : null;
+	}
 }
 
-function encloses(statement: Ast, offset: number): boolean {
+function encloses(statement: Span, offset: number): boolean {
 	return statement.start <= offset && offset < statement.end;
 }
 
-function isConstantDeclaration(statement: Ast): boolean {
+function isConstantDeclaration(statement: Statement): boolean {
 	const declaration =
 		statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration'
-			? (statement.declaration as Ast | null)
+			? statement.declaration
 			: statement;
 	if (declaration?.type === 'VariableDeclaration') return declaration.kind === 'const';
 	return declaration?.type === 'FunctionDeclaration' || declaration?.type === 'ClassDeclaration';
@@ -412,6 +422,10 @@ function importLine(binding: Binding): string {
 	const from = JSON.stringify(record.specifier);
 	if (record.kind === 'namespace') return `import * as ${binding.name} from ${from};`;
 	if (record.name === 'default') return `import ${binding.name} from ${from};`;
-	const name = record.name === binding.name ? binding.name : `${record.name} as ${binding.name}`;
+	const imported = record.name!;
+	const name =
+		imported === binding.name
+			? imported
+			: `${isIdentifierName(imported) ? imported : JSON.stringify(imported)} as ${binding.name}`;
 	return `import { ${name} } from ${from};`;
 }

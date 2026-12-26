@@ -44,7 +44,7 @@ const pieces = `export function pieces(text: string) {
 }
 `;
 
-const middle = `import Term, { Marks } from './term.tsrx';
+const middle = `import Term, { Marks } from './term.tsui';
 import { pieces } from './pieces.ts';
 
 export default function Subtitle({ text, terms }: { readonly text?: string; readonly terms?: string }) @{
@@ -69,7 +69,7 @@ export default function Subtitle({ text, terms }: { readonly text?: string; read
 }
 `;
 
-const page = `import Subtitle from './subtitle.tsrx';
+const page = `import Subtitle from './subtitle.tsui';
 
 export function App() @{
 	<main>
@@ -86,11 +86,11 @@ test("fixing a grandchild clears the middle file's error on the next server rend
 	const src = join(fixtureRoot, 'src');
 	await mkdir(src, { recursive: true });
 	await writeFile(join(fixtureRoot, 'index.html'), '<html><head></head><body></body></html>');
-	const leafFile = join(src, 'term.tsrx');
+	const leafFile = join(src, 'term.tsui');
 	await writeFile(leafFile, leaf('fragment'));
 	await writeFile(join(src, 'pieces.ts'), pieces);
-	await writeFile(join(src, 'subtitle.tsrx'), middle);
-	const entry = join(src, 'root.tsrx');
+	await writeFile(join(src, 'subtitle.tsui'), middle);
+	const entry = join(src, 'root.tsui');
 	await writeFile(entry, page);
 	vi.stubEnv('MARKLESS_PRERENDER', '1');
 	const server = await createServer({
@@ -126,5 +126,5 @@ test("fixing a grandchild clears the middle file's error on the next server rend
 	const html = await render();
 	expect(html).not.toContain('MARKLESS_CHILD_REPEAT_WITHOUT_ELEMENT');
 	expect(html).toContain('<code>c</code>');
-	await expect(server.environments.ssr.transformRequest('/src/root.tsrx')).resolves.toBeTruthy();
+	await expect(server.environments.ssr.transformRequest('/src/root.tsui')).resolves.toBeTruthy();
 });

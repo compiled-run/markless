@@ -1,4 +1,4 @@
-// A `.tsrx` that calls a sibling's state helper can only be compiled once that
+// A `.tsui` that calls a sibling's state helper can only be compiled once that
 // sibling's module graph interface is supplied, so every caller of the pipeline
 // that compiles a module in isolation links its siblings through here first.
 import { readFile } from 'node:fs/promises';
@@ -7,14 +7,9 @@ import {
 	compileTsrxModuleLinkArtifact,
 	type ModuleGraphInterfaceArtifact,
 } from '@markless/compiler';
+import { isMarklessSourceFile } from '@markless/compiler/source-files';
 import { moduleIdFor } from '../module-id.ts';
 import { isRelativeImport as isRelative, pathname } from '../virtual-ids.ts';
-
-const TSRX_MODULE = /\.tsrx$/;
-
-export function isTsrxModule(file: string): boolean {
-	return TSRX_MODULE.test(file);
-}
 
 // Resolves one of a module's own import specifiers, normally the build's
 // `this.resolve`. `undefined` means "not ours" and the specifier is imported
@@ -68,7 +63,7 @@ export function createLinkedModuleInterfaces(): LinkedModuleInterfaces {
 				(
 					await Promise.all(
 						linked.moduleImports
-							.filter((moduleImport) => isTsrxModule(moduleImport.source))
+							.filter((moduleImport) => isMarklessSourceFile(moduleImport.source))
 							.map(async (moduleImport) => {
 								const imported =
 									(await resolve(moduleImport.source, file)) ??

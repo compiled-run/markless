@@ -1,7 +1,7 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -56,7 +56,7 @@ export function move(list: HTMLElement, before: Flip.FlipState): void {
 }
 ```
 
-```tsrx title="card-list.tsrx"
+```tsui title="card-list.tsui"
 import { state } from '@markless/core';
 import { leave, measure, move } from './card-motion.ts';
 
@@ -97,6 +97,6 @@ Change state in the event handler that started the update instead.
 - `onBeforeRemove` works on the top element of a row in a keyed `@for`. Elements that leave through `@if`, `@else` or `@empty` are removed at once.
 - A change to the text inside a row does not call the list's `onBeforeUpdate` and `onAfterUpdate`. Adding, removing and moving rows does.
 - A promise from `onBeforeRemove` that never settles keeps the row on the page.
-- A plugin is registered in an imported module, as `card-motion.ts` does, not at the top of a `.tsrx` file.
+- A plugin is registered in an imported module, as `card-motion.ts` does, not at the top of a `.tsui` file.
 
 [Lists](/concepts/lists) explains keys.

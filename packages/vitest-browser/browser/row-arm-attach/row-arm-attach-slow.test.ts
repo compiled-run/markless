@@ -1,7 +1,7 @@
 // The arm opens and its attach runs however late the row component's code arrives, as on a cold runner.
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render } from '../../src/index.ts';
-import LateRowsPage from './late-rows-page.tsrx';
+import LateRowsPage from './late-rows-page.tsui';
 import { until } from './until.ts';
 
 afterEach(cleanup);

@@ -7,8 +7,8 @@ const analyze = (filename: string, source: string) =>
 	buildSemanticGraph({ filename, source, nativeFacts: NATIVE_FACT_COLLECTORS });
 
 const nativeView = async (source: string, options: NativeViewOptions = {}) =>
-	createNativeViewPayload(await analyze('src/App.tsrx', source), {
-		readSource: (file) => (file === 'src/App.tsrx' ? source : undefined),
+	createNativeViewPayload(await analyze('src/App.tsui', source), {
+		readSource: (file) => (file === 'src/App.tsui' ? source : undefined),
 		...options,
 	});
 
@@ -16,7 +16,7 @@ const nativeView = async (source: string, options: NativeViewOptions = {}) =>
 const withModules = async (source: string, files: Record<string, string>) => {
 	const graphs = new Map<string, SemanticGraphArtifact>();
 	for (const [name, text] of Object.entries(files)) graphs.set(`src/${name}`, await analyze(`src/${name}`, text));
-	return createNativeViewPayload(await analyze('src/App.tsrx', source), {
+	return createNativeViewPayload(await analyze('src/App.tsui', source), {
 		modules: { graphs, resolve: (specifier) => `src/${specifier.replace('./', '')}` },
 	});
 };
@@ -58,6 +58,21 @@ export function App() @{
 				],
 			},
 		});
+	});
+
+	it('counts the places an array pattern or an array leaves empty', async () => {
+		const { payload, diagnostics } = await nativeView(`const PLANS = ['Basic', 'Pro', 'Team'];
+const [, SECOND, , FOURTH = 'none'] = PLANS;
+const SPARSE = ['a', , 'c'];
+export function App() @{
+	<main><p>{SECOND}</p><p>{SPARSE[2]}</p><p>{SPARSE.length}</p></main>
+}`);
+		expect(diagnostics).toEqual([]);
+		expect(texts(payload)).toEqual([
+			['h1:text0', [{ expr: { literal: 'Pro' } }]],
+			['h2:text0', [{ expr: { literal: 'c' } }]],
+			['h3:text0', [{ expr: { literal: 3 } }]],
+		]);
 	});
 
 	it('follows an imported constant and a JSON default export, and indexes data by a fixed key at build time', async () => {
@@ -134,7 +149,7 @@ export function App() @{
 		expect(diagnostics).toHaveLength(1);
 		expect(diagnostics[0]).toMatchObject({
 			message: expect.stringContaining('a text expression through `PATTERN` uses a regular expression'),
-			primarySpan: { filename: 'src/App.tsrx' },
+			primarySpan: { filename: 'src/App.tsui' },
 		});
 	});
 });

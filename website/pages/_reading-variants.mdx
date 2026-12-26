@@ -1,0 +1,144 @@
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
+
+<SiteNavbar />
+<Sidebar />
+
+[← Reading a .tsui file](/start/reading-tsui)
+
+# 1. Midnight catch
+
+**1. Midnight catch** · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)
+
+## Text, attributes and handlers
+
+Something just tugged on the line. What did the cat catch?
+
+<Code bleed resultSize={40} lines={14} steps={[{ label: "Tap Reel it in. Watch the picture and the button label change.", shows: "Let it go" }, { label: "Change `state(false)` to `state(true)` to start at the end.", source: "state(true)" }]}>
+```tsui title="fishing.tsui"
+import { state } from '@markless/core';
+import './style.css';
+
+export default function Fishing() @{
+	let caught = state(false);
+
+	<button
+		class="catch"
+		aria-pressed={caught}
+		onClick={() => caught = !caught}
+	>
+		{caught ? 'Let it go' : 'Reel it in'}
+	</button>
+}
+```
+```css title="style.css"
+.catch {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.catch::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-catch.svg)
+		left center / 400% 100% no-repeat;
+}
+
+.catch[aria-pressed=true]::before {
+	background-position-x: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.catch[aria-pressed=true]::before {
+		animation: catch-play .5s steps(3);
+	}
+	@keyframes catch-play {
+		from { background-position-x: 0%; }
+		to { background-position-x: 100%; }
+	}
+}
+```
+</Code>
+
+## Instructions, one step at a time
+
+Reel in three metres at a time. The depth comes from `depths.ts`.
+
+<Code bleed resultSize={40} lines={17} steps={[{ label: "Pull three times to bring the catch to the surface.", shows: "Cast again" }, { label: "Try `state(2)` to start one tap from the end.", source: "state(2)" }]}>
+```tsui title="line.tsui"
+import { state } from '@markless/core';
+import { depths } from './depths.ts';
+import './style.css';
+
+export default function Line() @{
+	let pulls = state(0);
+	const lastStep = depths.length - 1;
+
+	<section>
+		@{
+			const depth = depths[pulls];
+			const left = depth + ' m to go';
+			const done = pulls === lastStep;
+			<button
+				class="catch-steps"
+				style={'--step:' + pulls}
+				onClick={() => {
+					pulls = done ? 0 : pulls + 1;
+				}}
+			>
+				{depth === 0 ? 'Cast again' : left}
+				<span>{done ? 'Start over' : 'Pull the line'}</span>
+			</button>
+		}
+	</section>
+}
+```
+```ts title="depths.ts"
+export const depths = [
+	9,
+	6,
+	3,
+	0,
+];
+```
+```css title="style.css"
+.catch-steps {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+	margin: 4% auto;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	background: none;
+	font: 700 1.05rem 'Shantell Sans', sans-serif;
+	cursor: pointer;
+}
+
+.catch-steps::before {
+	content: '';
+	width: 100%;
+	aspect-ratio: 320 / 216;
+	background: url(/examples/ink/reading-catch.svg)
+		left center / 400% 100% no-repeat;
+	background-position-x: calc(var(--step) * 100% / 3);
+}
+
+.catch-steps span {
+	margin-top: .3em;
+	font-size: .85em;
+	font-weight: 500;
+}
+```
+</Code>
+
+**1. Midnight catch** · [2. One more scoop](/_reading-2) · [3. The bog choir](/_reading-3) · [4. Unidentified flying cow](/_reading-4) · [5. The last train](/_reading-5) · [6. Say boo!](/_reading-6)

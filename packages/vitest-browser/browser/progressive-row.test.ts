@@ -6,10 +6,10 @@ import {
 import { cleanup, renderSSRPhased } from '../src/index.ts';
 import RowQualifying, {
 	payloadRuntimeDemandMap as rowQualifyingRuntimeDemandMap,
-} from './fixtures/progressive-row-qualifying.tsrx';
+} from './fixtures/progressive-row-qualifying.tsui';
 import RowIncrement, {
 	payloadRuntimeDemandMap as rowIncrementRuntimeDemandMap,
-} from './fixtures/progressive-row-increment.tsrx';
+} from './fixtures/progressive-row-increment.tsui';
 import {
 	actionForKeyedRepeat,
 	executedModules,

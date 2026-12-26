@@ -8,7 +8,7 @@ import { startBuiltServer, type BuiltServer } from '../../../../scripts/test-uti
 import { launchBrowser } from '../../../../scripts/test-utils/browser.ts';
 import { buildFixture } from '../support/fixture-build.ts';
 
-// An app-scoped shared() in lib/choice.tsrx read by three routes; its browser instance lives for the document.
+// An app-scoped shared() in lib/choice.tsui read by three routes; its browser instance lives for the document.
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -29,7 +29,7 @@ async function serveApp(mode: 'region' | 'document'): Promise<BuiltServer> {
 	});
 	if (mode === 'document')
 		await writeFile(
-			join(root, 'document.tsrx'),
+			join(root, 'document.tsui'),
 			'export default function Document(props) @{ <html><head><meta charset="utf-8" /></head><body data-path={props.url.pathname}>{props.children}</body></html> }\n',
 		);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });

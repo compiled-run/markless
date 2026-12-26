@@ -1,0 +1,7 @@
+import { ProfileBoard } from './profile-board.tsui';
+
+export default function ComposedProfile() @{
+	<div data-host>
+		<ProfileBoard />
+	</div>
+}

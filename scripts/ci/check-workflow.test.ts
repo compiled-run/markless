@@ -13,7 +13,7 @@ const yaml = createRequire(join(repoRoot, 'packages/cli/package.json'))('yaml') 
 	stringify(value: unknown): string;
 };
 type Step = { id?: string; name?: string; if?: string; env?: Record<string, string>; run?: string; with?: Record<string, string> };
-type Job = { if?: string; 'runs-on'?: string; env?: Record<string, string>; steps?: Step[] };
+type Job = { if?: string; needs?: string[]; 'runs-on'?: string; env?: Record<string, string>; steps?: Step[] };
 type Workflow = { jobs: Record<string, Job> };
 
 const source = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
@@ -58,6 +58,14 @@ describe('merge-queue-only lanes', () => {
 				.join(' ');
 		});
 		expect(found).toContain('does not list `build-scale=${{needs.build-scale.result}}`');
+	});
+
+	test('a lane without a content hash that the gate stops needing fails the check', () => {
+		const found = problems((workflow) => {
+			const gate = workflow.jobs.test!;
+			gate.needs = gate.needs!.filter((name) => name !== 'package-manager-matrix');
+		});
+		expect(found).toContain('Job `test` does not need lane `package-manager-matrix`');
 	});
 
 	test('any other event condition on a lane fails the check', () => {

@@ -1,0 +1,13 @@
+import { checkbox, lucide } from '@markless/ui';
+
+export default function Order({ params }: { readonly params: { readonly id: string } }) @{
+	<main data-page="order">
+		<h1>Order {params.id}</h1>
+		<lucide.check />
+		<checkbox.root>
+			<checkbox.trigger data-packed>
+				<checkbox.indicator>yes</checkbox.indicator>
+			</checkbox.trigger>
+		</checkbox.root>
+	</main>
+}

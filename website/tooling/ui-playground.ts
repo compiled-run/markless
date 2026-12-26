@@ -28,13 +28,13 @@ import { docRules } from './ui-playground-css.ts';
  * The generated module is written to disk rather than served from a virtual id:
  * a family island whose module has no file behind it resumes without a symbol
  * loader (`loadSymbol is not a function` on the first control write), so the
- * whole graph — compiler, symbol modules, resume — sees an ordinary .tsrx file.
+ * whole graph — compiler, symbol modules, resume — sees an ordinary .tsui file.
  */
 export const GENERATED_DIR = 'components/docs/playground/generated';
 
 /** Where the generated module for one demo is written. */
 export function generatedPath(root: string, family: string, stem: string): string {
-	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}.tsrx`;
+	return `${root.replace(/\/$/, '')}/${GENERATED_DIR}/${family}__${stem}.tsui`;
 }
 
 // --- the house parser -------------------------------------------------------
@@ -277,7 +277,7 @@ export async function analyzeDemo(
 ): Promise<DemoAnalysis> {
 	const parse = await houseParser();
 	const source = readFileSync(file, 'utf8');
-	const program = parse(source, `${stem}.tsrx`);
+	const program = parse(source, `${stem}.tsui`);
 	const exported = program.body.find((node) => node.type === 'ExportDefaultDeclaration');
 	if (!exported)
 		throw new Error(`ui-playground: ${file} has no default-exported component to build on.`);
@@ -1058,7 +1058,7 @@ function trimEdge(runs: readonly Run[], char: string, side: 'end' | 'start'): re
 
 /** The colour class alone: a piece cut off a run keeps its colour, not its hover. */
 function colourOf(run: Run): string | undefined {
-	const kept = (run.class ?? '').replace(/\btsrx-hover\b/, '').trim();
+	const kept = (run.class ?? '').replace(/\btsui-hover\b/, '').trim();
 	return kept === '' ? undefined : kept;
 }
 
@@ -1230,9 +1230,9 @@ function hintFor(control: PlaygroundControl): string {
 							<lucide.circlehelp class="ico" aria-hidden="true" />
 						</tooltip.trigger>
 						<tooltip.content class="pg-tip">
-							<span class="tsrx-tip-title"><span class="tsrx-tip-code">${control.prop}</span></span>
-							<span class="tsrx-tip-body">{${quote(control.doc)}}</span>
-							<span class="tsrx-tip-type">{${quote(control.type)}}</span>
+							<span class="tsui-tip-title"><span class="tsui-tip-code">${control.prop}</span></span>
+							<span class="tsui-tip-body">{${quote(control.doc)}}</span>
+							<span class="tsui-tip-type">{${quote(control.type)}}</span>
 						</tooltip.content>
 					</tooltip.root>`;
 }
@@ -1475,7 +1475,7 @@ function paneMarkup(lines: readonly PanelLine[], prefix: string, indent: string)
 	return { consts, markup: chunks.join('\n') };
 }
 
-/** One tab of the code chrome: the file name on the tab and the `<pre>` body as TSRX markup. */
+/** One tab of the code chrome: the file name on the tab and the `<pre>` body as TSUI markup. */
 export type ChromePane = {
 	readonly value: string;
 	readonly label: string;

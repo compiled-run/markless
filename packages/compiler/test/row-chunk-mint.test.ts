@@ -5,7 +5,7 @@ import { UNLINKED_RENDER } from './support/unlinked-render.ts';
 const ROW_MINT_UNSUPPORTED = 'MARKLESS_KEYED_REPEAT_ROW_MINT_UNSUPPORTED';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	return {
 		repeat: result.protocolView.keyedRepeats?.[0],
 		rowMintCodes: result.publicRenderPlan.diagnostics
@@ -37,12 +37,12 @@ export function App() @{
 });
 
 test.each([
-	['a list that changes', 'items'],
-	['a constant list', 'FIXED'],
-])('a row of %s names the arms the browser draws when page state picks a component', async (_name, list) => {
+	['a list that changes', 'items', true],
+	['a constant list', 'FIXED', false],
+])('a row of %s names the arms the browser draws when page state or a changing item picks a component', async (_name, list, itemsChange) => {
 	const compileRow = (row: string) =>
 		compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { state } from '@markless/core';
 
 const FIXED = [{ id: 'a', on: true }];
@@ -77,13 +77,15 @@ export function Board() @{
 	expect(drawnBranches(plain)).toEqual([]);
 	expect(drawsArms(plain)).toBe(false);
 	const byItem = await compileRow('<li>@if (item.on) { <Icon name={item.id} /> } @else { <b>off</b> }</li>');
-	expect(drawnBranches(byItem)).toEqual([]);
-	expect(drawsArms(byItem)).toBe(false);
+	expect(drawnBranches(byItem)).toHaveLength(itemsChange ? 1 : 0);
+	expect(drawsArms(byItem)).toBe(itemsChange);
+	const byKey = await compileRow(`<li>@if (item.id === 'a') { <Icon name={item.id} /> } @else { <b>off</b> }</li>`);
+	expect(drawsArms(byKey)).toBe(false);
 });
 
 test('a nested @for whose rows hold an @if gives the enclosing row markup to build from', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -107,7 +109,7 @@ export function Lists() @{
 
 test('a nested @for whose row @if holds a component still gives the enclosing row markup', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -138,7 +140,7 @@ export function Lists() @{
 test('a nested @for whose rows hold an @if inside an @if arm runs in the browser, or is refused, never dropped', async () => {
 	const compilePage = (unlinked: string) =>
 		compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `
 import { state } from '@markless/core';
 
@@ -158,14 +160,7 @@ ${unlinked}`,
 		});
 	const shipped = await compilePage('');
 	expect(shipped.symbolModules.armEscalationCandidates ?? []).toHaveLength(1);
-	expect(shipped.symbolModules.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
-		expect.arrayContaining(['MARKLESS_BRANCH_ARM_RENDERS_IN_BROWSER']),
-	);
-	expect(
-		shipped.symbolModules.diagnostics.filter(
-			(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
-		),
-	).toEqual([]);
+	expect(shipped.symbolModules.diagnostics).toEqual([]);
 	expect(
 		(await compilePage(UNLINKED_RENDER)).symbolModules.diagnostics.filter(
 			(diagnostic) => diagnostic.code === 'MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED',
@@ -209,7 +204,7 @@ export function Board() @{
 
 test('a row whose @if reads page state grows and flips from its row template', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -331,7 +326,7 @@ test.each([
 	'a row holding %s renders in the browser, so the list warns about nothing',
 	async (_shape, row) => {
 		const result = await compileTsrxModule({
-			filename: 'src/Page.tsrx',
+			filename: 'src/Page.tsui',
 			source: `import { state } from '@markless/core';
 
 function Icon({ name }) @{
@@ -391,7 +386,7 @@ test.each([
 	],
 ])('a row holding %s is refused by name', async (_shape, row, reason) => {
 	const result = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 
 function Icon({ name }) @{
@@ -431,7 +426,7 @@ test.each([
 	['its own outer text', '<li>@for (const tag of item.tags; key tag) { <p><b>{item.id}</b><Icon /><Icon /></p> }</li>', {}],
 ])('a component row records its place only when it shows it where no patch reaches: %s', async (_name, row, expected) => {
 	const { protocolView } = await compileTsrxModule({
-		filename: 'src/Page.tsrx',
+		filename: 'src/Page.tsui',
 		source: `import { state } from '@markless/core';
 function Icon({ name }) @{ <i>{name}</i> }
 function Box({ children }) @{ <em>{children}</em> }

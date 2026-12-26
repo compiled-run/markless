@@ -1,0 +1,9 @@
+import { WidthRoot, WidthTrack } from './width.tsui';
+
+export default function WidthPage() @{
+	<section data-hic-width-page>
+		<WidthRoot>
+			<WidthTrack />
+		</WidthRoot>
+	</section>
+}

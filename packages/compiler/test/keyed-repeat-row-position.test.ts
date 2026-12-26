@@ -5,7 +5,7 @@ const UNPLACED = 'MARKLESS_KEYED_REPEAT_ROWS_UNPLACED';
 
 async function compileList(body: string) {
 	return compileTsrxModule({
-		filename: 'src/Lists.tsrx',
+		filename: 'src/Lists.tsui',
 		source: `import { computed, state } from '@markless/core';
 
 export function Lists() @{

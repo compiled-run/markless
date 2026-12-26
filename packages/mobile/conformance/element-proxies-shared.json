@@ -5,18 +5,18 @@
 		"component": "SharedOptions",
 		"cells": [
 			{
-				"id": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+				"id": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 				"name": "picker.open",
 				"initial": false,
 				"styled": true
 			},
 			{
-				"id": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen",
+				"id": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen",
 				"name": "picker.chosen",
 				"initial": "pear"
 			},
 			{
-				"id": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts",
+				"id": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts",
 				"name": "picker.counts",
 				"initial": [
 					1,
@@ -34,7 +34,7 @@
 					{
 						"attribute": "ui-open",
 						"value": {
-							"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+							"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 						}
 					}
 				]
@@ -53,7 +53,7 @@
 					{
 						"expr": {
 							"if": {
-								"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+								"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 							},
 							"whenTrue": {
 								"literal": "Close"
@@ -89,13 +89,13 @@
 								"pickerState": {
 									"shared": {
 										"open": {
-											"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+											"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 										},
 										"chosen": {
-											"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+											"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 										},
 										"counts": {
-											"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+											"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 										}
 									}
 								}
@@ -131,7 +131,7 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+								"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 							},
 							"right": {
 								"literal": "apple"
@@ -163,7 +163,7 @@
 						"value": {
 							"binary": "===",
 							"left": {
-								"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+								"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 							},
 							"right": {
 								"literal": "pear"
@@ -209,13 +209,13 @@
 							"pickerState": {
 								"shared": {
 									"open": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open"
 									},
 									"chosen": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen"
 									},
 									"counts": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 									},
 									"optionEls": {
 										"elements": {
@@ -240,9 +240,9 @@
 										"bindings": {
 											"picker": {
 												"fields": {
-													"open": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
-													"chosen": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen",
-													"counts": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+													"open": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
+													"chosen": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen",
+													"counts": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 												}
 											}
 										}
@@ -252,9 +252,9 @@
 										"bindings": {
 											"picker": {
 												"fields": {
-													"open": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
-													"chosen": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen",
-													"counts": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+													"open": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
+													"chosen": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen",
+													"counts": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 												}
 											}
 										}
@@ -270,13 +270,13 @@
 				"ops": [
 					{
 						"op": "assign",
-						"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts",
+						"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts",
 						"value": {
 							"array": [
 								{
 									"spread": true,
 									"value": {
-										"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts"
+										"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts"
 									}
 								},
 								{
@@ -293,21 +293,21 @@
 		],
 		"readers": {
 			"cells": {
-				"shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open": {
+				"shared:src/element-proxies-shared.tsui#pickerState/state:picker.open": {
 					"nodes": [
 						"h5",
 						"component-edge:0/h0:text0",
 						"component-edge:1/h3:text0"
 					]
 				},
-				"shared:src/element-proxies-shared.tsrx#pickerState/state:picker.chosen": {
+				"shared:src/element-proxies-shared.tsui#pickerState/state:picker.chosen": {
 					"nodes": [
 						"component-edge:1/h3:text0",
 						"component-edge:2/h1",
 						"component-edge:3/h1"
 					]
 				},
-				"shared:src/element-proxies-shared.tsrx#pickerState/state:picker.counts": {
+				"shared:src/element-proxies-shared.tsui#pickerState/state:picker.counts": {
 					"nodes": [
 						"component-edge:1/h3:text0"
 					]
@@ -379,7 +379,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+					"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 					"value": true
 				},
 				{
@@ -408,7 +408,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+					"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 					"value": false
 				},
 				{
@@ -445,7 +445,7 @@
 			"journal": [
 				{
 					"op": "state",
-					"cell": "shared:src/element-proxies-shared.tsrx#pickerState/state:picker.open",
+					"cell": "shared:src/element-proxies-shared.tsui#pickerState/state:picker.open",
 					"value": true
 				},
 				{

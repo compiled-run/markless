@@ -1,0 +1,63 @@
+{
+	"event": "build-components-toys-stop",
+	"range": [25, 600],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Gears run out: the last 300 ms of a real wind-up toy's gears slowing to a stop, as the spring runs out",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/118816.mp3@10120+300", "freesound/118816.mp3@10140+300", "freesound/118816.mp3@10160+300"],
+					"filters": [{ "type": "highpass", "freq": 150 }],
+					"env": { "points": [[0, 1], [220, 0.6], [300, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "b",
+			"says": "Last ticks: the final slowing ticks of a real wind-up spring running down, cut to 520 ms",
+			"vary": { "pitch": 0.4, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/734580.mp3@1780+520", "freesound/734580.mp3@1760+520", "freesound/734580.mp3@1800+520"],
+					"env": { "points": [[0, 1], [460, 0.8], [520, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 30 }
+		},
+		{
+			"take": "c",
+			"says": "Tin settles: a real tin knock three semitones down with its ring cut to 160 ms, the toy's body coming to rest",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["impact/impactTin_medium_001.ogg", "impact/impactTin_medium_003.ogg", "impact/impactTin_medium_004.ogg"],
+					"pitch": -3,
+					"trim": [0, 170],
+					"filters": [{ "type": "lowpass", "freq": 5000 }],
+					"env": { "attack": 0.3, "decay": 160 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		},
+		{
+			"take": "d",
+			"says": "Pawl catches: one real ratchet click four semitones down, the mechanism catching as the spring is spent",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/445966.mp3@4+80", "freesound/445966.mp3@176+80", "freesound/445966.mp3@386+100"],
+					"pitch": -4,
+					"env": { "attack": 0.2, "hold": 10, "decay": 90 },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 15 }
+		}
+	]
+}

@@ -9,7 +9,7 @@ import type {
 import { MARKLESS_COMPONENT_PART_BRAND } from '@markless/web/render-to-string';
 import type { StorageSeedMetadata } from '@markless/serializer';
 import { ASYNC_PROTOCOL_VERSION, hasLiveSharedDefinitions } from '@markless/serializer';
-import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol-constants.ts';
+import { COMPILED_RECORDS_MARK } from '../../serializer/src/protocol/constants.ts';
 import { PAGE_URL_FOLLOW_EXPORT } from '../../serializer/src/page-url-follow.ts';
 import type {
 	PlainExportsArtifact,
@@ -190,14 +190,15 @@ export function withoutFirstUse(runtimeDemandMap: unknown): unknown {
 				readonly actions?: ReadonlyArray<object>;
 				readonly armActions?: unknown;
 				readonly firstUsePage?: unknown;
+				readonly propDecidedRows?: unknown;
 		  }
 		| undefined;
 	if (
 		!map?.actions?.some((action) => 'firstUse' in action) &&
-		!(map && ('firstUsePage' in map || 'armActions' in map))
+		!(map && ('firstUsePage' in map || 'armActions' in map || 'propDecidedRows' in map))
 	)
 		return runtimeDemandMap;
-	const { firstUsePage: _firstUsePage, armActions: _armActions, ...rest } = map;
+	const { firstUsePage: _firstUsePage, armActions: _armActions, propDecidedRows: _propDecidedRows, ...rest } = map;
 	return {
 		...rest,
 		...(map.actions
@@ -318,6 +319,8 @@ export function emitSourceModule(input: {
 	readonly hasBoundSymbols?: boolean;
 	readonly prerenderRecords?: boolean;
 	readonly directCsr?: boolean;
+	/** This module places a component that has an @if, @switch or @try (the analyzer's `placedBlocks`). */
+	readonly placedBlocks?: boolean;
 	/**
 	 * Set where a page resumes from served records: its client render path loads the full render
 	 * data from here on demand, so nothing that merely imports this module downloads it.
@@ -325,6 +328,8 @@ export function emitSourceModule(input: {
 	readonly lazyFullRenderDataId?: string;
 	/** Whether the app's serialized state defines computed nodes. */
 	readonly hasComputedState?: boolean;
+	/** Whether a computed of the module's tree reads an element() roster. */
+	readonly rosterDerivation?: boolean;
 	/** Whether it serves async computeds, and whether a reader pairs one with an input of its key. */
 	readonly asyncPlanes?: AsyncPlanesDemand;
 	readonly hasOverlayMarks?: boolean;
@@ -418,7 +423,7 @@ export function emitSourceModule(input: {
 		// through THIS module, so without the loader here a row added after mount
 		// would never be renumbered. The line is page-agnostic, so a resumed page
 		// writing it twice is the same assignment.
-		input.environment === 'client' && input.hasComputedState === true
+		input.environment === 'client' && input.rosterDerivation === true
 			? emitRosterResumeLoaderInstall()
 			: null,
 		// Same split for elevation, and for the same reason: a CSR mount reaches the
@@ -485,7 +490,7 @@ export function emitSourceModule(input: {
 		symbolsOnly ? '' : 'export { payloadView };',
 		symbolsOnly ? '' : 'export { payloadRuntimeDemandMap };',
 		// Dev only: re-export the resume entry from the virtual resume module so the
-		// inline resumer can import THIS source module (keeping the .tsrx in the client
+		// inline resumer can import THIS source module (keeping the .tsui in the client
 		// module graph — vite's no-accepting-boundary full-reload depends on it).
 		// Production never emits this edge: CSR builds must not reach resume code.
 		// (emitted in every client variant incl. symbols-only — the inline resumer's
@@ -510,7 +515,7 @@ export function emitSourceModule(input: {
 					input.ownerFilePathSymbols,
 				)
 			: '',
-		routeSymbols && !symbolsOnly && input.directCsr === true
+		routeSymbols && !symbolsOnly && input.directCsr === true && input.placedBlocks === true
 			? emitComposedArmRecordsInstall()
 			: null,
 		symbolsOnly && routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
@@ -564,7 +569,7 @@ export const MARKLESS_SHARED_CALL_UNCOMPILED = 'MARKLESS_SHARED_CALL_UNCOMPILED'
  *
  * The export exists for two reasons, and neither is "run the definition".
  * Linking first: a `.ts` barrel writing `export { nscShared as state } from
- * './family.tsrx'` is resolved before anything runs, and the emitted module
+ * './family.tsui'` is resolved before anything runs, and the emitted module
  * replacing the authored one wholesale made that a SyntaxError. Failing closed
  * second: a compiled consumer's `family.state()` is lowered by the compiler and
  * never reaches this binding, so anything that DOES reach it is an uncompiled
@@ -709,9 +714,8 @@ export function emitOverlayLoaderInstall(): string {
 }
 
 /**
- * The same one line for the live roster, gated on the same fact the reconcile
- * plane is gated on: a payload with no computed nodes can hold no roster
- * derivation, so it never names the module and never emits its chunk.
+ * The same one line for the live roster, gated on the compiler's own fact: a
+ * tree in which no computed reads an element() roster never names the module.
  *
  * Both call sites (the start-up wiring and a sync computed's re-derive) sit in
  * modules every resumed page runs, which is why neither may write the specifier.
@@ -1114,6 +1118,8 @@ export function resumeModule(input: {
 	readonly installResumeSummary?: boolean;
 	/** This module or a component it renders has a `@pending` a served page can stream (the analyzer's `pendingArms`). */
 	readonly streamsArms?: boolean;
+	/** This module places a component that has an @if, @switch or @try (the analyzer's `placedBlocks`). */
+	readonly placedBlocks?: boolean;
 	// The wake variant serves pages whose container carries no payload
 	// scripts; lean routes read the payload document and must never emit.
 	readonly recordsOnly?: boolean;
@@ -1208,11 +1214,9 @@ export function resumeModule(input: {
 			? [
 					"import { installMarklessDerivedReconcile } from '@markless/web/fns/reconcile-plane';",
 					'installMarklessDerivedReconcile();',
-					emitRosterResumeLoaderInstall(),
 				].join('\n')
-			: input.rosterDerivation === true
-				? emitRosterResumeLoaderInstall()
-				: null,
+			: null,
+		input.rosterDerivation === true ? emitRosterResumeLoaderInstall() : null,
 		// Elevation is pay-per-use the same way, but one step further: this module
 		// is the ONLY place the overlay behaviour's specifier is written, so an app
 		// the compiler recorded no `overlay` demand for never emits its chunk at
@@ -1297,7 +1301,7 @@ export function resumeModule(input: {
 				)
 			: '',
 		routeSymbols ? 'export { marklessSsrLoadSymbolRoute as loadSymbol };' : '',
-		routeSymbols ? emitComposedArmRecordsInstall() : null,
+		routeSymbols && input.placedBlocks === true ? emitComposedArmRecordsInstall() : null,
 		fillsRecords
 			? `export const ${FILL_COMPILED_RECORDS_EXPORT} = async (root) => {
 	if (!['state', 'view'].some((type) => root.querySelector(\`script[type="markless/\${type}"]\`)?.textContent.includes(${singleQuoted(COMPILED_RECORDS_MARK)}))) return;
@@ -1384,7 +1388,7 @@ export function emitQueuedResumeContainerEvent(
 	].join('\n');
 }
 
-// A page that composes children re-spells their arm records; explicit because `@markless/web` is `sideEffects: false`.
+// A page placing a component with an @if, @switch or @try re-spells that component's arm records; explicit because `@markless/web` is `sideEffects: false`.
 function emitComposedArmRecordsInstall(): string {
 	return [
 		"import { installMarklessComposedArmRecords } from '@markless/web/fns/instance-scope';",
@@ -1702,8 +1706,8 @@ function storageSeedsSource(own: ReadonlyArray<StorageSeedMetadata>, childCount:
 /**
  * One real ES named export per component the module serves, so plain ESM reaches
  * them: a `.ts` barrel writing `export { CheckboxRoot as root } from
- * './checkbox.tsrx'`, and an app writing `import { Gallery } from
- * './Gallery.tsrx'`, are both named reads the bundler resolves at LINK time.
+ * './checkbox.tsui'`, and an app writing `import { Gallery } from
+ * './Gallery.tsui'`, are both named reads the bundler resolves at LINK time.
  * Publishing components only on the default export's map answered neither
  * (MISSING_EXPORT at build, "does not provide an export named" in the browser).
  *

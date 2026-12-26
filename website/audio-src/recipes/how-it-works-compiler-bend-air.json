@@ -1,0 +1,20 @@
+{
+	"event": "how-it-works-compiler-bend-air",
+	"range": [200, 500],
+	"takes": [
+		{
+			"take": "a",
+			"says": "The air ball spins up: a short gust from a real recording of strong wind (lextrack, CC0), swelling and falling away, about 400 ms",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/344887.mp3@1000+420", "freesound/344887.mp3@9000+420", "freesound/344887.mp3@14000+420"],
+					"filters": [{ "type": "highpass", "freq": 120 }],
+					"env": { "points": [[0, 0.2], [180, 1], [420, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -50, "fade": 40 }
+		}
+	]
+}

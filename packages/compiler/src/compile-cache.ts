@@ -41,8 +41,18 @@ function artifactJson(value: unknown): string {
 // Every field `compileTsrxModule` reads besides `source`, the outer key. A field left out here would serve one
 // request's output to a different request, so this list must track the input type.
 export function compileCacheKey(input: CompileTsrxModuleInput): string | null {
+	return compileKey(input)?.key ?? null;
+}
+
+type CompileKey = {
+	readonly key: string;
+	/** The key without `input.symbols`: two inputs that share it differ at most in the symbols their children sent. */
+	readonly unlinkedKey: string;
+};
+
+function compileKey(input: CompileTsrxModuleInput): CompileKey | null {
 	try {
-		return `${JSON.stringify([
+		const own = JSON.stringify([
 			input.filename,
 			input.moduleId ?? null,
 			input.buildId ?? null,
@@ -60,12 +70,16 @@ export function compileCacheKey(input: CompileTsrxModuleInput): string | null {
 			input.nativeFacts !== undefined,
 			input.target ?? 'web',
 			input.deviceTargetFacts !== undefined,
-			input.symbols,
-		])}${sortedRecordJson(input.importedModuleInterfaces)}${sortedRecordJson(
+		]).slice(0, -1);
+		const linked = `${sortedRecordJson(input.importedModuleInterfaces)}${sortedRecordJson(
 			input.importedModuleConstants,
 		)}${sortedRecordJson(input.importedFunctionWrites)}${sortedRecordJson(
 			input.artifactChildMaterializations,
 		)}${input.buildResults ? sortedRecordJson(input.buildResults) : ''}`;
+		return {
+			key: `${own},${JSON.stringify(input.symbols) ?? 'null'}]${linked}`,
+			unlinkedKey: `${own}]${linked}`,
+		};
 	} catch {
 		return null;
 	}
@@ -79,7 +93,14 @@ export function compileCacheKey(input: CompileTsrxModuleInput): string | null {
 export type PersistentCompileStore = {
 	read(source: string, key: string): CompileTsrxModuleResult | undefined;
 	write(source: string, key: string, result: CompileTsrxModuleResult): void;
+	/** Notes which result `readUnlinked` finds; the last one noted wins. */
+	noteUnlinked?(source: string, unlinkedKey: string, key: string): void;
+	/** A stored result whose input differs at most in `symbols`. */
+	readUnlinked?(source: string, unlinkedKey: string): CompileTsrxModuleResult | undefined;
 };
+
+/** Answers from a result whose input differed only in `symbols`; undefined compiles in full. */
+export type RelinkCompile = (previous: CompileTsrxModuleResult) => CompileTsrxModuleResult | undefined;
 
 let persistent: PersistentCompileStore | undefined;
 
@@ -104,12 +125,18 @@ export function useCompileRunner(next: CompileRunner | undefined): void {
 
 function compileThroughStore(
 	input: CompileTsrxModuleInput,
-	key: string,
+	{ key, unlinkedKey }: CompileKey,
 	compile: () => Promise<CompileTsrxModuleResult>,
+	relink: RelinkCompile | undefined,
 ): Promise<CompileTsrxModuleResult> {
 	const store = persistent;
 	const stored = store?.read(input.source, key);
 	if (stored) return Promise.resolve(stored);
+	// The server build links the children the client build linked, by other symbols.
+	const linksChildren = input.symbols.length > 0;
+	const unlinked = linksChildren && relink ? store?.readUnlinked?.(input.source, unlinkedKey) : undefined;
+	const relinked = unlinked && relink!(unlinked);
+	if (relinked) return Promise.resolve(relinked);
 	const compileHere = () =>
 		compile().then((result) => {
 			store?.write(input.source, key, result);
@@ -117,15 +144,22 @@ function compileThroughStore(
 		});
 	const elsewhere = runner?.(input, key);
 	// A compile that throws elsewhere runs again here, so the error the caller sees is the compiler's own.
-	return elsewhere ? elsewhere.then((result) => result ?? compileHere()) : compileHere();
+	const compiled = elsewhere ? elsewhere.then((result) => result ?? compileHere()) : compileHere();
+	if (!linksChildren || !store?.noteUnlinked) return compiled;
+	return compiled.then((result) => {
+		store.noteUnlinked!(input.source, unlinkedKey, key);
+		return result;
+	});
 }
 
 export function memoizedCompile(
 	input: CompileTsrxModuleInput,
 	compile: () => Promise<CompileTsrxModuleResult>,
+	relink?: RelinkCompile,
 ): Promise<CompileTsrxModuleResult> {
-	const key = compileCacheKey(input);
-	if (key === null) return compile();
+	const keyed = compileKey(input);
+	if (keyed === null) return compile();
+	const { key } = keyed;
 	let bySource = compiles.get(input.source);
 	const cached = bySource?.get(key);
 	if (cached) {
@@ -134,7 +168,7 @@ export function memoizedCompile(
 		return cached;
 	}
 	runs++;
-	const pending = compileThroughStore(input, key, compile);
+	const pending = compileThroughStore(input, keyed, compile, relink);
 	if (!bySource) compiles.set(input.source, (bySource = new Map()));
 	bySource.set(key, pending);
 	entries++;
@@ -161,6 +195,15 @@ export function memoizedCompile(
 export function clearCompileCache(): void {
 	compiles.clear();
 	entries = 0;
+}
+
+export function forgetCompiledSource(source: string): void {
+	const forgotten = compiles.get(source);
+	if (!forgotten) return;
+	compiles.delete(source);
+	entries -= forgotten.size;
+	// A compile still running for it finds nothing left to take back when it fails.
+	forgotten.clear();
 }
 
 /** Bounds the memo to `limit` entries (the default when undefined) and returns the bound it replaced. */

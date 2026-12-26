@@ -40,7 +40,7 @@ type Definition = {
 
 async function definitions(source: string): Promise<ReadonlyArray<Definition>> {
 	const compiled = await compileTsrxModule({
-		filename: 'src/Board.tsrx',
+		filename: 'src/Board.tsui',
 		source,
 		symbols: [],
 	});

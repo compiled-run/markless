@@ -10,7 +10,7 @@ From `website/`:
 ```sh
 pnpm test run components/figures       # the model, page pins, determinism and the freeze
 pnpm test run components/figures -u    # after a geometry change: rewrite <name>.art.ts, then read its diff
-pnpm run typecheck                     # the site's TSRX-aware check
+pnpm run typecheck                     # the site's TSUI-aware check
 ```
 
 From the repository root: `pnpm run typecheck` and `pnpm ci:local --affected`.
@@ -30,7 +30,7 @@ The figure's test (copy `state/wired.test.ts`) should pin:
 ## Screenshots
 
 Use the running dev server (`pnpm dev` in `website/`; do not stop one that is already running)
-and the chrome-devtools MCP tools or a Playwright script. Clip to `figure.anatomy`.
+and a Playwright script. Clip to `figure.anatomy`.
 
 - Light at desktop width.
 - Dark: toggle the site theme (the page's theme switch), same width.

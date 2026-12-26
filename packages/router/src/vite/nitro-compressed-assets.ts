@@ -151,7 +151,6 @@ export function compressedAssetsModule(
 							'content-encoding': 'br',
 							'content-type': type,
 							vary: 'Accept-Encoding',
-							'cache-control': 'public, max-age=31536000, immutable',
 						},
 					})),
 					...(nitro.options.vercel.config.routes ?? []),

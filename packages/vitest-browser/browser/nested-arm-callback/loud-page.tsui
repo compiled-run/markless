@@ -1,0 +1,7 @@
+import { LoudPanel } from './loud-panel.tsui';
+
+export default function LoudPage() @{
+	<main>
+		<LoudPanel />
+	</main>
+}

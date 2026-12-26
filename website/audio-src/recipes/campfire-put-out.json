@@ -1,0 +1,59 @@
+{
+	"event": "campfire-put-out",
+	"range": [100, 700],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Douse hiss: a real ember put out in water, a short tsss, about 595 ms, for the flame shrinking to nothing over 0.6 s",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/155660.mp3@28+600"],
+					"env": { "points": [[0, 0.7], [250, 1], [480, 0.5], [600, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "b",
+			"says": "Steam: real water hitting a hot surface, the first 600 ms of a burst of steam, fading with the flame",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/666290.mp3@30+600", "freesound/666290.mp3@200+600", "freesound/666290.mp3@30+600"],
+					"filters": [{ "type": "lowpass", "freq": 9000 }],
+					"env": { "points": [[0, 0.8], [150, 1], [450, 0.4], [600, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "c",
+			"says": "Hot stone in water: a real hot stone dropped into water, the plunge and its hiss, 600 ms, a heavier way to put the fire out",
+			"vary": { "pitch": 0.5, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/497334.mp3@2005+600"],
+					"env": { "points": [[0, 1], [300, 0.7], [600, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "d",
+			"says": "Snuffed: a real candle put out, one short puff of about 130 ms, the quietest idea, the flame simply gone",
+			"vary": { "pitch": 0.6, "gain": 1 },
+			"layers": [
+				{
+					"files": ["freesound/653911.mp3@0+135"],
+					"env": { "points": [[0, 1], [100, 0.7], [135, 0]] },
+					"gain": 0
+				}
+			],
+			"bus": { "tail": -46, "fade": 20 }
+		}
+	]
+}

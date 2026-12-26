@@ -15,7 +15,7 @@ const LINKED_ROWS =
 
 async function branchOf({ code = '', condition, arm = LINKED_ROWS, routeRoot = true }: Page) {
 	const compiled = await compileTsrxModule({
-		filename: 'pages/people.tsrx',
+		filename: 'pages/people.tsui',
 		source: `import { computed, state } from '@markless/core';
 
 const PEOPLE = [{ id: 'p1', name: 'ada' }];

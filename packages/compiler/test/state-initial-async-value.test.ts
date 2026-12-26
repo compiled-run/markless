@@ -7,7 +7,7 @@ import { compileTsrxModule } from '../src/index.ts';
 type Diagnostic = { readonly code: string; readonly severity: string; readonly message: string };
 
 async function errors(source: string): Promise<Diagnostic[]> {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	return Object.values(result as Record<string, unknown>)
 		.flatMap((artifact) =>
 			artifact && typeof artifact === 'object' && Array.isArray((artifact as { diagnostics?: unknown }).diagnostics)

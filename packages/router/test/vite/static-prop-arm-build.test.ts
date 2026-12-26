@@ -37,17 +37,17 @@ function glossCode(route: string) {
 	expect(found!.fallback).toBeUndefined();
 	return {
 		actions: found!.consumers
-			.filter((consumer) => consumer.key.includes('gloss.tsrx'))
+			.filter((consumer) => consumer.key.includes('gloss.tsui'))
 			.map((consumer) => consumer.key),
 		modules: found!.consumers
 			.filter((consumer) => consumer.kind !== 'render')
-			.flatMap((consumer) => consumer.modules.filter((id) => id.includes('gloss.tsrx'))),
+			.flatMap((consumer) => consumer.modules.filter((id) => id.includes('gloss.tsui'))),
 	};
 }
 
 // Caption renders Gloss only in its @if (word) arm; a caller passing only text can never show it.
 test('a page that passes a component only literal props loads none of the code its ruled-out arm renders', () => {
-	expect(glossCode('pages/index.tsrx')).toEqual({ actions: [], modules: [] });
+	expect(glossCode('pages/index.tsui')).toEqual({ actions: [], modules: [] });
 });
 
 // Resuming an MDX page reads Caption's render data, which imports Gloss's render data for every arm; only that may stay.
@@ -55,13 +55,13 @@ test('an MDX page, whose component props are literals, loads none of the code a 
 	const gloss = glossCode('pages/notes.mdx');
 	expect(gloss.actions).toEqual([]);
 	expect(gloss.modules.filter((id) => !/render-data|symbol%3A/.test(id))).toEqual([]);
-	expect(gloss.modules.some((id) => id.includes('gloss.tsrx?markless-symbols'))).toBe(false);
+	expect(gloss.modules.some((id) => id.includes('gloss.tsui?markless-symbols'))).toBe(false);
 });
 
 test('a page whose literal props pick the arm still preloads the code that arm renders', () => {
-	const gloss = glossCode('pages/glossary.tsrx');
+	const gloss = glossCode('pages/glossary.tsui');
 	expect(gloss.actions).toEqual([
-		expect.stringMatching(/^action:components\/gloss\.tsrx#h\d+:click$/),
+		expect.stringMatching(/^action:components\/gloss\.tsui#h\d+:click$/),
 	]);
 	expect(gloss.modules.length).toBeGreaterThan(0);
 });

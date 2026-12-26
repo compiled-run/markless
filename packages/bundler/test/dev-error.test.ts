@@ -11,13 +11,13 @@ import {
 
 const payload: MarklessDevErrorPayload = {
 	version: 1,
-	id: '/workspace/src/Unsafe.tsrx',
+	id: '/workspace/src/Unsafe.tsui',
 	kind: 'compile',
 	diagnostics: [
 		{
 			code: 'MARKLESS_PRIMARY',
 			message: 'Unexpected <script> & value',
-			filename: '/workspace/src/Unsafe.tsrx',
+			filename: '/workspace/src/Unsafe.tsui',
 			line: 3,
 			column: 7,
 			why: 'The value is <unsafe>.',
@@ -28,7 +28,7 @@ const payload: MarklessDevErrorPayload = {
 		{
 			code: 'MARKLESS_SECONDARY',
 			message: 'Another problem',
-			filename: '/workspace/src/Other file.tsrx',
+			filename: '/workspace/src/Other file.tsui',
 			line: 8,
 			column: 2,
 			why: 'A second reason.',
@@ -54,7 +54,7 @@ describe('development error surface', () => {
 		expect(html).toContain('Unexpected &lt;script&gt; &amp; value');
 		expect(html).not.toContain('<script>alert(1)</script>');
 		expect(html).toContain(
-			'href="/docs/__open-in-editor?file=%2Fworkspace%2Fsrc%2FUnsafe.tsrx%3A3%3A7"',
+			'href="/docs/__open-in-editor?file=%2Fworkspace%2Fsrc%2FUnsafe.tsui%3A3%3A7"',
 		);
 		expect(html).toContain('>Why<');
 		expect(html).toContain('>Suggested fix<');
@@ -65,7 +65,7 @@ describe('development error surface', () => {
 
 		const order = [
 			'Unexpected &lt;script&gt;',
-			'/workspace/src/Unsafe.tsrx:3:7',
+			'/workspace/src/Unsafe.tsui:3:7',
 			'>Why<',
 			'>Suggested fix<',
 			'&gt; 3 | &lt;script&gt;',

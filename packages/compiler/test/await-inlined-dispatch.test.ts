@@ -54,7 +54,7 @@ export function BoxTrigger({ onClick, children }) @{
 }
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/box.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/box.tsui', source, symbols: [] });
 }
 
 function handlerSource(compiled: Awaited<ReturnType<typeof compile>>, kind: string) {

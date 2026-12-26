@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import GroupsPage from './groups-page.tsrx';
+import GroupsPage from './groups-page.tsui';
 
 // An outer row added after load builds the rows of the @for inside it, and they answer their handlers.
 afterEach(() => cleanup());

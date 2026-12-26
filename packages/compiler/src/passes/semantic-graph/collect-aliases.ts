@@ -1,4 +1,14 @@
-import { asNodes, isNode, unwrapTypeAssertion, type AnyNode } from '../../ast/nodes.ts';
+import type {
+	ArrayPattern,
+	AssignmentPattern,
+	Expression,
+	Identifier,
+	Node,
+	ObjectPattern,
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { propertyKey, unwrapTypeAssertion } from '../../ast/nodes.ts';
+import { patternIdentifiers } from '../../ast/patterns.ts';
 import { expressionSource, sourceSpan } from '../../ast/source.ts';
 import {
 	graphBindingMap,
@@ -7,27 +17,27 @@ import {
 	resolveGraphPath,
 	semanticAliasMap,
 	splitStaticGraphPath,
+	type ResolvedGraphPath,
 } from '../../artifact-helpers/graph-paths.ts';
 import type { SemanticGraphBinding } from '../../artifacts.ts';
 import { collectCalledSharedInstance, resolveSharedInstanceGraphPath } from './collect-shared.ts';
 import { collectGraphDependencies } from './collect-async.ts';
 import { graphDestructureDefaultUnsupportedDiagnostic } from './diagnostics.ts';
 import type { SourceSpan } from '../../diagnostics.ts';
+import type { ModuleBinding } from './shared-ast.ts';
 import type { WalkState } from './types.ts';
 
+type DeclarationKind = SemanticGraphBinding['declarationKind'];
+
 export function collectDestructuredAliases(
-	id: AnyNode | undefined,
-	init: AnyNode,
-	declarationKind: SemanticGraphBinding['declarationKind'],
+	id: Node,
+	init: Expression,
+	declarationKind: DeclarationKind,
 	state: WalkState,
 ): void {
-	if (id?.type !== 'ObjectPattern' && id?.type !== 'ArrayPattern') return;
+	if (id.type !== 'ObjectPattern' && id.type !== 'ArrayPattern') return;
 
-	const resolved = resolveGraphPath(
-		expressionSource(init, state.source),
-		graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
-		semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
-	);
+	const resolved = resolveInScope(expressionSource(init, state.source), state);
 	if (!resolved) {
 		const base = sharedInstanceSource(init, state);
 		if (base && id.type === 'ObjectPattern' && declarationKind === 'const')
@@ -42,67 +52,41 @@ export function collectDestructuredAliases(
 	)
 		return;
 
-	const targetBase = graphPathSource(resolved.binding, resolved.path);
-	if (id.type === 'ObjectPattern') {
-		collectObjectPatternAliases(id, targetBase, declarationKind, state);
-		return;
-	}
-
-	collectArrayPatternAliases(id, targetBase, declarationKind, state);
+	collectValueAliases(id, graphPathSource(resolved.binding, resolved.path), declarationKind, state);
 }
 
-export function patternIdentifiers(pattern: AnyNode): ReadonlyArray<AnyNode> {
-	const names: AnyNode[] = [];
-	const visit = (node: AnyNode | undefined) => {
-		if (!node) return;
-		if (node.type === 'Identifier') names.push(node);
-		else if (node.type === 'ObjectPattern')
-			for (const property of asNodes(node.properties))
-				visit(
-					(property.type === 'RestElement'
-						? property.argument
-						: property.value) as AnyNode,
-				);
-		else if (node.type === 'ArrayPattern')
-			for (const element of asNodes(node.elements)) visit(element);
-		else if (node.type === 'RestElement') visit(node.argument as AnyNode);
-		else if (node.type === 'AssignmentPattern') visit(node.left as AnyNode);
-	};
-	visit(pattern);
-	return names;
-}
-
-function patternNameIsReassigned(pattern: AnyNode, state: WalkState): boolean {
-	const starts = new Set(patternIdentifiers(pattern).map((name) => name.start));
-	const semantic = state.semantic();
-	return semantic.references.some(
-		(reference) =>
-			reference.isWrite &&
-			reference.binding !== null &&
-			reference.binding !== undefined &&
-			starts.has(semantic.bindings[reference.binding.id]!.declarations[0]?.start ?? -1) &&
-			reference.node.start !==
-				semantic.bindings[reference.binding.id]!.declarations[0]?.start,
+function resolveInScope(source: string, state: WalkState): ResolvedGraphPath | null {
+	const componentName = state.currentComponentName ?? undefined;
+	return resolveGraphPath(
+		source,
+		graphBindingMap(state.graph, state.currentSharedDefinitionId, componentName),
+		semanticAliasMap(state.graph, state.currentSharedDefinitionId, componentName),
 	);
+}
+
+const declarationStart = (binding: ModuleBinding | null): number | undefined =>
+	binding?.declarations[0]?.start;
+
+function patternNameIsReassigned(pattern: Node, state: WalkState): boolean {
+	const starts = new Set(patternIdentifiers(pattern).map((name) => name.start));
+	return state.semantic().references.some(({ isWrite, binding, node }) => {
+		const declared = declarationStart(binding);
+		return isWrite && declared !== undefined && starts.has(declared) && node.start !== declared;
+	});
 }
 
 export function collectWholeBindingAlias(
-	id: AnyNode | undefined,
-	init: AnyNode,
-	declarationKind: SemanticGraphBinding['declarationKind'],
+	id: Node,
+	init: Expression,
+	declarationKind: DeclarationKind,
 	state: WalkState,
 ): void {
-	const local = localAliasIdentifier(id);
-	if (!local) return;
+	if (id.type !== 'Identifier') return;
 
 	const initSource = expressionSource(init, state.source);
-	const resolved = resolveGraphPath(
-		initSource,
-		graphBindingMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
-		semanticAliasMap(state.graph, currentGraphScope(state), state.currentComponentName ?? undefined),
-	);
+	const resolved = resolveInScope(initSource, state);
 	if (!resolved) {
-		collectSharedInstancePathAlias(local, initSource, declarationKind, state);
+		collectSharedInstancePathAlias(id, initSource, declarationKind, state);
 		return;
 	}
 	// A `let` naming a path can be reassigned to something off the graph, and a
@@ -115,18 +99,11 @@ export function collectWholeBindingAlias(
 	if (
 		declarationKind !== 'const' &&
 		state.currentFunctionSite &&
-		patternNameIsReassigned(local, state)
+		patternNameIsReassigned(id, state)
 	)
 		return;
 
-	state.graph.aliases.push({
-		name: local.name,
-		target: graphPathSource(resolved.binding, resolved.path),
-		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-		...sharedScope(state),
-		declarationKind,
-		sourceSpan: sourceSpan(local, state.filename),
-	});
+	recordAlias(id, graphPathSource(resolved.binding, resolved.path), declarationKind, state);
 }
 
 /**
@@ -138,9 +115,9 @@ export function collectWholeBindingAlias(
  * the component's own binding map, so the alias cannot name one directly.
  */
 function collectSharedInstancePathAlias(
-	local: { readonly name: string } & AnyNode,
+	local: Identifier,
 	initSource: string,
-	declarationKind: SemanticGraphBinding['declarationKind'],
+	declarationKind: DeclarationKind,
 	state: WalkState,
 ): void {
 	if (declarationKind !== 'const' || state.currentFunctionSite) return;
@@ -152,17 +129,11 @@ function collectSharedInstancePathAlias(
 		return;
 	}
 
-	state.graph.aliases.push({
-		name: local.name,
-		target: initSource,
-		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-		declarationKind,
-		sourceSpan: sourceSpan(local, state.filename),
-	});
+	recordAlias(local, initSource, declarationKind, state);
 }
 
 // The name a body reads the instance by: the local of `const s = session()`, or `session` for the call itself.
-function sharedInstanceSource(init: AnyNode, state: WalkState): string | null {
+function sharedInstanceSource(init: Expression, state: WalkState): string | null {
 	if (!state.currentComponentName || state.currentFunctionSite || state.currentSharedDefinitionId)
 		return null;
 	return init.type === 'CallExpression'
@@ -171,219 +142,87 @@ function sharedInstanceSource(init: AnyNode, state: WalkState): string | null {
 }
 
 function collectSharedInstancePatternAliases(
-	pattern: AnyNode,
+	pattern: ObjectPattern,
 	base: string,
 	state: WalkState,
 ): void {
-	for (const property of asNodes(pattern.properties)) {
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+	for (const property of pattern.properties) {
+		const key = property.type === 'Property' ? propertyKey(property) : null;
 		if (property.type !== 'Property' || !key) continue;
 		const target = graphMemberSource(base, key);
-		const value = property.value as AnyNode | undefined;
-		if (value?.type === 'ObjectPattern') {
+		const { value } = property;
+		if (value.type === 'ObjectPattern') {
 			collectSharedInstancePatternAliases(value, target, state);
-			continue;
-		}
-		if (value?.type === 'AssignmentPattern') {
+		} else if (value.type === 'AssignmentPattern') {
 			if (resolveSharedInstanceGraphPath(target, state.graph, state.currentComponentName))
 				diagnoseDefaultAlias(value, target, state);
-			continue;
+		} else if (value.type === 'Identifier') {
+			collectSharedInstancePathAlias(value, target, 'const', state);
 		}
-		const local = localAliasIdentifier(value);
-		if (local) collectSharedInstancePathAlias(local, target, 'const', state);
 	}
 }
 
 export function collectObjectPatternAliases(
-	pattern: AnyNode,
+	pattern: ObjectPattern,
 	targetBase: string,
-	declarationKind: SemanticGraphBinding['declarationKind'],
+	declarationKind: DeclarationKind,
 	state: WalkState,
 	propOwner?: PropAliasOwner,
 ): void {
-	const excludedPaths = objectPatternExcludedPaths(pattern);
-
-	for (const property of asNodes(pattern.properties)) {
+	for (const property of pattern.properties) {
 		if (property.type === 'RestElement') {
-			const local = localAliasIdentifier(property.argument as AnyNode | undefined);
-			if (!local) continue;
-
-			const span = sourceSpan(local, state.filename);
-			if (!span) continue;
-			const bindingId = sourceBindingId(span);
-			state.graph.aliases.push({
-				name: local.name,
-				target: targetBase,
-				...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-				...(propOwner
-					? {
-							bindingId,
-							componentId: propOwner.componentId,
-							componentName: propOwner.componentName,
-							propPath: propOwner.propPath,
-						}
-					: {}),
-				...sharedScope(state),
-				excludedPaths,
-				declarationKind,
-				sourceSpan: span,
-			});
-			if (propOwner)
-				recordComponentPropBinding(local.name, bindingId, span, propOwner, state);
+			const { argument } = property;
+			if (argument.type !== 'Identifier') continue;
+			const excludedPaths = objectPatternExcludedPaths(pattern);
+			recordAlias(argument, targetBase, declarationKind, state, propOwner, excludedPaths);
 			continue;
 		}
 
-		if (property.type !== 'Property') continue;
-
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+		const key = propertyKey(property);
 		if (!key) continue;
 
 		const target = graphMemberSource(targetBase, key);
-		const value = property.value as AnyNode | undefined;
-		if (value?.type === 'AssignmentPattern') {
-			const owned = propOwner && {
-				...propOwner,
-				propPath: [...propOwner.propPath, key],
-			};
-			if (!owned || !recordDefaultedPropAlias(value, targetBase, target, owned, state)) {
-				diagnoseDefaultAlias(value, target, state);
-			}
-			continue;
-		}
-
-		const nested = nestedDestructuringPattern(value);
-		if (nested?.type === 'ObjectPattern') {
-			collectObjectPatternAliases(
-				nested,
-				target,
-				declarationKind,
-				state,
-				propOwner && {
-					...propOwner,
-					propPath: [...propOwner.propPath, key],
-				},
-			);
-			continue;
-		}
-		if (nested?.type === 'ArrayPattern') {
-			collectArrayPatternAliases(
-				nested,
-				target,
-				declarationKind,
-				state,
-				propOwner && {
-					...propOwner,
-					propPath: [...propOwner.propPath, key],
-				},
-			);
-			continue;
-		}
-
-		const local = localAliasIdentifier(value);
-		if (!local) continue;
-
-		const span = sourceSpan(local, state.filename);
-		if (!span) continue;
-		const bindingId = sourceBindingId(span);
-		const ownedProp = propOwner && {
-			...propOwner,
-			propPath: [...propOwner.propPath, key],
-		};
-		state.graph.aliases.push({
-			name: local.name,
-			target,
-			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-			...(ownedProp
-				? {
-						bindingId,
-						componentId: ownedProp.componentId,
-						componentName: ownedProp.componentName,
-						propPath: ownedProp.propPath,
-					}
-				: {}),
-			...sharedScope(state),
-			declarationKind,
-			sourceSpan: span,
-		});
-		if (ownedProp) recordComponentPropBinding(local.name, bindingId, span, ownedProp, state);
+		const { value } = property;
+		const owned = memberOwner(propOwner, key);
+		if (value.type !== 'AssignmentPattern')
+			collectValueAliases(value, target, declarationKind, state, owned);
+		else if (!owned || !recordDefaultedPropAlias(value, targetBase, target, owned, state))
+			diagnoseDefaultAlias(value, target, state);
 	}
 }
 
-export function collectArrayPatternAliases(
-	pattern: AnyNode,
+function collectArrayPatternAliases(
+	pattern: ArrayPattern,
 	targetBase: string,
-	declarationKind: SemanticGraphBinding['declarationKind'],
+	declarationKind: DeclarationKind,
 	state: WalkState,
 	propOwner?: PropAliasOwner,
 ): void {
-	const elements = Array.isArray(pattern.elements) ? pattern.elements : [];
-
-	elements.forEach((element, index) => {
-		if (!isNode(element)) return;
-		if (element.type === 'RestElement') return;
+	pattern.elements.forEach((element, index) => {
+		if (!element || element.type === 'RestElement') return;
 
 		const target = `${targetBase}.${index}`;
-		if (element.type === 'AssignmentPattern') {
-			diagnoseDefaultAlias(element, target, state);
-			return;
+		if (element.type === 'AssignmentPattern') diagnoseDefaultAlias(element, target, state);
+		else {
+			const owned = memberOwner(propOwner, String(index));
+			collectValueAliases(element, target, declarationKind, state, owned);
 		}
-
-		const nested = nestedDestructuringPattern(element);
-		if (nested?.type === 'ObjectPattern') {
-			collectObjectPatternAliases(
-				nested,
-				target,
-				declarationKind,
-				state,
-				propOwner && {
-					...propOwner,
-					propPath: [...propOwner.propPath, String(index)],
-				},
-			);
-			return;
-		}
-		if (nested?.type === 'ArrayPattern') {
-			collectArrayPatternAliases(
-				nested,
-				target,
-				declarationKind,
-				state,
-				propOwner && {
-					...propOwner,
-					propPath: [...propOwner.propPath, String(index)],
-				},
-			);
-			return;
-		}
-
-		const local = localAliasIdentifier(element);
-		if (!local) return;
-
-		const span = sourceSpan(local, state.filename);
-		if (!span) return;
-		const bindingId = sourceBindingId(span);
-		const ownedProp = propOwner && {
-			...propOwner,
-			propPath: [...propOwner.propPath, String(index)],
-		};
-		state.graph.aliases.push({
-			name: local.name,
-			target,
-			...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
-			...(ownedProp
-				? {
-						bindingId,
-						componentId: ownedProp.componentId,
-						componentName: ownedProp.componentName,
-						propPath: ownedProp.propPath,
-					}
-				: {}),
-			...sharedScope(state),
-			declarationKind,
-			sourceSpan: span,
-		});
-		if (ownedProp) recordComponentPropBinding(local.name, bindingId, span, ownedProp, state);
 	});
+}
+
+/** The names a pattern gives the value at `target`, or the parts of it. */
+function collectValueAliases(
+	value: Node,
+	target: string,
+	declarationKind: DeclarationKind,
+	state: WalkState,
+	owner?: PropAliasOwner,
+): void {
+	if (value.type === 'ObjectPattern')
+		collectObjectPatternAliases(value, target, declarationKind, state, owner);
+	else if (value.type === 'ArrayPattern')
+		collectArrayPatternAliases(value, target, declarationKind, state, owner);
+	else if (value.type === 'Identifier') recordAlias(value, target, declarationKind, state, owner);
 }
 
 type PropAliasOwner = {
@@ -393,31 +232,70 @@ type PropAliasOwner = {
 	readonly bodyMaterializedReads?: ReadonlyArray<SourceSpan>;
 };
 
+const memberOwner = (
+	owner: PropAliasOwner | undefined,
+	member: string,
+): PropAliasOwner | undefined => owner && { ...owner, propPath: [...owner.propPath, member] };
+
+function recordAlias(
+	local: Identifier,
+	target: string,
+	declarationKind: DeclarationKind,
+	state: WalkState,
+	owner?: PropAliasOwner,
+	excludedPaths?: ReadonlyArray<ReadonlyArray<string>>,
+): void {
+	const span = sourceSpan(local, state.filename);
+	const bindingId = sourceBindingId(span);
+	state.graph.aliases.push({
+		name: local.name,
+		target,
+		...(state.currentComponentName ? { componentName: state.currentComponentName } : {}),
+		...(owner
+			? {
+					bindingId,
+					componentId: owner.componentId,
+					componentName: owner.componentName,
+					propPath: owner.propPath,
+				}
+			: {}),
+		...sharedScope(state),
+		...(excludedPaths ? { excludedPaths } : {}),
+		declarationKind,
+		sourceSpan: span,
+	});
+	if (owner)
+		state.graph.componentPropBindings.push({
+			componentId: owner.componentId,
+			componentName: owner.componentName,
+			bindingId,
+			localName: local.name,
+			propPath: owner.propPath,
+			sourceSpan: span,
+		});
+}
+
 export function sourceBindingId(span: { readonly start: number; readonly end: number }): string {
 	return `binding:${span.start}:${span.end}`;
 }
 
 // A top-level prop default read anywhere is a derived node; the rest keep an alias that only a body seed may read.
 function recordDefaultedPropAlias(
-	pattern: AnyNode,
+	{ left: local, right: fallback }: AssignmentPattern,
 	targetBase: string,
 	target: string,
 	owner: PropAliasOwner,
 	state: WalkState,
 ): boolean {
-	const local = pattern.left as AnyNode | undefined;
-	const fallback = pattern.right as AnyNode | undefined;
-	if (local?.type !== 'Identifier' || typeof local.name !== 'string' || !fallback) return false;
+	if (local.type !== 'Identifier') return false;
 
 	const span = sourceSpan(local, state.filename);
-	if (!span) return false;
-
 	const bindingId = sourceBindingId(span);
 	const defaultSource = expressionSource(fallback, state.source);
 	if (
 		owner.propPath.length === 1 &&
 		!state.currentSharedDefinitionId &&
-		!OBJECT_VALUE_DEFAULTS.has(unwrapTypeAssertion(fallback)?.type ?? '') &&
+		!is.oneOf(unwrapTypeAssertion(fallback), OBJECT_VALUE_DEFAULTS) &&
 		readOutsideRenderOnlyCode(local, owner, state)
 	) {
 		recordDefaultedPropComputed(
@@ -460,30 +338,24 @@ function recordDefaultedPropAlias(
 }
 
 // A prop cell holds only the top-level value the parent passed, so a derived node over an object or callback prop would go stale.
-const OBJECT_VALUE_DEFAULTS = new Set([
+const OBJECT_VALUE_DEFAULTS = [
 	'ArrowFunctionExpression',
 	'FunctionExpression',
 	'ObjectExpression',
 	'ArrayExpression',
 	'NewExpression',
-]);
+] as const satisfies readonly Node['type'][];
 
 // A local read only by seeds and state() initializers is materialized by the body, so it needs no derived node.
 function readOutsideRenderOnlyCode(
-	local: AnyNode,
+	local: Identifier,
 	owner: PropAliasOwner,
 	state: WalkState,
 ): boolean {
-	const semantic = state.semantic();
 	const values = owner.bodyMaterializedReads ?? [];
-	return semantic.references.some((reference) => {
-		if (!reference.binding) return false;
-		const declaration = semantic.bindings[reference.binding.id]?.declarations[0];
-		if (declaration?.start !== local.start || reference.node.start === local.start)
-			return false;
-		return !values.some(
-			(value) => value.start <= reference.node.start && reference.node.end <= value.end,
-		);
+	return state.semantic().references.some(({ binding, node }) => {
+		if (declarationStart(binding) !== local.start || node.start === local.start) return false;
+		return !values.some((value) => value.start <= node.start && node.end <= value.end);
 	});
 }
 
@@ -492,10 +364,10 @@ function recordDefaultedPropComputed(
 		readonly localName: string;
 		readonly propsName: string;
 		readonly target: string;
-		readonly fallback: AnyNode;
+		readonly fallback: Expression;
 		readonly defaultSource: string;
 		readonly bindingId: string;
-		readonly span: NonNullable<ReturnType<typeof sourceSpan>>;
+		readonly span: SourceSpan;
 	},
 	owner: PropAliasOwner,
 	state: WalkState,
@@ -538,40 +410,18 @@ function recordDefaultedPropComputed(
 	});
 }
 
-function recordComponentPropBinding(
-	localName: string,
-	bindingId: string,
-	span: NonNullable<ReturnType<typeof sourceSpan>>,
-	owner: PropAliasOwner,
-	state: WalkState,
-): void {
-	state.graph.componentPropBindings.push({
-		componentId: owner.componentId,
-		componentName: owner.componentName,
-		bindingId,
-		localName,
-		propPath: owner.propPath,
-		sourceSpan: span,
-	});
-}
-
-function currentGraphScope(state: WalkState): string | null {
-	return state.currentSharedDefinitionId ?? null;
-}
-
 function sharedScope(state: WalkState): { readonly sharedDefinitionId?: string } {
 	return state.currentSharedDefinitionId
 		? { sharedDefinitionId: state.currentSharedDefinitionId }
 		: {};
 }
 
-function diagnoseDefaultAlias(node: AnyNode, target: string, state: WalkState): void {
-	const local = localAliasIdentifier(node);
-	if (!local) return;
+function diagnoseDefaultAlias(node: AssignmentPattern, target: string, state: WalkState): void {
+	if (node.left.type !== 'Identifier') return;
 
 	state.graph.diagnostics.push(
 		graphDestructureDefaultUnsupportedDiagnostic({
-			localName: local.name,
+			localName: node.left.name,
 			target,
 			source: expressionSource(node, state.source),
 			sourceSpan: sourceSpan(node, state.filename),
@@ -579,42 +429,11 @@ function diagnoseDefaultAlias(node: AnyNode, target: string, state: WalkState): 
 	);
 }
 
-function objectPatternExcludedPaths(pattern: AnyNode): ReadonlyArray<ReadonlyArray<string>> {
-	return asNodes(pattern.properties).flatMap((property) => {
-		if (property.type !== 'Property') return [];
-
-		const key = objectPropertyKey(property.key as AnyNode | undefined);
+function objectPatternExcludedPaths(
+	pattern: ObjectPattern,
+): ReadonlyArray<ReadonlyArray<string>> {
+	return pattern.properties.flatMap((property) => {
+		const key = property.type === 'Property' ? propertyKey(property) : null;
 		return key ? [[key]] : [];
 	});
-}
-
-function nestedDestructuringPattern(node: AnyNode | undefined): AnyNode | null {
-	if (!node) return null;
-	if (node.type === 'ObjectPattern' || node.type === 'ArrayPattern') return node;
-
-	if (node.type === 'AssignmentPattern') {
-		return nestedDestructuringPattern(node.left as AnyNode | undefined);
-	}
-
-	return null;
-}
-
-function localAliasIdentifier(
-	node: AnyNode | undefined,
-): ({ readonly name: string } & AnyNode) | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node as { readonly name: string } & AnyNode;
-
-	if (node.type === 'AssignmentPattern') {
-		return localAliasIdentifier(node.left as AnyNode | undefined);
-	}
-
-	return null;
-}
-
-function objectPropertyKey(node: AnyNode | undefined): string | null {
-	if (!node) return null;
-	if (typeof node.name === 'string') return node.name;
-	if (typeof node.value === 'string' || typeof node.value === 'number') return String(node.value);
-	return null;
 }

@@ -7,7 +7,7 @@ export {
 	NavbarTrigger as trigger,
 	navbarState,
 	navbarState as state,
-} from './navbar.tsrx';
+} from './navbar.tsui';
 export type {
 	NavbarItemContentProps,
 	NavbarItemLinkProps,

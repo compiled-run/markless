@@ -598,10 +598,10 @@ packages:
   filesystem-routing@0.3.1:
     resolution: {integrity: sha512-MqmhMWu2MDbmfqNaifONEKF2Eo3MFfjLZt+xUyBVuYxAO0rw0xpHJ7ochpu9nk1GNWyjXlS7Hm30wxT0LlqN9A==}
     peerDependencies:
-      '@tsrx/oxc': '>=0.9.0'
+      '@markless/oxc': '>=0.9.0'
       vite: ^6.0.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
-      '@tsrx/oxc':
+      '@markless/oxc':
         optional: true
       vite:
         optional: true

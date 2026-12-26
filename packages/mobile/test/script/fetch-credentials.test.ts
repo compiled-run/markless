@@ -9,7 +9,7 @@ const cookies = async (url: string, credentials: string | undefined, origin?: st
 	const init =
 		credentials === undefined ? '' : `, { credentials: ${JSON.stringify(credentials)} }`;
 	const { payload, diagnostics } = await compileNativeComponent({
-		filename: 'app/App.tsrx',
+		filename: 'app/App.tsui',
 		source: `export default function App() @{
 	<button onClick={() => { void fetch(${JSON.stringify(url)}${init}); }}>Ask</button>
 }

@@ -23,13 +23,17 @@ vi.mock('../../src/js-ast.ts', async (importOriginal) => {
 			if (source === parses.source) parses.count += 1;
 			return actual.parseModule(source, filename, options);
 		},
+		analyzeModule: (source: string, options?: Parameters<typeof actual.analyzeModule>[1]) => {
+			if (source === parses.source) parses.count += 1;
+			return actual.analyzeModule(source, options);
+		},
 	};
 });
 
 const { buildSemanticGraph } = await import('../../src/index.ts');
 const { moduleScopeDeclarations } = await import('../../src/passes/public-render/shared.ts');
 const { parseCacheStats, resetParseCache } = await import('../../src/js-ast.ts');
-const { ownedModuleAst } = await import('../../src/passes/semantic-graph/shared-ast.ts');
+const { ownedProgram } = await import('../../src/passes/semantic-graph/shared-ast.ts');
 
 /**
  * Every row writes a spread whose object must be resolved back to its
@@ -55,7 +59,7 @@ async function moduleParsesFor(rows: number): Promise<number> {
 	const source = rowsSource(rows);
 	parses.source = source;
 	parses.count = 0;
-	await buildSemanticGraph({ filename: `src/Rows${rows}.tsrx`, source });
+	await buildSemanticGraph({ filename: `src/Rows${rows}.tsui`, source });
 	return parses.count;
 }
 
@@ -72,8 +76,8 @@ test('module-scope declarations are read from one parse however many emitters as
 	parses.source = source;
 	parses.count = 0;
 
-	const first = moduleScopeDeclarations(source, 'src/Memo.tsrx');
-	const second = moduleScopeDeclarations(source, 'src/Memo.tsrx');
+	const first = moduleScopeDeclarations(source, 'src/Memo.tsui');
+	const second = moduleScopeDeclarations(source, 'src/Memo.tsui');
 
 	expect(parses.count).toBe(1);
 	expect(second).toBe(first);
@@ -86,11 +90,11 @@ test('one owner holds one tree, and a second owner of the same source causes no 
 	resetParseCache();
 	const owner = {};
 
-	const first = ownedModuleAst(owner, source, 'src/Owned.tsrx');
+	const first = ownedProgram(owner, source, 'src/Owned.tsui');
 	const missesAfterFirst = parseCacheStats().misses;
 
-	expect(ownedModuleAst(owner, source, 'src/Owned.tsrx')).toBe(first);
+	expect(ownedProgram(owner, source, 'src/Owned.tsui')).toBe(first);
 	expect(parses.count).toBe(1);
-	expect(ownedModuleAst({}, source, 'src/Owned.tsrx')).toBe(first);
+	expect(ownedProgram({}, source, 'src/Owned.tsui')).toBe(first);
 	expect(parseCacheStats().misses).toBe(missesAfterFirst);
 });

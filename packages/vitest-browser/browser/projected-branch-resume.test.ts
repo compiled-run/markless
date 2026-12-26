@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './fixtures/projected-branch-page.tsrx';
+import Page from './fixtures/projected-branch-page.tsui';
 
 // An `@if` inside a PROJECTED part: the branch belongs to a component the page
 // composes, and its arm shows the children the page projected into that

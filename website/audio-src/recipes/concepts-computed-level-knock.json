@@ -1,0 +1,147 @@
+{
+	"event": "concepts-computed-level-knock",
+	"range": [
+		70,
+		400
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Board down: a real piece of wood dropped, the first hit and its small bounce, about 250 ms, as the lifted end lands flat on the ground",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/723568.mp3@15+260"
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								180,
+								0.6
+							],
+							[
+								260,
+								0
+							]
+						]
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "b",
+			"says": "Plank tap: a Kenney plank knock, one dull wooden hit, about 150 ms",
+			"vary": {
+				"pitch": 1,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"impact/impactPlank_medium_000.ogg",
+						"impact/impactPlank_medium_002.ogg",
+						"impact/impactPlank_medium_004.ogg"
+					],
+					"env": {
+						"attack": 0.3,
+						"decay": 220
+					},
+					"gain": 0
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 30
+			}
+		},
+		{
+			"take": "c",
+			"says": "Board down flat: the same wooden board as the step knocks (level-creak c), two semitones lower and fuller, with the far end's small bounce on the ground 70 ms later, about 220 ms",
+			"layers": [
+				{
+					"files": [
+						"freesound/676730.mp3@30159+190",
+						"freesound/676730.mp3@32033+190",
+						"freesound/676730.mp3@30983+190"
+					],
+					"pitch": -2,
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 80
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								110,
+								0.5
+							],
+							[
+								190,
+								0
+							]
+						]
+					},
+					"gain": 0
+				},
+				{
+					"files": [
+						"freesound/857862.mp3@8764+110",
+						"freesound/857862.mp3@4290+110",
+						"freesound/857862.mp3@8764+110"
+					],
+					"at": [
+						70,
+						75,
+						68
+					],
+					"filters": [
+						{
+							"type": "lowpass",
+							"freq": 3500
+						}
+					],
+					"env": {
+						"points": [
+							[
+								0,
+								1
+							],
+							[
+								60,
+								0.4
+							],
+							[
+								110,
+								0
+							]
+						]
+					},
+					"gain": -12
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 25
+			}
+		}
+	]
+}

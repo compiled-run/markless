@@ -43,8 +43,8 @@ describe('production builds', () => {
 			[
 				'  agent.html',
 				'  → src/agent-main.ts',
-				'  → src/agent.tsrx',
-				'  → src/agent.tsrx (Markless render data module)',
+				'  → src/agent.tsui',
+				'  → src/agent.tsui (Markless render data module)',
 				...modules,
 				'      uses `process` at 9:10, a global only Node has: String(process.ppid)',
 			].join('\n'),
@@ -62,12 +62,12 @@ test('the dev server refuses the module that imports Node', async () => {
 	});
 	try {
 		const client = server.environments.client!;
-		for (const url of ['/src/main.ts', '/src/root.tsrx', '/src/cli/index.ts', '/src/cli/agent.ts'])
+		for (const url of ['/src/main.ts', '/src/root.tsui', '/src/cli/index.ts', '/src/cli/agent.ts'])
 			await client.transformRequest(url);
 		// Vite resolves a module's imports concurrently, so the first built-in to fail is reported.
 		const error = await client.transformRequest('/src/cli/process-ancestry.ts').catch((e) => e);
 		expect((error as Error).message).toContain(
-			['  src/main.ts', '  → src/root.tsrx', ...modules.slice(0, 3)].join('\n'),
+			['  src/main.ts', '  → src/root.tsui', ...modules.slice(0, 3)].join('\n'),
 		);
 		expect((error as Error).message).toMatch(
 			/\n {6}imports "node:(?:child_process|os)", a Node built-in module\n/,

@@ -13,7 +13,7 @@ function counterPage(counters: number): string {
 	const names = Array.from({ length: counters }, (_, index) => `tally${index}`);
 	return [
 		"import { state } from '@markless/core';",
-		"import Toggle from '../parts/toggle.tsrx';",
+		"import Toggle from '../parts/toggle.tsui';",
 		'export default function Home() @{',
 		...names.map((name) => `\tlet ${name} = state(0);`),
 		'\t<section>',
@@ -37,7 +37,7 @@ test('a packed router build resolves every symbol of a page that loads through i
 		for (const name of ['core', 'router'])
 			await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 		await writeFile(
-			join(root, 'document.tsrx'),
+			join(root, 'document.tsui'),
 			[
 				"import type { Children } from '@markless/core';",
 				"import { Html } from '@markless/router';",
@@ -47,7 +47,7 @@ test('a packed router build resolves every symbol of a page that loads through i
 			].join('\n'),
 		);
 		await writeFile(
-			join(root, 'parts/toggle.tsrx'),
+			join(root, 'parts/toggle.tsui'),
 			[
 				"import { state } from '@markless/core';",
 				'export default function Toggle({ label }: { readonly label: string }) @{',
@@ -56,7 +56,7 @@ test('a packed router build resolves every symbol of a page that loads through i
 				'}',
 			].join('\n'),
 		);
-		await writeFile(join(root, 'pages/index.tsrx'), counterPage(5));
+		await writeFile(join(root, 'pages/index.tsui'), counterPage(5));
 
 		await buildFixture({
 			root,
@@ -82,7 +82,7 @@ test('a packed router build serves one import map, ahead of every module preload
 			await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
 		await writeFile(join(root, 'package.json'), '{"name":"import-map-app","type":"module"}');
 		await writeFile(
-			join(root, 'document.tsrx'),
+			join(root, 'document.tsui'),
 			[
 				"import type { Children } from '@markless/core';",
 				"import { Html } from '@markless/router';",
@@ -92,7 +92,7 @@ test('a packed router build serves one import map, ahead of every module preload
 			].join('\n'),
 		);
 		await writeFile(
-			join(root, 'parts/toggle.tsrx'),
+			join(root, 'parts/toggle.tsui'),
 			[
 				"import { state } from '@markless/core';",
 				'export default function Toggle({ label }: { readonly label: string }) @{',
@@ -101,11 +101,11 @@ test('a packed router build serves one import map, ahead of every module preload
 				'}',
 			].join('\n'),
 		);
-		await writeFile(join(root, 'pages/index.tsrx'), counterPage(2));
+		await writeFile(join(root, 'pages/index.tsui'), counterPage(2));
 		await writeFile(
-			join(root, 'pages/about.tsrx'),
+			join(root, 'pages/about.tsui'),
 			[
-				"import Toggle from '../parts/toggle.tsrx';",
+				"import Toggle from '../parts/toggle.tsui';",
 				'export default function About() @{',
 				'\t<Toggle label="about" />',
 				'}',

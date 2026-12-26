@@ -1,6 +1,6 @@
 /**
  * A handler body that is nothing but the calls the eager sync policy already
- * lifted (specs/framework/04-events-symbols-behaviors.md:214-255) leaves no
+ * lifted (docs/specs/framework/04-events-symbols-behaviors.md:214-255) leaves no
  * residual work, so the event keeps its policy and drops its lazy symbol.
  *
  * The braced and concise spellings of the same handler must land on the same
@@ -12,7 +12,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function compileSubmit(name: string, handler: string) {
 	return compileTsrxModule({
-		filename: `src/${name}.tsrx`,
+		filename: `src/${name}.tsui`,
 		source: `export function ${name}() @{
 	<form onSubmit={${handler}}>
 		<button>Go</button>
@@ -58,7 +58,7 @@ test('the concise and braced spellings compile to the same event record', async 
 
 test('a policy-only handler in a multi-binding list drops only its own symbol', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/MultiBinding.tsrx',
+		filename: 'src/MultiBinding.tsui',
 		source: `import { state } from '@markless/core';
 export function MultiBinding() @{
 	let saves = state(0);
@@ -80,7 +80,7 @@ export function MultiBinding() @{
 
 test('a handler with work left over keeps its symbol and loses only the lifted calls', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Residual.tsrx',
+		filename: 'src/Residual.tsui',
 		source: `import { state } from '@markless/core';
 export function Residual() @{
 	let saved = state(false);
@@ -100,7 +100,7 @@ export function Residual() @{
 
 test('a guarded policy with real work in its else arm stays syntactically whole', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/GuardedElse.tsrx',
+		filename: 'src/GuardedElse.tsui',
 		source: `import { state } from '@markless/core';
 export function GuardedElse() @{
 	let saved = state(0);

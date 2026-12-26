@@ -7,7 +7,7 @@ import {
 import { cleanup, renderSSR } from '../src/index.ts';
 import B909Fixture, {
 	payloadRuntimeDemandMap as b909RuntimeDemandMap,
-} from './fixtures/crazy-impl-b909-date-call.tsrx';
+} from './fixtures/crazy-impl-b909-date-call.tsui';
 import {
 	actionForElement,
 	executedModules,

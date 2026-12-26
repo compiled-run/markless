@@ -1,0 +1,5 @@
+import Root from './evaluated.tsui';
+
+export default function Page() @{
+	<Root />
+}

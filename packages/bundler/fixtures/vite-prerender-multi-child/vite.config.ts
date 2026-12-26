@@ -3,7 +3,7 @@ import { defineConfig } from 'vite-plus';
 import { markless } from '@markless/bundler/vite';
 
 const root = import.meta.dirname;
-const page = process.env.MARKLESS_FIXTURE_PAGE ?? 'App.tsrx';
+const page = process.env.MARKLESS_FIXTURE_PAGE ?? 'App.tsui';
 const marklessPlugins = (() => {
 	const previousPrerender = process.env.MARKLESS_PRERENDER;
 	process.env.MARKLESS_PRERENDER = '1';

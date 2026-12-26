@@ -171,6 +171,8 @@ function branchRecord(
 			? [index]
 			: [];
 	});
+	// An @switch without a @default stands on arm -1 when no case matches, and shows nothing.
+	if (site.kind === 'switch' && !site.armTests?.includes(null)) declaredEmptyArms.push(-1);
 	return {
 		branchSiteId: site.id,
 		kind: site.kind,

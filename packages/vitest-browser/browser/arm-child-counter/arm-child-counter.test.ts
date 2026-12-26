@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { poll } from '../back-revalidate/support.ts';
-import CounterPage from './page.tsrx';
+import CounterPage from './page.tsui';
 
 // A same-module child opened in a @try's @if keeps counting: `x = x + 1` and `x += 1` both read its own state.
 afterEach(() => cleanup());

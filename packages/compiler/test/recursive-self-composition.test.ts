@@ -4,6 +4,7 @@ import {
 	componentEdgeSymbolRoutes,
 	importedSymbolRoutes,
 } from '../src/component-edge-instance.ts';
+import { parseModule } from '../src/js-ast.ts';
 import { sameModuleSsrComponentNames } from '../src/passes/public-render/same-module.ts';
 
 // T055: a PLAIN component (no shared(), no widget) that composes ITSELF behind a
@@ -101,7 +102,7 @@ export function Leaf({ depth }) @{
 }
 `;
 
-async function compile(source: string, filename = 'src/tree-node.tsrx') {
+async function compile(source: string, filename = 'src/tree-node.tsui') {
 	return compileTsrxModule({
 		filename,
 		source,
@@ -136,9 +137,9 @@ test('the semantic graph plans the self edge, and no pass refuses the cycle', as
 });
 
 test.each([
-	['tree', selfComposing],
-	['alternate', alternateSelfComposing],
-])('public render binds the root as its own child surface (%s)', async (_name, source) => {
+	['TreeNode', selfComposing],
+	['Crumb', alternateSelfComposing],
+])('public render binds the root as its own child surface (%s)', async (rootName, source) => {
 	const compiled = await compile(source);
 	const emitted = compiled.publicRenderModule.ssrModuleSource ?? '';
 
@@ -153,7 +154,11 @@ test.each([
 	// The root is still not one of the module's same-module CHILD components: it
 	// is reached as itself, not emitted a second time under a child name.
 	expect(
-		sameModuleSsrComponentNames(compiled as never, { type: 'Program' } as never, 'TreeNode'),
+		sameModuleSsrComponentNames(
+			compiled as never,
+			parseModule(source, 'src/tree-node.tsui'),
+			rootName,
+		),
 	).toEqual([]);
 });
 
@@ -182,7 +187,7 @@ test('a cyclic same-module route re-enters this module rather than stripping onc
 	expect(routes).toEqual([
 		{
 			prefix: 'c0:',
-			importSource: './tree-node.tsrx',
+			importSource: './tree-node.tsui',
 			selfRecursive: true,
 			componentEdgeId: 'component-edge:0',
 		},
@@ -193,7 +198,7 @@ test('a cyclic same-module route re-enters this module rather than stripping onc
 });
 
 test('a same-module cycle through two components routes recursively too', async () => {
-	const compiled = await compile(mutualSameModule, 'src/outer.tsrx');
+	const compiled = await compile(mutualSameModule, 'src/outer.tsui');
 
 	expect(compiled.diagnostics ?? []).toEqual([]);
 	expect(
@@ -213,7 +218,7 @@ function depthSlot(compiled: Awaited<ReturnType<typeof compile>>, symbolKind: st
 }
 
 test('the self edge answers the prop per instance, so the outer literal cannot stand for every level', async () => {
-	const compiled = await compile(foldableSelfCompose, 'src/page.tsrx');
+	const compiled = await compile(foldableSelfCompose, 'src/page.tsui');
 	const slot = depthSlot(compiled, 'sync-computed-derive');
 
 	// The outer literal is gone from the slot: it was only ever level 1's value,
@@ -225,7 +230,7 @@ test('the self edge answers the prop per instance, so the outer literal cannot s
 });
 
 test('the emitted derive reads the slot rather than baking the outermost literal', async () => {
-	const compiled = await compile(foldableSelfCompose, 'src/page.tsrx');
+	const compiled = await compile(foldableSelfCompose, 'src/page.tsui');
 	const slot = depthSlot(compiled, 'sync-computed-derive');
 	const derive = compiled.symbolModules.modules.find(
 		(candidate) => candidate.kind === 'sync-computed-derive',
@@ -240,7 +245,7 @@ test('the emitted derive reads the slot rather than baking the outermost literal
 });
 
 test('one call site with no recursion still folds its constant', async () => {
-	const compiled = await compile(foldableNoRecursion, 'src/page.tsrx');
+	const compiled = await compile(foldableNoRecursion, 'src/page.tsui');
 	const slot = depthSlot(compiled, 'sync-computed-derive');
 	const derive = compiled.symbolModules.modules.find(
 		(candidate) => candidate.kind === 'sync-computed-derive',
@@ -251,7 +256,7 @@ test('one call site with no recursion still folds its constant', async () => {
 });
 
 test('an exported component folds no constant: another module may place it with its own value', async () => {
-	const compiled = await compile(foldableNoRecursion.replace('function Node', 'export function Node'), 'src/page.tsrx');
+	const compiled = await compile(foldableNoRecursion.replace('function Node', 'export function Node'), 'src/page.tsui');
 	const derive = compiled.symbolModules.modules.find(
 		(candidate) => candidate.kind === 'sync-computed-derive',
 	);
@@ -261,7 +266,7 @@ test('an exported component folds no constant: another module may place it with 
 });
 
 test('the non-recursive derive keeps its folded bytes exactly', async () => {
-	const compiled = await compile(foldableNoRecursion, 'src/page.tsrx');
+	const compiled = await compile(foldableNoRecursion, 'src/page.tsui');
 	const derive = compiled.symbolModules.modules.find(
 		(candidate) => candidate.kind === 'sync-computed-derive',
 	);
@@ -283,7 +288,7 @@ export function Panel() @{
 	<aside data-panel>panel</aside>
 }
 `,
-		'src/page.tsrx',
+		'src/page.tsui',
 	);
 
 	// Nothing re-enters: one strip reaches this module's own resolver, so the

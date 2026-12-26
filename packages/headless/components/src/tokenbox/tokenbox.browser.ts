@@ -2,12 +2,12 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { expect, test } from 'vitest';
-import Controlled from './scenarios/controlled.tsrx';
-import DisabledForm from './scenarios/disabled-form.tsrx';
-import Mention from './scenarios/mention.tsrx';
-import Prefilled from './scenarios/prefilled.tsrx';
-import PromptForm from './scenarios/prompt-form.tsrx';
-import TwoTokenBoxes from './scenarios/two-tokenboxes.tsrx';
+import Controlled from './scenarios/controlled.tsui';
+import DisabledForm from './scenarios/disabled-form.tsui';
+import Mention from './scenarios/mention.tsui';
+import Prefilled from './scenarios/prefilled.tsui';
+import PromptForm from './scenarios/prompt-form.tsui';
+import TwoTokenBoxes from './scenarios/two-tokenboxes.tsui';
 import {
 	flatten,
 	fromParts,

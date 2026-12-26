@@ -1,4 +1,4 @@
-import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '../../serializer/src/protocol-page-markers.ts';
+import { PROTOCOL_CONTAINER_HOST_NODE_ID } from '../../serializer/src/protocol/page-markers.ts';
 import type { ResumeDomElement } from './resume.ts';
 import type { CsrRenderOutput, RenderTarget } from './render.ts';
 

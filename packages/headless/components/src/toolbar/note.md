@@ -61,7 +61,7 @@ the enclosing toolbar at the same time.
 **Outside a bar, nothing changes.** A control that stands outside every toolbar
 resolves to no toolbar instance, so it registers in no bar's roster and reads
 `mounted` as the seed — `false` — and renders the tabindex it always had. That is
-measured from both ends: `two-bars.tsrx` puts a loose switch beside two bars and
+measured from both ends: `two-bars.tsui` puts a loose switch beside two bars and
 asserts the arrows never reach it and its `tabindex` attribute is absent, and all
 147 existing rows of `toggle`, `buttongroup` and `select` stayed green under the
 registration edits.
@@ -124,7 +124,7 @@ Two consequences worth knowing before writing a bar:
 select's ArrowDown opens the select and the bar does not move. This is exactly
 the APG's caution — "avoid including controls whose operation requires the pair
 of arrow keys used for toolbar navigation; if unavoidable, include only one and
-make it the last element" — and `scenarios/vertical.tsrx` is that arrangement,
+make it the last element" — and `scenarios/vertical.tsui` is that arrangement,
 with a pinned row asserting what happens.
 
 **Home and End inside a button group reach the group's ends first.** The group
@@ -179,7 +179,7 @@ placement props, no RTL `dir`.
 
 **`menu.trigger` registration** shipped: the trigger reads `toolbarState()`,
 registers into the roster and hands its tab stop over, the same three lines every
-other control took, and `scenarios/mixed.tsrx` carries one so the arrows reaching
+other control took, and `scenarios/mixed.tsui` carries one so the arrows reaching
 it and its own ArrowDown still opening the menu are pinned.
 
 **A `toolbar` slot in `test-support/driver.ts`'s `Vocabulary`.** The virtual

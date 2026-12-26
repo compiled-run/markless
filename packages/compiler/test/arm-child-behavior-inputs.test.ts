@@ -23,7 +23,7 @@ export default function Gallery() @{
 `;
 
 async function armBehavior(passed: string) {
-	const result = await compileTsrxModule({ filename: 'src/gallery.tsrx', source: page(passed), symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/gallery.tsui', source: page(passed), symbols: [] });
 	const branch = result.protocolView?.branches[0] as
 		| { readonly armRecords?: ReadonlyArray<{ readonly behaviors: ReadonlyArray<Record<string, unknown>> }> }
 		| undefined;

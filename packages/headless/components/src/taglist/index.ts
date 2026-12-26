@@ -14,7 +14,7 @@ export {
 	taglistItemState as itemstate,
 	taglistState,
 	taglistState as state,
-} from './taglist.tsrx';
+} from './taglist.tsui';
 export type {
 	TagListDescriptionProps,
 	TagListErrorProps,

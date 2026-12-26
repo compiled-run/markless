@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, renderSSR } from '../src/index.ts';
-import NestedSeedPage from './shared-readers/nested-seed-page.tsrx';
-import PlainPage from './shared-readers/plain-page.tsrx';
-import ReadersPage from './shared-readers/readers-page.tsrx';
-import SeededPage from './shared-readers/seeded-page.tsrx';
-import SubtreePage from './shared-readers/subtree-page.tsrx';
+import NestedSeedPage from './shared-readers/nested-seed-page.tsui';
+import PlainPage from './shared-readers/plain-page.tsui';
+import ReadersPage from './shared-readers/readers-page.tsui';
+import SeededPage from './shared-readers/seeded-page.tsui';
+import SubtreePage from './shared-readers/subtree-page.tsui';
 
 // A component that is not its module's root carries the shared() cell it reads, from any file, in any arm or row.
 afterEach(() => cleanup());

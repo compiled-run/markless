@@ -1,13 +1,14 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import AddedPage from './nested-row-components/added.tsrx';
-import BesidePage from './nested-row-components/beside-page.tsrx';
-import FamilyRowsPage from './nested-row-components/family-page.tsrx';
-import FlatPage from './nested-row-components/flat.tsrx';
-import ImportedPage from './nested-row-components/imported.tsrx';
-import OuterReadsPage from './nested-row-components/outer-reads.tsrx';
-import RowedChainPage from './nested-row-components/rowed-chain.tsrx';
-import WrappedPage from './nested-row-components/wrapped.tsrx';
+import AddedPage from './nested-row-components/added.tsui';
+import BesidePage from './nested-row-components/beside-page.tsui';
+import FamilyRowsPage from './nested-row-components/family-page.tsui';
+import FlatPage from './nested-row-components/flat.tsui';
+import ImportedPage from './nested-row-components/imported.tsui';
+import InnerListPage from './nested-row-components/inner-list.tsui';
+import OuterReadsPage from './nested-row-components/outer-reads.tsui';
+import RowedChainPage from './nested-row-components/rowed-chain.tsui';
+import WrappedPage from './nested-row-components/wrapped.tsui';
 
 // A component placed inside nested keyed rows is one instance per row of every loop around it.
 afterEach(() => cleanup());
@@ -148,4 +149,28 @@ test('CSR: rows added later, each with its own list, keep their own state and pr
 
 test('SSR: rows added later, each with its own list, keep their own state and props a component deeper', async () => {
 	await addedRowsStayApart((await renderSSR(AddedPage)).container);
+});
+
+async function innerListReadsItsRow(container: HTMLElement) {
+	const said = () => container.querySelector('output')!.textContent;
+	const press = (selector: string) => container.querySelector<HTMLElement>(selector)!.click();
+	press('[data-add]');
+	await expect.poll(() => container.querySelectorAll('[data-choice="c-no"]').length).toBe(7);
+	for (const id of ['b', 'c', 'a', 'e'])
+		for (const button of container.querySelectorAll<HTMLElement>(`[data-choice="${id}-no"]`)) {
+			press('[data-clear]');
+			await expect.poll(said).toBe('');
+			button.click();
+			await expect.poll(said).toBe(`${id}:no`);
+		}
+	const last = [...container.querySelectorAll('[data-last]')].map((each) => each.textContent);
+	expect(last).toEqual([...Array(12).fill('no'), '', 'no']);
+}
+
+test('CSR: a list inside a component in a row reads that row in its handlers and callbacks', async () => {
+	await innerListReadsItsRow((await render(InnerListPage)).container);
+});
+
+test('SSR: a list inside a component in a row reads that row in its handlers and callbacks', async () => {
+	await innerListReadsItsRow((await renderSSR(InnerListPage)).container);
 });

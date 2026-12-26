@@ -66,7 +66,7 @@ export function runtimeFunctionSpecifiers(
 }
 
 // A package that ships Markless source (`publishConfig.marklessShipsSource`) is compiled by the
-// app's own pipeline; the optimizer would parse its `.tsrx` as JavaScript.
+// app's own pipeline; the optimizer would parse its `.tsui` as JavaScript.
 export function excludeSourceShippedDeps(config: UserConfig): void {
 	const root = resolve(config.root ?? '');
 	const appManifest = nearestManifest(root);

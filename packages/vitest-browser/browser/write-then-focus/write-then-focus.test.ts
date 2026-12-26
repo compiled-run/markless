@@ -1,17 +1,17 @@
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import HiddenSurfacePage from './hidden-surface-page.tsrx';
+import HiddenSurfacePage from './hidden-surface-page.tsui';
 
-import HideAndReturnPage from './hide-and-return-page.tsrx';
+import HideAndReturnPage from './hide-and-return-page.tsui';
 
-import InertInvokerPage from './inert-invoker-page.tsrx';
+import InertInvokerPage from './inert-invoker-page.tsui';
 
-import InertLiftHandlePage from './inert-lift-handle-page.tsrx';
+import InertLiftHandlePage from './inert-lift-handle-page.tsui';
 
-import InertLiftPage from './inert-lift-page.tsrx';
+import InertLiftPage from './inert-lift-page.tsui';
 
-import KeyedRemintPage from './keyed-remint-page.tsrx';
+import KeyedRemintPage from './keyed-remint-page.tsui';
 
 
 // A handler writes `open = true` and focuses the surface on the next line.

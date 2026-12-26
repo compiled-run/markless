@@ -3,7 +3,7 @@ import { compileTsrxModule } from '../src/index.ts';
 
 async function plainSsrMap(name: string, body: string, imports = '') {
 	const compiled = await compileTsrxModule({
-		filename: `/src/${name}.tsrx`,
+		filename: `/src/${name}.tsui`,
 		buildId: 'closure',
 		resolverId: 'closure',
 		symbols: [],
@@ -120,7 +120,7 @@ test.each([
 	[
 		'a child component receives the written cell',
 		'let on = state(false); <div><button onClick={() => (on = !on)}>T</button><Child value={on} /></div>',
-		"import Child from './child.tsrx';",
+		"import Child from './child.tsui';",
 	],
 	[
 		'a cell starts as a constructed Date',
@@ -177,7 +177,7 @@ test('refusing one action keeps a sibling closure eligible', async () => {
 
 test('a prerender demand class never plans closures', async () => {
 	const compiled = await compileTsrxModule({
-		filename: '/src/Prerendered.tsrx',
+		filename: '/src/Prerendered.tsui',
 		buildId: 'closure',
 		resolverId: 'closure',
 		symbols: [],
@@ -228,15 +228,15 @@ test.each([
 
 test('a component publishes that its closure may send, and so does one that renders it', async () => {
 	const compile = (source: string, importedModuleInterfaces = {}) =>
-		compileTsrxModule({ filename: '/src/save.tsrx', buildId: 'closure', resolverId: 'closure', symbols: [], source, importedModuleInterfaces });
+		compileTsrxModule({ filename: '/src/save.tsui', buildId: 'closure', resolverId: 'closure', symbols: [], source, importedModuleInterfaces });
 	const facts = (compiled: Awaited<ReturnType<typeof compile>>) =>
 		compiled.moduleGraphInterface.render.components.map(({ closureActions, sendingClosureActions }) => [closureActions, sendingClosureActions]);
 	const save = await compile(
 		"import { addVisit } from './visits.ts'; export default function Save() @{ <button onClick={() => addVisit()}>Save</button> }",
 	);
 	expect(facts(save)).toEqual([[true, true]]);
-	const bar = await compile("import Save from './save.tsrx'; export default function Bar() @{ <div><Save /></div> }", {
-		'./save.tsrx': save.moduleGraphInterface,
+	const bar = await compile("import Save from './save.tsui'; export default function Bar() @{ <div><Save /></div> }", {
+		'./save.tsui': save.moduleGraphInterface,
 	});
 	expect(facts(bar)).toEqual([[true, true]]);
 	const title = await compile(

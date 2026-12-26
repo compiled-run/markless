@@ -1,0 +1,23 @@
+{
+	"event": "concepts-events-safe-open",
+	"range": [200, 900],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Safe door swings: the heavy metal door of a real business safe pulled open, about 520 ms, for the door's 600 ms swing on its hinge",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [{ "files": ["freesound/17972.mp3@15780+540"], "env": { "points": [[0, 1], [420, 0.8], [540, 0]] }, "gain": 0 }],
+			"bus": { "tail": -46, "fade": 40 }
+		},
+		{
+			"take": "b",
+			"says": "Bolt then door: the same safe's bolt drawing back, then its door swinging 150 ms later, about 700 ms",
+			"vary": { "pitch": 0.3, "gain": 1 },
+			"layers": [
+				{ "files": ["freesound/17972.mp3@14260+200"], "env": { "attack": 0.3, "hold": 60, "decay": 140 }, "gain": -2 },
+				{ "files": ["freesound/17972.mp3@15780+540"], "at": 150, "env": { "points": [[0, 1], [420, 0.8], [540, 0]] }, "gain": 0 }
+			],
+			"bus": { "tail": -46, "fade": 40 }
+		}
+	]
+}

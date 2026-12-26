@@ -1,0 +1,41 @@
+{
+	"event": "concepts-state-object-disguise-on",
+	"range": [
+		30,
+		200
+	],
+	"takes": [
+		{
+			"take": "a",
+			"says": "Glasses and moustache settle on his face: the click of real glasses being put on, about 100 ms",
+			"vary": {
+				"pitch": 0.5,
+				"gain": 1
+			},
+			"layers": [
+				{
+					"files": [
+						"freesound/679118.mp3@95+130",
+						"freesound/679118.mp3@872+110",
+						"freesound/679118.mp3@275+110"
+					],
+					"filters": [
+						{
+							"type": "highpass",
+							"freq": 300
+						}
+					],
+					"env": {
+						"attack": 0.3,
+						"hold": 10,
+						"decay": 120
+					}
+				}
+			],
+			"bus": {
+				"tail": -46,
+				"fade": 15
+			}
+		}
+	]
+}

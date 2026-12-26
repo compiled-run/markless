@@ -1,4 +1,4 @@
-import { setDataField } from '../../serializer/src/value-own-field.ts';
+import { setDataField } from '../../serializer/src/value/own-field.ts';
 
 declare const __MARKLESS_DEBUG_ENABLED__: boolean;
 

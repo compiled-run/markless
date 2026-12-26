@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import App from './fixtures/scoped-keyframes.tsrx';
+import App from './fixtures/scoped-keyframes.tsui';
 
 // Two components declare `@keyframes fade-out` with different frames; each must end on its own.
 afterEach(() => cleanup());

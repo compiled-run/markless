@@ -4,7 +4,7 @@ import { compileTsrxModule } from '../../src/compile-module.ts';
 
 test('renderData is a registered graph-derived artifact with chunks and residue tables', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		source: `
 import { computed, state } from '@markless/core';
 
@@ -30,7 +30,7 @@ export function App() @{
 	expect(result.passGraph.orderedPassIds).toContain('render-data');
 	expect(result.renderData).toMatchObject({
 		passId: 'render-data',
-		filename: 'src/App.tsrx',
+		filename: 'src/App.tsui',
 		root: { componentName: 'App', templateId: 'template:App' },
 	});
 	expect(result.renderData.chunks.some((chunk) => chunk.kind === 'dynamic-host-children')).toBe(
@@ -82,7 +82,7 @@ export function App() @{
 
 test('renderData owns root native static HTML and host coordinates', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Static.tsrx',
+		filename: 'src/Static.tsui',
 		source: `export function App() @{ <main class="page"><h1>Hello</h1><p>Ready</p></main> }`,
 		symbols: [],
 	});
@@ -96,7 +96,7 @@ test('renderData owns root native static HTML and host coordinates', async () =>
 
 test('renderData keeps dynamic-host interaction symbols on the dynamic host slot', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/DynamicButton.tsrx',
+		filename: 'src/DynamicButton.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -128,7 +128,7 @@ export function App() @{
 
 test('renderData keeps repeat trailing-sibling content without a plan projection', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/RepeatLandmine.tsrx',
+		filename: 'src/RepeatLandmine.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -149,7 +149,7 @@ export function App() @{
 
 test('renderData lifts a call-expression collection over state onto the direct repeat path', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/FilteredRows.tsrx',
+		filename: 'src/FilteredRows.tsui',
 		source: `
 import { state } from '@markless/core';
 function visibleRows(rows: readonly { id: string; label: string }[]) {
@@ -178,7 +178,7 @@ export function App() @{
 
 test('renderData keeps a same-file child async chunk visible, and the helper builds', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/AsyncChildLandmine.tsrx',
+		filename: 'src/AsyncChildLandmine.tsui',
 		source: `
 import { computed } from '@markless/core';
 function Child() @{
@@ -203,7 +203,7 @@ export function App() @{ <main><Child /></main> }
 
 test('renderData references non-literal state initializers and sync derives by keyed symbol', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/KeyedValues.tsrx',
+		filename: 'src/KeyedValues.tsui',
 		source: `
 import { state, computed } from '@markless/core';
 import { makeSeed } from './seed.ts';
@@ -233,7 +233,7 @@ export function App() @{
 
 test('moduleGraphInterface publishes child chunk summaries and component inputs', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/Card.tsrx',
+		filename: 'src/Card.tsui',
 		source: `export function Card({ title }: { title: string }) @{ <article><h2>{title}</h2></article> }`,
 		symbols: [],
 	});
@@ -253,7 +253,7 @@ test('moduleGraphInterface publishes child chunk summaries and component inputs'
 
 test('renderData carries the authored collection for repeats that are not graph reads', async () => {
 	const inline = await compileTsrxModule({
-		filename: 'src/InlineNav.tsrx',
+		filename: 'src/InlineNav.tsui',
 		source: `
 export function App() @{
 	<ul>@for (const entry of [{ href: '/a', title: 'Alpha' }]; key entry.href) { <li>{entry.title}</li> }</ul>
@@ -262,7 +262,7 @@ export function App() @{
 		symbols: [],
 	});
 	const moduleConst = await compileTsrxModule({
-		filename: 'src/ModuleNav.tsrx',
+		filename: 'src/ModuleNav.tsui',
 		source: `
 const nav = [{ href: '/a', title: 'Alpha' }, { href: '/b', title: 'Beta' }];
 export function App() @{
@@ -272,7 +272,7 @@ export function App() @{
 		symbols: [],
 	});
 	const imported = await compileTsrxModule({
-		filename: 'src/ImportedNav.tsrx',
+		filename: 'src/ImportedNav.tsui',
 		source: `
 import { nav } from './nav.ts';
 export function App() @{
@@ -304,7 +304,7 @@ export function App() @{
 
 test('renderData leaves graph-backed repeat collections on the graph read', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/StateRows.tsrx',
+		filename: 'src/StateRows.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -327,7 +327,7 @@ export function App() @{
 
 test('renderData carries one interaction per host+event for a handler array', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/ArrayHandler.tsrx',
+		filename: 'src/ArrayHandler.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -352,7 +352,7 @@ export function App() @{
 
 test('renderData keeps one row eventControl per handler entry for a row handler array', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/RowArrayHandler.tsrx',
+		filename: 'src/RowArrayHandler.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{
@@ -384,7 +384,7 @@ export function App() @{
 
 test('renderData keeps one interaction per distinct host+event pair', async () => {
 	const result = await compileTsrxModule({
-		filename: 'src/TwoEvents.tsrx',
+		filename: 'src/TwoEvents.tsui',
 		source: `
 import { state } from '@markless/core';
 export function App() @{

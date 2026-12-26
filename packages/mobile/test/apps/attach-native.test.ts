@@ -13,7 +13,7 @@ export function Panel() @{
 }
 `;
 
-const compile = (source: string) => compileNativeComponent({ filename: 'src/panel.tsrx', source });
+const compile = (source: string) => compileNativeComponent({ filename: 'src/panel.tsui', source });
 
 test('an inline behavior and the cleanup it returns become the element’s attach and detach handlers', async () => {
 	const { payload, diagnostics } = await compile(

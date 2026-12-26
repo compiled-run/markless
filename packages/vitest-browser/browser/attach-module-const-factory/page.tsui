@@ -1,0 +1,7 @@
+import { Picker } from './picker.tsui';
+
+export function Form() @{
+	<section>
+		<Picker />
+	</section>
+}

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { drawing, SIDES, STOPS } from './tour.ts';
+import { compactArt } from '../ink/compact-path.ts';
 
 const art = drawing();
 const repo = new URL('../../../../', import.meta.url);
@@ -15,7 +16,7 @@ describe('repo tour figure', () => {
 		const module = `// Written by repo-tour.test.ts from tour.ts. Refresh with the figure tests and -u.
 import type { drawing } from './tour.ts';
 
-export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')};
+export const art: ReturnType<typeof drawing> = ${JSON.stringify(compactArt(art), null, '\t')};
 `;
 		await expect(module).toMatchFileSnapshot('./tour.art.ts');
 	});
@@ -37,7 +38,7 @@ export const art: ReturnType<typeof drawing> = ${JSON.stringify(art, null, '\t')
 	});
 
 	it('hangs every side package off the route, and each one exists', () => {
-		const dirs: Record<string, string> = { 'create-markless': 'packages/cli', ui: 'packages/headless/components', 'typescript-plugin': 'packages/typescript-plugin', 'vitest-browser': 'packages/vitest-browser', analyzer: 'packages/analyzer' };
+		const dirs: Record<string, string> = { 'create-markless': 'packages/cli', ui: 'packages/headless/components', 'vitest-browser': 'packages/vitest-browser', analyzer: 'packages/analyzer' };
 		for (const side of SIDES) expect(existsSync(new URL(dirs[side.name]!, repo)), side.name).toBe(true);
 		expect(art.sides).toHaveLength(SIDES.length);
 	});

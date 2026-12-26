@@ -3,7 +3,7 @@ import { transformTsrxModule } from '../src/transform.ts';
 
 test('used storage forces the generated resume module onto the full handoff', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/App.tsrx',
+		filename: '/workspace/app/src/App.tsui',
 		source: `
 import { state, storage } from '@markless/core';
 export const theme = storage('theme-mode', 'light');
@@ -39,7 +39,7 @@ export function App() @{
 
 test('only a module that reaches a storage() cell names the storage plane', async () => {
 	const transform = (source: string) =>
-		transformTsrxModule({ filename: '/workspace/app/src/App.tsrx', source, environment: 'client' });
+		transformTsrxModule({ filename: '/workspace/app/src/App.tsui', source, environment: 'client' });
 	const using = await transform(counter("storage('theme', 'light')"));
 	expect(using.code).toContain(STORAGE_PLANE);
 	expect(using.virtualModules.find((module) => module.type === 'resume')?.source).toContain(STORAGE_PLANE);
