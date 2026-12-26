@@ -281,14 +281,18 @@ export function startFragmentNavigation(
 	};
 	let rest = 0;
 	let at = '';
+	let over: Element | false | null | undefined;
 	const listen = (event: Event) => {
 		const target = (event.composedPath()[0] ?? event.target) as Element;
 		if (event.type === 'pointermove') {
 			const pointer = event as PointerEvent;
-			w.clearTimeout(rest);
-			if (at === (at = `${pointer.clientX},${pointer.clientY}`)) return;
 			const anchor = phase < RUNNING && pointer.pointerType === 'mouse' && anchorOf(event);
-			const dwell = anchor && intentOf()?.hoverDwellMs;
+			const still = at === (at = `${pointer.clientX},${pointer.clientY}`);
+			// A move that went nowhere ends the rest only when the page put something else under the pointer.
+			if (still && anchor === over) return;
+			w.clearTimeout(rest);
+			over = anchor;
+			const dwell = !still && anchor && intentOf()?.hoverDwellMs;
 			if (dwell) rest = w.setTimeout(() => phase < RUNNING && press(anchor), dwell);
 		} else if (event.type === 'scroll') {
 			if (target !== (d as Node)) scrolled.add(target);

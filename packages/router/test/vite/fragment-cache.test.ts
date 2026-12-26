@@ -240,6 +240,38 @@ for (const [name, browserType] of [
 			await page.close();
 		});
 
+		for (const shifted of [false, true])
+			test(`while the navigation code still loads, a mouse resting on a link ${shifted ? 'the page then moves away does not fetch' : 'fetches'} its page ahead`, async () => {
+				const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+				const { arrived, fetched } = trackFetches(page);
+				let release = () => {};
+				const held = new Promise<void>((done) => (release = done));
+				let bridge = '';
+				// The first of the two files is the one that listens; the one it asks for is held.
+				await page.route(
+					(url) => url.pathname.includes(`/${LINK_BRIDGE_DIR}/`),
+					async (route) => {
+						if ((bridge ||= route.request().url()) !== route.request().url()) await held;
+						await route.continue();
+					},
+				);
+				await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+				await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+				await page.goto(`${origin}/`);
+				await landedOn(page, 'home');
+				const box = (await page.locator('[data-live]').boundingBox())!;
+				const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+				await page.mouse.move(x, y);
+				if (shifted) await page.locator('main').evaluate((main) => (main.style.marginTop = '300px'));
+				await page.mouse.move(x, y);
+				await page.clock.runFor(FRAGMENT_HOVER_DWELL_MS);
+				if (!shifted) await fetched('/live');
+				release();
+				await page.waitForFunction(() => '__marklessFragmentNav' in document);
+				if (shifted) expect(arrived).not.toContain('/live');
+				await page.close();
+			});
+
 		test('a page fetched ahead is not shown past its Cache-Control max-age', async () => {
 			const { page, fetched } = await open(browser);
 			await fetchedAhead(page, fetched, '[data-brief]', '/brief');
