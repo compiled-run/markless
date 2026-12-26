@@ -1,0 +1,18 @@
+{
+	"changes": [
+		{
+			"surface": "perf-guards",
+			"path": [
+				"loadWeight",
+				"darwin-arm64",
+				"mdx /docs/getting-started"
+			],
+			"set": {
+				"executedChars": 18246,
+				"jsGzipBytes": 67865
+			},
+			"reason": "the size check now also weighs a small MDX page that leaves the page runtime for the first press",
+			"date": "2026-12-26"
+		}
+	]
+}
