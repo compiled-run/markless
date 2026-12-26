@@ -718,7 +718,7 @@ test('a node-format manifest lets npm and pnpm install the vite-plus vite alias'
 });
 
 const MARKLESS_OXC = 'npm:@markless/oxc@0.27.0';
-const VITE = 'npm:@voidzero-dev/vite-plus-core@1.3.0';
+const VITE = 'npm:@voidzero-dev/vite-plus-core@8.4.5000';
 
 test('an app of its own names the .tsui linter where its package manager reads overrides, with no postinstall', async () => {
 	const linters = { oxfmt: MARKLESS_OXC, oxlint: MARKLESS_OXC };

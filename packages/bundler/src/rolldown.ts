@@ -406,27 +406,25 @@ export function createMarklessRolldownPlugin(input: {
 							...defined,
 							experimental: { ...defined.experimental, attachDebugInfo: 'none' },
 						};
+			const withoutChunkFolding: InputOptions = {
+				...withoutRegions,
+				experimental: {
+					...withoutRegions.experimental,
+					chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false },
+				},
+			};
 			if (currentEnvironment !== 'client') {
-				return withoutRegions;
+				// That pass spares a browser a second download. On a server it saves nothing, and it warns that the runtime's
+				// re-exports leave it nothing to fold.
+				return internalOptions.dev === true ? withoutRegions : withoutChunkFolding;
 			}
 
 			return {
-				...withoutRegions,
+				// Leaves off the pass a route build never ran while its page modules awaited; facade merging stays on.
+				...(packing && internalOptions.routeModules ? withoutChunkFolding : withoutRegions),
 				preserveEntrySignatures: packing
 					? 'allow-extension'
 					: (input.preserveEntrySignatures ?? 'allow-extension'),
-				// Leaves off the pass a route build never ran while its page modules awaited; facade merging stays on.
-				...(packing && internalOptions.routeModules
-					? {
-							experimental: {
-								...withoutRegions.experimental,
-								chunkOptimization: {
-									mergeCommonChunks: true,
-									avoidRedundantChunkLoads: false,
-								},
-							},
-						}
-					: {}),
 			};
 		},
 		async buildStart(input) {

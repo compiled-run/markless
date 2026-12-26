@@ -57,7 +57,9 @@ keepResponseCookies(globalThis);
 Object.defineProperty(document, 'cookie', {
 	configurable: true,
 	get: () => jar.script(),
-	set: (line: string) => jar.store([String(line)], true),
+	set: (line: string) => {
+		jar.store([String(line)], true);
+	},
 });
 
 /** Shows the run's page for the frame's address under an address bar in `mount`. */

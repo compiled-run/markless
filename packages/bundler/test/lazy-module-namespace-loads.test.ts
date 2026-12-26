@@ -192,8 +192,10 @@ test.each([undefined, '/workspace/app'])(
 test('a lazily loaded module may export true, false and null', async () => {
 	const { chunks } = await build(
 		{
-			entry: 'export const load = () => import("flags");',
+			// A second lazy module: Rolldown loads a pack of one straight as that module, with no namespace to rewrite.
+			entry: 'export const load = () => import("flags"); export const other = () => import("other");',
 			flags: 'globalThis.trace?.push("flags"); export const on = true, off = false, none = null; export const read = () => on;',
+			other: 'globalThis.trace?.push("other"); export const word = Math.max(1, 0);',
 		},
 		lazyPack,
 	);

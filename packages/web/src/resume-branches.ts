@@ -130,6 +130,12 @@ function createBranchRegistration(
 ) {
 	const { branchesById, currentArmByBranchId, armFlipReleasesByBoundary, wiredEscalationIds } =
 		state;
+	let containerGone = false;
+	input.storeContainerSubscription(() => {
+		containerGone = true;
+		for (const releases of armFlipReleasesByBoundary.values()) for (const release of releases) release();
+		armFlipReleasesByBoundary.clear();
+	});
 	function wireBranchRecord(branch: RegisteredResumeBranch): void {
 		branchesById.set(branch.id, branch);
 		for (const armRecordSet of branch.armRecords ?? [])
@@ -234,8 +240,10 @@ function createBranchRegistration(
 		const wired = () =>
 			branchesById.get(branch.id) === branch && !(branch.armBoundaryId && detached(input.root, branch.startAnchor));
 		const releasedWithArm = (release: () => void, at = branch.armBoundaryId) => {
-			if (at) armFlipReleasesByBoundary.set(at, [...(armFlipReleasesByBoundary.get(at) ?? []), release]);
-			input.storeContainerSubscription(release);
+			// The container's list outlives the arm, and a release may keep its arm's elements.
+			if (!at) return input.storeContainerSubscription(release);
+			if (containerGone) return release();
+			armFlipReleasesByBoundary.set(at, [...(armFlipReleasesByBoundary.get(at) ?? []), release]);
 		};
 		function wireRead(kind: 'test' | 'content', read: ResumeBranchRecord['testReads'][number]) {
 			const release = onceRelease(

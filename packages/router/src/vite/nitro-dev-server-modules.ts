@@ -73,13 +73,16 @@ export function disposeReplacedModules(runner) {
 				enumerable: true,
 				get() {
 					if (hot) return hot;
-					hot = meta.hot;
-					const register = hot.dispose.bind(hot);
-					hot.dispose = (disposer) => {
-						register(disposer);
-						run.disposer = disposer;
-						settle(run);
-					};
+					// Vite may hand every run of a module the same object, so each run gets its own on top of it.
+					hot = Object.create(meta.hot, {
+						dispose: {
+							value(disposer) {
+								meta.hot.dispose(disposer);
+								run.disposer = disposer;
+								settle(run);
+							},
+						},
+					});
 					return hot;
 				},
 			},
