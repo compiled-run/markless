@@ -1,0 +1,7 @@
+import SheetTickets from './sheet-tickets.tsui';
+
+export default function Sheet({ ids, address }: { readonly ids: string[]; readonly address: string }) @{
+	<section>
+		<SheetTickets ids={ids} address={address} />
+	</section>
+}
