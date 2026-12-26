@@ -4,7 +4,7 @@ import type { FoundDefects } from '../shared-app.ts';
 // A page resumes from its own module, before the one of a component it renders: it has to name the runtime that component's rows need.
 export const behaviourInChildRows: FoundDefects = {
 	files: {
-		'lib/LateRows.tsrx': `import { state } from '@markless/core';
+		'lib/LateRows.tsui': `import { state } from '@markless/core';
 
 export default function LateRows({ greeting }: { readonly greeting: string }) @{
 	let rows = state([] as readonly { readonly id: string }[]);
@@ -19,7 +19,7 @@ export default function LateRows({ greeting }: { readonly greeting: string }) @{
 	</div>
 }
 `,
-		'pages/child-late-rows.tsrx': `import LateRows from '../lib/LateRows.tsrx';
+		'pages/child-late-rows.tsui': `import LateRows from '../lib/LateRows.tsui';
 
 export default function ChildLateRows() @{
 	<main><LateRows greeting="hello" /></main>
