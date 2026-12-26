@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import Deep from './deep.tsrx';
-import RelayPage from './relay-page.tsrx';
+import Deep from './deep.tsui';
+import RelayPage from './relay-page.tsui';
 
 afterEach(cleanup);
 

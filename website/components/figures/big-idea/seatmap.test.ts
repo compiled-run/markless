@@ -4,7 +4,7 @@ import { drawing } from './seatmap.ts';
 
 const sceneArt = drawing();
 const page = readFileSync(new URL('../../../pages/how-it-works/the-big-idea.mdx', import.meta.url), 'utf8');
-const piece = readFileSync(new URL('./seat-anatomy.tsrx', import.meta.url), 'utf8');
+const piece = readFileSync(new URL('./seat-anatomy.tsui', import.meta.url), 'utf8');
 
 describe('the the-big-idea figure', () => {
 	it('draws the same scene every time, with enough ink to read', () => {
@@ -31,7 +31,7 @@ describe('the the-big-idea figure', () => {
 	});
 
 	it('is on The big idea page', () => {
-		expect(page).toContain("from '../../components/figures/big-idea/seat-anatomy.tsrx';");
+		expect(page).toContain("from '../../components/figures/big-idea/seat-anatomy.tsui';");
 	});
 });
 

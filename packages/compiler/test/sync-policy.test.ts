@@ -135,7 +135,7 @@ const constantEqualityGuardSource = `const MODE = 'strict'; export function Menu
 
 test('compiler extracts sync preventDefault policy while keeping writes lazy', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -193,7 +193,7 @@ test('B914 extracts unconditional and aliased onSubmit policies', async () => {
 	};
 
 	for (const source of [unconditionalSubmitSource, aliasedSubmitSource]) {
-		const semanticGraph = await buildSemanticGraph({ filename: 'src/Form.tsrx', source });
+		const semanticGraph = await buildSemanticGraph({ filename: 'src/Form.tsui', source });
 		const stateLowering = lowerStateAccess({ semanticGraph });
 		const payload = planPayloadArena({ semanticGraph, stateLowering });
 
@@ -213,7 +213,7 @@ test('B914 extracts unconditional and aliased onSubmit policies', async () => {
 	}
 
 	const compiled = await compileTsrxModule({
-		filename: 'src/Form.tsrx',
+		filename: 'src/Form.tsui',
 		source: unconditionalSubmitSource,
 		symbols: [],
 	});
@@ -229,7 +229,7 @@ test('B914 extracts unconditional and aliased onSubmit policies', async () => {
 
 test('compiler extracts module-scope serializable constants in sync event policy guards', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: moduleConstantGuardSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -264,7 +264,7 @@ test('compiler extracts module-scope serializable constants in sync event policy
 
 test('B914 folds module constant equality in sync event policy guards', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: constantEqualityGuardSource,
 	});
 
@@ -278,7 +278,7 @@ test('B914 folds module constant equality in sync event policy guards', async ()
 // Each guarded cancel statement becomes its own branch, so both run before the handler loads.
 test('a composed handler with two differently cancelling statements keeps both as branches', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: composedHandlerSyncPolicySource,
 	});
 
@@ -321,7 +321,7 @@ test('a composed handler with two differently cancelling statements keeps both a
 
 test('compiler extracts serializable literal constants in sync event policy guards', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: constantGuardSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -356,7 +356,7 @@ test('compiler extracts serializable literal constants in sync event policy guar
 
 test('compiler extracts static property reads from serializable constants in sync event policy guards', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: objectConstantGuardSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -391,7 +391,7 @@ test('compiler extracts static property reads from serializable constants in syn
 
 test('compiler extracts computed serializable constants in sync event policy guards', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: computedConstantGuardSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -426,7 +426,7 @@ test('compiler extracts computed serializable constants in sync event policy gua
 
 test('compiler extracts static array index reads from serializable constants in sync event policy guards', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: arrayConstantGuardSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });
@@ -461,7 +461,7 @@ test('compiler extracts static array index reads from serializable constants in 
 
 test('compiler extracts negated graph-state guards in sync event policy', async () => {
 	const semanticGraph = await buildSemanticGraph({
-		filename: 'src/Menu.tsrx',
+		filename: 'src/Menu.tsui',
 		source: negatedGuardSource,
 	});
 	const stateLowering = lowerStateAccess({ semanticGraph });

@@ -10,7 +10,7 @@ import { compileTsrxModule } from '../src/index.ts';
 import { componentEdgeGraphRoutes } from '../src/passes/public-render/component-wiring.ts';
 
 async function compile(source: string) {
-	const result = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const result = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	expect(result.semanticGraph.diagnostics).toEqual([]);
 	return result;
 }
@@ -118,10 +118,10 @@ export function Live() @{
 // Text-only children render as one text node inside the child, so the edge records the
 // value that text follows and the child's `{children}` update is bound to it per edge.
 function boundChildrenRoutes(result: Awaited<ReturnType<typeof compile>>) {
-	return result.boundSymbolResolver.rows.flatMap((row) =>
-		row.captureSlots.flatMap((slot) =>
-			slot.legacyGraphRead?.path[0] === 'children'
-				? [{ edge: row.componentEdgePath.at(-1), route: slot.route }]
+	return result.captureAnalysis.extractedSymbols.flatMap((symbol) =>
+		symbol.captureSlots.flatMap((slot) =>
+			slot.propName === 'children'
+				? slot.routes.map((route) => ({ edge: route.componentEdgeId, route }))
 				: [],
 		),
 	);

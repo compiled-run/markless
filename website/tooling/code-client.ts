@@ -76,6 +76,7 @@ const BUNDLER_SWAPS: Readonly<Record<string, string>> = {
 	vite: `${CODE_DIR}bundler-shims.ts`,
 	'vite/module-runner': `${CODE_DIR}bundler-shims.ts`,
 	'rolldown/experimental': `${CODE_DIR}oxc-transform.ts`,
+	'rolldown/utils': `${CODE_DIR}oxc-transform.ts`,
 };
 
 // Every source the swap answers; any other import never leaves rolldown.
@@ -154,9 +155,9 @@ export function codeCompilerSwaps(): Plugin {
 	};
 }
 
-const TSRX_YUKU_ENTRY = createRequire(import.meta.url).resolve('@tsrx/yuku');
+const TSRX_YUKU_ENTRY = createRequire(import.meta.url).resolve('@markless/yuku');
 const YUKU_ENTRY = createRequire(TSRX_YUKU_ENTRY).resolve('yuku');
-const TSRX_PARSER_FILE = createRequire(import.meta.url).resolve('@tsrx/yuku/yuku-tsrx.wasm');
+const TSRX_PARSER_FILE = createRequire(import.meta.url).resolve('@markless/yuku/yuku-tsui.wasm');
 const PARSER_WASM = `${CODE_DIR}parser-wasm.ts`;
 const PARSER_URL_MODULE = 'virtual:code-parser-url';
 const PARSER_IDS: Readonly<Record<string, string>> = {
@@ -167,20 +168,20 @@ const PARSER_IDS: Readonly<Record<string, string>> = {
 const PARSER_MODULES: Readonly<Record<string, (url: string) => string>> = {
 	'\0markless:yuku-wasm': () => `export { parserModule as default } from ${JSON.stringify(PARSER_WASM)};\n`,
 	'\0markless:tsrx-core': () =>
-		`import { Core } from ${JSON.stringify(YUKU_ENTRY)};\nimport { parserModule } from ${JSON.stringify(PARSER_WASM)};\nexport const tsrx = new Core({ wasm: parserModule });\n`,
+		`import { Core } from ${JSON.stringify(YUKU_ENTRY)};\nimport { parserModule } from ${JSON.stringify(PARSER_WASM)};\nexport const dialect = new Core({ wasm: parserModule });\n`,
 	[`\0${PARSER_URL_MODULE}`]: (url) => `export default ${JSON.stringify(url)};\n`,
 };
 
-/** The TSRX parser binary as the site ships it: its own hashed file, which both playground workers download. */
+/** The TSUI parser binary as the site ships it: its own hashed file, which both playground workers download. */
 export function tsrxParserAsset(assetsDir: string): { readonly fileName: string; readonly source: Uint8Array } {
 	const source = readFileSync(TSRX_PARSER_FILE);
 	const hash = createHash('sha256').update(source).digest('base64url').slice(0, 8);
-	return { fileName: `${assetsDir}/yuku-tsrx-${hash}.wasm`, source };
+	return { fileName: `${assetsDir}/yuku-tsui-${hash}.wasm`, source };
 }
 
 /**
- * The playground workers parse and print on the TSRX core alone, compiled from the binary at `parserUrl()`:
- * @tsrx/yuku's `#core` and yuku's `#wasm` both take that one module, so no base64 copy of any parser is built in.
+ * The playground workers parse and print on the TSUI core alone, compiled from the binary at `parserUrl()`:
+ * @markless/yuku's `#core` and yuku's `#wasm` both take that one module, so no base64 copy of any parser is built in.
  */
 export function codeParserCore(parserUrl: () => string): Plugin {
 	return {
@@ -215,6 +216,20 @@ function devPrefetchManifest(base: string): CodePrefetchManifest {
 	};
 }
 
+// Found only at the first Run, these would be bundled again in dev, and Vite would reload the page the reader is editing.
+const PLAYGROUND_PACKAGES = [
+	'shiki/core',
+	'shiki/engine/javascript',
+	'shiki/langs/css.mjs',
+	'shiki/langs/typescript.mjs',
+	'shiki/themes/github-dark.mjs',
+	'shiki/themes/github-light.mjs',
+	'@markless/yuku',
+	'@markless/yuku/yuku',
+	'@markless/yuku/yuku/utils',
+	'@markless/compiler > yuku-css',
+];
+
 export function codeClient(): Plugin[] {
 	let base = '/';
 	let command = 'serve';
@@ -227,7 +242,7 @@ export function codeClient(): Plugin[] {
 	let assetsDir = 'assets';
 	let parserFile = '';
 	const parserUrl = () => {
-		if (!parserFile) throw new Error('A playground worker is built before the browser build emitted the TSRX parser binary');
+		if (!parserFile) throw new Error('A playground worker is built before the browser build emitted the TSUI parser binary');
 		return `${base}${parserFile}`;
 	};
 	return [
@@ -236,6 +251,7 @@ export function codeClient(): Plugin[] {
 			name: 'compiled-website:code-frame',
 			config() {
 				return {
+					optimizeDeps: { include: PLAYGROUND_PACKAGES },
 					define: COMPILE_WORKER_DEFINE,
 					worker: { format: 'es' as const, plugins: () => [codeCompilerSwaps(), codeParserCore(parserUrl)] },
 				};

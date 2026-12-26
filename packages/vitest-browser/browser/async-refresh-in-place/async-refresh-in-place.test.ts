@@ -1,13 +1,13 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import BareRows from './bare-rows.tsrx';
-import BranchArm from './branch-arm.tsrx';
-import BranchBare from './branch-bare.tsrx';
-import ChildProp from './child-prop.tsrx';
-import NestedTry from './nested-try.tsrx';
-import UserPage from './user-page.tsrx';
+import BareRows from './bare-rows.tsui';
+import BranchArm from './branch-arm.tsui';
+import BranchBare from './branch-bare.tsui';
+import ChildProp from './child-prop.tsui';
+import NestedTry from './nested-try.tsui';
+import UserPage from './user-page.tsui';
 import { failPostsOnce } from './api.ts';
-import ExplanationPage from './explanation-page.tsrx';
+import ExplanationPage from './explanation-page.tsui';
 
 afterEach(cleanup);
 

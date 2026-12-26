@@ -1,180 +1,165 @@
-import { asNodes, childNodes, type AnyNode } from '../../ast/nodes.ts';
+import type { JSXForExpression, TemplateOutput } from '@markless/yuku';
+import type { JSXChild, JSXElement, JSXFragment, Node, NodeType, Program } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { fragmentAround } from '../../ast/fragment.ts';
+import { childNodes, type FunctionNode } from '../../ast/nodes.ts';
+import { componentExportNames } from '../../ast/component-exports.ts';
 import {
+	codeBlockOf,
 	getComponentFunction,
 	getDynamicTagExpression,
 	isIgnorableStaticTextNode as isIgnorableTextNode,
 	isConstantTextNode,
+	tsrxNode,
 } from '../../ast/tsrx.ts';
 import { rootRenderedByScript } from '../semantic-graph/script-rendered-root.ts';
 
+export type ComponentRoot = JSXElement | JSXFragment;
+
 export type PublicRenderRootSelection = {
-	readonly component: AnyNode;
+	readonly component: FunctionNode;
 	readonly componentName: string;
-	readonly root: AnyNode;
+	readonly root: ComponentRoot;
 };
 
-const templateNodeTypes = new Set([
-	'Element',
+const TEMPLATE_NODES = [
 	'JSXElement',
 	'JSXStyleElement',
-	'Fragment',
 	'JSXFragment',
 	'JSXIfExpression',
 	'JSXSwitchExpression',
 	'JSXForExpression',
 	'JSXTryExpression',
-]);
+] as const satisfies ReadonlyArray<TemplateOutput['type']>;
+type TemplateNode = Extract<TemplateOutput, { readonly type: (typeof TEMPLATE_NODES)[number] }>;
 
-type ImplicitFragment = { readonly fragment: AnyNode; readonly statements: ReadonlySet<AnyNode> };
-const implicitFragments = new WeakMap<AnyNode, ImplicitFragment | null>();
+type ImplicitFragment = { readonly fragment: JSXFragment; readonly statements: ReadonlySet<Node> };
+const implicitFragments = new WeakMap<FunctionNode, ImplicitFragment | null>();
 
-function topLevelTemplateNode(statement: AnyNode): AnyNode | null {
-	if (templateNodeTypes.has(statement.type ?? '')) return statement;
-	const expression = statement.type === 'ExpressionStatement'
-		? (statement.expression as AnyNode | undefined)
-		: undefined;
-	return expression && templateNodeTypes.has(expression.type ?? '') ? expression : null;
+function topLevelTemplateNode(statement: Node): TemplateNode | null {
+	const node = statement.type === 'ExpressionStatement' ? tsrxNode(statement.expression) : statement;
+	return is.oneOf(node, TEMPLATE_NODES) ? node : null;
 }
 
 // A lone @for stays out: its rows need an element, which soleLoopRoot reports.
-const soleBlockRootTypes = new Set(['JSXIfExpression', 'JSXSwitchExpression', 'JSXTryExpression']);
+const SOLE_BLOCK_ROOTS = [
+	'JSXIfExpression',
+	'JSXSwitchExpression',
+	'JSXTryExpression',
+] as const satisfies readonly NodeType[];
+
+function bodyNodes(component: FunctionNode): Node[] {
+	const block = codeBlockOf(component);
+	return block ? childNodes(block) : [];
+}
 
 // Two or more top-level template statements, or one bare @if/@switch/@try, are one root: the fragment the author left implicit.
-function implicitFragment(body: AnyNode): ImplicitFragment | null {
-	const cached = implicitFragments.get(body);
+function implicitFragment(component: FunctionNode): ImplicitFragment | null {
+	const cached = implicitFragments.get(component);
 	if (cached !== undefined) return cached;
-	const statements = new Set<AnyNode>();
-	const children: AnyNode[] = [];
-	for (const statement of childNodes(body)) {
+	const statements = new Set<Node>();
+	const children: TemplateNode[] = [];
+	for (const statement of bodyNodes(component)) {
 		const template = topLevelTemplateNode(statement);
 		if (!template) continue;
 		statements.add(statement);
 		children.push(template);
 	}
-	const first = children[0];
-	const last = children[children.length - 1];
-	const found = first && last && (children.length > 1 || soleBlockRootTypes.has(first.type ?? ''))
-		? {
-				fragment: {
-					type: first.type?.startsWith('JSX') ? 'JSXFragment' : 'Fragment',
-					start: first.start,
-					end: last.end,
-					...(first.loc && last.loc
-						? { loc: { start: (first.loc as AnyNode).start, end: (last.loc as AnyNode).end } }
-						: {}),
-					children,
-				} as AnyNode,
-				statements,
-			}
-		: null;
-	implicitFragments.set(body, found);
+	const found =
+		children.length > 1 || is.oneOf(children[0], SOLE_BLOCK_ROOTS)
+			? { fragment: fragmentAround(children), statements }
+			: null;
+	implicitFragments.set(component, found);
 	return found;
 }
 
 // A body whose only template content is one @for has no element to hold its rows.
-export function soleLoopRoot(component: AnyNode | undefined): AnyNode | null {
-	const body = component?.body as AnyNode | undefined;
-	if (!body) return null;
-	const templates = childNodes(body)
+export function soleLoopRoot(component: FunctionNode): JSXForExpression | null {
+	const templates = bodyNodes(component)
 		.map(topLevelTemplateNode)
-		.filter((template): template is AnyNode => template !== null);
+		.filter((template) => template !== null);
 	const [only] = templates;
 	return templates.length === 1 && only?.type === 'JSXForExpression' ? only : null;
 }
 
-export function implicitFragmentRoot(component: AnyNode | undefined): AnyNode | null {
-	const body = component?.body as AnyNode | undefined;
-	return body ? (implicitFragment(body)?.fragment ?? null) : null;
+export function implicitFragmentRoot(component: FunctionNode): JSXFragment | null {
+	return implicitFragment(component)?.fragment ?? null;
 }
 
 // True when the body statement is (or returns, or is part of) the component's render root.
-export function isRootStatement(
-	component: AnyNode,
-	root: AnyNode,
-	statement: AnyNode,
-): boolean {
+export function isRootStatement(component: FunctionNode, root: Node, statement: Node): boolean {
 	if (statement === root) return true;
 	if (statement.type === 'ReturnStatement' && statement.argument === root) return true;
-	const body = component.body as AnyNode | undefined;
-	const implicit = body ? implicitFragment(body) : null;
+	const implicit = implicitFragment(component);
 	return implicit?.fragment === root && implicit.statements.has(statement);
 }
 
-export function firstComponentRoot(component: AnyNode | undefined): AnyNode | null {
-	const body = component?.body as AnyNode | undefined;
-	if (!body) return null;
-	const implicit = implicitFragment(body);
-	if (implicit) return supportedFragmentRoot(implicit.fragment);
-	for (const child of childNodes(body)) {
-		if (child.type === 'Element' || child.type === 'JSXElement') return child;
-		if (child.type === 'Fragment' || child.type === 'JSXFragment') {
-			return supportedFragmentRoot(child);
-		}
-		if (child.type !== 'ReturnStatement') continue;
-		const argument = child.argument as AnyNode | undefined;
-		if (argument && (argument.type === 'Element' || argument.type === 'JSXElement')) {
-			return argument;
-		}
-		if (argument && (argument.type === 'Fragment' || argument.type === 'JSXFragment')) {
-			return supportedFragmentRoot(argument);
-		}
+export function firstComponentRoot(component: FunctionNode): ComponentRoot | null {
+	const implicit = implicitFragmentRoot(component);
+	if (implicit) return supportedFragmentRoot(implicit);
+	for (const child of bodyNodes(component)) {
+		const node = child.type === 'ReturnStatement' ? child.argument : child;
+		if (node?.type === 'JSXElement') return node;
+		if (node?.type === 'JSXFragment') return supportedFragmentRoot(node);
 	}
 	return null;
 }
 
 export function selectPublicRenderRoot(
-	ast: AnyNode,
+	ast: Program,
 	scriptRenderedExports?: readonly string[],
 ): PublicRenderRootSelection | null {
-	type Candidate = { readonly selection: PublicRenderRootSelection; readonly exportName?: string };
+	type Candidate = { readonly selection: PublicRenderRootSelection; readonly exportNames: ReadonlyArray<string> };
+	const namesOf = componentExportNames(ast);
 	const exported: Candidate[] = [];
 	let defaultExport: PublicRenderRootSelection | null = null;
 	let fallback: PublicRenderRootSelection | null = null;
-	for (const statement of asNodes(ast.body)) {
+	for (const statement of ast.body) {
 		const component = getComponentFunction(statement);
 		if (!component) continue;
 		const root = firstComponentRoot(component.node);
 		if (!root) continue;
 		const selection = { component: component.node, componentName: component.name, root };
-		if (statement.type === 'ExportDefaultDeclaration') {
-			defaultExport ??= selection;
-			exported.push({ selection, exportName: 'default' });
-		} else if (statement.type === 'ExportNamedDeclaration')
-			exported.push({ selection, exportName: component.name });
+		const exportNames = namesOf.get(component.name) ?? [];
+		if (exportNames[0] === 'default') defaultExport ??= selection;
+		if (exportNames.length > 0) exported.push({ selection, exportNames });
 		fallback ??= selection;
 	}
 	const ruleRoot = defaultExport ?? exported[0]?.selection ?? fallback;
 	const ruleEntry: Candidate | undefined =
 		exported.find((entry) => entry.selection === ruleRoot) ??
-		(ruleRoot ? { selection: ruleRoot } : undefined);
+		(ruleRoot ? { selection: ruleRoot, exportNames: [] } : undefined);
 	return (
-		rootRenderedByScript(ruleEntry, exported, (entry) => entry.exportName, scriptRenderedExports)
+		rootRenderedByScript(ruleEntry, exported, (entry) => entry.exportNames, scriptRenderedExports)
 			?.selection ?? null
 	);
 }
 
-export function supportedFragmentRoot(fragment: AnyNode): AnyNode | null {
-	const children = asNodes(fragment.children).filter((child) => !isIgnorableTextNode(child));
-	const supported = children.length > 0 && children.every((child) =>
-		((child.type === 'Element' || child.type === 'JSXElement') && !getDynamicTagExpression(child)) ||
-		isConstantTextNode(child) ||
-		child.type === 'JSXStyleElement' ||
-		child.type === 'JSXIfExpression' ||
-		child.type === 'JSXSwitchExpression' ||
-		child.type === 'JSXForExpression' ||
-		child.type === 'JSXTryExpression',
-	);
+function shownChildren(fragment: JSXFragment): Node[] {
+	return fragment.children.filter((child: JSXChild) => !isIgnorableTextNode(child));
+}
+
+export function supportedFragmentRoot(fragment: JSXFragment): JSXFragment | null {
+	const children = shownChildren(fragment);
+	const supported =
+		children.length > 0 &&
+		children.every((child) =>
+			child.type === 'JSXElement'
+				? !getDynamicTagExpression(child)
+				: child.type !== 'JSXFragment' &&
+					(is.oneOf(child, TEMPLATE_NODES) || isConstantTextNode(child)),
+		);
 	return supported ? fragment : null;
 }
 
 // Names the first direct child that stops a fragment root from rendering, or null for an empty fragment.
-export function describeUnsupportedFragmentContent(fragment: AnyNode): string | null {
-	const children = asNodes(fragment.children).filter((child) => !isIgnorableTextNode(child));
+export function describeUnsupportedFragmentContent(fragment: JSXFragment): string | null {
+	const children = shownChildren(fragment);
 	if (children.length === 0) return null;
 	for (const child of children) {
 		if (child.type === 'JSXExpressionContainer')
 			return 'a {expression} that can change, placed directly inside the fragment';
-		if ((child.type === 'Element' || child.type === 'JSXElement') && getDynamicTagExpression(child))
+		if (child.type === 'JSXElement' && getDynamicTagExpression(child))
 			return 'a dynamic <{...}> element placed directly inside the fragment';
 	}
 	return 'content the fragment renderer does not recognize';

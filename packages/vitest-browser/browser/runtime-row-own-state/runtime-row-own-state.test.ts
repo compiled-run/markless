@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vite-plus/test/browser';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
 import { resolveFiles } from './files.ts';
-import IdleFilled from './idle-filled.tsrx';
+import IdleFilled from './idle-filled.tsui';
 
 // A row added after load repaints its own state in a text read that falls back to a prop, beside an input bound to another row state.
 

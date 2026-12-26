@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import Page from './hmr-page.tsrx';
+import Page from './hmr-page.tsui';
 
 // A handle read through `?.at(-1)` or `[0]`, and a state read used as an index,
 // run as the authored expressions do.

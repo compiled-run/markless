@@ -1,6 +1,6 @@
 {
 	"name": "@markless/web",
-	"version": "0.26.0",
+	"version": "0.28.0",
 	"description": "Markless unified render/resume runtime for the web.",
 	"license": "MIT",
 	"repository": {
@@ -28,6 +28,7 @@
 		"./inline/sync-policy-core-lazy": "./src/inline/sync-policy-core-lazy.ts",
 		"./fns/*": "./src/fns/*.ts",
 		"./overlay-protocol": "./src/overlay-protocol.ts",
+		"./packed-modules": "./src/packed-modules.ts",
 		"./payload": "./src/payload.ts",
 		"./render": "./src/render.ts",
 		"./render-to-stream": "./src/render-to-stream.ts",
@@ -94,6 +95,10 @@
 			"./overlay-protocol": {
 				"types": "./dist/overlay-protocol.d.ts",
 				"default": "./dist/overlay-protocol.js"
+			},
+			"./packed-modules": {
+				"types": "./dist/packed-modules.d.ts",
+				"default": "./dist/packed-modules.js"
 			},
 			"./payload": {
 				"types": "./dist/payload.d.ts",

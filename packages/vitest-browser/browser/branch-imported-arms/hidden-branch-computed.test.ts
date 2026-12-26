@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../../src/index.ts';
-import { HiddenComputedPage } from './hidden-computed-page.tsrx';
+import { HiddenComputedPage } from './hidden-computed-page.tsui';
 import { readSceneRuns } from './scene-lib.ts';
 
 // Spec 03: a sync computed re-derives when read. One that only a hidden

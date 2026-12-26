@@ -39,7 +39,7 @@ async function buildApp(): Promise<App> {
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const name of ['core', 'router'])
 		await symlink(join(packagesRoot, name), join(root, 'node_modules/@markless', name), 'dir');
-	await writeFile(join(root, 'pages/index.tsrx'), PAGE.join('\n'));
+	await writeFile(join(root, 'pages/index.tsui'), PAGE.join('\n'));
 	await buildFixture({ root });
 	return {
 		root,
@@ -64,8 +64,8 @@ async function buildFacts(app: App) {
 		>;
 	};
 	return {
-		landing: manifest.routes.ssr['pages/index.tsrx']!.map((href) => href.split('/').pop()!),
-		idle: (manifest.routes.idle?.['pages/index.tsrx'] ?? []).map((href) =>
+		landing: manifest.routes.ssr['pages/index.tsui']!.map((href) => href.split('/').pop()!),
+		idle: (manifest.routes.idle?.['pages/index.tsui'] ?? []).map((href) =>
 			href.split('/').pop()!,
 		),
 		chunkOf: (moduleId: string) =>
@@ -86,7 +86,7 @@ async function branchSymbolModule(app: App): Promise<string> {
 		) as { readonly branches?: ReadonlyArray<{ readonly symbolId?: string }> };
 		const symbolId = view.branches?.[0]?.symbolId;
 		expect(symbolId).toBeDefined();
-		return `virtual:markless:symbol:pages/index.tsrx:${symbolId}`;
+		return `virtual:markless:symbol:pages/index.tsui:${symbolId}`;
 	} finally {
 		await browser.close();
 	}

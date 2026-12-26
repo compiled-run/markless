@@ -2,17 +2,17 @@ import { render, renderSSR } from '@markless/vitest-browser';
 import axe from 'axe-core';
 import { page, userEvent } from 'vite-plus/test/browser';
 import { afterEach, expect, test } from 'vitest';
-import Basic from './scenarios/basic.tsrx';
-import CheckboxItems from './scenarios/checkbox-items.tsrx';
-import Context from './scenarios/context.tsrx';
-import ContextDisabled from './scenarios/context-disabled.tsrx';
-import ContextKeyboard from './scenarios/context-keyboard.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Deep from './scenarios/deep.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import RadioItems from './scenarios/radio-items.tsrx';
-import SlowOpening from './scenarios/slow-opening.tsrx';
-import Submenu from './scenarios/submenu.tsrx';
+import Basic from './scenarios/basic.tsui';
+import CheckboxItems from './scenarios/checkbox-items.tsui';
+import Context from './scenarios/context.tsui';
+import ContextDisabled from './scenarios/context-disabled.tsui';
+import ContextKeyboard from './scenarios/context-keyboard.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Deep from './scenarios/deep.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import RadioItems from './scenarios/radio-items.tsui';
+import SlowOpening from './scenarios/slow-opening.tsui';
+import Submenu from './scenarios/submenu.tsui';
 import { assistiveActivate } from '../../test-support/assistive-activation.ts';
 
 // The SSR harness rewrites a literal `renderSSR` call site, so the mount cannot be
@@ -1062,6 +1062,24 @@ for (const mode of MODES) {
 		);
 		await wait(QUIET_MS);
 		expect(el('content').hasAttribute('hidden')).toBe(true);
+	});
+
+	test(`${mode}: a menu opened at the window's far corner turns back over the pointer instead of running past it`, async () => {
+		if (mode === 'CSR') await render(Context);
+		else await renderSSR(Context);
+		const { clientWidth, clientHeight } = document.documentElement;
+		const at = { clientX: clientWidth - 5, clientY: clientHeight - 5 };
+		el('area-text').dispatchEvent(
+			new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...at }),
+		);
+		await expect.poll(() => el('content').hasAttribute('hidden'), COLD_POLL).toBe(false);
+		const box = el('content').getBoundingClientRect();
+		expect({ right: Math.round(box.right), bottom: Math.round(box.bottom) }).toEqual({
+			right: at.clientX,
+			bottom: at.clientY,
+		});
+		expect(box.left).toBeGreaterThanOrEqual(0);
+		expect(box.top).toBeGreaterThanOrEqual(0);
 	});
 
 	// ── The accessibility bar ────────────────────────────────────────────────

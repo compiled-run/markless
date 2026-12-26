@@ -3,13 +3,13 @@ import { dispatchRouteUpdate } from '@markless/core/router';
 import { startRouteUpdateRenderer } from '@markless/router/client';
 import { cleanup, render, renderSSRPhased } from '../../src/index.ts';
 import { executedModules, renderProgressiveSSR, resetExecutedModules } from '../support/progressive-helpers.ts';
-import { App as EscapeDialog } from './escape-dialog.tsrx';
-import { App as Order } from './order.tsrx';
-import { App as Stops } from './stops.tsrx';
-import { App as TwoOwners } from './two-owners.tsrx';
-import { App as WindowResize } from './window-resize.tsrx';
-import KeyPage from './nav-with-key.tsrx?markless-route';
-import PlainPage from './nav-without-key.tsrx?markless-route';
+import { App as EscapeDialog } from './escape-dialog.tsui';
+import { App as Order } from './order.tsui';
+import { App as Stops } from './stops.tsui';
+import { App as TwoOwners } from './two-owners.tsui';
+import { App as WindowResize } from './window-resize.tsui';
+import KeyPage from './nav-with-key.tsui?markless-route';
+import PlainPage from './nav-without-key.tsui?markless-route';
 
 type Host = typeof globalThis & { __globalKeyRuns?: string[]; __routeKeyRuns?: string[] };
 type Root = HTMLElement & { __asyncResumeRuntimeStarted?: boolean; __marklessDelegatedDispatch?: unknown };
@@ -161,7 +161,7 @@ test('a route change removes the leaving page\'s listeners, and a page that owns
 		const navigate = (page: unknown, pathname: string) =>
 			dispatchRouteUpdate(document, {
 				page: { default: page },
-				route: { file: `pages${pathname}.tsrx`, params: {}, status: 200, url: `http://localhost${pathname}` },
+				route: { file: `pages${pathname}.tsui`, params: {}, status: 200, url: `http://localhost${pathname}` },
 			});
 		const shows = (marker: string) =>
 			expect.poll(() => document.body.innerHTML.includes(marker), { timeout: 5_000 }).toBe(true);

@@ -1,5 +1,7 @@
-import { asNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import type { BindingPattern, Expression, ProgramStatement } from '@markless/yuku/yuku';
+import { getIdentifierName } from '../../ast/nodes.ts';
 import { expressionSource, expressionSourceOrFallback } from '../../ast/source.ts';
+import { declarationOf } from '../../ast/tsrx.ts';
 import {
 	moduleScopeGraphCreationDiagnostic,
 	frameworkImportRequiredDiagnostic,
@@ -11,13 +13,14 @@ import { collectSharedDefinition } from './collect-shared.ts';
 import { collectStorageBinding } from './collect-storage.ts';
 import type { WalkState } from './types.ts';
 
-export function collectModuleScopeGraphCreation(statement: AnyNode, state: WalkState): void {
-	const declaration = moduleScopeVariableDeclaration(statement);
-	if (!declaration) return;
+export function collectModuleScopeGraphCreation(
+	statement: ProgramStatement,
+	state: WalkState,
+): void {
+	const declaration = declarationOf(statement);
+	if (declaration.type !== 'VariableDeclaration') return;
 
-	for (const declarator of asNodes(declaration.declarations)) {
-		const id = declarator.id as AnyNode | undefined;
-		const init = declarator.init as AnyNode | undefined;
+	for (const { id, init } of declaration.declarations) {
 		const callName = getCallName(init);
 		const frameworkApi = getFrameworkApiForCall(init, state.frameworkApiImports);
 		const name = getIdentifierName(id);
@@ -40,27 +43,23 @@ export function collectModuleScopeGraphCreation(statement: AnyNode, state: WalkS
 			}
 		}
 
-		if (callName && isFrameworkApiName(callName) && !frameworkApi && init) {
+		if (init?.type !== 'CallExpression') continue;
+
+		if (callName && isFrameworkApiName(callName) && !frameworkApi) {
 			state.graph.diagnostics.push(
 				frameworkImportRequiredDiagnostic(callName, init, state.filename),
 			);
 			continue;
 		}
 
-		if (frameworkApi === 'shared' && name && init) {
+		if (frameworkApi === 'shared' && name) {
 			collectSharedDefinition({ name, init, state });
 			continue;
 		}
 
-		if (frameworkApi === 'storage' && name && init) {
+		if (frameworkApi === 'storage' && name) {
 			if (declaration.kind === 'let' || declaration.kind === 'const') {
-				collectStorageBinding({
-					name,
-					id,
-					init,
-					declarationKind: declaration.kind,
-					state,
-				});
+				collectStorageBinding({ name, id, init, declarationKind: declaration.kind, state });
 			}
 			continue;
 		}
@@ -89,22 +88,11 @@ export function collectModuleScopeGraphCreation(statement: AnyNode, state: WalkS
 	}
 }
 
-function moduleScopeVariableDeclaration(statement: AnyNode): AnyNode | null {
-	if (statement.type === 'VariableDeclaration') return statement;
-
-	if (statement.type === 'ExportNamedDeclaration') {
-		const declaration = statement.declaration as AnyNode | undefined;
-		return declaration?.type === 'VariableDeclaration' ? declaration : null;
-	}
-
-	return null;
+function moduleScopeDeclarationName(id: BindingPattern, source: string): string {
+	return getIdentifierName(id) ?? expressionSourceOrFallback(id, source, 'graph binding');
 }
 
-function moduleScopeDeclarationName(node: AnyNode | undefined, source: string): string {
-	return getIdentifierName(node) ?? expressionSourceOrFallback(node, source, 'graph binding');
-}
-
-function moduleAliasTarget(init: AnyNode | undefined, state: WalkState): string | undefined {
+function moduleAliasTarget(init: Expression | null, state: WalkState): string | undefined {
 	if (!init) return undefined;
 	const source = expressionSource(init, state.source);
 	const declaration = state.graph.localDeclarations.find(

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import StyleObjectReference from './fixtures/style-object-reference.tsrx';
+import StyleObjectReference from './fixtures/style-object-reference.tsui';
 
 afterEach(() => cleanup());
 

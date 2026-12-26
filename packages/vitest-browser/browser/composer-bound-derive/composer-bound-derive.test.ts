@@ -1,6 +1,6 @@
 import { cleanup, render } from '../../src/index.ts';
 import { afterEach, expect, test } from 'vitest';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // A derive bound on an edge inside an imported module loads through that module's resolver, so its id carries the composer's instance path.
 afterEach(cleanup);

@@ -332,6 +332,9 @@ export function nativePackingPlugins(
 					minifyInternalExports: false,
 					codeSplitting: {
 						...output.codeSplitting,
+						// The groups below take the code no page reaches. One takes only what it names: with all that code imports, an
+						// entry that is no page would load the rest of the group for the one module it shares with it.
+						includeDependenciesRecursively: false,
 						groups: [
 							{
 								debugName: 'markless-native-packs',
@@ -354,10 +357,12 @@ export function nativePackingPlugins(
 					for (const consumer of route.consumers)
 						for (const id of consumer.modules)
 							if (!moduleHashes.has(id)) moduleHashes.set(id, '');
+				const viteFiles = new Map(viteFileModules(root(), viteAssetModules, bundle));
 				// An empty hash means the code was not available: a reader must treat that module as changed.
 				for (const id of moduleHashes.keys()) {
 					const info = this.getModuleInfo(id);
-					const code = info && plannedCode(info);
+					// An emitted file's code is a placeholder Rolldown numbers in load order; the file's name carries its content.
+					const code = viteFiles.get(id)?.fileName ?? (info && plannedCode(info));
 					moduleHashes.set(id, typeof code === 'string' ? await codeHash(code) : '');
 				}
 				const stylesheetRoutes = new Map<string, readonly string[]>();
@@ -386,7 +391,7 @@ export function nativePackingPlugins(
 				const files = trackedFilesRecord({
 					fileModules: new Map([
 						...fileModules,
-						...viteFileModules(root(), viteAssetModules, bundle),
+						...viteFiles,
 					]),
 					closures,
 				});

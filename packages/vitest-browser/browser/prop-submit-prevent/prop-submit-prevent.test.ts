@@ -1,7 +1,7 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import ImportedPage from './imported-page.tsrx';
-import SameFilePage from './same-file-page.tsrx';
+import ImportedPage from './imported-page.tsui';
+import SameFilePage from './same-file-page.tsui';
 
 // A parent's submit handler passed straight to a child's form cancels the native submit during the dispatch, before any code loads.
 afterEach(() => cleanup());

@@ -1,0 +1,7 @@
+import { Dock } from './client-settled-dock.tsui';
+
+export function App() @{
+	<main>
+		<Dock />
+	</main>
+}

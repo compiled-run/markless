@@ -1,11 +1,11 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import CustomRange from './scenarios/custom-range.tsrx';
-import Disabled from './scenarios/disabled.tsrx';
-import Range from './scenarios/range.tsrx';
-import Vertical from './scenarios/vertical.tsrx';
+import Basic from './scenarios/basic.tsui';
+import CustomRange from './scenarios/custom-range.tsui';
+import Disabled from './scenarios/disabled.tsui';
+import Range from './scenarios/range.tsui';
+import Vertical from './scenarios/vertical.tsui';
 
 // Rows assert the facts an announcement must convey - role, name, value, bounds - never a reader product's wording.
 const sr = virtualDriver;
@@ -71,7 +71,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 // An empty phrase is a reader with no word for the fact, not a fact it omitted.

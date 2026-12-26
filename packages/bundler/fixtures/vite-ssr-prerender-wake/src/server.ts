@@ -1,5 +1,5 @@
 import { renderToString, type RenderToStringOptions } from '@markless/core';
-import App from './root.tsrx';
+import App from './root.tsui';
 
 export { App as default };
 

@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { compileTsrxModule } from '../src/index.ts';
+import { parseModule } from '../src/js-ast.ts';
 import { collectSsrPropEvents } from '../src/passes/public-render/component-wiring.ts';
+import { selectPublicRenderRoot } from '../src/passes/public-render/plan.ts';
 
 const compile = (filename: string, source: string) =>
 	compileTsrxModule({ filename, source, symbols: [] });
@@ -20,7 +22,7 @@ export default function Page() @{
 
 // The collect-elements step of the semantic-graph pass: a received prop handed to a native element is the instance's relay.
 test('a received prop handed to a native element is relayed as the instance callback', async () => {
-	const result = await compile('src/host-relay.tsrx', HOST_SOURCE);
+	const result = await compile('src/host-relay.tsui', HOST_SOURCE);
 	const click = result.semanticGraph.events.find((event) => event.eventName === 'click');
 
 	expect(click).toMatchObject({
@@ -38,7 +40,7 @@ test('a received prop handed to a native element is relayed as the instance call
 
 test('a received prop named event is relayed under a parameter that does not shadow it', async () => {
 	const result = await compile(
-		'src/event-named.tsrx',
+		'src/event-named.tsui',
 		`function Key({ event }: { readonly event?: () => void }) @{
 	<button type="button" onClick={event}>go</button>
 }
@@ -55,7 +57,7 @@ export default function Page() @{
 
 test('a received prop that is not a callback still refuses with MARKLESS_CAPTURE_OPAQUE_PROP', async () => {
 	const result = await compile(
-		'src/opaque-host.tsrx',
+		'src/opaque-host.tsui',
 		`function Key({ onPress }: { readonly onPress?: () => void }) @{
 	<button type="button" onClick={onPress}>go</button>
 }
@@ -75,23 +77,13 @@ export default function Page() @{
 
 // The public-render pass: the relay hands the callback its event, so it is not stood in for by the bare callback.
 test('a relayed prop event is a wrapping handler, a bare one is not', () => {
-	const root = {
-		type: 'Element',
-		id: { type: 'Identifier', name: 'button' },
-		attributes: [
-			{
-				type: 'Attribute',
-				name: { type: 'Identifier', name: 'onClick' },
-				value: { type: 'Identifier', name: 'onPress', start: 0, end: 7 },
-			},
-		],
-		children: [],
-	};
+	const source = 'export function Key({ onPress }) @{ <button onClick={onPress} /> }';
+	const { root } = selectPublicRenderRoot(parseModule(source, 'src/key.tsui'))!;
 	const locators = [{ hostNodeId: 'h0', hostPath: [] }];
-	const relayed = collectSsrPropEvents(root as never, ['onPress'], 'onPress', locators, [
+	const relayed = collectSsrPropEvents(root, ['onPress'], source, locators, [
 		{ hostNodeId: 'h0', eventName: 'click', handlerSource: '(event) => onPress?.(event)' },
 	]);
-	const bare = collectSsrPropEvents(root as never, ['onPress'], 'onPress', locators, [
+	const bare = collectSsrPropEvents(root, ['onPress'], source, locators, [
 		{ hostNodeId: 'h0', eventName: 'click', handlerSource: 'onPress' },
 	]);
 

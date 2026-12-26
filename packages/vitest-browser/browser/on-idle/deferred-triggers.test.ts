@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { renderSSR } from '../../src/index.ts';
-import ClickOnly from './click-only.tsrx';
-import IdleGesture from './idle-gesture.tsrx';
-import VisibleGesture from './visible-gesture.tsrx';
+import ClickOnly from './click-only.tsui';
+import IdleGesture from './idle-gesture.tsui';
+import VisibleGesture from './visible-gesture.tsui';
 
 const host = globalThis as typeof globalThis & { __deferLog?: string[] };
 const queued: Array<() => void> = [];

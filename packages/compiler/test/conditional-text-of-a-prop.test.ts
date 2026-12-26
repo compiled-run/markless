@@ -3,7 +3,7 @@ import { collectTsrxModuleDiagnostics, compileTsrxModule } from '../src/index.ts
 
 test('two arms holding text in the same element may follow a value read through a prop', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/page.tsrx',
+		filename: 'src/page.tsui',
 		symbols: [],
 		source: `import { state } from '@markless/core';
 function Many({ item }: { item: { count: number } }) @{

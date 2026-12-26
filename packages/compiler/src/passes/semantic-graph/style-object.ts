@@ -1,6 +1,17 @@
-import { parseModule } from '../../js-ast.ts';
-import { asNodes, childNodes, getIdentifierName, type AnyNode } from '../../ast/nodes.ts';
+import {
+	BindingFlags,
+	walk,
+	type Expression,
+	type Identifier,
+	type Node,
+	type ObjectExpression,
+	type Property,
+	type SpreadElement,
+} from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { getIdentifierName, staticKey } from '../../ast/nodes.ts';
 import { expressionSource } from '../../ast/source.ts';
+import { moduleSemantics, type ModuleBinding, type ModuleSemantics } from './shared-ast.ts';
 
 /**
  * CSS properties whose bare numbers are already complete values, so a number
@@ -63,7 +74,7 @@ export type StyleObjectLowering =
 	| {
 			readonly kind: 'dynamic';
 			readonly expressionSource: string;
-			readonly valueExpressions: ReadonlyArray<AnyNode>;
+			readonly valueExpressions: ReadonlyArray<Node>;
 			/** The CSS text in order: fixed declarations, and each value with the property it is written as. */
 			readonly pieces: ReadonlyArray<StyleTextPiece>;
 	  }
@@ -74,7 +85,7 @@ export type StyleObjectLowering =
 
 export type StyleTextPiece =
 	| string
-	| { readonly cssName: string; readonly bare: boolean; readonly value: AnyNode };
+	| { readonly cssName: string; readonly bare: boolean; readonly value: Node };
 
 export type StyleObjectLoweringOptions = {
 	readonly resolver: StyleConstResolver;
@@ -83,7 +94,7 @@ export type StyleObjectLoweringOptions = {
 	/** True when `node` was substituted from a same-file const, not written inline. */
 	readonly referenced: boolean;
 	/** The source a dynamic value is written with, when it differs from its authored text. */
-	readonly valueSource?: (value: AnyNode) => string | null;
+	readonly valueSource?: (value: Node) => string | null;
 };
 
 /** Guards accidental spread cycles between consts; real chains stay shallow. */
@@ -100,7 +111,7 @@ type StyleEntry =
 			readonly cssName: string;
 			readonly custom: boolean;
 			readonly kind: 'dynamic';
-			readonly valueNode: AnyNode;
+			readonly valueNode: Node;
 			readonly valueSource: string;
 	  };
 
@@ -113,12 +124,10 @@ type StyleEntry =
  * resolve to compile-time strings are accepted.
  */
 export function lowerStyleObject(
-	node: AnyNode,
+	node: ObjectExpression,
 	source: string,
 	options?: StyleObjectLoweringOptions,
-): StyleObjectLowering | null {
-	if (node.type !== 'ObjectExpression') return null;
-
+): StyleObjectLowering {
 	// Keyed by the resolved kebab CSS name: `WebkitTransform` and
 	// `'-webkit-transform'` are one property, and the last write wins like it
 	// does in rendered CSS text. Map.set keeps the first-insertion position, the
@@ -132,7 +141,7 @@ export function lowerStyleObject(
 		0,
 		entries,
 	);
-	if (failure !== null) return unsupported(failure);
+	if (failure !== null) return { kind: 'unsupported', reason: failure };
 
 	const ordered = [...entries.values()];
 	if (!ordered.some((entry) => entry.kind === 'dynamic')) {
@@ -145,7 +154,7 @@ export function lowerStyleObject(
 	}
 
 	const parts: string[] = [];
-	const valueExpressions: AnyNode[] = [];
+	const valueExpressions: Node[] = [];
 	const pieces: StyleTextPiece[] = [];
 	for (const entry of ordered) {
 		if (entry.kind === 'static') {
@@ -173,38 +182,33 @@ export function lowerStyleObject(
 }
 
 function collectStyleEntries(
-	objectNode: AnyNode,
+	objectNode: ObjectExpression,
 	source: string,
 	options: StyleObjectLoweringOptions | undefined,
 	referenced: boolean,
 	depth: number,
 	entries: Map<string, StyleEntry>,
 ): string | null {
-	for (const property of asNodes(objectNode.properties)) {
-		if (property.type === 'SpreadElement' || property.type === 'SpreadProperty') {
+	for (const property of objectNode.properties) {
+		if (property.type === 'SpreadElement') {
 			const reason = collectSpreadEntries(property, source, options, depth, entries);
 			if (reason !== null) return reason;
 			continue;
 		}
-		if (property.type !== 'Property') {
-			return 'a member that is not a plain property';
-		}
-		if (property.method === true || (property.kind !== undefined && property.kind !== 'init')) {
+		if (property.method || property.kind !== 'init') {
 			return 'a getter, setter, or method property';
 		}
 
-		let propertyName: string | null;
-		if (property.computed === true) {
-			propertyName = compileTimeKeyName(property.key as AnyNode | undefined, options);
-			if (propertyName === null)
-				return 'a computed key whose name is not a compile-time string';
-		} else {
-			propertyName = staticPropertyName(property.key as AnyNode | undefined);
-			if (propertyName === null) return 'a key that is not a plain name or string';
+		const propertyName = property.computed
+			? compileTimeKeyName(property.key, options)
+			: staticKey(property.key, false);
+		if (propertyName === null) {
+			return property.computed
+				? 'a computed key whose name is not a compile-time string'
+				: 'a key that is not a plain name or string';
 		}
 
-		const value = property.value as AnyNode | undefined;
-		if (!value) return 'a property with no value';
+		const { value } = property;
 		if (
 			value.type === 'ObjectExpression' ||
 			value.type === 'ArrayExpression' ||
@@ -222,14 +226,14 @@ function collectStyleEntries(
 				cssName,
 				custom,
 				kind: 'static',
-				declaration: staticDeclaration(cssName, custom, literal.value),
+				declaration: staticDeclaration(cssName, custom, literal),
 			});
 			continue;
 		}
 
 		if (referenced && options) {
 			const shadowed = firstShadowedRead(value, options);
-			if (shadowed !== null) return shadowed;
+			if (shadowed !== null) return shadowedReadReason(shadowed);
 		}
 		entries.set(cssName, {
 			cssName,
@@ -243,28 +247,24 @@ function collectStyleEntries(
 }
 
 function collectSpreadEntries(
-	property: AnyNode,
+	{ argument }: SpreadElement,
 	source: string,
 	options: StyleObjectLoweringOptions | undefined,
 	depth: number,
 	entries: Map<string, StyleEntry>,
 ): string | null {
-	const argument = property.argument as AnyNode | undefined;
-	const spreadName = argument?.type === 'Identifier' ? getIdentifierName(argument) : null;
-	if (!options || !argument || !spreadName) {
-		const spreadSource = argument ? `\`${expressionSource(argument, source)}\`` : 'a value';
-		return `a spread of ${spreadSource}, which is not a same-file \`const\` object literal`;
+	if (!options || argument.type !== 'Identifier') {
+		return `a spread of \`${expressionSource(argument, source)}\`, which is not a same-file \`const\` object literal`;
 	}
 
-	const resolved = options.resolver.resolveObject(spreadName, argument.start ?? 0);
+	const { name, start } = argument;
+	const resolved = options.resolver.resolveObject(name, start);
 	if (!resolved) {
-		return `a spread of \`${spreadName}\`, which does not resolve to a same-file \`const\` object literal`;
+		return `a spread of \`${name}\`, which does not resolve to a same-file \`const\` object literal`;
 	}
 	if (resolved.reason !== undefined) return resolved.reason;
-	if (
-		!options.resolver.sameBindingAtBothSites(spreadName, argument.start ?? 0, options.usagePos)
-	) {
-		return shadowedReadReason(spreadName);
+	if (!options.resolver.sameBindingAtBothSites(name, start, options.usagePos)) {
+		return shadowedReadReason(name);
 	}
 	if (depth >= MAX_STYLE_SPREAD_DEPTH) {
 		return `a \`...spread\` chain deeper than ${MAX_STYLE_SPREAD_DEPTH} levels`;
@@ -273,50 +273,35 @@ function collectSpreadEntries(
 }
 
 function compileTimeKeyName(
-	key: AnyNode | undefined,
+	key: Property['key'],
 	options: StyleObjectLoweringOptions | undefined,
 ): string | null {
-	if (!key) return null;
 	const literal = staticStyleValue(key);
-	if (typeof literal?.value === 'string') return literal.value;
+	if (typeof literal === 'string') return literal;
 	if (!options || key.type !== 'Identifier') return null;
-	const name = getIdentifierName(key);
-	if (!name) return null;
-	const value = options.resolver.resolveString(name, key.start ?? 0);
+	const value = options.resolver.resolveString(key.name, key.start);
 	if (value === null) return null;
-	return options.resolver.sameBindingAtBothSites(name, key.start ?? 0, options.usagePos)
+	return options.resolver.sameBindingAtBothSites(key.name, key.start, options.usagePos)
 		? value
 		: null;
 }
 
-function firstShadowedRead(value: AnyNode, options: StyleObjectLoweringOptions): string | null {
-	for (const read of identifierReads(value)) {
-		const name = getIdentifierName(read);
-		if (!name) continue;
-		if (!options.resolver.sameBindingAtBothSites(name, read.start ?? 0, options.usagePos)) {
-			return shadowedReadReason(name);
-		}
-	}
-	return null;
+/** The first name in `value` that is another binding at the style attribute than where it is written. */
+function firstShadowedRead(value: Node, options: StyleObjectLoweringOptions): string | null {
+	let shadowed: string | null = null;
+	walk(value, {
+		Identifier({ name, start }, path) {
+			if (is.StaticMemberExpression(path.parent) && path.key === 'property') return;
+			if (options.resolver.sameBindingAtBothSites(name, start, options.usagePos)) return;
+			shadowed = name;
+			path.stop();
+		},
+	});
+	return shadowed;
 }
 
 function shadowedReadReason(name: string): string {
 	return `a read of \`${name}\` that resolves to a different binding at the style attribute than at the const declaration`;
-}
-
-function identifierReads(node: AnyNode | undefined, reads: AnyNode[] = []): AnyNode[] {
-	if (!node) return reads;
-	if (node.type === 'Identifier') {
-		reads.push(node);
-		return reads;
-	}
-	if (node.type === 'MemberExpression') {
-		identifierReads(node.object as AnyNode | undefined, reads);
-		if (node.computed === true) identifierReads(node.property as AnyNode | undefined, reads);
-		return reads;
-	}
-	for (const child of childNodes(node)) identifierReads(child, reads);
-	return reads;
 }
 
 /**
@@ -338,56 +323,30 @@ export function isUnitlessStyleProperty(cssName: string): boolean {
 	return UNITLESS_STYLE_PROPERTIES.has(cssName);
 }
 
-function unsupported(reason: string): StyleObjectLowering {
-	return { kind: 'unsupported', reason };
-}
+type StyleLiteral = string | number | boolean | null;
 
-function staticPropertyName(key: AnyNode | undefined): string | null {
-	if (!key) return null;
-	const identifier = getIdentifierName(key);
-	if (identifier) return identifier;
-	const literal = staticStyleValue(key);
-	return typeof literal?.value === 'string' ? literal.value : null;
-}
-
-type StyleLiteral = { readonly value: string | number | boolean | null };
-
-function staticStyleValue(node: AnyNode | undefined): StyleLiteral | undefined {
-	if (!node) return undefined;
-	if (node.type === 'NullLiteral') return { value: null };
-	if (
-		node.type === 'Literal' ||
-		node.type === 'StringLiteral' ||
-		node.type === 'NumericLiteral' ||
-		node.type === 'BooleanLiteral'
-	) {
-		const value = node.value as unknown;
-		if (value === null) return { value: null };
-		if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-			return { value };
-		}
-		return undefined;
+/** The value a style is written with outright; undefined when it is not a fixed one. */
+function staticStyleValue(node: Node): StyleLiteral | undefined {
+	if (node.type === 'Literal') {
+		const { value } = node;
+		return value === null || ['string', 'number', 'boolean'].includes(typeof value)
+			? (value as StyleLiteral)
+			: undefined;
 	}
-	if (node.type === 'TemplateLiteral' && asNodes(node.expressions).length === 0) {
-		const quasis = asNodes(node.quasis);
-		const cooked = quasis[0]?.value as { readonly cooked?: string } | undefined;
-		return typeof cooked?.cooked === 'string' ? { value: cooked.cooked } : undefined;
+	if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
+		return node.quasis[0]?.value.cooked ?? undefined;
 	}
 	if (node.type === 'UnaryExpression' && (node.operator === '-' || node.operator === '+')) {
-		const argument = staticStyleValue(node.argument as AnyNode | undefined);
-		if (typeof argument?.value !== 'number') return undefined;
-		return { value: node.operator === '-' ? -argument.value : argument.value };
+		const argument = staticStyleValue(node.argument);
+		if (typeof argument !== 'number') return undefined;
+		return node.operator === '-' ? -argument : argument;
 	}
 	return undefined;
 }
 
 // null, undefined, booleans, and the empty string mean "no declaration", which
 // is what React writes for them too.
-function staticDeclaration(
-	cssName: string,
-	custom: boolean,
-	value: string | number | boolean | null,
-): string | null {
+function staticDeclaration(cssName: string, custom: boolean, value: StyleLiteral): string | null {
 	if (value === null || typeof value === 'boolean') return null;
 	if (typeof value === 'number') {
 		const unit = custom || value === 0 || isUnitlessStyleProperty(cssName) ? '' : 'px';
@@ -427,7 +386,7 @@ function escapeTemplateText(text: string): string {
 }
 
 export type StyleConstObjectResolution =
-	| { readonly object: AnyNode; readonly reason?: undefined }
+	| { readonly object: ObjectExpression; readonly reason?: undefined }
 	| { readonly object?: undefined; readonly reason: string };
 
 /**
@@ -445,507 +404,160 @@ export type StyleConstResolver = {
 	sameBindingAtBothSites(name: string, declarationPos: number, usagePos: number): boolean;
 };
 
-type ScopeSpan = { readonly start: number; readonly end: number };
-
-type StyleBinding = {
-	readonly name: string;
-	readonly kind: 'const' | 'let' | 'var' | 'import' | 'other';
-	readonly init: AnyNode | null;
-	readonly exported: boolean;
-	readonly scope: ScopeSpan;
-};
-
-type StyleIdentifierUseKind =
-	| 'style-value'
-	| 'object-spread'
-	| 'member-read'
-	| 'computed-key-read'
-	| 'reassigned'
-	| 'member-mutated'
-	| 'aliased'
-	| 'call-argument'
-	| 'method-receiver'
-	| 'exported'
-	| 'other';
-
-type StyleIdentifierUse = {
-	readonly name: string;
-	readonly start: number;
-	readonly use: StyleIdentifierUseKind;
-};
-
 export function createStyleConstResolver(source: string, filename: string): StyleConstResolver {
-	let index: { bindings: StyleBinding[]; uses: StyleIdentifierUse[] } | null = null;
-	const qualified = new Map<StyleBinding, StyleConstObjectResolution>();
+	const qualified = new Map<ModuleBinding, StyleConstObjectResolution>();
 
-	const ensureIndex = () => {
-		if (!index) {
-			const ast = parseModule(source, filename) as unknown as AnyNode;
-			index = {
-				bindings: collectStyleBindings(ast, source.length),
-				uses: collectStyleIdentifierUses(ast),
-			};
-		}
-		return index;
+	const bindingAt = (name: string, position: number): ModuleBinding | null => {
+		const semantic = moduleSemantics(source, filename);
+		const node = semantic.nodeAt(position);
+		return (node ? semantic.scopeOf(node) : semantic.rootScope).lookup(name);
 	};
 
-	const resolveBindingAt = (name: string, pos: number): StyleBinding | null => {
-		let innermost: StyleBinding | null = null;
-		for (const binding of ensureIndex().bindings) {
-			if (binding.name !== name) continue;
-			if (pos < binding.scope.start || pos > binding.scope.end) continue;
-			if (!innermost || binding.scope.start >= innermost.scope.start) innermost = binding;
-		}
-		return innermost;
-	};
-
-	const qualifyObjectConst = (binding: StyleBinding): StyleConstObjectResolution => {
+	const qualifyObjectConst = (
+		binding: ModuleBinding,
+		object: ObjectExpression,
+	): StyleConstObjectResolution => {
 		const cached = qualified.get(binding);
 		if (cached) return cached;
 
-		let result: StyleConstObjectResolution;
-		if (binding.exported) {
-			result = {
-				reason: `the const \`${binding.name}\`, which is exported, so other files could change it`,
-			};
-		} else {
-			const disqualifying = ensureIndex().uses.find(
-				(use) =>
-					use.name === binding.name &&
-					!isAllowedObjectConstUse(use.use) &&
-					resolveBindingAt(use.name, use.start) === binding,
-			);
-			result = disqualifying
-				? { reason: objectConstUseReason(binding.name, disqualifying.use) }
-				: { object: binding.init as AnyNode };
-		}
+		const misuse = objectConstMisuse(binding, moduleSemantics(source, filename));
+		const result = misuse
+			? { reason: `the const \`${binding.name}\`, ${misuse}` }
+			: { object };
 		qualified.set(binding, result);
 		return result;
 	};
 
 	return {
 		resolveObject(name, usagePos) {
-			const binding = resolveBindingAt(name, usagePos);
+			const binding = bindingAt(name, usagePos);
 			if (!binding) return null;
-			if (binding.kind === 'import') {
+			if (binding.import) {
 				return {
 					reason: `the import \`${name}\` — only a \`const\` object literal declared in this file resolves here`,
 				};
 			}
-			if (binding.kind === 'let' || binding.kind === 'var') {
-				return isProvablyObjectInit(binding.init)
+			const variable = declaredVariable(binding, moduleSemantics(source, filename));
+			if (!variable) return null;
+			const { kind, init } = variable;
+			if (kind === 'let' || kind === 'var') {
+				return init?.type === 'ObjectExpression' || conditionalWithObjectBranch(init)
 					? {
-							reason: `a \`${binding.kind}\` binding \`${name}\` — the compiler freezes style objects at build time, so only an unmodified \`const\` qualifies`,
+							reason: `a \`${kind}\` binding \`${name}\` — the compiler freezes style objects at build time, so only an unmodified \`const\` qualifies`,
 						}
 					: null;
 			}
-			if (binding.kind !== 'const') return null;
-			if (binding.init?.type === 'ObjectExpression') return qualifyObjectConst(binding);
-			if (conditionalWithObjectBranch(binding.init)) {
+			if (init?.type === 'ObjectExpression') return qualifyObjectConst(binding, init);
+			if (conditionalWithObjectBranch(init)) {
 				return {
 					reason: `the const \`${name}\`, whose object is chosen at runtime instead of being a single object literal`,
 				};
 			}
-			if (binding.init?.type === 'ArrayExpression') {
-				return { reason: 'an array of styles' };
-			}
-			return null;
+			return init?.type === 'ArrayExpression' ? { reason: 'an array of styles' } : null;
 		},
 		resolveString(name, usagePos) {
-			const binding = resolveBindingAt(name, usagePos);
-			if (!binding || binding.kind !== 'const' || !binding.init) return null;
-			const literal = staticStyleValue(binding.init);
-			return typeof literal?.value === 'string' ? literal.value : null;
+			const binding = bindingAt(name, usagePos);
+			const variable =
+				binding && declaredVariable(binding, moduleSemantics(source, filename));
+			if (!variable?.init || variable.kind === 'let' || variable.kind === 'var') return null;
+			const literal = staticStyleValue(variable.init);
+			return typeof literal === 'string' ? literal : null;
 		},
 		sameBindingAtBothSites(name, declarationPos, usagePos) {
-			return resolveBindingAt(name, declarationPos) === resolveBindingAt(name, usagePos);
+			return bindingAt(name, declarationPos) === bindingAt(name, usagePos);
 		},
 	};
 }
 
-function isAllowedObjectConstUse(use: StyleIdentifierUseKind): boolean {
-	return use === 'style-value' || use === 'object-spread' || use === 'member-read';
+/** The last `const`, `let` or `var` a name is declared by; null when a pattern or anything else declares it. */
+function declaredVariable(binding: ModuleBinding, semantic: ModuleSemantics) {
+	const name = binding.declarations.at(-1);
+	const declarator = name && semantic.parentOf(name);
+	if (declarator?.type !== 'VariableDeclarator' || declarator.id !== name) return null;
+	const declaration = semantic.parentOf(declarator);
+	return declaration?.type === 'VariableDeclaration'
+		? { kind: declaration.kind, init: declarator.init }
+		: null;
 }
 
-function objectConstUseReason(name: string, use: StyleIdentifierUseKind): string {
-	if (use === 'reassigned')
-		return `the const \`${name}\`, which is reassigned after its declaration`;
-	if (use === 'member-mutated') {
-		return `the const \`${name}\`, whose properties are written after its declaration`;
-	}
-	if (use === 'aliased') {
-		return `the const \`${name}\`, which is aliased into another binding or value, so the compiler cannot prove it stays unchanged`;
-	}
-	if (use === 'call-argument') {
-		return `the const \`${name}\`, which is passed to a function that could change it`;
-	}
-	if (use === 'method-receiver') {
-		return `the const \`${name}\`, which is used as a call receiver that could change it`;
-	}
-	if (use === 'exported')
-		return `the const \`${name}\`, which is exported, so other files could change it`;
-	return `the const \`${name}\`, which is used outside style attributes as more than a property read`;
-}
-
-function isProvablyObjectInit(init: AnyNode | null): boolean {
-	return init?.type === 'ObjectExpression' || conditionalWithObjectBranch(init);
-}
-
-function conditionalWithObjectBranch(init: AnyNode | null | undefined): boolean {
+function conditionalWithObjectBranch(init: Expression | null): boolean {
 	if (init?.type !== 'ConditionalExpression') return false;
-	const branches = [init.consequent, init.alternate] as Array<AnyNode | undefined>;
-	return branches.some(
-		(branch) => branch?.type === 'ObjectExpression' || conditionalWithObjectBranch(branch),
+	return [init.consequent, init.alternate].some(
+		(branch) => branch.type === 'ObjectExpression' || conditionalWithObjectBranch(branch),
 	);
 }
 
-const scopeNodeTypes = new Set([
-	'Program',
-	'FunctionDeclaration',
-	'FunctionExpression',
-	'ArrowFunctionExpression',
-	'JSXCodeBlock',
-	'BlockStatement',
-	'ForStatement',
-	'ForInStatement',
-	'ForOfStatement',
-	'CatchClause',
-	'SwitchStatement',
-	'StaticBlock',
-]);
+const EXPORTED = 'which is exported, so other files could change it';
+const REASSIGNED = 'which is reassigned after its declaration';
+const MUTATED = 'whose properties are written after its declaration';
+const ALIASED =
+	'which is aliased into another binding or value, so the compiler cannot prove it stays unchanged';
+const PASSED = 'which is passed to a function that could change it';
+const RECEIVER = 'which is used as a call receiver that could change it';
+const ESCAPES = 'which is used outside style attributes as more than a property read';
 
-const functionScopeNodeTypes = new Set([
-	'Program',
-	'FunctionDeclaration',
-	'FunctionExpression',
-	'ArrowFunctionExpression',
-	'JSXCodeBlock',
-	'StaticBlock',
-]);
-
-// Skips the same non-semantic keys as the shared walker, but keeps `id` and
-// `openingElement`: declarations and attribute positions live there.
-const skippedStyleWalkKeys = new Set([
-	'closingElement',
-	'leadingComments',
-	'loc',
-	'metadata',
-	'parent',
-	'range',
-	'trailingComments',
-]);
-
-function styleWalkChildren(node: AnyNode): AnyNode[] {
-	const children: AnyNode[] = [];
-	for (const [key, value] of Object.entries(node)) {
-		if (skippedStyleWalkKeys.has(key)) continue;
-		if (Array.isArray(value)) {
-			for (const item of value) {
-				if (isAstNode(item)) children.push(item);
-			}
-			continue;
-		}
-		if (isAstNode(value)) children.push(value);
+/** Why an object const may not be the literal it is declared as; null when every use leaves it alone. */
+function objectConstMisuse(binding: ModuleBinding, semantic: ModuleSemantics): string | null {
+	if (binding.has(BindingFlags.Exported)) return EXPORTED;
+	for (const { node } of binding.references) {
+		const misuse = node.type === 'Identifier' ? useMisuse(node, semantic) : null;
+		if (misuse) return misuse;
 	}
-	return children;
+	return null;
 }
 
-function isAstNode(value: unknown): value is AnyNode {
-	return (
-		typeof value === 'object' && value !== null && typeof (value as AnyNode).type === 'string'
-	);
-}
-
-function collectStyleBindings(ast: AnyNode, sourceLength: number): StyleBinding[] {
-	const bindings: StyleBinding[] = [];
-	const moduleScope: ScopeSpan = { start: 0, end: sourceLength };
-
-	const visit = (
-		node: AnyNode,
-		scopes: ReadonlyArray<ScopeSpan>,
-		functionScopes: ReadonlyArray<ScopeSpan>,
-		exported: boolean,
-	): void => {
-		let currentScopes = scopes;
-		let currentFunctionScopes = functionScopes;
-		if (typeof node.type === 'string' && scopeNodeTypes.has(node.type)) {
-			const span: ScopeSpan = {
-				start: typeof node.start === 'number' ? node.start : 0,
-				end: typeof node.end === 'number' ? node.end : sourceLength,
-			};
-			currentScopes = [...scopes, span];
-			if (functionScopeNodeTypes.has(node.type)) {
-				currentFunctionScopes = [...functionScopes, span];
-			}
-		}
-		const blockScope = currentScopes[currentScopes.length - 1] ?? moduleScope;
-		const functionScope =
-			currentFunctionScopes[currentFunctionScopes.length - 1] ?? moduleScope;
-
-		if (node.type === 'VariableDeclaration') {
-			const kind = node.kind === 'let' ? 'let' : node.kind === 'var' ? 'var' : 'const';
-			const scope = kind === 'var' ? functionScope : blockScope;
-			for (const declaration of asNodes(node.declarations)) {
-				const id = declaration.id as AnyNode | undefined;
-				const name = getIdentifierName(id);
-				if (name) {
-					bindings.push({
-						name,
-						kind,
-						init: (declaration.init as AnyNode | undefined) ?? null,
-						exported,
-						scope,
-					});
-					continue;
-				}
-				for (const bound of destructuredBindingNames(id)) {
-					bindings.push({ name: bound, kind: 'other', init: null, exported, scope });
-				}
-			}
-		}
-		if (node.type === 'ImportDeclaration') {
-			for (const specifier of asNodes(node.specifiers)) {
-				const local = getIdentifierName(specifier.local as AnyNode | undefined);
-				if (local) {
-					bindings.push({
-						name: local,
-						kind: 'import',
-						init: null,
-						exported: false,
-						scope: moduleScope,
-					});
-				}
-			}
-		}
-		if (node.type === 'FunctionDeclaration' || node.type === 'ClassDeclaration') {
-			const name = getIdentifierName(node.id as AnyNode | undefined);
-			if (name)
-				bindings.push({ name, kind: 'other', init: null, exported, scope: blockScope });
-		}
-		if (
-			node.type === 'FunctionDeclaration' ||
-			node.type === 'FunctionExpression' ||
-			node.type === 'ArrowFunctionExpression'
-		) {
-			for (const parameter of asNodes(node.params)) {
-				const own = getIdentifierName(parameter);
-				const names = own ? [own] : destructuredBindingNames(parameter);
-				for (const name of names) {
-					bindings.push({
-						name,
-						kind: 'other',
-						init: null,
-						exported: false,
-						scope: blockScope,
-					});
-				}
-			}
-		}
-		if (node.type === 'CatchClause') {
-			const param = node.param as AnyNode | undefined;
-			const own = getIdentifierName(param);
-			for (const name of own ? [own] : destructuredBindingNames(param)) {
-				bindings.push({
-					name,
-					kind: 'other',
-					init: null,
-					exported: false,
-					scope: blockScope,
-				});
-			}
-		}
-
-		const childExported =
-			node.type === 'ExportNamedDeclaration' || node.type === 'ExportDefaultDeclaration';
-		for (const child of styleWalkChildren(node)) {
-			visit(child, currentScopes, currentFunctionScopes, childExported);
-		}
-	};
-
-	visit(ast, [], [], false);
-	return bindings;
-}
-
-function destructuredBindingNames(node: AnyNode | undefined): string[] {
-	if (!node) return [];
-	if (node.type === 'Identifier') {
-		const name = getIdentifierName(node);
-		return name ? [name] : [];
-	}
-	if (node.type === 'AssignmentPattern') {
-		return destructuredBindingNames(node.left as AnyNode | undefined);
-	}
-	if (node.type === 'RestElement') {
-		return destructuredBindingNames(node.argument as AnyNode | undefined);
-	}
-	if (node.type === 'ObjectPattern') {
-		return asNodes(node.properties).flatMap((property) =>
-			property.type === 'Property'
-				? destructuredBindingNames(property.value as AnyNode | undefined)
-				: destructuredBindingNames(property.argument as AnyNode | undefined),
-		);
-	}
-	if (node.type === 'ArrayPattern') {
-		return asNodes(node.elements).flatMap((element) => destructuredBindingNames(element));
-	}
-	return [];
-}
-
-function collectStyleIdentifierUses(ast: AnyNode): StyleIdentifierUse[] {
-	const uses: StyleIdentifierUse[] = [];
-	const parents: AnyNode[] = [];
-
-	const visit = (node: AnyNode): void => {
-		if (node.type === 'Identifier' && typeof node.name === 'string') {
-			const use = classifyIdentifierUse(node, parents);
-			if (use) uses.push({ name: node.name, start: node.start ?? 0, use });
-		}
-		parents.push(node);
-		for (const child of styleWalkChildren(node)) visit(child);
-		parents.pop();
-	};
-
-	visit(ast);
-	return uses;
-}
-
-function classifyIdentifierUse(
-	node: AnyNode,
-	parents: ReadonlyArray<AnyNode>,
-): StyleIdentifierUseKind | null {
-	const parent = parents[parents.length - 1];
-	if (!parent) return null;
-
-	// Declaration and non-reference positions are not uses of the binding value.
-	if (parent.type === 'VariableDeclarator' && parent.id === node) return null;
-	if (typeof parent.type === 'string' && parent.type.startsWith('Import')) return null;
-	if (parent.type === 'ExportSpecifier') return 'exported';
-	if (
-		parent.type === 'Property' &&
-		parent.key === node &&
-		parent.value !== node &&
-		parent.computed !== true
+function useMisuse(node: Identifier, semantic: ModuleSemantics): string | null {
+	// `box.a.b` is judged by what happens to the whole expression.
+	let used: Node = node;
+	let parent = semantic.parentOf(node);
+	while (
+		(parent?.type === 'MemberExpression' && parent.object === used) ||
+		parent?.type === 'ChainExpression'
 	) {
-		return null;
+		used = parent;
+		parent = semantic.parentOf(parent);
 	}
-	if (
-		parent.type === 'MemberExpression' &&
-		parent.property === node &&
-		parent.computed !== true
-	) {
-		return null;
-	}
-	if (
-		(parent.type === 'FunctionDeclaration' ||
-			parent.type === 'FunctionExpression' ||
-			parent.type === 'ArrowFunctionExpression' ||
-			parent.type === 'ClassDeclaration' ||
-			parent.type === 'ClassExpression') &&
-		(parent.id === node || asNodes(parent.params).includes(node))
-	) {
-		return null;
-	}
-	if (parent.type === 'CatchClause' && parent.param === node) return null;
-	if (
-		(parent.type === 'LabeledStatement' ||
-			parent.type === 'BreakStatement' ||
-			parent.type === 'ContinueStatement') &&
-		parent.label === node
-	) {
-		return null;
-	}
-	if (parent.type === 'Element' && parent.id === node) return null;
-	// Binding-pattern positions declare names; an AssignmentPattern right side is
-	// still a real use (a default value the object escapes into).
-	if (parent.type === 'AssignmentPattern' && parent.left === node) return null;
-	if (parent.type === 'RestElement' || parent.type === 'ArrayPattern') return null;
-	if (
-		parent.type === 'Property' &&
-		parent.value === node &&
-		parents[parents.length - 2]?.type === 'ObjectPattern'
-	) {
-		return null;
-	}
+	const bare = used === node;
 
-	// Climb the member chain the identifier roots, so `box.a.b` classifies by
-	// what happens to the whole expression.
-	let expression: AnyNode = node;
-	let parentIndex = parents.length - 1;
-	while (parentIndex >= 0) {
-		const candidate = parents[parentIndex]!;
-		if (candidate.type === 'MemberExpression' && candidate.object === expression) {
-			expression = candidate;
-			parentIndex -= 1;
-			continue;
+	switch (parent?.type) {
+		case 'ExportSpecifier':
+			return EXPORTED;
+		case 'AssignmentExpression':
+			if (parent.left === used) return bare ? REASSIGNED : MUTATED;
+			return bare ? ALIASED : null;
+		case 'UpdateExpression':
+			return bare ? REASSIGNED : MUTATED;
+		case 'UnaryExpression':
+			if (parent.operator === 'delete') return MUTATED;
+			return bare ? ESCAPES : null;
+		case 'CallExpression':
+		case 'NewExpression':
+			if (parent.callee === used) return RECEIVER;
+			return bare ? PASSED : null;
+		case 'SpreadElement': {
+			const container = semantic.parentOf(parent);
+			if (container?.type === 'ObjectExpression') return null;
+			if (container?.type === 'CallExpression' || container?.type === 'NewExpression')
+				return PASSED;
+			return bare ? ESCAPES : null;
 		}
-		if (candidate.type === 'ChainExpression' && candidate.expression === expression) {
-			expression = candidate;
-			parentIndex -= 1;
-			continue;
+		case 'Property':
+			if (parent.key === used && !parent.shorthand) return ESCAPES;
+			return bare ? ALIASED : null;
+		case 'VariableDeclarator':
+		case 'ReturnStatement':
+		case 'ArrowFunctionExpression':
+		case 'ArrayExpression':
+			return bare ? ALIASED : null;
+		case 'MemberExpression':
+			return ESCAPES;
+		case 'JSXExpressionContainer': {
+			const attribute = semantic.parentOf(parent);
+			if (attribute?.type === 'JSXAttribute' && getIdentifierName(attribute.name) === 'style')
+				return null;
+			return bare ? ESCAPES : null;
 		}
-		break;
+		default:
+			return bare ? ESCAPES : null;
 	}
-	const effectiveParent = parents[parentIndex];
-	const bare = expression === node;
-	if (!effectiveParent) return bare ? 'other' : 'member-read';
-
-	if (effectiveParent.type === 'AssignmentExpression') {
-		if (effectiveParent.left === expression) return bare ? 'reassigned' : 'member-mutated';
-		return bare ? 'aliased' : 'member-read';
-	}
-	if (effectiveParent.type === 'UpdateExpression' && effectiveParent.argument === expression) {
-		return bare ? 'reassigned' : 'member-mutated';
-	}
-	if (
-		effectiveParent.type === 'UnaryExpression' &&
-		effectiveParent.operator === 'delete' &&
-		effectiveParent.argument === expression
-	) {
-		return 'member-mutated';
-	}
-	if (effectiveParent.type === 'CallExpression' || effectiveParent.type === 'NewExpression') {
-		if (effectiveParent.callee === expression) return 'method-receiver';
-		return asNodes(effectiveParent.arguments).includes(expression) && !bare
-			? 'member-read'
-			: 'call-argument';
-	}
-	if (effectiveParent.type === 'SpreadElement' || effectiveParent.type === 'SpreadProperty') {
-		const container = parents[parentIndex - 1];
-		if (container?.type === 'ObjectExpression') return 'object-spread';
-		if (container?.type === 'CallExpression' || container?.type === 'NewExpression') {
-			return 'call-argument';
-		}
-		return bare ? 'other' : 'member-read';
-	}
-	if (effectiveParent.type === 'VariableDeclarator' && effectiveParent.init === expression) {
-		return bare ? 'aliased' : 'member-read';
-	}
-	if (effectiveParent.type === 'Property' && effectiveParent.value === expression) {
-		return bare ? 'aliased' : 'member-read';
-	}
-	if (effectiveParent.type === 'Property' && effectiveParent.key === expression) {
-		return 'computed-key-read';
-	}
-	if (effectiveParent.type === 'MemberExpression' && effectiveParent.property === expression) {
-		return 'computed-key-read';
-	}
-	if (effectiveParent.type === 'JSXExpressionContainer') {
-		const attribute = parents[parentIndex - 1];
-		if (
-			attribute &&
-			attribute.value === effectiveParent &&
-			getIdentifierName(attribute.name as AnyNode | undefined) === 'style'
-		) {
-			return 'style-value';
-		}
-		return bare ? 'other' : 'member-read';
-	}
-	if (
-		effectiveParent.type === 'ReturnStatement' ||
-		effectiveParent.type === 'ArrowFunctionExpression' ||
-		effectiveParent.type === 'ArrayExpression'
-	) {
-		return bare ? 'aliased' : 'member-read';
-	}
-	return bare ? 'other' : 'member-read';
 }

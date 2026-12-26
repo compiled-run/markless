@@ -504,6 +504,32 @@ test('a closed arm moves only when the bytes it takes off the landing outweigh w
 	expect(isStartupPack(importing.get('a-arm')!)).toBe(true);
 });
 
+test('weighing a closed arm compresses the end of a large landing, not all of it', () => {
+	const input = revealInput(20_000);
+	const modules = new Map(input.modules);
+	const large = Array.from({ length: 20 }, (_, index) => `large-${index}`);
+	for (const id of large) modules.set(id, { dependencies: [], source: id, size: 20_000 });
+	modules.set('a', { ...modules.get('a')!, dependencies: large });
+	const [a, ...others] = input.closures;
+	const closures = [
+		{ ...a!, consumers: [...a!.consumers, { key: 'boot', kind: 'boot' as const, modules: large }] },
+		...others,
+	];
+	const weighed: string[][] = [];
+	planRoutePackGroups({
+		...input,
+		modules,
+		closures,
+		compressedBytes: (ids) => {
+			weighed.push([...ids]);
+			return 0;
+		},
+	});
+	const beside = weighed.filter((ids) => ids.length > 1 && ids.includes('a-arm'));
+	// Two modules of 20,000 bytes fill gzip's window of 32 kB.
+	expect(beside.map((ids) => ids.length)).toEqual([3]);
+});
+
 test("a closed arm's code another route's first use needs lands on both routes, as when arms rode their actions", () => {
 	const input = revealInput(20_000);
 	const modules = new Map(input.modules);
@@ -638,31 +664,6 @@ test("a tiny file the author imports with import() stays out of the landing, wha
 	for (const id of ['capability', 'made', 'both']) expect(isStartupPack(small.get(id)!), id).toBe(true);
 });
 
-test('an entry that is no page loads the one deferred module it imports, not the pack the pages share', () => {
-	const plan = (importsMount: boolean, rendererSize = 40_000) =>
-		planRoutePackGroups({
-			modules: new Map([
-				['page', { dependencies: ['runtime'], source: 'page', app: true, size: 4_000 }],
-				['runtime', { dependencies: [], dynamicDependencies: ['mount', 'renderer'], source: 'runtime', size: 4_000 }],
-				['mount', { dependencies: ['mount-part'], source: 'mount', size: 4_000 }],
-				['mount-part', { dependencies: [], source: 'mount-part', size: 400 }],
-				['renderer', { dependencies: ['mount-part'], source: 'renderer', size: rendererSize }],
-				['preview', { dependencies: importsMount ? ['mount'] : [], source: 'preview', app: true, size: 400 }],
-			]),
-			routes: new Map([['/page', ['page']]]),
-			pagesLoadOneRoute: true,
-			closures: [
-				{ route: '/page', consumers: [{ key: 'boot', kind: 'boot' as const, modules: ['page', 'runtime'] }] },
-			],
-		});
-	const shared = plan(true);
-	for (const id of ['mount', 'mount-part', 'renderer']) expect(isMarklessDeferredPack(shared.get(id)), id).toBe(true);
-	expect(shared.get('mount')).toBe(shared.get('mount-part'));
-	expect(shared.get('mount')).not.toBe(shared.get('renderer'));
-	// Without such an entry, or with too little left to be worth a file, the deferred code stays together.
-	for (const groups of [plan(false), plan(true, 100)]) expect(groups.get('mount')).toBe(groups.get('renderer'));
-});
-
 test('first-use code some routes share joins the shared pack when its bytes cost less than a file', () => {
 	const size = (id: string) => (id === 'large' ? 40_000 : 100);
 	const modules = new Map<string, TierModule>(
@@ -701,6 +702,41 @@ test('first-use code some routes share joins the shared pack when its bytes cost
 	});
 	expect(groups.get('small')).toBe('shared');
 	expect(groups.get('large')).toMatch(/^shared:\w+$/);
+});
+
+test('small first-use code stays off the pages that do not need it when a file for exactly its routes exists', () => {
+	const plan = (largeSize: number, reachedByC: string[]) =>
+		planRoutePackGroups({
+			modules: new Map<string, TierModule>([
+				['a', { dependencies: ['small', 'large'], source: 'a', size: 100 }],
+				['b', { dependencies: ['small', 'large'], source: 'b', size: 100 }],
+				['c', { dependencies: [], dynamicDependencies: reachedByC, source: 'c', size: 100 }],
+				['small', { dependencies: [], source: 'small', size: 100 }],
+				['large', { dependencies: [], source: 'large', size: largeSize }],
+			]),
+			routes: new Map([
+				['/a', ['a']],
+				['/b', ['b']],
+				['/c', ['c']],
+			]),
+			pagesLoadOneRoute: true,
+			closures: ['a', 'b', 'c'].map((id) => ({
+				route: `/${id}`,
+				consumers: [
+					{
+						key: 'boot',
+						kind: 'boot' as const,
+						modules: id === 'c' ? ['c'] : [id, 'small', 'large'],
+					},
+				],
+			})),
+		});
+	// Whether the other page can reach the large code later changes nothing: the same two routes need it first.
+	for (const groups of [plan(40_000, ['large']), plan(40_000, [])]) {
+		expect(groups.get('large')).toMatch(/^shared:\w+$/);
+		expect(groups.get('small')).toBe(groups.get('large'));
+	}
+	expect(plan(100, ['large']).get('small')).toBe('shared');
 });
 
 test('tier pack names do not depend on module discovery order', () => {
@@ -1563,7 +1599,7 @@ test('keeps a pack whole when every page loading it has a first event that needs
 				...input,
 				closures: [...input.routes.keys()].map((route) => ({
 					route,
-					fallback: 'missing-demand-map:x.tsrx',
+					fallback: 'missing-demand-map:x.tsui',
 					consumers: [],
 				})),
 			}),
@@ -1734,8 +1770,8 @@ test("an app module's one deferred import keeps its app code out of the framewor
 
 // Art only a client render or a lazily loaded symbol draws must stay out of the packs a landing preloads.
 test('code a landing reaches only lazily stays out of every startup pack when one landing symbol carries no module', () => {
-	const page = '/app/pages/home.tsrx';
-	const figure = '/app/figures/printout.tsrx';
+	const page = '/app/pages/home.tsui';
+	const figure = '/app/figures/printout.tsui';
 	const art = '/app/figures/printout.art.ts';
 	const symbol = (file: string, id: string) => `\0${symbolVirtualModuleId(file, id)}`;
 	const modules = new Map([
@@ -1773,7 +1809,7 @@ test('code a landing reaches only lazily stays out of every startup pack when on
 		[art, { dependencies: [], source: art, size: 300_000 }],
 	]);
 	const routes = new Map([
-		['pages/home.tsrx', [`${page}?markless-resume`, `${page}?markless-route`]],
+		['pages/home.tsui', [`${page}?markless-resume`, `${page}?markless-route`]],
 	]);
 	const demandMap = (resume: string[]) => ({
 		version: 1 as const,

@@ -1,4 +1,6 @@
-import { childNodes, type AnyNode } from '../../ast/nodes.ts';
+import { walk, type Node, type Program } from '@markless/yuku/yuku';
+import { is } from '@markless/yuku/yuku/utils';
+import { isFunctionNode, type FunctionNode } from '../../ast/nodes.ts';
 import { parseJavaScriptModule } from '../../js-ast.ts';
 import type {
 	PlannedSymbol,
@@ -96,30 +98,15 @@ function residualHandlerSource(
 ): ResidualHandler {
 	const prefix = 'const __marklessHandler = ';
 	const wrappedSource = `${prefix}${source};`;
-	let ast: AnyNode;
+	let program: Program;
 	try {
-		ast = parseJavaScriptModule(wrappedSource, 'markless-handler.js') as AnyNode;
+		program = parseJavaScriptModule(wrappedSource, 'markless-handler.js');
 	} catch {
 		return { source, elide: false };
 	}
-	const parents = new Map<AnyNode, AnyNode>();
-	let handler: AnyNode | undefined;
-	const visit = (node: AnyNode): void => {
-		if (
-			!handler &&
-			(node.type === 'ArrowFunctionExpression' ||
-				node.type === 'FunctionExpression' ||
-				node.type === 'FunctionDeclaration')
-		)
-			handler = node;
-		for (const child of childNodes(node)) {
-			parents.set(child, node);
-			visit(child);
-		}
-	};
-	visit(ast);
-	const body = handler?.body as AnyNode | undefined;
-	const extracted = new Set(
+	const body = firstFunction(program)?.body;
+	if (!body) return { source, elide: false };
+	const extracted: ReadonlySet<Node> = new Set(
 		extractedSyncPolicyActionCalls(body, eventParam, actions, {
 			graph: semanticGraph as never,
 			source: wrappedSource,
@@ -127,28 +114,27 @@ function residualHandlerSource(
 		}),
 	);
 	if (extracted.size === 0) return { source, elide: false };
-	if (body && residualIsNoOp(body, extracted)) return { source, elide: true };
+	if (residualIsNoOp(body, extracted)) return { source, elide: true };
 
 	const edits: Array<SourceEdit> = [];
-	for (const node of extracted) {
-		const parent = parents.get(node);
-		const grandparent = parent ? parents.get(parent) : undefined;
-		const removable = removableCallSpan(
-			source,
-			(node.start ?? 0) - prefix.length,
-			(node.end ?? 0) - prefix.length,
-		);
-		if (removable.length === 0) continue;
-		// A call that is the entire body of an `if`/loop cannot be deleted outright;
-		// the residual would parse as a header with no statement after it.
-		const bare =
-			parent?.type === 'ExpressionStatement' &&
-			grandparent !== undefined &&
-			grandparent.type !== 'BlockStatement' &&
-			grandparent.type !== 'Program' &&
-			grandparent.type !== 'StaticBlock';
-		for (const span of removable) edits.push({ ...span, text: bare ? ';' : '' });
-	}
+	walk(body, {
+		CallExpression(call, path) {
+			if (!extracted.has(call)) return;
+			const [parent, grandparent] = path.ancestors().reverse();
+			// A call that is the entire body of an `if`/loop cannot be deleted outright;
+			// the residual would parse as a header with no statement after it.
+			const bare =
+				parent?.type === 'ExpressionStatement' &&
+				grandparent !== undefined &&
+				!is.oneOf(grandparent, ['BlockStatement', 'Program', 'StaticBlock']);
+			for (const span of removableCallSpan(
+				source,
+				call.start - prefix.length,
+				call.end - prefix.length,
+			))
+				edits.push({ ...span, text: bare ? ';' : '' });
+		},
+	});
 	edits.sort((left, right) => right.start - left.start);
 	let stripped = source;
 	for (const edit of edits)
@@ -157,27 +143,38 @@ function residualHandlerSource(
 	return { source: stripped, elide: false };
 }
 
+function firstFunction(program: Program): FunctionNode | null {
+	let found: FunctionNode | null = null;
+	walk(program, {
+		enter(node, path) {
+			if (!isFunctionNode(node)) return;
+			found = node;
+			path.stop();
+		},
+	});
+	return found;
+}
+
 /** True when every statement the residual would keep is an extracted policy call. */
-function residualIsNoOp(node: AnyNode, extracted: ReadonlySet<AnyNode>): boolean {
+function residualIsNoOp(node: Node, extracted: ReadonlySet<Node>): boolean {
 	if (extracted.has(node)) return true;
-	if (node.type === 'EmptyStatement') return true;
-	if (node.type === 'ExpressionStatement') {
-		const expression = node.expression as AnyNode | undefined;
-		return !!expression && extracted.has(expression);
+	switch (node.type) {
+		case 'EmptyStatement':
+			return true;
+		case 'ExpressionStatement':
+			return extracted.has(node.expression);
+		case 'BlockStatement':
+			return node.body.every((statement) => residualIsNoOp(statement, extracted));
+		// A lifted policy's guard is limited to graph/event/prop/constant reads, so an
+		// `if` whose arms are all policy calls leaves nothing for the lazy handler.
+		case 'IfStatement':
+			return (
+				residualIsNoOp(node.consequent, extracted) &&
+				(!node.alternate || residualIsNoOp(node.alternate, extracted))
+			);
+		default:
+			return false;
 	}
-	if (node.type === 'BlockStatement') {
-		const statements = (node.body as Array<AnyNode> | undefined) ?? [];
-		return statements.every((statement) => residualIsNoOp(statement, extracted));
-	}
-	// A lifted policy's guard is limited to graph/event/prop/constant reads, so an
-	// `if` whose arms are all policy calls leaves nothing for the lazy handler.
-	if (node.type === 'IfStatement') {
-		const consequent = node.consequent as AnyNode | undefined;
-		const alternate = node.alternate as AnyNode | undefined;
-		if (!consequent || !residualIsNoOp(consequent, extracted)) return false;
-		return !alternate || residualIsNoOp(alternate, extracted);
-	}
-	return false;
 }
 
 function removableCallSpan(

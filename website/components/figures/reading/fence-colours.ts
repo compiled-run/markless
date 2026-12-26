@@ -1,4 +1,4 @@
-// The colours the site's own code blocks give a .tsrx source, read from the fence renderer's HTML; run with node, since shiki's wasm engine does not load under the test runner.
+// The colours the site's own code blocks give a .tsui source, read from the fence renderer's HTML; run with node, since shiki's wasm engine does not load under the test runner.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Token } from './printout.ts';
@@ -50,7 +50,7 @@ export const tsrxFences = (mdx: string) => [...mdx.matchAll(/```tsrx[^\n]*\n([\s
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 	const { renderFence } = await import('../../../tooling/highlight-code.ts');
 	const { SOURCE } = await import('./model.ts');
-	const page = readFileSync(new URL('../../../pages/start/reading-tsrx.mdx', import.meta.url), 'utf8');
+	const page = readFileSync(new URL('../../../pages/start/reading-tsui.mdx', import.meta.url), 'utf8');
 	const runs = async (code: string) => fenceRuns((await renderFence(code, 'tsrx')) ?? '');
 	const out = { figure: await runs(SOURCE), page: await Promise.all(tsrxFences(page).map(runs)) };
 	process.stdout.write(JSON.stringify(out));

@@ -310,7 +310,8 @@ export function planRoutePackGroups(input: {
 		const routes = firstUse.get(id);
 		if (!routes) continue;
 		// A route pack carries only code no other route can reach; loading it elsewhere loads the route.
-		const foreign = [...owners.get(id)!].some((route) => !routes.has(route));
+		// Code several routes need lands in one file either way, so it is weighed as one: a small part of it adds no file.
+		const foreign = routes.size === 1 && [...owners.get(id)!].some((route) => !routes.has(route));
 		push(critical, `${ownKey(id, routes)}${foreign ? SHARED_MARK : ''}`, id);
 	}
 	const landingRoutes = new Set([...critical.keys()].flatMap(routesOf));
@@ -409,11 +410,6 @@ export function planRoutePackGroups(input: {
 		}
 	}
 	for (const [id, pack] of alternativeDeferredPacks(input.modules, groups)) groups.set(id, pack);
-	// An entry that is no page and imports part of the deferred pack itself loads that part alone, not the whole pack.
-	const deferredIds = [...groups.keys()].filter((id) => groups.get(id) === MARKLESS_DEFERRED_PACK);
-	const outsideIds = deferredIds.filter((id) => reachedOutsideRoutes.has(id));
-	if (outsideIds.length > 0 && deferralPays(gzipKb(deferredIds.filter((id) => !reachedOutsideRoutes.has(id)))))
-		for (const id of outsideIds) groups.set(id, `${MARKLESS_DEFERRED_PACK}-outside`);
 	// Entry-rooted builds resolve symbols through their source's symbol chunk, so their packs stay whole.
 	return packStyleModulesInImportRuns(
 		splitOversizedLazyPacks(
@@ -829,6 +825,7 @@ const FRAMEWORK_PIECE = '~1';
 const ROUTE_KEY_SEPARATOR = '\n';
 const SHARED_MARK = '\t';
 const OWN_MARK = '\v';
+const GZIP_WINDOW_BYTES = 32 * 1024;
 
 function routeKey(routes: ReadonlySet<string>): string {
 	return [...routes].sort().join(ROUTE_KEY_SEPARATOR);
@@ -845,7 +842,7 @@ function routeSetId(key: string): string {
 function revealPays(
 	ids: readonly string[],
 	landing: readonly string[],
-	modules: ReadonlyMap<string, { readonly dependencies: readonly string[] }>,
+	modules: ReadonlyMap<string, { readonly size?: number; readonly dependencies: readonly string[] }>,
 	compressedBytes: ((ids: readonly string[]) => number) | undefined,
 	gzipKb: (ids: readonly string[]) => number,
 ): boolean {
@@ -861,11 +858,16 @@ function revealPays(
 			imports.push(dependency);
 			pending.push(dependency);
 		}
+	// Gzip looks back one window, so the landing's end tells what the arm adds to it.
+	let start = landing.length;
+	for (let size = 0; start > 0 && size < GZIP_WINDOW_BYTES; )
+		size += modules.get(landing[--start]!)?.size ?? 0;
+	const landingEnd = landing.slice(start);
 	return revealSplitPays({
 		armGzipBytes: compressedBytes(ids),
 		importsGzipBytes: imports.length ? compressedBytes(imports) : 0,
-		landingGzipBytes: compressedBytes(landing),
-		togetherGzipBytes: compressedBytes([...landing, ...ids]),
+		landingGzipBytes: compressedBytes(landingEnd),
+		togetherGzipBytes: compressedBytes([...landingEnd, ...ids]),
 	});
 }
 

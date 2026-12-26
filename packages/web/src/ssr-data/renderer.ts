@@ -1,7 +1,7 @@
 import { PROJECTION_MARK_PATTERN, PROJECTION_MARK_PREFIX } from '../fns/projection-html.ts';
 import { marklessAttributeValue } from '../dom-attribute.ts';
 import type { KeepParts } from '../fns/keep-parts-hook.ts';
-import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol-page-markers.ts';
+import { PROTOCOL_ROW_COMMENT } from '../../../serializer/src/protocol/page-markers.ts';
 import {
 	MARKLESS_DEFERRED_COUNT_CLOSE,
 	MARKLESS_DEFERRED_COUNT_NAME,
@@ -59,7 +59,13 @@ type LocatedSlot = { readonly staticIndex: number; readonly coordinate: SsrDataC
 
 export type SsrDataSlot = LocatedSlot &
 	(
-		| { readonly kind: 'text'; readonly residue: SsrDataResidue; readonly raw?: boolean }
+		| {
+				readonly kind: 'text';
+				readonly residue: SsrDataResidue;
+				readonly raw?: boolean;
+				/** In a `<style>`: CSS as written, but for a `<` that could begin or end an element (in an <svg> a <style> is markup too). */
+				readonly inStyle?: boolean;
+		  }
 		| {
 				readonly kind: 'attribute';
 				readonly name: string;
@@ -356,14 +362,20 @@ type ProjectionSpan = {
 	inAsyncArm: boolean;
 };
 
+type ProjectionTable = { readonly spans: Map<string, ProjectionSpan>; next: number };
+
 // Keyed by a counter rather than by the projection HTML: two renders in flight at
 // once (concurrent requests, or `@for` rows rendered with Promise.all) can produce
 // byte-identical projections whose tokens name different hosts.
-const projectionSpans = new Map<string, ProjectionSpan>();
-let nextProjectionKey = 0;
+// One table per process, not per module copy: a parent and its child may run different copies of this module, when a
+// dev server reloads it mid-render or a dependency ships its own.
+const projections = ((globalThis as { __marklessProjections?: ProjectionTable }).__marklessProjections ??= {
+	spans: new Map(),
+	next: 0,
+});
 
 function openProjectionSpan(tokens: ReadonlyArray<StructureToken>): ProjectionSpan {
-	const key = String(nextProjectionKey++);
+	const key = String(projections.next++);
 	const span: ProjectionSpan = {
 		key,
 		mark: `${PROJECTION_MARK_PREFIX}${key}-->`,
@@ -371,7 +383,7 @@ function openProjectionSpan(tokens: ReadonlyArray<StructureToken>): ProjectionSp
 		consumed: false,
 		inAsyncArm: false,
 	};
-	projectionSpans.set(key, span);
+	projections.spans.set(key, span);
 	return span;
 }
 
@@ -389,7 +401,7 @@ function claimProjectionSpans(
 	if (!text.includes(PROJECTION_MARK_PREFIX)) return { text, tokens: [] };
 	const tokens: StructureToken[] = [];
 	const stripped = text.replaceAll(PROJECTION_MARK_PATTERN, (_match, key: string) => {
-		const span = projectionSpans.get(key);
+		const span = projections.spans.get(key);
 		if (!span) return '';
 		// A child that renders `{children}` twice puts one token stream in two
 		// places; the tokens are counted once, where the first copy landed.
@@ -444,7 +456,7 @@ export function withProjectionSpan<T>(
 	render: (mark: string) => Awaitable<T>,
 ): Awaitable<{ readonly result: T; readonly consumed: boolean }> {
 	const span = openProjectionSpan(tokens);
-	const release = () => projectionSpans.delete(span.key);
+	const release = () => projections.spans.delete(span.key);
 	let rendered;
 	try {
 		rendered = render(span.mark);
@@ -667,7 +679,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 						(context.enclosingBoundaryIds?.length ?? 0) > 0,
 					);
 					if (slot.raw) return { html: claimed.text, tokens: claimed.tokens };
-					return { html: value == null ? '' : escapeHtml(claimed.text), tokens: [] };
+					return { html: value == null ? '' : escapeHtml(claimed.text, slot.inStyle), tokens: [] };
 				});
 			case 'attribute':
 				return marklessThen(input.read(slot.residue, context), (value) => ({
@@ -717,7 +729,7 @@ export function renderSsrData(input: RenderSsrDataInput): Awaitable<RenderSsrDat
 									? openProjectionSpan(projection.tokens)
 									: undefined;
 							const release = () => {
-								if (span) projectionSpans.delete(span.key);
+								if (span) projections.spans.delete(span.key);
 							};
 							let pending;
 							try {
@@ -1283,7 +1295,8 @@ function renderSpreadAttributes(
 const MARKUP_CHARACTER = /[&<>"]/;
 const MARKUP_ENTITY: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
-function escapeHtml(value: string): string {
+function escapeHtml(value: string, inStyle?: boolean): string {
+	if (inStyle) return value.replace(/<(?=[a-z/!?])/gi, '\\3c ');
 	return MARKUP_CHARACTER.test(value) ? value.replace(/[&<>"]/g, (character) => MARKUP_ENTITY[character]!) : value;
 }
 

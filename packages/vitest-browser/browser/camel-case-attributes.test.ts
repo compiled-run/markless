@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import Page from './camel-case-attributes/page.tsrx';
+import Page from './camel-case-attributes/page.tsui';
 
 // A camelCase attribute such as strokeWidth reaches the DOM as the attribute it spells, stroke-width.
 

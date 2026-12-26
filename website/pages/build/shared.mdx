@@ -1,10 +1,10 @@
-import PageMeta from '../../components/page-meta.tsrx';
-import SiteNavbar from '../../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../../components/docs/sidebar.tsrx';
-import Subtitle from '../../components/docs/subtitle.tsrx';
-import InkCards from '../../components/docs/ink-cards.tsrx';
-import Collapsible from '../../components/docs/collapsible.tsrx';
-import PlayerAnatomy from '../../components/figures/player/player-anatomy.tsrx';
+import PageMeta from '../../components/page-meta.tsui';
+import SiteNavbar from '../../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../../components/docs/sidebar.tsui';
+import Subtitle from '../../components/docs/subtitle.tsui';
+import InkCards from '../../components/docs/ink-cards.tsui';
+import Collapsible from '../../components/docs/collapsible.tsui';
+import PlayerAnatomy from '../../components/figures/player/player-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -15,7 +15,7 @@ import PlayerAnatomy from '../../components/figures/player/player-anatomy.tsrx';
 
 <Subtitle text="shared() is state with a name: every component that calls the name gets the same copy." terms="shared state" />
 
-```tsrx title="player.tsrx"
+```tsrx title="player.tsui"
 import { shared, state } from '@markless/core';
 
 export const player = shared(() => {
@@ -39,7 +39,7 @@ Press play on either player, then turn one volume knob.
 <PlayerAnatomy />
 
 <Code steps={[{ label: 'Press Play. The click runs in NowPlaying, and MiniPlayer changes too.', shows: 'Playing: Harbour Lights' }, { label: "Change the track to `'Tide Pool'`. Both components show the new name.", source: "track: 'Tide Pool'" }, { label: "Try breaking it: change `{ scope: 'app' }` to `{ scope: 'everyone' }`, and read the error under the result.", source: "scope: 'everyone'" }]}>
-```tsrx title="player.tsrx"
+```tsrx title="player.tsui"
 import { shared, state } from '@markless/core';
 
 export const player = shared(
@@ -85,7 +85,7 @@ export default function NowPlaying() @{
 A real app shows the same data in places far apart. Here the header shows who is signed in, and a settings form elsewhere edits the name. Neither passes the user to the other: both call **`viewer()`**, so there is one user.
 
 <Code steps={[{ label: "Type Grace in the form. The header changes as you type.", shows: 'Signed in as Grace' }, { label: "Change `'Ada'` to `'Linus'`. Both places start with the new name.", source: "name: 'Linus'" }]}>
-```tsrx title="account.tsrx"
+```tsrx title="account.tsui"
 import { shared, state } from '@markless/core';
 
 export const viewer = shared(
@@ -151,8 +151,8 @@ A tab group is several components that work as one: a root, a list, triggers and
 
 Below, `Tabs`, `Tab` and `Panel` all call **`tabs()`**. `Tabs` is the outermost, so each recipe card keeps its own open tab.
 
-<Code entry="recipes.tsrx" steps={[{ label: 'Press Cook on Pancakes. Soup stays on Prep.', shows: 'Fry.' }, { label: 'Add a third `<Tabs open="Cook">` card. It starts with its own copy.', source: 'open="Cook"' }]}>
-```tsrx title="tabs.tsrx"
+<Code entry="recipes.tsui" steps={[{ label: 'Press Cook on Pancakes. Soup stays on Prep.', shows: 'Fry.' }, { label: 'Add a third `<Tabs open="Cook">` card. It starts with its own copy.', source: 'open="Cook"' }]}>
+```tsrx title="tabs.tsui"
 import type { Children } from '@markless/core';
 import {
 	computed,
@@ -226,13 +226,13 @@ export function Panel(props: Props) @{
 }
 ```
 
-```tsrx title="recipes.tsrx"
+```tsrx title="recipes.tsui"
 import {
 	Panel,
 	Tab,
 	TabList,
 	Tabs,
-} from './tabs.tsrx';
+} from './tabs.tsui';
 
 export default function Recipes() @{
 	<section>
@@ -263,13 +263,13 @@ The [UI components](/ui) work the same way, so two menus on one page open and cl
 
 A tab group inside another tab group gets its own copy too. Put a `Tabs` inside another one's `Panel`, and the inner `Tabs` starts a new copy, so its tabs never move the outer ones:
 
-```tsrx title="week.tsrx"
+```tsrx title="week.tsui"
 import {
 	Panel,
 	Tab,
 	TabList,
 	Tabs,
-} from './tabs.tsrx';
+} from './tabs.tsui';
 
 export default function Week() @{
 	<Tabs open="Plan">
@@ -293,7 +293,7 @@ export default function Week() @{
 
 ## Two apps on one page share by name
 
-Two separately built apps on one page that call the same definition read and write one copy. This happens with *micro-frontends*: parts of one page that different teams build and ship on their own. The name is the file plus its export, like `lib/player.tsrx#player`, so both must import it from the same place.
+Two separately built apps on one page that call the same definition read and write one copy. This happens with *micro-frontends*: parts of one page that different teams build and ship on their own. The name is the file plus its export, like `lib/player.tsui#player`, so both must import it from the same place.
 
 Both apps must also give the value the same shape: the same field names and types. To give each app its own copy instead, use `{ scope: 'container' }`.
 

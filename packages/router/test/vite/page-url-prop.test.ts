@@ -19,7 +19,7 @@ import { router } from '@markless/router/vite';
 
 export default { plugins: [markless(), router()] };
 `,
-	'document.tsrx': `import type { Children } from '@markless/core';
+	'document.tsui': `import type { Children } from '@markless/core';
 import { Html } from '@markless/router';
 
 export default function Document({ children }: { readonly children?: Children }) @{
@@ -31,7 +31,7 @@ export default function Document({ children }: { readonly children?: Children })
 	</Html>
 }
 `,
-	'pages/notice.tsrx': `import type { PageProps } from '@markless/router';
+	'pages/notice.tsui': `import type { PageProps } from '@markless/router';
 
 export default function Notice({ url }: PageProps) @{
 	<main>
@@ -39,7 +39,7 @@ export default function Notice({ url }: PageProps) @{
 	</main>
 }
 `,
-	'pages/filter.tsrx': `import { state } from '@markless/core';
+	'pages/filter.tsui': `import { state } from '@markless/core';
 import type { PageProps } from '@markless/router';
 
 export default function Filter(props: PageProps) @{
@@ -56,7 +56,7 @@ export default function Filter(props: PageProps) @{
 	</section>
 }
 `,
-	'pages/index.tsrx': `import { Link } from '@markless/router';
+	'pages/index.tsui': `import { Link } from '@markless/router';
 
 export default function Home() @{
 	<nav>

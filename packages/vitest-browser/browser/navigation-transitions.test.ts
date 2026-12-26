@@ -2,9 +2,9 @@ import { afterEach, expect, test } from 'vitest';
 import { dispatchRouteUpdate } from '@markless/core/router';
 import { startRouteUpdateRenderer } from '@markless/router/client';
 import { render } from '@markless/web/render';
-import AlphaPage from './fixtures/nav-page-alpha.tsrx?markless-route';
-import BetaPage from './fixtures/nav-page-beta.tsrx?markless-route';
-import SlowPage from './fixtures/nav-page-slow.tsrx?markless-route';
+import AlphaPage from './fixtures/nav-page-alpha.tsui?markless-route';
+import BetaPage from './fixtures/nav-page-beta.tsui?markless-route';
+import SlowPage from './fixtures/nav-page-slow.tsui?markless-route';
 import { armNavSettleGate } from './fixtures/nav-settle-gate.ts';
 
 // T110 / spec D8 navigation transitions: a client route swap holds the
@@ -84,7 +84,7 @@ function navigateTo(routeDocument: Document, page: unknown, pathname: string): n
 	dispatchRouteUpdate(routeDocument, {
 		page: { default: page },
 		route: {
-			file: `pages${pathname}.tsrx`,
+			file: `pages${pathname}.tsui`,
 			params: {},
 			status: 200,
 			url: `http://localhost${pathname}`,

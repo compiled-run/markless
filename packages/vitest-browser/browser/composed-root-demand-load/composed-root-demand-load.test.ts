@@ -1,6 +1,6 @@
 import { cleanup, render, renderSSR } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
-import Page from './page.tsrx';
+import Page from './page.tsui';
 
 // A part that composes ANOTHER family's widget root and projects a child part
 // through it. The gesture that opens the handler demand-load window is captured

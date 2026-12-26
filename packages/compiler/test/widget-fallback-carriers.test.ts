@@ -83,8 +83,8 @@ export function BoxField() @{
 `;
 
 test('an unseeded widget family hands its cells to every resolver and marks the carriers', async () => {
-	const all = await definitions('src/box.tsrx', UNSEEDED);
-	const definitionId = 'shared:src/box.tsrx#box';
+	const all = await definitions('src/box.tsui', UNSEEDED);
+	const definitionId = 'shared:src/box.tsui#box';
 
 	// The first resolver in declaration order stays the DESIGNATED root: it is
 	// what the SSR marker and the bundler's shared-seed gate are derived from.
@@ -99,8 +99,8 @@ test('an unseeded widget family hands its cells to every resolver and marks the 
 });
 
 test('a family that seeds in a body has no carriers and no mark', async () => {
-	const all = await definitions('src/box.tsrx', SEEDED);
-	const definitionId = 'shared:src/box.tsrx#box';
+	const all = await definitions('src/box.tsui', SEEDED);
+	const definitionId = 'shared:src/box.tsui#box';
 
 	expect(named(all, 'BoxRoot').rootsWidget).toBe(true);
 	expect(named(all, 'BoxField').widgetFallbacks).toBeUndefined();
@@ -112,16 +112,16 @@ test('a family that seeds in a body has no carriers and no mark', async () => {
 
 test('a carrier publishes the mark on its SSR render output, which is the only channel a placing module cannot supply', async () => {
 	const compiled = await compileTsrxModule({
-		filename: 'src/box.tsrx',
+		filename: 'src/box.tsui',
 		source: UNSEEDED,
 		symbols: [],
 	});
 	const ssr = compiled.publicRenderModule.ssrModuleSource ?? '';
 
-	expect(ssr).toContain('widgetFallbacks: ["shared:src/box.tsrx#box"]');
+	expect(ssr).toContain('widgetFallbacks: ["shared:src/box.tsui#box"]');
 
 	const seeded = await compileTsrxModule({
-		filename: 'src/box.tsrx',
+		filename: 'src/box.tsui',
 		source: SEEDED,
 		symbols: [],
 	});

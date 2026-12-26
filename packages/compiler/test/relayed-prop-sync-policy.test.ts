@@ -34,7 +34,7 @@ async function compile(filename: string, source: string, imports: Record<string,
 }
 
 const childInterface = async (source: string) =>
-	(await compile('src/save-form.tsrx', source)).moduleGraphInterface;
+	(await compile('src/save-form.tsui', source)).moduleGraphInterface;
 
 const errorsOf = (result: Awaited<ReturnType<typeof compile>>) =>
 	result.semanticGraph.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
@@ -45,7 +45,7 @@ for (const [shape, props, handler] of [
 	['renamed', '{ onSave: save }: { onSave: (event: SubmitEvent) => void }', 'save'],
 ] as const)
 	test(`a ${shape} prop handed to onSubmit is a relayed prop on the child's interface and its record`, async () => {
-		const child = await compile('src/save-form.tsrx', formChild(props, handler));
+		const child = await compile('src/save-form.tsui', formChild(props, handler));
 		expect(child.moduleGraphInterface.render.components[0]!.relayedProps).toEqual(['onSave']);
 		expect(child.protocolView.events).toContainEqual(
 			expect.objectContaining({ eventName: 'submit', relayedProp: 'onSave' }),
@@ -54,7 +54,7 @@ for (const [shape, props, handler] of [
 
 test('a form in an @if arm or a @for row of the child relays the prop on the arm and row records', async () => {
 	const armed = await compile(
-		'src/save-form.tsrx',
+		'src/save-form.tsui',
 		formChild(memberProps, 'props.onSave', (form) => `@if (open) { ${form} }`),
 	);
 	expect(armed.moduleGraphInterface.render.components[0]!.relayedProps).toEqual(['onSave']);
@@ -66,7 +66,7 @@ test('a form in an @if arm or a @for row of the child relays the prop on the arm
 	);
 
 	const rowed = await compile(
-		'src/save-form.tsrx',
+		'src/save-form.tsui',
 		formChild(
 			memberProps,
 			'props.onSave',
@@ -89,18 +89,18 @@ test('a child that wraps the prop in its own handler relays nothing', async () =
 test('a middle component passing its own prop on as is relays it too, imported or in the same file, under its own name', async () => {
 	const saveForm = await childInterface(formChild(memberProps, 'props.onSave'));
 	const toolbar = await compile(
-		'src/toolbar.tsrx',
-		`import SaveForm from './save-form.tsrx';
+		'src/toolbar.tsui',
+		`import SaveForm from './save-form.tsui';
 export default function Toolbar(props: { onCommit: (event: SubmitEvent) => void }) @{
 	<div><SaveForm onSave={props.onCommit} /></div>
 }
 `,
-		{ './save-form.tsrx': saveForm },
+		{ './save-form.tsui': saveForm },
 	);
 	expect(toolbar.moduleGraphInterface.render.components[0]!.relayedProps).toEqual(['onCommit']);
 
 	const sameFile = await compile(
-		'src/panel.tsrx',
+		'src/panel.tsui',
 		`function Editor({ onSubmit }: { onSubmit: (event: SubmitEvent) => void }) @{
 	<form onSubmit={onSubmit}><button type="submit">Save</button></form>
 }
@@ -123,7 +123,7 @@ export default function Panel({ onSend: send }: { onSend: (event: SubmitEvent) =
 
 const page = (handler: string) => `
 import { state } from '@markless/core';
-import Toolbar from './toolbar.tsrx';
+import Toolbar from './toolbar.tsui';
 
 export default function Page() @{
 	let saved = state(0);
@@ -134,16 +134,16 @@ export default function Page() @{
 async function pageThroughToolbar(handler: string, child = formChild(memberProps, 'props.onSave')) {
 	const saveForm = await childInterface(child);
 	const toolbar = await compile(
-		'src/toolbar.tsrx',
-		`import SaveForm from './save-form.tsrx';
+		'src/toolbar.tsui',
+		`import SaveForm from './save-form.tsui';
 export default function Toolbar(props: { onCommit: (event: SubmitEvent) => void }) @{
 	<div><SaveForm onSave={props.onCommit} /></div>
 }
 `,
-		{ './save-form.tsrx': saveForm },
+		{ './save-form.tsui': saveForm },
 	);
-	return compile('src/page.tsrx', page(handler), {
-		'./toolbar.tsrx': toolbar.moduleGraphInterface,
+	return compile('src/page.tsui', page(handler), {
+		'./toolbar.tsui': toolbar.moduleGraphInterface,
 	});
 }
 
@@ -202,7 +202,7 @@ for (const [why, handler, code] of [
 
 test('a cancel the compiler cannot place passed to a same-file child that relays it is refused', async () => {
 	const result = await compile(
-		'src/page.tsrx',
+		'src/page.tsui',
 		`import { state } from '@markless/core';
 export default function Page() @{
 	let saved = state(0);

@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from 'vitest';
 import { dispatchRouteUpdate } from '@markless/core/router';
 import { startRouteUpdateRenderer } from '@markless/router/client';
-import AlphaPage from './fixtures/nav-page-alpha.tsrx?markless-route';
-import LedgerPage from './fixtures/async-value-field-route.tsrx?markless-route';
+import AlphaPage from './fixtures/nav-page-alpha.tsui?markless-route';
+import LedgerPage from './fixtures/async-value-field-route.tsui?markless-route';
 
 const iframes: HTMLIFrameElement[] = [];
 
@@ -24,7 +24,7 @@ function navigateTo(routeDocument: Document, page: unknown, pathname: string): v
 	dispatchRouteUpdate(routeDocument, {
 		page: { default: page },
 		route: {
-			file: `pages${pathname}.tsrx`,
+			file: `pages${pathname}.tsui`,
 			params: {},
 			status: 200,
 			url: `http://localhost${pathname}`,

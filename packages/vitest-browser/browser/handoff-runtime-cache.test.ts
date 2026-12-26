@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { render, renderSSR } from '../src/index.ts';
-import HandoffRuntimeCache from './fixtures/handoff-runtime-cache.tsrx';
+import HandoffRuntimeCache from './fixtures/handoff-runtime-cache.tsui';
 
 // The resume handoff runs on every delegated event, so whatever it hands each
 // dispatch has to be one runtime per container. These rows read that off the

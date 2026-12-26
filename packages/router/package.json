@@ -1,6 +1,6 @@
 {
 	"name": "@markless/router",
-	"version": "0.26.0",
+	"version": "0.28.0",
 	"description": "Markless router: client-side navigation with SSR streaming and build-time preload maps.",
 	"license": "MIT",
 	"repository": {
@@ -80,14 +80,17 @@
 		"@markless/bundler": "workspace:*",
 		"@markless/compiler": "workspace:*",
 		"@markless/web": "workspace:*",
-		"@tsrx/yuku": "0.9.0",
+		"@markless/yuku": "0.11.0",
 		"@virtualstate/navigation": "1.0.1-alpha.212",
 		"confbox": "0.2.4",
+		"db0": "catalog:",
 		"hast-util-to-html": "catalog:",
 		"nitro": "catalog:",
 		"pathe": "catalog:",
 		"satteri": "catalog:",
-		"ufo": "catalog:"
+		"ufo": "catalog:",
+		"unenv": "catalog:",
+		"unstorage": "catalog:"
 	},
 	"devDependencies": {
 		"@markless/analyzer": "workspace:*",

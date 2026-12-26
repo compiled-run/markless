@@ -54,6 +54,8 @@ export type LinkedTransformChildren = {
 	readonly input: TransformTsrxModuleInput;
 	readonly resolvedChildren: ReadonlyArray<LinkedModuleChildResolution>;
 	readonly resolvedInterfaceImports: ReadonlyArray<LinkedModuleChildResolution>;
+	/** Every file whose published facts the link read. */
+	readonly linkedSources: ReadonlyArray<string>;
 	readonly linkedChildHasBrowserTriggers: boolean;
 	readonly unawaitedSources: ReadonlySet<string>;
 	/** The imported claims as the link read them, behind the same barrier. */
@@ -171,7 +173,7 @@ export async function linkTransformChildren(
 			interfaceCompileInput(ctx),
 			resolvedInterfaceImports,
 		);
-	// A walk run before this one skipped `.tsrx` imports; only their re-exports are added to it.
+	// A walk run before this one skipped `.tsui` imports; only their re-exports are added to it.
 	const tsrxReexports = resolvedBarrels
 		? await linkBarrels(
 				transformed.moduleImports.filter((moduleImport) =>
@@ -196,7 +198,7 @@ export async function linkTransformChildren(
 			...linkedInterfaces(barrelComponents.children, moduleLinkArtifacts).interfaces,
 		});
 	// A barrel names the parts module, not the components; the symbol routes
-	// below must already point at the `.tsrx` files, so the link runs before
+	// below must already point at the `.tsui` files, so the link runs before
 	// children are resolved from the manifest.
 	if (!reusedLinkedTransform && barrelComponents.children.length > 0) {
 		const unawaited = await forceImportedModules(
@@ -354,6 +356,13 @@ export async function linkTransformChildren(
 		input: linkedTransformInput,
 		resolvedChildren,
 		resolvedInterfaceImports,
+		linkedSources: [
+			...new Set(
+				[...resolvedInterfaceImports, ...barrelComponents.children, ...resolvedChildren].map(
+					(child) => child.source,
+				),
+			),
+		],
 		linkedChildHasBrowserTriggers,
 		unawaitedSources,
 		importedClaims,
@@ -489,6 +498,6 @@ function claimIdSpelling(root: string | undefined) {
 // files that render each other can never both finish first.
 function componentImportCycleError(cycle: ReadonlyArray<string>): Error {
 	return new Error(
-		`MARKLESS_COMPONENT_IMPORT_CYCLE: These files render each other's components: ${cycle.join(' -> ')}. Each file is compiled against what the files it renders publish, and files that render each other cannot both publish first. Put the components that render each other in one .tsrx file, where a component may render itself or another component of that file at any depth; one that holds @try has to be the file's default export.`,
+		`MARKLESS_COMPONENT_IMPORT_CYCLE: These files render each other's components: ${cycle.join(' -> ')}. Each file is compiled against what the files it renders publish, and files that render each other cannot both publish first. Put the components that render each other in one .tsui file, where a component may render itself or another component of that file at any depth; one that holds @try has to be the file's default export.`,
 	);
 }

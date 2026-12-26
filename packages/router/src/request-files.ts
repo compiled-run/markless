@@ -13,6 +13,7 @@ export const HTTP_METHODS: ReadonlySet<string> = new Set([
 	'patch',
 	'post',
 	'put',
+	'query',
 	'trace',
 ]);
 
@@ -62,6 +63,7 @@ export type ApiRequestFileMethod =
 	| 'patch'
 	| 'post'
 	| 'put'
+	| 'query'
 	| 'trace';
 
 /** What a file's path says it is: an api/ route with its method and address, a middleware/ file, or neither. */

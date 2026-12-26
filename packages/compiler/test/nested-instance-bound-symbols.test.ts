@@ -39,7 +39,7 @@ export default function Deep() @{
 
 // Innermost edge first; each enclosing edge rebinds the id handed up by exact id, else by its base, as the runtime does.
 async function composedRowsReachEveryBoundRow(source: string) {
-	const compiled = await compileTsrxModule({ filename: 'src/Page.tsrx', source, symbols: [] });
+	const compiled = await compileTsrxModule({ filename: 'src/Page.tsui', source, symbols: [] });
 	const tables = new Map<string, Map<string, string>>();
 	for (const entry of componentEdgeBoundSymbolEntries(compiled.captureAnalysis)) {
 		const table = tables.get(entry.edgeId) ?? new Map<string, string>();

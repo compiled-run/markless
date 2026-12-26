@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest';
 import { cleanup, render, renderSSR } from '../src/index.ts';
-import ForOverSet from './for-over-set/page.tsrx';
+import ForOverSet from './for-over-set/page.tsui';
 
 // @for straight over a state Set or Map renders its members on first render and follows later writes.
 afterEach(() => cleanup());

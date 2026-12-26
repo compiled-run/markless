@@ -176,6 +176,121 @@ describe('chunk names follow final bytes', () => {
 	});
 });
 
+describe('a hashed asset that names chunks follows its final bytes', () => {
+	const pattern = 'assets/[name]-[hash].[ext]';
+	const asset = (fileName: string, name: string | undefined, source: string) => ({
+		type: 'asset' as const,
+		fileName,
+		names: name ? [name] : [],
+		originalFileNames: [],
+		source,
+	});
+	// Rolldown hashed the list while it held the chunk's earlier name, so both builds start from the same list name.
+	function listBundle(targetCode: string) {
+		return {
+			target: chunk('build/chunk-TARGET01.js', '!~{001}~', targetCode),
+			list: asset('assets/files-LIST0001.json', 'files.json', '["build/chunk-TARGET01.js"]'),
+			outer: asset('assets/all-OUTER001.json', 'all.json', '["assets/files-LIST0001.json"]'),
+			reader: chunk(
+				'build/chunk-READER01.js',
+				'!~{002}~',
+				'export const url="/assets/files-LIST0001.json";',
+			),
+			plain: asset('assets/about-ABOUT001.json', 'about.json', '{"files":[]}'),
+			fixed: asset('files-settings.json', undefined, '["build/chunk-TARGET01.js"]'),
+			manifest: asset('manifest.json', undefined, '["assets/files-LIST0001.json"]'),
+		};
+	}
+
+	test('its name changes with its content, and everything that names it follows', async () => {
+		const before = listBundle('export const run=()=>1;');
+		const after = listBundle('export const run=()=>2;');
+		for (const bundle of [before, after]) {
+			await renameChunksToContentHashes(bundle, { assetFileNames: pattern });
+			expect(bundle.list.fileName).toMatch(/^assets\/files-[\w-]{8}\.json$/);
+			expect(JSON.parse(bundle.list.source)).toEqual([bundle.target.fileName]);
+			expect(JSON.parse(bundle.outer.source)).toEqual([bundle.list.fileName]);
+			expect(JSON.parse(bundle.manifest.source)).toEqual([bundle.list.fileName]);
+			expect(bundle.reader.code).toContain(`"/${bundle.list.fileName}"`);
+			expect(JSON.parse(bundle.fixed.source)).toEqual([bundle.target.fileName]);
+			expect(bundle.fixed.fileName).toBe('files-settings.json');
+			expect(bundle.manifest.fileName).toBe('manifest.json');
+			expect(bundle.plain.fileName).toBe('assets/about-ABOUT001.json');
+			expect(await staleContentHashNames(bundle, { assetFileNames: pattern })).toEqual([]);
+		}
+		for (const key of ['list', 'outer', 'reader'] as const)
+			expect(after[key].fileName).not.toBe(before[key].fileName);
+	});
+
+	test('its name depends on its bytes only', async () => {
+		const first = listBundle('export const run=()=>1;');
+		const second = listBundle('export const run=()=>1;');
+		second.list.fileName = 'assets/files-OTHER999.json';
+		second.outer.source = '["assets/files-OTHER999.json"]';
+		second.manifest.source = '["assets/files-OTHER999.json"]';
+		second.reader.code = 'export const url="/assets/files-OTHER999.json";';
+		await renameChunksToContentHashes(first, { assetFileNames: pattern });
+		await renameChunksToContentHashes(second, { assetFileNames: pattern });
+		expect(Object.values(second).map((file) => file.fileName)).toEqual(
+			Object.values(first).map((file) => file.fileName),
+		);
+	});
+
+	test('the hash is found in Rolldown\u2019s own names, for a pattern or a function', async () => {
+		for (const [assetFileNames, names] of [
+			[
+				'a/[name]-[hash][extname]',
+				['files.json', 'sub/list.json', 'n\u00f6 te.json', 'a.b.json'],
+			],
+			[() => 'b/[hash:12]-[name].[ext]', ['files.json', 'a.b.json']],
+		] as const) {
+			const written: Record<string, string>[] = [];
+			for (const value of [1, 2]) {
+				const build = await rolldown({
+					input: 'entry',
+					plugins: [
+						{
+							name: 'lists',
+							resolveId: (id) => id,
+							load: () => `export const value = ${value};`,
+							generateBundle(_, bundle) {
+								const entry = Object.values(bundle)[0]!;
+								entry.fileName = 'chunk-AAAAAAAA.js';
+								for (const name of names)
+									this.emitFile({
+										type: 'asset',
+										name,
+										source: JSON.stringify([entry.fileName, name]),
+									});
+							},
+						},
+						{
+							name: 'rename',
+							generateBundle: (output, bundle) =>
+								renameChunksToContentHashes(bundle, {
+									assetFileNames: output.assetFileNames,
+								}).then(() => {}),
+						},
+					],
+				});
+				const { output } = await build.generate({
+					entryFileNames: 'chunk-[hash].js',
+					assetFileNames,
+				});
+				await build.close();
+				written.push(
+					Object.fromEntries(
+						output.flatMap((file) =>
+							file.type === 'asset' ? [[file.names[0]!, file.fileName]] : [],
+						),
+					),
+				);
+			}
+			for (const name of names) expect(written[1]![name]).not.toBe(written[0]![name]);
+		}
+	});
+});
+
 describe('rolldown carries renames to the written output', () => {
 	async function write(lazySource: string) {
 		const dir = await mkdtemp(join(tmpdir(), 'markless-content-names-'));
@@ -261,7 +376,7 @@ describe('fixture rebuilds: a file name never changes its bytes', () => {
 	].join('\n');
 	const files = (amount: number) =>
 		JSON.stringify({
-			'src/root.tsrx': root,
+			'src/root.tsui': root,
 			...Object.fromEntries(
 				Array.from({ length: handlers }, (_, index) => [
 					`src/step${index}.ts`,
@@ -284,7 +399,7 @@ describe('fixture rebuilds: a file name never changes its bytes', () => {
 			],
 			{ cwd: resolve(import.meta.dirname, '..') },
 		);
-		return readTree(resolve(dir, 'dist'), (name) => /\.(?:js|css)$/.test(name));
+		return readTree(resolve(dir, 'dist'), (name) => /\.(?:js|css|json)$/.test(name));
 	}
 
 	for (const variant of ['off', 'packs']) {
@@ -297,6 +412,20 @@ describe('fixture rebuilds: a file name never changes its bytes', () => {
 			expect(sameNameDifferentBytes(base, edited)).toEqual([]);
 			const again = await buildFixture(dir, variant, false);
 			expect([...again]).toEqual([...base]);
+
+			const lists = (tree: Map<string, string>) =>
+				[...tree].filter(([name]) => name.startsWith('assets/files-'));
+			expect(lists(base).length).toBeGreaterThan(1);
+			// A list may also name a facade this build merged away after the plugin ran; every shipped chunk is listed.
+			for (const tree of [base, edited]) {
+				const listed = lists(tree).flatMap(([, source]) => JSON.parse(source) as string[]);
+				const shipped = [...tree.keys()].filter((name) => name.startsWith('build/'));
+				expect(shipped.filter((name) => !listed.includes(name))).toEqual([]);
+			}
+			const about = (tree: Map<string, string>) =>
+				[...tree.keys()].filter((name) => name.startsWith('assets/about-'));
+			expect(about(base)).toHaveLength(1);
+			expect(about(edited)).toEqual(about(base));
 		}, 240_000);
 	}
 });

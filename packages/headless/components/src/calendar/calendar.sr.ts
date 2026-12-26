@@ -1,10 +1,10 @@
 import { render } from '@markless/vitest-browser';
 import { afterEach, expect, test } from 'vitest';
 import { virtualDriver } from '../../test-support/virtual-driver.ts';
-import Basic from './scenarios/basic.tsrx';
-import Bounded from './scenarios/bounded.tsrx';
-import Controlled from './scenarios/controlled.tsrx';
-import Popup from './scenarios/popup.tsrx';
+import Basic from './scenarios/basic.tsui';
+import Bounded from './scenarios/bounded.tsui';
+import Controlled from './scenarios/controlled.tsui';
+import Popup from './scenarios/popup.tsui';
 
 // Rows assert the facts an announcement has to convey - role, name, pressed,
 // unavailable - never a reader product's wording.
@@ -79,7 +79,7 @@ async function open(component: Parameters<typeof render>[0]) {
 }
 
 afterEach(async () => {
-	await sr.stop().catch(() => {});
+	await sr.stop();
 });
 
 // An empty phrase is a reader with no word for the fact, not a fact it omitted.

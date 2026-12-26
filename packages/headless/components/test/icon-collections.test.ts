@@ -64,7 +64,7 @@ describe('installed collections', () => {
 
 		const result = await handler(
 			"import { lucide } from '@markless/ui'; export function A() @{ <lucide.check/> }",
-			'/src/App.tsrx',
+			'/src/App.tsui',
 		);
 
 		expect(result?.code).toContain('<svg');

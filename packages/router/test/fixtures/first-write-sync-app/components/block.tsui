@@ -1,0 +1,8 @@
+import Stage from './stage.tsui';
+import Hand from './hand.tsui';
+
+export default function Block() @{
+	<Stage>
+		<Hand />
+	</Stage>
+}

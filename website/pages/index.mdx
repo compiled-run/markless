@@ -1,16 +1,16 @@
-import JumpNote from '../components/docs/jump-note.tsrx';
-import StartWithAgent from '../components/docs/start-with-agent.tsrx';
-import OutcomeLine from '../components/docs/outcome-line.tsrx';
-import PageMeta from '../components/page-meta.tsrx';
-import Subtitle from '../components/docs/subtitle.tsrx';
-import MarklessMug from '../components/mascot/markless-mug.tsrx';
-import Sticker from '../components/sticker.tsrx';
-import SiteNavbar from '../components/docs/navbar/site-navbar.tsrx';
-import Sidebar from '../components/docs/sidebar.tsrx';
-import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsrx';
-import DevicesAnatomy from '../components/figures/devices/devices-anatomy.tsrx';
-import PopupAnatomy from '../components/figures/popup/popup-anatomy.tsrx';
-import NameAnatomy from '../components/figures/name/name-anatomy.tsrx';
+import JumpNote from '../components/docs/jump-note.tsui';
+import StartWithAgent from '../components/docs/start-with-agent.tsui';
+import OutcomeLine from '../components/docs/outcome-line.tsui';
+import PageMeta from '../components/page-meta.tsui';
+import Subtitle from '../components/docs/subtitle.tsui';
+import MarklessMug from '../components/mascot/markless-mug.tsui';
+import Sticker from '../components/sticker.tsui';
+import SiteNavbar from '../components/docs/navbar/site-navbar.tsui';
+import Sidebar from '../components/docs/sidebar.tsui';
+import IntroAnatomy from '../components/figures/intro/intro-anatomy.tsui';
+import DevicesAnatomy from '../components/figures/devices/devices-anatomy.tsui';
+import PopupAnatomy from '../components/figures/popup/popup-anatomy.tsui';
+import NameAnatomy from '../components/figures/name/name-anatomy.tsui';
 
 <SiteNavbar />
 <Sidebar />
@@ -44,7 +44,7 @@ import NameAnatomy from '../components/figures/name/name-anatomy.tsrx';
 Here is an order like the one in the drawing, as code. Press **Mark ready**, and watch which part of the page changes. Then change the code, and watch the order change with it.
 
 <Code steps={[{ label: 'Rename `Mark ready 🔔` to `Done 🎉`.', shows: 'Done 🎉' }, { label: "Start the order at `'Queued 📋'` instead of `'Brewing ⏳'`.", source: "state('Queued 📋')" }, { label: 'Under line 9, add `<p>Again: {status}</p>`. Press the button, and both lines update.', rewrites: 2 }]}>
-```tsrx title="order.tsrx"
+```tsrx title="order.tsui"
 import { state } from '@markless/core';
 import './style.css';
 

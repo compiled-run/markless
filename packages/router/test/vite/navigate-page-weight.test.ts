@@ -21,7 +21,7 @@ export default function Drive() @{
 beforeAll(async () => {
 	root = await mkdtemp(join(tmpdir(), 'markless-navigate-weight-app-'));
 	await cp(resolve(import.meta.dirname, '../fixtures/navigation-stream-app'), root, { recursive: true });
-	await writeFile(join(root, 'pages/drive.tsrx'), drivePage);
+	await writeFile(join(root, 'pages/drive.tsui'), drivePage);
 	await mkdir(join(root, 'node_modules/@markless'), { recursive: true });
 	for (const pkg of ['core', 'router'])
 		await symlink(join(packagesRoot, pkg), join(root, 'node_modules/@markless', pkg), 'dir');
@@ -47,7 +47,7 @@ async function frameworkOf(route: string): Promise<string[]> {
 }
 
 test('a page that calls navigate() loads navigate() and not the code that draws a page in the browser', async () => {
-	const modules = await frameworkOf('pages/drive.tsrx');
+	const modules = await frameworkOf('pages/drive.tsui');
 	expect(modules).toContain('router/navigate');
 	expect(modules.filter((id) => ['router/route-renderer', 'router/spa-navigation', 'web/render-csr'].includes(id))).toEqual([]);
 });

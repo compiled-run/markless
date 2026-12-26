@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { dispatchRouteUpdate } from '@markless/core/router';
 import { startRouteUpdateRenderer } from '@markless/router/client';
-import SlowPage from './fixtures/nav-page-slow.tsrx?markless-route';
-import AlphaPage from './fixtures/nav-soak-alpha.tsrx?markless-route';
-import BetaPage from './fixtures/nav-soak-beta.tsrx?markless-route';
+import SlowPage from './fixtures/nav-page-slow.tsui?markless-route';
+import AlphaPage from './fixtures/nav-soak-alpha.tsui?markless-route';
+import BetaPage from './fixtures/nav-soak-beta.tsui?markless-route';
 
 // T116 best-effort 6 — SOAK: many nav/settle cycles through the full D8
 // route-swap machinery (hold -> settle -> swap commit) must not accumulate
@@ -68,7 +68,7 @@ test(
 				dispatchRouteUpdate(routeDocument, {
 					page: { default: page },
 					route: {
-						file: `pages${pathname}.tsrx`,
+						file: `pages${pathname}.tsui`,
 						params: {},
 						status: 200,
 						url: `http://localhost${pathname}`,

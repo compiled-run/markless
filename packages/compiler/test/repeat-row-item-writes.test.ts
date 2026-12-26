@@ -6,7 +6,7 @@ import { compileTsrxModule } from '../src/index.ts';
 // the graph path stops at the list and the write carries the row it came from.
 
 async function compile(source: string) {
-	return compileTsrxModule({ filename: 'src/Rows.tsrx', source, symbols: [] });
+	return compileTsrxModule({ filename: 'src/Rows.tsui', source, symbols: [] });
 }
 
 function eventHandlerSources(result: Awaited<ReturnType<typeof compile>>): string[] {

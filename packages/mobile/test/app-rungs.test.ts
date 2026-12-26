@@ -56,7 +56,7 @@ describe('the yardstick apps as phone rungs', () => {
 		const build = await checkinOnIos;
 		const settings = build.diagnostics.filter(
 			(diagnostic) =>
-				diagnostic.page === 'pages/settings.tsrx' && diagnostic.severity === 'error',
+				diagnostic.page === 'pages/settings.tsui' && diagnostic.severity === 'error',
 		);
 		expect(settings.map((diagnostic) => diagnostic.message)).toEqual([]);
 	});

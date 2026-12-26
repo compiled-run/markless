@@ -43,7 +43,7 @@ export default function Listing({ params, url }: PageProps<{ kind: string }>) @{
 test("a page's url reads its pathname and query at mount and on each page a navigation with a query opens", async () => {
 	for (const origin of [undefined, 'https://shop.example']) {
 		const { payload, diagnostics } = await build(
-			{ 'pages/items/[kind].tsrx': listing },
+			{ 'pages/items/[kind].tsui': listing },
 			origin,
 		);
 		expect(diagnostics.filter((d) => d.severity === 'error').map((d) => d.message)).toEqual([]);
@@ -91,11 +91,11 @@ export default function Page({ url }: PageProps) @{
 		[`<p>{url.href}</p>`, "reads `.href` of the page's url"],
 	] as const;
 	for (const [body, message] of cases) {
-		const without = await build({ 'pages/index.tsrx': page(body) });
+		const without = await build({ 'pages/index.tsui': page(body) });
 		expect(without.diagnostics.map((d) => d.message)).toEqual(
 			expect.arrayContaining([expect.stringContaining(message)]),
 		);
-		const withOrigin = await build({ 'pages/index.tsrx': page(body) }, 'https://shop.example');
+		const withOrigin = await build({ 'pages/index.tsui': page(body) }, 'https://shop.example');
 		expect(
 			withOrigin.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
 		).toEqual([]);

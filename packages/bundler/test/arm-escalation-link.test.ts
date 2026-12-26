@@ -23,7 +23,7 @@ export default function App() @{
 
 test('a same-module component in an arm links a branch escalation symbol instead of refusing', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/PagePanel.tsrx',
+		filename: '/workspace/app/src/PagePanel.tsui',
 		source: OWN_STATE_CHILD,
 		environment: 'client',
 	});
@@ -40,7 +40,7 @@ test('a same-module component in an arm links a branch escalation symbol instead
 // refuse the shape its own client build knows how to flip.
 test('the server build of the same page compiles too', async () => {
 	const result = await transformTsrxModule({
-		filename: '/workspace/app/src/PagePanel.tsrx',
+		filename: '/workspace/app/src/PagePanel.tsui',
 		source: OWN_STATE_CHILD,
 		environment: 'server',
 	});
@@ -51,7 +51,7 @@ test('the server build of the same page compiles too', async () => {
 // refusal still blocks the build.
 test('an imported child in an arm is still refused', async () => {
 	const child = await transformTsrxModule({
-		filename: '/workspace/app/src/Counter.tsrx',
+		filename: '/workspace/app/src/Counter.tsui',
 		source: `
 import { state } from '@markless/core';
 
@@ -64,10 +64,10 @@ export function Counter({ label }) @{
 	});
 	await expect(
 		transformTsrxModule({
-			filename: '/workspace/app/src/Host.tsrx',
+			filename: '/workspace/app/src/Host.tsui',
 			source: `
 import { state } from '@markless/core';
-import { Counter } from './Counter.tsrx';
+import { Counter } from './Counter.tsui';
 
 export default function App() @{
 	let armed = state(false);
@@ -79,7 +79,7 @@ export default function App() @{
 }
 `,
 			environment: 'client',
-			importedModuleInterfaces: { './Counter.tsrx': child.manifest.moduleGraphInterface },
+			importedModuleInterfaces: { './Counter.tsui': child.manifest.moduleGraphInterface },
 		}),
 	).rejects.toThrow(/MARKLESS_BRANCH_ARM_UPDATE_UNSUPPORTED/);
 });

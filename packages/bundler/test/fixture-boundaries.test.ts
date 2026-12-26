@@ -5,29 +5,29 @@ import { describe, expect, test } from 'vitest';
 const fixtureRoot = resolve(import.meta.dirname, '../fixtures');
 const tsrxFixtureImports = [
 	{
-		path: 'rolldown-basic/src/root.tsrx',
+		path: 'rolldown-basic/src/root.tsui',
 		importLine: "import { state } from '@markless/core';",
 	},
 	{
-		path: 'vite-csr/src/root.tsrx',
+		path: 'vite-csr/src/root.tsui',
 		importLine: "import { state } from '@markless/core';",
 	},
 	{
-		path: 'vite-library/src/card.tsrx',
+		path: 'vite-library/src/card.tsui',
 		importLine: "import { state } from '@markless/core';",
 	},
 	{
-		path: 'vite-plus/src/root.tsrx',
+		path: 'vite-plus/src/root.tsui',
 		importLine: "import { state } from '@markless/core';",
 	},
 	{
-		path: 'vite-ssr/src/root.tsrx',
+		path: 'vite-ssr/src/root.tsui',
 		importLine: "import { state } from '@markless/core';",
 	},
 ] as const;
 
 describe('fixture framework boundaries', () => {
-	test('TSRX fixtures import framework APIs explicitly', async () => {
+	test('TSUI fixtures import framework APIs explicitly', async () => {
 		for (const fixture of tsrxFixtureImports) {
 			await expect(readFixture(fixture.path)).resolves.toContain(fixture.importLine);
 		}
@@ -69,7 +69,7 @@ describe('fixture framework boundaries', () => {
 
 		expect(host).toContain('options.devRenderEntry');
 		expect(host).toContain('options.builtRenderEntry');
-		expect(server).toContain("import App from './root.tsrx'");
+		expect(server).toContain("import App from './root.tsui'");
 		expect(server).toContain('renderToString(App, options)');
 		expect(host).not.toContain('entry-client');
 		expect(host).not.toContain('entry-server');
@@ -89,9 +89,9 @@ describe('fixture framework boundaries', () => {
 		expect(config).toContain("outDir: 'dist/server-render'");
 		expect(config).not.toContain('entryFileNames:');
 		expect(config).toContain("input: 'index.html'");
-		expect(config).not.toContain("symbols: 'src/root.tsrx'");
+		expect(config).not.toContain("symbols: 'src/root.tsui'");
 		expect(config).toContain(
-			"input: fileURLToPath(new URL('./src/root.tsrx', import.meta.url))",
+			"input: fileURLToPath(new URL('./src/root.tsui', import.meta.url))",
 		);
 		expect(config).toContain("preserveEntrySignatures: 'exports-only'");
 	});

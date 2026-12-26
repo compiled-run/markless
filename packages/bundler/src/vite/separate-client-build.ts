@@ -5,7 +5,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import type { InlineConfig, ResolvedConfig, ViteBuilder } from 'vite';
 import { buildWorkerJobsInFlight } from '../build-workers.ts';
 import type { ClientBuildHandoff } from '../types.ts';
@@ -132,7 +134,7 @@ export async function buildClientInChildProcess(
 		const child = spawn(
 			process.execPath,
 			[...(childExecArgv() ?? []), clientBuildProcessFile(), requestFile],
-			{ stdio: ['inherit', 'inherit', 'inherit', 'ipc'], env: process.env },
+			{ stdio: ['inherit', 'inherit', 'inherit', 'pipe'], env: process.env },
 		);
 		const exit = await waitForClientBuildProcess(child);
 		if (exit === `exit code ${CLIENT_CONFIG_MISMATCH_EXIT}`) return undefined;
@@ -147,16 +149,18 @@ export async function buildClientInChildProcess(
 }
 
 type ClientBuildProgress = {
-	readonly kind: 'progress';
+	/** Processor time of the whole process so far, its threads included. */
 	readonly cpuMicros: number;
-	readonly workerJobs: number;
-	/** Requests, sockets and processes holding the child's event loop open, such as a plugin's fetch. */
-	readonly pendingIo: readonly string[];
+	/** Whether the event loop turned since the last report. */
+	readonly loopTurned: boolean;
+	/** Worker jobs, requests, sockets and processes the event loop waited on when it last turned. */
+	readonly waitingOn: number;
 	readonly intervalMs: number;
 };
 
+const PROGRESS_FD = 3;
 const PROGRESS_INTERVAL_MS = 5_000;
-// Twelve reports, about a minute, in which the child spent no CPU, handed no build worker a job and waited on no I/O.
+// Twelve reports, about a minute.
 const STALLED_REPORTS = 12;
 // A report itself costs microseconds; a build doing anything spends far more than this share of one core.
 const IDLE_CPU_SHARE = 0.01;
@@ -171,47 +175,60 @@ const IDLE_RESOURCES = new Set([
 	'StatWatcher',
 ]);
 
-/** In the child: reports the CPU it has used and the worker jobs it waits on, without holding the process open. */
+// A thread of its own, so a step that holds the event loop for minutes cannot hold back a report.
+const REPORT_THREAD = `
+const { writeSync } = require('node:fs');
+const { workerData: { loop, fd, intervalMs } } = require('node:worker_threads');
+let turns = 0;
+setInterval(() => {
+	const { user, system } = process.cpuUsage();
+	const now = Atomics.load(loop, 0);
+	const report = { cpuMicros: user + system, loopTurned: now !== turns, waitingOn: Atomics.load(loop, 1), intervalMs };
+	turns = now;
+	try { writeSync(fd, JSON.stringify(report) + '\\n'); } catch {}
+}, intervalMs);
+`;
+
+/** In the child: reports the processor time it has used and what it waits on, without holding the process open. */
 export function reportClientBuildProgress(intervalMs = PROGRESS_INTERVAL_MS): void {
-	if (!process.send) return;
-	process.channel?.unref();
+	const loop = new Int32Array(new SharedArrayBuffer(8));
 	setInterval(() => {
-		const { user, system } = process.cpuUsage();
-		const progress: ClientBuildProgress = {
-			kind: 'progress',
-			cpuMicros: user + system,
-			workerJobs: buildWorkerJobsInFlight(),
-			pendingIo: process.getActiveResourcesInfo().filter((type) => !IDLE_RESOURCES.has(type)),
-			intervalMs,
-		};
-		process.send?.(progress, undefined, undefined, () => {});
-	}, intervalMs).unref();
+		const pendingIo = process
+			.getActiveResourcesInfo()
+			.filter((type) => !IDLE_RESOURCES.has(type));
+		Atomics.store(loop, 1, buildWorkerJobsInFlight() + pendingIo.length);
+		Atomics.add(loop, 0, 1);
+	}, intervalMs / 2).unref();
+	new Worker(REPORT_THREAD, {
+		eval: true,
+		execArgv: [],
+		// Piped to this process's own streams, it would add listeners to them, which the config fingerprint reads.
+		stdout: true,
+		stderr: true,
+		workerData: { loop, fd: PROGRESS_FD, intervalMs },
+	})
+		.on('error', () => {})
+		.unref();
 }
 
 // A parent that ends while its child builds takes the child with it, since a child whose event loop is blocked never sees the signal.
 const PARENT_ENDING_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
-type ClientBuildWatch =
-	| { readonly phase: 'running'; readonly silence: ReturnType<typeof setTimeout> }
-	| { readonly phase: 'settled' };
-
 /**
- * The child's exit, `null` when it succeeded. A child that reports no CPU spent, no worker job and no I/O pending for
- * `stalledReports` reports in a row waits on something that will never settle, and a child that sends no report at all
- * for as long has a blocked event loop; either way it is killed and the build fails. If this process exits or is
- * signalled first, the child is killed with it.
+ * The child's exit, `null` when it succeeded. A child that works is never stopped, however long one step holds its
+ * event loop. One that spends no processor time for `stalledReports` reports in a row, while its event loop is blocked
+ * or waits on no worker job and no I/O, is killed and the build fails. If this process exits or is signalled first, the
+ * child is killed with it.
  */
 export function waitForClientBuildProcess(
 	child: ChildProcess,
 	stalledReports = STALLED_REPORTS,
-	intervalMs = PROGRESS_INTERVAL_MS,
 ): Promise<string | null> {
 	return new Promise((resolve, reject) => {
 		let previousCpu: number | undefined;
 		let idleReports = 0;
-		let lastWork = '';
-		const silentMs = stalledReports * intervalMs;
-		const silentSeconds = Math.round(silentMs / 1000);
+		let blockedReports = 0;
+		let settled = false;
 		const killChild = () => {
 			child.kill('SIGKILL');
 		};
@@ -221,59 +238,55 @@ export function waitForClientBuildProcess(
 			// Delivered again as if this listener had never been added, so the process ends the way it would have.
 			process.kill(process.pid, signal);
 		};
-		let watch: ClientBuildWatch = { phase: 'running', silence: silenceTimer() };
 		// The exit that follows a kill finds the watch already settled.
 		function settle(outcome: () => void) {
-			if (watch.phase === 'settled') return;
-			clearTimeout(watch.silence);
-			watch = { phase: 'settled' };
+			if (settled) return;
+			settled = true;
 			process.off('exit', killChild);
 			for (const signal of PARENT_ENDING_SIGNALS) process.off(signal, onParentSignal);
 			outcome();
 		}
 		process.on('exit', killChild);
 		for (const signal of PARENT_ENDING_SIGNALS) process.on(signal, onParentSignal);
-		child.on('message', (message: ClientBuildProgress) => {
-			if (message?.kind !== 'progress' || watch.phase === 'settled') return;
-			clearTimeout(watch.silence);
-			watch = { phase: 'running', silence: silenceTimer() };
-			const used =
-				previousCpu === undefined
-					? Number.POSITIVE_INFINITY
-					: message.cpuMicros - previousCpu;
-			previousCpu = message.cpuMicros;
-			if (
-				message.workerJobs > 0 ||
-				message.pendingIo.length > 0 ||
-				used >= message.intervalMs * 1000 * IDLE_CPU_SHARE
-			) {
+		const onReport = ({
+			cpuMicros,
+			loopTurned,
+			waitingOn,
+			intervalMs,
+		}: ClientBuildProgress) => {
+			if (settled) return;
+			const used = previousCpu === undefined ? Infinity : cpuMicros - previousCpu;
+			previousCpu = cpuMicros;
+			if (used >= intervalMs * 1000 * IDLE_CPU_SHARE || (loopTurned && waitingOn > 0)) {
 				idleReports = 0;
-				lastWork = `${Math.round(message.cpuMicros / 1e6)} s of CPU in`;
+				blockedReports = 0;
 				return;
 			}
+			blockedReports = loopTurned ? 0 : blockedReports + 1;
 			if (++idleReports < stalledReports) return;
 			killChild();
-			const idleSeconds = Math.round((idleReports * message.intervalMs) / 1000);
+			const seconds = (reports: number) => Math.round((reports * intervalMs) / 1000);
+			const idleSeconds = seconds(idleReports);
+			const workedSeconds = Math.round(cpuMicros / 1e6);
+			const seen =
+				// One report without a turn can be a late timer.
+				blockedReports > 1
+					? `one step held its event loop for the last ${seconds(blockedReports)} s without working, such as a wait on a lock or on another program`
+					: 'its event loop ran, with no compile or chunk job on a build worker and no request, socket or process to wait on';
 			settle(() =>
 				reject(
 					new Error(
-						`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${idleSeconds} s it used no CPU, had no compile or chunk job on a build worker and waited on no request, socket or process${lastWork ? ` (${lastWork})` : ''}, so the build is waiting on something that will never settle. It was stopped; its output so far is printed above.`,
+						`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${idleSeconds} s it used no processor time, after ${workedSeconds} s of work, and ${seen}. It was stopped; its output so far is printed above. If a plugin does wait that long, set ${SEPARATE_CLIENT_BUILD_ENV}=0 to build without this check.`,
 					),
 				),
 			);
+		};
+		let unread = '';
+		(child.stdio[PROGRESS_FD] as Readable | null)?.on('data', (chunk: Buffer) => {
+			const lines = (unread + chunk.toString()).split('\n');
+			unread = lines.pop()!;
+			for (const line of lines) onReport(JSON.parse(line) as ClientBuildProgress);
 		});
-		function silenceTimer() {
-			return setTimeout(() => {
-				killChild();
-				settle(() =>
-					reject(
-						new Error(
-							`MARKLESS_CLIENT_BUILD_STALLED: the client build process stopped making progress. For ${silentSeconds} s it sent no progress report, so its event loop is blocked, for example by a synchronous loop that never ends. It was stopped; its output so far is printed above.`,
-						),
-					),
-				);
-			}, silentMs);
-		}
 		child.once('error', (error) => settle(() => reject(error)));
 		child.once('exit', (code, signal) =>
 			settle(() =>

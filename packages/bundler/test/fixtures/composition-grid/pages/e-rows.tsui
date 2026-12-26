@@ -1,0 +1,5 @@
+import RowsPage from '../../../../../vitest-browser/browser/composition-grid/e-rows-page.tsui';
+
+export default function Page() @{
+	<RowsPage />
+}
