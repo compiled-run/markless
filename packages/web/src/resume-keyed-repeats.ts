@@ -1,6 +1,7 @@
 import type { RuntimeGraph } from '@markless/runtime';
 import type {
 	ElementHandleRegistry,
+	PaintSnapshot,
 	ResumeDomElement,
 	ResumeDomNode,
 	ResumeKeyedRepeatRecord,
@@ -11,6 +12,7 @@ import type {
 	ResumeRuntimeInput,
 	ResumeViewRecord,
 	RowBehaviorsLoader,
+	SlotRead,
 } from './resume-types.ts';
 import type { DisposedRepeatRow, ResumeEventWiring } from './resume-events.ts';
 import { asyncPlanes } from './reconcile-plane-slot.ts';
@@ -110,7 +112,8 @@ export function validateOneRepeat(
 	graph: RepeatReadableGraph,
 	repeat: ResumeKeyedRepeatRecord,
 ): void {
-	assertUniqueRepeatKeys(repeat, readKeyedRepeatCollection(graph, repeat));
+	const duplicate = firstDuplicateRepeatKey(repeat, readKeyedRepeatCollection(graph, repeat));
+	if (duplicate) throw duplicateRepeatKeyError(repeat, duplicate.key);
 }
 export function findRepeatItemByKey(
 	graph: RepeatReadableGraph,
@@ -226,7 +229,7 @@ export function wireKeyedRepeats(
 		if (!parent) continue;
 		const items = painted.collections?.get(repeat.id) ?? readKeyedRepeatCollection(input.graph, repeat),
 			rowRootsByKey = new Map<unknown, ResumeRowRoot>(),
-			served = new Map<unknown, [unknown, number]>(),
+			served = new Map<unknown, [unknown, number, unknown]>(),
 			slots: RowSlots = {
 				values: new Map(),
 				ready: !repeat.rowTemplate?.componentName && !repeat.rowTemplate?.branchSlots,
@@ -272,7 +275,7 @@ export function wireKeyedRepeats(
 				const item = from[rowIndex],
 					rowKey = repeatItemKey(item, repeat, rowIndex);
 				rowRootsByKey.set(rowKey, rowRoot);
-				served.set(rowKey, [repeat.rowComponent || !slots.ready ? itemCopy(item) : item, rowIndex]);
+				served.set(rowKey, [repeat.rowComponent || !slots.ready ? itemCopy(item) : item, rowIndex, item]);
 				if (slots.ready)
 					slots.values.set(rowKey, servedSlotValues(repeat, item, rowIndex, input.graph, slots, moved));
 				registerRowEvents(rowRoot, rowKey);
@@ -330,8 +333,9 @@ export function wireKeyedRepeats(
 				slots.branches ??= repeat.rowTemplate?.branchSlots && mint.branchValues;
 				if ((slots.read || slots.branches) && !slots.ready) {
 					const moved = stale();
-					for (const [rowKey, [item, index]] of served)
-						slots.values.set(rowKey, servedSlotValues(repeat, item, index, input.graph, slots, moved));
+					// `rows.indexOf(copy)` is -1.
+					for (const [rowKey, [copy, index, item]] of served)
+						slots.values.set(rowKey, servedSlotValues(repeat, textOf(copy) === textOf(item) ? item : copy, index, input.graph, slots, moved));
 					slots.ready = true;
 					if (slots.branches)
 						for (const [rowKey, rowRoot] of rowRootsByKey) registerRowEvents(rowRoot, rowKey, true);
@@ -449,8 +453,8 @@ function applyKeyedRepeatRowOrder(
 	rowRootsByKey: Map<unknown, ResumeRowRoot>,
 	arm: MountedEmptyArm,
 	mint: RowMint | undefined,
-	registerRowEvents?: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void,
-	slots: RowSlots = { values: new Map(), ready: true },
+	registerRowEvents: (rowRoot: ResumeRowRoot, rowKey: unknown, arms?: true, built?: true) => void,
+	slots: RowSlots,
 	rangeEnd?: ResumeDomNode,
 ): void {
 	const nextRows: ResumeRowRoot[] = [],
@@ -472,7 +476,7 @@ function applyKeyedRepeatRowOrder(
 			seen?.some((value, at) => !Object.is(value, values![at])) &&
 			(rowRoot.nodeType !== 1 ||
 				!mint.patchRow?.(rowRoot, repeat, seen, values!, () =>
-					registerRowEvents?.(rowRoot!, rowKey, true),
+					registerRowEvents(rowRoot!, rowKey, true),
 				)) &&
 			!repeat.rowComponent
 				? (rowRoot.nodeType === 1 && mint.focusPath?.(rowRoot)) || []
@@ -496,7 +500,7 @@ function applyKeyedRepeatRowOrder(
 			rowRootsByKey.set(rowKey, rowRoot);
 			// Known before the anchor walk, which puts rows in front of anything unknown.
 			knownRows.add(rowRoot);
-			registerRowEvents?.(rowRoot, rowKey, undefined, true);
+			registerRowEvents(rowRoot, rowKey, undefined, true);
 		}
 		nextRows.push(rowRoot);
 	}
@@ -715,9 +719,9 @@ function rowSlotValues(
 	item: unknown,
 	index: number,
 	graph: Pick<RuntimeGraph, 'read'>,
-	slots?: RowSlots,
+	slots: RowSlots,
 ): unknown[] {
-	const read = slots?.read;
+	const read = slots.read;
 	const values = templateSlots(repeat).map((slot) =>
 		'itemPath' in slot
 			? readItemPath(item, slot.itemPath)
@@ -725,7 +729,7 @@ function rowSlotValues(
 				? read?.(slot.source, item, index, graph)
 				: graph.read(slot.graphNodeId, slot.graphPath),
 	);
-	return slots?.branches ? [...values, ...slots.branches(repeat, item, index, graph, read)] : values;
+	return slots.branches ? [...values, ...slots.branches(repeat, item, index, graph, read)] : values;
 }
 function firstDuplicateRepeatKey(
 	repeat: ResumeKeyedRepeatRecord,
@@ -740,13 +744,6 @@ function firstDuplicateRepeatKey(
 }
 function uniqueRepeatKeys(repeat: ResumeKeyedRepeatRecord, items: ReadonlyArray<unknown>): boolean {
 	return !firstDuplicateRepeatKey(repeat, items);
-}
-function assertUniqueRepeatKeys(
-	repeat: ResumeKeyedRepeatRecord,
-	items: ReadonlyArray<unknown>,
-): void {
-	const duplicate = firstDuplicateRepeatKey(repeat, items);
-	if (duplicate) throw duplicateRepeatKeyError(repeat, duplicate.key);
 }
 function duplicateRepeatKeyError(repeat: ResumeKeyedRepeatRecord, key: unknown): Error {
 	const error = new Error(
@@ -778,24 +775,20 @@ function rowsFrom(parent: ResumeDomElement, repeat: ResumeKeyedRepeatRecord, cou
 function elementChildren(element: ResumeDomElement): ResumeDomElement[] {
 	return elementsOf(pageNodes(element));
 }
-export type SlotRead = { readonly graphNodeId: string; readonly path?: ReadonlyArray<string> };
-export type PaintSnapshot = {
-	readonly moved: (read: SlotRead) => boolean;
-	readonly collections?: Map<string, ReadonlyArray<unknown>>;
-};
+// An unserializable value compares by identity.
+function textOf(value: unknown) {
+	try {
+		return JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? `${v}n` : v instanceof Map || v instanceof Set ? [...v] : v));
+	} catch {
+		return value;
+	}
+}
 // Row code can arrive after a gesture's write, so a slot read is compared with the state its row was painted from.
 export function movedSincePaint(graph: Pick<RuntimeGraph, 'read'>, repeats: ReadonlyArray<ResumeKeyedRepeatRecord>) {
-	// An unserializable value compares by identity.
-	const text = (read: SlotRead): unknown => {
-		let value: unknown;
+	const text = ({ graphNodeId, path }: SlotRead) => {
 		try {
-			value = graph.read(read.graphNodeId, read.path);
-			return JSON.stringify(value, (_, v) =>
-				typeof v === 'bigint' ? `${v}n` : v instanceof Map || v instanceof Set ? [...v] : v,
-			);
-		} catch {
-			return value;
-		}
+			return textOf(graph.read(graphNodeId, path));
+		} catch {}
 	};
 	const served = new Map(repeats.flatMap(rowSlotReads).map((read) => [JSON.stringify(read), text(read)]));
 	return (read: SlotRead) => served.has(JSON.stringify(read)) && served.get(JSON.stringify(read)) !== text(read);
